@@ -428,7 +428,7 @@ line is the first sign (brief 10, correction 3). A good is added to
    work, a collective bonus set by the staff, and political appeal. Each fails
    in its own way (Mao, Reading Notes, notes 40 to 46). Offices exist for a named problem and
    should close when it is solved (brief 01, mechanic M6).
-      **Trust in the plan.** Every workplace and every district has its own level,
+   **Trust in the plan.** Every workplace and every district has its own level,
    and it moves slowly. All begin low, some lower than others, because people
    bring the old society with them: "the enormous force of habit of running
    things in a petty-bourgeois and bourgeois way can only be overcome by a long
@@ -473,7 +473,7 @@ line is the first sign (brief 10, correction 3). A good is added to
    correction 6). Soil, water and seed are stocks that fail late and across
    borders. Restoration is a built system, not a rollback (brief 04, on
    Capital vol. 1, ch. 15).
-      Grain that leaves a district takes its soil with it, and the return has to be
+   Grain that leaves a district takes its soil with it, and the return has to be
    built: city works, and wagons that would otherwise go back empty (Marx,
    Capital vol. 3, and Lenin, 1901, both as quoted in Foster, Marx's Theory of
    Metabolic Rift; brief 10, M8).
