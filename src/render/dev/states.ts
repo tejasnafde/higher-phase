@@ -1,0 +1,133 @@
+// The states that the bench can show, each made from a copy of the opening.
+// The sim is not asked: what stands here was put there by hand, so that a
+// picture of a held train does not have to wait for one.
+import { FIXED_ONE, fx, type Fixed } from '../../shared/fixed';
+import { openingState } from '../../shared/opening';
+import { grainLine } from '../../shared/scenarios/grain-line';
+import { BUILDING, GOOD, GROUND, LINE_WORK, PATH, REGION, SEAT, SERVICE, SITE, STRETCH } from '../../shared/scenarios/grain-line-ids';
+import type { BuildingId, GoodId, ProjectId, ServiceId, SiteId, TrackId } from '../../shared/ids';
+import type { WorldState } from '../../shared/state';
+import type { BuildingSpot, BuildingState, ProjectState, StallReason, TrainState, WorksState, WorkWhat } from '../../shared/works';
+
+type Made = WorldState & { works: WorksState };
+const fresh = (): Made => JSON.parse(JSON.stringify(openingState(grainLine, 1, [SEAT.plain]))) as Made;
+
+function train(s: Made, service: ServiceId, more: Partial<TrainState>, loads: readonly (readonly [GoodId, number])[] = []): void {
+  s.works.trains = s.works.trains.filter((t) => t.service !== service);
+  s.works.trains.push({ service, status: 'running', leavesAt: 0, arrivesAt: 200, path: null, stretch: null, along: fx(0), behind: null, loads: loads.map(([good, amount]) => ({ order: null, good, amount: fx(amount) })), seats: fx(1), ...more });
+  s.works.trains.sort((a, b) => a.service - b.service);
+}
+function stock(s: Made, site: SiteId, good: GoodId, amount: number): void {
+  const rows = (s.actual.stock[site] ?? []).filter((r) => r.good !== good);
+  rows.push({ good, amount: fx(amount) });
+  s.actual.stock[site] = rows.sort((a, b) => a.good - b.good);
+}
+function project(s: Made, what: WorkWhat, site: SiteId, more: Partial<ProjectState> = {}): void {
+  s.works.projects.push({
+    id: s.works.nextIds.project as ProjectId, what, site, seat: SEAT.plain, placedRound: 0, status: 'building', stage: 0, done: fx(0.5), delivered: [], used: [], kit: null, shiftsLast: fx(8), rank: 0, stalled: null, readyRound: 4, asks: [], ...more,
+  });
+  s.works.nextIds.project += 1;
+}
+function building(s: Made, type: BuildingState['type'], spot: BuildingSpot, site: SiteId, more: Partial<BuildingState> = {}): void {
+  s.works.buildings.push({ id: s.works.nextIds.building as BuildingId, type, spot, site, use: 0, builtRound: 1, idle: null, ...more });
+  s.works.nextIds.building += 1;
+}
+function siding(s: Made, x = 10, length = 8): void {
+  s.works.tracks.push({ id: s.works.nextIds.track as TrackId, work: LINE_WORK.siding, spot: { ground: GROUND.plain, x, y: 10, turn: 0, length }, builtRound: 1 });
+  s.works.nextIds.track += 1;
+}
+const RAILHEAD: BuildingSpot = { ground: GROUND.plain, x: 12, y: 11, turn: 0 };
+const railhead = (stage: number, done: number, more: Partial<ProjectState> = {}) => (): Made => {
+  const s = fresh();
+  siding(s);
+  project(s, { kind: 'building', type: BUILDING.railhead, spot: RAILHEAD }, SITE.mandi, { stage, done: fx(done), delivered: [{ good: stage === 0 ? GOOD.masonry : GOOD.steelwork, amount: fx(1) }], shiftsLast: fx(10), ...more });
+  return s;
+};
+const stalled = (why: StallReason): Partial<ProjectState> => ({ status: 'stalled', stalled: why, shiftsLast: fx(0), delivered: [] });
+
+/** Every train somewhere on its way. */
+function busy(s: Made): Made {
+  train(s, SERVICE.grainTrain, { path: PATH.trunkNorth, stretch: STRETCH.dadriRewari, along: fx(0.62) }, [[GOOD.grain, 2.5]]);
+  train(s, SERVICE.reliefGrain, { path: PATH.oldLine, stretch: STRETCH.hisarBhiwani, along: fx(0.3) }, [[GOOD.grain, 1]]);
+  train(s, SERVICE.migrantsTrain, { path: PATH.oldLine, stretch: STRETCH.bathindaHisar, along: fx(0.8) });
+  train(s, SERVICE.morningTrain, { path: PATH.trunkSouth, stretch: STRETCH.palanpurPort, along: fx(0.93) });
+  train(s, SERVICE.worksSouth, { status: 'loading' }, [[GOOD.steelwork, 0.5], [GOOD.kits, 0.5]]);
+  train(s, SERVICE.worksNorth, { path: PATH.singleLine, stretch: STRETCH.ambalaSaharanpur, along: fx(0.4) }, [[GOOD.masonry, 1]]);
+  train(s, SERVICE.junctionLocal, { status: 'unloading', arrivesAt: s.clock.progress - 12 }, [[GOOD.steelwork, 1]]);
+  return s;
+}
+
+/** Twenty projects over all four grounds, and every train: what the measure is taken on. */
+function full(): Made {
+  const s = busy(fresh());
+  siding(s);
+  const at = (ground: BuildingSpot['ground'], x: number, y: number): BuildingSpot => ({ ground, x, y, turn: 0 });
+  const jobs: [BuildingState['type'], BuildingSpot, SiteId][] = [
+    [BUILDING.railhead, RAILHEAD, SITE.mandi], [BUILDING.coveredStore, at(GROUND.plain, 16, 11), SITE.mandi], [BUILDING.housing, at(GROUND.plain, 2, 11), SITE.mandi], [BUILDING.housing, at(GROUND.plain, 5, 11), SITE.mandi],
+    [BUILDING.canteen, at(GROUND.plain, 9, 14), SITE.villages], [BUILDING.creche, at(GROUND.plain, 11, 14), SITE.villages], [BUILDING.rechargeWell, at(GROUND.plain, 9, 17), SITE.canalAndWells], [BUILDING.linedCourse, at(GROUND.plain, 12, 3), SITE.canalAndWells],
+    [BUILDING.commonKitchen, at(GROUND.harbour, 12, 7), SITE.millLand], [BUILDING.canteen, at(GROUND.harbour, 2, 11), SITE.harbourHomes], [BUILDING.creche, at(GROUND.harbour, 4, 11), SITE.harbourHomes], [BUILDING.housing, at(GROUND.harbour, 5, 12), SITE.harbourHomes],
+    [BUILDING.housing, at(GROUND.harbour, 15, 5), SITE.harbourHomes], [BUILDING.schoolWorkshop, at(GROUND.harbour, 15, 11), SITE.dockSchool], [BUILDING.coveredStore, at(GROUND.harbour, 10, 14), SITE.borivali],
+    [BUILDING.jig, at(GROUND.works, 8, 6), SITE.kitShop], [BUILDING.canteen, at(GROUND.works, 20, 9), SITE.worksCanteen], [BUILDING.creche, at(GROUND.works, 21, 11), SITE.worksCanteen], [BUILDING.canteen, at(GROUND.junction, 11, 15), SITE.colonyCanteen],
+  ];
+  jobs.forEach(([type, spot, site], i) => {
+    const stages = grainLine.map?.buildingTypes[type]?.stages.length ?? 1;
+    project(s, { kind: 'building', type, spot }, site, { stage: i % stages, done: fx(0.3 + (i % 4) * 0.2), delivered: [{ good: i % 2 ? GOOD.masonry : GOOD.steelwork, amount: fx(1) }], shiftsLast: fx(4 + (i % 7)) });
+  });
+  project(s, { kind: 'line', work: LINE_WORK.secondTrack, place: { kind: 'stretch', stretch: STRETCH.ludhianaAmbala } }, SITE.yard, { stage: 1, done: fx(1.4), shiftsLast: fx(20) });
+  return s;
+}
+
+/** Every state by name, for ?state=. */
+export const STATES: Readonly<Record<string, () => WorldState>> = {
+  opening: fresh,
+  busy: () => busy(fresh()),
+  full,
+  /** A siding with a train on it. */
+  siding: () => { const s = fresh(); siding(s); train(s, SERVICE.grainTrain, { status: 'loading', leavesAt: 40 }); stock(s, SITE.mandi, GOOD.grain, 4); return s; },
+  railheadGround: railhead(0, 0.5),
+  railheadFrame: railhead(1, 0.6),
+  railheadFitting: railhead(2, 0.4, { kit: 0 as ProjectState['kit'], shiftsLast: fx(2) }),
+  railheadStalled: railhead(1, 0.6, stalled({ kind: 'goods', good: GOOD.steelwork, short: fx(1) })),
+  railhead: () => { const s = fresh(); siding(s); building(s, BUILDING.railhead, RAILHEAD, SITE.mandi); train(s, SERVICE.grainTrain, { status: 'loading', leavesAt: 40 }); return s; },
+  /** The kitchen's hall, waiting for its kit. */
+  kitchenWaits: () => { const s = fresh(); project(s, { kind: 'building', type: BUILDING.commonKitchen, spot: { ground: GROUND.harbour, x: 12, y: 7, turn: 0 } }, SITE.millLand, { stage: 2, done: fx(0), ...stalled({ kind: 'kit', order: null }) }); return s; },
+  kitchen: () => { const s = fresh(); building(s, BUILDING.commonKitchen, { ground: GROUND.harbour, x: 12, y: 7, turn: 0 }, SITE.millLand); return s; },
+  /** The works freight waits at Ambala for the grain to pass. */
+  held: () => {
+    const s = fresh();
+    train(s, SERVICE.worksNorth, { status: 'held', path: PATH.singleLine, stretch: STRETCH.ambalaSaharanpur, along: FIXED_ONE, behind: SERVICE.grainTrain }, [[GOOD.masonry, 1]]);
+    train(s, SERVICE.grainTrain, { path: PATH.singleLine, stretch: STRETCH.ludhianaAmbala, along: fx(0.9) }, [[GOOD.grain, 2.5]]);
+    return s;
+  },
+  quayEmpty: () => { const s = fresh(); for (const g of [GOOD.grain, GOOD.steelwork, GOOD.masonry, GOOD.kits]) stock(s, SITE.docks, g, 0); return s; },
+  quayFull: () => { const s = fresh(); stock(s, SITE.docks, GOOD.grain, 6); stock(s, SITE.docks, GOOD.steelwork, 2); return s; },
+  /** One of every sort on the Plain, at work; then the same idle, and shut. */
+  built: () => every(null),
+  idle: () => every('noCrew'),
+  shut: () => every('shut'),
+};
+function every(idle: BuildingState['idle']): Made {
+  const s = fresh();
+  const at = (ground: BuildingSpot['ground'], x: number, y: number): BuildingSpot => ({ ground, x, y, turn: 0 });
+  const all: [BuildingState['type'], BuildingSpot, SiteId][] = [
+    [BUILDING.railhead, RAILHEAD, SITE.mandi], [BUILDING.coveredStore, at(GROUND.plain, 16, 11), SITE.mandi], [BUILDING.housing, at(GROUND.plain, 2, 11), SITE.mandi], [BUILDING.canteen, at(GROUND.plain, 9, 14), SITE.villages], [BUILDING.creche, at(GROUND.plain, 11, 14), SITE.villages],
+    [BUILDING.rechargeWell, at(GROUND.plain, 9, 17), SITE.canalAndWells], [BUILDING.linedCourse, at(GROUND.plain, 12, 3), SITE.canalAndWells], [BUILDING.commonKitchen, at(GROUND.harbour, 12, 7), SITE.millLand],
+    [BUILDING.schoolWorkshop, at(GROUND.harbour, 15, 11), SITE.dockSchool], [BUILDING.jig, at(GROUND.works, 8, 6), SITE.kitShop], [BUILDING.canteen, at(GROUND.works, 20, 9), SITE.worksCanteen], [BUILDING.canteen, at(GROUND.junction, 11, 15), SITE.colonyCanteen],
+  ];
+  siding(s);
+  for (const [type, spot, site] of all) building(s, type, spot, site, { idle, use: idle === 'shut' ? null : 0 });
+  return s;
+}
+
+/** Moves every train of a state on by so many ticks of the clock, over and over the same stretch: enough to see them run. */
+export function roll(s: WorldState, ticks: number): void {
+  s.clock.turn += 1;
+  for (const t of s.works?.trains ?? []) {
+    if (t.status !== 'running' || t.stretch === null) continue;
+    const [a, b] = grainLine.map?.stretches[t.stretch]?.at ?? [];
+    if (!a || !b) continue;
+    const length = Math.hypot(a.x - b.x, a.y - b.y);
+    t.along = Math.min(FIXED_ONE, t.along + Math.round((150 * ticks * 1000) / length)) as Fixed;
+  }
+}
+export { REGION };

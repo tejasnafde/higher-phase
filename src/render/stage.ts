@@ -2,50 +2,76 @@
 // scene goes to a target with depth, the corners are darkened from that depth,
 // and one last pass sets the tones the way ink would.
 import {
-  BufferAttribute, BufferGeometry, Camera, Color, DepthTexture, HalfFloatType, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
-  NoBlending, OrthographicCamera, PerspectiveCamera, RedFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedIntType, Vector2, Vector3,
+  BufferAttribute, BufferGeometry, Camera, Color, DepthTexture, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
+  NoBlending, OrthographicCamera, PerspectiveCamera, RedFormat, RGBFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, UnsignedIntType, Vector2, Vector3,
   WebGLRenderer, WebGLRenderTarget, type Texture,
 } from 'three';
 import { eyeOf, LENS, type Pose } from './camera';
 import { createLight, type Light } from './light';
+import { GRADES, Pace } from './pace';
+import type { RenderQuality } from '../shared/render';
 
-const SHADOW = 2048;
+/** Above this distance people and carts are too small for their shadows to be seen to move. */
+export const MOVERS_SEEN = 650;
 const AO_VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 /** What a frame cost, for the measuring page. */
 export interface Cost { calls: number; triangles: number }
 
-/** One sun, two maps: a fine one round what is looked at and a wide one behind it. */
-class ShadowMap {
+function shadowTarget(size: number): WebGLRenderTarget {
+  const depth = new DepthTexture(size, size, UnsignedIntType);
+  depth.compareFunction = LessEqualCompare;
+  depth.minFilter = LinearFilter;
+  depth.magFilter = LinearFilter;
+  return new WebGLRenderTarget(size, size, { format: RedFormat, type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, depthTexture: depth, generateMipmaps: false });
+}
+
+/**
+ * One sun, two maps: a fine one round what is looked at and a wide one behind it. A map covers more than is asked
+ * for, and is drawn again only when what is asked for leaves it.
+ */
+export class ShadowMap {
   readonly camera = new OrthographicCamera();
-  readonly target: WebGLRenderTarget;
+  target: WebGLRenderTarget;
   /** Middle and radius on the land of what it covers. */
   readonly at = new Vector3();
   radius = 0;
   texel = 1;
+  /** To be drawn again in this frame. */
+  stale = true;
   private readonly right = new Vector3();
   private readonly up = new Vector3();
+  private readonly spot = new Vector3();
   private readonly bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-  constructor() {
+  constructor(private size: number) {
     this.camera.matrixWorldAutoUpdate = false;
-    const depth = new DepthTexture(SHADOW, SHADOW, UnsignedIntType);
-    depth.compareFunction = LessEqualCompare;
-    depth.minFilter = LinearFilter;
-    depth.magFilter = LinearFilter;
-    this.target = new WebGLRenderTarget(SHADOW, SHADOW, { format: RedFormat, type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, depthTexture: depth, generateMipmaps: false });
+    this.target = shadowTarget(size);
   }
-  /** Fits the map round a disc of land. Sizes go in steps and the middle by whole texels, so that edges do not crawl. */
+  resize(size: number): void {
+    if (size === this.size) return;
+    this.dispose();
+    this.size = size;
+    this.target = shadowTarget(size);
+    this.radius = 0;
+    this.stale = true;
+  }
+  /** Covers a disc of land. The middle goes by whole texels, so that edges do not crawl. */
   fit(x: number, z: number, wanted: number, sun: Vector3, from: Matrix4): void {
-    const radius = 1.18 ** Math.ceil(Math.log(wanted) / Math.log(1.18));
-    this.radius = radius;
-    const half = radius * sun.y + Math.min(60, radius * 0.4);
     this.right.set(-sun.z, 0, sun.x).normalize();
     this.up.crossVectors(sun, this.right).normalize();
-    const tx = (2 * radius) / SHADOW;
-    const ty = (2 * half) / SHADOW;
-    this.at.set(x, 0, z);
-    const a = Math.round(this.at.dot(this.right) / tx) * tx;
-    const b = Math.round(this.at.dot(this.up) / ty) * ty;
+    this.spot.set(x, 0, z);
+    // By the land and not by the map: along the sun's way the map reaches far, but what throws the shadows was picked by the disc.
+    const held = Math.hypot(x - this.at.x, z - this.at.z) + wanted <= this.radius;
+    if (held && this.radius < wanted * 1.75) return;
+    this.stale = true;
+    const radius = wanted * 1.22;
+    this.radius = radius;
+    const half = radius * sun.y + Math.min(60, radius * 0.4);
+    const tx = (2 * radius) / this.size;
+    const ty = (2 * half) / this.size;
+    this.at.copy(this.spot);
+    const a = Math.round(this.spot.dot(this.right) / tx) * tx;
+    const b = Math.round(this.spot.dot(this.up) / ty) * ty;
     const c = this.at.dot(sun);
     const reach = radius * Math.hypot(sun.x, sun.z) + 160;
     this.camera.left = -radius;
@@ -61,7 +87,7 @@ class ShadowMap {
     from.copy(this.bias).multiply(this.camera.projectionMatrix).multiply(this.camera.matrixWorldInverse);
     this.texel = tx;
   }
-  dispose(): void { this.target.dispose(); this.target.depthTexture?.dispose(); }
+  dispose(): void { this.target.depthTexture?.dispose(); this.target.dispose(); }
 }
 
 export class Stage {
@@ -70,13 +96,24 @@ export class Stage {
   /** What is seen, and what only throws its shadow. */
   readonly scene = new Scene();
   readonly shades = [new Scene(), new Scene()] as const;
+  /** What walks and drives throws its shadow apart from what stands still. */
+  readonly movers = new Scene();
   readonly camera = new PerspectiveCamera(LENS, 1, 1, 40000);
-  readonly shadows = [new ShadowMap(), new ShadowMap()] as const;
+  readonly shadows = [new ShadowMap(GRADES.medium.shadow), new ShadowMap(GRADES.medium.shadow)] as const;
   /** Width of a pixel at a distance of one metre. */
   readonly pixel = { value: 0.001 };
   readonly cost: Cost = { calls: 0, triangles: 0 };
+  /** Parts of the work the bench leaves out, to see what they cost. */
+  readonly without = new Set<string>();
   width = 1;
   height = 1;
+  /** Metres from the eye to what it looks at. */
+  distance = 1;
+  readonly pace = new Pace();
+  quality: RenderQuality = 'medium';
+  private ratio = 1;
+  private live: WebGLRenderTarget | null = null;
+  private held = false;
   private film: WebGLRenderTarget | null = null;
   private corners: WebGLRenderTarget | null = null;
   private readonly flat = new Scene();
@@ -90,21 +127,17 @@ export class Stage {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.renderer.info.autoReset = false;
+    this.renderer.autoClear = false;
     this.renderer.setClearColor(new Color(0, 0, 0), 1);
     this.light = createLight(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
-    for (const s of [this.scene, ...this.shades, this.flat]) s.matrixWorldAutoUpdate = false;
-    const [near, wide] = this.shadows;
-    const u = this.light.uniforms;
-    (u.uShadow0 as { value: Texture | null }).value = near.target.depthTexture;
-    (u.uShadow1 as { value: Texture | null }).value = wide.target.depthTexture;
-    (u.uShadowSize as { value: number }).value = SHADOW;
+    for (const s of [this.scene, ...this.shades, this.movers, this.flat]) s.matrixWorldAutoUpdate = false;
     this.cornerPass = new ShaderMaterial({
       name: 'corners', depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: AO_VERTEX,
-      uniforms: { uDepth: { value: null }, uBack: { value: new Matrix4() }, uRange: { value: new Vector2() }, uScale: { value: new Vector2() }, uTexel: { value: new Vector2() } },
+      uniforms: { uDepth: { value: null }, uBack: { value: new Matrix4() }, uRange: { value: new Vector2() }, uScale: { value: new Vector2() }, uTexel: { value: new Vector2() }, uShare: { value: new Vector2() } },
       fragmentShader: /* glsl */ `
         varying vec2 vUv;
-        uniform sampler2D uDepth; uniform mat4 uBack; uniform vec2 uRange; uniform vec2 uScale; uniform vec2 uTexel;
-        float away(vec2 uv) { float d = texture2D(uDepth, uv).r * 2.0 - 1.0; return 2.0 * uRange.x * uRange.y / (uRange.y + uRange.x - d * (uRange.y - uRange.x)); }
+        uniform sampler2D uDepth; uniform mat4 uBack; uniform vec2 uRange; uniform vec2 uScale; uniform vec2 uTexel; uniform vec2 uShare;
+        float away(vec2 uv) { float d = texture2D(uDepth, clamp(uv, 0.0, 1.0) * uShare).r * 2.0 - 1.0; return 2.0 * uRange.x * uRange.y / (uRange.y + uRange.x - d * (uRange.y - uRange.x)); }
         vec3 point(vec2 uv) { float z = away(uv); vec4 p = uBack * vec4(uv * 2.0 - 1.0, 1.0, 1.0); return p.xyz / -p.z * z; }
         void main() {
           // From the middle of a pixel of the full picture; between two, neighbours fall together and draw lines.
@@ -119,29 +152,35 @@ export class Stage {
           float radius = clamp(z * 0.014, 0.5, 16.0);
           float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832;
           float sum = 0.0;
-          for (int i = 0; i < 12; i++) {
-            float f = (float(i) + 0.5) / 12.0;
+          for (int i = 0; i < 10; i++) {
+            float f = (float(i) + 0.5) / 10.0;
             float a = turn + float(i) * 2.39996;
             vec2 o = vec2(cos(a), sin(a)) * sqrt(f) * radius / z * uScale;
             vec3 d = point(uv + o) - p;
             float len = length(d);
             sum += max(dot(d / max(len, 0.0001), n) - 0.06, 0.0) * (1.0 - smoothstep(radius * 0.8, radius * 2.2, len));
           }
-          gl_FragColor = vec4(clamp(1.0 - sum / 12.0 * 2.1, 0.0, 1.0));
+          gl_FragColor = vec4(clamp(1.0 - sum / 10.0 * 2.1, 0.0, 1.0));
         }`,
     });
     this.printPass = new ShaderMaterial({
       name: 'print', depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: AO_VERTEX,
-      uniforms: { uFilm: { value: null }, uCorners: { value: null }, uTexel: { value: new Vector2() }, uTurn: { value: 0 } },
+      uniforms: { uFilm: { value: null }, uCorners: { value: null }, uTexel: { value: new Vector2() }, uTurn: { value: 0 }, uShare: { value: new Vector2() }, uCorner: { value: 1 } },
       fragmentShader: /* glsl */ `
         varying vec2 vUv;
-        uniform sampler2D uFilm; uniform sampler2D uCorners; uniform vec2 uTexel; uniform float uTurn;
+        uniform sampler2D uFilm; uniform sampler2D uCorners; uniform vec2 uTexel; uniform float uTurn; uniform vec2 uShare; uniform float uCorner;
         vec3 film(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
         void main() {
-          vec3 c = texture2D(uFilm, vUv).rgb;
-          float ao = 0.0;
-          for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) ao += texture2D(uCorners, vUv + (vec2(float(x), float(y)) - 1.5) * uTexel).r;
-          ao /= 16.0;
+          // Only a part of the film is used when frames ran over.
+          vec2 at = vUv * uShare;
+          vec3 c = texture2D(uFilm, at).rgb;
+          float ao = 1.0;
+          if (uCorner > 0.5) {
+            // Four taps between texels average four by four of them.
+            vec2 most = uShare - uTexel * 1.5;
+            ao = 0.25 * (texture2D(uCorners, min(at + uTexel, most)).r + texture2D(uCorners, min(at - uTexel, most)).r
+              + texture2D(uCorners, min(at + vec2(uTexel.x, -uTexel.y), most)).r + texture2D(uCorners, min(at + vec2(-uTexel.x, uTexel.y), most)).r);
+          }
           float bright = dot(c, vec3(0.2126, 0.7152, 0.0722));
           c *= mix(ao, 1.0, smoothstep(0.7, 2.6, bright) * 0.6);
           c = film(c * 0.66);
@@ -169,22 +208,44 @@ export class Stage {
   resize(width: number, height: number, ratio: number): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);
-    // Beyond one and a half the eye gains little here and the GPU loses much.
-    const r = Math.min(ratio, 1.5);
+    this.ratio = ratio;
+    this.expose();
+  }
+  setQuality(level: RenderQuality): void {
+    if (level === this.quality && this.film) return;
+    this.quality = level;
+    this.expose();
+  }
+  /** Makes the film for the size and the grade. The film keeps its size while the pace changes; only less of it is used. */
+  private expose(): void {
+    const grade = GRADES[this.quality];
+    const r = Math.min(this.ratio, grade.ratio);
     this.renderer.setPixelRatio(r);
     this.renderer.setSize(this.width, this.height, false);
-    const w = Math.floor(this.width * r);
-    const h = Math.floor(this.height * r);
+    const w = Math.max(1, Math.floor(this.width * r));
+    const h = Math.max(1, Math.floor(this.height * r));
     this.film?.depthTexture?.dispose();
     this.film?.dispose();
     this.corners?.dispose();
-    this.film = new WebGLRenderTarget(w, h, { type: HalfFloatType, samples: 4, depthTexture: new DepthTexture(w, h, UnsignedIntType), generateMipmaps: false });
+    // Eleven, eleven and ten bits: half the memory of half floats, and memory is what a pixel costs here.
+    this.film = new WebGLRenderTarget(w, h, { format: RGBFormat, type: UnsignedInt101111Type, samples: grade.samples, depthTexture: new DepthTexture(w, h, UnsignedIntType), generateMipmaps: false });
+    this.film.scissorTest = true;
     this.corners = new WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), { format: RedFormat, type: UnsignedByteType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
+    this.corners.scissorTest = true;
+    for (const s of this.shadows) s.resize(grade.shadow);
+    this.live?.depthTexture?.dispose();
+    this.live?.dispose();
+    this.live = shadowTarget(grade.shadow);
+    this.held = false;
+    const u = this.light.uniforms;
+    (u.uShadow1 as { value: Texture | null }).value = this.shadows[1].target.depthTexture;
+    (u.uShadowSize as { value: number }).value = grade.shadow;
     this.camera.aspect = this.width / this.height;
   }
 
   /** Points the camera. `shift` moves the middle of the picture, in CSS pixels, into the part no panel covers. */
   aim(pose: Pose, shiftX: number, shiftY: number): void {
+    this.distance = pose.distance;
     const e = eyeOf(pose);
     this.camera.position.set(e.x, e.y, e.z);
     this.camera.up.set(0, 1, 0);
@@ -203,9 +264,44 @@ export class Stage {
     const a = (pose.heading * Math.PI) / 180;
     const wide = Math.max(1, this.camera.aspect / 1.6);
     const d = Math.min(pose.distance, 9000);
-    this.shadows[0].fit(pose.at.x + Math.sin(a) * d * 0.08, pose.at.z - Math.cos(a) * d * 0.08, d * 0.56 * wide, sun, u.uShadowFrom0?.value as Matrix4);
-    this.shadows[1].fit(pose.at.x + Math.sin(a) * d * 1.3, pose.at.z - Math.cos(a) * d * 1.3, d * 2.2 * wide, sun, u.uShadowFrom1?.value as Matrix4);
-    (u.uShadowTexel?.value as Vector2).set(this.shadows[0].texel, this.shadows[1].texel);
+    const [near, broad] = this.shadows;
+    near.fit(pose.at.x + Math.sin(a) * d * 0.08, pose.at.z - Math.cos(a) * d * 0.08, d * 0.56 * wide, sun, u.uShadowFrom0?.value as Matrix4);
+    // Not both in one frame, if it can wait for one.
+    if (near.stale && !this.held && broad.radius > 0) this.held = true;
+    else {
+      this.held = false;
+      broad.fit(pose.at.x + Math.sin(a) * d * 1.3, pose.at.z - Math.cos(a) * d * 1.3, d * 2.2 * wide, sun, u.uShadowFrom1?.value as Matrix4);
+    }
+    (u.uShadowTexel?.value as Vector2).set(near.texel, broad.texel);
+  }
+
+  /** The sun's maps. What stands still is kept; what moves is drawn over a copy of it. */
+  private castShadows(): void {
+    const { renderer, live } = this;
+    if (!live) return;
+    for (const i of [0, 1] as const) {
+      const s = this.shadows[i];
+      if (!s.stale) continue;
+      s.stale = false;
+      renderer.setRenderTarget(s.target);
+      renderer.clear(true, true, false);
+      renderer.render(this.shades[i], s.camera);
+    }
+    const near = this.shadows[0];
+    const slot = this.light.uniforms.uShadow0 as { value: Texture | null };
+    slot.value = near.target.depthTexture;
+    if (this.distance > MOVERS_SEEN) return;
+    renderer.setRenderTarget(live);
+    renderer.clear(true, true, false);
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const frameOf = (t: WebGLRenderTarget): WebGLFramebuffer => (renderer.properties.get(t) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer;
+    renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, frameOf(near.target));
+    renderer.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, frameOf(live));
+    gl.blitFramebuffer(0, 0, live.width, live.height, 0, 0, live.width, live.height, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    renderer.setRenderTarget(null);
+    renderer.setRenderTarget(live);
+    renderer.render(this.movers, near.camera);
+    slot.value = live.depthTexture;
   }
 
   /** Draws one frame. */
@@ -213,14 +309,16 @@ export class Stage {
     const { film, corners, renderer } = this;
     if (!film || !corners) return;
     renderer.info.reset();
-    for (const i of [0, 1] as const) {
-      const s = this.shadows[i];
-      renderer.setRenderTarget(s.target);
-      renderer.clear(true, true, false);
-      renderer.render(this.shades[i], s.camera);
-    }
+    if (!this.without.has('shadow')) this.castShadows();
+    const share = this.pace.share;
+    const w = Math.max(1, Math.round(film.width * share));
+    const h = Math.max(1, Math.round(film.height * share));
+    film.viewport.set(0, 0, w, h);
+    film.scissor.set(0, 0, w, h);
     renderer.setRenderTarget(film);
-    renderer.render(this.scene, this.camera);
+    renderer.clear(true, true, false);
+    if (this.without.size > 0) this.scene.traverse((o) => { const m = (o as Mesh).material as ShaderMaterial | undefined; if (m) o.layers.set(this.without.has(m.name) ? 1 : 0); });
+    if (!this.without.has('scene')) renderer.render(this.scene, this.camera);
 
     const c = this.cornerPass.uniforms;
     (c.uDepth as { value: Texture | null }).value = film.depthTexture;
@@ -228,15 +326,23 @@ export class Stage {
     (c.uRange?.value as Vector2).set(this.camera.near, this.camera.far);
     const t = Math.tan((LENS * Math.PI) / 360);
     (c.uScale?.value as Vector2).set(0.5 / (t * this.camera.aspect), 0.5 / t);
-    (c.uTexel?.value as Vector2).set(1 / film.width, 1 / film.height);
+    (c.uTexel?.value as Vector2).set(1 / w, 1 / h);
+    (c.uShare?.value as Vector2).set(w / film.width, h / film.height);
+    const cw = Math.max(1, Math.round(corners.width * share));
+    const ch = Math.max(1, Math.round(corners.height * share));
+    corners.viewport.set(0, 0, cw, ch);
+    corners.scissor.set(0, 0, cw, ch);
+    const darken = GRADES[this.quality].corners && !this.without.has('ao');
     this.screen.material = this.cornerPass;
     renderer.setRenderTarget(corners);
-    renderer.render(this.flat, this.flatCamera);
+    if (darken) renderer.render(this.flat, this.flatCamera);
 
     const p = this.printPass.uniforms;
     (p.uFilm as { value: Texture | null }).value = film.texture;
     (p.uCorners as { value: Texture | null }).value = corners.texture;
     (p.uTexel?.value as Vector2).set(1 / corners.width, 1 / corners.height);
+    (p.uShare?.value as Vector2).set(w / film.width, h / film.height);
+    (p.uCorner as { value: number }).value = darken ? 1 : 0;
     this.screen.material = this.printPass;
     renderer.setRenderTarget(null);
     renderer.render(this.flat, this.flatCamera);
@@ -249,6 +355,8 @@ export class Stage {
     this.film?.dispose();
     this.corners?.dispose();
     for (const s of this.shadows) s.dispose();
+    this.live?.depthTexture?.dispose();
+    this.live?.dispose();
     this.screen.geometry.dispose();
     this.cornerPass.dispose();
     this.printPass.dispose();

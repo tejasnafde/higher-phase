@@ -249,19 +249,22 @@ export const YARDS = {
   wheatStrip: (): Model => { const g = new Solid(); g.paint('#cfa866', 'wheat').grounded(0.8).box(-20, 0, -5, 20, 0.8, 5); return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 5000 }] }; },
   /** Kitchen garden: beds of vegetables behind a hedge of cut thorn. */
   garden: (): Model => {
-    const g = new Solid();
-    const rnd = chance(12);
-    g.paint('#7c6145', 'furrow').box(-11, 0, -7, 11, 0.1, 7, 'd');
-    for (let i = 0; i < 9; i += 1) {
-      const z = -6 + i * 1.5;
-      if (i === 4) continue;
-      g.paint(rnd.of(['#5f7538', '#74824a', '#4f6a3a', '#8a8b4a']), 'fodder', { open: 0.85 });
-      const h = rnd.span(0.25, 0.8);
-      g.sheet(10, 3, (u, v) => [-10.4 + u * 20.8, 0.08 + Math.sin(v * Math.PI) * h * (0.75 + 0.25 * Math.sin(u * 40 + i)), z + 0.5 - v], 21, 1.6);
-    }
-    g.paint('#7d6a4e', 'straw', { open: 0.8 });
-    for (const s of [1, -1]) g.box(-11.4, 0, s * 7.3 - 0.25, 11.4, 0.85, s * 7.3 + 0.25).box(s * 11.4 - 0.25, 0, -7, s * 11.4 + 0.25, 0.85, s === 1 ? 4.5 : 7);
-    return { finish: 'solid', lods: [{ geometry: g.build(), until: 4000 }] };
+    const beds = (nu: number, nv: number): Solid => {
+      const g = new Solid();
+      const rnd = chance(12);
+      g.paint('#7c6145', 'furrow').box(-11, 0, -7, 11, 0.1, 7, 'd');
+      for (let i = 0; i < 9; i += 1) {
+        const z = -6 + i * 1.5;
+        if (i === 4) continue;
+        g.paint(rnd.of(['#5f7538', '#74824a', '#4f6a3a', '#8a8b4a']), 'fodder', { open: 0.85 });
+        const h = rnd.span(0.25, 0.8);
+        g.sheet(nu, nv, (u, v) => [-10.4 + u * 20.8, 0.08 + Math.sin(v * Math.PI) * h * (0.75 + 0.25 * Math.sin(u * 40 + i)), z + 0.5 - v], 21, 1.6);
+      }
+      g.paint('#7d6a4e', 'straw', { open: 0.8 });
+      for (const s of [1, -1]) g.box(-11.4, 0, s * 7.3 - 0.25, 11.4, 0.85, s * 7.3 + 0.25).box(s * 11.4 - 0.25, 0, -7, s * 11.4 + 0.25, 0.85, s === 1 ? 4.5 : 7);
+      return g;
+    };
+    return { finish: 'solid', shade: 1, lods: [{ geometry: beds(10, 3).build(), until: 350 }, { geometry: beds(1, 2).build(), until: 4000 }] };
   },
   /** Bricks fresh from the kiln, for somebody's next room. */
   brickStack: (): Model => {

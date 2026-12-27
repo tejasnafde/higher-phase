@@ -125,13 +125,15 @@ flat varying vec2 vDrill;
 uniform sampler2D uSigns;
 #endif
 #ifdef LAND
-uniform sampler2D uGroundMap;
-uniform vec4 uGroundRect;
+uniform sampler2DArray uGroundMap;
+uniform vec4 uGroundRect[4];
+uniform vec4 uCountry[5];
+#ifdef SEA
+uniform vec4 uSea[4];
+#endif
 #endif
 
-vec3 leaned(vec3 n, vec3 at, vec2 uv, vec2 lean) {
-  vec3 q0 = dFdx(at), q1 = dFdy(at);
-  vec2 s0 = dFdx(uv), s1 = dFdy(uv);
+vec3 leaned(vec3 n, vec3 q0, vec3 q1, vec2 s0, vec2 s1, vec2 lean) {
   vec3 a = cross(q1, n), b = cross(n, q0);
   vec3 t = a * s0.x + b * s1.x, u = a * s0.y + b * s1.y;
   float d = max(dot(t, t), dot(u, u));
@@ -152,6 +154,8 @@ void main() {
   vec3 paint = vTone;
   #ifdef SIGN
   vec4 look = vec4(pow(texture2D(uSigns, vUv).rgb, vec3(2.2)) * 0.5, 1.0);
+  #elif defined(LAND)
+  vec4 look = vec4(0.5);
   #else
   vec4 look = texture(uSurfaces, vec3(vUv, vLayer));
   #endif
@@ -167,14 +171,24 @@ void main() {
   if (solid < 0.08) discard;
   #endif
 
-  vec4 lean = texture(uRelief, vec3(vUv, vLayer));
-  float nearby = 1.0 - smoothstep(180.0, 900.0, far);
+  // The grain of a surface is read only where it can be seen; the slopes are taken outside of the branch, as they must be.
+  float rough = 0.9;
+  vec3 face = n;
+  #if !defined(LEAVES) && !defined(LAND)
   #ifdef CROP
-  nearby = 1.0 - smoothstep(60.0, 420.0, far);
+  float nearby = 1.0 - smoothstep(60.0, 300.0, far);
+  #else
+  float nearby = 1.0 - smoothstep(120.0, 480.0, far);
   #endif
-  vec3 face = leaned(n, vAt, vUv, (lean.xy * 2.0 - 1.0) * nearby);
-  float rough = lean.b;
-  open *= mix(1.0, lean.a, nearby);
+  vec2 gx = dFdx(vUv), gy = dFdy(vUv);
+  vec3 q0 = dFdx(vAt), q1 = dFdy(vAt);
+  if (nearby > 0.0) {
+    vec4 lean = textureGrad(uRelief, vec3(vUv, vLayer), gx, gy);
+    face = leaned(n, q0, q1, gx, gy, (lean.xy * 2.0 - 1.0) * nearby);
+    rough = mix(0.9, lean.b, nearby);
+    open *= mix(1.0, lean.a, nearby);
+  }
+  #endif
   vec3 body = paint * look.rgb * 2.0;
 
   #ifdef CROP
@@ -189,6 +203,13 @@ void main() {
     body *= 1.0 + ripe;
     body.b *= 1.0 - ripe * 0.35;
     body.g *= 1.0 + (0.5 - near.r) * 0.1;
+    // Seen from high up a district of ripe wheat is not one yellow: soils differ, some was sown late, some is cut.
+    float high = smoothstep(900.0, 5000.0, far);
+    if (high > 0.0) {
+      vec4 land = texture2D(uClouds, vAt.xz / 5300.0);
+      vec3 calm = mix(vec3(dot(body, vec3(0.3, 0.55, 0.15))), body, 0.66) * vec3(0.96, 0.93, 0.98);
+      body = mix(body, calm * mix(vec3(0.72, 0.8, 0.7), vec3(1.1, 1.02, 0.94), smoothstep(0.3, 0.7, land.g)), high);
+    }
     float wheel = abs(fract(across / 18.0) - 0.5) * 18.0;
     float marks = 1.0 - smoothstep(0.25, 0.5, abs(wheel - 1.0));
     body *= 1.0 - marks * 0.3 * (1.0 - smoothstep(400.0, 1400.0, far)) * step(12.5, vLayer) * step(vLayer, 13.5);
@@ -217,45 +238,65 @@ void main() {
   #endif
 
   #ifdef LAND
-  vec2 g = (vAt.xz - uGroundRect.xy) / uGroundRect.zw;
-  vec4 map = texture2D(uGroundMap, g);
-  float on = step(0.0, min(g.x, g.y)) * step(max(g.x, g.y), 1.0);
+  vec2 gx = dFdx(vAt.xz), gy = dFdy(vAt.xz);
+  #ifdef SEA
+  // The sea lies lower than the land, so the land leaves a hole for it.
+  for (int i = 0; i < 4; i++) { vec2 q = (vAt.xz - uSea[i].xy) / uSea[i].zw; if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) discard; }
+  #endif
+  vec4 map = vec4(0.5, 1.0, 0.0, 0.0);
+  float beyond = 1e9;
+  for (int i = 0; i < 4; i++) {
+    vec4 r = uGroundRect[i];
+    vec2 g = (vAt.xz - r.xy) / r.zw;
+    if (min(g.x, g.y) > 0.0 && max(g.x, g.y) < 1.0) map = textureGrad(uGroundMap, vec3(g, float(i)), gx / r.zw, gy / r.zw);
+  }
+  for (int i = 0; i < 5; i++) {
+    vec4 r = uCountry[i];
+    vec2 off = max(r.xy - vAt.xz, vAt.xz - r.xy - r.zw);
+    beyond = min(beyond, max(off.x, off.y));
+  }
+  beyond = smoothstep(-300.0, 20.0, beyond);
   vec4 wide = texture2D(uClouds, vAt.xz / 640.0);
   vec4 near = texture2D(uClouds, vAt.xz / 73.0);
-  vec4 close = texture2D(uClouds, vAt.xz / 11.0);
-  map = mix(vec4(0.5, 1.0, 0.0, 0.0), map, on);
-  float even = 1.0 - smoothstep(350.0, 1300.0, far);
-  close = mix(vec4(0.5), close, even);
-  vec4 fine = texture2D(uClouds, vAt.xz / 3.1);
-  float green = smoothstep(0.22, 0.78, map.r + (near.g - 0.5) * 0.42 + (close.b - 0.5) * 0.5 + (fine.b - 0.5) * 0.4);
-  vec4 grass = texture(uSurfaces, vec3(vAt.xz / 4.0, 14.0));
-  vec4 soil = texture(uSurfaces, vec3(vAt.xz / 7.0, 11.0));
-  vec4 leanG = texture(uRelief, vec3(vAt.xz / 4.0, 14.0));
-  vec4 leanS = texture(uRelief, vec3(vAt.xz / 7.0, 11.0));
   // Seen from the air a tile would show as a net, so it gives way to larger, uneven fields.
-  float seen = 1.0 - smoothstep(120.0, 700.0, far);
+  float seen = 1.0 - smoothstep(120.0, 600.0, far);
+  float even = 1.0 - smoothstep(350.0, 1300.0, far);
+  vec4 close = vec4(0.5);
+  float fine = 0.5;
+  if (even > 0.0) close = mix(close, textureGrad(uClouds, vAt.xz / 11.0, gx / 11.0, gy / 11.0), even);
   vec3 flatTone = vec3(0.43 + (near.b - 0.5) * 0.16 + (close.g - 0.5) * 0.2 * even);
-  grass.rgb = mix(flatTone * vec3(1.06, 1.0, 0.9), grass.rgb, seen);
-  soil.rgb = mix(flatTone * 1.12, soil.rgb, seen);
-  vec3 grassy = mix(vec3(0.27, 0.215, 0.1), vec3(0.15, 0.155, 0.056), smoothstep(0.3, 0.75, wide.g * 0.5 + near.r * 0.5)) * grass.rgb * 2.0;
-  vec3 earthy = mix(vec3(0.33, 0.235, 0.145), vec3(0.43, 0.33, 0.215), near.g) * soil.rgb * 2.0;
+  vec3 grass = flatTone * vec3(1.06, 1.0, 0.9);
+  vec3 soil = flatTone * 1.12;
+  vec4 leanG = vec4(0.5, 0.5, 0.9, 1.0), leanS = leanG;
+  if (seen > 0.0) {
+    fine = textureGrad(uClouds, vAt.xz / 3.1, gx / 3.1, gy / 3.1).b;
+    grass = mix(grass, textureGrad(uSurfaces, vec3(vAt.xz / 4.0, 14.0), gx / 4.0, gy / 4.0).rgb, seen);
+    soil = mix(soil, textureGrad(uSurfaces, vec3(vAt.xz / 7.0, 11.0), gx / 7.0, gy / 7.0).rgb, seen);
+    leanG = mix(leanG, textureGrad(uRelief, vec3(vAt.xz / 4.0, 14.0), gx / 4.0, gy / 4.0), seen);
+    leanS = mix(leanS, textureGrad(uRelief, vec3(vAt.xz / 7.0, 11.0), gx / 7.0, gy / 7.0), seen);
+  }
+  float green = smoothstep(0.22, 0.78, map.r + (near.g - 0.5) * 0.42 + (close.b - 0.5) * 0.5 + (fine - 0.5) * 0.4);
+  vec3 grassy = mix(vec3(0.27, 0.215, 0.1), vec3(0.15, 0.155, 0.056), smoothstep(0.35, 0.8, wide.g * 0.25 + near.r * 0.25 + map.r * 0.55)) * grass * 2.0;
+  vec3 earthy = mix(vec3(0.33, 0.235, 0.145), vec3(0.43, 0.33, 0.215), near.g) * soil * 2.0;
   // Where feet and wheels go the ground is pale and beaten; where water stands it is dark.
   earthy *= mix(1.0, 1.22, map.b);
   body = mix(earthy, grassy, green * (1.0 - map.b * 0.85));
   body *= mix(1.0, 0.42, map.a);
   // Past the fields that are drawn one by one the country goes on as a quilt.
-  vec2 off = max(uGroundRect.xy - vAt.xz, vAt.xz - uGroundRect.xy - uGroundRect.zw);
-  float beyond = smoothstep(4000.0, 4300.0, max(off.x, off.y));
+  // From high up the strips that people sow on common ground show as a fainter one.
+  float strips = smoothstep(2200.0, 5200.0, far) * 0.6 * smoothstep(0.3, 0.55, map.r) * (1.0 - map.b) * (1.0 - map.a);
+  beyond = max(beyond, strips);
   if (beyond > 0.0) {
     vec2 id = floor(vAt.xz / vec2(230.0, 130.0));
     float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
     vec3 quilt = h < 0.74 ? vec3(0.62, 0.32, 0.075) * (0.85 + h * 0.4) : h < 0.88 ? vec3(0.5, 0.33, 0.13) : vec3(0.13, 0.2, 0.05);
+    quilt = mix(vec3(dot(quilt, vec3(0.3, 0.55, 0.15))), quilt, 0.66) * mix(vec3(0.69, 0.74, 0.69), vec3(1.06, 0.95, 0.92), smoothstep(0.3, 0.7, texture2D(uClouds, vAt.xz / 5300.0).g));
     body = mix(body, quilt * (0.8 + near.g * 0.4), beyond);
   }
   rough = mix(0.95, 0.35, map.a);
   open = map.g * mix(leanS.a, leanG.a, green);
   vec2 l = mix(leanS.xy, leanG.xy, green) * 2.0 - 1.0;
-  face = normalize(vec3(l.x * nearby, 1.0, l.y * nearby));
+  face = normalize(vec3(l.x, 1.0, l.y));
   #endif
 
   float cloud = cloudOver(vAt);
@@ -286,11 +327,17 @@ void main() {
   #ifndef LEAVES
   vec3 half_ = normalize(toEye + uSun);
   float gloss = 1.0 - rough;
+  if (gloss > 0.11) {
   float power = exp2(2.0 + gloss * 8.0);
   float edge = pow(1.0 - max(dot(face, toEye), 0.0), 5.0);
   float shine = pow(max(dot(face, half_), 0.0), power) * (power + 8.0) * 0.012 * gloss * gloss * (0.2 + edge);
   c += uSunColour * shine * shade * step(0.0, dot(n, uSun));
   c += skyAlong(reflect(-toEye, face)) * gloss * gloss * (0.05 + 0.5 * edge) * open;
+  }
+  #endif
+  #ifdef PLAIN
+  // A lamp that burns.
+  if (vLayer > 27.5) c = paint * 5.0;
   #endif
   c = throughAir(c, vAt);
   #ifdef CUT
@@ -338,10 +385,10 @@ const DEFINES: Record<Finish, Record<string, string>> = {
 };
 
 /** A material for the picture. */
-export function finish(light: Light, kind: Finish, extra: Record<string, IUniform> = {}): ShaderMaterial {
+export function finish(light: Light, kind: Finish, extra: Record<string, IUniform> = {}, defines: Record<string, string> = {}): ShaderMaterial {
   const cut = kind === 'leaves' || kind === 'stalks';
   return new ShaderMaterial({
-    name: kind, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light.uniforms, ...extra }, defines: { ...DEFINES[kind] },
+    name: kind, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light.uniforms, ...extra }, defines: { ...DEFINES[kind], ...defines },
     side: cut ? DoubleSide : FrontSide, alphaToCoverage: cut, polygonOffset: kind === 'land', polygonOffsetFactor: 1, polygonOffsetUnits: 8,
   });
 }
@@ -412,11 +459,11 @@ export function skyMaterial(light: Light): ShaderMaterial {
         float s = max(dot(d, uSun), 0.0);
         c += uGlow * smoothstep(0.99985, 0.99995, s) * 16.0;
         // The dust that lies on the land lies on the foot of the sky as well.
-        vec3 haze = mix(uSkyEdge * 0.86, uSkyTop * 1.25, 0.34 * (0.5 - 0.5 * dot(d, uSun))) + uGlow * (pow(s, 4.0) * 0.26 + 0.02);
+        vec3 haze = hazeAlong(d);
         // Long flat banks of cloud low over the land, lit along their lower edge.
         float bank = texture2D(uClouds, vec2(atan(d.x, d.z) * 0.55, d.y * 5.5 + 0.12)).g * 0.65 + texture2D(uClouds, vec2(atan(d.x, d.z) * 1.7, d.y * 17.0)).b * 0.35;
-        c = mix(c, uSkyEdge * 1.08 + uGlow * (0.1 + 0.3 * pow(s, 3.0)), smoothstep(0.47, 0.72, bank) * smoothstep(0.02, 0.07, d.y) * (1.0 - smoothstep(0.2, 0.4, d.y)) * 0.75);
-        c = mix(haze, c, smoothstep(-0.004, 0.055, d.y));
+        c = mix(c, uSkyEdge * 1.08 + uGlow * (0.1 + 0.3 * pow(s, 3.0)), smoothstep(0.47, 0.72, bank) * smoothstep(0.004, 0.035, d.y) * (1.0 - smoothstep(0.2, 0.4, d.y)) * 0.85);
+        c = mix(haze, c, smoothstep(-0.006, 0.026, d.y));
         gl_FragColor = vec4(c, 1.0);
       }`,
   });

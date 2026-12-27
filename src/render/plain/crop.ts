@@ -30,9 +30,10 @@ export class NearCrop {
   private readonly mesh: InstancedMesh;
   private readonly tint: InstancedBufferAttribute;
   private readonly m = new Matrix4();
+  private readonly maps: ParcelMap[] = [];
   private lastX = Number.NaN;
   private lastZ = Number.NaN;
-  constructor(private readonly stage: Stage, private readonly parcels: ParcelMap, material: ShaderMaterial) {
+  constructor(private readonly stage: Stage, material: ShaderMaterial) {
     const geometry = tuft().build();
     this.tint = new InstancedBufferAttribute(new Uint8Array(MOST * 4), 4, true).setUsage(DynamicDrawUsage);
     geometry.setAttribute('iTint', this.tint);
@@ -44,6 +45,8 @@ export class NearCrop {
     this.mesh.visible = false;
     stage.scene.add(this.mesh);
   }
+  /** Takes the fields of one more ground. */
+  sow(map: ParcelMap): void { this.maps.push(map); this.lastX = Number.NaN; }
   /** Sets the tufts round the land in front of the eye. */
   fill(heading: number): void {
     const eye = this.stage.camera.position;
@@ -55,6 +58,8 @@ export class NearCrop {
     if (Math.hypot(cx - this.lastX, cz - this.lastZ) < 4) return;
     this.lastX = cx;
     this.lastZ = cz;
+    let parcels: ParcelMap | null = null;
+    for (const p of this.maps) if (p.covers(cx, cz)) parcels = p;
     const mats = this.mesh.instanceMatrix.array as Float32Array;
     const tints = this.tint.array as Uint8Array;
     let n = 0;
@@ -65,7 +70,7 @@ export class NearCrop {
         const z = (j + 0.5) * STEP;
         const far = Math.hypot(x - eye.x, eye.y, z - eye.z);
         if (far > REACH || Math.hypot(x - cx, z - cz) > reach) continue;
-        const p = this.parcels.at(x, z);
+        const p = parcels?.at(x, z);
         if (!p || p.crop !== 'wheat') continue;
         const own = hash2(i, j, 5);
         // Towards the edge of the circle the tufts sink into the sheet.

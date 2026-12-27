@@ -103,6 +103,7 @@ export class ParcelMap {
       for (let z = z0; z < z1; z += 1) this.cells.fill(i + 1, z * this.w + x0, z * this.w + Math.max(x0, x1));
     });
   }
+  covers(x: number, z: number): boolean { const a = this.area; return x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1; }
   at(x: number, z: number): Parcel | null {
     const cx = Math.floor((x - this.area.x0) / this.step);
     const cz = Math.floor((z - this.area.z0) / this.step);

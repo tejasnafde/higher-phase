@@ -1,21 +1,18 @@
-// The Malwa at Sangrur, put on the stage: land, fields, water, the long bodies,
-// everything that stands and walks, wires and dust.
-import {
-  BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Material, type Object3D, Vector4,
-} from 'three';
-import type { GroundDef } from '../../shared/works';
-import { groundRect, middle, type Flat } from '../place';
-import { wires } from '../models/landmarks';
-import { paintSigns } from '../models/signs';
-import { modelOf } from '../registry';
-import { Scatter } from '../scatter';
-import { finish, puffMaterial, shadowOf, waterMaterial, wireMaterial } from '../material';
-import { pack } from '../solid';
-import type { Stage } from '../stage';
-import { SURFACE, type Surface } from '../surfaces';
-import { NearCrop } from './crop';
-import { layPlain, type Puff } from './layout';
-import { ParcelMap, type Crop, type Parcel } from './parcels';
+// A district on the stage: from its plain lists to meshes. It is put up in
+// small steps, so that the first picture does not wait for the whole country,
+// and it is taken out of the picture when the camera is far from it.
+import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Material, type Object3D } from 'three';
+import type { Layout, Puff } from './lay';
+import { wires } from './models/landmarks';
+import type { Palette } from './palette';
+import type { Rect } from './place';
+import { GRADES } from './pace';
+import type { Crop, Parcel } from './plain/parcels';
+import { modelOf } from './registry';
+import { Scatter } from './scatter';
+import { pack } from './solid';
+import type { Stage } from './stage';
+import { SURFACE, type Surface } from './surfaces';
 
 const LOOK: Readonly<Record<Crop, Surface>> = { wheat: 'wheat', cut: 'stubble', stubble: 'stubble', fodder: 'fodder', cane: 'fodder', ploughed: 'furrow' };
 
@@ -70,41 +67,19 @@ function fields(parcels: readonly Parcel[], sides: boolean): BufferGeometry {
   return g;
 }
 
-function flat(x0: number, z0: number, x1: number, z1: number, y: number, way: 'x' | 'z', cuts: number): BufferGeometry {
+function flat(x0: number, z0: number, x1: number, z1: number, y: number, way: 'x' | 'z', cuts: number, sea = false): BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
   for (let i = 0; i <= cuts; i += 1) {
     const t = i / cuts;
     if (way === 'x') { const x = x0 + (x1 - x0) * t; pos.push(x, y, z1, x, y, z0); } else { const z = z0 + (z1 - z0) * t; pos.push(x0, y, z, x1, y, z); }
-    uv.push(t, -1, t, 1);
+    uv.push(t, sea ? 0 : -1, t, sea ? 0 : 1);
     if (i < cuts) { const a = i * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-  g.setIndex(index);
-  g.computeBoundingSphere();
-  return g;
-}
-
-/** The land: small faces near the middle and ever larger ones outward, since a face of a hundred kilometres is not drawn true. */
-function land(centre: Flat): BufferGeometry {
-  const lines = [0];
-  for (let step = 220; (lines[lines.length - 1] as number) < 60000; step *= step > 440 || lines.length > 14 ? 1.45 : 1) lines.push((lines[lines.length - 1] as number) + step);
-  const cuts = [...lines.slice(1).reverse().map((l) => -l), ...lines];
-  const n = cuts.length;
-  const pos = new Float32Array(n * n * 3);
-  const index: number[] = [];
-  for (let j = 0; j < n; j += 1) {
-    for (let i = 0; i < n; i += 1) {
-      pos.set([centre.x + (cuts[i] as number), -0.03, centre.z + (cuts[j] as number)], (j * n + i) * 3);
-      if (i > 0 && j > 0) { const a = j * n + i; index.push(a - 1, a, a - n, a - 1, a - n, a - n - 1); }
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(pos, 3));
-  g.setAttribute('uv', new BufferAttribute(new Float32Array(n * n * 2), 2));
   g.setIndex(index);
   g.computeBoundingSphere();
   return g;
@@ -154,73 +129,63 @@ function puffs(list: readonly Puff[]): InstancedBufferGeometry {
   return g;
 }
 
-/** A district on the stage. */
-export interface District {
-  /** Call when the camera has moved. */
-  see(heading: number): void;
-  dispose(): void;
-}
+/** Things further from the camera than this are left to the land's own quilt. */
+const OUT_OF_SIGHT = 15000;
 
-export function createPlain(stage: Stage, ground: GroundDef): District {
-  const plan = layPlain(ground);
-  const { light } = stage;
-  const scatter = new Scatter(stage, light);
-  const own: { mesh: Object3D; geometry: BufferGeometry }[] = [];
-  const materials: Material[] = [];
-  const keep = <T extends Material>(m: T): T => { materials.push(m); return m; };
-  const show = (geometry: BufferGeometry, material: Material, shadow?: Material, order = 0): void => {
+export class District {
+  readonly scatter: Scatter;
+  private readonly own: { mesh: Object3D; geometry: BufferGeometry }[] = [];
+  /** Whether the camera is near enough for it to be drawn. */
+  seen = true;
+  /** Whether all of it stands. */
+  whole = false;
+  constructor(private readonly stage: Stage, private readonly palette: Palette, private readonly area: Rect) {
+    this.scatter = new Scatter(stage, palette);
+  }
+  private show(geometry: BufferGeometry, material: Material, shadow?: Material, order = 0): Mesh {
     const mesh = new Mesh(geometry, material);
     mesh.renderOrder = order;
-    stage.scene.add(mesh);
-    own.push({ mesh, geometry });
-    if (!shadow) return;
-    for (const s of stage.shades) { const m = new Mesh(geometry, shadow); s.add(m); own.push({ mesh: m, geometry }); }
-  };
-
-  const signs = paintSigns();
-  const solid = scatter.material('solid');
-  scatter.material('sign').picture.uniforms.uSigns = { value: signs };
-
-  // The land under everything.
-  const map = plan.map.finish();
-  const { area } = plan.map;
-  const base = land(middle(groundRect(ground)));
-  const count = base.attributes.position?.count ?? 0;
-  base.setAttribute('normal', new BufferAttribute(new Int8Array(count * 4).map((_, i) => (i % 4 === 1 ? 127 : 0)), 4, true));
-  base.setAttribute('tone', new BufferAttribute(new Uint8Array(count * 4).fill(128), 4, true));
-  base.setAttribute('bend', new BufferAttribute(new Uint8Array(count * 4).map((_, i) => (i % 4 === 3 ? 255 : 0)), 4, true));
-  show(base, keep(finish(light, 'land', { uGroundMap: { value: map }, uGroundRect: { value: new Vector4(area.x0, area.z0, area.x1 - area.x0, area.z1 - area.z0) } })), undefined, 5);
-
-  const cropMaterial = keep(finish(light, 'standing'));
-  const cropShadow = keep(shadowOf(light, 'crop'));
-  show(fields(plan.parcels.near, true), cropMaterial, cropShadow, 4);
-  show(fields(plan.parcels.far, false), cropMaterial, undefined, 4);
-  for (const b of plan.bodies) if (b.triangles > 0) show(b.build(), solid.picture, solid.shadow, 3);
-
-  const canal = keep(waterMaterial(light, { flow: 0.9, colour: [0.105, 0.125, 0.075] }));
-  const still = keep(waterMaterial(light, { flow: 0.05, colour: [0.07, 0.095, 0.04] }));
-  for (const w of plan.water) show(flat(w.x0, w.z0, w.x1, w.z1, w.y, w.way, 60), canal);
-  for (const p of plan.ponds) show(pool(p), still);
-
-  for (const [key, list] of plan.stands) scatter.add(key, modelOf(key), list);
-  show(wires(plan.spans), keep(wireMaterial(light, stage.pixel)), undefined, 20);
-  const dust = puffs(plan.puffs);
-  show(dust, keep(puffMaterial(light)), undefined, 21);
-  (own[own.length - 1] as { mesh: Object3D }).mesh.frustumCulled = false;
-
-  const crop = new NearCrop(stage, new ParcelMap(plan.parcels.near, { x0: area.x0, z0: area.z0, x1: area.x1, z1: area.z1 }), scatter.material('stalks').picture);
-  return {
-    see(heading) {
-      scatter.fill(stage.camera);
-      crop.fill(heading);
-    },
-    dispose() {
-      crop.dispose();
-      scatter.dispose();
-      for (const o of own) { o.mesh.removeFromParent(); o.geometry.dispose(); }
-      for (const m of materials) m.dispose();
-      map.dispose();
-      signs.dispose();
-    },
-  };
+    mesh.visible = this.seen;
+    this.stage.scene.add(mesh);
+    this.own.push({ mesh, geometry });
+    if (shadow) for (const s of this.stage.shades) { const m = new Mesh(geometry, shadow); m.visible = this.seen; s.add(m); this.own.push({ mesh: m, geometry }); }
+    return mesh;
+  }
+  /** Puts it up, a part at each step. */
+  *raise(plan: Layout): Generator<void> {
+    const { palette: p } = this;
+    const solid = p.pair('solid');
+    if (plan.parcels.near.length > 0) this.show(fields(plan.parcels.near, true), p.crop, p.cropShadow, 4);
+    if (plan.parcels.far.length > 0) this.show(fields(plan.parcels.far, false), p.crop, undefined, 4);
+    yield;
+    for (const b of plan.bodies) if (b.triangles > 0) this.show(b.build(), solid.picture, solid.shadow, 3);
+    for (const w of plan.water) this.show(flat(w.x0, w.z0, w.x1, w.z1, w.y, w.way, w.sea ? 24 : 60, w.sea), w.sea ? p.sea : p.canal, undefined, 6);
+    for (const q of plan.ponds) this.show(pool(q), p.still);
+    yield;
+    for (const [key, list] of plan.stands) {
+      this.scatter.add(key, modelOf(key), list);
+      yield;
+    }
+    if (plan.spans.length > 0) this.show(wires(plan.spans), p.wire, undefined, 20);
+    if (plan.puffs.length > 0) this.show(puffs(plan.puffs), p.puff, undefined, 21).frustumCulled = false;
+    this.scatter.stir();
+    this.whole = true;
+  }
+  see(): void {
+    const { x, y, z } = this.stage.camera.position;
+    const a = this.area;
+    const away = Math.hypot(Math.max(a.x0 - x, 0, x - a.x1), y, Math.max(a.z0 - z, 0, z - a.z1));
+    const seen = away < OUT_OF_SIGHT;
+    if (seen !== this.seen) {
+      this.seen = seen;
+      for (const o of this.own) o.mesh.visible = seen;
+      if (!seen) this.scatter.hide();
+      else this.scatter.stir();
+    }
+    if (seen) this.scatter.fill(this.stage.camera, GRADES[this.stage.quality].reach);
+  }
+  dispose(): void {
+    this.scatter.dispose();
+    for (const o of this.own) { o.mesh.removeFromParent(); o.geometry.dispose(); }
+  }
 }

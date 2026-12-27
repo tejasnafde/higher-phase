@@ -38,8 +38,8 @@ export function createLight(anisotropy: number): Light {
   const colour = new DataArrayTexture(data.colour, TILE, TILE, LAYERS);
   const relief = new DataArrayTexture(data.relief, TILE, TILE, LAYERS);
   const clouds = new DataTexture(paintClouds(), TILE, TILE);
-  tiled(colour, anisotropy);
-  tiled(relief, Math.min(4, anisotropy));
+  tiled(colour, Math.min(4, anisotropy));
+  tiled(relief, Math.min(2, anisotropy));
   tiled(clouds, 2);
   const rgb = (r: number, g: number, b: number): Color => new Color().setRGB(r, g, b);
   return {
@@ -103,6 +103,12 @@ vec3 skyAlong(vec3 d) {
   c += uGlow * (pow(s, 5.0) * 0.16 + pow(s, 38.0) * 0.4) * exp(-up * 1.8);
   return c;
 }
+// Towards the sun the dust is gold; away from it the sky shows through, and it is blue.
+vec3 hazeAlong(vec3 d) {
+  float s = dot(d, uSun);
+  vec3 c = mix(uSkyEdge * 0.86, vec3(0.47, 0.62, 0.78), 0.72 * smoothstep(0.75, -0.5, s));
+  return c + uGlow * (pow(max(s, 0.0), 4.0) * 0.26);
+}
 // Dust hangs low: the higher the eye, the thinner the air it looks through.
 vec3 throughAir(vec3 c, vec3 at) {
   vec3 v = at - uEye;
@@ -111,10 +117,7 @@ vec3 throughAir(vec3 c, vec3 at) {
   float h = max(uEye.y - at.y, 0.0) / 260.0;
   float thin = h > 0.01 ? (1.0 - exp(-h)) / h : 1.0;
   float air = 1.0 - exp(-uHaze * far * thin);
-  float s = max(dot(d, uSun), 0.0);
-  // Towards the sun the dust is gold; away from it the sky shows through, and it is blue.
-  vec3 haze = mix(uSkyEdge * 0.86, uSkyTop * 1.25, 0.34 * (0.5 - 0.5 * dot(d, uSun))) + uGlow * (pow(s, 4.0) * 0.26 + 0.02);
-  return mix(c, haze, air);
+  return mix(c, hazeAlong(d), air);
 }
 float taps(sampler2DShadow map, vec3 p) {
   float e = 1.0 / uShadowSize;
@@ -134,7 +137,7 @@ float sunOn(vec3 at, vec3 n) {
   e = abs(p.xy - 0.5);
   float edge = smoothstep(0.42, 0.495, max(e.x, e.y));
   if (edge >= 1.0 || p.z >= 1.0) return 1.0;
-  return mix(taps(uShadow1, p), 1.0, edge);
+  return mix(texture(uShadow1, p), 1.0, edge);
 }
 // Thin cloud passes over the plain; the land under it is a shade cooler.
 float cloudOver(vec3 at) {

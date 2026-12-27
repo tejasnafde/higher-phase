@@ -1,15 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { grainLineMap } from '../../src/shared/scenarios/grain-line-map';
 import type { GroundDef } from '../../src/shared/works';
+import { layCountry } from '../../src/render/grounds/country';
+import { layHarbour } from '../../src/render/grounds/harbour';
+import { layJunction } from '../../src/render/grounds/junction';
+import { layWorks } from '../../src/render/grounds/works';
+import type { Layout } from '../../src/render/lay';
+import { Network } from '../../src/render/network';
 import { layPlain } from '../../src/render/plain/layout';
 import { HOUSES, modelOf } from '../../src/render/registry';
 import { LAYERS } from '../../src/render/surfaces';
 
-const plan = layPlain(grainLineMap.grounds[0] as GroundDef);
+const net = new Network(grainLineMap);
+const plan = layPlain(grainLineMap.grounds[0] as GroundDef, net);
+const groundOf = (key: string): GroundDef => grainLineMap.grounds.find((g) => g.key === key) as GroundDef;
+const others: Record<string, () => Layout> = {
+  works: () => layWorks(groundOf('works'), net, []), junction: () => layJunction(groundOf('junction'), net, []), harbour: () => layHarbour(groundOf('harbour'), net, []), country: () => layCountry(grainLineMap, net),
+};
+const plans: Record<string, Layout> = { plain: plan, ...Object.fromEntries(Object.entries(others).map(([k, f]) => [k, f()])) };
+const used = new Set(Object.values(plans).flatMap((p) => [...p.stands.keys()]));
 
 describe('models', () => {
-  it('are whole: every key that the plain uses makes sound geometry', () => {
-    for (const key of plan.stands.keys()) {
+  it('are whole: every key that a ground uses makes sound geometry', () => {
+    for (const key of used) {
       const model = modelOf(key);
       let last = 0;
       for (const { geometry, until } of model.lods) {
@@ -24,7 +37,7 @@ describe('models', () => {
     }
   });
   it('get simpler with distance', () => {
-    for (const key of plan.stands.keys()) {
+    for (const key of used) {
       const counts = modelOf(key).lods.map((l) => l.geometry.index?.count ?? 0);
       expect([...counts].sort((a, b) => b - a), key).toEqual(counts);
     }
@@ -41,7 +54,7 @@ describe('models', () => {
 
 describe('the plain', () => {
   it('is the same for every player', () => {
-    const again = layPlain(grainLineMap.grounds[0] as GroundDef);
+    const again = layPlain(grainLineMap.grounds[0] as GroundDef, net);
     expect([...again.stands]).toEqual([...plan.stands]);
     expect(again.map.data).toEqual(plan.map.data);
   });
@@ -60,5 +73,23 @@ describe('the plain', () => {
       }
     }
     expect(tied).toBeGreaterThan(2000);
+  });
+});
+
+describe('the other grounds', () => {
+  it.each(Object.keys(others))('%s is the same for every player', (key) => {
+    expect([...(others[key] as () => Layout)().stands]).toEqual([...(plans[key] as Layout).stands]);
+  });
+  it.each(['works', 'junction', 'harbour'])('%s ties what dresses a plot to its cell', (key) => {
+    const g = groundOf(key);
+    const loose: string[] = [];
+    for (const [name, list] of (plans[key] as Layout).stands) {
+      for (const s of list) {
+        const [x, y] = [Math.floor((s.x - g.at.x) / 100), Math.floor((s.z + g.at.y) / 100)];
+        const plot = grainLineMap.plots.find((p) => p.ground === g.id && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.d);
+        if (plot && s.cell === undefined) loose.push(`${plot.key} ${name}`);
+      }
+    }
+    expect([...new Set(loose)]).toEqual([]);
   });
 });

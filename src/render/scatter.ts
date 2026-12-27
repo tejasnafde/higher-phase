@@ -3,10 +3,10 @@
 // copied into the buffers the GPU draws from, near ones in full and far ones
 // simplified. Nothing is made anew while the camera flies.
 import {
-  BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type Camera, type Scene, type ShaderMaterial, Matrix4, Vector4,
+  BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type PerspectiveCamera, type Scene, type ShaderMaterial, Matrix4, Vector4,
 } from 'three';
-import type { Light } from './light';
-import { finish, shadowOf, type Finish } from './material';
+import type { Finish } from './material';
+import type { Palette } from './palette';
 import { pack } from './solid';
 import type { Stage } from './stage';
 
@@ -18,6 +18,8 @@ export interface Model {
   finish: Finish;
   /** Which of the lods throws the shadow; the last if left out. Null throws none. */
   shade?: number | null;
+  /** A few boxes that throw its shadow far off, where its last form would be too much. */
+  mass?: BufferGeometry;
   /** Too small for its shadow to be seen from afar. */
   small?: boolean;
 }
@@ -43,6 +45,56 @@ export interface Stand {
 
 const BLOCK = 250;
 
+/** One mesh for `n` things of a form, on a scene and with nothing in it yet. */
+export function crowd(name: string, kind: Finish, geometry: BufferGeometry, material: ShaderMaterial, n: number, scene: Scene): InstancedMesh {
+  const own = new BufferGeometry();
+  for (const [key, attribute] of Object.entries(geometry.attributes)) own.setAttribute(key, attribute);
+  own.setIndex(geometry.index);
+  const tint = new InstancedBufferAttribute(new Uint8Array(n * 4), 4, true);
+  const walk = new InstancedBufferAttribute(new Float32Array(n * 4), 4);
+  tint.setUsage(DynamicDrawUsage);
+  walk.setUsage(DynamicDrawUsage);
+  own.setAttribute('iTint', tint);
+  own.setAttribute('iWalk', walk);
+  const mesh = new InstancedMesh(own, material, n);
+  mesh.name = name;
+  // Whatever has holes in it goes last: before it, the GPU can throw away what is hidden.
+  mesh.renderOrder = kind === 'leaves' || kind === 'stalks' ? 8 : 0;
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.visible = false;
+  scene.add(mesh);
+  return mesh;
+}
+/** Sends the first `count` of a crowd to the GPU. */
+export function send(mesh: InstancedMesh, count: number): void {
+  mesh.count = count;
+  mesh.visible = count > 0;
+  if (count === 0) return;
+  sendPart(mesh.instanceMatrix, count * 16);
+  sendPart(mesh.geometry.attributes.iTint as InstancedBufferAttribute, count * 4);
+  sendPart(mesh.geometry.attributes.iWalk as InstancedBufferAttribute, count * 4);
+}
+function sendPart(a: InstancedBufferAttribute, length: number): void {
+  a.clearUpdateRanges();
+  a.addUpdateRange(0, length);
+  a.needsUpdate = true;
+}
+/** The sides and the near edge of what a camera sees, as planes that look inward. The sides stand `wide` times as far out and `slack` metres more. */
+export function sidesOf(camera: PerspectiveCamera, m: Matrix4, out: readonly Vector4[], wide: number, slack: number): void {
+  const e = m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+  for (let i = 0; i < 5; i += 1) {
+    const s = i % 2 === 0 ? 1 : -1;
+    const k = i < 2 ? 0 : i < 4 ? 1 : 2;
+    const w = i < 4 ? wide : 1;
+    const p = out[i] as Vector4;
+    p.set((e[3] as number) * w + s * (e[k] as number), (e[7] as number) * w + s * (e[k + 4] as number), (e[11] as number) * w + s * (e[k + 8] as number), (e[15] as number) * w + s * (e[k + 12] as number));
+    p.divideScalar(Math.hypot(p.x, p.y, p.z));
+    p.w += slack;
+  }
+}
+
 class Flock {
   private readonly n: number;
   private readonly mat: Float32Array;
@@ -53,7 +105,9 @@ class Flock {
   private readonly hidden: Uint8Array;
   private readonly blocks: { x: number; z: number; r: number; from: number; to: number }[] = [];
   private readonly meshes: InstancedMesh[];
-  private readonly shade: [InstancedMesh | null, InstancedMesh | null] = [null, null];
+  /** What throws the shadow in the fine map, in the fine map seen from high up, and in the wide one. */
+  private readonly shade: [InstancedMesh | null, InstancedMesh | null, InstancedMesh | null] = [null, null, null];
+  private readonly moves: boolean;
   private readonly counts: number[];
 
   constructor(private readonly name: string, private readonly model: Model, stands: readonly Stand[], materials: { picture: ShaderMaterial; shadow: ShaderMaterial }, stage: Stage) {
@@ -61,6 +115,7 @@ class Flock {
     const sorted = [...stands].sort((a, b) => block(a) - block(b));
     const n = sorted.length;
     this.n = n;
+    this.moves = sorted.some((s) => (s.walk?.[0] ?? 0) > 0);
     this.mat = new Float32Array(n * 16);
     this.tint = new Uint8Array(n * 4);
     this.walk = new Float32Array(n * 4);
@@ -96,31 +151,17 @@ class Flock {
       open.to = i + 1;
       open.r = Math.max(open.r, BLOCK * 0.71 + reach * big + way / 2);
     }
-    const make = (geometry: BufferGeometry, material: ShaderMaterial, scene: Scene): InstancedMesh => {
-      const own = new BufferGeometry();
-      for (const [name, attribute] of Object.entries(geometry.attributes)) own.setAttribute(name, attribute);
-      own.setIndex(geometry.index);
-      const tint = new InstancedBufferAttribute(new Uint8Array(n * 4), 4, true);
-      const walk = new InstancedBufferAttribute(new Float32Array(n * 4), 4);
-      tint.setUsage(DynamicDrawUsage);
-      walk.setUsage(DynamicDrawUsage);
-      own.setAttribute('iTint', tint);
-      own.setAttribute('iWalk', walk);
-      const mesh = new InstancedMesh(own, material, n);
-      mesh.name = this.name;
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-      mesh.frustumCulled = false;
-      mesh.count = 0;
-      mesh.visible = false;
-      scene.add(mesh);
-      return mesh;
-    };
+    const make = (geometry: BufferGeometry, material: ShaderMaterial, scene: Scene): InstancedMesh => crowd(this.name, model.finish, geometry, material, n, scene);
     this.meshes = model.lods.map((l) => make(l.geometry, materials.picture, stage.scene));
     this.counts = model.lods.map(() => 0);
     if (model.shade !== null) {
-      const g = (model.lods[model.shade ?? model.lods.length - 1] as Model['lods'][number]).geometry;
-      this.shade[0] = make(g, materials.shadow, stage.shades[0]);
-      if (!model.small) this.shade[1] = make((model.lods[model.lods.length - 1] as Model['lods'][number]).geometry, materials.shadow, stage.shades[1]);
+      const last = model.lods.length - 1;
+      const fine = model.shade ?? last;
+      const map = this.moves ? stage.movers : stage.shades[0];
+      const formOf = (k: number): BufferGeometry => (model.lods[k] as Model['lods'][number]).geometry;
+      this.shade[0] = make(formOf(fine), materials.shadow, map);
+      if (fine !== last) this.shade[1] = make(formOf(last), materials.shadow, map);
+      if (!model.small && !this.moves) this.shade[2] = make(model.mass ?? formOf(last), materials.shadow, stage.shades[1]);
     }
   }
 
@@ -139,19 +180,8 @@ class Flock {
       w[to * 4 + k] = this.walk[i * 4 + k] as number;
     }
   }
-  private static send(mesh: InstancedMesh, count: number): void {
-    mesh.count = count;
-    mesh.visible = count > 0;
-    if (count === 0) return;
-    for (const [a, size] of [[mesh.instanceMatrix, 16], [mesh.geometry.attributes.iTint, 4], [mesh.geometry.attributes.iWalk, 4]] as [InstancedBufferAttribute, number][]) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, count * size);
-      a.needsUpdate = true;
-    }
-  }
-
   /** Picks what is in sight. */
-  fill(planes: readonly Vector4[], eye: { x: number; y: number; z: number }, stage: Stage): void {
+  fill(planes: readonly Vector4[], eye: { x: number; y: number; z: number }, reach: number): void {
     const { ball, model } = this;
     const lods = model.lods;
     const furthest = (lods[lods.length - 1] as Model['lods'][number]).until;
@@ -167,39 +197,50 @@ class Flock {
         if (this.hidden[i] === 1 || !inside(planes, x, y, z, r)) continue;
         const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
         for (let l = 0; l < lods.length; l += 1) {
-          if (far > (lods[l] as Model['lods'][number]).until) continue;
+          // Forms give way sooner on a lower grade; where a thing ends altogether does not change.
+          const until = (lods[l] as Model['lods'][number]).until;
+          if (far > (l === lods.length - 1 ? until : until * reach)) continue;
           this.copy(this.meshes[l] as InstancedMesh, i, this.counts[l] as number);
           this.counts[l] = (this.counts[l] as number) + 1;
           break;
         }
       }
     }
-    for (let l = 0; l < lods.length; l += 1) Flock.send(this.meshes[l] as InstancedMesh, this.counts[l] as number);
-    for (const k of [0, 1] as const) {
-      const mesh = this.shade[k];
-      if (!mesh) continue;
-      const map = stage.shadows[k];
-      const inner = k === 1 ? stage.shadows[0] : null;
-      let count = 0;
+    for (let l = 0; l < lods.length; l += 1) send(this.meshes[l] as InstancedMesh, this.counts[l] as number);
+  }
+
+  /** Picks what throws a shadow into a map: everything within it, whichever way the camera looks, so that the map can be kept. */
+  cast(k: 0 | 1, stage: Stage): void {
+    const [fine, coarse, wide] = this.shade;
+    const map = stage.shadows[k];
+    if (k === 0 && coarse && fine) send(map.texel > 0.3 ? fine : coarse, 0);
+    const mesh = k === 1 ? wide : coarse && map.texel > 0.3 ? coarse : fine;
+    if (!mesh) return;
+    const { ball, model } = this;
+    const furthest = (model.lods[model.lods.length - 1] as Model['lods'][number]).until;
+    const inner = k === 1 ? stage.shadows[0] : null;
+    let count = 0;
+    // What is not drawn from here throws nothing either.
+    if (stage.distance - map.radius < furthest) {
       for (const b of this.blocks) {
         if (Math.hypot(b.x - map.at.x, b.z - map.at.z) > map.radius + b.r + 60) continue;
-        if (Math.hypot(b.x - eye.x, eye.y, b.z - eye.z) - b.r > furthest) continue;
         for (let i = b.from; i < b.to; i += 1) {
-          if (this.hidden[i] === 1) continue;
           const x = ball[i * 4] as number;
           const z = ball[i * 4 + 2] as number;
-          // A shadow reaches three heights from its foot; what stands further out of sight than that throws none into the picture.
-          if (!inside(planes, x, ball[i * 4 + 1] as number, z, (ball[i * 4 + 3] as number) * 4 + 8)) continue;
-          if (Math.hypot(x - map.at.x, z - map.at.z) > map.radius + 60) continue;
+          const r = ball[i * 4 + 3] as number;
+          // Less than two texels of the map would only flicker.
+          if (this.hidden[i] === 1 || r < map.texel) continue;
+          if (Math.hypot(x - map.at.x, z - map.at.z) > map.radius + r * 4) continue;
           // The fine map covers the middle; the wide one leaves it out.
-          if (inner && Math.hypot(x - inner.at.x, z - inner.at.z) < inner.radius * 0.72 - 30) continue;
+          if (inner && Math.hypot(x - inner.at.x, z - inner.at.z) < inner.radius * 0.5 - 60) continue;
           this.copy(mesh, i, count);
           count += 1;
         }
       }
-      Flock.send(mesh, count);
     }
+    send(mesh, count);
   }
+  hide(): void { for (const m of [...this.meshes, ...this.shade]) if (m) { m.count = 0; m.visible = false; } }
   dispose(): void {
     for (const m of [...this.meshes, ...this.shade]) {
       if (!m) continue;
@@ -211,7 +252,7 @@ class Flock {
 }
 
 /** Whether a ball is on the inner side of every plane. */
-function inside(planes: readonly Vector4[], x: number, y: number, z: number, r: number): boolean {
+export function inside(planes: readonly Vector4[], x: number, y: number, z: number, r: number): boolean {
   for (const p of planes) if (p.x * x + p.y * y + p.z * z + p.w < -r) return false;
   return true;
 }
@@ -219,42 +260,65 @@ function inside(planes: readonly Vector4[], x: number, y: number, z: number, r: 
 /** All flocks of a ground. */
 export class Scatter {
   private readonly flocks: Flock[] = [];
-  private readonly materials = new Map<Finish, { picture: ShaderMaterial; shadow: ShaderMaterial }>();
   private readonly planes = Array.from({ length: 5 }, () => new Vector4());
   private readonly m = new Matrix4();
-  constructor(private readonly stage: Stage, private readonly light: Light) {}
-
-  /** The pair of materials for a finish, made once. */
-  material(kind: Finish): { picture: ShaderMaterial; shadow: ShaderMaterial } {
-    let m = this.materials.get(kind);
-    if (!m) {
-      m = { picture: finish(this.light, kind), shadow: shadowOf(this.light, kind) };
-      this.materials.set(kind, m);
-    }
-    return m;
-  }
+  private readonly seen = new Float64Array(8);
+  private fresh = true;
+  private reach = 1;
+  constructor(private readonly stage: Stage, private readonly palette: Palette) {}
   add(name: string, model: Model, stands: readonly Stand[]): void {
-    if (stands.length > 0) this.flocks.push(new Flock(name, model, stands, this.material(model.finish), this.stage));
+    if (stands.length > 0) this.flocks.push(new Flock(name, model, stands, this.palette.pair(model.finish), this.stage));
   }
-  cover(cells: ReadonlySet<number>): void { for (const f of this.flocks) f.cover(cells); }
+  cover(cells: ReadonlySet<number>): void {
+    for (const f of this.flocks) f.cover(cells);
+    this.stir();
+  }
+  /** Something stands differently: look again, and throw the shadows again. */
+  stir(): void {
+    this.fresh = true;
+    for (const m of this.stage.shadows) m.stale = true;
+  }
+  /** Takes all of it out of the picture until it is filled again. */
+  hide(): void {
+    for (const f of this.flocks) f.hide();
+    this.fresh = true;
+  }
 
-  /** Call when the camera has moved or cells were covered. */
-  fill(camera: Camera): void {
-    const e = this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
-    const row = (k: number): [number, number, number, number] => [e[k] as number, e[k + 4] as number, e[k + 8] as number, e[k + 12] as number];
-    const w = row(3);
-    // Left, right, foot, head and near.
-    const rows = [row(0), row(0), row(1), row(1), row(2)];
-    for (let i = 0; i < 5; i += 1) {
-      const s = i % 2 === 0 ? 1 : -1;
-      const r = rows[i] as [number, number, number, number];
-      const p = (this.planes[i] as Vector4).set(w[0] + s * r[0], w[1] + s * r[1], w[2] + s * r[2], w[3] + s * r[3]);
-      p.divideScalar(Math.hypot(p.x, p.y, p.z));
-    }
-    for (const f of this.flocks) f.fill(this.planes, camera.position, this.stage);
+  /** Whether the camera has left the margin that was filled for. */
+  private left(camera: PerspectiveCamera): boolean {
+    const e = camera.matrixWorld.elements;
+    const s = this.seen;
+    const d = this.stage.distance;
+    const { position: p } = camera;
+    // Turned by about a degree, or gone by a small part of the way to what it looks at.
+    const turned = (e[8] as number) * (s[3] as number) + (e[9] as number) * (s[4] as number) + (e[10] as number) * (s[5] as number) < 0.99975;
+    const gone = Math.hypot(p.x - (s[0] as number), p.y - (s[1] as number), p.z - (s[2] as number)) > d * 0.02;
+    if (!this.fresh && !turned && !gone && camera.aspect === s[6] && camera.view === null === (s[7] === 0)) return false;
+    this.fresh = false;
+    s[0] = p.x;
+    s[1] = p.y;
+    s[2] = p.z;
+    s[3] = e[8] as number;
+    s[4] = e[9] as number;
+    s[5] = e[10] as number;
+    s[6] = camera.aspect;
+    s[7] = camera.view === null ? 0 : 1;
+    return true;
   }
-  dispose(): void {
+
+  /** Call for each frame, before it is drawn. */
+  fill(camera: PerspectiveCamera, reach: number): void {
+    if (reach !== this.reach) { this.reach = reach; this.fresh = true; }
+    for (const k of [0, 1] as const) if (this.stage.shadows[k].stale) for (const f of this.flocks) f.cast(k, this.stage);
+    if (!this.left(camera)) return;
+    // Sides stand a little wider than the picture, for as far as the camera may go before this is done again.
+    sidesOf(camera, this.m, this.planes, 1.09, this.stage.distance * 0.03);
+    for (const f of this.flocks) f.fill(this.planes, camera.position, reach);
+  }
+  /** Takes everything away, to be set up anew. */
+  clear(): void {
     for (const f of this.flocks) f.dispose();
-    for (const m of this.materials.values()) { m.picture.dispose(); m.shadow.dispose(); }
+    this.flocks.length = 0;
   }
+  dispose(): void { this.clear(); }
 }

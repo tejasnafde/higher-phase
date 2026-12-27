@@ -76,13 +76,16 @@ function tree(s: Shape): Model {
     crown(g, chance(s.seed + 1), cards, size);
     return g;
   };
+  // Beyond that a crown is five cards; whole rows of them are drawn, and none is looked at.
+  const remote = (t: Shape) => { const g = new Solid(); crown(g, chance(t.seed + 1), 5, t.card * 3.4); return g.build(); };
   return {
     finish: 'leaves',
     shade: 1,
     lods: [
       { geometry: make(true, s.cards[0], s.card).build(), until: 240 },
       { geometry: make(false, s.cards[1], s.card * 1.55).build(), until: 800 },
-      { geometry: make(false, s.cards[2], s.card * 2.5).build(), until: 9000 },
+      { geometry: make(false, s.cards[2], s.card * 2.5).build(), until: 2600 },
+      { geometry: remote(s), until: 9000 },
     ],
   };
 }

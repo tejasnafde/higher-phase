@@ -109,7 +109,13 @@ export const MANDI = {
       });
     }
     far.paint('#cfae7c', 'jute').box(-4.6, 0, -0.27, 4.6, 0.74, 0.27);
-    return { finish: 'solid', small: true, shade: 1, lods: [{ geometry: near.build(), until: 430 }, { geometry: far.build(), until: 1800 }] };
+    // From some way off a sack is a round thing with a pale mouth, and no more.
+    const middle = new Solid();
+    for (let i = 0; i < 14; i += 1) {
+      const x = (i - 6.5) * 0.66;
+      middle.paint(JUTE, 'jute').lathe(x, 0, 0, [[0.27, 0], [0.33, 0.36], [0.27, 0.74]], 6).paint('#cda366', 'grain').lathe(x, 0.72, 0, [[0.27, 0], [0, 0.07]], 6);
+    }
+    return { finish: 'solid', small: true, shade: 2, lods: [{ geometry: near.build(), until: 115 }, { geometry: middle.build(), until: 420 }, { geometry: far.build(), until: 1800 }] };
   },
   /** Sewn sacks laid in a low wall, ready for the train. */
   sackPile: (): Model => {
@@ -119,7 +125,10 @@ export const MANDI = {
     for (let l = 0; l < 4; l += 1) for (let i = 0; i < 8 - l; i += 1) for (const z of [-0.42, 0.42]) near.within((i - (7 - l) / 2) * 0.62, l * 0.25, z, 90 + rnd.span(-7, 7), (s) => sack(s, 0, 0, 0, false));
     const far = new Solid();
     far.paint('#d2b384', 'jute').box(-2.5, 0, -0.85, 2.5, 0.5, 0.85).box(-1.9, 0.5, -0.8, 1.9, 1.0, 0.8);
-    return { finish: 'solid', small: true, shade: 1, lods: [{ geometry: near.build(), until: 430 }, { geometry: far.build(), until: 2000 }] };
+    const middle = new Solid();
+    middle.paint(JUTE, 'jute');
+    for (let l = 0; l < 4; l += 1) for (let i = 0; i < 8 - l; i += 1) for (const z of [-0.42, 0.42]) middle.lathe((i - (7 - l) / 2) * 0.62, l * 0.25, z, [[0.36, 0.05], [0.33, 0.24], [0, 0.31]], 4);
+    return { finish: 'solid', small: true, shade: 2, lods: [{ geometry: near.build(), until: 105 }, { geometry: middle.build(), until: 380 }, { geometry: far.build(), until: 2000 }] };
   },
   /** A cover spread on the bricks to dry, one corner turned back. */
   spreadCover: (): Model => {
@@ -142,7 +151,11 @@ export const MANDI = {
     stool(g, 2.4, 0.6);
     g.paint('#7d5f41', 'wood').block(2.4, 0.72, -0.3, 1.3, 0.05, 0.7, '').block(1.85, 0, -0.3, 0.06, 0.72, 0.6).block(2.95, 0, -0.3, 0.06, 0.72, 0.6);
     g.paint('#e4ded0', 'plain').block(2.3, 0.77, -0.3, 0.4, 0.03, 0.3, '');
-    return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 700 }] };
+    const far = new Solid();
+    far.paint('#6b4a30', 'wood');
+    for (const a of [0, 2.1, 4.2]) far.bar([Math.cos(a) * 1.2, 0, Math.sin(a) * 1.2], [0, 2.9, 0], 0.055, 3);
+    far.paint('#7d5f41', 'wood').block(2.4, 0, -0.3, 1.3, 0.76, 0.7).paint(JUTE, 'jute').block(-0.85, 0.42, 0, 0.8, 0.3, 0.6);
+    return { finish: 'solid', small: true, shade: 1, lods: [{ geometry: g.build(), until: 170 }, { geometry: far.build(), until: 700 }] };
   },
   /** One bay of the hall: a thin shell nine metres wide over twenty-eight, on four legs. */
   vault: (): Model => {

@@ -48,24 +48,39 @@ function trolley(g: Solid, z: number, load: 'grain' | 'sacks'): void {
   });
 }
 
+/** The same from a few hundred metres: boxes in the right colours. */
+function distant(load: 'grain' | 'sacks', pulled: boolean): Solid {
+  const g = new Solid();
+  const z = pulled ? -0.9 : 0;
+  g.paint(TYRE, 'plain').box(-0.9, 0, z - 1.6, 0.9, 0.8, z + 0.6, 'ud');
+  g.paint('#ffffff', 'enamel', { tint: 1 }).box(-1.12, 0.8, z - 2.1, 1.12, 1.6, z + 1.95, 'd');
+  g.paint(load === 'grain' ? '#cda366' : '#b08a57', load === 'grain' ? 'grain' : 'sackwall').box(-0.8, 1.6, z - 1.6, 0.8, load === 'grain' ? 1.95 : 2.15, z + 1.4);
+  if (!pulled) return g;
+  g.paint(TYRE, 'plain').box(-1.03, 0, 2.05, -0.6, 1.5, 3.6).box(0.6, 0, 2.05, 1.03, 1.5, 3.6).box(-0.8, 0, 4.35, 0.8, 0.8, 5.1);
+  g.paint('#ffffff', 'enamel', { tint: 1 }).box(-0.36, 0.8, 3.7, 0.36, 1.42, 5.4);
+  g.paint('#cfc6b0', 'plain').block(0, 1.0, 2.95, 0.42, 0.9, 0.4);
+  return g;
+}
+const trailed = (near: Solid, far: Solid): Model => ({ finish: 'solid', small: true, shade: 1, lods: [{ geometry: near.build(), until: 230 }, { geometry: far.build(), until: 1500 }] });
+
 /** Machines by name. */
 export const MACHINES = {
   grainTrolley: (): Model => {
     const g = new Solid();
     tractor(g, 3.6);
     trolley(g, -0.9, 'grain');
-    return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 1500 }] };
+    return trailed(g, distant('grain', true));
   },
   sackTrolley: (): Model => {
     const g = new Solid();
     tractor(g, 3.6);
     trolley(g, -0.9, 'sacks');
-    return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 1500 }] };
+    return trailed(g, distant('sacks', true));
   },
   parkedTrolley: (): Model => {
     const g = new Solid();
     trolley(g, 0, 'grain');
-    return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 1500 }] };
+    return trailed(g, distant('grain', false));
   },
   /** The combine that goes from farm to farm in April. */
   combine: (): Model => {
