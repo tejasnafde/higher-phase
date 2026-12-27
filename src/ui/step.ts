@@ -9,7 +9,7 @@ import type { BuildingSpot } from '../shared/works';
 import { plotAt } from '../shared/ground';
 import { plotUnder } from './ground';
 import { command, go, inGame, looking, openPanel, SHEETS, type Effect, type Env, type Game, type Model, type Result } from './model';
-import { onMap, scaleFor, select } from './modes';
+import { onMap, select, showOnMap } from './modes';
 import { aimedAt, buildPage, isSheet, radialItems } from './page';
 import { moveFocus } from './vnode';
 import { overlaysOf } from './views/legend';
@@ -48,19 +48,6 @@ function back(m: Model): Result {
 const ofTheMap = (m: Model): boolean => m.panels.every((p) => ['thing', 'shortage', 'loading', 'build', 'order', 'receipt', 'rota', 'technique'].includes(p.kind));
 
 const plotTarget = (env: Game, s: BuildingSpot): Target | null => { const p = plotAt(env.scenario, s.ground, s.x, s.y); return p ? { kind: 'plot', plot: p.id } : null; };
-
-/** Where a thing of the Congress stands on the ground. */
-function placeOnMap(env: Game, t: Target): Target {
-  if (t.kind !== 'order') return t;
-  const terms = env.state.orders.find((o) => o.id === t.order)?.terms;
-  if (terms?.kind === 'kit') {
-    if (terms.project !== undefined && env.state.works?.projects.some((p) => p.id === terms.project)) return { kind: 'project', project: terms.project };
-    if (terms.site !== null) return { kind: 'site', site: terms.site };
-    const giver = env.state.orders.find((o) => o.id === t.order)!.giver;
-    return { kind: 'site', site: env.scenario.seats[giver]!.firstSite };
-  }
-  return terms && 'from' in terms ? { kind: 'region', region: terms.from } : t;
-}
 
 function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
   const page = buildPage(env, m);
@@ -119,8 +106,7 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
     case 'back': return back(m);
     case 'inspect':
       if (m.screen === 'congress' && m.panels.length === 0 && page.on?.target && inGame(env)) {
-        const at = placeOnMap(env, page.on.target);
-        return { model: { ...m, shown: at, notice: null }, sound: 'paper', look: { target: at, scale: scaleFor(at) } };
+        return showOnMap(m, env, page.on.target);
       }
       return page.on?.inspect?.(m) ?? page.on?.confirm?.(m) ?? { model: m };
     case 'adjust': return i.steps === 0 ? { model: m } : page.on?.adjust?.(m, i.steps, i.large) ?? { model: m };
@@ -206,11 +192,18 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
   }
 }
 
+/** A paper that is laid down starts at its first cell, and not where the last one of its sort was left. */
+function afresh(before: Model, after: Model): Model {
+  const depth = after.panels.length;
+  if (depth === 0 || (depth <= before.panels.length && after.selection === before.selection)) return after;
+  return { ...after, focus: Object.fromEntries(Object.entries(after.focus).filter(([place]) => !place.startsWith(`${after.screen}/${depth}:`))) };
+}
+
 export function step(model: Model, intents: readonly Intent[], env: Env): StepResult {
   const out: StepResult = { model, commands: [], effects: [], sounds: [], nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, scale: 0, cursor: env.cursor, pin: null, look: null };
   for (const i of intents) {
     const r = one(out.model, { ...env, cursor: out.cursor }, i, out);
-    out.model = r.model;
+    out.model = afresh(out.model, r.model);
     if (r.commands) out.commands.push(...r.commands);
     if (r.effects) out.effects.push(...r.effects);
     if (r.sound) out.sounds.push(r.sound);

@@ -2,10 +2,12 @@
 // against carrying on as now, the amendments with their signatures, the vote.
 import { roundAt } from '../../shared/calendar';
 import { FIXED_ONE, FIXED_ZERO, fx, sub, sum, type Fixed } from '../../shared/fixed';
-import type { AmendmentId, DraftId, SeatId } from '../../shared/ids';
+import type { AmendmentId, DraftId, OrderId, SeatId } from '../../shared/ids';
 import type { AmendmentTerms, Comparison, CongressStage, CongressState, DraftState, DraftTerms, PledgeState } from '../../shared/state';
 import type { Burden, Fallback, Measure, OrderChange, OrderTerms, PledgeTerms, PledgeThing, ThesisTerms } from '../../shared/terms';
+import type { Target } from '../../shared/view';
 import { compare, voteIf } from '../look';
+import { showOnMap } from '../modes';
 import { changePanel, closePanel, openPanel, refuse, send, type Game, type Model, type Panel, type Result } from '../model';
 import { h, type Kid, type VNode } from '../vnode';
 import {
@@ -89,6 +91,12 @@ function appeals(env: Game, _m: Model, c: CongressState | null, on: string | nul
     }, on, `Appeal: ${o.title}`))));
 }
 
+/** Shows the ground an order is about, with the hall put aside. */
+const where = (env: Game, order: OrderId, id: string, x: number, y: number, on: string | null): VNode =>
+  button('Show it on the map', { id, x, y, hint: 'The hall waits. Any press brings it back.', target: { kind: 'order', order }, confirm: (m) => showOnMap(m, env, { kind: 'order', order }) }, on);
+/** The order a draft changes first, so that its cells can show the place as well. */
+const subjectOf = (t: DraftTerms | undefined): { target?: Target } => { const order = t?.changes.find((c) => c.order !== null)?.order ?? null; return order === null ? {} : { target: { kind: 'order', order } }; };
+
 function dispute(env: Game, m: Model, c: CongressState, on: string | null): VNode {
   const d = c.dispute;
   const o = d ? env.state.orders.find((x) => x.id === d.order) : undefined;
@@ -101,7 +109,8 @@ function dispute(env: Game, m: Model, c: CongressState, on: string | null): VNod
       h('tr', null, h('th', null, 'Owed to'), h('td', null, o.recipient === null ? 'no one yet' : seatName(env, o.recipient))),
       h('tr', null, h('th', null, 'Rests on'), h('td', null, { compulsory: 'compulsion', emergency: 'an emergency power', voluntary: 'the giver\'s word', pledged: 'a promise', adopted: 'a vote of the Congress' }[o.basis])),
       h('tr', null, h('th', null, 'Threatens'), h('td', null, d.region === null ? 'no need so far; it falls due soonest' : `${regionName(env, d.region)}${d.dueRound === null ? '' : `, ${roundName(env.scenario.length, d.dueRound)}`}`)),
-      h('tr', null, h('th', null, 'Tables the repair'), h('td', null, h('b', null, seatName(env, d.affected))))))),
+      h('tr', null, h('th', null, 'Tables the repair'), h('td', null, h('b', null, seatName(env, d.affected)))))),
+    where(env, o.id, 'where', 20, 200, on)),
   appeals(env, m, c, on));
 }
 
@@ -158,19 +167,19 @@ function drafts(env: Game, m: Model, c: CongressState, on: string | null): VNode
       const signed = env.seat !== null && d.signedBy.includes(env.seat);
       return h('div.stack', null,
         signs ? button(signed ? 'You have signed' : `Sign what version ${d.version} asks of you`, {
-          id: `sign:${d.id}`, x: 20 + n * 25, y: 200, hint: 'Without every signature the draft is struck out before the vote.',
+          id: `sign:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 200, hint: 'Without every signature the draft is struck out before the vote.',
           confirm: (mm) => (signed ? { model: mm } : send(mm, env, [{ type: 'signBurden', draft: d.id, version: d.version }], { notice: `Signed: version ${d.version}.` })),
         }, on, signed ? 'done' : 'strong') : null,
         amend && env.seat !== null ? button(left > 0 ? 'Offer an amendment' : 'Your amendment is in', {
-          id: `amend:${d.id}`, x: 20 + n * 25, y: 201, hint: 'One order and its compensation, changed together.',
+          id: `amend:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 201, hint: 'One order and its compensation, changed together.',
           confirm: (mm) => (left > 0 ? openPanel(mm, { kind: 'amend', draft: d.id, version: d.version, terms: firstAmendment(env, d) }) : refuse(mm, 'Each seat may amend so often and no more in one session.')),
         }, on) : null,
         !amend && env.seat !== null && d.role === 'alternative' && d.sponsor !== env.seat ? button(d.endorsedBy.includes(env.seat) ? 'You support it' : 'Support it', {
-          id: `endorse:${d.id}`, x: 20 + n * 25, y: 201, hint: 'When several alternatives arrive, the one with most support is tabled.',
+          id: `endorse:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 201, hint: 'When several alternatives arrive, the one with most support is tabled.',
           confirm: (mm) => (d.endorsedBy.includes(env.seat!) ? { model: mm } : send(mm, env, [{ type: 'endorseDraft', draft: d.id }])),
         }, on) : null);
     }),
-    h('div.texts', null, ...c.drafts.map((d) => draftText(env, d))),
+    h('div.texts', null, ...c.drafts.map((d, n) => draftText(env, d, n, on))),
     c.amendments.length === 0 ? null : h('div.amendments', null, h('h3', null, 'Amendments offered'), ...c.amendments.map((a, n) => {
       const d = c.drafts.find((x) => x.id === a.draft);
       const answers = d?.sponsor === env.seat && a.answer === 'open';
@@ -194,9 +203,9 @@ export const burdenLine = (env: Game, b: Burden): string => `${b.group === null 
 const pledgeLine = (env: Game, p: PledgeTerms): string => `${seatName(env, p.giver)} promises ${seatName(env, p.recipient)} ${uncap(thingLine(env, p.thing))} by ${roundName(env.scenario.length, p.dueRound)}. If not: ${uncap(fallbackLine(env, p.fallback))}.`;
 export const amendmentLine = (env: Game, t: AmendmentTerms): string => [t.change ? changeLine(env, t.change) : '', ...t.burdens.map((b) => `${seatName(env, b.seat)} carries more. ${burdenLine(env, b)}.`), ...t.pledges.map((p) => pledgeLine(env, p))].filter(Boolean).join(' ');
 
-function draftText(env: Game, d: DraftState): VNode {
+function draftText(env: Game, d: DraftState, n: number, on: string | null): VNode {
   return h('div.text', null, h('h3', null, d.terms.title),
-    ...d.terms.changes.map((x) => h('p', null, changeLine(env, x))),
+    ...d.terms.changes.flatMap((x, k) => [h('p', null, changeLine(env, x)), x.order === null ? null : where(env, x.order, `where:${d.id}:${k}`, 20 + n * 25, 210 + k, on)]),
     ...d.terms.pledges.map((p) => h('p', null, pledgeLine(env, p))),
     h('ul.signatures', null, ...asked(d.terms).map((s) => h('li', { class: d.signedBy.includes(s) ? 'signed' : 'unsigned' }, h('b', null, seatName(env, s)),
       ` ${d.terms.burdens.filter((b) => b.seat === s).map((b) => burdenLine(env, b)).join('; ') || 'a promise'}`, h('em', null, d.signedBy.includes(s) ? ' signed' : ' not signed')))));
@@ -229,7 +238,7 @@ function ballot(env: Game, m: Model, c: CongressState, on: string | null): VNode
       const chosen = mine !== undefined && mine.choice === id;
       const votes = c.ballots.filter((b) => b.ballot === which && b.choice === id);
       return cell('div.option', { class: chosen ? 'chosen' : '' }, {
-        id: `vote:${id ?? 'none'}`, x: 20 + n * 25, y: 200, hint: may ? 'Your vote also says you are ready.' : 'This seat speaks and does not vote.',
+        id: `vote:${id ?? 'none'}`, ...subjectOf(c.drafts.find((d) => d.id === id)?.terms), x: 20 + n * 25, y: 200, hint: may ? 'Your vote also says you are ready.' : 'This seat speaks and does not vote.',
         confirm: (mm) => (may ? { ...send(mm, env, [{ type: 'vote', ballot: which, choice: id }], { notice: 'Your vote is cast.' }), sound: 'ballot' } : refuse(mm, 'This seat speaks and does not vote.')),
       }, on, h('svg.box', { viewBox: '0 0 40 40', width: 40, height: 40, 'aria-hidden': 'true' }, h('rect', { x: 2, y: 2, width: 36, height: 36 }), chosen ? h('path', { d: 'M6 34 L34 6' }) : null),
       h('b', null, choiceName(c, id, which)), h('p.voters', null, votes.length === 0 ? 'No vote yet' : list(votes.map((v) => seatName(env, v.seat)))));

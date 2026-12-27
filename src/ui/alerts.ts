@@ -27,7 +27,7 @@ export function loadingAt(env: Game, region: RegionId, start: number, state = en
     return s !== null && state.services[s]?.runs && (def?.from === region || def?.to === region);
   });
   const rounds = Array.from({ length: env.scenario.length.roundsPerYear }, (_, i) => sum(mine.map((o) => loadIn(env, o, start, i).slots)));
-  return { ground: ground.id, can: loadingOf(env.scenario, state.works, ground.id), rounds, out: mine.every((o) => env.scenario.services[serviceOf(o)!]!.from === region) };
+  return { ground: ground.id, can: loadingOf(env.scenario, state.works, ground.id), rounds, out: mine.filter((o) => rounds.some((_, i) => loadIn(env, o, start, i).slots > 0)).every((o) => env.scenario.services[serviceOf(o)!]!.from === region) };
 }
 
 /** Ranked, at most eight, each with a key that lasts as long as its trouble. */
@@ -53,16 +53,16 @@ export function alertsOf(env: Game): Alarm[] {
     const first = c.goesWithout[0];
     add({
       kind: 'needMissed', place: `${c.region}:${c.good}`, at: first ? { kind: 'group', group: first.group } : { kind: 'region', region: c.region }, urgency: c.round <= now ? 'now' : 'soon',
-      own: own.includes(c.region), words: `${fig(c.short)} ${goodName(env, c.good).toLocaleLowerCase()} short ${at(c.round)}`, card: { kind: 'shortage', index },
+      own: own.includes(c.region), words: `${cap(goodName(env, c.good))} short by ${fig(c.short)} ${at(c.round)}`, card: { kind: 'shortage', index },
     });
   });
   const works = state.works;
   if (works) {
-    const cardOf = (project: number): number => works.stalls.findIndex((c) => c.chain.some((l) => l.kind === 'project' && l.project === project));
+    const cardOf = (project: number): number => works.stalls.findIndex((c) => c.project === project || c.chain.some((l) => l.kind === 'project' && l.project === project));
     for (const p of works.projects) {
       const index = cardOf(p.id);
       const mine = p.seat === env.seat;
-      const card: Panel | undefined = index < 0 ? undefined : { kind: 'shortage', index, of: 'stalls' };
+      const card: Panel | undefined = index < 0 ? undefined : { kind: 'shortage', index: p.id, of: 'stalls' };
       const place = { kind: 'project', project: p.id } as const;
       if (p.status === 'stalled' && p.stalled) add({ kind: 'projectStalled', place: p.id, at: place, urgency: 'now', own: mine, words: `${cap(projectName(env, p.id))} stands still: ${stallLine(env, p.stalled)}`, ...(card ? { card } : {}) });
       else if (card && p.status !== 'paused' && p.status !== 'surveyed') {
@@ -160,7 +160,9 @@ export function pins(env: Env, all: readonly Alarm[]): { alarm: Alarm; at: Scree
   all.forEach((alarm, n) => {
     const p = pinAt(env, alarm.at, n);
     let { y } = p.at;
-    while (out.some((o) => Math.abs(o.at.x - p.at.x) < 150 && Math.abs(o.at.y - y) < 32)) y += 32;
+    // Away from the nearer edge, so that a pile never runs under the strip or the bar.
+    const down = y > (env.clear.top + env.clear.bottom) / 2 ? -32 : 32;
+    while (out.some((o) => Math.abs(o.at.x - p.at.x) < 150 && Math.abs(o.at.y - y) < 32)) y += down;
     out.push({ alarm, at: { x: p.at.x, y }, edge: p.edge });
   });
   return out;

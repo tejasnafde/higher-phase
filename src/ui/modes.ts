@@ -95,6 +95,24 @@ export function openAlarm(m: Model, a: Alarm): Result {
   return { model: { ...looking(m), screen: 'map', selection: a.at, alert: a.key, panels: [a.card ?? { kind: 'thing' }], notice: null }, sound: 'paper', look: { target: a.at, scale: scaleFor(a.at) } };
 }
 
+/** Where a thing of the Congress stands on the ground. */
+function placeOnMap(env: Game, t: Target): Target {
+  if (t.kind !== 'order') return t;
+  const o = env.state.orders.find((x) => x.id === t.order);
+  if (!o) return t;
+  if (o.terms.kind === 'kit') {
+    const { project, site } = o.terms;
+    if (project !== undefined && env.state.works?.projects.some((p) => p.id === project)) return { kind: 'project', project };
+    return { kind: 'site', site: site ?? env.scenario.seats[o.giver]!.firstSite };
+  }
+  return 'from' in o.terms ? { kind: 'region', region: o.terms.from } : t;
+}
+/** Puts the hall aside to look at a place. The next press brings it back. */
+export function showOnMap(m: Model, env: Game, t: Target): Result {
+  const at = placeOnMap(env, t);
+  return { model: { ...m, shown: at, notice: null }, sound: 'paper', look: { target: at, scale: scaleFor(at) } };
+}
+
 /** The next of some things in a direction. Where the map cannot place them, right and down go on, left and up go back. */
 function jump(env: Game, from: ScreenPoint, degrees: number, all: readonly Target[], now: Target | null): { item: Target; at: ScreenPoint | null } | null {
   const seen = all.flatMap((item) => { const at = env.project(item); return at ? [{ item, at }] : []; });

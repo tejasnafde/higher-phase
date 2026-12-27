@@ -29,7 +29,7 @@ export function ready(m: Model, env: Game): Result {
 }
 
 /** One good for one's own regions in a few signs, the table that opens on it, and whether somebody goes without. */
-function figure(env: Game, m: Model, g: GoodDef): { value: string; table: Screen; short: boolean } {
+function figure(env: Game, m: Model, g: GoodDef): { value: string; table: Screen; short: boolean; later?: boolean } {
   const w = planned(env, m);
   const own = localRegions(env);
   const i = thisRound(env);
@@ -50,7 +50,7 @@ function figure(env: Game, m: Model, g: GoodDef): { value: string; table: Screen
   if (g.lasts === 'stored') return { value: fig(sum(own.map((r) => { const s = inStore(env, w, r, g.id); return (s.stock - s.held) as Fixed; }))), table: 'plan', short };
   const use = sum(w.planned.finalUses.filter((u) => u.good === g.id && own.includes(u.region)).map((u) => u.perRound));
   const now = sum(missing.filter((c) => c.round === env.state.clock.round).map((c) => c.short));
-  return { value: now > 0 ? `${fig((use - now) as Fixed)} of ${fig(use)}` : fig(use), table: 'plan', short };
+  return { value: now > 0 ? `${fig((use - now) as Fixed)} of ${fig(use)}` : fig(use), table: 'plan', short, later: now === 0 };
 }
 
 export function strip(env: Game, m: Model, on: string | null): VNode {
@@ -70,9 +70,9 @@ export function strip(env: Game, m: Model, on: string | null): VNode {
     box('open:minutes', 'minutes', env.seat === null ? 'Watching' : seatName(env, env.seat), `Year ${yearOf(l, clock.round)}, round ${roman(roundOfYear(l, clock.round))}`, 'Open the minutes: what was decided, and by whom.', '.who'),
     ...env.scenario.goods.filter((g) => g.onSheet).slice(0, 12).map((g) => {
       const f = figure(env, m, g);
-      return box(`row:${g.id}`, f.table, g.name, [h('b', null, f.value), f.short ? h('em.short', null, ' short') : null], `${g.name}: ${g.unit}. Open the whole table.`, f.short ? '.lacks' : '');
+      return box(`row:${g.id}`, f.table, g.name, [h('b', null, f.value), f.short ? h('em.short', null, f.later ? ', short later' : ' short') : null], `${g.name}: ${g.unit}. Open the whole table.`, f.short ? '.lacks' : '');
     }),
-    box('open:plan', 'plan', 'Seed', all.map((s) => h('span', null, h('b', null, `${fig(add(s.held, s.sown))} of ${fig(s.whole)}`), h('small', null, ` ${siteName(env, s.site)}`, s.sown > 0 ? `, ${fig(s.sown)} in the ground` : null), s.held + s.sown < s.whole ? h('em.short', null, ' drawn on') : null)),
+    box('open:plan', 'plan', 'Seed', all.map((s) => h('span', null, h('b', null, `${fig(Math.min(s.whole, add(s.held, s.sown)) as Fixed)} of ${fig(s.whole)}`), h('small', null, ` ${siteName(env, s.site)}`, s.sown > 0 ? `, ${fig(s.sown)} in the ground` : null), s.held + s.sown < s.whole ? h('em.short', null, ' drawn on') : null)),
       'What the next sowing needs. Open the whole plan.', '.seed'),
     ...water.map((s) => {
       const level = env.state.stocks[s.id]!;
@@ -102,7 +102,6 @@ function clock(env: Game, on: string | null): VNode {
 function guidance(env: Game, m: Model): string {
   const mode = m.mode;
   if (m.screen !== 'map') return '';
-  if (m.shown) return 'Any press goes back to the hall.';
   switch (mode.kind) {
     case 'build': return mode.spot === null ? 'Move over the ground.' : mode.reasons.length === 0 ? 'It fits here.' : `${firstReason(env, mode.spot.ground, mode.reasons)}.`;
     case 'line': {
@@ -141,7 +140,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
         : hold !== null && hold !== 'inspect' ? [key('confirm', 'choose'), key('back', 'leave')]
           : hold === 'inspect' ? [key('confirm', 'open'), key('radialOpen', env.scenario.map ? 'build' : 'tables'), key('page', 'overlay'), key('ready', 'ready')]
             : [key('confirm', 'choose'), focus?.adjust ? key('adjust', 'change') : null, focus?.inspect ? key('inspect', 'open') : null, map ? null : key('page', 'tables'), key('back', m.panels.length > 0 ? 'close' : 'map')];
-  const say = m.notice ?? env.problem ?? (hold !== null && hold !== 'inspect' ? null : focus?.hint) ?? guidance(env, m);
+  const say = m.shown ? 'Any press goes back to the hall.' : m.notice ?? env.problem ?? (hold !== null && hold !== 'inspect' ? null : focus?.hint) ?? guidance(env, m);
   const draft = (d: 0 | 1, x: number): VNode => cell('span.draft', { class: m.desk === d ? 'here' : '' }, { id: `desk:${d}`, x, y: 900, hint: 'Two plans can lie on the desk. Neither is sent before you adopt it.', confirm: (mm) => go(mm, { desk: d }, 'paper') }, on,
     `Draft ${m.desks[d].name}`, h('small', null, plural(m.desks[d].commands.length, 'change'), map ? null : `, ${missed(d)}`));
   return h('footer.foot', null,
@@ -157,7 +156,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
             }, on, MENU_NAMES[menu]);
           }), cell('span.entry.down', null, { id: 'menu:down', x: 28, y: 900, hint: 'Taking down is work as well.', confirm: (mm) => enterDemolish(mm, env) }, on, 'Take down')) : h('div.builds', null),
       h('div.desk', null, draft(0, 30), draft(1, 34),
-        button('What is on it', { id: 'desk', x: 38, y: 900, confirm: (mm) => openPanel(mm, { kind: 'desk' }) }, on),
+        button('What is on it', { id: 'desk', x: 38, y: 900, confirm: (mm) => openPanel(mm, { kind: 'desk' }) }, on, desk.commands.length === 0 ? 'faint' : ''),
         button(desk.commands.length === 0 ? 'Nothing to adopt' : `Adopt ${plural(desk.commands.length, 'change')}`, { id: 'adopt', x: 45, y: 900, hint: 'Sends the changes. From then on they bind.', confirm: (mm) => adopt(mm, env) }, on, desk.commands.length === 0 ? 'faint' : 'strong'),
         voting ? null : button(mine ? 'Ready. Take it back' : 'Ready', { id: 'ready', x: 60, y: 900, hint: 'When every seat is ready the game moves on.', confirm: (mm) => ready(mm, env) }, on, mine ? 'done' : ''),
         button('Menu', { id: 'menu', x: 75, y: 900, confirm: (mm) => openPanel(mm, { kind: 'menu' }) }, on))));

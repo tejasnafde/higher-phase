@@ -71,7 +71,7 @@ function onMap(env: Game, m: Model, on: string | null): VNode {
   const name = top === null || m.alert !== null ? '' : targetName(env, m, top);
   // The most urgent says what it is about; the others say it when the cursor is on them.
   return h('section.onmap', { key: 'map' }, legend(env, m),
-    ...all.map((p, n) => cell('div.pin', { key: p.alarm.key, 'data-pin': p.alarm.key, class: `${p.alarm.urgency}${p.edge === null ? '' : ' edge'}${n === 0 || m.alert === p.alarm.key || on === `alert:${p.alarm.key}` ? ' says' : ''}${m.alert === p.alarm.key ? ' chosen' : ''}` },
+    ...all.map((p, n) => cell('div.pin', { key: p.alarm.key, 'data-pin': p.alarm.key, class: `${p.alarm.urgency}${p.edge === null ? '' : ' edge'}${(n === 0 && m.mode.kind === 'inspect') || m.alert === p.alarm.key || on === `alert:${p.alarm.key}` ? ' says' : ''}${m.alert === p.alarm.key ? ' chosen' : ''}` },
       { id: `alert:${p.alarm.key}`, x: 10 + n * 5, y: 50, hint: p.alarm.words, confirm: (mm) => openAlarm(mm, p.alarm) }, on,
       h('i.mark', null, KIND_LETTER[p.alarm.kind]), h('span', null, p.alarm.words))),
     name ? h('p.sign', { 'data-sign': 'true' }, name) : null, ghostCard(env, m),
@@ -157,13 +157,13 @@ function radial(env: Env, m: Model): VNode | null {
   const items = radialItems(env, m);
   return h('div.radial', null, h('ol', null, ...items.map((it, n) => {
     const a = (n / items.length) * 2 * Math.PI;
-    return h('li', { class: m.radial?.aim === n ? 'on' : '', style: `left:${(50 + Math.sin(a) * 38).toFixed(2)}%;top:${(50 - Math.cos(a) * 38).toFixed(2)}%` }, h('small', null, String(n + 1)), it.word, it.note ? h('small', null, it.note) : null);
+    return h('li', { class: m.radial?.aim === n ? 'on' : '', style: `left:${(50 + Math.sin(a) * 38).toFixed(2)}%;top:${(50 - Math.cos(a) * 44).toFixed(2)}%;transform:translateY(${(Math.cos(a) * 50 - 50).toFixed(1)}%)` }, h('small', null, String(n + 1)), it.word, it.note ? h('small', null, it.note) : null);
   })), m.radial.aim === null ? null : h('i.hand', { style: `transform:rotate(${(m.radial.aim / items.length) * 360}deg)` }));
 }
 
 /** First where a sheet is most often worked, so that a controller starts on the matter and not on a tab. */
-function opening(foci: readonly Focus[]): string | null {
-  return (foci.find((f) => f.y >= 100 && f.y < 900) ?? foci.find((f) => f.id !== 'close' && f.y < 900 && f.y !== 0) ?? foci.find((f) => f.id !== 'close') ?? foci[0])?.id ?? null;
+function opening(foci: readonly Focus[], underStrip: boolean): string | null {
+  return (foci.find((f) => f.y >= 100 && f.y < 900) ?? foci.find((f) => f.id !== 'close' && f.y < 900 && !(underStrip && f.y === 0)) ?? foci.find((f) => f.id !== 'close') ?? foci[0])?.id ?? null;
 }
 
 export function buildPage(env: Env, m: Model): Page {
@@ -182,7 +182,7 @@ export function buildPage(env: Env, m: Model): Page {
     const focus = foci.find((f) => f.id === on) ?? null;
     const say = framed ? null : m.notice ?? env.problem ?? focus?.hint ?? null;
     const list = m.panels[m.panels.length - 1]?.kind === 'build';
-    const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map ? 'over' : ''} ${m.shown ? 'peek' : ''}` },
+    const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${m.shown ? 'peek' : ''}` },
       ...(framed ? parts(focus) : first), top ? h(list ? 'div.leaf.low' : 'div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m));
     return { root, foci, all: top && map ? [...foci, ...below.filter((f) => !foci.some((x) => x.id === f.id))] : foci };
   };
@@ -190,7 +190,7 @@ export function buildPage(env: Env, m: Model): Page {
   let on = made.foci.find((f) => f.id === wanted) ?? null;
   // The open map has its own cursor. No cell is lit there until a pointer is on one.
   if (!on && !(map && m.panels.length === 0)) {
-    const id = opening(made.foci);
+    const id = opening(made.foci, m.panels.length === 0 && isSheet(m.screen));
     if (id !== null) { made = make(id); on = made.foci.find((f) => f.id === id) ?? null; }
   }
   return { ...made, place, on };

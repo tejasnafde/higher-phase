@@ -6,6 +6,7 @@ const KEYS: Record<string, Intent> = {
   ArrowUp: { type: 'navigate', direction: 'up' }, ArrowDown: { type: 'navigate', direction: 'down' }, ArrowLeft: { type: 'navigate', direction: 'left' }, ArrowRight: { type: 'navigate', direction: 'right' },
   Enter: { type: 'confirm' }, Escape: { type: 'back' }, KeyI: { type: 'inspect' }, Minus: { type: 'adjust', steps: -1, large: false }, Equal: { type: 'adjust', steps: 1, large: false },
   KeyQ: { type: 'page', by: -1 }, KeyE: { type: 'page', by: 1 }, Space: { type: 'ready' }, KeyP: { type: 'pause' }, KeyM: { type: 'menu' }, KeyX: { type: 'pin' }, KeyR: { type: 'radialOpen' },
+  PageUp: { type: 'changeScale', by: 1 }, PageDown: { type: 'changeScale', by: -1 }, Comma: { type: 'speed', by: -1 }, Period: { type: 'speed', by: 1 },
 };
 const NAMES: Record<InputDevice, Partial<Record<IntentType, string>>> = {
   keyboard: { navigate: 'Arrows', confirm: 'Enter', back: 'Esc', inspect: 'I', adjust: '- +', page: 'Q E', radialOpen: 'R', ready: 'Space' },
@@ -57,6 +58,11 @@ export function devInput(): InputSource & { setContext(context: InputContext, it
   });
   on('pointerup', (e) => { if (!own(e)) queue.push({ type: 'pointerUp', at: { x: e.clientX, y: e.clientY }, button: e.button === 2 ? 'secondary' : 'primary' }); });
 
+  // On the map the arrows and the stick move the snapping cursor, and the wheel zooms.
+  const AWAY = { up: 0, right: 90, down: 180, left: 270 } as const;
+  const onMap = (i: Intent): Intent => (context === 'map' && i.type === 'navigate' ? { type: 'snapCursor', degrees: AWAY[i.direction] } : i);
+  on('wheel', (e) => { if (context === 'map') queue.push({ type: 'pan', x: 0, y: 0, zoom: Math.max(-1, Math.min(1, -e.deltaY / 40)), turn: 0 }); });
+
   function pad(dt: number): void {
     const p = navigator.getGamepads?.().find((x) => x !== null);
     if (!p) return;
@@ -80,7 +86,7 @@ export function devInput(): InputSource & { setContext(context: InputContext, it
   }
   return {
     get device() { return device; }, get padFamily() { return device === 'gamepad' ? 'generic' as const : null; },
-    poll(dt) { pad(dt); const out = queue; queue = []; return out; },
+    poll(dt) { pad(dt); const out = queue.map(onMap); queue = []; return out; },
     setContext(c: InputContext, n: number = 8) { context = c; items = n; }, label: (i) => NAMES[device][i] ?? '', rumble() {}, dispose() { stop.abort(); },
   };
 }

@@ -7,7 +7,7 @@ import type { Direction4, Intent } from '../../src/shared/input';
 import type { Scenario } from '../../src/shared/scenario';
 import type { WorldState } from '../../src/shared/state';
 import { openingModel, type Effect, type Env, type Hit, type Model, type Screen } from '../../src/ui/model';
-import { buildPage } from '../../src/ui/page';
+import { buildPage, radialItems } from '../../src/ui/page';
 import type { ScreenPoint } from '../../src/shared/view';
 import { step, type StepResult } from '../../src/ui/step';
 import { moveFocus, textOf, type Focus } from '../../src/ui/vnode';
@@ -53,6 +53,8 @@ export class Player {
     } as Env;
   }
   get page() { return buildPage(this.env, this.model); }
+  /** What the ring shows. */
+  get radial(): string[] { return radialItems(this.env, this.model).map((x) => x.word); }
   get text(): string { return textOf(this.page.root); }
   give(...intents: Intent[]): this {
     const r = step(this.model, intents, this.env);

@@ -18,15 +18,20 @@ import { basisWord, forced, remedy, setAmount } from './plan';
 
 const close = (y: number, on: string | null, word = 'Close'): VNode => button(word, { id: 'close', x: 0, y, confirm: closePanel }, on);
 
+const projectOf = (c: ShortageCard): number => c.project ?? c.chain.flatMap((l) => (l.kind === 'project' ? [l.project] : []))[0] ?? -1;
+
 export function shortagePanel(env: Game, m: Model, index: number, on: string | null, of?: 'stalls'): VNode {
   const all = of === 'stalls' ? stalls(env, m) : cards(env, m);
-  const c: ShortageCard | undefined = all[index] ?? all[0];
+  // A card of a project is asked for by the project: which place it has in the list changes with the desk.
+  const keys = all.map((c, k) => (of === 'stalls' ? projectOf(c) : k));
+  const place = Math.max(0, keys.indexOf(index));
+  const c: ShortageCard | undefined = of === 'stalls' && !keys.includes(index) ? undefined : all[place];
   if (!c) return h('div.panel', { key: 'shortage' }, caption('Nothing is short now', 'The plan on the desk serves everyone.'), close(0, on));
   const last = c.chain.length - 1;
   const names = { ...env, state: planned(env, m) };
   const halts = c.chain.find((l) => l.kind === 'project');
   return h('div.panel.shortage', { key: `shortage:${index}` },
-    halts?.kind === 'project' && of ? caption(cap(projectName(names, halts.project)), `${regionName(env, c.region)}, ${roundName(env.scenario.length, c.round)}. It stands still.`)
+    halts?.kind === 'project' && of ? caption(cap(projectName(names, halts.project)), `${regionName(env, c.region)}, ${roundName(env.scenario.length, c.round)}. ${c.round > env.state.clock.round ? 'It will stand still then.' : 'It stands still.'}`)
       : caption(`${fig(c.short)} ${goodName(env, c.good).toLocaleLowerCase()} short`, `${regionName(env, c.region)}, ${roundName(env.scenario.length, c.round)}. ${fig(c.shortInAll)} over the ${plural(env.scenario.rules.previewRounds, 'round')} looked at.`),
     h('ol.chain', null, ...c.chain.map((l, n) => {
       const line = linkLine(names, l);
@@ -40,7 +45,7 @@ export function shortagePanel(env: Game, m: Model, index: number, on: string | n
       const line = remedyLine(names, r);
       return button([h('b', null, line.what), h('small', null, line.cost)], { id: `remedy:${n}`, x: 0, y: n, hint: 'Confirm lays it on the desk. Nothing is sent until you adopt the plan.', confirm: (mm) => remedy(mm, env, c, n) }, on, 'remedy');
     }),
-    all.length > 1 ? setting('Card', `${(all[index] ? index : 0) + 1} of ${all.length}`, { id: 'which', x: 0, y: 50, ...choice(all.map((_, k) => k), all[index] ? index : 0, (mm, k) => changePanel(mm, { kind: 'shortage', index: k, ...(of ? { of } : {}) })) }, on) : null,
+    all.length > 1 ? setting('Card', `${place + 1} of ${all.length}`, { id: 'which', x: 0, y: 50, ...choice(keys, keys[place]!, (mm, k) => changePanel(mm, { kind: 'shortage', index: k, ...(of ? { of } : {}) })) }, on) : null,
     close(51, on));
 }
 

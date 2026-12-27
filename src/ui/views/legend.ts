@@ -51,7 +51,7 @@ function lines(env: Game, m: Model): { note: string; all: Line[] } {
       const paths = env.scenario.paths.map((p) => {
         const b = booked(env, w, p.id, start, i);
         const tight = w.works ? tightestStretch(env.scenario, w.works.stretches, p.id) : null;
-        return { name: tight ? `${map!.stretches[tight.stretch]!.name}, the tightest` : p.name, figure: `${fig(b.slots)} of ${fig(b.openSlots)}`, bad: b.slots > b.openSlots };
+        return { name: tight ? `${p.name.split(',')[0]}, tightest at ${map!.stretches[tight.stretch]!.name}` : p.name, figure: `${fig(b.slots)} of ${fig(b.openSlots)}`, bad: b.slots > b.openSlots };
       });
       const yards = env.scenario.regions.flatMap((r) => { const l = loadingAt(env, r.id, start, w); return l ? [{ name: `Loading at ${r.name}`, figure: `${fig(l.rounds[i]!)} of ${fig(l.can)}`, bad: l.rounds[i]! > l.can }] : []; });
       return { note: 'Loads this round, against what can pass', all: [...paths, ...yards] };
@@ -60,7 +60,7 @@ function lines(env: Game, m: Model): { note: string; all: Line[] } {
       const all = env.scenario.stocks.filter((s) => s.counts === 'level').map((s) => ({ name: s.name, figure: `${fig(env.state.stocks[s.id]!.level)} of ${fig(s.limit)}`, bad: !env.state.stocks[s.id]!.insideLimit }));
       const kinds = map!.buildingTypes.filter((t) => t.menu === 'water').map((t) => ({ name: `${t.name}, in use`, figure: String(w.works!.buildings.filter((b) => b.type === t.id && b.use !== null).length) }));
       const draw = w.planned.runs.map((r) => ({ p: env.scenario.processes[r.process]!, v: r.byRound.reduce((a, b) => a + b, 0) })).flatMap(({ p, v }) => p.ecology.filter((e) => env.scenario.stocks[e.stock]!.counts === 'level').map((e) => ({ name: `${p.name}, a year`, v: (v * e.amount) / 1000 }))).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-      return { note: 'What the pumps take is never given back by itself', all: [...all, ...draw.slice(0, 3).map((x) => ({ name: x.name, figure: fig(x.v as Fixed) })), ...kinds] };
+      return { note: 'Pumping more than the rain gives back lowers the wells', all: [...all, ...draw.slice(0, 3).map((x) => ({ name: x.name, figure: fig(x.v as Fixed) })), ...kinds] };
     }
     case 'land': {
       const names = { public: 'Public land', commons: 'Common land', cooperative: 'Held by a cooperative', households: 'Held by households' };

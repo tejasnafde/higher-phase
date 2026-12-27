@@ -14,7 +14,7 @@ import { closePanel, go, openPanel, type Game, type Model, type Result } from '.
 import { enterDemolish, enterLine, enterRoute, select, take } from '../modes';
 import { h, type Kid, type VNode } from '../vnode';
 import {
-  cap, crewCount, fig, goodName, goods, groupName, holderLine, linkLine, list, pathName, plotName, plural, projectName, regionName, roman, seatName, serviceName, siteName, stallLine, standingName, techniqueName, uncap,
+  cap, count, crewCount, fig, goodName, goods, groupName, holderLine, linkLine, list, pathName, plotName, plural, projectName, regionName, roman, seatName, serviceName, siteName, stallLine, standingName, techniqueName, uncap,
 } from '../words';
 import { menuRows } from './build';
 import { statusLine } from './legend';
@@ -108,8 +108,7 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
   const placed = command?.type === 'placeBuilding' || command?.type === 'placeLineWork' ? command : null;
   const stages = stagesOf(env, w, p.what);
   const region = env.scenario.sites[p.site]!.region;
-  const at = stalls(env, m).findIndex((c) => c.chain.some((l) => l.kind === 'project' && l.project === id));
-  const card = stalls(env, m)[at];
+  const card = stalls(env, m).find((c) => c.project === id || c.chain.some((l) => l.kind === 'project' && l.project === id));
   const binds = card?.chain[card.chain.length - 1];
   const asksFor = stages[Math.min(p.stage, stages.length - 1)]!;
   const wanted = sum(asksFor.shifts.map((s) => s.shifts));
@@ -157,7 +156,7 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
   }
   return h('div.panel.thing', { key: `project:${id}` }, caption(cap(projectName(names, id)), `${siteName(env, p.site)}. ${cap(statusLine(env, p))}.`), foreign(env, p.seat),
     card && binds ? h('div.stands', null, h('p', null, binds.kind === 'project' ? cap(stallLine(env, binds.reason)) : linkLine(names, binds).what, binds.kind === 'project' ? '' : ` ${linkLine(names, binds).figure}`),
-      button('Why, and what can be done', { id: 'card', x: 0, y: -1, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: at, of: 'stalls' }) }, on)) : p.stalled ? h('p.warn', null, `${cap(stallLine(env, p.stalled))}.`) : null,
+      button('Why, and what can be done', { id: 'card', x: 0, y: -1, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: id, of: 'stalls' }) }, on)) : p.stalled ? h('p.warn', null, `${cap(stallLine(env, p.stalled))}.`) : null,
     h('ol.steps-of', null, ...stages.map((s, n) => h('li', { class: n < p.stage ? 'past' : n === p.stage ? 'now' : '' }, h('b', null, s.name),
       h('span', null, n < p.stage ? 'done' : n === p.stage && p.status !== 'surveyed' ? `${fig(p.done)} of ${plural(s.rounds, 'round')}` : plural(s.rounds, 'round')),
       n < p.stage ? null : h('small', null, [...s.goods.map((q) => `${goodName(env, q.good)} ${fig(Math.min(q.amount, p.delivered.find((d) => d.good === q.good)?.amount ?? 0) as Fixed)} of ${fig(q.amount)}`), ...s.shifts.map((x) => `${fig(x.shifts)} ${x.skill === null ? '' : 'trained '}shifts a week`), s.season.length > 0 ? `only in round ${list(s.season.map(roman))}` : ''].filter(Boolean).join(', '))))),
@@ -289,7 +288,7 @@ export function loadingPanel(env: Game, m: Model, ground: GroundId, on: string |
   const reserves = own ? env.scenario.sites.filter((s) => s.region === g.region).flatMap((s) => w.sites[s.id]!.reserves.filter((r) => r.amount > 0).map((r) => ({ site: s.id, ...r }))) : [];
   let y = 0;
   const wants = map.buildingTypes.filter((t) => t.touches.some((x) => x.what === 'track'));
-  return h('div.panel.thing', { key: `loading:${ground}` }, caption(total > leaves ? `${cap(fig(total))} loads are booked, ${fig(leaves)} can be handled` : 'What is booked here can be handled', `${g.name}. ${fig(l.can)} loads a round.`),
+  return h('div.panel.thing', { key: `loading:${ground}` }, caption(total > leaves ? `${cap(count(total))} loads are booked, ${count(leaves)} can be handled` : 'What is booked here can be handled', `${g.name}. ${fig(l.can)} loads a round.`),
     h('table.kind', null, h('thead', null, h('tr', null, h('th', null, ''), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))))),
       h('tbody', null, h('tr', null, h('th', null, 'Booked'), ...l.rounds.map((v) => h('td.n', { class: v > l.can ? 'over' : '' }, fig(v)))), h('tr', null, h('th', null, 'Can be handled'), ...l.rounds.map(() => h('td.n', null, fig(l.can)))))),
     own ? h('h4', null, 'What can be done') : foreign(env, w.regions[g.region]!.seat),

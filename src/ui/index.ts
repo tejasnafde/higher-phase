@@ -5,9 +5,9 @@ import type { CreateUi, GameUi } from '../shared/ui';
 import type { HighlightReason, Insets, ScreenPoint, Target, ViewState } from '../shared/view';
 import type { ShortageLink } from '../shared/state';
 import { patch } from './dom';
-import { cards } from './look';
+import { cards, stalls } from './look';
 import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model } from './model';
-import { alertsOf, pins } from './alerts';
+import { alertsOf, pins, type Alarm } from './alerts';
 import { ownStretches } from './ground';
 import { kitProjects, lookAgain } from './modes';
 import { buildPage, isSheet, radialItems, type Page } from './page';
@@ -77,6 +77,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   let toldContext = '';
   let toldLabels = '';
   /** What the strip and the bar cover, and what they cover with a panel beside them. */
+  let alarms: Alarm[] = [];
   let brought = '';
   let strips: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
 
@@ -197,7 +198,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     if (inGame(e)) {
       const all = cards(e, model);
       const top = model.panels[model.panels.length - 1];
-      const card = all[top?.kind === 'shortage' ? top.index : 0];
+      const card = top?.kind === 'shortage' && top.of === 'stalls' ? stalls(e, model).find((c) => c.project === top.index) : all[top?.kind === 'shortage' ? top.index : 0];
       card?.chain.forEach((l, n) => { const target = placeOfLink(l); if (target) out.push({ target, reason: n === card.chain.length - 1 ? 'bindingLimit' : 'shortageChain' }); });
       const d = e.state.congress?.dispute;
       if (d) out.push({ target: { kind: 'order', order: d.order }, reason: 'disputed' });
@@ -206,6 +207,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       for (const r of e.state.receipts) if (r.sent > r.received + r.receivedLate) out.push({ target: { kind: 'wagon', receipt: r.id, index: Math.max(0, Math.ceil(r.sent / 1000) - 1) }, reason: 'mismatch' });
       const under = page?.on?.target;
       if (under) out.push({ target: under, reason: 'cursor' });
+      if (model.shown) out.push({ target: model.shown, reason: 'selected' });
       if (model.selection) out.push({ target: model.selection, reason: 'selected' });
       if (pinned) out.push({ target: pinned, reason: 'pinned' });
       out.push(...handLights(e, model));
@@ -213,9 +215,10 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       view.overlay = model.screen in table ? table[model.screen as keyof typeof table] : model.overlay;
       view.selection = model.selection;
       view.mode = model.mode;
-      view.alerts = alertsOf(e).map(({ key, kind, at, urgency }) => ({ key, kind, at, urgency }));
+      alarms = alertsOf(e);
+      view.alerts = alarms.map(({ key, kind, at, urgency }) => ({ key, kind, at, urgency }));
       if (view.focus === null) view.focus = { kind: 'site', site: e.scenario.seats[e.seat ?? 0]!.firstSite };
-    } else { view.overlay = 'none'; view.selection = null; view.focus = null; view.mode = { kind: 'inspect' }; view.alerts = []; }
+    } else { view.overlay = 'none'; view.selection = null; view.focus = null; view.mode = { kind: 'inspect' }; view.alerts = []; alarms = []; }
     view.still = model.settings.stillness;
     view.highlights = out;
   }
@@ -240,7 +243,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     if (!inGame(e)) return;
     const put = (el: HTMLElement | null, x: number, y: number): void => { if (el) { const to = `translate(${Math.round(x)}px,${Math.round(y)}px)`; if (el.style.transform !== to) el.style.transform = to; } };
     const all = [...host.querySelectorAll<HTMLElement>('[data-pin]')];
-    for (const p of pins(e, alertsOf(e))) {
+    for (const p of pins(e, alarms)) {
       const el = all.find((x) => x.dataset['pin'] === p.alarm.key);
       if (!el) continue;
       // The words go to the side where there is room.
