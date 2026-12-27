@@ -43,6 +43,8 @@ function openTarget(m: Model, env: Game, t: Target): Result {
     case 'kit': return go(model, { screen: 'kits' }, 'paper');
     case 'group': return openPanel(go(model, { screen: 'weeks' }).model, { kind: 'rota', group: t.group });
     case 'band': case 'column': return { model };
+    // Selected only: their panels are job 4b of docs/BUILD_PLAN.md.
+    case 'plot': case 'building': case 'project': case 'track': case 'stretch': return { model };
   }
 }
 

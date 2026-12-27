@@ -3,9 +3,10 @@
 import type { Command, PlanDraft } from './commands';
 import type { SimEvent } from './events';
 import type { Fixed } from './fixed';
-import type { DraftId, SeatId, SiteId, TechniqueId } from './ids';
+import type { DraftId, ProjectId, SeatId, SiteId, TechniqueId } from './ids';
 import type { Scenario } from './scenario';
 import type { BotReason, Comparison, DraftTerms, ShortageCard, WorldState } from './state';
+import type { WorkWhat } from './works';
 
 /** A running world. */
 export interface Sim {
@@ -62,6 +63,34 @@ export interface KitValue {
 /** Values one more kit at every site that has room, in site order. Pure. */
 export type ValueKits = (state: WorldState, scenario: Scenario) => KitValue[];
 
+/** What will become of one project if the plan stays as it is. */
+export interface ProjectForecast {
+  /** The project. One that is only on the desk has the number it would be given. */
+  project: ProjectId;
+  /** What it is for. */
+  what: WorkWhat;
+  /** The round from which it would be in use, or null when that is past the rounds looked at. */
+  readyRound: number | null;
+  /** Why it would stand still, or null when it would not. */
+  card: ShortageCard | null;
+}
+
+/** What building something would change. */
+export interface WorksPreview {
+  /** Every project, those of the draft included, by id. */
+  projects: ProjectForecast[];
+  /** The four rows with the draft. */
+  withDraft: Comparison;
+  /** The four rows as the plan stands. */
+  asNow: Comparison;
+}
+
+/**
+ * Replays the plan with a draft's commands, its building acts among them, and says when each project would
+ * be in use and what it would take from others. The build ghost shows it before the player confirms. Pure.
+ */
+export type PreviewWorks = (state: WorldState, scenario: Scenario, draft: PlanDraft) => WorksPreview;
+
 /** All of src/sim, as one object that main.ts hands to net and ui. */
 export interface SimApi {
   /** Opens a world. */
@@ -76,4 +105,6 @@ export interface SimApi {
   previewVote: PreviewVote;
   /** The most wanted kit. */
   valueKits: ValueKits;
+  /** What building something would change. Missing until job 8 of docs/BUILD_PLAN.md has built it; the ghost then shows validity alone. */
+  previewWorks?: PreviewWorks;
 }

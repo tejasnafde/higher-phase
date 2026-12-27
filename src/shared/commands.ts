@@ -8,15 +8,16 @@
 //   a plan means sending its commands.
 import type { Fixed } from './fixed';
 import type {
-  AccusedId, AmendmentId, ColumnId, CrisisId, DraftId, ForceId, GoodId, GroupId, LineId, OfficeId,
-  OrderId, PathId, PledgeId, PowerId, ProcessId, ProposalId, ReceiptId, RegionId, SeatId, ServiceId, SiteId, SkillId,
-  StockId, TechniqueId, ThesisId,
+  AccusedId, AmendmentId, BuildingId, BuildingTypeId, ColumnId, CrisisId, DraftId, ForceId, GoodId, GroupId, LineId, LineWorkId, OfficeId,
+  OrderId, PathId, PledgeId, PowerId, ProcessId, ProjectId, ProposalId, ReceiptId, RegionId, SeatId, ServiceId, SiteId, SkillId,
+  StockId, TechniqueId, ThesisId, TrackId,
 } from './ids';
 import type { AmendmentTerms, AppealState, DraftTerms, PlanLimit, Ruling } from './state';
 import type {
   Custody, FittingWay, ForceInstrument, Governance, MandateTerms, OrderTerms, PledgeTerms, RotaLine,
-  SettlementOffer, SocialProductCut, SupplyMode, ThesisTerms,
+  SettlementOffer, Sex, SocialProductCut, SupplyMode, ThesisTerms,
 } from './terms';
+import type { BuildingSpot, LinePlace } from './works';
 
 /** Who sends a command, and for when. */
 export interface CommandHeader {
@@ -57,6 +58,8 @@ export type PlanningAct =
   | {
       type: 'setKit'; order: OrderId; site: SiteId; technique: TechniqueId; way: FittingWay; custody: Custody;
       service: ServiceId | null;
+      /** The building project the kit is for: what a player means by putting a kit down on a building site. */
+      project?: ProjectId;
     }
   /** Puts a technique into use that needs no kit, or goes back to an older one. */
   | { type: 'setTechnique'; site: SiteId; technique: TechniqueId }
@@ -65,7 +68,53 @@ export type PlanningAct =
   /** The seat's proposal for cutting the social product at home. */
   | { type: 'setSocialProduct'; cut: SocialProductCut }
   /** Makes a good free, or ends that, in the seat's own regions. */
-  | { type: 'freeGood'; region: RegionId; good: GoodId; free: boolean };
+  | { type: 'freeGood'; region: RegionId; good: GoodId; free: boolean }
+  /** Everything done on the ground and on the line. */
+  | BuildAct;
+
+/** Crews put on a project: one line of their week. */
+export interface ProjectCrew {
+  /** The group. */
+  group: GroupId;
+  /** Its women or its men. */
+  sex: Sex;
+  /** Shifts a week, all together. */
+  shifts: Fixed;
+}
+
+/**
+ * Building, from the map. Part of a plan like the acts above, so a draft on the desk can hold them and a
+ * preview can show what they would do. Bots send the same ones. Refused during a Congress.
+ */
+export type BuildAct =
+  /**
+   * Marks out a building on the seat's own ground. With start it is begun at once; without, it is a survey all can see.
+   * crews are put on it in the same breath, as assignCrews would, because its number is not known until it is placed.
+   */
+  | { type: 'placeBuilding'; building: BuildingTypeId; spot: BuildingSpot; start: boolean; crews: ProjectCrew[] }
+  /** Marks out a siding, a loop or a second track. */
+  | { type: 'placeLineWork'; work: LineWorkId; place: LinePlace; start: boolean; crews: ProjectCrew[] }
+  /** Begins a surveyed project, or goes on with a paused one. */
+  | { type: 'startProject'; project: ProjectId }
+  /** Stops work. What was delivered stays on the ground, and its crews keep their rota lines until they are moved. */
+  | { type: 'pauseProject'; project: ProjectId }
+  /** Gives a project up. Delivered goods go back to the site's store; what is built in is lost. */
+  | { type: 'cancelProject'; project: ProjectId }
+  /** Takes down a building, or lifts a siding: a project of its own. */
+  | { type: 'demolish'; what: { kind: 'building'; building: BuildingId } | { kind: 'track'; track: TrackId } }
+  /** Says which project of a region is served first; the lowest rank is. */
+  | { type: 'rankProject'; project: ProjectId; rank: number }
+  /**
+   * Puts crews of a group on a project: writes one line of its week, in place of the one that names the same project
+   * and sex. Zero takes them off. The rest of the week stays, so the week grows unless setRota shortens it elsewhere.
+   */
+  | ({ type: 'assignCrews'; project: ProjectId } & ProjectCrew)
+  /** Says what a building is used for, or shuts it with null. */
+  | { type: 'setBuildingUse'; building: BuildingId; use: number | null }
+  /** Sends a service by other paths between the same two ends. Its window and priority are set with setService. */
+  | { type: 'setRoute'; service: ServiceId; route: PathId[] }
+  /** Asks another delegation for what a project needs. It shows on both maps and binds nobody: the answer is an order. */
+  | { type: 'askForGoods'; project: ProjectId; from: SeatId; good: GoodId; amount: Fixed };
 
 /** Acts in a session of the Congress. */
 export type CongressAct =
@@ -174,4 +223,15 @@ export interface PlanDraft {
 /** Why the sim refused a command. */
 export type RefusalReason =
   | 'roundGone' | 'wrongPhase' | 'notYourSeat' | 'unknownId' | 'badAmount' | 'notSigned' | 'oldVersion'
-  | 'noVote' | 'limitReached' | 'needsCongress' | 'notCreditor' | 'startsSuspended' | 'slotTaken' | 'notPossible';
+  | 'noVote' | 'limitReached' | 'needsCongress' | 'notCreditor' | 'startsSuspended' | 'slotTaken' | 'notPossible'
+  /** It cannot be placed there: checkBuilding and checkLineWork in ground.ts say why. */
+  | 'badGround'
+  /** The train has left this round, so what it carries and where it goes are fixed. */
+  | 'trainGone';
+
+const BUILD_ACTS: Record<BuildAct['type'], true> = {
+  placeBuilding: true, placeLineWork: true, startProject: true, pauseProject: true, cancelProject: true, demolish: true, rankProject: true,
+  assignCrews: true, setBuildingUse: true, setRoute: true, askForGoods: true,
+};
+/** Whether an act is done on the ground or the line. */
+export const isBuildAct = <T extends Act>(act: T): act is T & BuildAct => Object.hasOwn(BUILD_ACTS, act.type);

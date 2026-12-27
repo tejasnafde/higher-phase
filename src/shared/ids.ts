@@ -37,6 +37,17 @@ export type LineId = Id<'line'>;
 /** An inherited claim on another region's labour or goods. */
 export type ClaimId = Id<'claim'>;
 
+/** The ground of a district: a grid of cells to build on. */
+export type GroundId = Id<'ground'>;
+/** A named piece of ground that somebody holds. */
+export type PlotId = Id<'plot'>;
+/** A sort of building. */
+export type BuildingTypeId = Id<'buildingType'>;
+/** A sort of work on the railway: a siding, a loop, a second track. */
+export type LineWorkId = Id<'lineWork'>;
+/** A stretch of a path between two stations. */
+export type StretchId = Id<'stretch'>;
+
 // Dynamic: made during play. Some lists open with rows from the scenario,
 // which keep their ids; the counters start after them.
 /** A commitment between councils: a delivery, a kit, a loan of crews, a rule. */
@@ -75,13 +86,20 @@ export type AccusedId = Id<'accused'>;
 export type CrisisId = Id<'crisis'>;
 /** A workers' or institute's proposal to change a technique. */
 export type ProposalId = Id<'proposal'>;
+/** A construction project, from the survey to the day it is in use. Counted in WorksState.nextIds, as are the next two. */
+export type ProjectId = Id<'project'>;
+/** A building that stands. */
+export type BuildingId = Id<'building'>;
+/** A siding that lies on the ground. */
+export type TrackId = Id<'track'>;
 
 /** Any id above. */
 export type AnyId =
   | SeatId | RegionId | SiteId | GoodId | ProcessId | SkillId | GroupId | PathId | ServiceId
   | TechniqueId | KitTypeId | StockId | LineId | ClaimId | OrderId | PledgeId | ThesisId | DraftId
   | AmendmentId | AppealId | ReceiptId | KitId | RunId | OfficeId | PowerId | BandId | CauseId
-  | ForceId | ColumnId | AccusedId | CrisisId | ProposalId;
+  | ForceId | ColumnId | AccusedId | CrisisId | ProposalId | GroundId | PlotId | BuildingTypeId | LineWorkId
+  | StretchId | ProjectId | BuildingId | TrackId;
 
 /** Names a number as an id: id<GoodId>(0). */
 export function id<T extends AnyId>(n: number): T {

@@ -11,7 +11,7 @@
 //   other list is sorted by id and holds only the rows that exist.
 import type { Fixed } from './fixed';
 import type {
-  ClaimId, GoodId, GroupId, KitTypeId, OfficeId, OrderId, PathId, PowerId, ProcessId, RegionId, SeatId,
+  ClaimId, GoodId, GroupId, KitTypeId, OfficeId, OrderId, PathId, PowerId, ProcessId, ProjectId, RegionId, SeatId,
   ServiceId, SiteId, SkillId, StockId, TechniqueId,
 } from './ids';
 
@@ -57,6 +57,8 @@ export interface RotaLine {
   process: ProcessId | null;
   /** Total shifts a week for the group's crews of that sex together. */
   shifts: Fixed;
+  /** For assigned work on a building project: which one. The shifts count in the week like any others and serve that project alone. */
+  project?: ProjectId;
 }
 
 /** Who gives the orders at a complex. */
@@ -192,6 +194,8 @@ export interface KitTerms {
   custody: Custody;
   /** The service it travels by, or null when it stays in its region. */
   service: ServiceId | null;
+  /** The building project it is for, at the same site and for the same technique. Left out when the site has a room ready for it. */
+  project?: ProjectId;
 }
 
 /** Everything an order can commit people to. */

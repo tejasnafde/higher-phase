@@ -112,15 +112,19 @@ warning and every instrument is available to every seat.
   hidden capacity (brief 04, correction 5).
 
 ## The loop, at three scales
+These are scales of decision. The scales of the camera (district, region,
+globe) are in the next section, and all but the Congress is played on that map.
+
 | Scale | Feels like | What you do |
 |---|---|---|
-| Region | Cities: Skylines, Workers and Resources, Factorio | Place and fit complexes, housing, farms, grids, rail and ports. Nothing is bought. Every building needs real materials and real crews delivered to the site. |
-| Delegation (a plan year) | Factorio, HOI4 production | Post final needs and offers, assign crews and rotas, route freight, send machine kits, save draft plans. |
+| District | Cities: Skylines, Workers and Resources, Factorio | Place and fit complexes, housing, farms, grids, rail and ports. Nothing is bought. Every building needs real materials and real crews delivered to the site. |
+| Delegation (a plan year) | HOI4 production and logistics, Factorio | From the map: assign crews and rotas, route freight, send machine kits, post final needs and offers, save draft plans. |
 | Congress (every plan period) | Civ 6 world congress, Diplomacy | Settle the contested commitments between delegations: who delivers what, who gives up which hours, which emergency power is retired. |
 
 **Time.** The simulation advances in dispatch rounds, four to a plan year,
 the last reserved for fitting and reconciliation. Play flows continuously with
-shared speed controls. The clock stops for annual revision (short) and for a
+shared speed controls: trains run and gangs work while the round is open, and
+the books are written when it closes. The clock stops for annual revision (short) and for a
 Congress session every plan period (five years in the campaign, two in the
 first scenario).
 
@@ -133,6 +137,219 @@ Towards a New Socialism, ch. 9). The player works on the **plan**: a
 model built from reports, with fewer goods and older data. These are three
 separate states. Planning technology narrows the gaps between them. It never
 adds a flat output bonus (brief 04, section 1).
+
+## The map is where you play
+The owner's three references are Cities: Skylines 2, Hearts of Iron 4 and
+Civilization 6. The first build drifted from them: it was played on sheets and
+timetables, with the map as one tab among seven and nothing built on the
+ground. This section is the correction, and the rest of the document is read
+in its light.
+
+**The rule.** The map fills the window and never leaves it, except when the
+Congress sits. A player who wants something points at a place. Tables remain,
+with their exact numbers, as panels opened from the thing they describe. If a
+decision can only be reached through a table that has no place on the map, the
+design of that decision is wrong.
+
+### What we take from each game, and what we do not
+
+**Cities: Skylines 2: building on the ground.**
+- *We take:* laying track and placing buildings on real ground, with a ghost
+  that says at once whether it fits and why not. Setting what a site is used
+  for. Watching people, wagons and goods move because of it. Information
+  overlays that recolour the land.
+- *We do not take:* money, zoning, demand bars, land value, or a city that
+  grows by itself. Nothing is bought. A building is a **project**: it needs
+  real goods delivered to the spot and real crews for a number of rounds, and
+  it competes for both with the harvest, the kitchens and every other project.
+  A project that lacks something stands still, half built, in sight of
+  everyone, with a shortage card that says what it waits for.
+
+**Hearts of Iron 4: a living map in continuous time.**
+- *We take:* one map with a shared clock, speeds and pause. Trains and columns
+  that move along it. Panels at the side for production and logistics, opened
+  from what was clicked, while the map runs on behind them. Alerts pinned
+  where the trouble is.
+- *We do not take:* war as the purpose, political power as a currency, focus
+  trees, percentages of bonus, or a production line that turns factories into
+  a score. Fronts and holdouts (system 9) use this map, its lines and its
+  stores, and are ended by work and settlement.
+
+**Civilization 6: districts you can read.**
+- *We take:* districts and sites as things on the map that are selected and
+  worked, a building whose worth depends on what it stands beside, a strategic
+  zoom that is still readable from far away, and a full-screen Congress.
+- *We do not take:* hexes, turns, yields as abstract icons, a technology tree,
+  wonders, or five separate ways to win.
+
+**Ours, and unchanged:** planning in kind, the shortage card, hours as the
+measure of wealth, signed promises, and the rules of the Congress. The plan
+table, the timetable, the weeks, the kits and the minutes become panels.
+
+### The ground
+Each district has a **ground**: a grid of cells a hundred metres wide, 32 by
+20 on the grain line. A cell is open ground, field, common land, yard, road,
+railway, water, canal, or already built over. Cells are gathered into
+**plots**. A plot has a name, somebody who holds it, the site that works it,
+and the groups who live near enough to use what stands there.
+
+- A building covers whole cells inside one plot and works under that plot's
+  site. Choosing the plot is choosing who gains: a kitchen on the old mill
+  land shortens other women's weeks than one by the dock lines.
+- Some things must touch others. A railhead needs a siding a whole train fits
+  in. A kitchen needs a road. A lined watercourse needs the canal.
+- **Land has a holder.** Building on it takes it from a use and from people. A
+  strip of field stops growing wheat. Common land is what landless families
+  have fought for. The minutes record whose land it was.
+- One ground stands for its area. The Plain's stands for five districts, so a
+  building there is a block of such buildings, and the panel says so.
+
+The railway is built in two ways. A **siding** is laid on the ground, cell by
+cell, off the running line. A **passing loop** or a **second track** belongs to
+a stretch between two stations. The tightest stretch sets what a whole line can
+carry, so a loop in the wrong place is good work that helps nobody.
+
+### Projects
+1. **Placed.** The ghost turns into marked-out ground. Every player sees it.
+2. **Building.** Each stage (groundwork, frame, fitting) lists its goods, its
+   shifts a week and its rounds. Goods come from the district's own stores or
+   by a train that somebody must run. Crews come off a rota: their week shows
+   it.
+3. **Standing still.** Goods, the kit, the season or the crews are missing. A
+   pin says which. The card gives the chain and what can be done.
+4. **Paused or given up.** Delivered goods stay, or go back to the store. What
+   is built in is lost.
+5. **In use.** The building does what its card says, once it is staffed. It can
+   be shut, put to another use or taken down, and taking down is work as well.
+
+Two projects may wait for the same machine kit. That is allowed on purpose:
+two half-built halls are the clearest picture of a choice.
+
+### Three scales, one zoom
+| Scale | What is in sight | What the player does there |
+|---|---|---|
+| District | One ground: cells, buildings in their stages, gangs, sacks, trains at the platform | Build, lay sidings, set what a building is used for, put crews on it, load a train |
+| Region | The whole line: four districts and the stretches between them, trains as moving marks, load against slots | Route and time trains, put a loop on a stretch, send steel and kits, see who is asked for what |
+| Globe | The Earth at night; the scenario's districts lit. In the campaign, every region | Find the next trouble, move between regions, see the planet's stocks. In the first scenario it only sets the scene |
+
+The zoom is continuous. Nothing loads and no screen changes. Labels thin out
+and marks grow as the camera rises: a building becomes its district's sign, a
+train becomes a stroke with its load. The distance between districts is folded
+at region scale, so the line reads as one picture; the panel gives the true
+kilometres. On the way up to the globe the fold opens out to the true places.
+
+### Overlays
+An overlay recolours the land and puts its legend in one corner. One at a time.
+
+| Overlay | It shows |
+|---|---|
+| Hours | Each home district by its longest week, women and men apart |
+| Meals | Where people eat, who cooked it, and who cooks at home |
+| Who goes without | Every missed need, now and in the rounds the preview looks at |
+| Freight | Load against slots on every stretch, and against loading in every district |
+| Water | The water table's fall, the pumps, the canal, the recharge wells |
+| Land | Who holds each plot, and what each building took |
+| Works | Every project, its stage and what it waits for |
+
+Technique, authority and causes belong to later scenarios and keep their place
+in the list.
+
+### Panels
+A panel belongs to what is selected, stands at the side, and closes with it.
+The map stays live and the camera keeps the selection in the clear part.
+
+| Selected | Panel | Reuses |
+|---|---|---|
+| A site or a building | What it does, who works it, its stores, its use | The plan table's rows for that site |
+| A project | Stages, goods delivered, crews, ready round, what it waits for | The shortage card |
+| A train or a stretch | What it carries, its window, its route, what it stands behind | The timetable |
+| A group's homes | Its week by sex, against the opening | The weeks |
+| A kit | Its card, and the places it could go | The kits |
+| A plot | Who holds it, whom it serves, what could stand there | The build menu, narrowed to it |
+
+The whole plan table, the timetable, the minutes and the drafts still open in
+full from the strip at the edge. They are for those who want the whole sum.
+
+Always in sight over the map: the clock with its speeds, the six rows as one
+narrow strip, seed, groundwater and unpaid work, the seats and who is ready,
+and the alerts. An alert is pinned to its place; when the place is out of sight
+it sits at the edge of the window and points there.
+
+### The Congress
+The map fades and the hall takes the whole window, as it does now. Whatever is
+in dispute was a place a moment ago: the readback and the two drafts name
+their sites, and holding the inspect button shows that place.
+
+### The first ten minutes on the grain line
+At normal speed a round lasts two minutes. The clock stands still while the
+year's plan is revised, so the first minutes have no hurry. This is the Plain's
+seat; the others are named where they act.
+
+| Minute | What you see | What you do |
+|---|---|---|
+| 0 | Night, the Earth. The camera comes down over the line from Mumbai to the Malwa and stops at the mandi at Sangrur, at dawn, in April | Nothing. It takes twenty seconds and can be skipped |
+| 1 | Sacks on open plinths under covers. A train at the running line. One red pin: **"Ten loads are scheduled. Eight can leave."** | Select the pin. The card says why: by hand the mandi loads two a round. The seed store across the road is lit as the quick answer, with its price |
+| 2 | The freight overlay. Loading is full at the mandi. The line can carry three a round between Ambala and Saharanpur, and no more | Open the build menu on the mandi yard. **Siding.** The ghost runs along the line and is red until it is seven cells long: a whole train |
+| 3 | The ghost turns sound. Beside it: 1.4 steel of the 1.5 in store, eight shifts a week, ready next round | Place it. The panel asks who builds it. The men of households with land work seven shifts a week in all, the landless labourers' men ten. Choose, and see the week change |
+| 4 | The other three are building as well. Over the Harbour a ghost stands on the **old mill land**; over Rewari, a loop on the stretch from Ambala | Look, and say something. The Junction's loop is your fourth slot. The Harbour's kitchen wants the same kit as your railhead |
+| 5 | Everyone is ready. The clock starts. Two loads leave for Mumbai. The Works' freight comes the other way and is held at a signal outside Ambala | Watch a train wait for another on a single track. Speed up, or pause |
+| 6 | Harvest. Workers come in by the train from Rewari and sleep in the sheds, since there is nowhere else | Decide whether **housing beside the mandi** comes before the railhead. Both want masonry, and there is enough for one |
+| 7 | Round two. The siding is finished; the first train stands off the line while it is loaded. Rain on the plinths | Place the **railhead** beside the siding. Groundwork starts. The panel says: frame in round three, kit in round four. A round late, and the kit waits a year |
+| 8 | A pin on the railhead's forecast: one load of steel short in round three | Follow the card. The steel is at Faridabad, and only a train this round brings it in time. Ask the Works for it; its council sees the ask on its own map, over the kit shop. That train wants the slot your third load of grain wants, until the loop is finished |
+| 9 | At the Harbour the mill hall is marked out, and it stands still for want of the same kit | Talk. The Works puts its kit down on one of two half-built halls, in front of everybody |
+| 10 | Round three. Paddy comes in, wheat goes out to the fields, and the seed store empties into the ground as it should | You have built one thing, begun another, and changed what three others can do |
+
+The Harbour, in the same minutes: the camera opens on the mill land. The hours
+overlay shows the lanes darkest, for women at fourteen shifts a week. A creche
+can open in one round without a kit. The kitchen takes the year and the kit.
+The Junction opens on the yard with two feeders and one tight stretch. The
+Works opens on the kit shop with steel for one project and three delegations
+that want it.
+
+### What can be built on the grain line
+Every cost is a tuning number (`src/shared/scenarios/grain-line-map.ts`). Each
+has a gain that can be counted and a cost that falls on somebody.
+
+| Build | It gives | It takes |
+|---|---|---|
+| **Railhead** (kit) | Two more loads a round can be put on trains; the carrying of sacks ends | The year's kit, 2 masonry, 1 steel, a siding first. The loaders lose the wage that work paid, so their hours need a new decision |
+| **Common kitchen** (kit) | The homes near it stop cooking: up to three shifts a week for each crew of women. Part of the plate comes from Maharashtra, so less grain is drawn | The year's kit, 2 masonry, 1 steel, three public shifts a week. Those who live further off gain nothing |
+| Siding | One more load a round, and the ground a railhead needs | Steel by length; yard or field under it |
+| Passing loop | One more slot on one stretch | 2 steel, ten shifts for two rounds, from the same gangs that run the yard |
+| Second track | Lifts the stretch right out of the question | Six masonry and twelve steel: more than these four years can spare. It is there to be argued about |
+| Covered store | Ends the covering of stacks, five shifts a week, and lets trains load in the rain | 1 masonry, 1 steel. It saves little grain, because little is lost, and it says so |
+| Canteen | Meals for a few, now, with no kit | Nearly three times a kitchen's shifts for each plate, and the same grain |
+| Creche | Five shifts of care a week off the families near it | Two public shifts a week, 1 masonry |
+| Housing | Room for two crews: those who come for the harvest, or families in the lanes | 2 masonry, 1 steel, sixteen crew shifts. Its place decides whom it is for |
+| Recharge well | Slows the fall of the water table a little, each round, for good | Common land. It must be dug in the dry rounds |
+| Lined watercourse | Slows it three times as much | A strip of somebody's field, 2 masonry, and the one round when the canal can be worked on |
+| School workshop (kit) | Twice the trained crews in a year | The year's kit, for a gain that comes later |
+| Jig shop (kit) | Every later kit takes less labour | The year's kit; whoever was promised it waits |
+
+The langar is not on the list. It is the region's own practice of eating
+together, it stands where it stands, and nobody can place or requisition it.
+Guaranteeing another crop than paddy is a plan decision and not a building; it
+is taken on the fields, and it does more for the water than all the wells.
+
+### With a controller
+| Control | On the map | While building |
+|---|---|---|
+| Left stick, tapped | The cursor jumps to the next thing in that direction | The ghost jumps to the next place where it fits |
+| Left stick, pressed in | Changes to a free pointer and back | The same |
+| Right stick | Pans; with the left trigger, zooms and turns | The same |
+| South button | Selects, then opens the panel | Places |
+| East button | Closes the panel, then clears the selection | Leaves building |
+| West button | Shows what is under the cursor | Turns the ghost a quarter |
+| North button | The radial build menu, narrowed to what fits the plot under the cursor | The menu again |
+| Shoulder buttons | One scale nearer or further | The same |
+| Left trigger and shoulder buttons | The next overlay | The same |
+| Right trigger | Pins the thing for the whole table to see | Pins the ghost |
+| D-pad | Speed, and pause | The same |
+
+The build menu is two rings at most: seven entries (rail, stores, kitchens,
+care, homes, water, works), then what stands under one. Laying a siding is two
+presses: where it starts, where it ends. Everything a mouse can do, a pad can
+do, and no step needs a free pointer.
 
 ## Core systems
 The whole game is designed here, as one plan. Nothing below is postponed as
@@ -444,30 +661,39 @@ The revolution ends the Schedule and the debt to the commission agent. It
 keeps public purchase, the mandi as a public weighing place, the reserve and
 the ration. A table that abolishes purchase meets the anger of the Plain.
 
-One machine kit is ready each year. It can build the Plain's railhead (store,
-siding and dryer: its gain is despatch) or equip the Harbour's common kitchen
-(its gain is hours, women's first). Who works there, who gets the saved hours
-and what happens to the other project are the game.
+One machine kit is ready each year. It can finish the Plain's railhead (silo,
+bulk loading and dryer, beside a siding: its gain is despatch) or the Harbour's
+common kitchen (its gain is hours, women's first). Both are buildings that a
+player places on the ground and starts before anyone knows where the kit will
+go. Who works there, who gets the saved hours and what happens to the other,
+half-built hall are the game. What else can be built, and the first ten minutes,
+are in "The map is where you play".
 
-- **Rows on screen:** grain, meals, machine kits, freight slots, passenger
+- **On the map:** four grounds (the Malwa, Rewari, Faridabad, the port and the
+  mill district), the single line and the older line, and the freight line.
+- **Rows in the strip:** grain, meals, machine kits, freight slots, passenger
   seats, trained crew shifts (loading labour is inside them). Seed,
-  groundwater and household labour stay visible.
+  groundwater and household labour stay visible. Steelwork and masonry are
+  counted in the stores of each district and shown on projects.
 - **Groups:** on the Plain, landowners, landless labourers and migrant harvest
   workers, each with its own week; in the Harbour, dock and informal workers.
 - **Length:** four plan years, one Congress, about an hour.
 - **Win:** years three and four feed every group, protect seed, stay inside
   the freight budget, and take one shift off the longest combined week of a
   named group of women without lengthening anyone's, with deliveries
-  voluntary and no emergency orders.
-- **Done when:** strangers can explain a missed delivery, each seat changes a
-  partner's decision, and both the railhead route and the kitchen route can
-  win.
+  voluntary and no emergency orders. Two groups are named, the landless
+  labourers' women and the women of the informal settlements, and one of them is
+  enough, so that a gain at either end of the line counts.
+- **Done when:** strangers can explain a missed delivery by pointing at the
+  place where it failed, each seat builds something that changes a partner's
+  decision, nobody has to open a full table in the first ten minutes, and both
+  the railhead route and the kitchen route can win.
 
 Brief 09 marks many figures as seen only in excerpts: each is checked before
 it appears on screen. The Plain's pledges to other cities are invented and
 are labelled so. The abstract corridor of review 05 (the Plain, the Harbour,
 the Works, the Junction, with a drying shed) stays in the code as the
-engine's test scenario.
+engine's test scenario. It has no ground and nothing can be built in it.
 
 It is not a tutorial to be thrown away. It is the first chapter of the
 campaign, and it is drawn as a district of the planet diorama.
@@ -476,7 +702,7 @@ campaign, and it is drawn as a district of the planet diorama.
 The game has two permanent modes.
 
 - **Scenarios, 30 to 90 minutes.** One sitting, a few seats, one sharp
-  question. The corridor is the first. Others planned: the debt in hours
+  question. The grain line is the first. Others planned: the debt in hours
   (former core and periphery), a district held by holdouts, a watershed
   shared by three seats, a complex choosing its technique.
 - **The campaign, 6 to 12 hours over several days.** The globe, up to ten
@@ -487,8 +713,9 @@ The game has two permanent modes.
 The design is whole. The build is staged only so that each stage can be
 played and tested before more is added:
 
-1. **The corridor.** Delegation sheet, timetable, one Congress, bots, four
-   seats over the network, save and resume.
+1. **The grain line.** The map with building on the ground, trains in
+   continuous time, panels for the plan, the timetable and the weeks, one
+   Congress, bots that build, four seats over the network, save and resume.
 2. **More scenarios.** Each adds systems to the same simulation: several
    regions per seat, the working day as a vote, technique cards, a holdout
    district.
@@ -503,16 +730,18 @@ planner for every region, arrives with the campaign.
 ## Look, sound and feel
 - **A living planet diorama.** One continuous zoom from the whole globe at
   night down to a single district with trains, cranes and fields moving. The
-  corridor is the first district built to that standard.
+  grain line's four districts are the first built to that standard. The map is
+  the board, not a backdrop.
 - **Art direction:** Soviet modernism and constructivist print, not kitsch.
   Mosaic, concrete, enamel red, deep blue-black, warm sodium light. Strong
-  typography and diagonal layouts. Plans, timetables and flow maps are drawn
-  to be beautiful, because they are the game.
+  typography and diagonal layouts. The land carries the picture; plans,
+  timetables and flow maps lie over it and are drawn with the same care.
 - **Shortage is physical:** idle cranes, waiting trains, an empty place on
-  the quay.
+  the quay, a frame with no roof and no one working on it.
 - **Sound:** a score that grows with the world, generated in code.
 - **Controller first-class:** radial menus, a snapping cursor, shoulder
-  buttons to change scale.
+  buttons to change scale, a ghost that jumps from one possible place to the
+  next.
 
 ## Decisions
 Where the lead followed the co-designer's review (05) and where not.
@@ -520,8 +749,11 @@ Where the lead followed the co-designer's review (05) and where not.
 | Question | Decision | Why |
 |---|---|---|
 | Where the first scenario is set | The grain line from Punjab to Mumbai in 2030, with real names (owner, brief 09) | A real place gives the first hour its weight, and the real corridor is about trains, water and hours, not scarce grain. |
+| Where the game is played | On the map; tables are panels opened from it (owner) | The first build was a game of sheets. The references are Cities: Skylines 2, Hearts of Iron 4 and Civilization 6. |
+| How ground is divided | Square cells of 100 m gathered into named plots (lead) | Cells give free placing with exact rules and a cursor that can snap. Plots give each piece of land a holder and a set of people it serves. |
+| What a building is to the books | An addition to the site whose plot it stands on, never a new site (lead) | Rotas, stores and orders go on naming the same few sites, so the plan stays readable. |
 | Delegations in the campaign | Host's choice of ten or about sixteen; at most ten people (owner) | Ten is readable; sixteen is truer. |
-| First playable | The corridor, four seats, six rows (05) | A first hour that works beats a planet with ten dashboards. |
+| First playable | One line, four seats, six rows (05), played by building on the ground (owner) | A first hour that works beats a planet with ten dashboards. |
 | The planet | Kept as the campaign, designed now and built last (against 05's silence on it) | It is the owner's brief and the first goal needs the whole Earth. |
 | Scope of the design | The whole game is planned at once; only the build is staged (owner) | Contracts written for one corridor would be rewritten for the globe. |
 | Game lengths | Scenarios of 30 to 90 minutes and a campaign of 6 to 12 hours over several days (owner) | Both are wanted as permanent modes. |
@@ -548,6 +780,8 @@ Where the lead followed the co-designer's review (05) and where not.
   Economic Problems or Towards a New Socialism. The lead has not checked the
   citations in briefs 06 to 08 against the corpus.
 - Do the ten delegation profiles survive sourcing?
+- Does one ground for five districts read as honest, or as five places made
+  into one? Ask people who know the Malwa and Mumbai before release.
 - How long does the planner take across all regions? Unmeasured (brief 04).
   It must be benchmarked before the number of regions is fixed.
 - When the missing texts arrive (first: Gotha, State and Revolution, Stalin's

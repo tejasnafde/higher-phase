@@ -1,5 +1,7 @@
 // The ui as src/main.ts drives it. It turns intents into commands and owns the
-// panels, the plan on the desk and the ViewState.
+// panels, the plan on the desk and the ViewState. The canvas of the map fills
+// the window; the ui's element lies over it, lets the pointer through wherever
+// no panel is drawn, and says in ViewState.covered what it hides.
 import type { Command } from './commands';
 import type { GameAudio } from './audio';
 import type { InputSource, Intent } from './input';
@@ -19,7 +21,7 @@ export interface UiDeps {
   /** For sounds of the interface and the volume settings. */
   audio: Pick<GameAudio, 'play' | 'setVolume'>;
   /** To ask what is under the cursor and where to hang a label. */
-  renderer: Pick<GameRenderer, 'pick' | 'pickToward' | 'project'>;
+  renderer: Pick<GameRenderer, 'pick' | 'pickToward' | 'project' | 'projectCell' | 'bearing' | 'camera'>;
   /** Finds a scenario by key. */
   findScenario: FindScenario;
   /** Keys of the scenarios that can be played, in the order of the menu. */

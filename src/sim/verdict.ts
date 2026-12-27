@@ -25,6 +25,8 @@ function holdsNow(c: Ctx, rw: RoundWork, k: WinCondition): boolean {
     case 'insideLimits': return k.stocks.every((x) => at(w.stocks, x).insideLimit);
     case 'longestWeekCut':
       return longestWeek(w).perCrew <= w.verdict.openingLongestWeek - k.shifts && w.groups.every((g) => g.freeTime.women >= 0 && g.freeTime.men >= 0);
+    // Counted from the opening of each named group: job 8 of docs/BUILD_PLAN.md. No scenario in play asks for it yet.
+    case 'groupWeekCut': return false;
     case 'hoursPerDay': return longestWeek(w).perCrew * s.rules.shiftHours <= k.hours * 1000 * 7;
     case 'deliveriesVoluntary':
       return w.orders.every((o) => !deliveries(o) || o.status !== 'running' || o.firstRound > rw.round

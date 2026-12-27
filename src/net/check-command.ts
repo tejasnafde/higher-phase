@@ -1,14 +1,16 @@
 // The shape of every command, checked before one from a peer reaches the sim.
 // Only the shape: whether an id exists or an act is allowed now is for the sim
 // to say.
-import type { Act, Command, CommandHeader, HostAct } from '../shared/commands';
+import type { Act, Command, CommandHeader, HostAct, ProjectCrew } from '../shared/commands';
+import type { ProjectId } from '../shared/ids';
 import type { AppealState, AmendmentTerms, DraftTerms, PlanLimit, Ruling } from '../shared/state';
 import type {
   Burden, Custody, Direction, Fallback, FittingWay, ForceInstrument, Governance, MandateTerms, Measure, OrderChange,
   OrderTerms, PlanningAccess, PlanningReach, PledgeTerms, PledgeThing, PowerFunction, Quantity, RotaLine, SettlementOffer, Sex,
   SocialProductCut, SupplyMode, ThesisTerms, VotingRule, WorkKind,
 } from '../shared/terms';
-import { type Check, count, countOrNull, counts, either, flag, list, obj, orNull, tagged, text, twoCounts, whole, wholes, word } from './check';
+import type { BuildingSpot, LinePlace, TrackSpot, Turn } from '../shared/works';
+import { type Check, count, countOrNull, counts, either, flag, list, obj, optional, orNull, tagged, text, twoCounts, whole, wholes, word } from './check';
 
 const quantity = obj<Quantity>({ good: count, amount: whole });
 const quantities = list(quantity);
@@ -20,7 +22,7 @@ const ballot = word<'draftVote' | 'finalVote'>({ draftVote: true, finalVote: tru
 const rotaLine = obj<RotaLine>({
   sex: word<Sex>({ women: true, men: true }),
   kind: word<WorkKind>({ assigned: true, household: true, care: true }),
-  site: countOrNull, process: countOrNull, shifts: whole,
+  site: countOrNull, process: countOrNull, shifts: whole, project: optional<ProjectId>(count),
 });
 const governance = obj<Governance>({
   direction: word<Direction>({ director: true, directorUnderCommittee: true, jointTeam: true, council: true }),
@@ -46,7 +48,7 @@ const offer = tagged<SettlementOffer, 'kind'>('kind', {
 const orderTerms = tagged<OrderTerms, 'kind'>('kind', {
   delivery: { good: count, from: count, to: count, service: count, byRound: wholes },
   travel: { who: text, from: count, to: count, service: count, byRound: wholes },
-  kit: { kitType: count, site: countOrNull, technique: countOrNull, way, custody, service: countOrNull },
+  kit: { kitType: count, site: countOrNull, technique: countOrNull, way, custody, service: countOrNull, project: optional<ProjectId>(count) },
   crewLoan: { group: count, skill: countOrNull, to: count, crews: whole },
   exchange: { between: twoCounts, gives: quantities, receives: quantities, route: counts },
   freeGood: { good: count, regions: counts },
@@ -107,6 +109,14 @@ const about: Check<About> = either(
   obj<Extract<About, { accused: unknown }>>({ accused: count }),
 );
 
+const turn: Check<Turn> = (v): v is Turn => v === 0 || v === 1 || v === 2 || v === 3;
+const buildingSpot = obj<BuildingSpot>({ ground: count, x: count, y: count, turn });
+const linePlace = tagged<LinePlace, 'kind'>('kind', {
+  ground: { spot: obj<TrackSpot>({ ground: count, x: count, y: count, turn, length: count }) }, stretch: { stretch: count },
+});
+
+const projectCrews = list(obj<ProjectCrew>({ group: count, sex: word<Sex>({ women: true, men: true }), shifts: whole }));
+
 const act = tagged<Act, 'type'>('type', {
   setFinalUse: { region: count, good: count, perRound: whole },
   setFloor: { region: count, good: count, perRound: whole },
@@ -119,11 +129,22 @@ const act = tagged<Act, 'type'>('type', {
   offerOrder: { title: text, recipient: countOrNull, terms: orderTerms, firstRound: count, lastRound: countOrNull },
   signOrder: { order: count },
   setService: { service: count, runs: flag, window: count, priority: flag },
-  setKit: { order: count, site: count, technique: count, way, custody, service: countOrNull },
+  setKit: { order: count, site: count, technique: count, way, custody, service: countOrNull, project: optional<ProjectId>(count) },
   setTechnique: { site: count, technique: count },
   setGovernance: { site: count, governance },
   setSocialProduct: { cut },
   freeGood: { region: count, good: count, free: flag },
+  placeBuilding: { building: count, spot: buildingSpot, start: flag, crews: projectCrews },
+  placeLineWork: { work: count, place: linePlace, start: flag, crews: projectCrews },
+  startProject: { project: count },
+  pauseProject: { project: count },
+  cancelProject: { project: count },
+  demolish: { what: tagged<Extract<Act, { type: 'demolish' }>['what'], 'kind'>('kind', { building: { building: count }, track: { track: count } }) },
+  rankProject: { project: count, rank: count },
+  assignCrews: { project: count, group: count, sex: word<Sex>({ women: true, men: true }), shifts: whole },
+  setBuildingUse: { building: count, use: countOrNull },
+  setRoute: { service: count, route: counts },
+  askForGoods: { project: count, from: count, good: count, amount: whole },
   appeal: { about },
   tableDraft: { role: word<'repair' | 'alternative'>({ repair: true, alternative: true }), draft: draftTerms },
   endorseDraft: { draft: count },

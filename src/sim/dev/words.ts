@@ -73,6 +73,9 @@ export function words(s: Scenario) {
       case 'path': return `${at(s.paths, l.path).name} lacks ${num(l.short)} ${l.what === 'freight' ? 'freight slots' : 'seats'}`;
       case 'reserve': return `${site(l.site)} holds back ${num(l.held)} ${good(l.good)}`;
       case 'ecology': return `${at(s.stocks, l.stock).name} would be ${num(l.over)} past its limit`;
+      case 'project': return `Project ${l.project} waits: ${l.reason.kind}`;
+      case 'stretch': return `${s.map?.stretches[l.stretch]?.name ?? ''} lacks ${num(l.short)} freight slots`;
+      case 'loading': return `${region(l.region)} cannot load or unload ${num(l.short)}`;
     }
   }
 
@@ -84,6 +87,9 @@ export function words(s: Scenario) {
       case 'askSeat': return `Ask ${seat(r.seat)} for ${num(r.amount)} ${good(r.good)}`;
       case 'lengthenWeek': return `${group(r.group)} work ${num(r.shifts)} shifts more`;
       case 'fitKit': return `Fit a kit at ${site(r.site)}: ${technique(r.technique)}, ready in ${when(r.readyRound)}`;
+      case 'build': return `Build at ${region(r.region)}: ${s.map?.buildingTypes[r.building]?.name ?? ''}, ready in ${when(r.readyRound)}`;
+      case 'lineWork': return `${s.map?.lineWorks[r.work]?.name ?? ''}, ${s.map?.stretches[r.stretch]?.name ?? ''}, ready in ${when(r.readyRound)}`;
+      case 'staffProject': return `Put ${num(r.shifts)} shifts more on project ${r.project}`;
     }
   }
 

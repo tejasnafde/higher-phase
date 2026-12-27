@@ -301,6 +301,8 @@ export function remedy(m: Model, env: Game, card: ReturnType<typeof cards>[numbe
       if (order) return openPanel({ ...m, notice: `Only ${seatName(env, r.seat)} can raise it. An appeal puts it before the Congress.` }, { kind: 'order', order: order.id });
       return refuse(m, `There is no order from ${seatName(env, r.seat)} to build on. Ask at the table.`);
     }
+    // Reached from the map only: job 4b of docs/BUILD_PLAN.md.
+    case 'build': case 'lineWork': case 'staffProject': return refuse(m, 'That is done on the map.');
     case 'lengthenWeek': return openPanel(go(m, { screen: 'weeks', panels: [] }).model, { kind: 'rota', group: r.group });
   }
 }

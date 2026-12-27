@@ -61,12 +61,12 @@ down, LAN and direct connect still work.
 ## Modules (one owner each)
 | Folder | Job |
 |---|---|
-| `src/shared` | Contracts: world state, commands, events, module interfaces, fixed-point numbers, scenario data (goods, processes, groups, timetable) |
+| `src/shared` | Contracts: world state, commands, events, module interfaces, fixed-point numbers, scenario data (goods, processes, groups, timetable, ground, buildings), and the pure placement rules in `ground.ts` |
 | `src/sim` | The deterministic world: economy, planning solver, labour, ecology, contradictions, Congress, bots |
 | `src/net` | Lockstep sessions (offline, host, client), lobby, desync check, migration, transports |
 | `src/input` | Keyboard, mouse and gamepad to commands and menu navigation |
-| `src/render` | Globe, terrain, regions, complexes, traffic, weather, post-processing |
-| `src/ui` | Plan tables, flow maps, Congress, lobby, HUD |
+| `src/render` | The map, which fills the window: ground, buildings in their stages, trains, ghosts, overlays, picking, camera, weather, post-processing |
+| `src/ui` | Everything drawn over the map: the clock, alerts, build menu, panels, plan tables; the full-screen Congress; the lobby |
 | `src/audio` | Procedural score and sound |
 | `src/main.ts` | Wiring and the frame loop only |
 | `signal/` | Room codes and the relay; voidstrike's Worker is the model |
@@ -83,6 +83,36 @@ down, LAN and direct connect still work.
   Stage one calls it directly; the worker comes in behind `Session` once a
   round has been measured.
 - `snapshot()`, `restore()` and `hash()` are part of the contract from day one.
+
+## The map, the ground and what is built
+Types in `src/shared/works.ts`; rules that everyone must answer alike in
+`src/shared/ground.ts`.
+
+- **Static:** `Scenario.map` holds grounds (rows of letters, one for each
+  100 m cell), plots, stretches of line, and the catalogue of buildings and line
+  works. **Changing:** `WorldState.works` holds projects, buildings, sidings,
+  stretches, trains and the cards of stalled projects. Both are missing in a
+  scenario without a map, so its state, hash and saves are what they were.
+- **A building works under the site its plot belongs to.** It adds to that
+  site and never makes a new `SiteId`. Occupancy is worked out from what stands
+  there and is not stored.
+- **One answer to "may it stand here".** `checkBuilding` and `checkLineWork`
+  return reasons in a fixed order. The ghost shows them; the sim refuses a
+  command with `badGround` when the list is not empty; bots pick from
+  `validSpots`.
+- **Two frames of place.** `RegionDef.at` and `GroundDef.at` are metres in one
+  folded picture of the whole line, y north. `RegionDef.globe` is the true
+  place. Only the renderer goes from one to the other.
+- **Trains move inside a round; the books are written when it closes.** What a
+  train carries is fixed when it leaves. `TrainState` is in the state so that
+  every peer sees the same signal at red. Positions between turns are drawn
+  from `Frame.alpha` and never go back into the sim.
+- **Who knows what on the screen.** The ui owns the mode, the overlay, the
+  selection and the alerts, in `ViewState`. The renderer draws them and
+  answers `pick`, `pickToward`, `project` and `bearing`, and reports the camera.
+  It gives a cell for a point; it never decides what a click means. The ui
+  covers the canvas with one element that lets the pointer through wherever no
+  panel is drawn.
 
 ## The planner and the three states (from brief 04 and review 05)
 - **Three states, kept apart:** actual quantities, reported quantities and
