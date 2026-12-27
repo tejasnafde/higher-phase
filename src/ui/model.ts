@@ -2,25 +2,41 @@
 // is replaced and never changed in place, so a step from intents to commands
 // can be tested on its own.
 import type { UiSound } from '../shared/audio';
-import type { Act, Command, PlanDraft } from '../shared/commands';
+import type { Act, Command, PlanDraft, ProjectCrew } from '../shared/commands';
 import { FIXED_ZERO, type Fixed } from '../shared/fixed';
-import type { DraftId, GroupId, LineId, OrderId, PowerId, ReceiptId, SeatId, SiteId, TechniqueId } from '../shared/ids';
+import type { BuildingTypeId, DraftId, GroundId, GroupId, LineId, LineWorkId, OrderId, PlotId, PowerId, ReceiptId, SeatId, SiteId, TechniqueId } from '../shared/ids';
 import type { IntentType } from '../shared/input';
 import type { FindScenario, Lobby } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
 import type { SimApi } from '../shared/sim';
 import type { AmendmentTerms, DraftTerms, WorldState } from '../shared/state';
 import type { MandateTerms, OrderTerms, ThesisTerms } from '../shared/terms';
-import type { PickResult, ScreenPoint, Target } from '../shared/view';
+import type { CameraScale, MapMode, MapOverlay, PickFor, PickResult, ScreenPoint, Target } from '../shared/view';
+import type { BuildingSpot, BuildingTypeDef, LinePlace } from '../shared/works';
 
-/** The sheets of a game, in the order the shoulder buttons turn them. */
+/** The full tables of a game, in the order they turn. They open from the strip; the map lies under them. */
 export const SHEETS = ['plan', 'timetable', 'weeks', 'kits', 'congress', 'minutes'] as const;
 export type Sheet = typeof SHEETS[number];
 export type Screen = 'title' | 'solo' | 'lobby' | 'saves' | 'settings' | 'map' | 'end' | Sheet;
 
+/** An entry of the build menu. */
+export type Menu = BuildingTypeDef['menu'];
+export const MENUS: readonly Menu[] = ['rail', 'stores', 'kitchens', 'care', 'homes', 'water', 'works'];
+/** What is being placed. */
+export type Placing = { kind: 'building'; building: BuildingTypeId; spot: BuildingSpot } | { kind: 'line'; work: LineWorkId; place: LinePlace };
+
 /** A sheet laid over the page. Only its cells can be reached while it lies there. */
 export type Panel =
-  | { kind: 'shortage'; index: number }
+  /** A card: of missed needs, or of projects that stand still. */
+  | { kind: 'shortage'; index: number; of?: 'stalls' }
+  /** What is selected on the map. */
+  | { kind: 'thing' }
+  /** What can be built, under one entry of the menu. */
+  | { kind: 'build'; menu: Menu; plot: PlotId | null }
+  /** A ghost that was put down: who builds it, and whether it is sent now. */
+  | { kind: 'place'; what: Placing; start: boolean; crews: readonly ProjectCrew[] }
+  /** What a district can load against what is booked there. */
+  | { kind: 'loading'; ground: GroundId }
   | { kind: 'technique'; order: OrderId | null; site: SiteId; technique: TechniqueId }
   | { kind: 'receipt'; receipt: ReceiptId; group: number }
   | { kind: 'order'; order: OrderId }
@@ -54,7 +70,8 @@ export interface Model {
   desks: readonly [PlanDraft, PlanDraft];
   desk: 0 | 1;
   held: Held | null;
-  radial: { aim: number | null } | null;
+  /** The radial menu: what is aimed at, the ring that is open, and the plot it was opened over. */
+  radial: { aim: number | null; menu?: Menu; plot?: PlotId | null } | null;
   notice: string | null;
   /** The stage for which a first press of ready has already been answered with a warning. */
   warnedStage: number | null;
@@ -65,6 +82,15 @@ export interface Model {
   settings: Settings;
   setup: { scenario: number; seat: number; line: LineId | null; name: string; code: string };
   selection: Target | null;
+  /** The alert the cursor stands on, by its key. */
+  alert: string | null;
+  /** What confirm and back mean on the map. */
+  mode: MapMode;
+  /** Where a siding starts, once that is settled. */
+  laid: { ground: GroundId; x: number; y: number } | null;
+  overlay: MapOverlay;
+  /** A place of the Congress that is being looked at. The next press goes back to the hall. */
+  shown: Target | null;
 }
 
 /** What a step asks of the world outside the model. */
@@ -85,6 +111,10 @@ export interface Result {
   commands?: Command[];
   effects?: Effect[];
   sound?: UiSound;
+  /** Where the camera should go. */
+  look?: { target: Target; scale: CameraScale };
+  /** Where the cursor jumps to. */
+  cursor?: ScreenPoint;
 }
 
 /** A save as the list shows it. */
@@ -111,8 +141,16 @@ export interface Env {
   waitingFor: readonly SeatId[];
   /** What lies under a point: a cell, one of its two steps, bare paper, or null for the open map. */
   hit(at: ScreenPoint): Hit | null;
-  pick(at: ScreenPoint): PickResult;
-  pickToward(at: ScreenPoint, degrees: number): PickResult;
+  pick(at: ScreenPoint, wanted?: PickFor): PickResult;
+  pickToward(at: ScreenPoint, degrees: number, wanted?: PickFor): PickResult;
+  /** Where things and cells are on the screen, or null when out of sight or not known. */
+  project(target: Target): ScreenPoint | null;
+  projectCell(ground: GroundId, x: number, y: number): ScreenPoint | null;
+  bearing(target: Target): number | null;
+  /** The ground in the middle of the window, or null. */
+  ground: GroundId | null;
+  /** The part of the window that no strip covers. */
+  clear: { left: number; top: number; right: number; bottom: number };
   /** The cursor on the map. */
   cursor: ScreenPoint;
 }
@@ -129,7 +167,7 @@ export function openingModel(seat: SeatId | null = null): Model {
   const s = seat ?? (0 as SeatId);
   return {
     screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, radial: null,
-    notice: null, warnedStage: null, yearAhead: 0, kit: null, selection: null,
+    notice: null, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', shown: null,
     settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false },
     setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '' },
   };
@@ -140,6 +178,9 @@ export function command<A extends Act>(env: Game, act: A): Command {
   return { seat: env.seat ?? (0 as SeatId), round: env.state.clock.round, ...act } as Command;
 }
 
+export const INSPECT: MapMode = { kind: 'inspect' };
+/** Back to looking, with nothing in the hand. */
+export const looking = (model: Model): Model => ({ ...model, mode: INSPECT, laid: null });
 export const go = (model: Model, change: Partial<Model>, sound: UiSound = 'confirm'): Result => ({ model: { ...model, ...change }, sound });
 export const refuse = (model: Model, notice: string): Result => ({ model: { ...model, notice }, sound: 'refuse' });
 export const openPanel = (model: Model, panel: Panel): Result => go(model, { panels: [...model.panels, panel] }, 'paper');

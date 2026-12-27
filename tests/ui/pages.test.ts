@@ -12,7 +12,9 @@ import { Player, wayTo } from './player';
 
 /** Every cell can be reached from the first, leads back to it, and no two share a name. */
 function check(p: Player, where: string): void {
-  const { foci, on, root } = p.page;
+  const { foci, root } = p.page;
+  // The open map lights no cell of its own: its first pin or strip cell stands in.
+  const on = p.page.on ?? foci[0];
   expect(new Set(foci.map((f) => f.id)).size, where).toBe(foci.length);
   for (const f of foci) {
     expect(wayTo(foci, on!.id, f.id), `${where}: to ${f.id}`).not.toBeNull();
@@ -53,10 +55,10 @@ describe('sheets', () => {
   });
   it('turn with the shoulder buttons and come round again', () => {
     const { scenario, state } = PLANNER[0]!.make(1 as SeatId);
-    const p = new Player(scenario, state, 1 as SeatId, 'map');
+    const p = new Player(scenario, state, 1 as SeatId, SHEETS[0]);
     const seen = SHEETS.map(() => p.give({ type: 'page', by: 1 }).model.screen);
-    expect(seen).toEqual([...SHEETS]);
-    expect(p.give({ type: 'page', by: 1 }).model.screen).toBe('map');
+    expect(seen).toEqual([...SHEETS.slice(1), SHEETS[0]]);
+    expect(p.give({ type: 'back' }).model.screen).toBe('map');
   });
   it('keep seed and unpaid work in sight on every one', () => {
     const { scenario, state } = PLANNER[0]!.make(1 as SeatId);

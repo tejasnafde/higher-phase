@@ -128,7 +128,7 @@ describe('a wagon', () => {
 describe('the pointer and the radial menu', () => {
   it('a click presses a cell by pointerDown alone, and the steps beside a number change it', () => {
     const p = player(SEAT.harbour);
-    p.under = { cell: 'tab:weeks', step: 0 };
+    p.under = { cell: 'open:weeks', step: 0 };
     p.give({ type: 'pointerDown', at: point, button: 'primary' }, { type: 'pointerUp', at: point, button: 'primary' });
     expect(p.model.screen).toBe('weeks');
     p.sheet('plan').under = { cell: `reserve:${SITE.store}:${GOOD.grain}:emergency`, step: -1 };
@@ -137,7 +137,7 @@ describe('the pointer and the radial menu', () => {
   });
   it('a right click opens the menu and presses nothing under it', () => {
     const p = player(SEAT.harbour);
-    p.under = { cell: 'tab:weeks', step: 0 };
+    p.under = { cell: 'open:weeks', step: 0 };
     p.give({ type: 'pointerDown', at: point, button: 'secondary' }, { type: 'radialOpen' });
     expect(p.model.screen).toBe('plan');
     expect(p.model.radial).toEqual({ aim: null });

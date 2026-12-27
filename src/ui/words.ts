@@ -6,7 +6,7 @@ import { FIXED_ONE, formatFixed, type Fixed } from '../shared/fixed';
 import type { SessionProblem } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
 import type { BotReason, CongressStage, Remedy, ShortageLink, WorldState } from '../shared/state';
-import type { StallReason, WorkWhat } from '../shared/works';
+import type { Holder, PlacementReason, StallReason, Terrain, TouchRule, WorkWhat } from '../shared/works';
 import type { ComparisonRow, Fallback, Measure, OrderTerms, PledgeThing, WorkKind } from '../shared/terms';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -136,6 +136,55 @@ export function stallLine(n: Names, r: StallReason): string {
     case 'crew': return `${fig(r.short)} shifts short`;
   }
 }
+
+/** Kinds of ground, as they stand in a sentence. */
+export const GROUND_WORD: Record<Terrain, string> = {
+  open: 'open ground', field: 'a field', common: 'common land', yard: 'the yard', road: 'the road', line: 'the running line', water: 'water', canal: 'the canal', built: 'houses',
+};
+function besideWhat(n: Names, r: TouchRule): string {
+  switch (r.what) {
+    case 'road': return 'a road';
+    case 'line': return 'the line';
+    case 'canal': return 'the canal';
+    case 'water': return 'the water';
+    case 'track': return r.length > 0 ? `a siding of ${r.length} cells or more` : 'a siding';
+    case 'building': return r.type === null ? 'another building' : `a ${uncap(buildingName(n, r.type))}`;
+  }
+}
+/** Why a thing cannot stand where the cursor is. Short enough to read while the ghost moves. `under` names the wrong ground. */
+export function placementLine(n: Names, r: PlacementReason, under: readonly Terrain[] = []): string {
+  switch (r.kind) {
+    case 'unknown': return 'It cannot be built here';
+    case 'offTheGround': return 'It runs off the edge of the district';
+    case 'notYourRegion': return `${seatName(n, r.seat)} decides here`;
+    case 'notYourWork': return 'Another council builds these';
+    case 'wrongGround': return under.length > 0 ? `It cannot stand on ${list(under.map((t) => GROUND_WORD[t]))}` : 'The ground is wrong for it';
+    case 'occupied': return 'Something stands here already';
+    case 'outsidePlot': return 'It does not lie inside one plot';
+    case 'wrongSite': return `It does not belong at ${siteName(n, r.site)}`;
+    case 'notTouching': return `It must stand beside ${besideWhat(n, r.rule)}`;
+    case 'wrongLength': return `A siding is ${r.least} to ${r.most} cells long, so that a whole train fits`;
+    case 'notJoined': return 'Neither end meets the running line';
+    case 'tooMany': return 'There is no room for another';
+    case 'startsSuspended': return 'New starts are suspended until a Congress agrees something';
+  }
+}
+/** Who holds a plot, as a sentence without its full stop. */
+export function holderLine(n: Names, holder: Holder): string {
+  const who = holder.group === null ? '' : groupName(n, holder.group);
+  switch (holder.kind) {
+    case 'public': return 'Public land';
+    case 'commons': return who ? `Common land. ${who} use it` : 'Common land';
+    case 'cooperative': return who ? `Held by a cooperative of ${uncap(who)}` : 'Held by a cooperative';
+    case 'households': return who ? `Held by ${uncap(who)}` : 'Held by households';
+  }
+}
+const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+/** A small whole number as a word, anything else as a figure. */
+export const count = (v: Fixed): string => (v % FIXED_ONE === 0 ? NUMBERS[v / FIXED_ONE] : undefined) ?? fig(v);
+export const pathName = (n: Names, id: number): string => n.scenario.paths[id]?.name ?? '';
+export const stretchName = (n: Names, id: number): string => n.scenario.map?.stretches[id]?.name ?? '';
+export const plotName = (n: Names, id: number): string => n.scenario.map?.plots[id]?.name ?? '';
 
 export function remedyLine(n: Names, r: Remedy): { what: string; cost: string } {
   const by = (round: number): string => `Ready in ${roundName(n.scenario.length, round)}`;

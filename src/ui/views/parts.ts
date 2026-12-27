@@ -54,3 +54,6 @@ export function choice<T>(all: readonly T[], now: T, set: (m: Model, value: T) =
 export function caption(title: Kid, note?: Kid): VNode {
   return h('header.caption', null, h('h2', null, title), note ? h('p', null, note) : null);
 }
+
+/** Puts another list of changes on the open desk. */
+export const swap = (m: Model, desk: Model['desks'][number]): Model => ({ ...m, desks: m.desk === 0 ? [desk, m.desks[1]] : [m.desks[0], desk], warnedStage: null });

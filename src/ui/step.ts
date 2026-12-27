@@ -4,10 +4,16 @@ import type { Command } from '../shared/commands';
 import type { UiSound } from '../shared/audio';
 import { SPEEDS } from '../shared/constants';
 import type { Intent } from '../shared/input';
-import type { ScreenPoint, Target } from '../shared/view';
-import { command, go, inGame, openPanel, SHEETS, type Effect, type Env, type Game, type Model, type Result } from './model';
-import { aimedAt, buildPage, isSheet, radialItems, ready } from './page';
+import type { CameraScale, ScreenPoint, Target } from '../shared/view';
+import type { BuildingSpot } from '../shared/works';
+import { plotAt } from '../shared/ground';
+import { plotUnder } from './ground';
+import { command, go, inGame, looking, openPanel, SHEETS, type Effect, type Env, type Game, type Model, type Result } from './model';
+import { onMap, scaleFor, select } from './modes';
+import { aimedAt, buildPage, isSheet, radialItems } from './page';
 import { moveFocus } from './vnode';
+import { overlaysOf } from './views/legend';
+import { ready } from './views/strip';
 import { carry, putDown } from './views/timetable';
 
 /** Less reach than this points at nothing. The input branch names it RADIAL_REACH in src/shared/input.ts. */
@@ -23,51 +29,61 @@ export interface StepResult {
   /** Steps of scale asked for: in is 1, out is -1. */
   scale: number;
   cursor: ScreenPoint;
+  /** Where the camera should go, or null when it stays. */
+  look: { target: Target; scale: CameraScale } | null;
   /** Something to pin for the table, or null. */
   pin: Target | null;
 }
 
-/** Where a click on the map leads. */
-function openTarget(m: Model, env: Game, t: Target): Result {
-  const model = { ...m, selection: t };
-  switch (t.kind) {
-    case 'site': {
-      const s = env.scenario.sites[t.site]!;
-      if (s.kitSlots > 0) return go(model, { screen: 'kits' }, 'paper');
-      return go(model, { screen: 'plan' }, 'paper');
-    }
-    case 'region': return go(model, { screen: 'plan' }, 'paper');
-    case 'path': case 'service': return go(model, { screen: 'timetable' }, 'paper');
-    case 'wagon': return openPanel(go(model, { screen: 'timetable' }).model, { kind: 'receipt', receipt: t.receipt, group: 0 });
-    case 'order': return openPanel(model, { kind: 'order', order: t.order });
-    case 'kit': return go(model, { screen: 'kits' }, 'paper');
-    case 'group': return openPanel(go(model, { screen: 'weeks' }).model, { kind: 'rota', group: t.group });
-    case 'band': case 'column': return { model };
-    // Selected only: their panels are job 4b of docs/BUILD_PLAN.md.
-    case 'plot': case 'building': case 'project': case 'track': case 'stretch': return { model };
-  }
-}
-
+/** A full table takes the whole window; the paper on it, and then the table, are put away one by one. */
 function back(m: Model): Result {
   if (m.held) return go(m, { held: null }, 'back');
   if (m.panels.length > 0) return go(m, { panels: m.panels.slice(0, -1) }, 'back');
   if (isSheet(m.screen)) return go(m, { screen: 'map' }, 'back');
   if (m.screen === 'solo' || m.screen === 'saves' || m.screen === 'settings') return go(m, { screen: 'title' }, 'back');
-  if (m.screen === 'map') return go(m, { selection: null }, 'back');
   return { model: m };
+}
+
+/** Papers that belong to what lies on the map: a click elsewhere on it goes on to the next thing. */
+const ofTheMap = (m: Model): boolean => m.panels.every((p) => ['thing', 'shortage', 'loading', 'build', 'order', 'receipt', 'rota', 'technique'].includes(p.kind));
+
+const plotTarget = (env: Game, s: BuildingSpot): Target | null => { const p = plotAt(env.scenario, s.ground, s.x, s.y); return p ? { kind: 'plot', plot: p.id } : null; };
+
+/** Where a thing of the Congress stands on the ground. */
+function placeOnMap(env: Game, t: Target): Target {
+  if (t.kind !== 'order') return t;
+  const terms = env.state.orders.find((o) => o.id === t.order)?.terms;
+  if (terms?.kind === 'kit') {
+    if (terms.project !== undefined && env.state.works?.projects.some((p) => p.id === terms.project)) return { kind: 'project', project: terms.project };
+    if (terms.site !== null) return { kind: 'site', site: terms.site };
+    const giver = env.state.orders.find((o) => o.id === t.order)!.giver;
+    return { kind: 'site', site: env.scenario.seats[giver]!.firstSite };
+  }
+  return terms && 'from' in terms ? { kind: 'region', region: terms.from } : t;
 }
 
 function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
   const page = buildPage(env, m);
   const focusOn = (id: string | null): Model => (id === null || id === page.on?.id ? m : { ...m, focus: { ...m.focus, [page.place]: id }, notice: null });
   const map = m.screen === 'map' && m.panels.length === 0;
-  const reach = (at: ScreenPoint): string | null => { const hit = env.hit(at); return hit && 'cell' in hit && page.foci.some((f) => f.id === hit.cell) ? hit.cell : null; };
+  const reach = (at: ScreenPoint): string | null => { const hit = env.hit(at); return hit && 'cell' in hit && page.all.some((f) => f.id === hit.cell) ? hit.cell : null; };
+
+  // The hall is put aside to look at a place. Looking around keeps it aside; any press brings it back.
+  if (m.shown) {
+    if (['pan', 'changeScale', 'pointerMove', 'pointerUp', 'adjust'].includes(i.type)) {
+      if (i.type === 'pan') out.nudge = { x: i.x, y: i.y, zoom: i.zoom, turn: i.turn };
+      if (i.type === 'changeScale') out.scale += i.by;
+      if (i.type === 'pointerMove') out.cursor = i.at;
+      return { model: m };
+    }
+    return go(m, { shown: null, notice: null }, 'back');
+  }
 
   if (m.radial && inGame(env)) {
     const items = radialItems(env, m);
     if (i.type === 'radialAim') {
       const aim = i.reach < REACH ? null : aimedAt(items.length, i.degrees);
-      return aim === m.radial.aim ? { model: m } : go(m, { radial: { aim } }, 'move');
+      return aim === m.radial.aim ? { model: m } : go(m, { radial: { ...m.radial, aim } }, 'move');
     }
     if (i.type === 'radialClose') {
       const chosen = i.choose && m.radial.aim !== null ? items[m.radial.aim] : undefined;
@@ -76,6 +92,18 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
     }
     if (i.type === 'back') return go(m, { radial: null }, 'back');
     return { model: m };
+  }
+
+  if (map && inGame(env)) {
+    // A cell of the strip or a pin wins over the ground under it; everything else is the map's.
+    const overCell = (i.type === 'pointerMove' || i.type === 'pointerDown') && (env.hit(i.at) !== null || (i.type === 'pointerDown' && i.button === 'secondary'));
+    if (!overCell) {
+      if (i.type === 'pointerMove' || i.type === 'pointerDown' || i.type === 'pointerUp') out.cursor = i.at;
+      const clear = i.type === 'pointerMove' && page.on ? { ...m, focus: { ...m.focus, [page.place]: '' } } : m;
+      const r = onMap(clear, env, i, out.cursor);
+      if (r) return r;
+      if (i.type === 'pointerMove') return { model: clear };
+    }
   }
 
   switch (i.type) {
@@ -87,25 +115,31 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
     }
     case 'confirm':
       if (m.held && inGame(env)) return putDown(m, env, m.held);
-      if (map && inGame(env)) {
-        const t = env.pick(out.cursor).target;
-        return t ? openTarget(m, env, t) : go(m, { selection: null }, 'back');
-      }
       return page.on?.confirm?.(m) ?? page.on?.inspect?.(m) ?? { model: m };
     case 'back': return back(m);
-    case 'inspect': return page.on?.inspect?.(m) ?? page.on?.confirm?.(m) ?? { model: m };
+    case 'inspect':
+      if (m.screen === 'congress' && m.panels.length === 0 && page.on?.target && inGame(env)) {
+        const at = placeOnMap(env, page.on.target);
+        return { model: { ...m, shown: at, notice: null }, sound: 'paper', look: { target: at, scale: scaleFor(at) } };
+      }
+      return page.on?.inspect?.(m) ?? page.on?.confirm?.(m) ?? { model: m };
     case 'adjust': return i.steps === 0 ? { model: m } : page.on?.adjust?.(m, i.steps, i.large) ?? { model: m };
     case 'page': {
-      if (!inGame(env) || !(map || isSheet(m.screen)) || m.panels.length > 0) return { model: m };
-      const all = ['map', ...SHEETS] as const;
-      const at = all.indexOf(m.screen as typeof all[number]);
-      return go(m, { screen: all[(at + i.by + all.length) % all.length]!, held: null }, 'paper');
+      if (!inGame(env) || m.held) return { model: m };
+      // On the map the overlays turn, on a full table the tables do.
+      if (m.screen === 'map') {
+        const all = overlaysOf(env);
+        const overlay = all[(all.indexOf(m.overlay) + i.by + all.length) % all.length]!;
+        return go(m, { overlay }, 'paper');
+      }
+      if (!isSheet(m.screen) || m.panels.length > 0) return { model: m };
+      return go(m, { screen: SHEETS[(SHEETS.indexOf(m.screen) + i.by + SHEETS.length) % SHEETS.length]! }, 'paper');
     }
     case 'changeScale': out.scale += i.by; return { model: m };
     case 'pan':
-      if (map) { out.nudge = { x: i.x, y: i.y, zoom: i.zoom, turn: i.turn }; }
+      if (m.screen === 'map') { out.nudge = { x: i.x, y: i.y, zoom: i.zoom, turn: i.turn }; }
       return { model: m };
-    case 'radialOpen': return inGame(env) && m.screen !== 'end' && !m.held && m.panels.every((p) => p.kind !== 'typing') ? go(m, { radial: { aim: null } }, 'paper') : { model: m };
+    case 'radialOpen': return inGame(env) && m.screen !== 'end' && !m.held && m.panels.every((p) => p.kind !== 'typing') ? go(m, { radial: { aim: null, ...(m.screen === 'map' && env.scenario.map ? { plot: m.selection?.kind === 'plot' ? m.selection.plot : plotUnder(env, out.cursor) } : {}) } }, 'paper') : { model: m };
     case 'radialAim': case 'radialClose': return { model: m };
     case 'pointerMove': {
       out.cursor = i.at;
@@ -114,7 +148,7 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
         const over = id?.startsWith(`load:${m.held.order}:`) ? Number(id.split(':')[2]) : null;
         return over === m.held.over ? { model: m } : go(m, { held: { ...m.held, over } }, 'move');
       }
-      return { model: focusOn(id) };
+      return id !== null && !page.foci.some((f) => f.id === id) ? { model: m } : { model: focusOn(id) };
     }
     case 'pointerDown': {
       out.cursor = i.at;
@@ -124,11 +158,14 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
       const id = reach(i.at);
       if (id === null) {
         const bare = env.hit(i.at);
-        if (m.panels.length > 0) return bare && 'paper' in bare && bare.paper === 'panel' ? { model: m } : back(m);
-        if (map && inGame(env) && bare === null) { const t = env.pick(i.at).target; return t ? openTarget(m, env, t) : { model: m }; }
-        return { model: m };
+        if (bare && 'paper' in bare && bare.paper === 'panel') return { model: m };
+        if (m.panels.length > 0 && m.screen === 'map' && inGame(env) && bare === null && ofTheMap(m) && m.mode.kind === 'inspect') {
+          const t = env.pick(i.at).target;
+          return t ? select(m, t) : go(m, { panels: [], selection: null, alert: null }, 'back');
+        }
+        return m.panels.length > 0 ? back(m) : { model: m };
       }
-      const f = page.foci.find((x) => x.id === id)!;
+      const f = page.all.find((x) => x.id === id)!;
       const at = focusOn(id);
       const hit = env.hit(i.at);
       if (hit && 'cell' in hit && hit.step !== 0 && f.adjust) return f.adjust(at, hit.step, false);
@@ -142,10 +179,10 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
       return m.held.over === m.held.from ? { model: m } : putDown(m, env, m.held);
     }
     case 'snapCursor': {
-      if (!map) return { model: m };
-      const hit = env.pickToward(out.cursor, i.degrees);
-      out.cursor = hit.snap;
-      return go(m, { selection: hit.target }, 'move');
+      // With a paper open the stick walks its cells.
+      if (m.panels.length === 0) return { model: m };
+      const id = moveFocus(page.foci, page.on?.id ?? null, (['up', 'right', 'down', 'left'] as const)[Math.round((((i.degrees % 360) + 360) % 360) / 90) % 4]!);
+      return id === page.on?.id ? { model: m } : { model: focusOn(id), sound: 'move' };
     }
     case 'speed': {
       if (!inGame(env) || env.seat === null) return { model: m };
@@ -158,7 +195,8 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
       return { model: m, commands: [command(env, { type: 'setSpeed', speed: env.state.clock.speed === 0 ? 1 : 0 })], sound: 'confirm' };
     case 'ready': return inGame(env) ? ready(m, env) : { model: m };
     case 'pin': {
-      const t = map ? env.pick(out.cursor).target : page.on?.target ?? null;
+      const { mode } = m;
+      const t = !map ? page.on?.target ?? null : mode.kind === 'build' && mode.spot && inGame(env) ? plotTarget(env, mode.spot) : m.selection ?? env.pick(out.cursor).target;
       out.pin = t;
       return t ? { model: { ...m, notice: 'Pinned here. The others do not see it yet.' }, sound: 'confirm' } : { model: m };
     }
@@ -169,13 +207,17 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
 }
 
 export function step(model: Model, intents: readonly Intent[], env: Env): StepResult {
-  const out: StepResult = { model, commands: [], effects: [], sounds: [], nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, scale: 0, cursor: env.cursor, pin: null };
+  const out: StepResult = { model, commands: [], effects: [], sounds: [], nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, scale: 0, cursor: env.cursor, pin: null, look: null };
   for (const i of intents) {
-    const r = one(out.model, env, i, out);
+    const r = one(out.model, { ...env, cursor: out.cursor }, i, out);
     out.model = r.model;
     if (r.commands) out.commands.push(...r.commands);
     if (r.effects) out.effects.push(...r.effects);
     if (r.sound) out.sounds.push(r.sound);
+    if (r.look) out.look = r.look;
+    if (r.cursor) out.cursor = r.cursor;
+    // Whatever led away from the map, nothing stays in the hand.
+    if (out.model.screen !== 'map' && out.model.mode.kind !== 'inspect') out.model = looking(out.model);
   }
   return out;
 }

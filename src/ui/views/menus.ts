@@ -5,11 +5,14 @@ import { sum, sub } from '../../shared/fixed';
 import { weekPerCrew } from '../../shared/opening';
 import type { MinuteEntry, WorldState } from '../../shared/state';
 import type { Scenario, WinCondition } from '../../shared/scenario';
-import { go, openPanel, refuse, type Env, type Game, type Model, type Result, type Settings } from '../model';
+import { deskOf } from '../look';
+import { go, inGame, looking, openPanel, refuse, SHEETS, type Sheet, type Env, type Game, type Model, type Result, type Settings } from '../model';
 import { h, type VNode } from '../vnode';
 import { cap, fig, goodName, groupName, list, orderTitle, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
 import { button, caption, cell, choice, setting } from './parts';
-import { proposalLines } from './panels';
+import { adopt, proposalLines } from './panels';
+
+export const SHEET_NAMES: Record<Sheet, string> = { plan: 'The plan', timetable: 'Timetable', weeks: 'Weeks', kits: 'Kits', congress: 'Congress', minutes: 'Minutes' };
 
 const back = (y: number, on: string | null): VNode => button('Back', { id: 'back', x: 0, y, confirm: (m) => go(m, { screen: 'title' }, 'back') }, on);
 const scenarioOf = (env: Env, m: Model): Scenario | null => env.findScenario(env.scenarioKeys[m.setup.scenario] ?? '');
@@ -113,8 +116,15 @@ export function menuPanel(env: Env, m: Model, on: string | null): VNode {
   return h('div.panel', { key: 'menu' }, caption('Menu', 'The shared clock runs on while this is open.'),
     top(0, 'Go on', 'close', (mm) => ({ model: { ...mm, panels: mm.panels.slice(0, -1) }, sound: 'back' })),
     top(1, 'Save this game', 'save', (mm) => openPanel(mm, { kind: 'typing', field: 'save', value: env.scenario && env.state ? cap(roundName(env.scenario.length, env.state.clock.round)).replace(/,/g, '') : '' })),
-    ...settingsLines(m, on, 2),
-    top(9, 'Leave the game', 'quit', (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' })));
+    ...(inGame(env) ? [
+      h('h4', null, 'Full tables'),
+      h('div.row', null, ...SHEETS.map((s, n) => button(SHEET_NAMES[s], { id: `table:${s}`, x: (n % 3) * 10, y: 2 + Math.floor(n / 3), confirm: (mm) => go({ ...looking(mm), panels: [], held: null }, { screen: s }, 'paper') }, on))),
+      h('h4', null, 'The desk'),
+      h('div.row', null, button('What is on it', { id: 'desk', x: 0, y: 4, confirm: (mm) => openPanel({ ...mm, panels: [] }, { kind: 'desk' }) }, on),
+        deskOf(m).commands.length > 0 ? button(`Adopt ${plural(deskOf(m).commands.length, 'change')}`, { id: 'adopt', x: 10, y: 4, hint: 'Now it is sent, and it binds.', confirm: (mm) => adopt(mm, env) }, on, 'strong') : null),
+    ] : []),
+    h('h4', null, 'Settings'), ...settingsLines(m, on, 5),
+    top(12, 'Leave the game', 'quit', (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' })));
 }
 
 // The minutes and the end.

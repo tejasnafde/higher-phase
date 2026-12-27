@@ -4,39 +4,43 @@ import type { PlanningAct, PlanningCommand } from '../../shared/commands';
 import { FIXED_ONE, FIXED_ZERO, sum } from '../../shared/fixed';
 import type { OrderId, ReceiptId, SeatId } from '../../shared/ids';
 import type { ShortageCard } from '../../shared/state';
-import { cards, deskOf, gapOf, localRegions, planned } from '../look';
+import { cards, deskOf, gapOf, localRegions, planned, stalls, thisRound } from '../look';
 import { changePanel, closePanel, go, openPanel, refuse, send, type Game, type Model, type Panel, type Result } from '../model';
 import { h, type VNode } from '../vnode';
 import {
-  buildingName, crewCount, fig, goodName, goods, groupName, linkLine, plural, projectName, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, standingName, techniqueName, termsLine,
+  buildingName, cap, crewCount, fig, goodName, goods, groupName, linkLine, list, pathName, plural, projectName, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, standingName, stretchName, techniqueName, termsLine,
   uncap,
 } from '../words';
 import { firstThesis } from './congress';
 import { button, caption, choice, lay, setting, stepped } from './parts';
-import { basisWord, forced, remedy } from './plan';
+import { enterKit } from '../modes';
+import { basisWord, forced, remedy, setAmount } from './plan';
 
 const close = (y: number, on: string | null, word = 'Close'): VNode => button(word, { id: 'close', x: 0, y, confirm: closePanel }, on);
 
-export function shortagePanel(env: Game, m: Model, index: number, on: string | null): VNode {
-  const all = cards(env, m);
+export function shortagePanel(env: Game, m: Model, index: number, on: string | null, of?: 'stalls'): VNode {
+  const all = of === 'stalls' ? stalls(env, m) : cards(env, m);
   const c: ShortageCard | undefined = all[index] ?? all[0];
   if (!c) return h('div.panel', { key: 'shortage' }, caption('Nothing is short now', 'The plan on the desk serves everyone.'), close(0, on));
   const last = c.chain.length - 1;
+  const names = { ...env, state: planned(env, m) };
+  const halts = c.chain.find((l) => l.kind === 'project');
   return h('div.panel.shortage', { key: `shortage:${index}` },
-    caption(`${fig(c.short)} ${goodName(env, c.good).toLocaleLowerCase()} short`, `${regionName(env, c.region)}, ${roundName(env.scenario.length, c.round)}. ${fig(c.shortInAll)} over the ${plural(env.scenario.rules.previewRounds, 'round')} looked at.`),
+    halts?.kind === 'project' && of ? caption(cap(projectName(names, halts.project)), `${regionName(env, c.region)}, ${roundName(env.scenario.length, c.round)}. It stands still.`)
+      : caption(`${fig(c.short)} ${goodName(env, c.good).toLocaleLowerCase()} short`, `${regionName(env, c.region)}, ${roundName(env.scenario.length, c.round)}. ${fig(c.shortInAll)} over the ${plural(env.scenario.rules.previewRounds, 'round')} looked at.`),
     h('ol.chain', null, ...c.chain.map((l, n) => {
-      const line = linkLine(env, l);
+      const line = linkLine(names, l);
       return h('li', { class: n === last ? 'binds' : '' }, h('span', null, line.what), h('b', null, line.figure), n === last ? h('em', null, 'This binds first') : null);
     })),
-    h('p.worth', null, 'One more of it is worth ', h('b', null, `${fig(c.oneMore.worth)} ${goodName(env, c.oneMore.good).toLocaleLowerCase()}`), '.'),
-    h('h4', null, 'Who goes without, as the plan stands'),
-    h('ul.without', null, ...c.goesWithout.map((g) => h('li', null, h('b', null, fig(g.short)), ` ${groupName(env, g.group)}`))),
+    of ? null : h('p.worth', null, 'One more of it is worth ', h('b', null, `${fig(c.oneMore.worth)} ${goodName(env, c.oneMore.good).toLocaleLowerCase()}`), '.'),
+    c.goesWithout.length === 0 ? null : h('h4', null, 'Who goes without, as the plan stands'),
+    c.goesWithout.length === 0 ? null : h('ul.without', null, ...c.goesWithout.map((g) => h('li', null, h('b', null, fig(g.short)), ` ${groupName(env, g.group)}`))),
     h('h4', null, 'What can be done'),
     ...c.remedies.map((r, n) => {
-      const line = remedyLine(env, r);
+      const line = remedyLine(names, r);
       return button([h('b', null, line.what), h('small', null, line.cost)], { id: `remedy:${n}`, x: 0, y: n, hint: 'Confirm lays it on the desk. Nothing is sent until you adopt the plan.', confirm: (mm) => remedy(mm, env, c, n) }, on, 'remedy');
     }),
-    all.length > 1 ? setting('Card', `${(all[index] ? index : 0) + 1} of ${all.length}`, { id: 'which', x: 0, y: 50, ...choice(all.map((_, k) => k), all[index] ? index : 0, (mm, k) => changePanel(mm, { kind: 'shortage', index: k })) }, on) : null,
+    all.length > 1 ? setting('Card', `${(all[index] ? index : 0) + 1} of ${all.length}`, { id: 'which', x: 0, y: 50, ...choice(all.map((_, k) => k), all[index] ? index : 0, (mm, k) => changePanel(mm, { kind: 'shortage', index: k, ...(of ? { of } : {}) })) }, on) : null,
     close(51, on));
 }
 
@@ -48,11 +52,14 @@ export function orderPanel(env: Game, m: Model, id: OrderId, on: string | null):
   const claim = o.claim === null ? undefined : env.scenario.claims[o.claim];
   const adopted = env.state.orders.find((x) => x.id === id)?.basis === 'adopted';
   const registered = env.state.theses.filter((t) => t.seat === env.seat && t.order === id).length;
+  const rounds = o.terms.kind === 'delivery' || o.terms.kind === 'travel' ? o.terms.byRound : [];
+  const start = env.state.clock.round - thisRound(env);
   const sign = env.seat === o.giver && forced(o) ? 'Give it on your own word' : 'Sign these terms';
   return h('div.panel', { key: `order:${id}` }, caption(o.title, termsLine(env, o.terms)),
     h('p.basis', { class: forced(o) ? 'forced' : '' }, basisWord(o)),
     forced(o) ? h('p', null, claim?.endedAtStart || (o.claim !== null && env.state.claims[o.claim]?.ended) ? 'The right to it has ended. The schedule has not been told. It stops being compulsory when its giver signs for it, at this amount or a smaller one.' : 'It stops being compulsory when its giver signs for it.') : null,
     h('ul.signatures', null, ...[o.giver, ...(o.recipient !== null && o.recipient !== o.giver ? [o.recipient] : [])].map((s) => h('li', { class: o.signedBy.includes(s) ? 'signed' : 'unsigned' }, h('b', null, seatName(env, s)), s === o.giver ? ' gives' : ' receives', h('em', null, o.signedBy.includes(s) ? ' signed' : ' not signed')))),
+    ...(party ? rounds.map((v, i) => setting(`Round ${roman(i + 1)}`, start + i < env.state.clock.round ? [fig(v), h('small', null, 'dispatched')] : fig(v), { id: `round:${i}`, x: 0, y: -10 + i, hint: env.seat === o.giver ? 'What you send in this round.' : 'You may ask for less. Only the giver can send more.', adjust: (mm, n, large) => (start + i < env.state.clock.round ? refuse(mm, 'That round has already been dispatched.') : setAmount(mm, env, o, i, stepped(v, n, large, 1, 5))) }, on)) : []),
     party && !signed ? button(sign, {
       id: 'sign', x: 0, y: 0, hint: 'Signed by both, it counts as adopted between you.',
       confirm: (mm) => {
@@ -62,6 +69,7 @@ export function orderPanel(env: Game, m: Model, id: OrderId, on: string | null):
     }, on, 'strong') : null,
     button('Bring an appeal about it', { id: 'appeal', x: 0, y: 1, hint: 'Sent at once. The Congress hears the oldest first.', confirm: (mm) => send(mm, env, [{ type: 'appeal', about: { order: id } }], { close: true, notice: 'Your appeal is entered.' }) }, on),
     adopted && registered < env.scenario.congress.thesesPerSeat ? button('Register a forecast on it', { id: 'thesis', x: 0, y: 2, confirm: (mm) => openPanel(mm, { kind: 'thesis', order: id, terms: firstThesis(env, o) }) }, on) : null,
+    o.terms.kind === 'kit' && o.giver === env.seat && env.scenario.map && env.state.works ? button('Put it down on the map', { id: 'putdown', x: 0, y: 2.5, hint: 'On a building site that waits for it, in front of everybody.', confirm: (mm) => enterKit(mm, env, id) }, on, 'strong') : null,
     env.seat !== null ? button('Offer an order of your own', { id: 'offer', x: 0, y: 3, hint: 'A voluntary delivery from your council.', confirm: (mm) => offer(mm, env) }, on) : null,
     close(4, on));
 }
@@ -165,8 +173,8 @@ export function actLine(env: Game, c: PlanningAct): string {
     case 'setGovernance': return `How ${siteName(env, c.site)} is run`;
     case 'setSocialProduct': return 'How the social product is cut';
     case 'freeGood': return `${goodName(env, c.good)} at ${regionName(env, c.region)}: ${c.free ? 'free to all' : 'by labour'}`;
-    case 'placeBuilding': return `${buildingName(env, c.building)}: ${c.start ? 'begin' : 'mark out'}`;
-    case 'placeLineWork': return `${env.scenario.map?.lineWorks[c.work]?.name ?? ''}: ${c.start ? 'begin' : 'mark out'}`;
+    case 'placeBuilding': return `${buildingName(env, c.building)}: ${c.start ? 'work begins' : 'marked out'}`;
+    case 'placeLineWork': return `${env.scenario.map?.lineWorks[c.work]?.name ?? ''}${c.place.kind === 'stretch' ? `, ${stretchName(env, c.place.stretch)}` : ''}: ${c.start ? 'work begins' : 'marked out'}`;
     case 'startProject': return `Go on with ${projectName(env, c.project)}`;
     case 'pauseProject': return `Pause ${projectName(env, c.project)}`;
     case 'cancelProject': return `Give up ${projectName(env, c.project)}`;
@@ -174,13 +182,16 @@ export function actLine(env: Game, c: PlanningAct): string {
     case 'rankProject': return `Another place in the queue for ${projectName(env, c.project)}`;
     case 'assignCrews': return `${groupName(env, c.group)}, ${c.sex}: ${fig(c.shifts)} shifts on ${projectName(env, c.project)}`;
     case 'setBuildingUse': return `${standingName(env, c.building)}: ${c.use === null ? 'shut' : 'put to another use'}`;
-    case 'setRoute': return `${serviceName(env, c.service)}: another way`;
-    case 'askForGoods': return `Ask ${seatName(env, c.from)} for ${goods(env, c.amount, c.good)}`;
+    case 'setRoute': return `${serviceName(env, c.service)}: by ${list(c.route.map((p) => pathName(env, p)))}`;
+    case 'askForGoods': return c.amount === 0 ? `Take back what you asked of ${seatName(env, c.from)}` : `Ask ${seatName(env, c.from)} for ${goods(env, c.amount, c.good)}`;
   }
 }
 
 /** A rota may show work brought down to nothing while it lies on the desk. It is not sent. */
-const tidy = (c: PlanningCommand): PlanningCommand => (c.type === 'setRota' ? { ...c, week: c.week.filter((l) => l.shifts > 0) } : c);
+const tidy = (c: PlanningCommand, standing: number): PlanningCommand => (c.type === 'setRota' ? { ...c, week: c.week.filter((l) => l.shifts > 0 && (l.project === undefined || l.project < standing)) } : c);
+
+/** What is placed goes last. A rota that is sent after it would wipe out the lines of its crews, which nobody can name yet. */
+const inOrder = (all: readonly PlanningCommand[]): PlanningCommand[] => { const last = (c: PlanningCommand): boolean => c.type === 'placeBuilding' || c.type === 'placeLineWork'; return [...all.filter((c) => !last(c)), ...all.filter(last)]; };
 
 /** Sends what is on the desk, in order, for the round that is open now. */
 export function adopt(m: Model, env: Game): Result {
@@ -190,14 +201,14 @@ export function adopt(m: Model, env: Game): Result {
   const empty = { ...desk, commands: [] };
   return {
     model: { ...m, desks: m.desk === 0 ? [empty, m.desks[1]] : [m.desks[0], empty], panels: [], held: null, warnedStage: null, notice: `Adopted: ${plural(desk.commands.length, 'change')}.` },
-    commands: desk.commands.map((c) => ({ ...tidy(c), seat: env.seat!, round: env.state.clock.round })), sound: 'stamp',
+    commands: inOrder(desk.commands).map((c) => ({ ...tidy(c, env.state.works?.nextIds.project ?? 0), seat: env.seat!, round: env.state.clock.round })), sound: 'stamp',
   };
 }
 
 export function deskPanel(env: Game, m: Model, on: string | null): VNode {
   const desk = deskOf(m);
   return h('div.panel', { key: 'desk' }, caption(`Draft ${desk.name}`, desk.commands.length === 0 ? 'Nothing has been changed.' : 'None of this has been sent. The others do not see it.'),
-    ...desk.commands.map((c, n) => button([h('span', null, actLine(env, c)), h('small', null, 'Take off')], {
+    ...desk.commands.map((c, n) => button([h('span', null, actLine({ ...env, state: planned(env, m) }, c)), h('small', null, 'Take off')], {
       id: `drop:${n}`, x: 0, y: n, hint: 'Confirm takes this change off the desk.',
       confirm: (mm) => { const next = { ...desk, commands: desk.commands.filter((_, k) => k !== n) }; return go(mm, { desks: mm.desk === 0 ? [next, mm.desks[1]] : [mm.desks[0], next] }, 'back'); },
     }, on, 'line')),

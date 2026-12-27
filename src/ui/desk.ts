@@ -1,10 +1,14 @@
 // The plan on the desk. It is a list of unsent commands; adopting it sends them.
 // withDesk shows the world as those commands would leave the plan. It works out
 // no consequences: shortages come from the planner.
-import { isBuildAct, type PlanDraft, type PlanningAct, type PlanningCommand } from '../shared/commands';
+import { isBuildAct, type BuildAct, type PlanDraft, type PlanningAct, type PlanningCommand, type ProjectCrew } from '../shared/commands';
+import { FIXED_ZERO } from '../shared/fixed';
+import { plotAt } from '../shared/ground';
+import type { ProjectId, SeatId, SiteId } from '../shared/ids';
 import { weekPerCrew } from '../shared/opening';
 import type { Scenario } from '../shared/scenario';
 import type { OrderState, WorldState } from '../shared/state';
+import type { ProjectState, WorkWhat } from '../shared/works';
 
 /** What a command settles. A later command about the same thing takes the place of the earlier one. */
 function subject(c: PlanningAct): string {
@@ -93,7 +97,7 @@ export function applyPlanning(state: WorldState, scenario: Scenario, c: Planning
     }
     case 'setKit':
       if (!order || order.terms.kind !== 'kit') break;
-      order.terms = { ...order.terms, site: c.site, technique: c.technique, way: c.way, custody: c.custody, service: c.service };
+      order.terms = { kind: 'kit', kitType: order.terms.kitType, site: c.site, technique: c.technique, way: c.way, custody: c.custody, service: c.service, ...(c.project === undefined ? {} : { project: c.project }) };
       order.status = 'running';
       order.signedBy = [c.seat];
       break;
@@ -106,8 +110,78 @@ export function applyPlanning(state: WorldState, scenario: Scenario, c: Planning
       break;
     }
     case 'train': break; // Shown in the list of changes; the class itself is the sim's work.
-    default: break; // Building acts are listed too; showing them on the desk's copy is job 4b of docs/BUILD_PLAN.md.
+    default: applyBuild(state, scenario, c);
   }
+}
+
+/** The site a piece of work stands under, or null where there is none. */
+export function siteOfWork(state: WorldState, scenario: Scenario, what: WorkWhat): SiteId | null {
+  switch (what.kind) {
+    case 'building': return plotAt(scenario, what.spot.ground, what.spot.x, what.spot.y)?.site ?? null;
+    case 'line': return what.place.kind === 'stretch' ? scenario.map?.stretches[what.place.stretch]?.site ?? null : plotAt(scenario, what.place.spot.ground, what.place.spot.x, what.place.spot.y)?.site ?? null;
+    case 'demolish': return state.works?.buildings.find((b) => b.id === what.building)?.site ?? null;
+    case 'lift': { const t = state.works?.tracks.find((x) => x.id === what.track); return t ? plotAt(scenario, t.spot.ground, t.spot.x, t.spot.y)?.site ?? null : null; }
+  }
+}
+
+function putCrew(state: WorldState, scenario: Scenario, project: ProjectId, site: SiteId, crew: ProjectCrew): void {
+  const group = state.groups[crew.group];
+  const def = scenario.groups[crew.group];
+  if (!group || !def) return;
+  group.week = group.week.filter((l) => !(l.project === project && l.sex === crew.sex));
+  if (crew.shifts > 0) group.week.push({ sex: crew.sex, kind: 'assigned', site, process: null, shifts: crew.shifts, project });
+  group.weekPerCrew = weekPerCrew(group.week, def.crews);
+}
+
+/** Writes a building act into a copy: what is only on the desk shows as marked out, and nothing is worked yet. */
+function applyBuild(state: WorldState, scenario: Scenario, c: BuildAct & { seat: SeatId; round: number }): void {
+  const { works } = state;
+  if (!works) return;
+  const place = (what: WorkWhat, crews: readonly ProjectCrew[]): void => {
+    const site = siteOfWork(state, scenario, what);
+    if (site === null) return;
+    const id = works.nextIds.project++ as ProjectId;
+    const made: ProjectState = {
+      id, what, site, seat: c.seat, placedRound: c.round, status: 'surveyed', stage: 0, done: FIXED_ZERO, delivered: [], used: [], kit: null, shiftsLast: FIXED_ZERO,
+      rank: 0, stalled: null, readyRound: null, asks: [],
+    };
+    works.projects.push(made);
+    for (const crew of crews) putCrew(state, scenario, id, site, crew);
+  };
+  const project = 'project' in c ? works.projects.find((p) => p.id === c.project) : undefined;
+  switch (c.type) {
+    case 'placeBuilding': place({ kind: 'building', type: c.building, spot: c.spot }, c.crews); break;
+    case 'placeLineWork': place({ kind: 'line', work: c.work, place: c.place }, c.crews); break;
+    case 'demolish': {
+      place(c.what.kind === 'building' ? { kind: 'demolish', building: c.what.building } : { kind: 'lift', track: c.what.track }, []);
+      const b = c.what.kind === 'building' ? works.buildings.find((x) => x.id === (c.what as { building: number }).building) : undefined;
+      if (b) b.idle = 'comingDown';
+      break;
+    }
+    case 'startProject': if (project) { project.status = project.stalled ? 'stalled' : 'building'; } break;
+    case 'pauseProject': if (project) project.status = 'paused'; break;
+    case 'cancelProject':
+      works.projects = works.projects.filter((p) => p.id !== c.project);
+      for (const g of state.groups) if (g.week.some((l) => l.project === c.project)) {
+        g.week = g.week.filter((l) => l.project !== c.project);
+        g.weekPerCrew = weekPerCrew(g.week, scenario.groups[g.id]!.crews);
+      }
+      break;
+    case 'rankProject': if (project) project.rank = c.rank; break;
+    case 'assignCrews': if (project) putCrew(state, scenario, project.id, project.site, c); break;
+    case 'setBuildingUse': { const b = works.buildings.find((x) => x.id === c.building); if (b) { b.use = c.use; b.idle = c.use === null ? 'shut' : null; } break; }
+    case 'setRoute': { const s = state.services[c.service]; if (s) s.route = [...c.route]; break; }
+    case 'askForGoods':
+      if (project) project.asks = [...project.asks.filter((a) => a.seat !== c.from || a.good !== c.good), ...(c.amount > 0 ? [{ seat: c.from, good: c.good, amount: c.amount, round: c.round }] : [])];
+      break;
+  }
+}
+
+/** The command on a desk that made a project which is not yet in the world, or null when the project stands there. */
+export function placedBy(state: WorldState, desk: PlanDraft, project: ProjectId): PlanningCommand | null {
+  const first = state.works?.nextIds.project ?? 0;
+  if (project < first) return null;
+  return desk.commands.filter((c) => c.type === 'placeBuilding' || c.type === 'placeLineWork' || c.type === 'demolish')[project - first] ?? null;
 }
 
 export function withDesk(state: WorldState, scenario: Scenario, desk: PlanDraft): WorldState {
@@ -120,7 +194,8 @@ export function withDesk(state: WorldState, scenario: Scenario, desk: PlanDraft)
 /** Lays a command on the desk. One that only restores what stands takes the change off again. */
 export function putOnDesk(state: WorldState, scenario: Scenario, desk: PlanDraft, c: PlanningCommand): PlanDraft {
   const others = desk.commands.filter((d) => subject(d) !== subject(c));
-  if (!isBuildAct(c) && c.type !== 'train' && c.type !== 'offerOrder' && c.type !== 'signOrder') {
+  const makes = c.type === 'placeBuilding' || c.type === 'placeLineWork' || c.type === 'demolish';
+  if (!makes && c.type !== 'train' && c.type !== 'offerOrder' && c.type !== 'signOrder') {
     const before = withDesk(state, scenario, { ...desk, commands: others });
     const after = withDesk(state, scenario, { ...desk, commands: [...others, c] });
     if (sameEffect(before, after, c)) return { ...desk, commands: others };
@@ -134,7 +209,8 @@ function sameEffect(a: WorldState, b: WorldState, c: PlanningCommand): boolean {
     switch (c.type) {
       case 'setOrder': case 'setKit': return s.orders.find((o) => o.id === c.order)?.terms;
       case 'setReserve': return [...(s.sites[c.site]?.reserves ?? [])].filter((r) => r.amount !== 0);
-      default: return [s.planned, s.sites, s.services, s.goods, s.groups];
+      case 'assignCrews': return [...s.groups.map((g) => [...g.week].filter((l) => l.project === c.project).map((l) => [l.sex, l.shifts].join()).sort())];
+      default: return isBuildAct(c) ? [s.works, s.services, s.groups] : [s.planned, s.sites, s.services, s.goods, s.groups];
     }
   };
   return JSON.stringify(pick(a)) === JSON.stringify(pick(b));
