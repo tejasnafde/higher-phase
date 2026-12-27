@@ -7,9 +7,11 @@ import type { ProjectId, SeatId } from '../../src/shared/ids';
 import { corridor } from '../../src/shared/scenarios/corridor';
 import { BUILDING, GOOD, GROUND, GROUP, LINE_WORK, ORDER, PATH, SEAT, SERVICE, SITE, STRETCH } from '../../src/shared/scenarios/grain-line-ids';
 import { alertsOf, MOST_ALERTS, pins } from '../../src/ui/alerts';
+import { boxOf, cardAt } from '../../src/ui/aside';
 import { withDesk } from '../../src/ui/desk';
 import { PLANNER } from '../../src/ui/dev/conditions';
 import { GROUNDS } from '../../src/ui/dev/grounds';
+import { simApi } from '../../src/ui/dev/world';
 import { firstStep } from '../../src/ui/ground';
 import { inGame, type Game } from '../../src/ui/model';
 import { overlaysOf } from '../../src/ui/views/legend';
@@ -180,7 +182,7 @@ describe('what must come first', () => {
     expect(c.model.mode).toMatchObject({ kind: 'line', work: LINE_WORK.siding });
   });
   it('is under way once it is on the desk, and gone once it lies there', () => {
-    const p = play().ring('Rail', 'Siding').give({ type: 'confirm' }, { type: 'snapCursor', degrees: 270 }, { type: 'confirm' }).press('lay');
+    const p = play().ring('Rail', 'Siding').give({ type: 'confirm' }).press('lay');
     p.model = { ...p.model, panels: [{ kind: 'loading', ground: GROUND.plain }] };
     expect(p.text).toContain('Railhead 3 more a round. The siding is not laid yet');
     expect(p.press(`type:${BUILDING.railhead}`).model.selection).toMatchObject({ kind: 'project' });
@@ -200,21 +202,66 @@ describe('what must come first', () => {
 });
 
 describe('line', () => {
-  it('lays a siding in two presses: red while it is short, sound at a whole train', () => {
-    const p = play().ring('Rail', 'Siding').move(play().cellAt(GROUND.plain, 10, 10)).click(play().cellAt(GROUND.plain, 10, 10));
-    p.move(p.cellAt(GROUND.plain, 13, 10));
-    expect(p.model.mode).toMatchObject({ kind: 'line', reasons: [{ kind: 'wrongLength', least: 7 }] });
-    p.move(p.cellAt(GROUND.plain, 16, 10));
-    expect(p.model.mode).toMatchObject({ reasons: [], place: { spot: { x: 10, y: 10, length: 7 } } });
-    expect(p.text).toMatch(/1\.4 steelwork of 1\.5 in store/);
-    p.click(p.cellAt(GROUND.plain, 16, 10)).press('lay');
-    expect(p.adopt()).toMatchObject([{ type: 'placeLineWork', work: LINE_WORK.siding, place: { kind: 'ground', spot: { ground: GROUND.plain, x: 10, y: 10, turn: 0, length: 7 } } }]);
+  const lies = (p: MapPlayer) => { const { mode } = p.model; if (mode.kind !== 'line' || mode.place?.kind !== 'ground') throw new Error('No siding in the hand'); return { ...mode.place.spot, reasons: mode.reasons }; };
+  const siding = (): MapPlayer => play().ring('Rail', 'Siding');
+  it('lays a whole siding with one click, on the nearest ground that takes one', () => {
+    const p = siding().move(play().cellAt(GROUND.plain, 14, 6));
+    const { reasons, ...spot } = lies(p);
+    expect(reasons).toEqual([]);
+    expect(spot).toMatchObject({ ground: GROUND.plain, length: 7 });
+    expect(p.text).toMatch(/700 m 1\.4 steelwork of 1\.5 in store/);
+    expect(p.text).not.toMatch(/\bcells?\b/);
+    p.click(p.cellAt(GROUND.plain, 14, 6)).press('lay');
+    expect(p.adopt()).toMatchObject([{ type: 'placeLineWork', work: LINE_WORK.siding, place: { kind: 'ground', spot } }]);
+    expect(p.play()).toEqual([]);
   });
-  it('takes its start back first and leaves on the second back', () => {
-    const p = play().ring('Rail', 'Siding').give({ type: 'confirm' });
-    expect(p.model.laid).not.toBeNull();
-    expect(p.give({ type: 'back' }).model).toMatchObject({ laid: null, mode: { kind: 'line' } });
+  it('is drawn out longer with the button held, and springs back from where it may not lie', () => {
+    const p = siding().move(play().cellAt(GROUND.plain, 13, 10));
+    const at = p.cellAt(GROUND.plain, 13, 10);
+    p.give({ type: 'pointerDown', at, button: 'primary' });
+    const from = lies(p);
+    p.move(p.cellAt(GROUND.plain, from.x + 8, from.y));
+    expect(lies(p)).toMatchObject({ x: from.x, length: 9, reasons: [] });
+    p.move(p.cellAt(GROUND.plain, from.x + 2, from.y));
+    expect(lies(p).length).toBe(7);
+    // West of the yard lies the cooperative's plot, and no siding crosses from one to the other.
+    p.move(p.cellAt(GROUND.plain, from.x - 4, from.y));
+    expect(lies(p).reasons.length).toBeGreaterThan(0);
+    p.give({ type: 'pointerUp', at: p.cellAt(GROUND.plain, from.x - 4, from.y), button: 'primary' });
+    expect(p.model).toMatchObject({ panels: [], laid: null });
+    expect(p.model.notice).toBeTruthy();
+    expect(lies(p)).toEqual(from);
+  });
+  it('is laid by a controller with one press, moved by the stick and made longer', () => {
+    expect(siding().give({ type: 'confirm' }).model.panels).toMatchObject([{ kind: 'place', what: { place: { spot: { length: 7 } } } }]);
+    const p = siding();
+    const first = lies(p);
+    p.give({ type: 'snapCursor', degrees: 90 });
+    expect(lies(p)).not.toEqual(first);
+    expect(lies(p).reasons).toEqual([]);
+    p.give({ type: 'inspect' });
+    expect(lies(p)).toMatchObject({ length: 8, reasons: [] });
+    for (let i = 0; i < 12 && lies(p).length !== 7; i++) { p.give({ type: 'inspect' }); expect(lies(p).reasons).toEqual([]); }
+    expect(lies(p).length).toBe(7);
     expect(p.give({ type: 'back' }).model.mode.kind).toBe('inspect');
+  });
+  it('is refused with its reason on ground that is another council\'s, and is never said to start there', () => {
+    const p = siding();
+    p.view.focus = { kind: 'region', region: p.scenario!.map!.grounds[GROUND.harbour]!.region };
+    p.settle();
+    const at = p.cellAt(GROUND.harbour, 20, 10);
+    p.move(at);
+    expect(lies(p).reasons.length).toBeGreaterThan(0);
+    expect(p.text).toMatch(/The Harbour decides here/);
+    expect(p.text).not.toMatch(/It starts here/);
+    p.click(at);
+    expect(p.model.panels).toEqual([]);
+    expect(p.model.notice).toBe('The Harbour decides here.');
+  });
+  it('is red where the simulation itself would not take it', () => {
+    const p = new MapPlayer('opening', SEAT.plain, undefined, { sim: { ...simApi, previewWorks: (state, scenario, draft) => { const r = simApi.previewWorks!(state, scenario, draft); return { ...r, projects: r.projects.slice(0, -1) }; } } });
+    p.ring('Rail', 'Siding');
+    expect(lies(p).reasons).toEqual([{ kind: 'unknown' }]);
   });
   it('puts a passing loop on a stretch, the tightest first', () => {
     const p = play('opening', SEAT.junction).ring('Rail', 'Passing loop');
@@ -395,5 +442,38 @@ describe('the abstract corridor', () => {
     expect(p.page.foci.map((f) => f.id)).toContain('open:plan');
     expect(p.page.foci.map((f) => f.id)).not.toContain('menu:rail');
     expect(p.give({ type: 'radialOpen' }).radial).toContain('Timetable');
+  });
+});
+
+describe('a remedy under way', () => {
+  const full = (p: MapPlayer) => alertsOf(game(p)).find((a) => a.kind === 'full')!;
+  it('is said on the pin with the round it is due, once it is sent', () => {
+    const p = play();
+    expect(full(p).under).toBeNull();
+    p.ring('Rail', 'Siding').give({ type: 'confirm' }).turnBy(`crew:${GROUP.labourers}:men`, 8).press('send');
+    expect(p.play()).toEqual([]);
+    expect(full(p).under).toMatch(/^Siding under way, due in round II$/);
+    expect(p.text).toMatch(/Eight can leave\.\s*Siding under way, due in round II/);
+  });
+});
+
+describe('the card beside the ghost', () => {
+  const clear = { left: 0, top: 50, right: 1280, bottom: 726 };
+  const size = { w: 290, h: 170 };
+  const apart = (p: { x: number; y: number }, b: typeof clear): boolean => p.x + size.w <= b.left || p.x >= b.right || p.y + size.h <= b.top || p.y >= b.bottom;
+  it('keeps off the ghost and the cursor wherever they are', () => {
+    for (let x = 20; x < 1270; x += 90) for (let y = 70; y < 720; y += 50) {
+      const ghost = boxOf([{ x: x - 440, y }, { x: x + 440, y }], 40)!;
+      const cursor = boxOf([{ x, y }], 22)!;
+      const p = cardAt(size, clear, [ghost, cursor], [], { x, y });
+      expect(apart(p, ghost) && apart(p, cursor), `${x},${y} ${JSON.stringify(p)}`).toBe(true);
+      expect(p.x >= 0 && p.x + size.w <= 1280 && p.y >= 50 && p.y + size.h <= 726).toBe(true);
+    }
+  });
+  it('keeps off the pins where there is room elsewhere', () => {
+    const ghost = boxOf([{ x: 500, y: 400 }, { x: 700, y: 400 }], 30)!;
+    const pin = { left: 560, top: 440, right: 900, bottom: 470 };
+    const p = cardAt(size, clear, [ghost], [pin], { x: 600, y: 400 });
+    expect(apart(p, ghost) && apart(p, pin)).toBe(true);
   });
 });

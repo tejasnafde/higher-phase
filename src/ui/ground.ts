@@ -12,7 +12,7 @@ import type { BuildingSpot, Cell, LinePlace, PlacementReason, PlotDef, StageDef,
 import { siteOfWork } from './desk';
 import { forecast, inStore, kept, localRegions, planned } from './look';
 import { command, type Game, type Menu, type Model, type Placing } from './model';
-import { placementLine, uncap } from './words';
+import { metres, placementLine, uncap } from './words';
 
 export type Ghost = Extract<MapMode, { kind: 'build' | 'line' }>;
 const seatOf = (env: Game): SeatId => env.seat ?? (0 as SeatId);
@@ -56,21 +56,29 @@ export function lineGhost(env: Game, m: Model, work: LineWorkId, place: LinePlac
 export const spotsFor = (env: Game, m: Model, building: BuildingTypeId, ground: GroundId): readonly BuildingSpot[] =>
   kept(env, m, `spots:${building}:${ground}`, () => validSpots(env.scenario, planned(env, m), seatOf(env), building, ground));
 
-/** Every shortest siding that fits on a ground: where one can start, and which way it runs. */
-export const sidingsFor = (env: Game, m: Model, work: LineWorkId, ground: GroundId): readonly TrackSpot[] => kept(env, m, `sidings:${work}:${ground}`, () => {
+/** Every siding of a length that fits on a ground, each run of cells once: it lies the same from either end. */
+export const sidingsFor = (env: Game, m: Model, work: LineWorkId, ground: GroundId, length = mapOf(env).lineWorks[work]!.minCells): readonly TrackSpot[] => kept(env, m, `sidings:${work}:${ground}:${length}`, () => {
   const def = mapOf(env).lineWorks[work]!;
   const g = mapOf(env).grounds[ground]!;
   const w = planned(env, m);
   const out: TrackSpot[] = [];
   for (let y = 0; y < g.rows.length; y++) for (let x = 0; x < g.rows[0]!.length; x++) {
     if (!def.terrain.includes(terrainAt(g, x, y) as Terrain) || !plotAt(env.scenario, ground, x, y)) continue;
-    for (const turn of [0, 1, 2, 3] as const) {
-      const spot: TrackSpot = { ground, x, y, turn, length: def.minCells };
+    for (const turn of [0, 1] as const) {
+      const spot: TrackSpot = { ground, x, y, turn, length };
       if (checkLineWork(env.scenario, w, seatOf(env), work, { kind: 'ground', spot }).length === 0) out.push(spot);
     }
   }
   return out;
 });
+/** The cell in the middle of a siding: the hand holds it there. */
+export const midOf = (s: TrackSpot): Cell => trackCells(s)[Math.floor(s.length / 2)]!;
+/** The siding of a length that fits nearest to a cell. Where none fits on that ground, the one the cell asks for, so that it can be said why not. */
+export function nearSiding(env: Game, m: Model, work: LineWorkId, ground: GroundId, at: Cell, length: number): TrackSpot {
+  const away = (s: TrackSpot): number => { const c = midOf(s); return Math.abs(c.x - at.x) + Math.abs(c.y - at.y); };
+  return sidingsFor(env, m, work, ground, length).reduce<TrackSpot | null>((a, s) => (a === null || away(s) < away(a) ? s : a), null)
+    ?? { ground, x: at.x - Math.floor(length / 2), y: at.y, turn: 0, length };
+}
 
 const middle = (p: PlotDef): Cell => ({ x: p.x + Math.floor(p.w / 2), y: p.y + Math.floor(p.d / 2) });
 /** Where the hand starts when nothing is under the cursor: a plot, or the first one of the district the thing belongs in. */
@@ -160,20 +168,15 @@ export function nextSpot(env: Game, m: Model, mode: Extract<MapMode, { kind: 'bu
   return terrainAt(g, next.x, next.y) === null ? from : { ...from, ...next };
 }
 
-/** A siding from its start to a cell: straight along the longer side, and no longer than allowed. */
-export function sidingTo(env: Game, work: LineWorkId, start: { ground: GroundId } & Cell, to: Cell): TrackSpot {
-  const [dx, dy] = [to.x - start.x, to.y - start.y];
-  const turn: Turn = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 0 : 2) : dy >= 0 ? 1 : 3;
-  return { ground: start.ground, x: start.x, y: start.y, turn, length: Math.min(mapOf(env).lineWorks[work]!.maxCells, Math.max(Math.abs(dx), Math.abs(dy)) + 1) };
+/** A siding drawn out along itself as far as a cell, whichever end is nearer to it. It never gets shorter, and no longer than allowed. */
+export function stretchTo(env: Game, work: LineWorkId, from: TrackSpot, to: Cell): TrackSpot {
+  const most = mapOf(env).lineWorks[work]!.maxCells;
+  const axis = from.turn % 2 === 0 ? 'x' : 'y';
+  const last = from[axis] + from.length - 1;
+  if (to[axis] < from[axis]) { const start = Math.max(to[axis], last - most + 1); return { ...from, [axis]: start, length: last - start + 1 }; }
+  return { ...from, length: Math.min(most, Math.max(from.length, to[axis] - from[axis] + 1)) };
 }
-export const endOf = (s: TrackSpot): Cell => trackCells(s)[s.length - 1]!;
 export const cellPoint = pointOf;
-
-/** Starts of sidings that fit, one for each cell. */
-export function sidingStarts(env: Game, m: Model, work: LineWorkId, ground: GroundId): Cell[] {
-  const seen = new Set<string>();
-  return sidingsFor(env, m, work, ground).filter((s) => { const k = `${s.x},${s.y}`; if (seen.has(k)) return false; seen.add(k); return true; }).map((s) => ({ x: s.x, y: s.y }));
-}
 
 /** Stretches a council decides on. */
 export const ownStretches = (env: Game): StretchId[] => mapOf(env).stretches.filter((s) => localRegions(env).includes(env.scenario.sites[s.site]!.region)).map((s) => s.id);
@@ -234,7 +237,7 @@ function stepFor(env: Game, m: Model, ground: GroundId, rule: TouchRule): FirstS
     const name = uncap(def?.name ?? 'siding');
     const coming = works.projects.find((p) => p.what.kind === 'line' && p.what.place.kind === 'ground' && p.what.place.spot.ground === ground && p.what.place.spot.length >= rule.length);
     if (coming) return { words: `The ${name} is not laid yet`, take: null, project: coming.id };
-    return { words: here.length > 0 ? `Lay a ${name} of ${rule.length} cells or more first` : `Lay a ${name} first`, take: def ? { kind: 'line', work: def.id } : null, project: null };
+    return { words: here.length > 0 ? `Lay a ${name} of ${metres(env, rule.length, ground)} or more first` : `Lay a ${name} first`, take: def ? { kind: 'line', work: def.id } : null, project: null };
   }
   if (rule.what === 'building' && rule.type !== null) {
     if (works.buildings.some((b) => b.type === rule.type && b.spot.ground === ground)) return null;
@@ -257,7 +260,7 @@ export function firstReason(env: Game, m: Model, ground: GroundId | null, reason
   const r = order.map((k) => reasons.find((x) => x.kind === k)).find(Boolean) ?? reasons[0];
   if (!r) return null;
   const step = r.kind === 'notTouching' && ground !== null ? stepFor(env, m, ground, r.rule) : null;
-  return step?.words ?? placementLine(env, r, ground === null ? [] : under(env, ground, r));
+  return step?.words ?? placementLine(env, r, ground === null ? [] : under(env, ground, r), ground ?? undefined);
 }
 
 /** What stands under an entry of the menu, or everything: what fits the plot, or the district, first. */
@@ -362,7 +365,21 @@ export function readyIf(env: Game, m: Model, act: PlanningAct): number | null | 
   const f = forecast(env, m, command(env, act) as PlanningCommand);
   if (!f) return undefined;
   const id = nextProject(env, m);
-  return (f.projects.find((p) => p.project === id) ?? f.projects[f.projects.length - 1])?.readyRound ?? null;
+  return f.projects.find((p) => p.project === id)?.readyRound ?? null;
+}
+/** A thing put down at once, with the crew that has the shortest week on it. Who really builds it is asked next. */
+export function trialOf(env: Game, m: Model, what: Placing): PlanningAct {
+  const n = needsOf(env, m, whatOf(what));
+  const crew = n.region === null ? undefined : crewsAt(env, m, n.region)[0];
+  return placeAct(what, true, crew ? [{ group: crew.group, sex: crew.sex, shifts: Math.max(n.shifts, n.trained) as Fixed }] : []);
+}
+/** The line work in the hand. What the rules let through is laid in the preview of the simulation as well, and has the last word there. */
+export function heldLine(env: Game, m: Model, work: LineWorkId, place: LinePlace | null): Extract<MapMode, { kind: 'line' }> {
+  const ghost = lineGhost(env, m, work, place);
+  if (place === null || ghost.reasons.length > 0) return ghost;
+  const f = forecast(env, m, command(env, trialOf(env, m, { kind: 'line', work, place })) as PlanningCommand);
+  const id = nextProject(env, m);
+  return f === null || f.projects.some((p) => p.project === id) ? ghost : { ...ghost, reasons: [{ kind: 'unknown' }] };
 }
 
 // --------------------------------------------------------------- taking down, kits

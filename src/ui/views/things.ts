@@ -15,6 +15,7 @@ import { enterDemolish, enterLine, enterRoute, select, take } from '../modes';
 import { h, type Kid, type VNode } from '../vnode';
 import {
   cap, count, crewCount, fig, goodName, goods, groupName, holderLine, linkLine, list, pathName, plotName, plural, projectName, regionName, roman, seatName, serviceName, siteName, stallLine, standingName, techniqueName, uncap,
+  metres,
 } from '../words';
 import { menuRows } from './build';
 import { statusLine } from './legend';
@@ -59,7 +60,7 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
     ...crews.map((c) => button([h('span', null, `${groupName(env, c.g)}, ${c.sex}`), h('b', null, `${fig(c.shifts)} shifts`)], { id: `crew:${c.g}:${c.sex}`, x: 0, y: y++, hint: 'Open this group\'s week.', target: { kind: 'group', group: c.g }, confirm: (mm) => openPanel(mm, { kind: 'rota', group: c.g }) }, on, 'line')),
     ground && main && w.works ? button([h('span', null, 'Loading and unloading'), h('b', null, `${fig(loadingOf(env.scenario, w.works, ground.id))} loads a round`)], { id: 'loading', x: 0, y: y++, hint: 'What is booked against what can be handled.', confirm: (mm) => openPanel(mm, { kind: 'loading', ground: ground.id }) }, on, 'line') : null,
     ...orders.map((o) => button([h('span', null, o.title), h('small', null, o.basis === 'compulsory' ? 'compulsory' : '')], { id: `order:${o.id}`, x: 0, y: y++, target: { kind: 'order', order: o.id }, hint: 'Open the order.', confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }) }, on, 'line')),
-    plots.length > 0 ? h('h4', null, 'Its ground') : null, ...plots.map((p) => goTo(p.name, `plot:${p.id}`, y++, { kind: 'plot', plot: p.id }, on, `${p.w} by ${p.d} cells`)),
+    plots.length > 0 ? h('h4', null, 'Its ground') : null, ...plots.map((p) => goTo(p.name, `plot:${p.id}`, y++, { kind: 'plot', plot: p.id }, on, `${metres(env, p.w, p.ground)} by ${metres(env, p.d, p.ground)}`)),
     s.kitSlots > 0 && s.techniques.some((t) => env.scenario.techniques[t]!.kits.count > 0) ? h('h4', null, 'What a kit would do here') : null,
     ...(s.kitSlots > 0 ? s.techniques.filter((t) => env.scenario.techniques[t]!.kits.count > 0) : []).map((t) => button(techniqueName(env, t), { id: `card:${t}`, x: 0, y: y++, confirm: (mm) => openPanel(mm, { kind: 'technique', order: null, site: id, technique: t }) }, on, 'line')),
     close(on));
@@ -88,7 +89,7 @@ function track(env: Game, m: Model, id: TrackId, on: string | null): VNode {
   if (!t) return h('div.panel.thing', { key: 'gone' }, caption('It has been lifted'), close(on));
   const def = env.scenario.map!.lineWorks[t.work]!;
   const own = localRegions(env).includes(env.scenario.map!.grounds[t.spot.ground]!.region);
-  return h('div.panel.thing', { key: `track:${id}` }, caption(def.name, `${plural(t.spot.length, 'cell')} long`), h('p', null, def.note), def.loading > 0 ? h('p', null, `${fig(def.loading)} more loads a round can be loaded here.`) : null,
+  return h('div.panel.thing', { key: `track:${id}` }, caption(def.name, `${metres(env, t.spot.length, t.spot.ground)} long`), h('p', null, def.note), def.loading > 0 ? h('p', null, `${fig(def.loading)} more loads a round can be loaded here.`) : null,
     own ? button('Lift it', { id: 'demolish', x: 0, y: 0, confirm: (mm) => enterDemolish(mm, env, { kind: 'track', track: id }) }, on) : null, close(on));
 }
 
@@ -258,7 +259,7 @@ function plot(env: Game, m: Model, id: PlotId, on: string | null): VNode {
   let y = 0;
   return h('div.panel.thing', { key: `plot:${id}` }, caption(plotName(env, id), `${holderLine(env, p.holder)}.`), foreign(env, seat),
     h('p', null, p.serves.length === 0 ? 'Nobody lives near enough to use what stands here.' : `Near enough to use it: ${list(p.serves.map((g) => uncap(groupName(env, g))))}.`),
-    ...p.yields.map((x) => h('p', null, `Each cell gives ${fig(x.runs)} runs of "${uncap(env.scenario.processes[x.process]!.name)}" a round. That is lost under a building.`)),
+    ...p.yields.map((x) => h('p', null, `Each ${metres(env, 1, p.ground)} square gives ${fig(x.runs)} runs of "${uncap(env.scenario.processes[x.process]!.name)}" a round. That is lost under a building.`)),
     ...here.map((b) => goTo(standingName(env, b.id), `building:${b.id}`, y++, { kind: 'building', building: b.id }, on, 'stands here')),
     ...works.map((x) => goTo(cap(projectName({ ...env, state: w }, x.id)), `project:${x.id}`, y++, { kind: 'project', project: x.id }, on, statusLine(env, x))),
     goTo(siteName(env, p.site), 'site', y++, { kind: 'site', site: p.site }, on, 'what is worked here'),

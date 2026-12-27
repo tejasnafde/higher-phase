@@ -1,14 +1,14 @@
 // The build menu as a list, the card beside a ghost, and the paper that asks
 // who builds a thing once it is put down.
 import type { ProjectCrew } from '../../shared/commands';
-import { div, fx, sum, type Fixed } from '../../shared/fixed';
+import { div, sum, type Fixed } from '../../shared/fixed';
 import { roundOfYear } from '../../shared/calendar';
-import { crewsAt, firstReason, groundUnder, needsOf, placeAct, readyIf, whatOf, buildRows, checkDemolish, type BuildRow, type Needs } from '../ground';
+import { crewsAt, firstReason, groundUnder, needsOf, placeAct, readyIf, trialOf, whatOf, buildRows, checkDemolish, type BuildRow, type Needs } from '../ground';
 import { planned } from '../look';
 import { changePanel, closePanel, looking, send, type Game, type Menu, type Model, type Panel, type Placing, type Result } from '../model';
 import { take } from '../modes';
 import { h, type Kid, type VNode } from '../vnode';
-import { cap, count, fig, goodName, goods, groupName, holderLine, plotName, plural, roundName, stretchName, uncap, workName } from '../words';
+import { cap, fig, goodName, goods, groupName, holderLine, metres, plotName, plural, roundName, stretchName, uncap, workName } from '../words';
 import { button, caption, choice, lay, setting, stepped } from './parts';
 import { MENU_NAMES } from './strip';
 
@@ -65,18 +65,15 @@ export function ghostCard(env: Game, m: Model): VNode | null {
   }
   const what: Placing | null = mode.kind === 'build' ? (mode.spot ? { kind: 'building', building: mode.building, spot: mode.spot } : null) : mode.place ? { kind: 'line', work: mode.work, place: mode.place } : null;
   if (!what) return null;
-  const starting = mode.kind === 'line' && !m.laid && what.kind === 'line' && what.place.kind === 'ground';
-  if (starting) return box(true, h('b', null, 'It starts here'));
   const ground = what.kind === 'building' ? what.spot.ground : what.place.kind === 'ground' ? what.place.spot.ground : null;
   // The card leads with what the menu says, then the rest.
   const reasons = [...new Set([mode.reasons, ...mode.reasons.map((r) => [r])].flatMap((r) => firstReason(env, m, ground, r) ?? []))];
   const n = needsOf(env, m, whatOf(what));
   const cells = what.kind === 'line' && what.place.kind === 'ground' ? what.place.spot.length : 0;
-  const length = cells > 0 ? `${cap(count(fx(cells)))} ${cells === 1 ? 'cell' : 'cells'}` : null;
-  if (reasons.length > 0) return box(false, h('b', null, `${reasons[0]}.`), reasons.length > 1 ? h('ul', null, ...reasons.slice(1, 3).map((r) => h('li', null, r))) : null, length ? h('p', null, `${length} so far`) : null);
+  const length = cells > 0 ? metres(env, cells, ground ?? 0) : null;
+  if (reasons.length > 0) return box(false, h('b', null, `${reasons[0]}.`), reasons.length > 1 ? h('ul', null, ...reasons.slice(1, 3).map((r) => h('li', null, r))) : null, length && m.laid ? h('p', null, length) : null);
   const crews = n.region === null ? [] : crewsAt(env, m, n.region).slice(0, 2);
-  // The round is reckoned with the crew that has the shortest week on it: who really builds it is asked next.
-  const ready = readyIf(env, m, placeAct(what, true, crews[0] ? [{ group: crews[0].group, sex: crews[0].sex, shifts: Math.max(n.shifts, n.trained) as Fixed }] : []));
+  const ready = readyIf(env, m, trialOf(env, m, what));
   return box(true,
     h('b', null, what.kind === 'line' && what.place.kind === 'stretch' ? stretchName(env, what.place.stretch) : length ?? n.plot?.name ?? ''),
     h('ul', null, ...needLines(env, n), n.kit ? h('li', null, 'The year\'s kit, for the last stage') : null,

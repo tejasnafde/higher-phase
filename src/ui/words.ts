@@ -141,18 +141,20 @@ export function stallLine(n: Names, r: StallReason): string {
 export const GROUND_WORD: Record<Terrain, string> = {
   open: 'open ground', field: 'a field', common: 'common land', yard: 'the yard', road: 'the road', line: 'the running line', water: 'water', canal: 'the canal', built: 'houses',
 };
-function besideWhat(n: Names, r: TouchRule): string {
+/** A length along the ground. The grid is the game's own business: a player reads metres. */
+export const metres = (n: Names, cells: number, ground = 0): string => `${cells * (n.scenario.map?.grounds[ground]?.cell ?? 100)} m`;
+function besideWhat(n: Names, r: TouchRule, ground?: number): string {
   switch (r.what) {
     case 'road': return 'a road';
     case 'line': return 'the line';
     case 'canal': return 'the canal';
     case 'water': return 'the water';
-    case 'track': return r.length > 0 ? `a siding of ${r.length} cells or more` : 'a siding';
+    case 'track': return r.length > 0 ? `a siding of ${metres(n, r.length, ground)} or more` : 'a siding';
     case 'building': return r.type === null ? 'another building' : `a ${uncap(buildingName(n, r.type))}`;
   }
 }
 /** Why a thing cannot stand where the cursor is. Short enough to read while the ghost moves. `under` names the wrong ground. */
-export function placementLine(n: Names, r: PlacementReason, under: readonly Terrain[] = []): string {
+export function placementLine(n: Names, r: PlacementReason, under: readonly Terrain[] = [], ground?: number): string {
   switch (r.kind) {
     case 'unknown': return 'It cannot be built here';
     case 'offTheGround': return 'It runs off the edge of the district';
@@ -162,8 +164,8 @@ export function placementLine(n: Names, r: PlacementReason, under: readonly Terr
     case 'occupied': return 'Something stands here already';
     case 'outsidePlot': return 'It does not lie inside one plot';
     case 'wrongSite': return `It does not belong at ${siteName(n, r.site)}`;
-    case 'notTouching': return `It must stand beside ${besideWhat(n, r.rule)}`;
-    case 'wrongLength': return `A siding is ${r.least} to ${r.most} cells long, so that a whole train fits`;
+    case 'notTouching': return `It must stand beside ${besideWhat(n, r.rule, ground)}`;
+    case 'wrongLength': return `A siding is ${metres(n, r.least, ground)} to ${metres(n, r.most, ground)} long, so that a whole train fits`;
     case 'notJoined': return 'Neither end meets the running line';
     case 'tooMany': return 'There is no room for another';
     case 'startsSuspended': return 'New starts are suspended until a Congress agrees something';

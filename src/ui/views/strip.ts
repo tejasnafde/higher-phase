@@ -110,7 +110,7 @@ function guidance(env: Game, m: Model): string {
     case 'build': return mode.spot === null ? 'Move over the ground.' : mode.reasons.length === 0 ? 'It fits here.' : `${firstReason(env, m, mode.spot.ground, mode.reasons)}.`;
     case 'line': {
       const siding = env.scenario.map!.lineWorks[mode.work]!.kind === 'siding';
-      if (siding && !m.laid) return 'Choose where it starts, beside the line.';
+      if (mode.place === null) return siding ? 'Move over the ground.' : 'Point at a stretch of line.';
       return mode.reasons.length === 0 ? siding ? 'A whole train fits.' : 'It fits on this stretch.' : `${firstReason(env, m, mode.place?.kind === 'ground' ? mode.place.spot.ground : null, mode.reasons)}.`;
     }
     case 'route': return mode.joins ? 'It arrives. Confirm to send it this way.' : `Choose the lines ${serviceName(env, mode.service)} takes, one after the other.`;
@@ -140,7 +140,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
   const hold = map && m.panels.length === 0 ? m.mode.kind : null;
   const keys = m.held ? [key('navigate', 'carry'), key('confirm', 'put down'), key('back', 'put back')]
     : hold === 'build' ? [key('confirm', 'place'), key('inspect', 'turn'), key('back', 'leave')]
-      : hold === 'line' ? [key('confirm', m.laid || env.scenario.map!.lineWorks[(m.mode as { work: number }).work]!.kind !== 'siding' ? 'lay it' : 'start'), key('back', 'leave')]
+      : hold === 'line' ? [key('confirm', 'lay it'), env.scenario.map!.lineWorks[(m.mode as { work: number }).work]!.kind === 'siding' ? key('inspect', 'longer') : null, key('back', 'leave')]
         : hold !== null && hold !== 'inspect' ? [key('confirm', 'choose'), key('back', 'leave')]
           : hold === 'inspect' ? [key('confirm', 'open'), key('radialOpen', env.scenario.map ? 'build' : 'tables'), key('page', 'overlay'), key('ready', 'ready')]
             : [key('confirm', 'choose'), focus?.adjust ? key('adjust', 'change') : null, focus?.inspect ? key('inspect', 'open') : null, map ? null : key('page', 'tables'), key('back', m.panels.length > 0 ? 'close' : 'map')];

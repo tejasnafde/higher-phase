@@ -12,7 +12,7 @@ import type { SimApi } from '../shared/sim';
 import type { AmendmentTerms, DraftTerms, WorldState } from '../shared/state';
 import type { MandateTerms, OrderTerms, ThesisTerms } from '../shared/terms';
 import type { CameraScale, MapMode, MapOverlay, PickFor, PickResult, ScreenPoint, Target } from '../shared/view';
-import type { BuildingSpot, BuildingTypeDef, LinePlace } from '../shared/works';
+import type { BuildingSpot, BuildingTypeDef, LinePlace, TrackSpot } from '../shared/works';
 
 /** The full tables of a game, in the order they turn. They open from the strip; the map lies under them. */
 export const SHEETS = ['plan', 'timetable', 'weeks', 'kits', 'congress', 'minutes'] as const;
@@ -86,8 +86,8 @@ export interface Model {
   alert: string | null;
   /** What confirm and back mean on the map. */
   mode: MapMode;
-  /** Where a siding starts, once that is settled. */
-  laid: { ground: GroundId; x: number; y: number } | null;
+  /** The siding as it was when the button went down on it, while it is held and can be drawn out longer. */
+  laid: TrackSpot | null;
   overlay: MapOverlay;
   /** A place of the Congress that is being looked at. The next press goes back to the hall. */
   shown: Target | null;

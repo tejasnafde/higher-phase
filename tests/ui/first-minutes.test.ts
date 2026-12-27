@@ -20,8 +20,7 @@ const ADOPT: Intent[] = [B, Y, ...aim(315)];
 const MINUTES: { name: string; intents: Intent[]; sent: object[]; says: RegExp }[] = [
   { name: 'the pin and its card', intents: [stick(0), A], sent: [], says: /Ten loads are booked, eight can be handled.*What can be done Railhead 3 more a round\. Lay a siding first/ },
   { name: 'the freight overlay, turned to behind the open card', intents: [{ type: 'page', by: 1 }, { type: 'page', by: 1 }, { type: 'page', by: 1 }, { type: 'page', by: 1 }], sent: [], says: /Freight Loads this round/ },
-  { name: 'the railhead from the card, which begins with its siding', intents: [A, A], sent: [], says: /Siding/ },
-  { name: 'seven cells: a whole train', intents: [stick(270)], sent: [], says: /1\.4 steelwork of 1\.5 in store/ },
+  { name: 'the railhead from the card, which begins with its siding: a whole train, where it fits', intents: [A], sent: [], says: /700 m.*1\.4 steelwork of 1\.5 in store/ },
   { name: 'who builds it', intents: [A, down, down, A], sent: [], says: /week of 10 becomes 14/ },
   { name: 'on the desk, and nothing is sent', intents: [down, down, down, down, down, A], sent: [], says: /Adopt 1 change/ },
   { name: 'the plan adopted', intents: ADOPT, sent: [{ type: 'placeLineWork', work: LINE_WORK.siding, start: true, crews: [{ group: GROUP.labourers, sex: 'men', shifts: fx(8) }] }], says: /Adopted: 1 change/ },

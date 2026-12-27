@@ -8,7 +8,8 @@ import { patch } from './dom';
 import { cards, stalls } from './look';
 import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model } from './model';
 import { alertsOf, pins, type Alarm } from './alerts';
-import { ownStretches } from './ground';
+import { boxOf, cardAt } from './aside';
+import { cellsOf, ownStretches, whatOf } from './ground';
 import { kitProjects, lookAgain } from './modes';
 import { buildPage, isSheet, radialItems, type Page } from './page';
 import { readSaves, rowOf, writeSaves } from './saves';
@@ -259,7 +260,19 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       const [w, ht] = [el.offsetWidth, el.offsetHeight];
       put(el, at.x + gap + w > e.clear.right - 8 ? at.x - gap - w : at.x + gap, Math.max(e.clear.top + 8, Math.min(e.clear.bottom - ht - 8, at.y + 18)));
     };
-    beside(host.querySelector('[data-ghost]'), cursor, 60);
+    const card = host.querySelector<HTMLElement>('[data-ghost]');
+    if (card) {
+      const { mode } = model;
+      const what = mode.kind === 'build' && mode.spot ? whatOf({ kind: 'building', building: mode.building, spot: mode.spot }) : mode.kind === 'line' && mode.place ? whatOf({ kind: 'line', work: mode.work, place: mode.place }) : null;
+      const ground = what?.kind === 'building' ? what.spot.ground : what?.kind === 'line' && what.place.kind === 'ground' ? what.place.spot.ground : null;
+      const cells = what && ground !== null ? cellsOf(e, what) : [];
+      const seen = cells.flatMap((c) => e.projectCell(ground!, c.x, c.y) ?? []);
+      const [a, b] = [cells[0], cells[1]].map((c) => c && e.projectCell(ground!, c.x, c.y));
+      const ghost = boxOf(seen, a && b ? Math.hypot(a.x - b.x, a.y - b.y) / 2 + 6 : 40);
+      const marks = all.map((el) => el.getBoundingClientRect());
+      const to = cardAt({ w: card.offsetWidth, h: card.offsetHeight }, e.clear, [...(ghost ? [ghost] : []), boxOf([cursor], 22)!], marks, cursor);
+      put(card, to.x, to.y);
+    }
     const name = host.querySelector<HTMLElement>('[data-sign]');
     if (name && model.selection) { const at = deps.renderer.project(model.selection) ?? cursor; beside(name, at, 18); }
     put(host.querySelector('.cursor'), cursor.x, cursor.y);

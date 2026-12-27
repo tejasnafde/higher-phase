@@ -1,20 +1,24 @@
 // What needs the player, read off the state alone and pinned to where it is.
 // Nothing here is remembered: when the trouble goes, the alert goes.
-import { roundOfYear } from '../shared/calendar';
+import { roundOfYear, yearOf } from '../shared/calendar';
 import { fx, mul, sum, type Fixed } from '../shared/fixed';
 import { buildingCells, loadingOf, tightestStretch, trackCells } from '../shared/ground';
 import type { GoodId, GroundId, RegionId, StockId } from '../shared/ids';
 import type { GoodDef } from '../shared/scenario';
 import type { MapAlert, ScreenPoint, Target } from '../shared/view';
 import { booked, gapOf, holds, loadIn, localRegions, serviceOf } from './look';
-import type { Cell, StallReason } from '../shared/works';
+import type { Cell, StallReason, WorkWhat } from '../shared/works';
 import type { Env, Game, Panel } from './model';
-import { cap, count, fig, goodName, goods, plural, projectName, roman, seatName, serviceName, stallLine, standingName, stretchName } from './words';
+import { cap, count, fig, goodName, goods, pathName, plural, projectName, roman, roundName, seatName, serviceName, stallLine, standingName, stretchName } from './words';
 
 export const MOST_ALERTS = 8;
 export interface Alarm extends MapAlert {
   /** What the pin says. */
   words: string;
+  /** A remedy that is being built already, and when it is due; null when there is none. */
+  under: string | null;
+  /** Whose place it is, for a pin at the edge that points out of sight. */
+  where: string;
   /** The card it opens; without one, the panel of its place. */
   card: Panel | null;
   /** Goods and stocks of one's own that it is about, so that the strip can bring them forward. */
@@ -34,6 +38,45 @@ export function loadingAt(env: Game, region: RegionId, start: number, state = en
   return { ground: ground.id, can: loadingOf(env.scenario, state.works, ground.id), rounds, out: mine.filter((o) => rounds.some((_, i) => loadIn(env, o, start, i).slots > 0)).every((o) => env.scenario.services[serviceOf(o)!]!.from === region) };
 }
 
+/** What is being built on a ground that will let it load more, or that such a thing must stand beside, and the round it is due. */
+function underWay(env: Game, ground: GroundId): string | null {
+  const map = env.scenario.map!;
+  const loads = map.buildingTypes.filter((t) => t.buildable && t.uses.some((u) => u.effects.some((e) => e.kind === 'loading')));
+  const helps = (w: WorkWhat): boolean => {
+    if (w.kind === 'building') return w.spot.ground === ground && loads.some((t) => t.id === w.type || t.touches.some((r) => r.what === 'building' && r.type === w.type));
+    if (w.kind !== 'line' || w.place.kind !== 'ground' || w.place.spot.ground !== ground) return false;
+    const { length } = w.place.spot;
+    return map.lineWorks[w.work]!.loading > 0 || loads.some((t) => t.touches.some((r) => r.what === 'track' && length >= r.length));
+  };
+  const p = env.state.works?.projects.filter((x) => (x.status === 'building' || x.status === 'stalled') && helps(x.what)).sort((a, b) => (a.readyRound ?? Infinity) - (b.readyRound ?? Infinity) || a.id - b.id)[0];
+  if (!p) return null;
+  const { length, map: { buildingTypes, lineWorks } } = { ...env.scenario, map };
+  const name = p.what.kind === 'building' ? buildingTypes[p.what.type]!.name : p.what.kind === 'line' ? lineWorks[p.what.work]!.name : '';
+  if (p.status === 'stalled') return `${name} begun, and stands still`;
+  if (p.readyRound === null) return `${name} under way`;
+  return `${name} under way, due in ${yearOf(length, p.readyRound) === yearOf(length, env.state.clock.round) ? `round ${roman(roundOfYear(length, p.readyRound))}` : roundName(length, p.readyRound)}`;
+}
+
+/** The council a thing belongs to, or the name of the line it lies on. */
+function whereOf(env: Game, t: Target): string {
+  const { scenario, state } = env;
+  const of = (region: RegionId | undefined): string => (region === undefined ? '' : seatName(env, state.regions[region]!.seat));
+  switch (t.kind) {
+    case 'region': return of(t.region);
+    case 'site': return of(scenario.sites[t.site]!.region);
+    case 'group': return of(scenario.groups[t.group]!.region);
+    case 'project': { const p = state.works?.projects.find((x) => x.id === t.project); return p ? of(scenario.sites[p.site]!.region) : ''; }
+    case 'building': { const b = state.works?.buildings.find((x) => x.id === t.building); return b ? of(scenario.sites[b.site]!.region) : ''; }
+    case 'stretch': return stretchName(env, t.stretch);
+    case 'path': return pathName(env, t.path);
+    case 'service': return serviceName(env, t.service);
+    case 'band': return of(state.bands.find((b) => b.id === t.band)?.region);
+    case 'wagon': return of(state.receipts.find((r) => r.id === t.receipt)?.to);
+    case 'order': { const o = state.orders.find((x) => x.id === t.order); return o ? seatName(env, o.giver) : ''; }
+    default: return '';
+  }
+}
+
 /** Ranked, at most eight, each with a key that lasts as long as its trouble. */
 export function alertsOf(env: Game): Alarm[] {
   const { state, scenario } = env;
@@ -44,9 +87,9 @@ export function alertsOf(env: Game): Alarm[] {
   const start = now - inYear;
   const left = Array.from({ length: scenario.length.roundsPerYear - inYear }, (_, i) => inYear + i);
   const out: (Alarm & { own: boolean })[] = [];
-  const add = (a: Omit<Alarm, 'key' | 'card' | 'about'> & { card?: Panel; own: boolean; place: string | number; goods?: readonly GoodId[]; stock?: StockId }): void => {
+  const add = (a: Omit<Alarm, 'key' | 'card' | 'about' | 'under' | 'where'> & { under?: string | null; card?: Panel; own: boolean; place: string | number; goods?: readonly GoodId[]; stock?: StockId }): void => {
     const key = `${a.kind}:${a.place}`;
-    if (!out.some((x) => x.key === key)) out.push({ key, kind: a.kind, at: a.at, urgency: a.urgency, words: a.words, card: a.card ?? null, own: a.own, about: { goods: a.own ? a.goods ?? [] : [], stock: a.own ? a.stock ?? null : null } });
+    if (!out.some((x) => x.key === key)) out.push({ key, kind: a.kind, at: a.at, urgency: a.urgency, words: a.words, under: a.under ?? null, where: whereOf(env, a.at), card: a.card ?? null, own: a.own, about: { goods: a.own ? a.goods ?? [] : [], stock: a.own ? a.stock ?? null : null } });
   };
   const from = (...sources: GoodDef['source'][]): GoodId[] => scenario.goods.filter((g) => sources.includes(g.source)).map((g) => g.id);
   /** The goods a stopped project waits for. */
@@ -104,6 +147,7 @@ export function alertsOf(env: Game): Alarm[] {
       add({
         kind: 'full', place: `ground:${l.ground}`, at: site !== undefined && scenario.sites[site]!.region === region.id ? { kind: 'site', site } : { kind: 'region', region: region.id },
         urgency: 'now', own: own.includes(region.id), goods: from('freightSlots'), card: { kind: 'loading', ground: l.ground },
+        under: underWay(env, l.ground),
         words: `${cap(count(total))} loads are scheduled. ${cap(count(can))} can ${l.out ? 'leave' : 'be handled'}.`,
       });
     }
