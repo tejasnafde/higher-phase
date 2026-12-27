@@ -177,7 +177,7 @@ export function buildPage(env: Env, m: Model): Page {
     const focus = foci.find((f) => f.id === on) ?? null;
     const say = framed ? null : m.notice ?? env.problem ?? focus?.hint ?? null;
     const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''}` },
-      ...(framed ? parts(focus) : first), top ? h('div.over', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m));
+      ...(framed ? parts(focus) : first), top ? h('div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m));
     return { root, foci };
   };
   let made = make(wanted);

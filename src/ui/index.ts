@@ -60,7 +60,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     if (!el || !host.contains(el)) return null;
     const cell = el.closest('[data-f]')?.getAttribute('data-f');
     if (cell) return { cell, step: Number(el.closest('[data-step]')?.getAttribute('data-step') ?? 0) as -1 | 0 | 1 };
-    if (el.closest('.over')) return { paper: 'panel' };
+    if (el.closest('.leaf')) return { paper: 'panel' };
     return el.closest('.sheet, .head, .foot') ? { paper: 'page' } : null;
   };
   const env = (): Env => ({

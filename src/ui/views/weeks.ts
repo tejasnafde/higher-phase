@@ -7,8 +7,8 @@ import type { RotaLine, Sex, WorkKind } from '../../shared/terms';
 import { localRegions, longestWeek, planned } from '../look';
 import { openPanel, refuse, type Game, type Model, type Result } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, fig, groupName, regionName, signed, siteName, WORK } from '../words';
-import { button, caption, cell, lay, setting, stepped } from './parts';
+import { cap, crewCount, fig, groupName, regionName, signed, siteName, WORK } from '../words';
+import { button, caption, cell, lay, next, setting, stepped } from './parts';
 
 const KINDS: WorkKind[] = ['assigned', 'household', 'care'];
 const UNIT = 24;
@@ -103,21 +103,31 @@ export function rotaPanel(env: Game, m: Model, group: GroupId, on: string | null
   const now = w.groups[group]!;
   const standing = env.state.groups[group]!.week;
   const limit = w.planned.limits.find((l) => l.kind === 'week' && l.group === group);
+  // Where a crew can be put to work: homes are not workplaces, and an empty hall is none yet.
+  const free = env.scenario.sites.filter((s) => {
+    const t = w.sites[s.id]!.technique;
+    return s.region === g.region && [...s.capacity, ...(t === null ? [] : env.scenario.techniques[t]!.processes)].some((r) => env.scenario.processes[r.process]!.kind !== 'household');
+  });
   let y = 0;
   const line = (l: RotaLine, i: number): VNode => {
+    // Work given on this desk can still be sent somewhere else. Standing work changes by its shifts.
+    const fresh = own && l.kind === 'assigned' && !standing.some((x) => x.kind === 'assigned' && x.sex === l.sex && x.site === l.site);
     const p = l.process === null ? undefined : env.scenario.processes[l.process];
     const where = l.kind === 'assigned' ? siteName(env, l.site ?? -1) : p?.name ?? (l.kind === 'care' ? 'Children, the old, the sick' : 'The rest of the housework');
     const was = standing[i]?.sex === l.sex && standing[i]?.site === l.site && standing[i]?.kind === l.kind && standing[i]?.process === l.process ? standing[i]!.shifts : (0 as Fixed);
     return setting(where, [fig(l.shifts), l.shifts !== was ? h('small.was', null, fig(was)) : null], {
-      id: `line:${i}`, x: 0, y: y++, hint: l.kind === 'care' ? 'Care can pass between women and men. It cannot be cut.' : l.kind === 'household' ? 'Work in the home ends only when something else does it.' : 'Shifts on the public rota.',
+      id: `line:${i}`, x: 0, y: y++, hint: l.kind === 'care' ? 'Care can pass between women and men. It cannot be cut.' : l.kind === 'household' ? 'Work in the home ends only when something else does it.' : fresh ? 'New on this rota. Confirm sends it to another place.' : 'Shifts on the public rota.',
+      ...(fresh ? { confirm: (mm: Model): Result => {
+        const open = free.map((s) => s.id).filter((s) => s === l.site || !now.week.some((x) => x.sex === l.sex && x.kind === 'assigned' && x.site === s));
+        return lay(mm, env, { type: 'setRota', group, week: now.week.map((x, k) => (k === i ? { ...x, site: next(open, l.site as SiteId, 1) } : x)) });
+      } } : {}),
       adjust: (mm, n, large) => (own ? setLine(mm, env, group, now.week, i, stepped(l.shifts, n, large, l.kind === 'household' ? 0.2 : 1, l.kind === 'household' ? 1 : 5)) : refuse(mm, 'Another council settles this rota.')),
     }, on, `.${l.kind}`);
   };
-  const free = env.scenario.sites.filter((s) => s.region === g.region && (s.capacity.length > 0 || w.sites[s.id]!.technique !== null || s.techniques.length > 0));
   const half = (sex: Sex): VNode | null => {
     if (g.crews[sex] === 0) return null;
     const idle = free.filter((s) => !now.week.some((l) => l.sex === sex && l.kind === 'assigned' && l.site === s.id));
-    return h('div.half', null, h('h4', null, `${cap(sex)}, ${fig(g.crews[sex])} crews`, h('b', null, `${fig(now.weekPerCrew[sex])} each`)),
+    return h('div.half', null, h('h4', null, `${cap(sex)}, ${crewCount(g.crews[sex])}`, h('b', null, `${fig(now.weekPerCrew[sex])} each`)),
       ...now.week.map((l, i) => (l.sex === sex ? line(l, i) : null)),
       own && idle.length > 0 ? cell('div.setting.add', null, {
         id: `add:${sex}`, x: 0, y: y++, hint: 'Puts this crew on the rota somewhere new, for one shift.',

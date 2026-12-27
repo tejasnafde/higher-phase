@@ -1,14 +1,31 @@
 // Serves one dev page: a condition, a seat, and the real interface on top of a
 // stand-in for the simulation.
 import { createUi } from '..';
-import type { SeatId } from '../../shared/ids';
-import type { Frame, NetApi, Session } from '../../shared/net';
+import type { LineId, SeatId } from '../../shared/ids';
+import type { Frame, Lobby, LobbySeat, NetApi, PeerId, Session } from '../../shared/net';
 import { findScenario, SCENARIOS } from '../../shared/scenarios';
 import { fakeApply, fakeSim } from './fake';
 import type { Condition } from './conditions';
 import { devInput } from './input';
 
-const later = (): never => { throw new Error('The dev pages open no rooms.'); };
+const later = (): never => { throw new Error('The dev pages keep no saves and reach no network.'); };
+
+/** A room with one guest in it and no network behind it. */
+function room(name: string, key: string, begin: (seat: SeatId) => Session): Lobby {
+  const self = 'here' as PeerId;
+  const s = findScenario(key)!;
+  const seats: LobbySeat[] = s.seats.map((x, n) => ({ seat: x.id, peer: n === 2 ? 'guest' as PeerId : null, name: n === 2 ? 'Nadezhda' : '', line: x.openingLine, ready: n === 2 }));
+  let changed = (): void => {}; let started = (_: Session): void => {};
+  const mine = (): LobbySeat | undefined => seats.find((x) => x.peer === self);
+  const edit = (x: LobbySeat | undefined, to: Partial<LobbySeat>): void => { if (x) Object.assign(x, to); changed(); };
+  return {
+    code: 'K7RM2', selfId: self, hostId: self, scenarioKey: key, seats, watching: [],
+    onChange(cb) { changed = cb; return () => {}; }, onStart(cb) { started = cb; return () => {}; }, onError: () => () => {},
+    takeSeat(seat) { edit(mine(), { peer: null, name: '', ready: false }); if (seat !== null) edit(seats.find((x) => x.seat === seat), { peer: self, name }); },
+    setLine(line: LineId) { edit(mine(), { line }); }, setReady(ready) { edit(mine(), { ready }); }, setScenario() {},
+    start() { started(begin(mine()?.seat ?? s.seats[0]!.id)); }, leave() {},
+  };
+}
 
 export function bench(conditions: Condition[], first: { screen: string }): void {
   const query = new URLSearchParams(location.search);
@@ -28,7 +45,7 @@ export function bench(conditions: Condition[], first: { screen: string }): void 
       replay: later, save: later, dispose() { frame = null; },
     };
   };
-  const net: NetApi = { playOffline: (o) => open(conditions[0]!.key, o.seat), resumeOffline: later, hostLobby: async () => later(), joinLobby: async () => later(), joinDirect: async () => later() };
+  const net: NetApi = { playOffline: (o) => open(conditions[0]!.key, o.seat), resumeOffline: later, hostLobby: async (name, key) => room(name, key, (seat) => open(conditions[0]!.key, seat)), joinLobby: async (_, name) => room(name, SCENARIOS[0]!.key, (seat) => open(conditions[0]!.key, seat)), joinDirect: async () => later() };
   const ui = createUi(document.getElementById('ui')!, {
     net, sim: fakeSim, input, audio: { play() {}, setVolume() {} },
     renderer: { pick: (at) => ({ target: null, snap: at }), pickToward: (at, d) => ({ target: null, snap: { x: at.x + Math.sin((d * Math.PI) / 180) * 60, y: at.y - Math.cos((d * Math.PI) / 180) * 60 } }), project: () => null },

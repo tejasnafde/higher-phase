@@ -34,7 +34,7 @@ function replay(state: WorldState, s: Scenario): Replay {
   for (let r = start; r < start + rounds && r < limit; r++) {
     const i = roundOfYear(s.length, r) - 1;
     for (const l of later) if (l.round === r) stock[l.region]![l.good]! += l.amount;
-    if (i === 0) s.sites.forEach((x) => state.sites[x.id]!.reserves.forEach((q) => { if (q.purpose === 'seed') seedOf[x.region]![q.good] = q.amount; }));
+    if (i === 0 && r > start) s.sites.forEach((x) => x.reserves.forEach((q) => { if (q.purpose === 'seed') seedOf[x.region]![q.good] = q.amount; }));
     const free = (region: number, good: number): number => Math.max(0, stock[region]![good]! - seedOf[region]![good]! - heldOf[region]![good]!);
     const at = (site: number): { p: ProcessDef; runs: number }[] => {
       const t = technique[site];

@@ -5,7 +5,7 @@
 @font-face { font-family: 'Golos Text'; src: url('./fonts/GolosText-Variable.ttf'); font-weight: 400 900; font-display: swap; }
 
 .ui-host {
-  --paper: #d8d8d0; --shade: #c6c7be; --ink: #11161c; --soft: #43484c; --red: #a3121a; --night: #11161c; --chalk: #e6e5dc; --dust: #a6aaa8;
+  --paper: #d8d8d0; --shade: #c6c7be; --ink: #11161c; --soft: #43484c; --red: #a3121a; --night: #11161c; --chalk: #e6e5dc; --dust: #a6aaa8; --lamp: #f2b544;
   --table: 'PT Sans Narrow', 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Noto Sans Gurmukhi', 'Gurmukhi MN', 'Arial Narrow', sans-serif;
   --head: 'Golos Text', 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Noto Sans Gurmukhi', 'Gurmukhi MN', Arial, sans-serif;
   --hair: 1px solid var(--ink);
@@ -148,8 +148,7 @@
 
 /* Buttons: a word between two rules. */
 .button { display: inline-block; padding: 5px 12px; border: var(--hair); line-height: 1.2; }
-.button.strong { background: var(--ink); color: var(--paper); font-weight: 700; }
-.button.strong.on { background: var(--paper); color: var(--ink); outline: 3px solid var(--ink); outline-offset: -1px; }
+.button.strong { outline: 3px solid var(--ink); outline-offset: -2px; font-weight: 700; }
 .button.danger { background: var(--red); color: var(--chalk); font-weight: 700; border-color: var(--red); }
 .button.done { border-style: dashed; }
 .button.line, .button.remedy { display: flex; justify-content: space-between; gap: 16px; border-width: 1px 0 0; padding: 6px 8px; margin: 0; }
@@ -189,12 +188,13 @@
 .graph .notch { stroke: var(--paper); stroke-width: 2; }
 .graph .frame { stroke: transparent; stroke-linecap: square; pointer-events: all; }
 .graph .load.on { background: none; }
+.graph .landing { fill: transparent; pointer-events: all; }
 .graph .load.on .frame { stroke: var(--ink); }
 .graph .load.on .wagon:not(.gone):not(.kit):not(.people) { fill: var(--paper); stroke: var(--ink); }
 .graph .load.on .wagon.forced { fill: #f08a86 !important; }
 .graph .load.on .wagon.gone { stroke: var(--paper); }
 .graph .wait { fill: none; stroke: var(--red); stroke-width: 4; }
-.graph .waitname, .graph .over { fill: var(--red); font-weight: 700; }
+.graph .waitname, .graph .over { fill: var(--red); font-weight: 700; paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round; }
 .graph .gap { fill: var(--paper); stroke: var(--red); stroke-width: 3; }
 .timetable > .scroll { flex: 1 0 auto; margin-top: 4px; }
 .services td, .services th { height: 25px; padding-top: 2px; padding-bottom: 2px; white-space: nowrap; }
@@ -276,7 +276,7 @@
 .compare tr.view th { color: var(--ink); font-weight: 700; } .compare tr.view th small { display: block; font-weight: 400; }
 .compare .loses > * { border-top: 2px solid var(--ink) !important; }
 /* Who loses is lit: a sodium lamp is the one light on this paper. */
-.lit { background: #f2b544; color: var(--ink); padding: 3px 8px; margin: 2px 0; border-left: 6px solid var(--ink); }
+.lit { background: var(--lamp); color: var(--ink); padding: 3px 8px; margin: 2px 0; border-left: 6px solid var(--ink); }
 .compare .acts td { padding: 8px 10px; }
 .texts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 28px; }
 .signatures li { border-top: 1px solid #11161c60; padding: 4px 0; }
@@ -298,8 +298,8 @@
 .box { fill: none; stroke: currentColor; stroke-width: 3; } .box path { stroke-width: 7; }
 
 /* Papers on top */
-.over { position: absolute; z-index: 5; right: 0; top: 0; bottom: 0; width: 460px; background: var(--shade); border-left: 6px solid var(--ink); overflow: auto; }
-.over:has(.wide) { width: min(1010px, 86%); }
+.leaf { position: absolute; z-index: 5; right: 0; top: 0; bottom: 0; width: 460px; background: var(--shade); border-left: 6px solid var(--ink); overflow: auto; }
+.leaf:has(.wide) { width: min(1010px, 86%); }
 .panel { padding: 22px 26px 26px; }
 .panel .button.on.line, .panel .button.on.remedy { background: var(--ink); }
 .panel .caption { display: block; padding-bottom: 12px; } .panel .caption p { padding-top: 4px; }
@@ -324,11 +324,12 @@
 .sheet.page { position: absolute; inset: 0; padding: 48px 64px; overflow: auto; }
 .page .main { max-width: 1040px; } .page .main.narrow { max-width: 620px; }
 .page .caption h2 { font-size: 34px; } .page .caption { display: block; } .page .caption p { max-width: 74ch; padding-top: 6px; font-size: 18px; }
-.seats .seat { padding: 10px 12px; }
+.seats .seat { padding: 18px 12px 10px; }
 .page .seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); border-top: 4px solid var(--ink); border-bottom: 2px solid var(--ink); margin: 14px 0; }
 .page .seat { border-width: 0 0 0 1px; line-height: 1.2; } .page .seat:first-child { border-left: 0; }
+.page .main > .button { align-self: flex-start; margin-top: 14px; }
 .page .seat > * { display: block; padding-bottom: 6px; } .page .seat b { font: 700 19px/1.1 var(--head); }
-.page .seat.chosen { background: var(--shade); box-shadow: inset 0 8px 0 var(--ink); padding-top: 18px; } .page .seat.chosen.on { background: var(--ink); }
+.page .seat.chosen { background: var(--shade); box-shadow: inset 0 8px 0 var(--ink); } .page .seat.chosen.on { background: var(--ink); }
 .argument { padding: 6px 8px; font: 400 17px/1.4 var(--head); max-width: 70ch; }
 .lobbyseats td, .lobbyseats th { padding: 7px 8px; } .lobbyseats th { font-weight: 700; } .lobbyseats .button { border-width: 0 0 1px; padding: 2px 6px; }
 .code b { font: 800 30px/1 var(--head); letter-spacing: .06em; color: var(--ink); }
@@ -351,7 +352,7 @@
 .conditions { border-top: 4px solid var(--ink); } .conditions li { display: flex; justify-content: space-between; border-bottom: var(--hair); padding: 7px 0; font-size: 19px; } .conditions .fails { color: var(--red); }
 
 /* The map with nothing over it */
-.onmap { position: relative; } .sign { position: absolute; left: 0; top: 0; background: var(--night); color: var(--chalk); padding: 8px 24px 9px; max-width: 60ch; }
+.onmap { position: relative; } .onmap .sign { position: absolute; left: 0; top: 0; background: var(--night); color: var(--chalk); padding: 8px 24px 9px; max-width: 60ch; }
 .cursor { position: fixed; width: 26px; height: 26px; margin: -13px; border: 3px solid var(--chalk); outline: 1px solid var(--night); pointer-events: none; }
 .ui-host[data-device='mouse'] .cursor { display: none; }
 
@@ -362,7 +363,7 @@
 .radial .hand { position: absolute; left: 50%; top: 24%; width: 4px; margin-left: -2px; height: 26%; background: var(--chalk); transform-origin: 50% 100%; }
 
 /* What little moves. */
-.over { animation: lay .16s cubic-bezier(.2, .8, .3, 1); }
+.leaf { animation: lay .16s cubic-bezier(.2, .8, .3, 1); }
 @keyframes lay { from { transform: translateX(40px); } }
-.ui.still .over { animation: none; }
-@media (prefers-reduced-motion: reduce) { .over { animation: none; } }
+.ui.still .leaf { animation: none; }
+@media (prefers-reduced-motion: reduce) { .leaf { animation: none; } }

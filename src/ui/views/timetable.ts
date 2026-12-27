@@ -131,10 +131,10 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
         const red = loads.some(({ o }) => forced(o));
         svg.push(h('line.train', { x1: xa, y1: ya, x2: xb, y2: yb, class: `${now.runs ? '' : 'idle'} ${loads.length === 0 ? 'empty' : ''} ${red ? 'forced' : ''}` }));
         // Wagons ride on the first stretch that is theirs alone to show; people ride on the last.
-        if (k === (loads.some(({ l }) => l.slots > 0) ? 0 : s.route.length - 1)) {
+        if (k === (loads.some(({ l }) => l.slots > 0) || (loads.length === 0 && s.freightSlots > 0) ? 0 : s.route.length - 1)) {
           svg.push(...loadMarks(env, m, w, s.id, orders, start, i, { xa, ya, xb, yb }, on));
         }
-        if (wait && wait.path === path) svg.push(h('path.wait', { d: `M${xa} ${ya - 9} h${Math.min(winW * 1.4, W - xa - 4)}` }), h('text.waitname', { x: xa + 4, y: ya - 13 }, 'last wagon stands a round'));
+        if (wait && wait.path === path) svg.push(h('path.wait', { d: `M${xa} ${ya - 9} h${Math.min(winW * 1.4, W - xa - 4)}` }), h('text.waitname', { x: xa + 4, y: ya - 16 }, 'last wagon stands a round'));
         if (receipt && k === s.route.length - 1) svg.push(h('circle.gap', { cx: xb, cy: yb, r: 6 }));
         prev = { x: xb, y: yb };
         from = down ? b.bottom : b.top;
@@ -144,6 +144,9 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
   svg.push(...legend(H));
 
   const held = m.held;
+  // With a wagon in the hand the whole width of a round takes it, so a pointer need not find the train.
+  const carried = held && w.orders.find((o) => o.id === held.order);
+  if (carried) for (const i of rounds) if (holds(carried, start + i)) svg.push(h('rect.landing', { x: LEFT + i * colW, y: 0, width: colW, height: H - 30, 'data-f': `load:${carried.id}:${i}` }));
   return h('section.sheet.timetable', { key: 'timetable' },
     caption(`Timetable of year ${yearOf(env.scenario.length, start)}`, held
       ? held.over === null ? 'The wagon is off the timetable. Put it down to leave it off.' : `One load of round ${roman(held.from + 1)}, over round ${roman(held.over + 1)}.`
@@ -270,8 +273,8 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
           const slots = sum(loads.map((l) => l.slots));
           const seats = sum(loads.map((l) => l.seats));
           return h('td.n', { class: slots > s.freightSlots || seats > s.passengerSeats ? 'over' : '' },
-            s.freightSlots > 0 ? `${fig(slots)} of ${fig(s.freightSlots)}` : '', s.freightSlots > 0 && s.passengerSeats > 0 ? ' + ' : '',
-            s.passengerSeats > 0 ? `${fig(seats)} of ${fig(s.passengerSeats)} seats` : '');
+            s.freightSlots > 0 ? `${fig(slots)} of ${fig(s.freightSlots)}` : '', s.freightSlots > 0 && (s.passengerSeats > 0 || seats > 0) ? ' + ' : '',
+            s.passengerSeats > 0 || seats > 0 ? `${fig(seats)} of ${fig(s.passengerSeats)} seats` : '');
         }));
     }))));
 }

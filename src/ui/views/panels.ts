@@ -1,6 +1,6 @@
 // The papers laid over a sheet: a shortage in full, an order, a receipt, an
 // offer, an emergency power, the changes on the desk, the menu, a word to type.
-import type { PlanningAct } from '../../shared/commands';
+import type { PlanningAct, PlanningCommand } from '../../shared/commands';
 import { FIXED_ONE, FIXED_ZERO, sum } from '../../shared/fixed';
 import type { OrderId, ReceiptId, SeatId } from '../../shared/ids';
 import type { ShortageCard } from '../../shared/state';
@@ -8,7 +8,7 @@ import { cards, deskOf, gapOf, localRegions, planned } from '../look';
 import { changePanel, closePanel, go, openPanel, refuse, send, type Game, type Model, type Panel, type Result } from '../model';
 import { h, type VNode } from '../vnode';
 import {
-  fig, goodName, goods, groupName, linkLine, plural, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, techniqueName, termsLine,
+  crewCount, fig, goodName, goods, groupName, linkLine, plural, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, techniqueName, termsLine,
 } from '../words';
 import { firstThesis } from './congress';
 import { button, caption, choice, lay, setting, stepped } from './parts';
@@ -154,7 +154,7 @@ export function actLine(env: Game, c: PlanningAct): string {
     case 'setReserve': return `${siteName(env, c.site)} holds back ${goods(env, c.amount, c.good)}`;
     case 'setRuns': return `${env.scenario.processes[c.process]!.name}: ${c.byRound.map(fig).join(', ')}`;
     case 'setRota': return `A new rota for ${groupName(env, c.group)}`;
-    case 'train': return `${fig(c.crews)} crews of ${groupName(env, c.group)} go to class`;
+    case 'train': return `${crewCount(c.crews)} of ${groupName(env, c.group)} in class`;
     case 'setOrder': return `${env.state.orders.find((o) => o.id === c.order)?.title}: ${termsLine(env, c.terms)}`;
     case 'offerOrder': return `An offer: ${termsLine(env, c.terms)}`;
     case 'signOrder': return `Your signature on "${env.state.orders.find((o) => o.id === c.order)?.title}"`;
@@ -167,6 +167,9 @@ export function actLine(env: Game, c: PlanningAct): string {
   }
 }
 
+/** A rota may show work brought down to nothing while it lies on the desk. It is not sent. */
+const tidy = (c: PlanningCommand): PlanningCommand => (c.type === 'setRota' ? { ...c, week: c.week.filter((l) => l.shifts > 0) } : c);
+
 /** Sends what is on the desk, in order, for the round that is open now. */
 export function adopt(m: Model, env: Game): Result {
   const desk = deskOf(m);
@@ -175,7 +178,7 @@ export function adopt(m: Model, env: Game): Result {
   const empty = { ...desk, commands: [] };
   return {
     model: { ...m, desks: m.desk === 0 ? [empty, m.desks[1]] : [m.desks[0], empty], panels: [], held: null, warnedStage: null, notice: `Adopted: ${plural(desk.commands.length, 'change')}.` },
-    commands: desk.commands.map((c) => ({ ...c, seat: env.seat!, round: env.state.clock.round })), sound: 'stamp',
+    commands: desk.commands.map((c) => ({ ...tidy(c), seat: env.seat!, round: env.state.clock.round })), sound: 'stamp',
   };
 }
 

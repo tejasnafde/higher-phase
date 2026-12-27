@@ -2,7 +2,7 @@
 // scenario; the sentences here are the game's own.
 import type { RefusalReason } from '../shared/commands';
 import { roundOfYear, yearOf, type Length } from '../shared/calendar';
-import { formatFixed, type Fixed } from '../shared/fixed';
+import { FIXED_ONE, formatFixed, type Fixed } from '../shared/fixed';
 import type { SessionProblem } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
 import type { BotReason, CongressStage, Remedy, ShortageLink, WorldState } from '../shared/state';
@@ -18,11 +18,15 @@ export function fig(v: Fixed): string {
 }
 export const signed = (v: Fixed): string => (v > 0 ? `+${fig(v)}` : fig(v));
 export const cap = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+/** The first letter made small, for a phrase that lands inside a sentence. Names keep theirs. */
+export const uncap = (s: string): string => s.charAt(0).toLocaleLowerCase() + s.slice(1);
 export function list(words: readonly string[]): string {
   if (words.length < 2) return words[0] ?? '';
   return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 }
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+export const crewCount = (n: Fixed): string => `${fig(n)} ${n === FIXED_ONE ? 'crew' : 'crews'}`;
 
 export const WORK: Record<WorkKind, string> = { assigned: 'Assigned', household: 'Household', care: 'Care' };
 export const ROWS: Record<ComparisonRow, string> = {
@@ -70,7 +74,7 @@ export function termsLine(n: Names, t: OrderTerms): string {
     case 'travel': return `${cap(t.who)}, ${regionName(n, t.from)} to ${regionName(n, t.to)}, by ${serviceName(n, t.service)} (${t.byRound.map(fig).join(', ')})`;
     case 'kit': return t.site === null || t.technique === null ? 'Destination not settled'
       : `${techniqueName(n, t.technique)}, at ${siteName(n, t.site)}. ${t.way === 'fitter' ? 'A fitter comes with it' : 'Drawings are sent and a crew is trained there'}. Held by ${t.custody === 'commonPlan' ? 'the common plan' : 'the local council'}`;
-    case 'crewLoan': return `${fig(t.crews)} crews of ${groupName(n, t.group)} work at ${regionName(n, t.to)}`;
+    case 'crewLoan': return `${crewCount(t.crews)} of ${groupName(n, t.group)} at work at ${regionName(n, t.to)}`;
     case 'exchange': return `${t.gives.map((q) => goods(n, q.amount, q.good)).join(', ')} for ${t.receives.map((q) => goods(n, q.amount, q.good)).join(', ')}`;
     case 'freeGood': return `${goodName(n, t.good)} free ${t.regions.length === 0 ? 'everywhere' : `in ${list(t.regions.map((r) => regionName(n, r)))}`}`;
     case 'workingDay': return `No assigned week above ${fig(t.maxShifts)} shifts`;
@@ -108,7 +112,7 @@ export function linkLine(n: Names, l: ShortageLink): { what: string; figure: str
 export function remedyLine(n: Names, r: Remedy): { what: string; cost: string } {
   const by = (round: number): string => `Ready in ${roundName(n.scenario.length, round)}`;
   switch (r.kind) {
-    case 'cutUse': return { what: `Ask for ${fig(r.by)} less ${goodName(n, r.good).toLocaleLowerCase()} at ${regionName(n, r.region)}`, cost: 'People go without, by plan and in the open' };
+    case 'cutUse': return { what: `Ask for ${goods(n, r.by, r.good)} less at ${regionName(n, r.region)}`, cost: 'People go without, by plan and in the open' };
     case 'switchTechnique': return { what: `${techniqueName(n, r.technique)} at ${siteName(n, r.site)}`, cost: by(r.readyRound) };
     case 'drawReserve': return {
       what: `Release ${goods(n, r.amount, r.good)} from ${siteName(n, r.site)}`,
@@ -125,7 +129,7 @@ export function thingLine(n: Names, t: PledgeThing): string {
     case 'goods': return `${goods(n, t.amount, t.good)} by ${serviceName(n, t.service)}`;
     case 'shifts': return `${fig(t.shifts)} shifts a week at ${regionName(n, t.to)}`;
     case 'seats': return `${fig(t.seats)} seats on ${serviceName(n, t.service)}`;
-    case 'training': return `${fig(t.crews)} crews trained at ${regionName(n, t.region)}`;
+    case 'training': return `${crewCount(t.crews)} trained at ${regionName(n, t.region)}`;
     case 'kit': return `The next kit, for ${siteName(n, t.site)}`;
     case 'settlement': return `Terms for the people of ${regionName(n, t.region)}`;
   }

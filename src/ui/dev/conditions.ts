@@ -29,8 +29,8 @@ function receipt(s: WorldState, round: number, sent: number, received: number, l
   s.receipts.push({ id: id<ReceiptId>(s.nextIds.receipt++), order: ORDER.grain, pledge: null, good: GOOD.grain, from: REGION.plain, to: REGION.harbour, service: SERVICE.grainTrain, round, ordered: fx(sent), sent: fx(sent), received: fx(received), receivedLate: fx(late), teamSent: late > 0, finding: late > 0 ? 'waitingWagon' : null });
 }
 const grain = (s: WorldState, site: number, amount: number): void => { s.reported.stock[site] = amount === 0 ? [] : [{ good: GOOD.grain, amount: fx(amount) }]; s.actual.stock[site] = [...s.reported.stock[site]!]; };
-/** Four loads stand in the ground from the sowing to the harvest. */
-const crop = (s: WorldState): void => { s.reported.stock[SITE.fields] = [{ good: GOOD.crop, amount: fx(4) }]; };
+/** Four loads stand in the ground from the sowing to the harvest, and the seed store is empty. */
+const crop = (s: WorldState): void => { s.reported.stock[SITE.fields] = [{ good: GOOD.crop, amount: fx(4) }]; s.sites[SITE.barn]!.reserves[0]!.amount = FIXED_ZERO; };
 const dispatch = (s: WorldState, round: number, stage: number): void => { s.clock = { ...s.clock, round, stage, phase: 'dispatch', progress: 210 }; };
 
 function kitchenRuns(s: WorldState): void {
@@ -139,7 +139,7 @@ export const CONGRESS: Condition[] = [
       const made = sitting('finalVote', (s) => {
         agreed(s, ORDER.kitYear2, kitTerms(SITE.barn, TECHNIQUE.repairedShed, SERVICE.plainMixed));
         s.orders.find((o) => o.id === ORDER.kitYear2)!.basis = 'adopted';
-        s.congress = null; dispatch(s, 9, 18); grain(s, SITE.barn, 15.5); s.reported.stock[SITE.fields] = [];
+        s.congress = null; dispatch(s, 9, 18); grain(s, SITE.barn, 15.5); s.reported.stock[SITE.fields] = []; s.sites[SITE.barn]!.reserves[0]!.amount = fx(4);
         s.theses.push({ id: id<ThesisId>(s.nextIds.thesis++), seat: SEAT.harbour, order: ORDER.kitYear2, line: s.seats[SEAT.harbour]!.line, terms: { measure: { kind: 'longestWeek', region: REGION.harbour }, change: fx(-1), dueRound: 12, protects: { kind: 'needsMissed', region: REGION.harbour, good: GOOD.meals }, control: null, forecastsFailure: false }, frozenRound: 7, baseline: { place: fx(12), control: null, protected: fx(0) }, verdict: 'open', outcome: null, corrections: [] });
         const votes = s.seats.map((x) => ({ seat: x.id, choice: x.id === SEAT.works ? null : id<DraftId>(0) }));
         s.minutes.push({ round: 4, seat: SEAT.works, what: { kind: 'orderAdopted', order: ORDER.kitYear1 } }, { round: 6, seat: SEAT.harbour, what: { kind: 'pledgeMissed', pledge: s.pledges[1]!.id } },

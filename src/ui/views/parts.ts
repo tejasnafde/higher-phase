@@ -54,14 +54,3 @@ export function choice<T>(all: readonly T[], now: T, set: (m: Model, value: T) =
 export function caption(title: Kid, note?: Kid): VNode {
   return h('header.caption', null, h('h2', null, title), note ? h('p', null, note) : null);
 }
-
-/** A mark for each whole unit and part of one: wagons, seats, shifts. */
-export function marks(amount: Fixed, kind: string, was: Fixed = amount): VNode {
-  const out: VNode[] = [];
-  const most = Math.max(amount, was);
-  for (let at = 0; at < most && out.length < 24; at += 1000) {
-    const full = Math.min(1000, Math.max(0, amount - at));
-    out.push(h('i', { class: full === 0 ? 'gone' : full < 1000 ? 'part' : '', style: full > 0 && full < 1000 ? `--part:${full / 10}%` : null }));
-  }
-  return h(`span.marks.${kind}`, { 'aria-hidden': 'true' }, ...out);
-}

@@ -1,13 +1,13 @@
 // The delegation sheet: the goods in kind, with the orders and the work under
 // each one, changed where they stand.
 import { inSeason, roundOfYear, yearOf } from '../../shared/calendar';
-import { fx, sum, type Fixed } from '../../shared/fixed';
+import { add, fx, sum, type Fixed } from '../../shared/fixed';
 import { MAX_GOODS_ON_SHEET } from '../../shared/constants';
 import type { GoodId, RegionId } from '../../shared/ids';
 import type { GoodDef } from '../../shared/scenario';
 import type { OrderState, WorldState } from '../../shared/state';
 import {
-  booked, cards, deskOf, gapOf, holds, inStore, localRegions, planned, receiptIn, roundsOfYear, seed, skilled, unpaid, yearStart,
+  booked, cards, deskOf, gapOf, holds, inStore, localRegions, planned, receiptIn, roundsOfYear, seed, skilled, sown, unpaid, yearStart,
 } from '../look';
 import { go, openPanel, refuse, send, type Game, type Model, type Result } from '../model';
 import { h, type Kid, type VNode } from '../vnode';
@@ -64,7 +64,7 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
               hint: r.purpose === 'seed' ? 'Seed released now is missing from the next sowing.' : 'Zero opens the store. It can be spent once.',
               adjust: (mm, n, large) => lay(mm, env, { type: 'setReserve', site: s.id, good: g.id, purpose: r.purpose, amount: stepped(r.amount, n, large, 1, 4, 0, Math.max(opening, was)) }),
               target: { kind: 'site', site: s.id },
-            }, on, fig(r.amount)), h('td', { colspan: 2 + rows.length + 1 }), h('td.standing', null, r.amount < opening ? 'Opened' : 'Whole')));
+            }, on, fig(r.amount)), h('td', { colspan: 2 + rows.length + 1 }), h('td.standing', null, r.amount >= opening ? 'Whole' : r.purpose === 'seed' && sown(env, w, region, g.id) > 0 ? 'Sown' : 'Opened')));
           y += 1;
         }
       }
@@ -203,7 +203,7 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
           hint: r && gap > 0 ? `${fig(r.sent)} sent, ${fig(r.received)} received. Open the receipt.` : mayact ? 'Raise or lower this round\'s load.' : 'Two other councils settle this one.',
           adjust: (mm, n, large) => setAmount(mm, env, o, i, stepped(v, n, large, 1, 5)),
           confirm: (mm) => openPanel(mm, r && gap > 0 ? { kind: 'receipt', receipt: r.id, group: 0 } : { kind: 'order', order: o.id }),
-        }, on, r && past ? `${fig(r.received)}/${fig(r.sent)}` : `${outward ? '-' : ''}${v === 0 ? '0' : fig(v)}`, v !== was[i] ? h('small.was', null, fig(was[i] ?? (0 as Fixed))) : null);
+        }, on, r && past ? `${fig(r.received)}/${fig(r.sent)}` : `${outward && v > 0 ? '-' : ''}${fig(v)}`, v !== was[i] ? h('small.was', null, fig(was[i] ?? (0 as Fixed))) : null);
       }), h('td.n', null, `${outward ? '-' : ''}${fig(sum(t.byRound))}`), basis);
   }
   const kit = t.kind === 'kit' ? t : null;
@@ -312,8 +312,8 @@ export function alwaysInSight(env: Game, m: Model): VNode {
   const was = { women: unpaid(env, 'opening', w, own, 'women'), men: unpaid(env, 'opening', w, own, 'men') };
   const change = now.women + now.men - was.women - was.men;
   const kids: Kid[] = [
-    h('div.seed', { class: all.some((s) => s.held < s.whole) ? 'broken' : '' }, h('span.label', null, 'Seed'),
-      ...all.map((s) => h('span', null, h('b', null, `${fig(s.held)} of ${fig(s.whole)}`), ` ${siteName(env, s.site)}`, s.held < s.whole ? h('em', null, ' drawn on') : null))),
+    h('div.seed', { class: all.some((s) => s.held + s.sown < s.whole) ? 'broken' : '' }, h('span.label', null, 'Seed'),
+      ...all.map((s) => h('span', null, h('b', null, `${fig(add(s.held, s.sown))} of ${fig(s.whole)}`), ` ${siteName(env, s.site)}`, s.sown > 0 ? `, ${fig(s.sown)} in the ground` : null, s.held + s.sown < s.whole ? h('em', null, ' drawn on') : null))),
     h('div.home', null, h('span.label', null, 'Unpaid work at home'),
       h('span', null, 'women ', h('b', null, fig(now.women)), ', men ', h('b', null, fig(now.men)), ' shifts a week',
         change === 0 ? null : h('em', null, `, ${fig(Math.abs(change) as Fixed)} ${change < 0 ? 'fewer' : 'more'} than at the opening`))),

@@ -10,7 +10,7 @@ import { changePanel, closePanel, openPanel, refuse, send, type Game, type Model
 import { h, type Kid, type VNode } from '../vnode';
 import {
   cap, fallbackLine, fig, goods, goodName, groupName, list, measureLine, orderTitle, plural, reasonLine, regionName, roman, roundName, ROWS, seatName,
-  siteName, STAGES, techniqueName, termsLine, thingLine,
+  siteName, STAGES, techniqueName, termsLine, thingLine, uncap,
 } from '../words';
 import { button, caption, cell, choice, setting, stepped } from './parts';
 import { places, trainsFor } from './kits';
@@ -191,7 +191,7 @@ export function changeLine(env: Game, c: OrderChange): string {
 export const burdenLine = (env: Game, b: Burden): string => `${b.group === null ? 'The whole region' : groupName(env, b.group)}: ${[
   ...(b.shifts > 0 ? [`${fig(b.shifts)} shifts a week`] : []), ...b.goods.map((q) => goods(env, q.amount, q.good)),
 ].join(' and ') || 'no new shifts'}`;
-const pledgeLine = (env: Game, p: PledgeTerms): string => `${seatName(env, p.giver)} promises ${seatName(env, p.recipient)} ${thingLine(env, p.thing).toLocaleLowerCase()} by ${roundName(env.scenario.length, p.dueRound)}. If not: ${fallbackLine(env, p.fallback).toLocaleLowerCase()}.`;
+const pledgeLine = (env: Game, p: PledgeTerms): string => `${seatName(env, p.giver)} promises ${seatName(env, p.recipient)} ${uncap(thingLine(env, p.thing))} by ${roundName(env.scenario.length, p.dueRound)}. If not: ${uncap(fallbackLine(env, p.fallback))}.`;
 export const amendmentLine = (env: Game, t: AmendmentTerms): string => [t.change ? changeLine(env, t.change) : '', ...t.burdens.map((b) => `${seatName(env, b.seat)} carries more. ${burdenLine(env, b)}.`), ...t.pledges.map((p) => pledgeLine(env, p))].filter(Boolean).join(' ');
 
 function draftText(env: Game, d: DraftState): VNode {
@@ -271,7 +271,7 @@ function forecasts(env: Game, on: string | null): VNode {
         confirm: (mm) => send(mm, env, [{ type: 'correctThesis', thesis: t.id, text: 'We were wrong in this, and say so before it falls due.', saves: t.order }], { notice: 'The correction is in the minutes.' }),
       }, on, 'Open. Correct it in public') : h('td.verdict', null, cap(t.verdict)))))));
 }
-const thesisLine = (env: Game, t: ThesisTerms): string => `${measureLine(env, t.measure)}: ${t.change > 0 ? '+' : ''}${fig(t.change)}${t.protects ? `, without harm to: ${measureLine(env, t.protects).toLocaleLowerCase()}` : ''}${t.forecastsFailure ? '. A forecast that the order will fail' : ''}`;
+const thesisLine = (env: Game, t: ThesisTerms): string => `${measureLine(env, t.measure)}: ${t.change > 0 ? '+' : ''}${fig(t.change)}${t.protects ? `, without harm to: ${uncap(measureLine(env, t.protects))}` : ''}${t.forecastsFailure ? '. A forecast that the order will fail' : ''}`;
 
 // Writing a draft or an amendment.
 
@@ -301,7 +301,7 @@ function owedTo(env: Game, t: OrderTerms, now: SeatId | null): SeatId | null {
 function titleOf(env: Game, x: OrderChange): string {
   const name = x.order === null ? 'A new order' : orderTitle(env, x.order);
   if (x.terms === null) return `${name} ends`;
-  if (x.terms.kind === 'kit') return x.terms.site === null || x.terms.technique === null ? `${name} waits` : `${name}: ${techniqueName(env, x.terms.technique).toLocaleLowerCase()}`;
+  if (x.terms.kind === 'kit') return x.terms.site === null || x.terms.technique === null ? `${name} waits` : `${name}: ${uncap(techniqueName(env, x.terms.technique))}`;
   if (x.terms.kind === 'delivery' || x.terms.kind === 'travel') return `${name}: ${fig(sum(x.terms.byRound))} a year`;
   return `${name} is changed`;
 }

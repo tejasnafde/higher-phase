@@ -3,7 +3,7 @@
 // the world or the desk changes.
 import type { PlanDraft } from '../shared/commands';
 import { roundAt, roundOfYear, yearOf } from '../shared/calendar';
-import { FIXED_ZERO, mul, sum, type Fixed } from '../shared/fixed';
+import { FIXED_ZERO, div, mul, sum, type Fixed } from '../shared/fixed';
 import type { GoodId, GroupId, OrderId, PathId, RegionId, ServiceId } from '../shared/ids';
 import type { KitValue } from '../shared/sim';
 import type { Comparison, DraftTerms, OrderState, ReceiptState, ShortageCard, WorldState } from '../shared/state';
@@ -138,10 +138,20 @@ export const localRegions = (env: Game): readonly RegionId[] =>
   (env.seat === null ? env.scenario.regions.map((r) => r.id) : env.scenario.regions.filter((r) => env.state.regions[r.id]?.seat === env.seat).map((r) => r.id));
 export const seatOfRegion = (env: Game, region: number) => env.state.regions[region]!.seat;
 
-/** Seed in a set of regions, held and asked for at the opening. */
+/** Seed already sown: what stands in the ground in a region, counted in the good it was sown from. */
+export function sown(env: Game, state: WorldState, region: RegionId, good: GoodId): Fixed {
+  const all = env.scenario.processes;
+  const crops = all.flatMap((p) => p.inputs.filter((q) => q.good === good).flatMap((q) => p.outputs
+    .filter((o) => all.some((reap) => reap.inputs.some((x) => x.good === o.good) && reap.outputs.some((x) => x.good === good)))
+    .map((o) => ({ crop: o.good, per: div(q.amount, o.amount) }))));
+  return sum(env.scenario.sites.filter((s) => s.region === region).flatMap((s) => (state.reported.stock[s.id] ?? []).flatMap((q) =>
+    crops.filter((c) => c.crop === q.good).map((c) => mul(q.amount, c.per)))));
+}
+
+/** Seed in a set of regions: in store, in the ground, and asked for at the opening. */
 export function seed(env: Game, state: WorldState, regions: readonly RegionId[]) {
   return env.scenario.sites.filter((s) => regions.includes(s.region)).flatMap((s) => s.reserves.filter((r) => r.purpose === 'seed').map((r) => ({
-    site: s.id, good: r.good, whole: r.amount,
+    site: s.id, good: r.good, whole: r.amount, sown: sown(env, state, s.region, r.good),
     held: state.sites[s.id]?.reserves.find((x) => x.good === r.good && x.purpose === 'seed')?.amount ?? FIXED_ZERO,
   })));
 }
