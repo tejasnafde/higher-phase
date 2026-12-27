@@ -188,9 +188,9 @@ export const grainLineMap: MapDef = {
       id: BUILDING.railhead, key: 'railhead', name: 'Railhead', menu: 'rail', size: { w: 4, d: 2 },
       note: 'Silo, bulk loading, cleaning and a dryer for paddy, beside a siding a whole train fits in. It ends the carrying of sacks, and the wage of those who carry them.',
       siteKinds: ['store'], touches: [{ what: 'track', type: null, within: 1, length: 7 }], most: 1, kit: oneKit, technique: TECHNIQUE.railhead,
-      stages: [groundwork([need(GOOD.masonry, 2)], 8), frame([need(GOOD.steelwork, 2)], 10), fitting],
+      stages: [groundwork([need(GOOD.masonry, 2)], 8), frame([need(GOOD.steelwork, 1)], 10), fitting],
       uses: [{ key: 'open', name: 'Loading trains', effects: [{ kind: 'loading', slots: fx(2) }] }],
-      demolition: [crews(8)], salvage: [need(GOOD.steelwork, 1)],
+      demolition: [crews(8)], salvage: [need(GOOD.steelwork, 0.5)],
     }),
     building({
       id: BUILDING.commonKitchen, key: 'commonKitchen', name: 'Common kitchen', menu: 'kitchens', size: { w: 2, d: 2 },
