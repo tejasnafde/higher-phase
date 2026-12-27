@@ -38,6 +38,9 @@ export const SURFACE = {
   straw: { layer: 23, size: 2 },
   sackwall: { layer: 24, size: 2.7 },
   furrow: { layer: 25, size: 3 },
+  windows: { layer: 26, size: 3.2 },
+  panes: { layer: 27, size: 2.4 },
+  lamp: { layer: 28, size: 1 },
 } as const;
 export type Surface = keyof typeof SURFACE;
 export const LAYERS = Object.keys(SURFACE).length;
@@ -470,6 +473,42 @@ export function paintSurfaces(): SurfaceData {
       });
       return { relief: 1.2 };
     },
+    // One window to a tile in a plastered wall: for walls with too many of them to build each.
+    windows: (t) => {
+      const m = N / 3.2;
+      t.each((i, x, y) => {
+        const wx = Math.abs(x - N / 2) / m;
+        const wy = y / m;
+        const inside = smooth(0.66, 0.63, wx) * smooth(0.88, 0.91, wy) * smooth(2.46, 2.43, wy);
+        const frame = Math.max(smooth(0.05, 0.03, Math.abs(wx - 0.02)), smooth(0.05, 0.03, Math.abs(wy - 1.95)), smooth(0.56, 0.6, wx), smooth(0.98, 0.94, wy), smooth(2.36, 2.4, wy));
+        const sill = smooth(0.82, 0.8, wx) * smooth(0.74, 0.77, wy) * smooth(0.91, 0.88, wy);
+        const slab = smooth(0.86, 0.84, wx) * smooth(2.5, 2.53, wy) * smooth(2.66, 2.63, wy);
+        // Rain draws the dirt down from both ends of a sill.
+        const run = smooth(0.8, 0.0, wy) * smooth(0.12, 0.0, Math.abs(wx - 0.68)) * 0.16;
+        const wall = 0.5 + ((broad[i] as number) - 0.5) * 0.12 + ((fine[i] as number) - 0.5) * 0.05 - run;
+        const pane = 0.07 + 0.05 * (mid[i] as number);
+        const v = wall * (1 - inside) + (pane * (1 - frame) + 0.42 * frame) * inside + Math.max(sill, slab) * 0.1;
+        t.rgb(i, v, v + inside * (1 - frame) * 0.012, v + inside * (1 - frame) * 0.02);
+        t.h[i] = Math.max(sill, slab) * 4 - inside * (1 - frame * 0.4) * 5 + (fine[i] as number) * 0.4;
+        t.rough[i] = inside > 0.5 && frame < 0.5 ? 0.25 : 0.92;
+      });
+      return { relief: 0.9 };
+    },
+    // Glass in iron bars, a pane here and there newer than the rest.
+    panes: (t) => {
+      t.each((i, x, y) => {
+        const px = x / (N / 4);
+        const py = y / (N / 3);
+        const bar = Math.max(smooth(0.07, 0.04, Math.min(px % 1, 1 - (px % 1))), smooth(0.05, 0.03, Math.min(py % 1, 1 - (py % 1))));
+        const one = ((Math.imul(Math.floor(px) * 13 + Math.floor(py) * 57 + 5, 2654435761) >>> 0) % 997) / 997;
+        const v = (0.3 + one * 0.2 + (broad[i] as number) * 0.1) * (1 - bar) + 0.24 * bar;
+        t.rgb(i, v, v, v);
+        t.h[i] = bar * 3;
+        t.rough[i] = bar > 0.5 ? 0.8 : 0.22 + one * 0.2;
+      });
+      return { relief: 1 };
+    },
+    lamp: () => ({ relief: 0 }),
   };
 
   const colour = new Uint8Array(N * N * 4 * LAYERS);

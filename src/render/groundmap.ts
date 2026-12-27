@@ -1,7 +1,6 @@
 // What the bare land is like from place to place: how green, how trodden, how
 // wet, and how much of the sky is hidden by what stands near. Painted once into
 // a small picture that the land's shader reads.
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType } from 'three';
 import type { Rect } from './place';
 
 /** The four things kept, in the order of the picture's channels. */
@@ -13,7 +12,7 @@ export class GroundMap {
   readonly d: number;
   readonly data: Uint8Array;
   private readonly cover: Float32Array;
-  constructor(readonly area: Rect, private readonly step = 2) {
+  constructor(readonly area: Rect, private readonly step = 2.5) {
     this.w = Math.ceil((area.x1 - area.x0) / step);
     this.d = Math.ceil((area.z1 - area.z0) / step);
     this.data = new Uint8Array(this.w * this.d * 4);
@@ -68,8 +67,8 @@ export class GroundMap {
     this.over(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, (i) => { this.cover[i] = Math.max(this.cover[i] as number, strength); });
     return this;
   }
-  /** Softens the shade and hands the picture to the GPU. */
-  finish(): DataTexture {
+  /** Softens the shade and gives the picture. */
+  settled(): Uint8Array {
     const { w, d } = this;
     const tmp = new Float32Array(w * d);
     const r = 2;
@@ -78,12 +77,6 @@ export class GroundMap {
       for (let z = 0; z < d; z += 1) for (let x = 0; x < w; x += 1) { let s = 0; for (let k = -r; k <= r; k += 1) s += tmp[Math.min(d - 1, Math.max(0, z + k)) * w + x] as number; this.cover[z * w + x] = s / (2 * r + 1); }
     }
     for (let i = 0; i < w * d; i += 1) this.data[i * 4 + 1] = (this.data[i * 4 + 1] as number) * (1 - Math.min(0.75, this.cover[i] as number));
-    const t = new DataTexture(this.data, w, d, RGBAFormat, UnsignedByteType);
-    t.minFilter = LinearMipmapLinearFilter;
-    t.magFilter = LinearFilter;
-    t.generateMipmaps = true;
-    t.anisotropy = 4;
-    t.needsUpdate = true;
-    return t;
+    return this.data;
   }
 }

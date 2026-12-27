@@ -125,8 +125,12 @@ flat varying vec2 vDrill;
 uniform sampler2D uSigns;
 #endif
 #ifdef LAND
-uniform sampler2D uGroundMap;
-uniform vec4 uGroundRect;
+uniform sampler2DArray uGroundMap;
+uniform vec4 uGroundRect[4];
+uniform vec4 uCountry[5];
+#ifdef SEA
+uniform vec4 uSea[4];
+#endif
 #endif
 
 vec3 leaned(vec3 n, vec3 q0, vec3 q1, vec2 s0, vec2 s1, vec2 lean) {
@@ -199,6 +203,13 @@ void main() {
     body *= 1.0 + ripe;
     body.b *= 1.0 - ripe * 0.35;
     body.g *= 1.0 + (0.5 - near.r) * 0.1;
+    // Seen from high up a district of ripe wheat is not one yellow: soils differ, some was sown late, some is cut.
+    float high = smoothstep(900.0, 5000.0, far);
+    if (high > 0.0) {
+      vec4 land = texture2D(uClouds, vAt.xz / 5300.0);
+      vec3 calm = mix(vec3(dot(body, vec3(0.3, 0.55, 0.15))), body, 0.66) * vec3(0.96, 0.93, 0.98);
+      body = mix(body, calm * mix(vec3(0.72, 0.8, 0.7), vec3(1.1, 1.02, 0.94), smoothstep(0.3, 0.7, land.g)), high);
+    }
     float wheel = abs(fract(across / 18.0) - 0.5) * 18.0;
     float marks = 1.0 - smoothstep(0.25, 0.5, abs(wheel - 1.0));
     body *= 1.0 - marks * 0.3 * (1.0 - smoothstep(400.0, 1400.0, far)) * step(12.5, vLayer) * step(vLayer, 13.5);
@@ -227,16 +238,29 @@ void main() {
   #endif
 
   #ifdef LAND
-  vec2 g = (vAt.xz - uGroundRect.xy) / uGroundRect.zw;
-  vec4 map = texture2D(uGroundMap, g);
-  float on = step(0.0, min(g.x, g.y)) * step(max(g.x, g.y), 1.0);
+  vec2 gx = dFdx(vAt.xz), gy = dFdy(vAt.xz);
+  #ifdef SEA
+  // The sea lies lower than the land, so the land leaves a hole for it.
+  for (int i = 0; i < 4; i++) { vec2 q = (vAt.xz - uSea[i].xy) / uSea[i].zw; if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) discard; }
+  #endif
+  vec4 map = vec4(0.5, 1.0, 0.0, 0.0);
+  float beyond = 1e9;
+  for (int i = 0; i < 4; i++) {
+    vec4 r = uGroundRect[i];
+    vec2 g = (vAt.xz - r.xy) / r.zw;
+    if (min(g.x, g.y) > 0.0 && max(g.x, g.y) < 1.0) map = textureGrad(uGroundMap, vec3(g, float(i)), gx / r.zw, gy / r.zw);
+  }
+  for (int i = 0; i < 5; i++) {
+    vec4 r = uCountry[i];
+    vec2 off = max(r.xy - vAt.xz, vAt.xz - r.xy - r.zw);
+    beyond = min(beyond, max(off.x, off.y));
+  }
+  beyond = smoothstep(-300.0, 20.0, beyond);
   vec4 wide = texture2D(uClouds, vAt.xz / 640.0);
   vec4 near = texture2D(uClouds, vAt.xz / 73.0);
-  map = mix(vec4(0.5, 1.0, 0.0, 0.0), map, on);
   // Seen from the air a tile would show as a net, so it gives way to larger, uneven fields.
   float seen = 1.0 - smoothstep(120.0, 600.0, far);
   float even = 1.0 - smoothstep(350.0, 1300.0, far);
-  vec2 gx = dFdx(vAt.xz), gy = dFdy(vAt.xz);
   vec4 close = vec4(0.5);
   float fine = 0.5;
   if (even > 0.0) close = mix(close, textureGrad(uClouds, vAt.xz / 11.0, gx / 11.0, gy / 11.0), even);
@@ -259,12 +283,14 @@ void main() {
   body = mix(earthy, grassy, green * (1.0 - map.b * 0.85));
   body *= mix(1.0, 0.42, map.a);
   // Past the fields that are drawn one by one the country goes on as a quilt.
-  vec2 off = max(uGroundRect.xy - vAt.xz, vAt.xz - uGroundRect.xy - uGroundRect.zw);
-  float beyond = smoothstep(4000.0, 4300.0, max(off.x, off.y));
+  // From high up the strips that people sow on common ground show as a fainter one.
+  float strips = smoothstep(2200.0, 5200.0, far) * 0.6 * smoothstep(0.3, 0.55, map.r) * (1.0 - map.b) * (1.0 - map.a);
+  beyond = max(beyond, strips);
   if (beyond > 0.0) {
     vec2 id = floor(vAt.xz / vec2(230.0, 130.0));
     float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
     vec3 quilt = h < 0.74 ? vec3(0.62, 0.32, 0.075) * (0.85 + h * 0.4) : h < 0.88 ? vec3(0.5, 0.33, 0.13) : vec3(0.13, 0.2, 0.05);
+    quilt = mix(vec3(dot(quilt, vec3(0.3, 0.55, 0.15))), quilt, 0.66) * mix(vec3(0.69, 0.74, 0.69), vec3(1.06, 0.95, 0.92), smoothstep(0.3, 0.7, texture2D(uClouds, vAt.xz / 5300.0).g));
     body = mix(body, quilt * (0.8 + near.g * 0.4), beyond);
   }
   rough = mix(0.95, 0.35, map.a);
@@ -308,6 +334,10 @@ void main() {
   c += uSunColour * shine * shade * step(0.0, dot(n, uSun));
   c += skyAlong(reflect(-toEye, face)) * gloss * gloss * (0.05 + 0.5 * edge) * open;
   }
+  #endif
+  #ifdef PLAIN
+  // A lamp that burns.
+  if (vLayer > 27.5) c = paint * 5.0;
   #endif
   c = throughAir(c, vAt);
   #ifdef CUT
@@ -355,10 +385,10 @@ const DEFINES: Record<Finish, Record<string, string>> = {
 };
 
 /** A material for the picture. */
-export function finish(light: Light, kind: Finish, extra: Record<string, IUniform> = {}): ShaderMaterial {
+export function finish(light: Light, kind: Finish, extra: Record<string, IUniform> = {}, defines: Record<string, string> = {}): ShaderMaterial {
   const cut = kind === 'leaves' || kind === 'stalks';
   return new ShaderMaterial({
-    name: kind, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light.uniforms, ...extra }, defines: { ...DEFINES[kind] },
+    name: kind, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light.uniforms, ...extra }, defines: { ...DEFINES[kind], ...defines },
     side: cut ? DoubleSide : FrontSide, alphaToCoverage: cut, polygonOffset: kind === 'land', polygonOffsetFactor: 1, polygonOffsetUnits: 8,
   });
 }

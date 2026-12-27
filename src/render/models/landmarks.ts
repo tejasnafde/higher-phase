@@ -5,11 +5,19 @@ import { BufferAttribute, BufferGeometry } from 'three';
 import { chance } from '../chance';
 import type { Model } from '../scatter';
 import { Solid, type P3 } from '../solid';
-import { SIGN } from './signs';
+import { SIGN, STATIONS, type StationName } from './signs';
 import type { Surface } from '../surfaces';
 
 const CONCRETE = '#b3aa9a';
 const one = (g: Solid, until: number, more: Partial<Model> = {}): Model => ({ finish: 'solid', lods: [{ geometry: g.build(), until }], ...more });
+
+function board(name: StationName | 'station'): Model {
+  const g = new Solid();
+  const [l, t, r, b] = SIGN[name];
+  g.paint('#ffffff', 'plain').picture([-2.6, 1.3, 0.08], [2.6, 1.3, 0.08], [2.6, 3.0, 0.08], [-2.6, 3.0, 0.08], l, t, r, b);
+  g.picture([2.6, 1.3, -0.08], [-2.6, 1.3, -0.08], [-2.6, 3.0, -0.08], [2.6, 3.0, -0.08], l, t, r, b);
+  return one(g, 2200, { finish: 'sign' });
+}
 
 export const LANDMARKS = {
   /** The village tank: a round drum on eight legs, with rings between them. */
@@ -85,13 +93,7 @@ export const LANDMARKS = {
     for (const x of [-2.4, 3.4]) g.post(x, 1.1, 0, 0.3, 4, 10);
     return one(g, 9000);
   },
-  stationBoard: (): Model => {
-    const g = new Solid();
-    const [l, t, r, b] = SIGN.station;
-    g.paint('#ffffff', 'plain').picture([-2.6, 1.3, 0.08], [2.6, 1.3, 0.08], [2.6, 3.0, 0.08], [-2.6, 3.0, 0.08], l, t, r, b);
-    g.picture([2.6, 1.3, -0.08], [-2.6, 1.3, -0.08], [-2.6, 3.0, -0.08], [2.6, 3.0, -0.08], l, t, r, b);
-    return one(g, 2200, { finish: 'sign' });
-  },
+  stationBoard: (): Model => board('station'),
   boardPosts: (): Model => {
     const g = new Solid();
     g.paint('#e4ded0', 'enamel').box(-2.75, 0, -0.07, -2.6, 3.1, 0.07, '').box(2.6, 0, -0.07, 2.75, 3.1, 0.07, '').box(-2.6, 1.3, -0.05, 2.6, 3.0, 0.05, 'ns');
@@ -233,6 +235,8 @@ export const LANDMARKS = {
     for (let i = 0; i < 16; i += 1) g.paint(rnd.odds(0.5) ? '#a4553a' : '#b98a6a', 'brick').within(rnd.span(-60, 60), 0, (rnd.odds(0.5) ? 1 : -1) * rnd.span(42, 70), rnd.span(0, 10), (s) => s.block(0, 0, 0, rnd.span(8, 18), 1.7, 2.2));
     return one(g, 9000);
   },
+  /** The board of each station on the lines. */
+  ...(Object.fromEntries((Object.keys(STATIONS) as StationName[]).map((n) => [`board${n}`, () => board(n)])) as Record<`board${StationName}`, () => Model>),
 } as const;
 export type LandmarkName = keyof typeof LANDMARKS;
 

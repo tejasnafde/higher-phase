@@ -6,11 +6,30 @@ import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter } from 'three';
 import { chance } from '../chance';
 
 const SIDE = 2048;
+/** Stations by name, each in the scripts of its place. */
+export const STATIONS = {
+  Ludhiana: ['ਲੁਧਿਆਣਾ', 'लुधियाना'], Bathinda: ['ਬਠਿੰਡਾ', 'बठिंडा'], Ambala: ['अम्बाला'], Saharanpur: ['सहारनपुर'], Khurja: ['खुर्जा'], Hisar: ['हिसार'], Bhiwani: ['भिवानी'],
+  Madar: ['मदार'], Palanpur: ['પાલનપુર', 'पालनपुर'], Rewari: ['रेवाड़ी'], Faridabad: ['फ़रीदाबाद'], Mumbai: ['मुंबई'],
+} as const satisfies Record<string, readonly string[]>;
+export type StationName = keyof typeof STATIONS;
+type Box = readonly [number, number, number, number];
+/** Twelve boards, four to a row, below the mosaic and the gate. */
+function boards(): Record<StationName, Box> {
+  const names = Object.keys(STATIONS) as StationName[];
+  return Object.fromEntries(names.map((n, i) => {
+    const [c, r] = i < 6 ? [2 + (i % 2), Math.floor(i / 2)] : [(i - 6) % 2, 1 + Math.floor((i - 6) / 2)];
+    // The left half of the first rows is Sangrur's.
+    const top = i < 6 ? 0.66 + r * 0.082 : 0.822 + (r - 1) * 0.059;
+    return [n, [c * 0.25, top, c * 0.25 + 0.25, top + (i < 6 ? 0.082 : 0.059)]];
+  })) as unknown as Record<StationName, Box>;
+}
+
 /** Where each piece lies on the sheet: left, top, right, foot, from 0 to 1. */
 export const SIGN = {
   mosaic: [0, 0, 1, 0.5],
   gate: [0, 0.5, 1, 0.656],
   station: [0, 0.66, 0.5, 0.82],
+  ...boards(),
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 
 const FACE = '"Mukta Mahee", "Gurmukhi MN", "Gurmukhi Sangam MN", "Nirmala UI", Raavi, "Noto Sans Gurmukhi", "Kohinoor Devanagari", "Helvetica Neue", Arial, sans-serif';
@@ -149,6 +168,17 @@ export function paintSigns(): CanvasTexture {
     line('ਸੰਗਰੂਰ', x + w / 2, y + h * 0.24, 92, '#16181a', w * 0.9);
     line('संगरूर', x + w / 2, y + h * 0.54, 84, '#16181a', w * 0.9);
     line('SANGRUR', x + w / 2, y + h * 0.81, 76, '#16181a', w * 0.9);
+  }
+  for (const name of Object.keys(STATIONS) as StationName[]) {
+    const [l, top, r, foot] = SIGN[name];
+    const [x, y, w, h] = [l * SIDE, top * SIDE, (r - l) * SIDE, (foot - top) * SIDE];
+    c.fillStyle = '#e8b51e';
+    c.fillRect(x, y, w, h);
+    c.fillStyle = '#16181a';
+    c.fillRect(x, y, w, 5);
+    c.fillRect(x, y + h - 5, w, 5);
+    const lines = [...STATIONS[name], name.toUpperCase()];
+    lines.forEach((text, i) => line(text, x + w / 2, y + h * ((i + 0.62) / (lines.length + 0.2)), (h * 0.74) / lines.length, '#16181a', w * 0.9));
   }
   const t = new CanvasTexture(canvas);
   t.flipY = false;

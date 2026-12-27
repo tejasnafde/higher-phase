@@ -2,16 +2,16 @@ import { Mesh, SphereGeometry } from 'three';
 import { plotAt } from '../shared/ground';
 import type { Frame } from '../shared/net';
 import type { CameraReport, CreateRenderer, GameRenderer } from '../shared/render';
-import type { MapDef } from '../shared/works';
+import type { MapDef, StretchState } from '../shared/works';
 import type { PickResult, ScreenPoint, Target, ViewState } from '../shared/view';
 import { grainLineMap } from '../shared/scenarios/grain-line-map';
 import { distanceAt, ease, FURTHEST, LENS, NEAREST, nearnessAt, pushed, RESTS, scaleAt, slantAt, turnBetween, type Pose } from './camera';
 import { skyMaterial } from './material';
 import { groundRect, middle, type Flat } from './place';
 import { placeOf } from './places';
-import { createPlain } from './plain';
 import { cellUnder, landUnder, screenOf, wayTo } from './sight';
 import { Stage, type Cost } from './stage';
+import { World } from './world';
 
 /** The renderer with what the bench on dev/map.html needs besides. */
 export interface MapRenderer extends GameRenderer {
@@ -21,11 +21,14 @@ export interface MapRenderer extends GameRenderer {
   readonly cost: Cost;
   /** For the bench alone, to see what is drawn. */
   readonly stage: Stage;
+  /** Whether every district stands. */
+  readonly whole: boolean;
 }
 
 /** Where the game opens: over the mandi, looking north-west with the sun on the right hand. */
 const HOME: Flat = { x: -5100 + 1500, z: -10000 + 1180 };
 const HOME_HEADING = -24;
+const NO_STRETCHES: readonly StretchState[] = [];
 
 /** Builds the map on a canvas. */
 export function createMap(canvas: HTMLCanvasElement): MapRenderer {
@@ -36,7 +39,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   stage.scene.add(sky);
   const plainDef = grainLineMap.grounds[0];
   if (!plainDef) throw new Error('the grain line has no ground');
-  const plain = createPlain(stage, plainDef);
+  const world = new World(stage, grainLineMap);
 
   const pose: Pose = { at: { ...HOME }, distance: RESTS.district, heading: HOME_HEADING, slant: slantAt(RESTS.district) };
   const wish = { x: pose.at.x, z: pose.at.z, distance: pose.distance, heading: pose.heading };
@@ -96,6 +99,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   return {
     cost: stage.cost,
     stage,
+    get whole() { return world.whole; },
     camera: report,
     look(at, asked, heading, slant) {
       const distance = Math.min(FURTHEST, Math.max(NEAREST, asked));
@@ -121,7 +125,8 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       shift.x = ease(shift.x, c ? (c.left - c.right) / 2 : 0, dt, 6);
       shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
       stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
-      if (!stage.without.has('fill')) plain.see(pose.heading);
+      world.lay(frame?.state.works?.stretches ?? NO_STRETCHES);
+      if (!stage.without.has('fill')) world.see(pose.heading);
       stage.draw();
       report.scale = scaleAt(pose.distance);
       report.nearness = nearnessAt(pose.distance);
@@ -148,7 +153,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     setQuality: (level) => stage.setQuality(level),
     resize: (w, h, r) => stage.resize(w, h, r),
     dispose() {
-      plain.dispose();
+      world.dispose();
       sky.geometry.dispose();
       sky.material.dispose();
       stage.dispose();

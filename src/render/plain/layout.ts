@@ -3,73 +3,23 @@
 // plain lists: what stands where, the long bodies, the wires, the dust. What
 // lies on ground that can be built on carries its cell, so that it makes way.
 import type { GroundDef } from '../../shared/works';
-import { chance, hash2, type Chance } from '../chance';
-import { GroundMap } from '../groundmap';
-import { CLOTH } from '../models/people';
+import { chance, hash2 } from '../chance';
 import { LIVERY } from '../models/machines';
 import { sweep, type Strip } from '../models/landmarks';
+import { kitFor, PLATFORM_Y, roadway, TRACK_Y, type Layout } from '../lay';
 import { WASHES } from '../models/village';
 import { blocksOf, type Rect } from '../place';
-import { HOUSES, type ModelKey } from '../registry';
-import type { Stand } from '../scatter';
-import { Solid, type P3 } from '../solid';
-import { harvesting, parcelsOf, type Parcel } from './parcels';
-
-/** One source of dust or smoke. */
-export interface Puff { x: number; y: number; z: number; way?: readonly [number, number, number, number]; life: number; size: number; rise: number; thick: number; ink: readonly [number, number, number]; many: number }
-export interface Span { from: P3; to: P3; sag: number; r: number }
-
-export interface Layout {
-  stands: Map<ModelKey, Stand[]>;
-  /** Long bodies and paving, ready to draw. */
-  bodies: Solid[];
-  water: { x0: number; z0: number; x1: number; z1: number; y: number; way: 'x' | 'z' }[];
-  ponds: { x: number; z: number; rx: number; rz: number; y: number }[];
-  parcels: { near: Parcel[]; far: Parcel[] };
-  spans: Span[];
-  puffs: Puff[];
-  map: GroundMap;
-}
+import type { ModelKey } from '../registry';
+import { Solid } from '../solid';
+import { harvesting, parcelsOf } from './parcels';
 
 /** How far the country is drawn out past the ground. */
 const OUT = 4600;
 const CROSSING = 950;
-const TRACK_Y = 0.72;
-const PLATFORM_Y = 1.72;
 
 export function layPlain(ground: GroundDef): Layout {
-  const rnd = chance(1905);
-  const ox = ground.at.x;
-  const oz = -ground.at.y;
-  const W = (ground.rows[0]?.length ?? 0) * ground.cell;
-  const D = ground.rows.length * ground.cell;
-  const stands = new Map<ModelKey, Stand[]>();
-  const spans: Span[] = [];
-  const puffs: Puff[] = [];
-  const map = new GroundMap({ x0: ox - 400, z0: oz - 400, x1: ox + W + 400, z1: oz + D + 400 });
-  /** Everything below is measured in metres from the north-west corner of the ground. */
-  const put = (key: ModelKey, s: Stand): void => {
-    const list = stands.get(key) ?? [];
-    if (list.length === 0) stands.set(key, list);
-    list.push({ ...s, x: s.x + ox, z: s.z + oz });
-  };
-  const cellOf = (x: number, z: number): number => Math.floor(z / ground.cell) * 1000 + Math.floor(x / ground.cell);
-  const area = (x0: number, z0: number, x1: number, z1: number): Rect => ({ x0: x0 + ox, z0: z0 + oz, x1: x1 + ox, z1: z1 + oz });
-  const cloth = (): string => rnd.of(CLOTH);
-  const TREE_SHADE = { eucalyptus: 3, poplar: 2.5, neem: 7, shisham: 6.5, kikar: 5, pipal: 13, bush: 1.6 } as const;
-  const tree = (name: keyof typeof TREE_SHADE, x: number, z: number, size = 1, cell?: number): void => {
-    const s = size * rnd.span(0.82, 1.18);
-    put(`tree.${name}`, { x, z, turn: rnd.span(0, 360), size: [s, s * rnd.span(0.92, 1.12), s], own: rnd.next(), ...(cell === undefined ? {} : { cell }) });
-    map.shade(x + ox, z + oz, TREE_SHADE[name] * s, TREE_SHADE[name] * s, 0.42);
-  };
-  const person = (name: 'manWalks' | 'womanWalks' | 'loader' | 'womanBundle' | 'womanBends' | 'manWorks' | 'womanWorks' | 'sits', x: number, z: number, turn: number, more: Partial<Stand> = {}): void => {
-    put(`person.${name}`, { x, z, turn, y: 0.06, size: rnd.span(0.93, 1.06), colour: cloth(), own: rnd.next(), ...more });
-  };
-  /** Somebody going from one place to another and back. Headings run clockwise from south, as turns do. */
-  const walker = (name: 'manWalks' | 'womanWalks' | 'loader' | 'womanBundle', x0: number, z0: number, x1: number, z1: number, speed = 1.2, y = 0.06): void => {
-    const way = Math.hypot(x1 - x0, z1 - z0);
-    person(name, x0, z0, (Math.atan2(-(x1 - x0), z1 - z0) * 180) / Math.PI, { y, walk: [way, speed * rnd.span(0.85, 1.15), rnd.next(), 1.45] });
-  };
+  const { rnd, ox, oz, W, D, stands, spans, puffs, towns, map, put, cellOf, area, tree, person, walker, drive, settle, taken } = kitFor(ground, 1905);
+  // Everything below is measured in metres from the north-west corner of the ground.
 
   // ------------------------------------------------------------ fields
 
@@ -133,6 +83,7 @@ export function layPlain(ground: GroundDef): Layout {
     const r = rnd.span(2700, 5200);
     const [cx, cz] = [W / 2 + Math.cos(a) * r, D / 2 + Math.sin(a) * r * 0.85];
     if (Math.abs(cz - canalZ) < 160 || Math.abs(cz - lineZ) < 160 || Math.abs(cz - roadZ) < 160) continue;
+    if (i % 2 === 0) towns.push({ x: cx + ox, z: cz + oz, r: 90 });
     for (let k = 0; k < 34; k += 1) tree(rnd.of(['neem', 'shisham', 'eucalyptus']), cx + rnd.span(-150, 150), cz + rnd.span(-70, 70), 1.1);
     if (i % 2 === 0) for (let k = 0; k < 26; k += 1) put(rnd.of(['house.farmA', 'house.farmB', 'house.farmD']), { x: cx + rnd.span(-130, 130), z: cz + rnd.span(-55, 55), turn: rnd.of([0, 180]), colour: rnd.of(WASHES) });
     if (i % 4 === 0) put('mark.waterTank', { x: cx, z: cz });
@@ -180,17 +131,17 @@ export function layPlain(ground: GroundDef): Layout {
   for (let i = 0; i < 7; i += 1) walker(rnd.of(['manWalks', 'womanWalks', 'womanBundle']), 200 + i * 420, canalZ + 34, 480 + i * 420, canalZ + 34, 1.2, 2.55);
 
   // The railway: one track on its bank, the wire over it.
-  sweep(rail, 'x', west, east, oz + lineZ, [
+  sweep(rail, 'x', ox, ox + W, oz + lineZ, [
     { from: [9, 0], to: [4.4, 0.42], colour: '#8d7c4a', surface: 'grass' }, { from: [4.4, 0.42], to: [2.1, TRACK_Y], colour: '#8a7f76', surface: 'ballast' }, { from: [2.1, TRACK_Y], to: [-2.1, TRACK_Y], colour: '#857a70', surface: 'ballast' },
     { from: [-2.1, TRACK_Y], to: [-4.4, 0.42], colour: '#8a7f76', surface: 'ballast' }, { from: [-4.4, 0.42], to: [-9, 0], colour: '#8d7c4a', surface: 'grass' },
   ], 40);
-  for (let x = -1500; x < W + 1500; x += 12) put('mark.track', { x: x + 6, y: TRACK_Y, z: lineZ });
+  for (let x = 0; x < W; x += 12) put('mark.track', { x: x + 6, y: TRACK_Y, z: lineZ });
   const pitch = 54;
   let wasMast: number | null = null;
-  for (let x = -OUT + 27; x < W + OUT; x += pitch) {
+  for (let x = 27; x < W; x += pitch) {
     if (Math.abs(x - CROSSING) < 8) continue;
     put('mark.railMast', { x, y: 0.4, z: lineZ - 3.1 });
-    if (wasMast !== null && x > -2200 && x < W + 2200) {
+    if (wasMast !== null) {
       spans.push({ from: [ox + wasMast, 7.3, oz + lineZ], to: [ox + x, 7.3, oz + lineZ], sag: 0.75, r: 0.011 });
       spans.push({ from: [ox + wasMast, 6.05, oz + lineZ], to: [ox + x, 6.05, oz + lineZ], sag: 0.04, r: 0.011 });
     }
@@ -220,8 +171,6 @@ export function layPlain(ground: GroundDef): Layout {
 
   // The road from the west to the town and on; and the ones that cross it.
   const tar = '#6d665e';
-  const verge = '#b18c60';
-  const roadway = (half: number, y: number): readonly Strip[] => [{ from: [half + 2.4, y - 0.05], to: [half - 0.2, y - 0.012], colour: verge, surface: 'soil' }, { from: [half, y], to: [-half, y], colour: tar, surface: 'asphalt' }, { from: [-half + 0.2, y - 0.012], to: [-half - 2.4, y - 0.05], colour: verge, surface: 'soil' }];
   sweep(road, 'x', west, east, oz + roadZ, roadway(4.6, 0.1), 11, 0.32);
   sweep(road, 'z', oz + 313, oz + lineZ - 6, ox + CROSSING, roadway(3.3, 0.1), 11, 0.28);
   sweep(road, 'z', oz + roadZ + 4, oz + D + OUT, ox + 1450, roadway(3.4, 0.11), 11, 0.28);
@@ -243,12 +192,6 @@ export function layPlain(ground: GroundDef): Layout {
   for (let z = 330; z < 900; z += 15) for (const s of [-1, 1]) if (rnd.odds(0.6)) tree(rnd.of(['shisham', 'neem', 'kikar']), CROSSING + s * 8, z + rnd.span(-3, 3));
   for (let z = 1420; z < D + 900; z += 16) for (const s of [-1, 1]) if (rnd.odds(0.5)) tree(rnd.of(['shisham', 'neem', 'kikar', 'eucalyptus']), 1450 + s * 8, z + rnd.span(-3, 3));
   // What drives and walks on it.
-  const drive = (key: ModelKey, x0: number, z0: number, x1: number, z1: number, speed: number, at: number): void => {
-    const way = Math.hypot(x1 - x0, z1 - z0);
-    const turn = (Math.atan2(-(x1 - x0), z1 - z0) * 180) / Math.PI;
-    put(key, { x: x0, y: 0.1, z: z0, turn, colour: rnd.of(LIVERY), walk: [way, speed, at, 0] });
-    puffs.push({ x: x0 + ox, y: 0.6, z: z0 + oz, way: [(-turn * Math.PI) / 180, way, speed, at], life: 5, size: 5.5, rise: 0.25, thick: 0.13, ink: [0.6, 0.47, 0.32], many: 6 });
-  };
   for (let i = 0; i < 11; i += 1) drive(rnd.odds(0.75) ? 'machine.grainTrolley' : 'machine.sackTrolley', -1500, roadZ + (i % 2 === 0 ? 2.1 : -2.1), 1436, roadZ + (i % 2 === 0 ? 2.1 : -2.1), 5.2, i / 11 + rnd.span(0, 0.04));
   for (let i = 0; i < 6; i += 1) drive('machine.grainTrolley', 1470, roadZ + (i % 2 === 0 ? 2.1 : -2.1), W + 1400, roadZ + (i % 2 === 0 ? 2.1 : -2.1), 5.2, i / 6);
   for (let i = 0; i < 3; i += 1) drive('machine.grainTrolley', CROSSING + 1.6, 340, CROSSING + 1.6, 900, 4.6, i / 3 + 0.1);
@@ -373,57 +316,6 @@ export function layPlain(ground: GroundDef): Layout {
 
   // ------------------------------------------------------------ where people live
 
-  const taken: Rect[] = [];
-  const free = (x0: number, z0: number, x1: number, z1: number): boolean => taken.every((t) => x1 < t.x0 || x0 > t.x1 || z1 < t.z0 || z0 > t.z1);
-  const settle = (r: Rect, names: readonly (keyof typeof HOUSES)[], lane: number, depth: number, fill: number, r2: Chance): void => {
-    // Lanes here were walked before they were drawn: the whole settlement bends a little.
-    const seedX = r.x0 * 0.013;
-    const bent = (x: number, z: number): [number, number] => [x + 7 * Math.sin(z / 58 + seedX), z + 9 * Math.sin(x / 88 + seedX) + 4 * Math.sin(x / 37 + z / 71)];
-    const askew = (x: number, z: number): number => { const [ax, az] = bent(x - 4, z); const [bx, bz] = bent(x + 4, z); return (Math.atan2(bz - az, bx - ax) * 180) / Math.PI; };
-    let strip = 0;
-    for (let z = r.z0 + 3; z + depth <= r.z1; strip += 1) {
-      const south = strip % 2 === 1;
-      let x = r.x0 + r2.span(0, 8);
-      let sinceLane = 0;
-      while (x < r.x1 - 8) {
-        const name = r2.of(names);
-        const h = HOUSES[name];
-        if (x + h.w > r.x1) break;
-        const [hx, hz] = bent(x + h.w / 2, south ? z + depth - h.d / 2 : z + h.d / 2);
-        const skew = askew(x + h.w / 2, z);
-        const corner = Math.min(hx - r.x0, r.x1 - hx) < 42 && Math.min(hz - r.z0, r.z1 - hz) < 42;
-        if (free(x, z, x + h.w, z + depth) && r2.odds(corner ? fill * 0.45 : fill)) {
-          put(`house.${name}`, { x: hx, z: hz + r2.span(-0.5, 0.5), turn: (south ? 0 : 180) + skew + r2.span(-1.2, 1.2), size: [r2.span(0.96, 1.02), r2.span(0.86, 1.14), r2.span(0.88, 1.02)], colour: r2.of(WASHES), own: r2.next() });
-          map.shade(hx + ox, hz + oz, h.w, h.d, 0.62);
-          if (h.kind !== 'town' && r2.odds(0.42)) tree(r2.of(['neem', 'neem', 'shisham', 'kikar']), hx + r2.span(-0.32, 0.32) * h.w, hz + (south ? 1 : -1) * h.d * 0.3, 0.72);
-        } else if (free(x, z, x + h.w, z + depth) && h.kind !== 'town') {
-          // An empty lot is never empty: fuel, straw, a tree with a bed under it.
-          put(r2.of(['yard.fuelStack', 'yard.brickStack', 'yard.strawRick']), { x: hx - 3, z: hz - 3, turn: r2.span(0, 360), size: r2.span(0.8, 1.1) });
-          tree(r2.of(['neem', 'shisham']), hx + 4, hz + 3, 1.05);
-          if (r2.odds(0.5)) tree('kikar', hx - 4, hz + 5, 0.9);
-        }
-        x += h.w + 0.35;
-        sinceLane += h.w;
-        if (sinceLane > r2.span(62, 105)) { x += lane * 0.85; sinceLane = 0; }
-      }
-      z += depth + (south ? lane : 0.4);
-      if (south) {
-        const lz = z - lane / 2 + oz;
-        const way: [number, number][] = [];
-        for (let x = r.x0 - 6; x <= r.x1 + 6; x += 20) { const [bx, bz] = bent(x, lz - oz); way.push([bx + ox, bz + oz]); }
-        map.path(way, lane, 'trodden', 0.9).path(way, lane * 0.3, 'wet', 0.4, 0.5);
-        for (let i = 0; i < (r.x1 - r.x0) / 42; i += 1) {
-          const wx = r2.span(r.x0, r.x1 - 40);
-          const from = bent(wx, z - lane / 2);
-          const to = bent(wx + r2.span(14, 30), z - lane / 2);
-          if (r2.odds(0.6)) walker(r2.of(['manWalks', 'womanWalks', 'womanWalks', 'womanBundle']), from[0], from[1], to[0], to[1], 1.1);
-          else person(r2.of(['sits', 'womanWorks', 'manWalks']), from[0], from[1] + r2.span(-1.2, 1.2), r2.span(0, 360));
-        }
-      }
-    }
-    map.rect({ x0: r.x0 + ox, z0: r.z0 + oz, x1: r.x1 + ox, z1: r.z1 + oz }, 'green', 0.12, 16);
-  };
-
   // The village: seven hundred metres of it, with the tank, the gurdwara, and the pond at its edge.
   taken.push({ x0: 405, z0: 1528, x1: 432, z1: 1556 }, { x0: 560, z0: 1500, x1: 612, z1: 1540 }, { x0: 700, z0: 1700, x1: 805, z1: 1805 }, { x0: 250, z0: 1600, x1: 290, z1: 1634 });
   settle({ x0: 104, z0: 1404, x1: 796, z1: 1796 }, ['farmA', 'farmB', 'farmC', 'farmD', 'farmA', 'farmC'], 5.6, 22, 0.94, chance(61));
@@ -531,5 +423,5 @@ export function layPlain(ground: GroundDef): Layout {
   plinth(2000, 1100);
 
   const ponds = [{ x: pond.x + ox, z: pond.z + oz, rx: pond.rx, rz: pond.rz, y: 0.07 }];
-  return { stands, bodies, water, ponds, parcels, spans, puffs, map };
+  return { stands, bodies, water, ponds, parcels, spans, puffs, map, towns };
 }

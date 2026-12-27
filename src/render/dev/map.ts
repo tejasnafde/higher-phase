@@ -18,6 +18,19 @@ const SHOTS: Record<string, [x: number, z: number, distance: number, heading: nu
   field: [1520, 640, 55, 50],
   people: [1420, 1200, 38, -20],
   whole: [1600, 1000, 3000, -20],
+  works: [9700, 7750, 900, -28, 24],
+  sawtooth: [10500, 7640, 260, 30],
+  steel: [9500, 7620, 160, -20],
+  rewari: [5300, 10150, 900, 20, 24],
+  platform: [5250, 10055, 120, 60],
+  colony: [5500, 10620, 170, 30],
+  harbour: [1000, 22000, 1300, 40, 26],
+  quay: [1080, 21700, 300, 20, 18],
+  lanes: [-820, 21790, 130, 30],
+  mills: [-400, 21600, 420, -30],
+  ambala: [6100, 1800, 420, 20],
+  corridor: [4000, 9000, 9000, 0],
+  region: [3000, 10000, 26000, 0],
 };
 
 const canvas = document.getElementById('map') as HTMLCanvasElement;
@@ -107,7 +120,7 @@ function step(now: number): void {
     const sorted = Array.from(times.slice(0, Math.min(n, 120))).sort((a, b) => a - b);
     cost.textContent = `${sorted[sorted.length >> 1]?.toFixed(1)} ms   ${map.cost.calls} calls   ${Math.round(map.cost.triangles / 1000)}k triangles`;
   }
-  document.body.dataset.frames = String(n);
+  document.body.dataset.frames = map.whole ? String(n) : '0';
   document.body.dataset.cost = `${map.cost.calls} calls, ${map.cost.triangles} triangles`;
   requestAnimationFrame(step);
 }

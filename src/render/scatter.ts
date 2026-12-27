@@ -5,8 +5,8 @@
 import {
   BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type PerspectiveCamera, type Scene, type ShaderMaterial, Matrix4, Vector4,
 } from 'three';
-import type { Light } from './light';
-import { finish, shadowOf, type Finish } from './material';
+import type { Finish } from './material';
+import type { Palette } from './palette';
 import { pack } from './solid';
 import type { Stage } from './stage';
 
@@ -219,6 +219,7 @@ class Flock {
     }
     Flock.send(mesh, count);
   }
+  hide(): void { for (const m of [...this.meshes, ...this.shade]) if (m) { m.count = 0; m.visible = false; } }
   dispose(): void {
     for (const m of [...this.meshes, ...this.shade]) {
       if (!m) continue;
@@ -238,30 +239,28 @@ function inside(planes: readonly Vector4[], x: number, y: number, z: number, r: 
 /** All flocks of a ground. */
 export class Scatter {
   private readonly flocks: Flock[] = [];
-  private readonly materials = new Map<Finish, { picture: ShaderMaterial; shadow: ShaderMaterial }>();
   private readonly planes = Array.from({ length: 5 }, () => new Vector4());
   private readonly m = new Matrix4();
   private readonly seen = new Float64Array(8);
   private fresh = true;
   private reach = 1;
-  constructor(private readonly stage: Stage, private readonly light: Light) {}
-
-  /** The pair of materials for a finish, made once. */
-  material(kind: Finish): { picture: ShaderMaterial; shadow: ShaderMaterial } {
-    let m = this.materials.get(kind);
-    if (!m) {
-      m = { picture: finish(this.light, kind), shadow: shadowOf(this.light, kind) };
-      this.materials.set(kind, m);
-    }
-    return m;
-  }
+  constructor(private readonly stage: Stage, private readonly palette: Palette) {}
   add(name: string, model: Model, stands: readonly Stand[]): void {
-    if (stands.length > 0) this.flocks.push(new Flock(name, model, stands, this.material(model.finish), this.stage));
+    if (stands.length > 0) this.flocks.push(new Flock(name, model, stands, this.palette.pair(model.finish), this.stage));
   }
   cover(cells: ReadonlySet<number>): void {
     for (const f of this.flocks) f.cover(cells);
+    this.stir();
+  }
+  /** Something stands differently: look again, and throw the shadows again. */
+  stir(): void {
     this.fresh = true;
     for (const m of this.stage.shadows) m.stale = true;
+  }
+  /** Takes all of it out of the picture until it is filled again. */
+  hide(): void {
+    for (const f of this.flocks) f.hide();
+    this.fresh = true;
   }
 
   /** Whether the camera has left the margin that was filled for. */
@@ -305,8 +304,10 @@ export class Scatter {
     }
     for (const f of this.flocks) f.fill(this.planes, camera.position, reach);
   }
-  dispose(): void {
+  /** Takes everything away, to be set up anew. */
+  clear(): void {
     for (const f of this.flocks) f.dispose();
-    for (const m of this.materials.values()) { m.picture.dispose(); m.shadow.dispose(); }
+    this.flocks.length = 0;
   }
+  dispose(): void { this.clear(); }
 }
