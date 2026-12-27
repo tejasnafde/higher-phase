@@ -45,7 +45,7 @@ Licence allowed and confirmed on the source's own page.
 
 | Source | What blocks it |
 |---|---|
-| Quaternius packs (trains, ships, tanks, farm, city) | The owner opened the Modular Train page on 2026-12-27: released April 2019, licence field "CC0", linked to the CC0 deed. A CC0 release cannot be withdrawn, so packs whose own page says CC0 may be taken. Record the page URL and the date seen in `THIRD-PARTY.md`, and keep any licence file from the zip. The later site licence (QAL v1.0) governs packs whose page does not say CC0. |
+| Quaternius packs (trains, ships, tanks, farm, city) | The owner opened the Modular Train page on 2026-12-27: released April 2019, licence field "CC0", linked to the CC0 deed. A CC0 release cannot be withdrawn, so packs whose own page says CC0 may be taken. The owner also opened the 2019 zip: its licence text reads "CC0 1.0 Universal (CC0 1.0) Public Domain Dedication". Commit that text file beside the models and record the page URL and date in `THIRD-PARTY.md`. The later site licence (QAL v1.0) governs packs whose page does not say CC0. |
 | KayKit packs | CC0 on the page; formats not checked. |
 | OpenGameArt models (industrial pack, locomotive, silo, rail) | Per-file licences from CC0 to CC-BY-SA. Take share-alike files under CC-BY-SA, not GPL. |
 | 3dtextures.me, TextureCan | Licence read on one page only. |
