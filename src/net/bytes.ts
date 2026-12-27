@@ -26,3 +26,6 @@ export function fromBase64(s: string): Uint8Array | null {
     return null;
   }
 }
+
+/** A name nobody else will draw. Not crypto.randomUUID: a page served in the house over plain http does not have it. */
+export const randomId = (): string => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');

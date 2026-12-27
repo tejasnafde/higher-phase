@@ -5,9 +5,9 @@ import type { SeatId } from '../../src/shared/ids';
 import type { FindScenario, Lobby, SaveFile, Session, SessionEvent } from '../../src/shared/net';
 import type { Scenario } from '../../src/shared/scenario';
 import { corridor } from '../../src/shared/scenarios/corridor';
-import type { CreateSim, Sim } from '../../src/shared/sim';
+import type { Sim } from '../../src/shared/sim';
 import { createFakeSim } from '../../src/net/dev/fake-sim';
-import { GuestLobby, HostLobby } from '../../src/net/lobby';
+import { GuestLobby, HostLobby, type LobbyDeps } from '../../src/net/lobby';
 import { MemoryNetwork, type MemoryOptions, type MemoryTransport } from '../../src/net/memory';
 
 export const seat = (n: number): SeatId => n as SeatId;
@@ -39,13 +39,15 @@ export class Table {
   readonly players: Player[] = [];
   code = '';
 
-  constructor(options: MemoryOptions = {}) {
+  /** With a clock the sessions go on by themselves when nobody draws them, as in a browser. */
+  constructor(options: MemoryOptions = {}, private readonly clock = false) {
     this.net = new MemoryNetwork(options);
   }
 
   /** Remembers the sim that a lobby makes last. */
-  private deps(player: Player): { createSim: CreateSim; findScenario: FindScenario } {
+  private deps(player: Player): LobbyDeps {
     return {
+      clock: this.clock ? () => this.net.now : undefined,
       findScenario: find,
       createSim: (scenario, seed) => (player.sim = createFakeSim(scenario, seed)),
     };

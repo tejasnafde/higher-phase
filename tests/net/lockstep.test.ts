@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { TURN_MS } from '../../src/shared/constants';
 import { createFakeSim } from '../../src/net/dev/fake-sim';
 import { Game } from '../../src/net/game';
@@ -143,4 +143,26 @@ test('the host can hand a seat to a bot and back, or to someone who watches', as
   t.settle();
   expect(reasons(ada!)).toEqual(['b', 'c']);
   expect(ada!.sim.state.seats.map((s) => s.control)).toEqual(['player', 'player', 'bot', 'player']);
+});
+
+test.each(['host', 'guest'])('a hidden window does not hold up the table (%s)', async (who) => {
+  vi.useFakeTimers();
+  try {
+    const t = new Table({ delay: 40 }, true);
+    await t.open(['Ada', 'Bela', 'Cora']);
+    t.start();
+    const hidden = t.players[who === 'host' ? 0 : 1]!;
+    hidden.running = false;
+    const before = t.players[2]!.session.replay().turns;
+    let k = 0;
+    // The browser lets a hidden page's timers run once a second.
+    t.run(60_000, () => ++k % 20 === 0 && vi.advanceTimersByTime(250));
+    expect(t.players[2]!.session.replay().turns - before).toBeGreaterThan(0.9 * (60_000 / TURN_MS));
+    expect(hidden.sim.state.seats.map((s) => s.control)).toEqual(['player', 'player', 'player', 'bot']);
+    hidden.running = true;
+    t.run(1000);
+    for (const p of t.players) p.session.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
 });

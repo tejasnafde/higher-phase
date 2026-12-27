@@ -109,7 +109,9 @@ export class RoomClient {
       try {
         socket = new WebSocket(`${this.server.replace(/\/+$/, '')}${ROOM_PATH}${this.code}${query}`);
       } catch {
+        // Not an address, or not allowed at this moment. A peer that has been in the room keeps trying.
         reject(new NetError('signallingDown'));
+        if (this.token && !this.closed) this.redial();
         return;
       }
       this.socket = socket;

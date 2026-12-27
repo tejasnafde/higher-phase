@@ -10,7 +10,7 @@
 // - Moving to the direct link, a sender says "over" as its last word on the
 //   relay. The receiver holds what comes directly until it has read that.
 import type { PeerId, SessionProblem } from '../shared/net';
-import { fromUtf8, toUtf8 } from './bytes';
+import { fromUtf8, randomId, toUtf8 } from './bytes';
 import type { DirectLink, OpenDirect } from './direct';
 import type { RoomClient } from './room-client';
 import { Hook, type RoomTransport } from './transport';
@@ -24,6 +24,8 @@ const MAX_HELD = 2000;
 const GREET_AGAIN_MS = 3000;
 /** Between attempts at a direct link. A network that blocks one rarely changes its mind. */
 const DIRECT_AGAIN_MS = 120_000;
+/** After a link that had worked: soon, but not at once, in case the network is still down. */
+const DIRECT_BACK_MS = 10_000;
 
 /** First byte of a piece. */
 const MORE = 0;
@@ -33,7 +35,7 @@ const GREETING = 3;
 
 class Peer {
   /** The names of the two halves of the stream: ours to them, theirs to us. */
-  mine = crypto.randomUUID();
+  mine = randomId();
   theirs = '';
   up = false;
   link: DirectLink | null = null;
@@ -200,7 +202,8 @@ export class ServerTransport implements RoomTransport {
   private end(id: PeerId, p: Peer): void {
     const was = p.up;
     p.link?.close();
-    Object.assign(p, { mine: crypto.randomUUID(), theirs: '', up: false, link: null, linkName: '', sendsDirect: false, hearsDirect: false });
+    if (p.sendsDirect) p.triedAt = performance.now() - DIRECT_AGAIN_MS + DIRECT_BACK_MS;
+    Object.assign(p, { mine: randomId(), theirs: '', up: false, link: null, linkName: '', sendsDirect: false, hearsDirect: false });
     p.held = [];
     p.parts = [];
     p.size = 0;
@@ -257,7 +260,7 @@ export class ServerTransport implements RoomTransport {
   private tryDirect(id: PeerId, p: Peer): void {
     if (!this.openDirect || !p.wanted || !p.up || p.link || !this.room.online || performance.now() - p.triedAt < DIRECT_AGAIN_MS) return;
     p.triedAt = performance.now();
-    this.startLink(id, p, crypto.randomUUID(), true);
+    this.startLink(id, p, randomId(), true);
   }
 
   private startLink(id: PeerId, p: Peer, name: string, offering: boolean): void {

@@ -15,6 +15,7 @@ import type { SimEvent } from '../shared/events';
 import type { SeatId } from '../shared/ids';
 import { type Frame, NetError, type PeerId, type Replay, type SaveFile, type Session, type SessionEvent, type TurnCommands } from '../shared/net';
 import type { SeatState } from '../shared/state';
+import { randomId } from './bytes';
 import { isCommand, isHostAct } from './check-command';
 import { Game, type GameDeps } from './game';
 import {
@@ -622,7 +623,7 @@ export class NetSession extends BaseSession {
     this.wantAll = false;
     this.hostDown = null;
     this.saidLost = false;
-    this.terms = [...this.terms.slice(-900), { id: crypto.randomUUID(), start: this.game.turns }];
+    this.terms = [...this.terms.slice(-900), { id: randomId(), start: this.game.turns }];
     this.followers = new Map();
     for (const m of this.members) if (m.id !== this.selfId && m.here) this.followers.set(m.id, this.newFollower(this.time));
     const self = this.members.find((m) => m.id === this.selfId);

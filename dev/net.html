@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lines between tables - Higher Phase</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { --paper: #ece3cf; --ink: #17191c; --rule: #17191c; --red: #b3201a; --faint: #5b574c; }
+      * { box-sizing: border-box; border-radius: 0; }
+      body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.4 "Helvetica Neue", Arial, sans-serif; }
+      header { display: flex; align-items: flex-end; gap: 28px; padding: 22px 32px 14px; border-bottom: 10px solid var(--ink); }
+      h1, h2, th, button, .code { font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", sans-serif; font-weight: 700; }
+      h1 { margin: 0; font-size: 46px; line-height: 0.95; max-width: 9em; }
+      header p { margin: 0; max-width: 44em; color: var(--faint); font-size: 14px; }
+      main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 40px; padding: 24px 32px 40px; }
+      main.one { grid-template-columns: minmax(0, 620px); }
+      section { margin-bottom: 26px; }
+      h2 { margin: 0 0 8px; font-size: 22px; border-bottom: 2px solid var(--rule); padding-bottom: 3px; }
+      [hidden] { display: none !important; }
+      label { display: grid; grid-template-columns: 9em 1fr; align-items: center; margin: 7px 0; }
+      input, select { font: inherit; color: inherit; background: #f7f1e2; border: 1px solid var(--ink); padding: 6px 8px; width: 100%; }
+      button { font-size: 17px; color: var(--paper); background: var(--ink); border: 2px solid var(--ink); padding: 6px 14px; cursor: pointer; }
+      button.plain { background: none; color: var(--ink); }
+      button.break { background: none; color: var(--red); border-color: var(--red); }
+      button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+      .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; align-items: center; }
+      .row input { width: auto; flex: 1 1 10em; }
+      table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+      th { text-align: left; font-size: 15px; color: var(--faint); }
+      th, td { padding: 5px 10px 5px 0; border-bottom: 1px solid rgba(23, 25, 28, 0.35); vertical-align: middle; }
+      td select { padding: 2px 4px; }
+      td button { padding: 1px 10px; font-size: 15px; }
+      tr.mine td:first-child { box-shadow: inset 6px 0 0 var(--ink); padding-left: 14px; }
+      .code { font-size: 54px; line-height: 1; letter-spacing: 0.02em; }
+      .facts { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 4px 34px; margin: 0; }
+      .facts dt { grid-row: 1; color: var(--faint); font-size: 14px; }
+      .facts dd { grid-row: 2; margin: 0; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+      #wait { background: var(--red); color: #fff7e6; padding: 8px 14px; margin: 0 0 16px; font-weight: 700; }
+      #problem { color: var(--red); font-weight: 700; min-height: 1.4em; margin: 6px 0; }
+      ol { margin: 0; padding: 0; list-style: none; font-size: 14px; max-height: 300px; overflow: auto; }
+      ol li { display: grid; grid-template-columns: 5.5em 1fr; padding: 3px 0; border-bottom: 1px solid rgba(23, 25, 28, 0.2); }
+      ol li.bad { color: var(--red); }
+      small { color: var(--faint); font-size: 14px; }
+      code { font-size: 14px; }
+      @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } header { display: block; } header p { margin-top: 10px; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Lines between tables</h1>
+      <p>Open this page in two tabs. One opens a room, the other joins it by its code. The world here is a stand-in with
+        a clock and seats, so that only the connection is on trial: the turn and the hash must agree in every tab.</p>
+    </header>
+    <main id="door" class="one">
+      <section>
+        <h2>Come in</h2>
+        <label>Your name <input id="name" maxlength="24" autocomplete="off" /></label>
+        <label>Room server <input id="server" spellcheck="false" autocomplete="off" /></label>
+        <div class="row"><button id="host">Open a room</button><button id="resume" class="plain">Open a room from the save</button></div>
+        <div class="row"><input id="code" placeholder="Code, such as KX7-M2Q" aria-label="Room code" autocomplete="off" spellcheck="false" /><button id="join" class="plain">Join</button></div>
+        <p id="problem" role="alert"></p>
+        <small>The server runs with <code>node signal/dev/server.mjs</code>. The save is the last one made in this browser.</small>
+      </section>
+    </main>
+    <main id="lobby" class="one" hidden>
+      <section>
+        <h2>The room</h2>
+        <div class="code" id="shown"></div>
+        <table><thead><tr><th>Delegation</th><th>Played by</th><th>Line</th><th>Ready</th><th></th></tr></thead><tbody id="seats"></tbody></table>
+        <p id="watching"></p>
+        <div class="row"><button id="ready">Ready</button><button id="start">Start</button><button id="leave" class="plain">Leave</button></div>
+      </section>
+    </main>
+    <main id="game" hidden>
+      <div>
+        <p id="wait" role="status" hidden></p>
+        <section>
+          <h2 id="who"></h2>
+          <dl class="facts"><dt>Turn</dt><dd id="turn"></dd><dt>Round</dt><dd id="round"></dd><dt>Hash</dt><dd id="hash"></dd><dt>Way to the host</dt><dd id="route"></dd></dl>
+        </section>
+        <section>
+          <h2>Seats</h2>
+          <table><thead><tr><th>Delegation</th><th>Held by</th><th></th></tr></thead><tbody id="held"></tbody></table>
+        </section>
+        <section>
+          <h2>Send a command</h2>
+          <form class="row" id="say"><input id="words" maxlength="120" aria-label="Words for the log" placeholder="A few words for everyone's log" autocomplete="off" /><button>Send</button></form>
+          <div class="row"><button id="pause" class="plain">Pause the clock</button><button id="run" class="plain">Run at speed 1</button><button id="fast" class="plain">Speed 4</button></div>
+        </section>
+        <section>
+          <h2>Cause trouble</h2>
+          <div class="row"><button id="cut" class="break">Cut my line for 12 seconds</button><button id="spoil" class="break">Spoil my world</button></div>
+          <small>Closing or reloading a tab is trouble too. Join again with the same name and code to get the seat back. Close the host's tab to see the next peer take over.</small>
+        </section>
+        <section><div class="row"><button id="save">Save</button><button id="quit" class="plain">Leave the game</button><span id="saved" role="status"></span></div></section>
+      </div>
+      <div>
+        <section><h2>What happened to the line</h2><ol id="events"></ol></section>
+        <section><h2>The common log</h2><ol id="log"></ol></section>
+      </div>
+    </main>
+    <script type="module" src="/src/net/dev/net.ts"></script>
+  </body>
+</html>

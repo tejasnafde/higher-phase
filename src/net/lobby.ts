@@ -7,6 +7,7 @@ import {
   type FindScenario, type Lobby, type LobbySeat, NetError, type PeerId, type SaveFile, type Session, type SessionProblem,
 } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
+import { randomId } from './bytes';
 import { Game, type GameDeps } from './game';
 import { cleanName, decodeFromGuest, decodeFromHost, encode, type FromGuest, type FromHost, type Member, sameName } from './messages';
 import { NetSession } from './session';
@@ -150,7 +151,7 @@ export class HostLobby extends BaseLobby {
     for (const p of playersOf(this.resumed)) {
       if (this.seats[p.seat]?.peer === null) members.push({ id: `absent-${p.seat}`, name: p.name, seat: p.seat, here: false });
     }
-    const terms = [{ id: crypto.randomUUID(), start: game.turns }];
+    const terms = [{ id: randomId(), start: game.turns }];
     this.transport.send('all', encode({ t: 'game', ask: 0, terms, members, save: game.toSave('', []) }));
     this.begin(game, true, members, terms);
   }
