@@ -12,7 +12,9 @@ import type { Palette } from './palette';
 import { cellsRect, groundRect, type Rect } from './place';
 import { blocks } from './ink';
 import type { NearCrop } from './plain/crop';
+import type { Stand } from './scatter';
 import type { Stage } from './stage';
+import { tarpsOut } from './weather';
 
 const EVERYWHERE: Rect = { x0: -9700, z0: -10000, x1: 7600, z1: 11500 };
 
@@ -25,12 +27,12 @@ export class Sites {
   private at = 0;
   private seen: WorldState | null = null;
   private readonly siteGround: (number | undefined)[] = [];
-  constructor(private readonly stage: Stage, private readonly palette: Palette, private readonly map: MapDef, private readonly network: Network, private readonly base: ReadonlyMap<string, District>, private readonly todo: Generator<void>[], private readonly crop: NearCrop) {
+  constructor(private readonly stage: Stage, private readonly palette: Palette, private readonly map: MapDef, private readonly network: Network, private readonly base: ReadonlyMap<string, District>, private readonly todo: Generator<void>[], private readonly crop: NearCrop, private readonly heaps: readonly Stand[]) {
     this.sites = map.grounds.map(() => ({ is: '', district: null }));
   }
 
   /** All that a ground's picture hangs on, as one string. */
-  private sign(frame: Frame, works: WorksState, ground: GroundDef): string {
+  private sign(frame: Frame, works: WorksState, ground: GroundDef, tarps: boolean): string {
     const here = (g: number): boolean => g === ground.id;
     const projects = works.projects.filter((p) => {
       const { what } = p;
@@ -39,7 +41,7 @@ export class Sites {
       return what.kind === 'lift' ? works.tracks.some((t) => t.id === what.track && here(t.spot.ground)) : works.buildings.some((b) => b.id === what.building && here(b.spot.ground));
     });
     const stock = frame.state.actual.stock.map((rows, i) => (this.siteGround[i] === ground.id ? rows : 0));
-    return JSON.stringify([projects.map((p) => [p.id, p.what, p.status, p.stage, p.done, p.delivered, p.shiftsLast, p.kit]), works.buildings.filter((b) => here(b.spot.ground)), works.tracks.filter((t) => here(t.spot.ground)), stock]);
+    return JSON.stringify([projects.map((p) => [p.id, p.what, p.status, p.stage, p.done, p.delivered, p.shiftsLast, p.kit]), works.buildings.filter((b) => here(b.spot.ground)), works.tracks.filter((t) => here(t.spot.ground)), stock, tarps]);
   }
 
   private *raise(site: Site, area: Rect, make: () => { layout: Parameters<District['raise']>[0]; covered?: ReadonlySet<number> }, on: string | null): Generator<void> {
@@ -62,11 +64,12 @@ export class Sites {
 
   private look(frame: Frame, works: WorksState, ground: GroundDef): void {
     const site = this.sites[ground.id] as Site;
-    const now = this.sign(frame, works, ground);
+    const tarps = tarpsOut(frame.scenario, frame.state) && ground.key === 'plain';
+    const now = this.sign(frame, works, ground, tarps);
     if (now === site.is) return;
     site.is = now;
     const { scenario, state } = frame;
-    this.todo.push(this.raise(site, groundRect(ground), () => layBuilt(scenario, state, works, ground, this.network), ground.key));
+    this.todo.push(this.raise(site, groundRect(ground), () => layBuilt(scenario, state, works, ground, this.network, tarps, this.heaps), ground.key));
   }
   private lookAtLines(works: WorksState): void {
     const own = works.projects.filter((p) => p.what.kind === 'line' && p.what.place.kind === 'stretch');

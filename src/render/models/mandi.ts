@@ -96,6 +96,22 @@ export const MANDI = {
     };
     return { finish: 'solid', small: true, shade: 1, lods: [{ geometry: shape(26, 7), until: 260 }, { geometry: shape(10, 4), until: 6000 }] };
   },
+  /** The sheet that is thrown over a heap when rain comes, held down with stones. */
+  heapCover: (): Model => {
+    const shape = (nu: number, nv: number) => {
+      const g = new Solid();
+      g.paint('#ffffff', 'tarp', { tint: 1 }).sheet(nu, nv, (u, v) => {
+        const a = u * Math.PI * 2;
+        const r = 1.16 * (1 - v);
+        const fold = 0.035 * Math.sin(a * 9) + 0.03 * Math.sin(a * 17 + 2);
+        const h = r > 1.05 ? 0.05 : 0.14 + 1.72 * (1 - (r / 1.05) ** 1.3);
+        return [Math.cos(a) * r * 5.6 * (1 + fold), h + fold * r * 1.6, -Math.sin(a) * r * 3.9 * (1 + fold)];
+      }, 26, 6);
+      if (nu > 20) { g.paint('#8d8478', 'plain'); for (let i = 0; i < 9; i += 1) { const a = (i / 9) * Math.PI * 2 + 0.3; g.block(Math.cos(a) * 6.1, 0.04, Math.sin(a) * 4.25, 0.5, 0.26, 0.4, ''); } }
+      return g.build();
+    };
+    return { finish: 'solid', small: true, shade: 1, lods: [{ geometry: shape(36, 7), until: 260 }, { geometry: shape(12, 4), until: 6000 }] };
+  },
   /** Filled sacks standing open in a row, waiting for the needle. */
   sackRow: (): Model => {
     const near = new Solid();

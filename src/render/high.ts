@@ -8,10 +8,11 @@ import type { Scenario, SiteKind } from '../shared/scenario';
 import type { StretchState } from '../shared/works';
 import { colour, Ink } from './ink';
 import { LIGHT_GLSL } from './light';
-import type { Network } from './network';
+import { Way, type Network } from './network';
 import { flatOf, groundRect, type Flat } from './place';
 import { inkMaterial, sheet } from './print';
 import type { Stage } from './stage';
+import { lowPlace } from './weather';
 
 const CREAM = colour('#f3e8cb');
 const DARK = colour('#1c1e21');
@@ -28,6 +29,8 @@ export function linesOf(net: Network, scenario: Scenario, stretches: readonly St
     const now = stretches.find((k) => k.id === s.id) ?? s;
     const line = net.lines[s.id] ?? s.at.map(flatOf);
     ink.line(line, 3, now.tracks === 2 ? 7 : 4.5, CREAM, now.tracks === 2 ? 'double' : 'solid', 1, 1);
+    // A bank washed out: the line is broken there until the gangs have been.
+    if ('damage' in now && now.damage) { const way = new Way(line); const p = way.at(way.length * lowPlace(now.loops), { x: 0, z: 0 }); ink.disc(p, 210, RED, 'crosses', 1, 1.3); ink.ring(p, 210, 16, 3.4, RED, 'solid', 1, 1.5); }
     // A loop is a bead on the string: where trains can pass.
     for (let i = 1; i <= now.loops; i += 1) { const p = line[Math.floor((line.length * i) / (now.loops + 1))]; if (p) ink.ring(p, 160, 8, 3, CREAM, 'solid', 1, 1.2); }
   }

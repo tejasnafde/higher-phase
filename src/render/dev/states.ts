@@ -104,9 +104,29 @@ function strained(): Made {
   return s;
 }
 
+/** A round with weather in it, at a moment of that round. */
+function weather(s: Made, round: number, progress: number, came: Readonly<Record<string, string>>): Made {
+  s.clock.round = round;
+  s.clock.progress = progress;
+  s.conditions = Object.entries(came).map(([key, step]) => {
+    const condition = grainLine.conditions?.findIndex((c) => c.key === key) ?? -1;
+    const at = grainLine.conditions?.[condition]?.steps.findIndex((k) => k.key === step) ?? -1;
+    if (condition < 0 || at < 0) throw new Error(`${key} ${step}`);
+    return { condition, round, weights: [], narrowed: true, step: at };
+  });
+  return s;
+}
+const washed = (s: Made): Made => { const k = s.works.stretches.find((r) => r.id === STRETCH.ambalaSaharanpur); if (k) k.damage = fx(2); return s; };
+
 /** Every state by name, for ?state=. */
 export const STATES: Readonly<Record<string, () => WorldState>> = {
   opening: fresh,
+  harvestRain: () => weather(full(), 4, 250, { harvestRain: 'heavy' }),
+  /** A dry spell in a wet harvest: the ground is still wet and the covers are out. */
+  afterRain: () => weather(full(), 4, 165, { harvestRain: 'heavy' }),
+  flood: () => weather(full(), 5, 260, { monsoon: 'ordinary', waterOnTheLine: 'slow' }),
+  washout: () => weather(washed(full()), 5, 190, { monsoon: 'ordinary', waterOnTheLine: 'washout' }),
+  fog: () => weather(full(), 7, 120, { winterFog: 'thick' }),
   busy: () => busy(fresh()),
   full,
   strained,

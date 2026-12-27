@@ -52,10 +52,14 @@ export function createLight(anisotropy: number): Light {
       uSunColour: { value: rgb(5.0, 3.5, 2.12) },
       uSkyTop: { value: rgb(0.25, 0.37, 0.52) },
       uSkyEdge: { value: rgb(0.92, 0.79, 0.61) },
+      uFarOff: { value: rgb(0.47, 0.62, 0.78) },
       uGlow: { value: rgb(2.1, 1.35, 0.72) },
       uBounce: { value: rgb(0.4, 0.29, 0.17) },
       uHaze: { value: 0.0002 },
       uQuiet: { value: 0 },
+      uWet: { value: 0 },
+      uFog: { value: 0 },
+      uFogOn: { value: new Vector4(0, 0, 1, 0) },
       uAnchors: { value: Array.from({ length: ANCHORS }, () => new Vector4(1e9, 1e9, 0, 0)) },
       uFold: { value: new Vector4(1e6, 0, 0, 0) },
       uEye: { value: new Vector3() },
@@ -87,9 +91,14 @@ uniform vec3 uSun;
 uniform vec3 uSunColour;
 uniform vec3 uSkyTop;
 uniform vec3 uSkyEdge;
+uniform vec3 uFarOff;
 uniform vec3 uGlow;
 uniform vec3 uBounce;
 uniform float uHaze;
+// Rain on the ground, and fog: how thick, and the two ends of the line it lies on.
+uniform float uWet;
+uniform float uFog;
+uniform vec4 uFogOn;
 // How far the land steps back behind what is printed over it, 0 to 1.
 uniform float uQuiet;
 vec3 quiet(vec3 c) {
@@ -117,8 +126,16 @@ vec3 skyAlong(vec3 d) {
 // Towards the sun the dust is gold; away from it the sky shows through, and it is blue.
 vec3 hazeAlong(vec3 d) {
   float s = dot(d, uSun);
-  vec3 c = mix(uSkyEdge * 0.86, vec3(0.47, 0.62, 0.78), 0.72 * smoothstep(0.75, -0.5, s));
+  vec3 c = mix(uSkyEdge * 0.86, uFarOff, 0.72 * smoothstep(0.75, -0.5, s));
   return c + uGlow * (pow(max(s, 0.0), 4.0) * 0.26);
+}
+// A bank of fog lies along one stretch, thinning out to its sides and upwards.
+float fogAt(vec3 at) {
+  vec2 run = uFogOn.zw - uFogOn.xy, to = at.xz - uFogOn.xy;
+  float off = length(to - run * clamp(dot(to, run) / dot(run, run), 0.0, 1.0));
+  if (off > 2300.0) return 0.0;
+  float ragged = texture2D(uClouds, at.xz / 2900.0 - vec2(uWind * 0.0016, 0.0)).g;
+  return uFog * smoothstep(2300.0, 700.0, off + (ragged - 0.5) * 1300.0) * exp(-max(at.y, 0.0) / 90.0);
 }
 // Dust hangs low: the higher the eye, the thinner the air it looks through.
 vec3 throughAir(vec3 c, vec3 at) {
@@ -128,7 +145,9 @@ vec3 throughAir(vec3 c, vec3 at) {
   float h = max(uEye.y - at.y, 0.0) / 260.0;
   float thin = h > 0.01 ? (1.0 - exp(-h)) / h : 1.0;
   float air = (1.0 - exp(-uHaze * far * thin)) * (1.0 - uFold.w);
-  return mix(c, hazeAlong(d), air);
+  c = mix(c, hazeAlong(d), air);
+  if (uFog > 0.0) c = mix(c, vec3(0.66, 0.68, 0.69), fogAt(at) * 0.86 * (1.0 - exp(-far / 170.0)) * (1.0 - uFold.w));
+  return c;
 }
 float taps(sampler2DShadow map, vec3 p) {
   float e = 1.0 / uShadowSize;

@@ -4,23 +4,24 @@
 import type { Frame } from '../shared/net';
 import type { GroundDef, MapDef, StretchState } from '../shared/works';
 import { District } from './district';
-import { layCountry, layLines, stationsOf } from './grounds/country';
+import { layCountry, layingLines, layLines, stationsOf } from './grounds/country';
 import { layHarbour } from './grounds/harbour';
 import { layJunction } from './grounds/junction';
 import { layWorks } from './grounds/works';
 import { Fleet } from './fleet';
 import { Land } from './land';
 import type { Layout, Town } from './lay';
-import { Network } from './network';
+import { Network, Way } from './network';
 import { builtKey } from './models/built';
 import { modelOf } from './registry';
 import { Palette } from './palette';
-import { groundRect, type Rect } from './place';
+import { groundRect, type Flat, type Rect } from './place';
 import { NearCrop } from './plain/crop';
 import { layPlain } from './plain/layout';
 import { ParcelMap } from './plain/parcels';
 import { clearOf } from './rails';
 import { Sites } from './sites';
+import type { Stand } from './scatter';
 import type { Stage } from './stage';
 
 /** How far the country is drawn field by field round each ground. Together they cover the corridor without overlap. */
@@ -38,6 +39,8 @@ function around(outer: Rect, r: Rect): Rect[] {
 const SLICE = 5;
 
 export class World {
+  /** Wheat heaped in the open on the Plain, for the covers when it rains. */
+  private readonly heaps: Stand[] = [];
   readonly palette: Palette;
   readonly network: Network;
   readonly districts = new Map<string, District>();
@@ -58,9 +61,11 @@ export class World {
     this.land = new Land(stage);
     this.network = new Network(map);
     this.stations = stationsOf(map, this.network).flatMap((s) => [-1, 0, 1].map((k): Town => ({ x: s.at.x + s.heading.x * k * 260 - s.heading.z * 190, z: s.at.z + s.heading.z * k * 260 + s.heading.x * 190, r: 170 })));
+    // Nor in the low places by the line, where the water comes.
+    for (const s of map.stretches) for (const share of [0.25, 0.5]) { const way = new Way(this.network.lines[s.id] as Flat[]); this.stations.push({ ...way.at(way.length * share, { x: 0, z: 0 }), r: 46 }); }
     this.fleet = new Fleet(stage, this.palette, this.network);
     this.crop = new NearCrop(stage, this.palette.pair('stalks').picture);
-    this.sites = new Sites(stage, this.palette, map, this.network, this.districts, this.todo, this.crop);
+    this.sites = new Sites(stage, this.palette, map, this.network, this.districts, this.todo, this.crop, this.heaps);
     for (const g of map.grounds) this.todo.push(this.raise(g));
     this.todo.splice(1, 0, this.between());
     this.todo.push(this.ready());
@@ -79,6 +84,7 @@ export class World {
     const plan = lay[ground.key]?.();
     if (!plan) return;
     if (ground.id !== 0) yield;
+    if (ground.key === 'plain') this.heaps.push(...(plan.stands.get('mandi.heap') ?? []));
     clearOf(plan, this.network.lines, this.stations);
     const i = this.map.grounds.indexOf(ground);
     const own = groundRect(ground);
@@ -99,12 +105,24 @@ export class World {
   }
   /** Lays the lines as the state has them, and again when a council has built on them. */
   lay(states: readonly StretchState[]): void {
-    const now = states.map((s) => `${s.tracks}${s.loops}`).join();
+    const now = states.map((s) => `${s.tracks}${s.loops}${s.damage ? 'x' : ''}`).join();
     if (now === this.linesAre) return;
     this.linesAre = now;
+    const next = new District(this.stage, this.palette, { x0: -9700, z0: -10000, x1: 7600, z1: 11500 });
+    if (!this.lines) { this.lines = next; for (const _ of next.raise(layLines(this.network, states))) void _; return; }
+    // The new line is made beside the old one, a part at a time, so that no frame waits for it.
+    next.seen = false;
+    this.todo.unshift(this.relay(next, states, now));
+  }
+  private *relay(next: District, states: readonly StretchState[], is: string): Generator<void> {
+    const layout = yield* layingLines(this.network, states);
+    yield;
+    yield* next.raise(layout);
+    yield* this.stage.warm();
+    // Another change may have come in the meantime.
+    if (is !== this.linesAre) { next.dispose(); return; }
     this.lines?.dispose();
-    this.lines = new District(this.stage, this.palette, { x0: -9700, z0: -10000, x1: 7600, z1: 11500 });
-    for (const _ of this.lines.raise(layLines(this.network, states))) void _;
+    this.lines = next;
   }
   /** What a player may ask for next is made before it is asked for. */
   private *ready(): Generator<void> {

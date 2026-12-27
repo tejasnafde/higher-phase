@@ -347,6 +347,25 @@ void main() {
   face = normalize(vec3(l.x, 1.0, l.y));
   #endif
 
+  #ifndef LEAVES
+  if (uWet > 0.0) {
+    // Wet earth and wet jute are darker; water stands where the ground is trodden and flat.
+    float up = smoothstep(0.2, 0.8, n.y);
+    #ifdef LAND
+    float stands = smoothstep(0.56, 0.7, near.b * 0.55 + wide.g * 0.45) * (1.0 - green * 0.8) * (1.0 - smoothstep(900.0, 3000.0, far));
+    body *= 1.0 - uWet * (0.34 + 0.25 * stands);
+    rough = mix(rough, 0.16, stands * uWet);
+    face = normalize(mix(face, vec3(0.0, 1.0, 0.0), stands * uWet));
+    #else
+    float jute = step(23.5, vLayer) * step(vLayer, 24.5);
+    body *= 1.0 - uWet * mix(0.12 + 0.2 * up, 0.42, jute);
+    #ifdef PLAIN
+    rough = mix(rough, 0.42, uWet * up * 0.8);
+    #endif
+    #endif
+  }
+  #endif
+
   float cloud = cloudOver(vAt);
   float shade = sunOn(vAt, n) * cloud;
   float lit = dot(face, uSun);
@@ -517,6 +536,7 @@ export function skyMaterial(light: Light): ShaderMaterial {
         float bank = texture2D(uClouds, vec2(atan(d.x, d.z) * 0.55, d.y * 5.5 + 0.12)).g * 0.65 + texture2D(uClouds, vec2(atan(d.x, d.z) * 1.7, d.y * 17.0)).b * 0.35;
         c = mix(c, uSkyEdge * 1.08 + uGlow * (0.1 + 0.3 * pow(s, 3.0)), smoothstep(0.47, 0.72, bank) * smoothstep(0.004, 0.035, d.y) * (1.0 - smoothstep(0.2, 0.4, d.y)) * 0.85);
         c = mix(haze, c, smoothstep(-0.006, 0.026, d.y));
+        if (uFog > 0.0) c = mix(c, vec3(0.66, 0.68, 0.69), fogAt(uEye) * 0.9 * (1.0 - smoothstep(0.05, 0.6, d.y)));
         gl_FragColor = vec4(mix(c, vec3(0.0035, 0.006, 0.0105), uFold.w), 1.0);
       }`,
   });

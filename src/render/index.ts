@@ -19,6 +19,7 @@ import { pickAt, pickNext, placeOnScreen, type Scene } from './pick';
 import { Print } from './print';
 import { screenOf, wayTo } from './sight';
 import { Stage, type Cost } from './stage';
+import { Skies } from './weather';
 import { World } from './world';
 
 /** The renderer with what the bench on dev/map.html needs besides. */
@@ -79,6 +80,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   const stations = stationsOf(grainLineMap, world.network);
   const high = new High(stage, world.network, stations.map((s) => s.at));
   const names = new Names(stage);
+  const skies = new Skies(stage, world.palette, world.network);
   let told: Scenario | null = null;
   let bare = false;
   /** Another scenario: other names, and with no ground a bare sheet to draw it on. */
@@ -198,6 +200,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       shift.x = ease(shift.x, c ? (c.left - c.right) / 2 : 0, dt, 6);
       shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
       stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
+      if (!bare) skies.see(frame, dt, view.still === true, pose.distance);
       world.lay(frame?.state.works?.stretches ?? NO_STRETCHES);
       if (frame) high.see(frame.scenario, frame.state.works?.stretches ?? NO_STRETCHES);
       names.see(dt);
@@ -231,6 +234,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       earth?.dispose();
       high.dispose();
       names.dispose();
+      skies.dispose();
       print.dispose();
       world.dispose();
       sky.geometry.dispose();

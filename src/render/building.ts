@@ -13,6 +13,7 @@ import { GAP, shifted, type Network } from './network';
 import type { Flat } from './place';
 import { track, turnAlong, wideBed } from './rails';
 import type { ModelKey } from './registry';
+import type { Stand } from './scatter';
 import { Solid } from './solid';
 
 /** People drawn for one shift a week that a gang had. */
@@ -84,13 +85,15 @@ const HEAPS: Readonly<Record<string, readonly Heap[]>> = {
   works: [{ site: 'kitShop', goods: ['steelwork', 'masonry', 'kits'], x: 627, z: 526, nx: 24, nz: 3, dx: 47.8, dz: 25 }],
   junction: [{ site: 'yard', goods: ['steelwork', 'masonry', 'kits'], x: 1027, z: 1330, nx: 26, nz: 2, dx: 48.8, dz: 24 }],
 };
+/** With rain about nothing stands open. */
+const UNDER: readonly ModelKey[] = ['mandi.stackBlue', 'mandi.stackBlack'];
 const GRAIN: readonly ModelKey[] = ['mandi.stackBlue', 'mandi.stackBlue', 'mandi.stackBlack', 'mandi.stackBlue', 'mandi.stackHalf'];
 const BULK: Readonly<Record<string, readonly ModelKey[]>> = { steelwork: ['works.steelBayA', 'works.steelBayB'], masonry: ['site.masonry'], kits: ['works.kitOnBed'] };
 
 export interface Built { layout: Layout; covered: Set<number> }
 
 /** Everything of one ground that the state decides. */
-export function layBuilt(scenario: Scenario, state: Pick<WorldState, 'actual'>, works: WorksState, ground: GroundDef, net: Network): Built {
+export function layBuilt(scenario: Scenario, state: Pick<WorldState, 'actual'>, works: WorksState, ground: GroundDef, net: Network, tarps = false, heaps: readonly Stand[] = []): Built {
   const kit = kitFor(ground, 1953 + ground.id, false);
   const { rnd, put, person, walker } = kit;
   const covered = new Set<number>();
@@ -273,16 +276,17 @@ export function layBuilt(scenario: Scenario, state: Pick<WorldState, 'actual'>, 
     const cleared = new Set<number>();
     for (const good of heap.goods) {
       let left = Math.round(store(site.id, good) * (PER_LOAD[good] ?? 4));
-      if (good === 'grain' && heap.site === 'mandi') for (const s of stacks) { if (left <= 0) break; left -= 1; put(left < 3 ? 'mandi.stackOpen' : rnd.of(GRAIN), { x: s.x, y: s.y, z: s.z, turn: rnd.of([0, 180]), size: [1, rnd.span(0.92, 1.06), 1], own: rnd.next(), cell: s.cell }); }
+      if (good === 'grain' && heap.site === 'mandi') for (const s of stacks) { if (left <= 0) break; left -= 1; put(tarps ? rnd.of(UNDER) : left < 3 ? 'mandi.stackOpen' : rnd.of(GRAIN), { x: s.x, y: s.y, z: s.z, turn: rnd.of([0, 180]), size: [1, rnd.span(0.92, 1.06), 1], own: rnd.next(), cell: s.cell }); }
       for (; left > 0; left -= 1) {
         const at = next();
         if (!at) break;
         if (heap.clears) cleared.add(at.cell);
-        put(good === 'grain' ? (left < 3 ? 'mandi.stackOpen' : rnd.of(GRAIN)) : rnd.of(BULK[good] ?? ['site.masonry']), { ...at, y: 0.06, turn: good === 'grain' ? rnd.of([0, 180]) : 0, own: rnd.next(), size: good === 'masonry' ? 1.7 : 1 });
+        put(good === 'grain' ? (tarps ? rnd.of(UNDER) : left < 3 ? 'mandi.stackOpen' : rnd.of(GRAIN)) : rnd.of(BULK[good] ?? ['site.masonry']), { ...at, y: 0.06, turn: good === 'grain' ? rnd.of([0, 180]) : 0, own: rnd.next(), size: good === 'masonry' ? 1.7 : 1 });
       }
     }
     for (const c of cleared) covered.add(c);
   }
+  if (tarps) for (const h of heaps) if (h.cell === undefined || !covered.has(h.cell)) put('mandi.heapCover', { ...h, x: h.x - kit.ox, z: h.z - kit.oz, colour: rnd.of(['#3a6486', '#3a6486', '#3b4246', '#5f7f73']) });
   return { layout: { stands: kit.stands, bodies, water: [], ponds: [], parcels: { near: [], far: [] }, spans: kit.spans, puffs: kit.puffs, map: kit.map }, covered };
 }
 /** Piles drawn for one load brought to a site. */

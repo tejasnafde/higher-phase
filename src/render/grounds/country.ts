@@ -10,6 +10,7 @@ import { EASE, GAP, keeping, shifted, STATION, Way, type Network } from '../netw
 import type { Flat } from '../place';
 import { track, turnAlong, wideBed, wire } from '../rails';
 import { Solid } from '../solid';
+import { BREACH, lowPlace } from '../weather';
 
 const NOWHERE = { at: { x: 0, y: 0 }, cell: 100, rows: [''] };
 /** Metres a passing loop is long, its straight part. */
@@ -78,9 +79,15 @@ export function layCountry(map: MapDef, net: Network): Layout {
 
 /** The bed, the tracks and the wire of every stretch, as many as the state says. */
 export function layLines(net: Network, states: readonly StretchState[]): Layout {
+  const work = layingLines(net, states);
+  for (;;) { const step = work.next(); if (step.done) return step.value; }
+}
+/** The same, a stretch at a step, for when the picture must not wait. */
+export function* layingLines(net: Network, states: readonly StretchState[]): Generator<void, Layout> {
   const kit: Kit = kitFor(NOWHERE, 1921, false);
   const bodies: Solid[] = [];
   for (const def of net.map.stretches) {
+    yield;
     const state = states.find((s) => s.id === def.id);
     const tracks = state?.tracks ?? def.tracks;
     const loops = tracks === 1 ? loopsAt(state?.loops ?? def.loops) : [];
@@ -92,19 +99,47 @@ export function layLines(net: Network, states: readonly StretchState[]): Layout 
     const at = line.map((_, i) => (i / (line.length - 1)) * length);
     const keep = (i: number): number => keeping(at[i] as number, length, tracks, opens);
     const loop = (i: number): number => Math.max(0, ...loops.map((l) => { const t = Math.min(1, Math.max(0, (LOOP / 2 + EASE - Math.abs((at[i] as number) - l * length)) / EASE)); return GAP * t * t * (3 - 2 * t); }));
-    wideBed(g, line, (i) => -keep(i), (i) => Math.max(keep(i), loop(i)));
+    // Where a bank is washed out the bed is gone, and the rails end a little past its edge.
+    const gone = state?.damage ? length * lowPlace(state.loops) : -1e6;
+    const lost = (i: number, by: number): boolean => Math.abs((at[i] as number) - gone) < by;
+    let begin = 0;
+    for (let i = 0; i <= line.length; i += 1) {
+      if (i < line.length && !lost(i, BREACH)) continue;
+      const from = begin;
+      begin = i + 1;
+      if (i - from < 2) continue;
+      wideBed(g, line.slice(from, i), (k) => -keep(k + from), (k) => Math.max(keep(k + from), loop(k + from)));
+      // The torn end slides into the water.
+      for (const [end, on] of [[from, -1], [i - 1, 1]] as const) {
+        if (!lost(end, BREACH + 26)) continue;
+        const p = line[end] as Flat;
+        const q = line[end - on] as Flat;
+        const l = Math.hypot(p.x - q.x, p.z - q.z) || 1;
+        const [hx, hz] = [(p.x - q.x) / l, (p.z - q.z) / l];
+        const spot = (along: number, side: number, y: number): [number, number, number] => [p.x + hx * along - hz * side, y, p.z + hz * along + hx * side];
+        g.paint('#6f5338', 'soil');
+        for (const [a, b] of [[-7, -2.4], [-2.4, 1.2], [1.2, 6.5]] as const) {
+          const [ya, yb] = [Math.abs(a) > 5 ? 0.2 : TRACK_Y, Math.abs(b) > 5 ? 0.2 : TRACK_Y];
+          const [ra, rb] = [6 + 3 * Math.abs(Math.sin(end + a)), 6 + 3 * Math.abs(Math.sin(end + b))];
+          const four = [spot(0, a, ya), spot(0, b, yb), spot(rb, b, -0.05), spot(ra, a, -0.05)] as const;
+          g.quad(four[0], four[1], four[2], four[3]);
+        }
+      }
+    }
     // Where the two tracks have run together one is drawn, not two on one spot.
     const part = (off: (i: number) => number, shown: (i: number) => boolean): void => {
       const all = shifted(line, (_, i) => off(i));
       let run: Flat[] = [];
-      for (let i = 0; i <= all.length; i += 1) { if (i < all.length && shown(i)) run.push(all[i] as Flat); else { if (run.length > 1) track(kit, run); run = []; } }
+      for (let i = 0; i <= all.length; i += 1) { if (i < all.length && shown(i) && !lost(i, BREACH - 14)) run.push(all[i] as Flat); else { if (run.length > 1) track(kit, run); run = []; } }
     };
     part((i) => -keep(i), () => true);
     part(keep, (i) => keep(i) > 0.02);
     if (loops.length > 0) part(loop, (i) => loop(i) > 0.02);
+    const low = gone > 0 ? new Way(line).at(gone, { x: 0, z: 0 }) : null;
+    const adrift = (p: Flat): boolean => low !== null && Math.hypot(p.x - low.x, p.z - low.z) < BREACH;
     // Masts on the left; on both sides where there are two tracks all the way.
-    wire(kit, shifted(line, (_, i) => -keep(i)), -3.1, 0);
-    if (tracks === 2) wire(kit, shifted(line, (_, i) => keep(i)), 3.1, 0);
+    wire(kit, shifted(line, (_, i) => -keep(i)), -3.1, 0, adrift);
+    if (tracks === 2) wire(kit, shifted(line, (_, i) => keep(i)), 3.1, 0, adrift);
     // Marks at the ends of a loop: it is a loop for whoever looks from the air as well.
     for (const l of loops) for (const s of [-1, 1]) { const i = Math.round(Math.min(line.length - 2, Math.max(1, ((l * length + s * (LOOP / 2 + EASE)) / length) * (line.length - 1)))); const p = line[i] as Flat; kit.put('rail.cabin', { x: p.x + 14, z: p.z + 14, turn: turnAlong(p, line[i + 1] as Flat) }); }
   }

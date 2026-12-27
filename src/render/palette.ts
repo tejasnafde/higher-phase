@@ -15,6 +15,8 @@ export class Palette {
   readonly canal: ShaderMaterial;
   readonly still: ShaderMaterial;
   readonly sea: ShaderMaterial;
+  /** Flood water, brown with the soil it carries. */
+  readonly mud: ShaderMaterial;
   readonly wire: ShaderMaterial;
   readonly puff: ShaderMaterial;
   constructor(private readonly stage: Stage) {
@@ -24,6 +26,7 @@ export class Palette {
     this.canal = waterMaterial(light, { flow: 0.9, colour: [0.105, 0.125, 0.075] });
     this.still = waterMaterial(light, { flow: 0.05, colour: [0.07, 0.095, 0.04] });
     this.sea = waterMaterial(light, { flow: 0.35, colour: [0.075, 0.105, 0.09] });
+    this.mud = waterMaterial(light, { flow: 0.35, colour: [0.2, 0.145, 0.085] });
     this.wire = wireMaterial(light, stage.pixel);
     this.puff = puffMaterial(light);
   }
@@ -38,7 +41,7 @@ export class Palette {
   }
   dispose(): void {
     for (const m of this.pairs.values()) { m.picture.dispose(); m.shadow.dispose(); }
-    for (const m of [this.crop, this.cropShadow, this.canal, this.still, this.sea, this.wire, this.puff]) m.dispose();
+    for (const m of [this.crop, this.cropShadow, this.canal, this.still, this.sea, this.mud, this.wire, this.puff]) m.dispose();
     this.signs.dispose();
   }
 }
