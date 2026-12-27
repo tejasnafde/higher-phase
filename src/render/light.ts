@@ -54,6 +54,7 @@ export function createLight(anisotropy: number): Light {
       uGlow: { value: rgb(2.1, 1.35, 0.72) },
       uBounce: { value: rgb(0.4, 0.29, 0.17) },
       uHaze: { value: 0.0002 },
+      uQuiet: { value: 0 },
       uEye: { value: new Vector3() },
       uTime: { value: 0 },
       uWind: { value: 0 },
@@ -86,6 +87,12 @@ uniform vec3 uSkyEdge;
 uniform vec3 uGlow;
 uniform vec3 uBounce;
 uniform float uHaze;
+// How far the land steps back behind what is printed over it, 0 to 1.
+uniform float uQuiet;
+vec3 quiet(vec3 c) {
+  float l = dot(c, vec3(0.25, 0.65, 0.1));
+  return mix(c, mix(vec3(0.25, 0.215, 0.15), vec3(l) * vec3(1.14, 1.0, 0.76), 0.66), uQuiet);
+}
 uniform vec3 uEye;
 uniform float uTime;
 uniform float uWind;

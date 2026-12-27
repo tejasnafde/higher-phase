@@ -2,13 +2,16 @@
 // only when the player or the state does; the marks of trains go with them.
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, FrontSide, GreaterDepth, LessEqualDepth, Mesh, ShaderMaterial, type IUniform } from 'three';
 import type { Frame } from '../shared/net';
-import type { ViewState } from '../shared/view';
+import type { MapOverlay, ViewState } from '../shared/view';
 import { footOf } from './building';
+import { ease } from './camera';
 import { CORNER, type Ink, PATTERN } from './ink';
 import { LIGHT_GLSL, type Light } from './light';
 import { marksOf, type GhostModel, type Live } from './marks';
 import { builtKey } from './models/built';
 import type { Network } from './network';
+import { overlayOf } from './overlays';
+import { Piles } from './piles';
 import type { Flat } from './place';
 import type { Rails } from './places';
 import { modelOf } from './registry';
@@ -127,6 +130,13 @@ export class Print {
   private readonly behind: ShaderMaterial;
   private readonly paper: ShaderMaterial;
   private readonly sheets: Mesh<BufferGeometry, ShaderMaterial>[];
+  /** The overlay, under the marks of what is selected and lit. */
+  private readonly over: Mesh<BufferGeometry, ShaderMaterial>;
+  private readonly piles: Piles;
+  private overlay = '';
+  private asked: MapOverlay = 'none';
+  private asOf = -1;
+  private quiet = 0;
   private readonly run: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly model: Mesh<BufferGeometry, ShaderMaterial>;
   private lives: Live[] = [];
@@ -139,11 +149,16 @@ export class Print {
   private readonly p: Flat = { x: 0, z: 0 };
   private readonly q: Flat = { x: 0, z: 0 };
 
-  constructor(stage: Stage, private readonly network: Network) {
+  constructor(private readonly stage: Stage, private readonly network: Network) {
     this.front = inkMaterial(stage.light, stage.pixel, 1, false);
     this.behind = inkMaterial(stage.light, stage.pixel, 0.3, true);
     this.paper = new ShaderMaterial({ name: 'ghost', vertexShader: GHOST_VERTEX, fragmentShader: GHOST_FRAGMENT, uniforms: { ...stage.light.uniforms, uSound: { value: 1 } }, transparent: true, depthWrite: true, side: FrontSide });
     this.sheets = [this.front, this.behind].map((m, i) => { const mesh = new Mesh(new BufferGeometry(), m); mesh.renderOrder = 22 + i; return mesh; });
+    this.over = new Mesh(new BufferGeometry(), this.front);
+    this.over.renderOrder = 19;
+    // Over the wheat and under the roofs.
+    this.over.position.y = 1.2;
+    this.piles = new Piles(stage);
     this.run = new Mesh(this.room(), this.front);
     this.run.renderOrder = 24;
     // Something to make its shader with, before there is a ghost.
@@ -152,7 +167,7 @@ export class Print {
     this.model = new Mesh(speck, this.paper);
     this.model.renderOrder = 21;
     this.model.matrixAutoUpdate = false;
-    for (const m of [...this.sheets, this.run, this.model]) { m.name = 'print'; m.frustumCulled = false; m.visible = false; stage.scene.add(m); }
+    for (const m of [...this.sheets, this.over, this.run, this.model]) { m.name = 'print'; m.frustumCulled = false; m.visible = false; stage.scene.add(m); }
   }
   /** Room for the marks of trains, filled anew in each frame. */
   private room(): BufferGeometry {
@@ -187,9 +202,31 @@ export class Print {
     (this.paper.uniforms.uSound as { value: number }).value = ghost.sound ? 1 : 0;
   }
 
+  /** Prints the overlay that is asked for, and looks at the state again once a second. */
+  private lie(frame: Frame, kind: MapOverlay, dt: number, heading: number): void {
+    const { turn } = frame.state.clock;
+    if (kind !== this.asked || (kind !== 'none' && Math.floor(turn / 5) !== this.asOf)) {
+      this.asked = kind;
+      this.asOf = Math.floor(turn / 5);
+      const { ink, piles } = overlayOf(kind, frame, this.network.lines);
+      const is = kind === 'none' ? '' : `${kind}${JSON.stringify([ink.data, piles])}`;
+      if (is !== this.overlay) {
+        this.overlay = is;
+        this.over.geometry.dispose();
+        this.over.visible = ink.index.length > 0;
+        this.over.geometry = this.over.visible ? sheet(new Float32Array(ink.data), ink.corners > 65535 ? new Uint32Array(ink.index) : new Uint16Array(ink.index)) : new BufferGeometry();
+        this.piles.lay(piles);
+      }
+    }
+    // The land steps back and comes forward again in a moment, not at once.
+    this.quiet = ease(this.quiet, kind === 'none' ? 0 : 0.8, dt, 9);
+    (this.stage.light.uniforms.uQuiet as { value: number }).value = this.quiet < 0.004 ? 0 : this.quiet;
+    this.piles.see(heading);
+  }
   /** Call for each frame, once the trains have been moved. */
-  see(frame: Frame | null, view: ViewState, rails: Rails & { into(service: number, behind: number, out: Flat): boolean; long(service: number): number }): void {
+  see(frame: Frame | null, view: ViewState, dt: number, heading: number, rails: Rails & { into(service: number, behind: number, out: Flat): boolean; long(service: number): number }): void {
     if (frame) {
+      this.lie(frame, view.overlay, dt, heading);
       const { turn } = frame.state.clock;
       // The ui makes its lists anew when it likes; only what is in them counts.
       if (view.selection !== this.selection || view.highlights !== this.highlights || view.mode !== this.mode || view.alerts !== this.alerts || turn !== this.turn) {
@@ -240,7 +277,9 @@ export class Print {
     for (const k in g.attributes) (g.attributes[k] as BufferAttribute).needsUpdate = true;
   }
   dispose(): void {
-    for (const m of [...this.sheets, this.run, this.model]) m.removeFromParent();
+    for (const m of [...this.sheets, this.over, this.run, this.model]) m.removeFromParent();
+    this.piles.dispose();
+    this.over.geometry.dispose();
     this.sheets[0]?.geometry.dispose();
     this.run.geometry.dispose();
     this.front.dispose(); this.behind.dispose(); this.paper.dispose();

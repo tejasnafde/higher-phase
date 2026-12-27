@@ -2,7 +2,7 @@
 import { checkBuilding, checkLineWork } from '../../shared/ground';
 import type { Frame } from '../../shared/net';
 import { BUILDING, GROUND, LINE_WORK, PATH, SEAT, SERVICE, STRETCH } from '../../shared/scenarios/grain-line-ids';
-import type { HighlightReason, Target, ViewState } from '../../shared/view';
+import type { HighlightReason, MapOverlay, Target, ViewState } from '../../shared/view';
 import type { BuildingSpot, LinePlace, Turn } from '../../shared/works';
 
 type Shown = (frame: Frame) => Partial<ViewState>;
@@ -20,7 +20,11 @@ const first = (f: Frame, kind: 'building' | 'project'): Target | null => {
 };
 const REASONS: readonly HighlightReason[] = ['shortageChain', 'bindingLimit', 'disputed', 'draftChange', 'cursor', 'pinned', 'mismatch', 'selected', 'fits', 'displaced', 'route'];
 
+const over = (overlay: MapOverlay): Shown => () => ({ overlay });
+export const OVERLAYS: readonly MapOverlay[] = ['freight', 'weeks', 'needs', 'meals', 'water', 'land', 'works', 'ecology', 'authority', 'causes', 'technique'];
+
 export const VIEWS: Readonly<Record<string, Shown>> = {
+  ...Object.fromEntries(OVERLAYS.map((k) => [k, over(k)])),
   ghostSound: build(BUILDING.commonKitchen, 10, 14),
   ghostHousing: build(BUILDING.housing, 2, 10),
   ghostNoTrack: build(BUILDING.railhead, 12, 11),

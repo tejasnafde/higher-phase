@@ -339,7 +339,7 @@ void main() {
   // A lamp that burns.
   if (vLayer > 27.5) c = paint * 5.0;
   #endif
-  c = throughAir(c, vAt);
+  c = throughAir(quiet(c), vAt);
   #ifdef CUT
   gl_FragColor = vec4(c, clamp(solid, 0.0, 1.0));
   #else
@@ -434,7 +434,7 @@ export function waterMaterial(light: Light, look: { flow: number; colour: readon
         c = mix(c, mirror, clamp(edge, 0.0, 0.85));
         float glint = pow(max(dot(back, uSun), 0.0), 260.0) * 14.0 + pow(max(dot(back, uSun), 0.0), 30.0) * 0.35;
         c += uSunColour * glint * shade * edge * 2.4;
-        gl_FragColor = vec4(throughAir(c, vAt), 1.0);
+        gl_FragColor = vec4(throughAir(quiet(c), vAt), 1.0);
       }`,
   });
 }

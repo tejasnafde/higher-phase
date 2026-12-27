@@ -146,7 +146,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
       stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
       world.lay(frame?.state.works?.stretches ?? NO_STRETCHES);
-      if (!stage.without.has('fill')) { world.see(pose.heading, frame, dt); print.see(frame, view, rails); }
+      if (!stage.without.has('fill')) { world.see(pose.heading, frame, dt); print.see(frame, view, dt, pose.heading, rails); }
       stage.draw();
       report.scale = scaleAt(pose.distance);
       report.nearness = nearnessAt(pose.distance);

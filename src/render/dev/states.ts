@@ -77,11 +77,39 @@ function full(): Made {
   return s;
 }
 
+/** A year that goes badly, so that every overlay has something to say: people without, a train too many, wells that fall, a line held by a band. */
+function strained(): Made {
+  const s = full();
+  const { groups } = grainLine;
+  groups.forEach((g, i) => { const row = s.groups[g.id]; const need = g.needs[0]; if (row && need && i % 3 === 0) row.missed = [{ good: need.good, amount: fx(0.4 + (i % 4) * 0.5) }]; });
+  const next = groups[1];
+  if (next) s.shortages.push({ round: 1, good: GOOD.meals, region: next.region, short: fx(1), shortInAll: fx(1), chain: [], oneMore: { worth: fx(1), good: GOOD.meals }, goesWithout: [{ group: next.id, short: fx(0.75) }], remedies: [] });
+  const relief = s.orders[0];
+  if (relief?.terms.kind === 'delivery') s.orders.push({ ...relief, id: 90 as typeof relief.id, terms: { ...relief.terms, service: SERVICE.reliefGrain, byRound: relief.terms.byRound.map(() => fx(1)) } });
+  s.stocks.forEach((k, i) => { k.level = fx(i === 0 ? 33 : 1.8); k.insideLimit = i === 0; });
+  const cause = (region: number, settled: number | null): void => { s.causes.push({ id: s.causes.length as (typeof s.causes)[number]['id'], kind: 'hunger' as (typeof s.causes)[number]['kind'], region: region as (typeof REGION)['plain'], text: '', openedBy: null, openedRound: 0, settledRound: settled }); };
+  cause(REGION.plain, null); cause(REGION.plain, null); cause(REGION.plain, 1); cause(REGION.harbour, null);
+  s.bands.push({ id: 0 as (typeof s.bands)[number]['id'], name: '', wave: 'ownErrors', region: REGION.plain, holds: PATH.oldLine, slotsClosed: fx(1), core: fx(1), followers: [], status: 'active' });
+  const old = s.paths[PATH.oldLine];
+  if (old) old.closedBy = { kind: 'band', band: 0 as (typeof s.bands)[number]['id'] };
+  const plain = s.regions[REGION.plain];
+  if (plain) plain.coerciveReach = fx(2);
+  const store = s.sites[SITE.mandi];
+  if (store) store.governance.recallable = false;
+  s.kits.push({ id: 0 as (typeof s.kits)[number]['id'], kitType: 0 as (typeof s.kits)[number]['kitType'], status: 'inUse', site: SITE.villages, technique: null, readyRound: null, way: 'fitter', custody: 'commonPlan', lamps: { noClaimRenewed: null, localNeedFirst: null, localCrew: null, localParts: null, openDrawings: null } });
+  const works = s.works.projects;
+  works.forEach((p, i) => { if (i % 5 === 1) Object.assign(p, stalled({ kind: 'goods', good: GOOD.steelwork, short: fx(1) })); else if (i % 7 === 2) Object.assign(p, { status: 'surveyed', stage: 0, done: fx(0) }); });
+  building(s, BUILDING.canteen, { ground: GROUND.plain, x: 13, y: 15, turn: 0 }, SITE.villages);
+  building(s, BUILDING.rechargeWell, { ground: GROUND.plain, x: 11, y: 18, turn: 0 }, SITE.canalAndWells);
+  return s;
+}
+
 /** Every state by name, for ?state=. */
 export const STATES: Readonly<Record<string, () => WorldState>> = {
   opening: fresh,
   busy: () => busy(fresh()),
   full,
+  strained,
   /** A siding with a train on it. */
   siding: () => { const s = fresh(); siding(s); train(s, SERVICE.grainTrain, { status: 'loading', leavesAt: 40 }); stock(s, SITE.mandi, GOOD.grain, 4); return s; },
   railheadGround: railhead(0, 0.5),

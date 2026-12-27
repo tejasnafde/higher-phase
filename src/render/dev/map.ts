@@ -110,7 +110,7 @@ states.after(shown);
 for (const name of Object.keys(VIEWS)) {
   const b = document.createElement('button');
   b.textContent = name;
-  b.onclick = () => { Object.assign(view, { selection: null, highlights: [], mode: undefined, alerts: [] }, (VIEWS[name] as (f: Frame) => Partial<ViewState>)(frame)); };
+  b.onclick = () => { Object.assign(view, { selection: null, highlights: [], mode: undefined, alerts: [], overlay: 'none' }, (VIEWS[name] as (f: Frame) => Partial<ViewState>)(frame)); };
   shown.append(b);
 }
 // A click selects; the arrow keys send the cursor to the next thing.
