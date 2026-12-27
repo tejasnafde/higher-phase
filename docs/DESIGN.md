@@ -835,6 +835,7 @@ Where the lead followed the co-designer's review (05) and where not.
 | Clinics | Free from the first day, with private payments as their failure and a cure for it (owner, brief 10) | The cause is scarce places and low pay, not the free price. |
 | How the debt is counted | In goods and hours, never money with interest (owner, brief 10) | The interest rate would set the total, not the history. |
 | A kibbutz, if one ever appears | Only with the land taken, the outside finance and the hired workers in the same view (owner, brief 10) | It was a settlement inside a settler-colonial project, not a neutral model. |
+| How a scenario varies, and how hard it is | Weather, water and trains vary from game to game and are forecast; a team whose human does nothing should usually lose; every seat has decisions of its own (owner) | The first tuned version was won by four bots every time, and the Junction won by pressing ready. |
 | Fronts and armed holdouts | A core system, in the campaign from the start, using the shared crews and stores (owner, against 05) | The old order does not leave quietly, and the withering of the state means nothing if nothing had to be defended. |
 | Ten systems | Nine, with contradictions moved into Congress and uneven development merged with the planet | 05 would defer most of them; the owner asked for one whole plan. |
 
