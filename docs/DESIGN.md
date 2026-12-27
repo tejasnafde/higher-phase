@@ -123,8 +123,11 @@ separate states. Planning technology narrows the gaps between them. It never
 adds a flat output bonus (brief 04, section 1).
 
 ## Core systems
-Ten systems in v0, plus about forty corrections, is too much game. These
-seven are the game. Each lists what waits for a later release.
+The whole game is designed here, as one plan. Nothing below is postponed as
+design. The shared contracts are written for all nine systems, ten seats and
+the globe from the first day, so a later scenario never forces a rewrite.
+What is built and playtested first is a separate matter: see "Scenarios, the
+campaign and the build order".
 
 1. **Planning in kind.** The player sets final uses (homes, meals, clinic
    hours, restored hectares), floors that are served first, limits and
@@ -137,8 +140,7 @@ seven are the game. Each lists what waits for a later release.
    they received; the gap is where to send a work team. A good is added to
    the game only when it changes a choice of technique or of ally. The
    40-good list in brief 04 is a ceiling, and 12 on screen is the limit.
-   *Later:* the planning technology tree, from hand balances to participatory
-   planning, with its two political forks.
+   The planner's own technique is a choice under system 8.
 2. **Hours.** Labour is a rota by group, not an average. Every group's week
    adds assigned work and unpaid household and care work, counted by sex
    (brief 03, correction 1). The length of the working day is a Congress
@@ -154,8 +156,8 @@ seven are the game. Each lists what waits for a later release.
    The source of accumulation matters: from the socialised sector, from the
    former core's conversion, or drawn out of the countryside, where taking
    reserves or seed cuts the next harvest (brief 01, mechanic M1).
-   *Later:* the Department I share as a campaign dial with two projected
-   curves.
+   In the campaign the Congress also sets the share that goes to means of
+   production, shown as two projected curves, never as a bare percentage.
 4. **From work to need.** Services and goods are freed one at a time,
    starting with a meal service. Freeing a good switches off its demand
    signal, so the plan must then count attendance, unmet requests and
@@ -169,8 +171,8 @@ seven are the game. Each lists what waits for a later release.
    price of reversing it (brief 02, tension T1). Premiums fill scarce posts
    fast, fade, and become expectations. Offices exist for a named problem and
    should close when it is solved (brief 01, mechanic M6).
-   *Later:* the full restoration model of brief 02, section 3, with managers
-   and officials tracked apart from professionals.
+   The restoration model of brief 02, section 3 runs on these settings, with
+   managers and officials tracked apart from professionals.
 6. **The debt and the planet.** The first act is to stop the drain, not to
    send aid: cancel the inherited claim, so a machine transfer cannot buy its
    renewal (brief 03, correction 3; review 05). The former core must then
@@ -181,8 +183,8 @@ seven are the game. Each lists what waits for a later release.
    correction 6). Soil, water and seed are stocks that fail late and across
    borders. Restoration is a built system, not a rollback (brief 04, on
    Capital vol. 1, ch. 15).
-   *Later:* watersheds, nutrient return on the map, land tenure by district,
-   the national question and the right to leave.
+   Watersheds, nutrient return, land tenure by district, the national
+   question and the right to leave all belong to this system.
 7. **Emergency powers that must be retired.** Requisition, compulsory
    delivery, labour conscription and rule by decree all work at once and all
    have a delayed cost: sowing shrinks, reports go quiet, the next voluntary
@@ -190,18 +192,67 @@ seven are the game. Each lists what waits for a later release.
    powers expire while services and councils persist. Two things are tracked
    apart: popular authority, which should grow, and coercive reach, which
    must shrink (brief 02, correction 7).
+8. **Technique, and who it serves.** There is no technology tree that only
+   goes up. Whether to pursue technical progress now, where, and in whose
+   hands is itself the decision, and it is on the table at every Congress.
+   - Every technique has a card with the same rows: output per hour, the kits
+     and energy it needs, the skill to run it and who holds that skill, who
+     must repair it, what it takes from soil, water and carbon, and how far it
+     separates those who plan the work from those who do it.
+   - The standing choice is concentration against spread. Advanced kits in a
+     few complexes raise output fastest, widen the gap between regions and
+     leave the rest dependent for spares and specialists. Intermediate
+     technique spread widely is slower, builds skill where people live and
+     narrows the gap. Both are defensible and the Congress can do both.
+   - A third answer is always offered: hold technique where it is and
+     redistribute hours, kits and consumption instead. For the former core
+     this is often the honest route to a shorter day inside planetary limits.
+   - Innovation comes from two places: institutes, and workers changing their
+     own process. The second needs workers in management and technicians on
+     the shop floor, so it depends on system 5.
+   - Planning technique is one of these cards. Hand balances track few goods
+     with growing error. Computing narrows the gap between actual, reported
+     and planned, and can do so for a central office alone or for every
+     council that wants to contest the plan. Which one is a vote.
+   Sources to confirm in the reading pass: Marx, Capital vol. 1, ch. 15, on
+   machinery as a means of lengthening the day under capital; Mao, A Critique
+   of Soviet Economics; the Anshan Constitution. Until then this system rests
+   on the lead's memory of them, not on the corpus.
+9. **Defending the revolution.** Armed restorationist holdouts are in the
+   campaign from the first plan year. This is the game's wargame layer and it
+   is drawn on the same map.
+   - Holdouts are remnants of the old order: officers, owners, their paid
+     men. They hold ground, cut rail and power, raid stores and run a black
+     market. They never receive a player. Their strength is not a timer: they
+     recruit where needs go unmet, where a levy soured the countryside and
+     where a restored coalition (system 5) shelters them.
+   - Two instruments answer them. A workers' militia takes hours from the
+     rota, is slow to move and stays under the councils. A standing force is
+     faster and stronger, raises coercive reach, and is one of the powers
+     system 7 says must be retired.
+   - A campaign is fought with crews, stores, freight slots and paths, so
+     every column sent is a harvest or a kitchen not served. Supply lines,
+     fronts and timetables are on the map.
+   - Victory in the field is not enough. A district cleared by requisition
+     recruits for the next band. It is won when its people are fed and its
+     council sits again.
+   - The final victory condition already requires it: no armed body stands
+     apart from the people.
+   Relief fronts (flood, famine, pandemic) use the same pieces and rules.
+   Sources to confirm in the reading pass: Lenin, State and Revolution, ch. 3
+   and 5; Marx, The Civil War in France, part III. The research briefs did
+   not cover armed struggle, so this system needs its own brief.
 
-**Merged or cut from v0.**
+**Merged from v0.**
 - *Contradictions* is no longer an event system. A contradiction appears as a
   contested order between people who are both right, and it is settled or
   mishandled in Congress. Both errors exist: a dispute among the people
   treated as hostile, and a hostile act treated as a dispute (Mao, On the
   Correct Handling of Contradictions Among the People, as extracted in
   brief 02).
-- *Fronts* is not a separate layer. Relief and mobilisation use the same
-  crews, stores and paths as everything else. A subbotnik can be called but
-  not ordered (brief 01, mechanic M7). Armed holdouts are not in the first
-  release.
+- *Fronts* is now system 9. It has no pieces of its own: relief and armed
+  defence draw on the same crews, stores and paths as everything else. A
+  subbotnik can be called but not ordered (brief 01, mechanic M7).
 
 ## Congress
 A session takes 10 to 15 minutes and never becomes a list of cards.
@@ -289,20 +340,33 @@ hours and what happens to the other project are the game.
 It is not a tutorial to be thrown away. It is the first chapter of the
 campaign, and it is drawn as a district of the planet diorama.
 
-## Release order
-1. **The corridor.** The scenario above: delegation sheet, timetable, one
-   Congress, bots, four seats over the network.
-2. **A delegation.** Several regions, free placement, the working day as a
-   vote, the planning technology tree, a second scenario on the debt in
-   hours.
-3. **The planet.** The globe, ten seats, the campaign, the full crisis and
-   restoration model.
+## Scenarios, the campaign and the build order
+The game has two permanent modes.
+
+- **Scenarios, 30 to 90 minutes.** One sitting, a few seats, one sharp
+  question. The corridor is the first. Others planned: the debt in hours
+  (former core and periphery), a district held by holdouts, a watershed
+  shared by three seats, a complex choosing its technique.
+- **The campaign, 6 to 12 hours over several days.** The globe, up to ten
+  seats, all nine systems. It needs saving and resuming, rejoining a
+  session, and a bot holding an absent player's seat under that player's
+  standing orders.
+
+The design is whole. The build is staged only so that each stage can be
+played and tested before more is added:
+
+1. **The corridor.** Delegation sheet, timetable, one Congress, bots, four
+   seats over the network, save and resume.
+2. **More scenarios.** Each adds systems to the same simulation: several
+   regions per seat, the working day as a vote, technique cards, a holdout
+   district.
+3. **The campaign.** The globe, ten seats, every system together.
 
 ## Solo and bots
 Solo is one delegation among bot delegations, each holding a line with a
 distinct voice in Congress. Bots run inside the deterministic simulation, so
 they work offline and in multiplayer the same way. A second solo mode, one
-planner for every region, waits for release 2.
+planner for every region, arrives with the campaign.
 
 ## Look, sound and feel
 - **A living planet diorama.** One continuous zoom from the whole globe at
@@ -324,7 +388,10 @@ Where the lead followed the co-designer's review (05) and where not.
 | Question | Decision | Why |
 |---|---|---|
 | First playable | The corridor, four seats, six rows (05) | A first hour that works beats a planet with ten dashboards. |
-| The planet | Kept as the campaign and the final release (against 05's silence on it) | It is the owner's brief and the first goal needs the whole Earth. |
+| The planet | Kept as the campaign, designed now and built last (against 05's silence on it) | It is the owner's brief and the first goal needs the whole Earth. |
+| Scope of the design | The whole game is planned at once; only the build is staged (owner) | Contracts written for one corridor would be rewritten for the globe. |
+| Game lengths | Scenarios of 30 to 90 minutes and a campaign of 6 to 12 hours over several days (owner) | Both are wanted as permanent modes. |
+| Technique | A core system with a standing choice, not a tree (owner) | Whether technical progress is the right road to equal development is a political question. |
 | Line bonuses and blind spots | Cut (05) | Delegations already differ materially. A numeric bonus invites switching for the bonus. |
 | Banked vindication points | Cut in favour of a public record and the replicated-improvement honour (05) | Points reward safe forecasts; partial refunds reward withdrawing the moment bad news arrives. |
 | Changing a line | Allowed at Congress as a public act (lead) | 05 allows it at any time; a fixed moment makes it visible to the table. |
@@ -333,12 +400,12 @@ Where the lead followed the co-designer's review (05) and where not.
 | Withdrawal ending | A whole plan period below half, after an offer to reconvene (05) | Instant defeat on quorum hands any walkout a veto. |
 | Congress agenda | One disputed order and one appeal (05), with the Ten Major Relationships as the writers' index (brief 02) | Three agenda slots on one kitchen and nobody moves the train. |
 | Token prices for consumer goods | Later, as optional evidence of demand (05, brief 04) | Not needed until many goods are distributed by labour share. |
-| Fronts and armed holdouts | Merged into crews and stores; holdouts not in the first release (05) | Relief already uses the same pieces. |
-| Ten systems | Seven, with the rest merged or deferred (05, trimmed less hard) | 05 would defer nearly all of systems 5 to 7; the lead keeps their core because they carry the first goal. |
+| Fronts and armed holdouts | A core system, in the campaign from the start, using the shared crews and stores (owner, against 05) | The old order does not leave quietly, and the withering of the state means nothing if nothing had to be defended. |
+| Ten systems | Nine, with contradictions moved into Congress and uneven development merged with the planet | 05 would defer most of them; the owner asked for one whole plan. |
 
 ## Open questions
-- Session length for the campaign: one sitting, or a saved campaign over
-  evenings? The corridor is one sitting.
+- Systems 8 and 9 have no research brief yet. Each needs one from the
+  corpus before its numbers are set.
 - Do the ten delegation profiles survive sourcing?
 - How long does the planner take across all regions? Unmeasured (brief 04).
   It must be benchmarked before the number of regions is fixed.
