@@ -10,7 +10,7 @@ import type { CameraScale, PickFor, PickResult, ScreenPoint, Target } from '../s
 import type { BuildingSpot, BuildingTypeDef, Cell, ProjectState } from '../shared/works';
 import { footOf, partOf, phaseOf } from './building';
 import { builtKey } from './models/built';
-import { cellAt, groundRect, middle, type Flat } from './place';
+import { cellAt, flatOf, groundRect, middle, type Flat } from './place';
 import { placeOf, type Rails } from './places';
 import { modelOf, type ModelKey } from './registry';
 import { cellUnder, landUnder, screenOf, type Sight } from './sight';
@@ -220,7 +220,8 @@ export function placeOnScreen(s: Scene, target: Target): ScreenPoint | null {
 
 /** The district whose sign is nearest to a point, from too far up to see its ground. */
 function regionUnder(s: Scene, at: ScreenPoint): Target | null {
-  const land = landUnder(s.sight, at);
+  // Once the line has opened out, the land under a point is no longer the folded one.
+  const land = s.scale === 'globe' ? null : landUnder(s.sight, at);
   let best: Target | null = null;
   let least = SIGN;
   for (const g of s.frame.scenario.map?.grounds ?? []) {
@@ -228,7 +229,9 @@ function regionUnder(s: Scene, at: ScreenPoint): Target | null {
     const m = middle(groundRect(g));
     const p = screenOf(s.sight, m.x, 0, m.z);
     const away = p ? Math.hypot(p.x - at.x, p.y - at.y) : Infinity;
-    if (away < least) { least = away; best = { kind: 'region', region: g.region }; }
+    // The plate stands on a staff over the middle of its district.
+    const plate = p && Math.abs(p.x - at.x) < 120 && at.y < p.y && at.y > p.y - 66 ? 4 : away;
+    if (plate < least) { least = plate; best = { kind: 'region', region: g.region }; }
   }
   return best;
 }
@@ -239,7 +242,16 @@ export function pickAt(s: Scene, at: ScreenPoint, wanted: PickFor = 'things'): P
   const land = landUnder(s.sight, at);
   const cell = land && map ? cellUnder(map, land) : null;
   const result = (target: Target | null): PickResult => ({ target, snap: at, cell });
-  if (!map) return result(null);
+  if (!map) {
+    // No ground: places by their points, then districts, then the ways between.
+    let best: Target | null = null;
+    let least = SIGN;
+    for (const t of wanted === 'railway' ? [] : pickable(s, wanted)) { const p = placeOnScreen(s, t); const away = p ? Math.hypot(p.x - at.x, p.y - at.y) + (t.kind === 'region' ? 8 : 0) : Infinity; if (away < least) { least = away; best = t; } }
+    if (best || wanted === 'ground') return result(best);
+    least = LINE * 1.5;
+    for (const p of s.frame.scenario.paths) { const ends = p.ends.map((r) => s.frame.scenario.regions[r]).flatMap((r) => (r ? [flatOf(r.at)] : [])); const away = lineAway(s, at, ends, 1); if (away < least) { least = away; best = { kind: 'path', path: p.id }; } }
+    return result(best);
+  }
   const plot = (): Target | null => { const p = cell ? plotAt(s.frame.scenario, cell.ground, cell.x, cell.y) : null; return p ? { kind: 'plot', plot: p.id } : null; };
   if (wanted === 'ground') return result(plot());
   if (wanted === 'railway') return result(stretchUnder(s, at, LINE_ALONE));
@@ -247,6 +259,8 @@ export function pickAt(s: Scene, at: ScreenPoint, wanted: PickFor = 'things'): P
   if (train) return result(train);
   const force = forceUnder(s, at);
   if (force) return result(force);
+  // On the globe the line is a hand's breadth of strokes, and a district is what one means.
+  if (s.scale === 'globe') return result(regionUnder(s, at) ?? stretchUnder(s, at, LINE));
   if (s.scale !== 'district') return result(stretchUnder(s, at, LINE) ?? regionUnder(s, at));
   return result(bodyUnder(s, at, cell) ?? sidingUnder(s, at, LINE) ?? stretchUnder(s, at, LINE) ?? plot());
 }
@@ -255,7 +269,11 @@ export function pickAt(s: Scene, at: ScreenPoint, wanted: PickFor = 'things'): P
 export function pickable(s: Scene, wanted: PickFor): Target[] {
   const { map } = s.frame.scenario;
   const { works, bands, columns } = s.frame.state;
-  if (!map || !works) return [];
+  if (!map) {
+    const { paths, sites, regions } = s.frame.scenario;
+    return wanted === 'railway' ? paths.map((p): Target => ({ kind: 'path', path: p.id })) : [...sites.map((k): Target => ({ kind: 'site', site: k.id })), ...regions.map((r): Target => ({ kind: 'region', region: r.id }))];
+  }
+  if (!works) return [];
   const stretches = map.stretches.map((k): Target => ({ kind: 'stretch', stretch: k.id }));
   if (wanted === 'railway') return stretches;
   const moving: Target[] = [...works.trains.map((t): Target => ({ kind: 'service', service: t.service })), ...bands.map((b): Target => ({ kind: 'band', band: b.id })), ...columns.map((c): Target => ({ kind: 'column', column: c.id }))];

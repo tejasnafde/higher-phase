@@ -1,7 +1,8 @@
 // The light and the air, shared by every material. One set of uniforms, so that
 // a change of hour is one change. The GLSL here is pasted in front of each
 // shader that is lit.
-import { Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, type IUniform, type Texture } from 'three';
+import { Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three';
+import { ANCHORS, FOLD_GLSL } from './fold';
 import { LAYERS, paintClouds, paintSurfaces, TILE } from './surfaces';
 
 /** The sun over the Malwa in the second week of April, an hour and a half after it is up. */
@@ -55,6 +56,8 @@ export function createLight(anisotropy: number): Light {
       uBounce: { value: rgb(0.4, 0.29, 0.17) },
       uHaze: { value: 0.0002 },
       uQuiet: { value: 0 },
+      uAnchors: { value: Array.from({ length: ANCHORS }, () => new Vector4(1e9, 1e9, 0, 0)) },
+      uFold: { value: new Vector4(1e6, 0, 0, 0) },
       uEye: { value: new Vector3() },
       uTime: { value: 0 },
       uWind: { value: 0 },
@@ -93,6 +96,7 @@ vec3 quiet(vec3 c) {
   float l = dot(c, vec3(0.25, 0.65, 0.1));
   return mix(c, mix(vec3(0.25, 0.215, 0.15), vec3(l) * vec3(1.14, 1.0, 0.76), 0.66), uQuiet);
 }
+${FOLD_GLSL}
 uniform vec3 uEye;
 uniform float uTime;
 uniform float uWind;
@@ -123,7 +127,7 @@ vec3 throughAir(vec3 c, vec3 at) {
   vec3 d = v / max(far, 0.001);
   float h = max(uEye.y - at.y, 0.0) / 260.0;
   float thin = h > 0.01 ? (1.0 - exp(-h)) / h : 1.0;
-  float air = 1.0 - exp(-uHaze * far * thin);
+  float air = (1.0 - exp(-uHaze * far * thin)) * (1.0 - uFold.w);
   return mix(c, hazeAlong(d), air);
 }
 float taps(sampler2DShadow map, vec3 p) {
@@ -149,7 +153,8 @@ float sunOn(vec3 at, vec3 n) {
 // Thin cloud passes over the plain; the land under it is a shade cooler.
 float cloudOver(vec3 at) {
   float c = texture2D(uClouds, at.xz / 5200.0 + vec2(uWind * 0.0011, 0.13)).r;
-  return 1.0 - 0.34 * smoothstep(0.56, 0.82, c);
+  // From high up the same few clouds would show as a pattern.
+  return 1.0 - 0.34 * smoothstep(0.56, 0.82, c) * (1.0 - smoothstep(7000.0, 18000.0, uEye.y));
 }
 vec3 ambientOn(vec3 n) {
   float up = n.y * 0.5 + 0.5;

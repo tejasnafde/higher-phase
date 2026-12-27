@@ -1,6 +1,8 @@
 // The bench for the map: a real scenario, a mouse, and a row of places to jump
 // to. ?shot=wide draws one still place without the controls, for a picture.
 import type { Frame } from '../../shared/net';
+import { openingState } from '../../shared/opening';
+import { corridor } from '../../shared/scenarios/corridor';
 import { grainLine } from '../../shared/scenarios/grain-line';
 import { SEAT } from '../../shared/scenarios/grain-line-ids';
 import type { WorldState } from '../../shared/state';
@@ -43,6 +45,9 @@ const SHOTS: Record<string, [x: number, z: number, distance: number, heading: nu
   secondTrack: [4400, 1250, 260, 40, 18],
   corridor: [4000, 9000, 9000, 0],
   region: [3000, 10000, 26000, 0],
+  leaving: [5100, 10000, 75000, 0],
+  opened: [5100, 10000, 210000, 0],
+  globe: [5100, 10000, 520000, 0],
 };
 
 const canvas = document.getElementById('map') as HTMLCanvasElement;
@@ -50,8 +55,10 @@ const query = new URLSearchParams(location.search);
 const started = performance.now();
 const map = createMap(canvas);
 Object.assign(window, { bench: map });
+// ?scenario=corridor: a scenario that has points and no ground.
+const plain = query.get('scenario') === 'corridor';
 const named = STATES[query.get('state') ?? (query.has('measure') ? 'full' : 'opening')] ?? (STATES.opening as () => WorldState);
-const frame: Frame = { scenario: grainLine, state: named(), events: [], sessionEvents: [], localSeat: SEAT.plain, alpha: 0 };
+const frame: Frame = { scenario: plain ? corridor : grainLine, state: plain ? openingState(corridor, 1, [SEAT.plain]) : named(), events: [], sessionEvents: [], localSeat: SEAT.plain, alpha: 0 };
 Object.assign(window, { benchFrame: frame });
 const nudge = { x: 0, y: 0, zoom: 0, turn: 0 };
 const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge };
@@ -65,7 +72,7 @@ function jump(name: string): void {
   map.look({ x: -5100 + x, z: -10000 + z }, distance, heading, slant);
 }
 const custom = query.get('at');
-if (custom) { const [x = 0, z = 0, d = 1000, h = 0, s] = custom.split(',').map(Number); map.look({ x: -5100 + x, z: -10000 + z }, d, h, s); } else jump(query.get('shot') ?? 'wide');
+if (custom) { const [x = 0, z = 0, d = 1000, h = 0, s] = custom.split(',').map(Number); map.look({ x: -5100 + x, z: -10000 + z }, d, h, s); } else if (!plain) jump(query.get('shot') ?? 'wide');
 
 // ?train=5,120,30,12 looks at the engine of service 5 from 120 metres, 30 degrees off its way and 12 down.
 const followed = query.get('train')?.split(',').map(Number);
@@ -178,5 +185,5 @@ function step(now: number): void {
   requestAnimationFrame(step);
 }
 function distance(): number { return ((map.camera?.metresPerPixel ?? 1) * innerHeight) / (2 * Math.tan((27 * Math.PI) / 360)); }
-if (query.has('shot') || query.has('at') || followed) document.body.classList.add('bare');
+if (query.has('shot') || query.has('at') || plain || followed) document.body.classList.add('bare');
 requestAnimationFrame(step);

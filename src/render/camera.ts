@@ -4,12 +4,14 @@
 import type { CameraScale } from '../shared/view';
 import type { Flat } from './place';
 
-/** Metres from the point looked at, at the two ends of the zoom that this stage has. The globe comes above it. */
+/** Metres from the point looked at, at the two ends of the zoom: a lane, and the whole globe. */
 export const NEAREST = 38;
-export const FURTHEST = 60000;
+export const FURTHEST = 560000;
+/** The furthest where a scenario has no place on the Earth. */
+export const FLAT = 44000;
 /** Below this it is a district; above the second, the globe. */
 const DISTRICT = 5200;
-const REGION = 45000;
+const REGION = 72000;
 
 /** Upright angle of view, in degrees. Long, as for a picture of a place and not a dash through it. */
 export const LENS = 27;

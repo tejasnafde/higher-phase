@@ -74,7 +74,7 @@ export function placeOf(target: Target, frame: Frame, rails?: Rails): Place | nu
   const site = (id: SiteId): Place | null => {
     const own = map?.plots.find((p) => p.site === id);
     const def = scenario.sites[id];
-    return own ? plot(own.id) : def ? region(def.region) : null;
+    return own ? plot(own.id) : !def ? null : map ? region(def.region) : { ...flatOf(def.at), distance: 3000 };
   };
   const cells = (ground: GroundId, list: readonly Cell[]): Place | null => {
     const g = map?.grounds[ground];

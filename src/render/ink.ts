@@ -77,6 +77,13 @@ export class Ink {
     this.index.push(k, k + 2, k + 1, k, k + 3, k + 2);
     return this;
   }
+  /** A shape without hollows, by its corners, clockwise from above. */
+  polygon(points: readonly Flat[], c: Colour, pattern: Pattern, strength = 0.6, y = 0.35): this {
+    const k = this.corners;
+    for (const p of points) this.corner(p.x, y, p.z, 0, 0, 0, p.x, p.z, c, strength, pattern);
+    for (let i = 2; i < points.length; i += 1) this.index.push(k, k + i, k + i - 1);
+    return this;
+  }
   /** A disc filled with a pattern. */
   disc(at: Flat, radius: number, c: Colour, pattern: Pattern, strength = 0.6, y = 0.35): this {
     const k = this.corners;

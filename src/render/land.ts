@@ -83,8 +83,10 @@ export class Land {
   reach(index: number, r: Rect): void { this.country[index]?.set(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
   /** A piece of sea, for which the land leaves a hole. */
   flood(r: Rect): void { this.sea[this.seas]?.set(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); this.seas += 1; }
-  see(): void {
+  see(night: number): void {
     const { x, y, z } = this.stage.camera.position;
+    // Under the printed sheet of the Earth there is nothing to draw.
+    if (night >= 1) { this.mesh.visible = false; this.shore.visible = false; return; }
     // Leaving a hole costs the GPU something, so it is done only where the sea can be seen.
     let near = y > 2600;
     for (let i = 0; i < this.seas && !near; i += 1) { const r = this.sea[i] as Vector4; near = Math.hypot(Math.max(r.x - x, 0, x - r.x - r.z), Math.max(r.y - z, 0, z - r.y - r.w)) < 12000; }

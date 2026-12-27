@@ -5,9 +5,9 @@ import type { Frame } from '../shared/net';
 import type { MapOverlay, ViewState } from '../shared/view';
 import { footOf } from './building';
 import { ease } from './camera';
-import { CORNER, type Ink, PATTERN } from './ink';
+import { colour, CORNER, type Ink, PATTERN } from './ink';
 import { LIGHT_GLSL, type Light } from './light';
-import { marksOf, type GhostModel, type Live } from './marks';
+import { marksOf, type GhostModel, type Live, type Look } from './marks';
 import { builtKey } from './models/built';
 import type { Network } from './network';
 import { overlayOf } from './overlays';
@@ -24,11 +24,13 @@ attribute vec3 aOut; attribute vec4 aAlong; attribute vec2 aLeast;
 varying vec3 vAt; varying vec2 vUv; varying float vWide; flat varying vec3 vInk; flat varying float vStrength; flat varying float vPattern;
 void main() {
   vec3 at = (modelMatrix * vec4(position, 1.0)).xyz;
-  float far = length(at - uEye);
+  vec3 on = unfold(at);
+  float far = length(on - uEye);
   // Half the ribbon, in metres: never less than so many pixels.
   float half_ = max(aOut.z, far * uPixel * aLeast.y * 0.5);
   at.xz += aOut.xy * half_;
   at.y += min(far * 0.0009, 6.0);
+  at = unfold(at);
   vAt = at; vUv = aAlong.xy; vWide = half_ * 2.0;
   vec3 c = floor(vec3(aAlong.z / 65536.0, mod(aAlong.z / 256.0, 256.0), mod(aAlong.z, 256.0))) / 255.0;
   vInk = c * c; vStrength = aAlong.w; vPattern = aLeast.x;
@@ -36,7 +38,7 @@ void main() {
 }`;
 const FRAGMENT = /* glsl */ `
 ${LIGHT_GLSL}
-uniform float uFaint;
+uniform float uFaint; uniform float uHidden;
 varying vec3 vAt; varying vec2 vUv; varying float vWide; flat varying vec3 vInk; flat varying float vStrength; flat varying float vPattern;
 float band(float x, float a, float b) { float w = fwidth(x); return smoothstep(a - w, a + w, x) * (1.0 - smoothstep(b - w, b + w, x)); }
 void main() {
@@ -45,7 +47,7 @@ void main() {
   float a = vStrength;
   float far = length(vAt - uEye);
   // Behind a building only lines show through; hatching there would seem painted on its wall.
-  if (p >= 10 && uFaint < 1.0) discard;
+  if (p >= 10 && uHidden > 0.5) discard;
   if (p < 10) {
     // Lengths go by powers of two of the width, so that dashes do not swim as the camera comes nearer.
     float unit = exp2(floor(log2(max(vWide, 0.01)) + 0.5));
@@ -104,16 +106,25 @@ void main() {
   gl_FragColor = vec4(throughAir(c, vAt), mix(0.8, 0.86, uSound));
 }`;
 
-const inkMaterial = (light: Light, pixel: IUniform<number>, faint: number, hidden: boolean): ShaderMaterial => new ShaderMaterial({
-  name: 'print', vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light.uniforms, uPixel: pixel, uFaint: { value: faint } },
+export const inkMaterial = (light: Light, pixel: IUniform<number>, faint: number, hidden: boolean): ShaderMaterial => new ShaderMaterial({
+  name: 'print', vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light.uniforms, uPixel: pixel, uFaint: { value: faint }, uHidden: { value: hidden ? 1 : 0 } },
   transparent: true, depthWrite: false, side: DoubleSide, depthFunc: hidden ? GreaterDepth : LessEqualDepth,
 });
 
+/** Metres of distance from which trains are strokes, and the length that stands for a whole train. */
+const STROKES = 3600;
+const LONG = 1e4;
+const STROKE: Readonly<Record<'held' | 'loaded' | 'empty' | 'people', Look>> = {
+  held: { colour: colour('#d0281e'), pattern: 'dashed', width: 8, least: 1 },
+  loaded: { colour: colour('#c9701c'), pattern: 'twoColour', width: 8, least: 0 },
+  empty: { colour: colour('#d9a441'), pattern: 'double', width: 8, least: 0 },
+  people: { colour: colour('#2f78a0'), pattern: 'solid', width: 8, least: -2 },
+};
 /** Marks of trains at once, and points along each. */
-const LIVES = 8;
+const LIVES = 18;
 const POINTS = 26;
 
-function sheet(data: Float32Array, index: Uint32Array | Uint16Array): BufferGeometry {
+export function sheet(data: Float32Array, index: Uint32Array | Uint16Array): BufferGeometry {
   const g = new BufferGeometry();
   const n = data.length / CORNER;
   const take = (from: number, size: number, map = (i: number): number => i): BufferAttribute => { const a = new Float32Array(n * size); for (let i = 0; i < n; i += 1) for (let k = 0; k < size; k += 1) a[i * size + k] = data[i * CORNER + from + map(k)] as number; return new BufferAttribute(a, size); };
@@ -140,6 +151,8 @@ export class Print {
   private readonly run: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly model: Mesh<BufferGeometry, ShaderMaterial>;
   private lives: Live[] = [];
+  private readonly now: Live[] = [];
+  private readonly kept = new Map<number, Live>();
   private is = '';
   private selection: unknown = null;
   private highlights: unknown = null;
@@ -167,7 +180,7 @@ export class Print {
     this.model = new Mesh(speck, this.paper);
     this.model.renderOrder = 21;
     this.model.matrixAutoUpdate = false;
-    for (const m of [...this.sheets, this.over, this.run, this.model]) { m.name = 'print'; m.frustumCulled = false; m.visible = false; stage.scene.add(m); }
+    for (const m of [...this.sheets, this.over, this.run, this.model]) { m.name = 'print'; m.layers.enable(1); m.frustumCulled = false; m.visible = false; stage.scene.add(m); }
   }
   /** Room for the marks of trains, filled anew in each frame. */
   private room(): BufferGeometry {
@@ -243,14 +256,37 @@ export class Print {
         }
       }
     }
-    this.follow(rails);
+    this.follow(rails, frame);
   }
-  private follow(rails: { into(service: number, behind: number, out: Flat): boolean; long(service: number): number }): void {
+  /** From high up a train is a stroke: banded when it is loaded, hollow when it runs empty, red and broken while it is held. */
+  private strokes(frame: Frame | null): readonly Live[] {
+    const trains = frame?.state.works?.trains;
+    if (!trains || this.stage.distance < STROKES) return this.lives;
+    const { now } = this;
+    now.length = 0;
+    for (const l of this.lives) now.push(l);
+    for (const t of trains) {
+      if (this.lives.some((l) => l.service === t.service)) continue;
+      const look = t.status === 'held' ? STROKE.held : t.loads.some((l) => l.amount > 0) ? STROKE.loaded : (frame.scenario.services[t.service]?.freightSlots ?? 0) > 0 ? STROKE.empty : STROKE.people;
+      let own = this.kept.get(t.service);
+      if (!own) { own = { service: t.service, from: 0, to: LONG, look }; this.kept.set(t.service, own); }
+      own.look = look;
+      now.push(own);
+    }
+    return now;
+  }
+  private follow(rails: { into(service: number, behind: number, out: Flat): boolean; long(service: number): number }, frame: Frame | null): void {
+    const lives = this.strokes(frame);
+    // Never shorter than so many pixels.
+    const high = Math.min(1, Math.max(0, (this.stage.distance - 60000) / 150000));
+    const shortest = this.stage.distance * this.stage.pixel.value * (22 - 14 * high);
+    const wide = 10 - 6 * high;
     const g = this.run.geometry;
     const [at, out, along, least] = ['position', 'aOut', 'aAlong', 'aLeast'].map((k) => (g.attributes[k] as BufferAttribute).array as Float32Array) as [Float32Array, Float32Array, Float32Array, Float32Array];
     let n = 0;
-    for (const l of this.lives) {
-      const to = Math.min(l.to, rails.long(l.service) + 6);
+    for (const l of lives) {
+      if (n >= LIVES) break;
+      const to = l.to < LONG ? Math.min(l.to, rails.long(l.service) + 6) : Math.max(rails.long(l.service) + 6, shortest);
       const c = l.look.colour;
       const packed = Math.round(Math.sqrt(c[0]) * 255) * 65536 + Math.round(Math.sqrt(c[1]) * 255) * 256 + Math.round(Math.sqrt(c[2]) * 255);
       if (to <= l.from || !rails.into(l.service, l.from, this.p)) continue;
@@ -266,7 +302,7 @@ export class Print {
           at[k * 3] = this.p.x; at[k * 3 + 1] = 0.9; at[k * 3 + 2] = this.p.z;
           out[k * 3] = ox * side; out[k * 3 + 1] = oz * side; out[k * 3 + 2] = 6.5;
           along[k * 4] = s; along[k * 4 + 1] = -side; along[k * 4 + 2] = packed; along[k * 4 + 3] = 1;
-          least[k * 2] = PATTERN[l.look.pattern]; least[k * 2 + 1] = l.look.least + 10;
+          least[k * 2] = PATTERN[l.look.pattern]; least[k * 2 + 1] = l.look.least * (1 - 0.5 * high) + wide;
         }
       }
       n += 1;

@@ -1,13 +1,19 @@
 import { Mesh, SphereGeometry } from 'three';
 import type { Frame } from '../shared/net';
 import type { CameraReport, CreateRenderer, GameRenderer } from '../shared/render';
+import type { RegionDef, Scenario } from '../shared/scenario';
 import type { MapDef, StretchState } from '../shared/works';
 import type { PickResult, ScreenPoint, Target, ViewState } from '../shared/view';
 import { grainLineMap } from '../shared/scenarios/grain-line-map';
 import { clearSlant } from './headroom';
-import { distanceAt, ease, FURTHEST, LENS, NEAREST, nearnessAt, pushed, RESTS, scaleAt, slantAt, turnBetween, type Pose } from './camera';
+import { Earth } from './earth';
+import { stationsOf } from './grounds/country';
+import { BARE, High } from './high';
+import { Names, namesOf } from './names';
+import { foldOf } from './fold';
+import { distanceAt, ease, FLAT, FURTHEST, LENS, NEAREST, nearnessAt, pushed, RESTS, scaleAt, slantAt, turnBetween, type Pose } from './camera';
 import { skyMaterial } from './material';
-import { groundRect, middle, type Flat } from './place';
+import { flatOf, groundRect, middle, type Flat } from './place';
 import { placeOf } from './places';
 import { pickAt, pickNext, placeOnScreen, type Scene } from './pick';
 import { Print } from './print';
@@ -47,6 +53,9 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   const plainDef = grainLineMap.grounds[0];
   if (!plainDef) throw new Error('the grain line has no ground');
   const world = new World(stage, grainLineMap);
+  let furthest = FURTHEST;
+  let folded: unknown = null;
+  let earth: Earth | null = null;
 
   const pose: Pose = { at: { ...HOME }, distance: RESTS.district, heading: HOME_HEADING, slant: slantAt(RESTS.district) };
   const wish = { x: pose.at.x, z: pose.at.z, distance: pose.distance, heading: pose.heading };
@@ -67,6 +76,39 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
 
   const same = (a: Target | null, b: Target | null): boolean => a === b || (a !== null && b !== null && JSON.stringify(a) === JSON.stringify(b));
 
+  const stations = stationsOf(grainLineMap, world.network);
+  const high = new High(stage, world.network, stations.map((s) => s.at));
+  const names = new Names(stage);
+  let told: Scenario | null = null;
+  let bare = false;
+  /** Another scenario: other names, and with no ground a bare sheet to draw it on. */
+  function tell(scenario: Scenario): void {
+    told = scenario;
+    names.write(namesOf(scenario, scenario.map ? stations : []));
+    bare = !scenario.map;
+    stage.camera.layers.set(bare ? BARE : 0);
+    if (!bare) return;
+    const all = scenario.regions.map((r) => flatOf(r.at));
+    const [x0, x1] = [Math.min(...all.map((p) => p.x)), Math.max(...all.map((p) => p.x))];
+    const [z0, z1] = [Math.min(...all.map((p) => p.z)), Math.max(...all.map((p) => p.z))];
+    Object.assign(wish, { x: (x0 + x1) / 2, z: (z0 + z1) / 2, distance: Math.min(FLAT, Math.max(4000, Math.max(x1 - x0 + 2600, (z1 - z0 + 2600) * 1.6) * 1.45)), heading: 0 });
+    Object.assign(pose.at, { x: wish.x, z: wish.z });
+    pose.distance = wish.distance;
+    pose.heading = 0;
+  }
+
+  /** Learns where the regions of a scenario lie on the Earth. */
+  function unroll(regions: readonly RegionDef[]): void {
+    folded = regions;
+    earth?.dispose();
+    earth = null;
+    stage.setFold(foldOf(regions));
+    furthest = stage.fold ? FURTHEST : FLAT;
+    if (!stage.fold) return;
+    earth = new Earth(stage, stage.fold);
+    world.later(earth.raise());
+  }
+
   function steer(view: ViewState, dt: number): void {
     if (!same(view.focus, lastFocus)) {
       lastFocus = view.focus;
@@ -77,7 +119,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     if (lastScale !== null && view.scale !== lastScale && view.scale !== scaleAt(wish.distance)) { wish.distance = RESTS[view.scale]; fixedSlant = null; }
     lastScale = view.scale;
     const { nudge } = view;
-    if (nudge.zoom !== 0) wish.distance = distanceAt(nearnessAt(wish.distance) + nudge.zoom * dt * 0.42);
+    if (nudge.zoom !== 0) wish.distance = distanceAt(nearnessAt(wish.distance) + nudge.zoom * dt * 0.34);
     if (nudge.turn !== 0) wish.heading += nudge.turn * dt * 70;
     if (nudge.x !== 0 || nudge.y !== 0) {
       const step = wish.distance * dt * 0.62;
@@ -86,7 +128,14 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       wish.z = to.z;
       fixedSlant = null;
     }
-    wish.distance = Math.min(FURTHEST, Math.max(NEAREST, wish.distance));
+    wish.distance = Math.min(furthest, Math.max(NEAREST, wish.distance));
+    // From far off there is one thing to look at, and the camera comes to stand over it.
+    if (wish.distance > 46000) {
+      const free = 22000 * Math.max(0, 1 - Math.log(wish.distance / 46000) / Math.log(300000 / 46000));
+      const away = Math.hypot(wish.x, wish.z);
+      if (away > free) { wish.x *= free / away; wish.z *= free / away; }
+      if (wish.distance > 200000) wish.heading *= Math.exp(-2 * dt);
+    }
     pose.at.x = ease(pose.at.x, wish.x, dt, 5);
     pose.at.z = ease(pose.at.z, wish.z, dt, 5);
     pose.distance = Math.exp(ease(Math.log(pose.distance), Math.log(wish.distance), dt, 4.2));
@@ -117,11 +166,11 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   return {
     cost: stage.cost,
     stage,
-    get whole() { return world.whole; },
+    get whole() { return bare || world.whole; },
     train: (service) => world.fleet.headAt(service),
     camera: report,
     look(at, asked, heading, slant) {
-      const distance = Math.min(FURTHEST, Math.max(NEAREST, asked));
+      const distance = Math.min(furthest, Math.max(NEAREST, asked));
       Object.assign(wish, { x: at.x, z: at.z, distance, heading });
       pose.at.x = at.x;
       pose.at.z = at.z;
@@ -137,7 +186,11 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       stage.pace.feed(dt * 1000);
       frameNow = frame;
       if (frame) map = frame.scenario.map;
+      if (frame && frame.scenario.regions !== folded) unroll(frame.scenario.regions);
+      if (frame && frame.scenario !== told) tell(frame.scenario);
       steer(view, dt);
+      stage.unfold(pose.distance);
+      earth?.see();
       time += dt;
       (uniforms.uTime as { value: number }).value = time;
       if (!view.still) (uniforms.uWind as { value: number }).value += dt;
@@ -146,7 +199,9 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
       stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
       world.lay(frame?.state.works?.stretches ?? NO_STRETCHES);
-      if (!stage.without.has('fill')) { world.see(pose.heading, frame, dt); print.see(frame, view, dt, pose.heading, rails); }
+      if (frame) high.see(frame.scenario, frame.state.works?.stretches ?? NO_STRETCHES);
+      names.see(dt);
+      if (bare) { if (frame) print.see(frame, view, dt, pose.heading, rails); } else if (!stage.without.has('fill')) { world.see(pose.heading, frame, dt); print.see(frame, view, dt, pose.heading, rails); }
       stage.draw();
       report.scale = scaleAt(pose.distance);
       report.nearness = nearnessAt(pose.distance);
@@ -173,6 +228,9 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     setQuality: (level) => stage.setQuality(level),
     resize: (w, h, r) => stage.resize(w, h, r),
     dispose() {
+      earth?.dispose();
+      high.dispose();
+      names.dispose();
       print.dispose();
       world.dispose();
       sky.geometry.dispose();

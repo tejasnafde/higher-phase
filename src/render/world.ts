@@ -111,6 +111,8 @@ export class World {
     yield* this.stage.warm();
     for (const t of this.map.buildingTypes) { for (const phase of ['whole', 'fitting'] as const) { modelOf(builtKey(t.key, phase)); yield; } }
   }
+  /** Something else to be put up in slices, before the last things are made ready. */
+  later(work: Generator<void>): void { this.todo.splice(Math.max(1, this.todo.length - 1), 0, work); }
   private work(ms: number, most = Infinity): void {
     const until = performance.now() + ms;
     let done = 0;
@@ -140,7 +142,7 @@ export class World {
       }
     }
     if (this.todo.length > 0) this.work(SLICE);
-    this.land.see();
+    this.land.see(this.stage.fold?.night ?? 0);
     for (const d of this.districts.values()) d.see();
     this.sites.see();
     for (const r of this.reaches) {

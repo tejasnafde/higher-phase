@@ -110,6 +110,9 @@ void main() {
 }
 `;
 
+/** The sea from high up is one deep tone. */
+const DEEP = 'vec3 deepSea(vec2 at) { return vec3(0.05, 0.095, 0.115) * (0.88 + 0.24 * texture2D(uClouds, at / 17000.0).g); }';
+
 const FRAGMENT = /* glsl */ `
 ${LIGHT_GLSL}
 varying vec3 vAt;
@@ -131,6 +134,31 @@ uniform vec4 uCountry[5];
 #ifdef SEA
 uniform vec4 uSea[4];
 #endif
+#endif
+
+${DEEP}
+#if defined(LAND) || defined(CROP)
+float chance(vec2 id) { return fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453); }
+// The plain from high up, where single fields are no longer told apart: a fine mosaic, pale
+// soils and moist hollows, and a village every few kilometres.
+vec3 fromHigh(vec2 at, float far) {
+  vec4 vast = texture2D(uClouds, at / 41000.0 + 0.31), broad = texture2D(uClouds, at.yx / 9700.0);
+  vec3 c = mix(vec3(0.335, 0.25, 0.135), vec3(0.43, 0.325, 0.175), smoothstep(0.34, 0.66, vast.g * 0.72 + broad.r * 0.28));
+  c = mix(c, vec3(0.225, 0.228, 0.115), smoothstep(0.5, 0.78, vast.b * 0.76 + broad.g * 0.24) * 0.6);
+  float small = 1.0 - smoothstep(14000.0, 34000.0, far), large = 1.0 - smoothstep(34000.0, 80000.0, far);
+  float a = chance(floor(at / vec2(230.0, 130.0))), b = chance(floor((at + vec2(90.0, 40.0)) / vec2(690.0, 460.0)));
+  c *= 1.0 + (a - 0.5) * 0.34 * small + (b - 0.5) * 0.1 * large;
+  c = mix(c, vec3(0.16, 0.185, 0.085), step(0.86, a) * 0.6 * small + step(0.84, b) * 0.14 * large);
+  vec2 cell = floor(at / 2300.0);
+  vec2 seat = (cell + 0.25 + 0.5 * vec2(chance(cell + 3.0), chance(cell + 17.0))) * 2300.0;
+  float size = 90.0 + 190.0 * chance(cell + 29.0);
+  vec2 to = at - seat + (texture2D(uClouds, at / 900.0).rg - 0.5) * 260.0;
+  float soft = far * 0.0012 + 20.0;
+  c = mix(c, vec3(0.225, 0.18, 0.12), (1.0 - smoothstep(size - soft, size + soft, length(to))) * 0.75 * large * step(0.3, chance(cell + 41.0)));
+  return c;
+}
+// How far the plain has become one from this distance.
+float asOne(float far) { return smoothstep(5500.0, 13000.0, far); }
 #endif
 
 vec3 leaned(vec3 n, vec3 q0, vec3 q1, vec2 s0, vec2 s1, vec2 lean) {
@@ -199,7 +227,7 @@ void main() {
     // Drills and the wheel marks between them, which carry the eye along a field from the air.
     float across = dot(vAt.xz, vec2(-vDrill.y, vDrill.x));
     float drills = texture2D(uClouds, vec2(across / 26.0, dot(vAt.xz, vDrill) / 900.0)).b;
-    float ripe = (wide.g - 0.5) * 0.3 + (near.g - 0.5) * 0.34 + ((close.b - 0.5) * 0.24 + (drills - 0.5) * 0.4) * (1.0 - smoothstep(300.0, 1600.0, far) * 0.75);
+    float ripe = (wide.g - 0.5) * 0.3 + (near.g - 0.5) * 0.34 * (1.0 - smoothstep(1800.0, 6000.0, far)) + ((close.b - 0.5) * 0.24 + (drills - 0.5) * 0.4) * (1.0 - smoothstep(300.0, 1600.0, far) * 0.75);
     body *= 1.0 + ripe;
     body.b *= 1.0 - ripe * 0.35;
     body.g *= 1.0 + (0.5 - near.r) * 0.1;
@@ -209,6 +237,8 @@ void main() {
       vec4 land = texture2D(uClouds, vAt.xz / 5300.0);
       vec3 calm = mix(vec3(dot(body, vec3(0.3, 0.55, 0.15))), body, 0.66) * vec3(0.96, 0.93, 0.98);
       body = mix(body, calm * mix(vec3(0.72, 0.8, 0.7), vec3(1.1, 1.02, 0.94), smoothstep(0.3, 0.7, land.g)), high);
+      float one = asOne(far);
+      if (one > 0.0) { body = mix(body, fromHigh(vAt.xz, far), one); face = n; }
     }
     float wheel = abs(fract(across / 18.0) - 0.5) * 18.0;
     float marks = 1.0 - smoothstep(0.25, 0.5, abs(wheel - 1.0));
@@ -218,7 +248,7 @@ void main() {
       // Wind goes over ripe wheat in long pale waves.
       float w = texture2D(uClouds, vAt.xz / vec2(150.0, 210.0) - vec2(uWind * 0.055, uWind * 0.016)).g;
       float w2 = texture2D(uClouds, vAt.zx / 47.0 - vec2(uWind * 0.03, uWind * 0.1)).b;
-      float wave = (w - 0.5) * 1.1 + (w2 - 0.5) * 0.5;
+      float wave = ((w - 0.5) * 1.1 + (w2 - 0.5) * 0.5) * (1.0 - smoothstep(1500.0, 5500.0, far));
       body *= 1.0 + wave * 0.34;
       face = normalize(face + vec3(0.8, 0.0, 0.45) * wave * 0.4);
       glow = 0.55;
@@ -241,7 +271,22 @@ void main() {
   vec2 gx = dFdx(vAt.xz), gy = dFdy(vAt.xz);
   #ifdef SEA
   // The sea lies lower than the land, so the land leaves a hole for it.
-  for (int i = 0; i < 4; i++) { vec2 q = (vAt.xz - uSea[i].xy) / uSea[i].zw; if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) discard; }
+  // Round the port the coast is where the ground has it; further off it goes its own way.
+  float off_ = 1e9;
+  for (int i = 0; i < 4; i++) { vec2 o = max(uGroundRect[i].xy - vAt.xz, vAt.xz - uGroundRect[i].xy - uGroundRect[i].zw); off_ = min(off_, length(max(o, 0.0))); }
+  float loose = smoothstep(1200.0, 9000.0, off_);
+  vec2 bay = vec2(0.0);
+  if (loose > 0.0 || far > 13000.0) {
+    bay = (texture2D(uClouds, vAt.xz / 31000.0 + 0.13).rg - 0.5) * 15000.0 + (texture2D(uClouds, vAt.zx / 7300.0).gb - 0.5) * 3600.0;
+    // It may draw back from the land that is drawn there but never come over it.
+    bay = clamp(vec2(bay.x + 3500.0, bay.y - 5000.0), vec2(0.0, -14000.0), vec2(7000.0, 0.0)) * loose;
+    // The port's own edges are as straight as they were built, but not on a map of the country.
+    bay += (texture2D(uClouds, vAt.xz / 14000.0 + 0.41).rg - 0.5) * 3000.0 * smoothstep(13000.0, 24000.0, far);
+  }
+  float drowned = 0.0;
+  for (int i = 0; i < 4; i++) { vec2 q = (vAt.xz + bay - uSea[i].xy) / uSea[i].zw; if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) drowned = 1.0; }
+  // The water itself is there as long as its district is; from further off the land paints it.
+  if (drowned > 0.0 && far < 12000.0) discard;
   #endif
   vec4 map = vec4(0.5, 1.0, 0.0, 0.0);
   float beyond = 1e9;
@@ -288,13 +333,16 @@ void main() {
   beyond = max(beyond, strips);
   if (beyond > 0.0) {
     vec2 id = floor(vAt.xz / vec2(230.0, 130.0));
-    float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+    float h = chance(id);
     vec3 quilt = h < 0.74 ? vec3(0.62, 0.32, 0.075) * (0.85 + h * 0.4) : h < 0.88 ? vec3(0.5, 0.33, 0.13) : vec3(0.13, 0.2, 0.05);
     quilt = mix(vec3(dot(quilt, vec3(0.3, 0.55, 0.15))), quilt, 0.66) * mix(vec3(0.69, 0.74, 0.69), vec3(1.06, 0.95, 0.92), smoothstep(0.3, 0.7, texture2D(uClouds, vAt.xz / 5300.0).g));
-    body = mix(body, quilt * (0.8 + near.g * 0.4), beyond);
+    quilt *= 0.8 + near.g * 0.4;
+    float one = asOne(far);
+    if (one > 0.0) quilt = mix(quilt, fromHigh(vAt.xz, far), one);
+    body = mix(body, quilt, beyond);
   }
   rough = mix(0.95, 0.35, map.a);
-  open = map.g * mix(leanS.a, leanG.a, green);
+  open = mix(map.g * mix(leanS.a, leanG.a, green), 1.0, asOne(far) * beyond);
   vec2 l = mix(leanS.xy, leanG.xy, green) * 2.0 - 1.0;
   face = normalize(vec3(l.x, 1.0, l.y));
   #endif
@@ -338,6 +386,9 @@ void main() {
   #ifdef PLAIN
   // A lamp that burns.
   if (vLayer > 27.5) c = paint * 5.0;
+  #endif
+  #ifdef SEA
+  if (drowned > 0.0) c = deepSea(vAt.xz);
   #endif
   c = throughAir(quiet(c), vAt);
   #ifdef CUT
@@ -413,6 +464,7 @@ export function waterMaterial(light: Light, look: { flow: number; colour: readon
     fragmentShader: /* glsl */ `
       ${LIGHT_GLSL}
       uniform float uFlow; uniform vec3 uDeep;
+      ${DEEP}
       varying vec3 vAt; varying vec2 vUv;
       vec2 ripple(vec2 p) { vec4 a = texture2D(uClouds, p); return vec2(a.b - 0.5, a.a - 0.5); }
       void main() {
@@ -434,6 +486,7 @@ export function waterMaterial(light: Light, look: { flow: number; colour: readon
         c = mix(c, mirror, clamp(edge, 0.0, 0.85));
         float glint = pow(max(dot(back, uSun), 0.0), 260.0) * 14.0 + pow(max(dot(back, uSun), 0.0), 30.0) * 0.35;
         c += uSunColour * glint * shade * edge * 2.4;
+        c = mix(c, deepSea(vAt.xz), smoothstep(2000.0, 9000.0, far));
         gl_FragColor = vec4(throughAir(quiet(c), vAt), 1.0);
       }`,
   });
@@ -464,7 +517,7 @@ export function skyMaterial(light: Light): ShaderMaterial {
         float bank = texture2D(uClouds, vec2(atan(d.x, d.z) * 0.55, d.y * 5.5 + 0.12)).g * 0.65 + texture2D(uClouds, vec2(atan(d.x, d.z) * 1.7, d.y * 17.0)).b * 0.35;
         c = mix(c, uSkyEdge * 1.08 + uGlow * (0.1 + 0.3 * pow(s, 3.0)), smoothstep(0.47, 0.72, bank) * smoothstep(0.004, 0.035, d.y) * (1.0 - smoothstep(0.2, 0.4, d.y)) * 0.85);
         c = mix(haze, c, smoothstep(-0.006, 0.026, d.y));
-        gl_FragColor = vec4(c, 1.0);
+        gl_FragColor = vec4(mix(c, vec3(0.0035, 0.006, 0.0105), uFold.w), 1.0);
       }`,
   });
 }

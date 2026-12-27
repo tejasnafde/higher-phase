@@ -4,9 +4,10 @@
 import {
   BufferAttribute, BufferGeometry, Camera, Color, DepthTexture, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
   NoBlending, OrthographicCamera, PerspectiveCamera, RedFormat, RGBFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, UnsignedIntType, Vector2, Vector3,
-  WebGLRenderer, WebGLRenderTarget, type InstancedMesh, type Texture,
+  WebGLRenderer, WebGLRenderTarget, type InstancedMesh, type Texture, type Vector4,
 } from 'three';
 import { eyeOf, LENS, type Pose } from './camera';
+import { followFold, type Fold } from './fold';
 import { createLight, type Light } from './light';
 import { GRADES, Pace } from './pace';
 import type { RenderQuality } from '../shared/render';
@@ -100,6 +101,20 @@ export class Stage {
   readonly movers = new Scene();
   readonly camera = new PerspectiveCamera(LENS, 1, 1, 40000);
   readonly shadows = [new ShadowMap(GRADES.medium.shadow), new ShadowMap(GRADES.medium.shadow)] as const;
+  /** Where the folded line lies on the Earth; null when it lies nowhere. */
+  fold: Fold | null = null;
+  setFold(fold: Fold | null): void {
+    this.fold = fold;
+    const to = this.light.uniforms.uAnchors?.value as Vector4[];
+    to.forEach((v, i) => { const a = fold?.anchors[i]; if (a) v.set(a.x, a.z, a.dx, a.dz); else v.set(1e9, 1e9, 0, 0); });
+    (this.light.uniforms.uFold?.value as Vector4).set(fold?.radius ?? 1e6, 0, 0, 0);
+  }
+  /** Opens it out as far as the height of the camera asks. */
+  unfold(distance: number): void {
+    if (!this.fold) return;
+    followFold(this.fold, distance);
+    (this.light.uniforms.uFold?.value as Vector4).set(this.fold.radius, this.fold.open, this.fold.bend, this.fold.night);
+  }
   /** Width of a pixel at a distance of one metre. */
   readonly pixel = { value: 0.001 };
   readonly cost: Cost = { calls: 0, triangles: 0 };

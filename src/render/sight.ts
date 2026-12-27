@@ -4,13 +4,19 @@ import { Vector3 } from 'three';
 import type { GroundId } from '../shared/ids';
 import type { Cell, MapDef } from '../shared/works';
 import type { ScreenPoint } from '../shared/view';
+import { unfold, type Fold } from './fold';
 import { cellAt, type Flat } from './place';
 import type { Stage } from './stage';
 
 /** What is needed of the stage: the camera and the size of the window in CSS pixels. */
-export type Sight = Pick<Stage, 'camera' | 'width' | 'height'>;
+export type Sight = Pick<Stage, 'camera' | 'width' | 'height'> & { fold?: Fold | null };
 
 const v = new Vector3();
+/** A point of the folded map where it is drawn now. */
+function put(stage: Sight, x: number, y: number, z: number): Vector3 {
+  if (stage.fold && (stage.fold.open > 0 || stage.fold.bend > 0)) unfold(stage.fold, x, y, z, v); else v.set(x, y, z);
+  return v;
+}
 
 /** The point of the flat land under a pixel, or null above the horizon. */
 export function landUnder(stage: Sight, at: ScreenPoint): Flat | null {
@@ -32,7 +38,7 @@ export function cellUnder(map: MapDef, at: Flat): ({ ground: GroundId } & Cell) 
 
 /** Where a point is on the window, or null when it is out of sight. */
 export function screenOf(stage: Sight, x: number, y: number, z: number): ScreenPoint | null {
-  v.set(x, y, z).project(stage.camera);
+  put(stage, x, y, z).project(stage.camera);
   if (v.z < -1 || v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
   return { x: ((v.x + 1) / 2) * stage.width, y: ((1 - v.y) / 2) * stage.height };
 }
@@ -40,7 +46,7 @@ export function screenOf(stage: Sight, x: number, y: number, z: number): ScreenP
 /** The way to a point out of sight, in degrees clockwise from the top of the window; null when it is in sight. */
 export function wayTo(stage: Sight, x: number, y: number, z: number): number | null {
   if (screenOf(stage, x, y, z)) return null;
-  v.set(x, y, z).applyMatrix4(stage.camera.matrixWorldInverse);
+  put(stage, x, y, z).applyMatrix4(stage.camera.matrixWorldInverse);
   // What lies behind the eye is below the window's foot, not above its head.
   const up = v.z > 0 ? -Math.abs(v.y) - v.z : v.y;
   return ((Math.atan2(v.x, up) * 180) / Math.PI + 360) % 360;

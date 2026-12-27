@@ -25,7 +25,7 @@ void main() {
   float w = uWide * show;
   vec3 p = position + vec3(0.0, 0.5, 0.0);
   vIn = p; vIn.y *= iInk.w;
-  vec3 at = vec3(iAt.x, 0.6, iAt.y) + uRight * iAt.z * w;
+  vec3 at = unfold(vec3(iAt.x, 0.6, iAt.y)) + uRight * iAt.z * w;
   vec3 fore = vec3(-uRight.z, 0.0, uRight.x);
   at += (uRight * p.x + fore * p.z) * w * 0.86;
   at.y += (iAt.w * 0.46 + p.y * 0.4 * iInk.w) * w;
@@ -82,6 +82,7 @@ export class Piles {
     const material = new ShaderMaterial({ name: 'piles', vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, uniforms: { ...stage.light.uniforms, uRight: { value: [1, 0, 0] }, uWide: { value: 20 }, uShow: { value: [1, 0] } } });
     this.mesh = new Mesh(g, material);
     this.mesh.name = 'piles';
+    this.mesh.layers.enable(1);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.mesh.renderOrder = 26;
