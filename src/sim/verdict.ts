@@ -1,12 +1,32 @@
 // Winning and losing. Everyone wins or everyone loses, and the opening
 // population is counted throughout.
-import { planPeriodOf, yearOf } from '../shared/calendar';
+import { inSeason, planPeriodOf, yearOf } from '../shared/calendar';
+import type { RegionId } from '../shared/ids';
+import { weekPerCrew } from '../shared/opening';
 import type { GroupState, OrderState } from '../shared/state';
 import type { DefeatCondition, WinCondition } from '../shared/scenario';
-import { at, F, longestWeek, minute, stockAt, type Ctx } from './base';
+import { at, F, longestWeek, minute, recipesAt, recipesOf, stockAt, type Ctx } from './base';
 import type { RoundWork } from './round';
 
 const deliveries = (o: OrderState) => o.terms.kind === 'delivery' || o.terms.kind === 'exchange';
+
+/** Whether the work a region owes to others was done this round, by whichever way it is done now. */
+function owedDone(c: Ctx, rw: RoundWork, region: RegionId): boolean {
+  for (const site of at(c.ix.sitesOf, region)) {
+    const base = recipesOf(c.s, site, at(c.w.sites, site).technique);
+    const owed = new Map<string, { asked: number; done: number }>();
+    for (const r of recipesAt(c, site)) {
+      if (!r.def.owed || !inSeason(c.s.length, r.def.season, rw.round)) continue;
+      const row = owed.get(r.def.owed) ?? { asked: 0, done: 0 };
+      // Room for more than the card is worth having, and nobody owes it.
+      row.asked = Math.max(row.asked, Math.min(r.cap, base.find((x) => x.process === r.process)?.cap ?? 0));
+      row.done += rw.runs.get(`${site}:${r.process}`) ?? 0;
+      owed.set(r.def.owed, row);
+    }
+    if ([...owed.values()].some((x) => x.done < x.asked)) return false;
+  }
+  return true;
+}
 
 /** Whether a winning condition held in the round just worked. */
 function holdsNow(c: Ctx, rw: RoundWork, k: WinCondition): boolean {
@@ -25,8 +45,10 @@ function holdsNow(c: Ctx, rw: RoundWork, k: WinCondition): boolean {
     case 'insideLimits': return k.stocks.every((x) => at(w.stocks, x).insideLimit);
     case 'longestWeekCut':
       return longestWeek(w).perCrew <= w.verdict.openingLongestWeek - k.shifts && w.groups.every((g) => g.freeTime.women >= 0 && g.freeTime.men >= 0);
-    // Counted from the opening of each named group: job 8 of docs/BUILD_PLAN.md. No scenario in play asks for it yet.
-    case 'groupWeekCut': return false;
+    case 'groupWeekCut': return k.groups.every(({ group, sex }) => {
+      const def = at(s.groups, group);
+      return at(w.groups, group).weekPerCrew[sex] <= weekPerCrew(def.week, def.crews)[sex] - k.shifts && owedDone(c, rw, def.region);
+    });
     case 'hoursPerDay': return longestWeek(w).perCrew * s.rules.shiftHours <= k.hours * 1000 * 7;
     case 'deliveriesVoluntary':
       return w.orders.every((o) => !deliveries(o) || o.status !== 'running' || o.firstRound > rw.round

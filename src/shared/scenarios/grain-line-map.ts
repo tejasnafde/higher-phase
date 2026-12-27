@@ -70,7 +70,7 @@ export const grainLineMap: MapDef = {
       ],
     },
     {
-      id: GROUND.harbour, key: 'harbour', name: 'The port and the mill district', region: REGION.harbour, at: { x: -6600, y: -11000 }, cell: 100, loading: loading(3),
+      id: GROUND.harbour, key: 'harbour', name: 'The port and the mill district', region: REGION.harbour, at: { x: -6600, y: -11000 }, cell: 100, loading: loading(4),
       rows: [
         'hhhhhhhhhhhhhhrhhhhlhhhhhhwwwwww',
         'hhhhhhhhhhhhhhrhhhhlhhhhhhwwwwww',
@@ -120,7 +120,7 @@ export const grainLineMap: MapDef = {
       ],
     },
     {
-      id: GROUND.junction, key: 'junction', name: 'Rewari', region: REGION.junction, at: { x: -1600, y: 1000 }, cell: 100, loading: loading(2),
+      id: GROUND.junction, key: 'junction', name: 'Rewari', region: REGION.junction, at: { x: -1600, y: 1000 }, cell: 100, loading: loading(3),
       rows: [
         'fffffffflfffffffffffffffffffffff',
         'fffffffflfffffffffffffffffffffff',
@@ -189,7 +189,7 @@ export const grainLineMap: MapDef = {
       note: 'Silo, bulk loading, cleaning and a dryer for paddy, beside a siding a whole train fits in. It ends the carrying of sacks, and the wage of those who carry them.',
       siteKinds: ['store'], touches: [{ what: 'track', type: null, within: 1, length: 7 }], most: 1, kit: oneKit, technique: TECHNIQUE.railhead,
       stages: [groundwork([need(GOOD.masonry, 2)], 8), frame([need(GOOD.steelwork, 1)], 10), fitting],
-      uses: [{ key: 'open', name: 'Loading trains', effects: [{ kind: 'loading', slots: fx(2) }] }],
+      uses: [{ key: 'open', name: 'Loading trains', effects: [{ kind: 'loading', slots: fx(3) }] }],
       demolition: [crews(8)], salvage: [need(GOOD.steelwork, 0.5)],
     }),
     building({
@@ -203,12 +203,12 @@ export const grainLineMap: MapDef = {
     building({
       id: BUILDING.coveredStore, key: 'coveredStore', name: 'Covered store', menu: 'stores', size: { w: 2, d: 2 },
       note: 'A roof over the plinths. It saves little grain, because little is lost. It saves the work of covering the stacks, and trains can be loaded in the rain.',
-      siteKinds: ['store'], touches: [besideRoad], most: 2,
+      siteKinds: ['store'], touches: [besideRoad], most: 1,
       stages: [groundwork([need(GOOD.masonry, 1)], 4), frame([need(GOOD.steelwork, 1)], 6)],
       uses: [{
         key: 'open', name: 'Storing grain', effects: [
           { kind: 'takesOver', process: PROCESS.plinthLoss, runs: fx(1) }, { kind: 'takesOver', process: PROCESS.coverStacks, runs: fx(1) },
-          { kind: 'loading', slots: fx(0.5) },
+          { kind: 'loading', slots: fx(0.25) },
         ],
       }],
       salvage: [need(GOOD.steelwork, 0.5)],
@@ -275,8 +275,8 @@ export const grainLineMap: MapDef = {
 
   lineWorks: [
     {
-      id: LINE_WORK.siding, key: 'siding', name: 'Siding', kind: 'siding', minCells: 7, maxCells: 12, terrain: ['open', 'yard', 'field', 'common'], loading: fx(1),
-      note: 'A track off the line where a whole train can stand while it is loaded. A railhead needs one.',
+      id: LINE_WORK.siding, key: 'siding', name: 'Siding', kind: 'siding', minCells: 7, maxCells: 12, terrain: ['open', 'yard', 'field', 'common'], loading: FIXED_ZERO,
+      note: 'A track off the line where a whole train can stand while it is loaded. By itself it loads nothing. A railhead needs one.',
       stages: [groundwork([need(GOOD.steelwork, 0.2), need(GOOD.masonry, 0.1)], 8)],
     },
     {

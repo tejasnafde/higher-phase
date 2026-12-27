@@ -115,7 +115,11 @@ describe('work on the line', () => {
 
   it('counts sidings into what a district can load', () => {
     expect(loadingOf(grainLine, open().works!, GROUND.plain)).toBe(fx(2));
-    expect(loadingOf(grainLine, withSiding().works!, GROUND.plain)).toBe(fx(3));
+    // A siding of the grain line loads nothing by itself; one that did would count.
+    const loads = structuredClone(grainLine);
+    loads.map!.lineWorks[LINE_WORK.siding]!.loading = fx(1);
+    expect(loadingOf(grainLine, withSiding().works!, GROUND.plain)).toBe(fx(2));
+    expect(loadingOf(loads, withSiding().works!, GROUND.plain)).toBe(fx(3));
     expect(loadingOf(grainLine, open().works!, GROUND.harbour)).toBe(fx(4));
   });
 });

@@ -68,7 +68,8 @@ function site(
   s: Pick<SiteDef, 'id' | 'key' | 'name' | 'region'> & Partial<SiteDef>, kind: SiteKind, x: number, y: number, work: [ProcessId, number][] = [], stock: Quantity[] = [],
 ): SiteDef {
   return {
-    kind, capacity: work.map(([p, runs]) => ({ process: p, runs: fx(runs) })), kitSlots: 0, techniques: [], openingTechnique: null, stock, reserves: [],
+    // The opening plan floods the paddy; the other crop is there to be chosen.
+    kind, capacity: work.map(([p, runs]) => ({ process: p, runs: fx(runs), ...(p === PROCESS.otherCrop ? { idleAtStart: true } : {}) })), kitSlots: 0, techniques: [], openingTechnique: null, stock, reserves: [],
     governance: council, at: { x, y }, ...s,
   };
 }
@@ -185,6 +186,7 @@ export const grainLine: Scenario = {
   processes: [
     process({
       id: PROCESS.sowWheat, key: 'sowWheat', name: 'Sow and water the wheat', inputs: [q(GOOD.grain, 1)], outputs: [q(GOOD.crop, 1)], shifts: [anyCrew(8)], season: [3], takes: 2,
+      seedOnly: true,
       ecology: [{ stock: STOCK.groundwater, amount: fx(0.07) }], note: 'Takes the seed. What is not sown is not reaped.',
     }),
     process({
@@ -192,23 +194,23 @@ export const grainLine: Scenario = {
       note: 'What this line can count on after the pledges to other cities. The pledges are invented.',
     }),
     // Brief 09, section 7: the water table falls about 0.49 m a year (starred: check before it is shown). Paddy takes most of it; the split is invented.
-    process({ id: PROCESS.paddy, key: 'paddy', name: 'Plant and flood the paddy', shifts: [anyCrew(16)], season: [2], ecology: [{ stock: STOCK.groundwater, amount: fx(0.35) }], note: 'Goes to other cities by pledge. This line pays for it in water.' }),
-    process({ id: PROCESS.otherCrop, key: 'otherCrop', name: 'Plant maize and pulses instead', shifts: [anyCrew(14)], season: [2], ecology: [{ stock: STOCK.groundwater, amount: fx(0.1) }], note: 'Only if the common plan guarantees to take the crop.' }),
-    process({ id: PROCESS.loadByHand, key: 'loadByHand', name: 'Carry sacks to the wagons', shifts: [anyCrew(42)], note: 'The heaviest work on the Plain, done by those with no land.' }),
-    process({ id: PROCESS.coverStacks, key: 'coverStacks', name: 'Cover and uncover the stacks', shifts: [anyCrew(5)] }),
+    process({ id: PROCESS.paddy, key: 'paddy', name: 'Plant and flood the paddy', shifts: [anyCrew(16)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.35) }], note: 'Goes to other cities by pledge. This line pays for it in water.' }),
+    process({ id: PROCESS.otherCrop, key: 'otherCrop', name: 'Plant maize and pulses instead', shifts: [anyCrew(18)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.1) }], note: 'Only if the common plan guarantees to take the crop.' }),
+    process({ id: PROCESS.loadByHand, key: 'loadByHand', name: 'Carry sacks to the wagons', shifts: [anyCrew(11)], loads: fx(2), owed: 'loading', note: 'The heaviest work on the Plain, done by those with no land.' }),
+    process({ id: PROCESS.coverStacks, key: 'coverStacks', name: 'Cover and uncover the stacks', shifts: [anyCrew(5)], owed: 'covering' }),
     process({ id: PROCESS.plinthLoss, key: 'plinthLoss', name: 'Rain on the plinths', kind: 'loss', inputs: [q(GOOD.grain, 0.25)], season: [2], note: 'Little is lost. What fails is despatch.' }),
-    process({ id: PROCESS.runRailhead, key: 'runRailhead', name: 'Run the silo and the loader', shifts: [trainedCrew(1), anyCrew(9)] }),
+    process({ id: PROCESS.runRailhead, key: 'runRailhead', name: 'Run the silo and the loader', shifts: [anyCrew(10)], loads: fx(5), owed: 'loading' }),
     process({
       id: PROCESS.cookAtHome, key: 'cookAtHome', name: 'Cook at home', kind: 'household', inputs: [q(GOOD.grain, 0.25)], outputs: [q(GOOD.meals, 1)],
       shifts: [{ kind: 'household', skill: null, shifts: fx(1.5) }], note: 'No rota shows it. Nearly all of it is done by women.',
     }),
-    process({ id: PROCESS.kitchen, key: 'kitchen', name: 'Cook in common', inputs: [q(GOOD.grain, 0.2)], outputs: [q(GOOD.meals, 1)], shifts: [anyCrew(0.3)], note: 'A fifth of the plate is jowar, bajra and pulses from Maharashtra, so less comes from the Plain.' }),
+    process({ id: PROCESS.kitchen, key: 'kitchen', name: 'Cook in common', inputs: [q(GOOD.grain, 0.19)], outputs: [q(GOOD.meals, 1)], shifts: [anyCrew(0.3)], note: 'Part of the plate is jowar, bajra and pulses from Maharashtra, so less comes from the Plain.' }),
     process({ id: PROCESS.canteen, key: 'canteen', name: 'Cook in a canteen', inputs: [q(GOOD.grain, 0.25)], outputs: [q(GOOD.meals, 1)], shifts: [anyCrew(0.8)] }),
     process({ id: PROCESS.creche, key: 'creche', name: 'Look after children together', shifts: [anyCrew(2)] }),
-    process({ id: PROCESS.workDocks, key: 'workDocks', name: 'Work the docks', shifts: [anyCrew(20)], note: 'Ships and stores outside the six rows.' }),
-    process({ id: PROCESS.unloadByHand, key: 'unloadByHand', name: 'Unload grain by head-load', shifts: [anyCrew(9)] }),
-    process({ id: PROCESS.workshops, key: 'workshops', name: 'Work the small workshops', shifts: [anyCrew(30)], note: 'Goes to the whole city, outside the six rows.' }),
-    process({ id: PROCESS.masonry, key: 'masonry', name: 'Make brick and block', outputs: [q(GOOD.masonry, 1)], shifts: [anyCrew(6)] }),
+    process({ id: PROCESS.workDocks, key: 'workDocks', name: 'Work the docks', shifts: [anyCrew(20)], owed: 'docks', note: 'Ships and stores outside the six rows.' }),
+    process({ id: PROCESS.unloadByHand, key: 'unloadByHand', name: 'Unload grain by head-load', shifts: [anyCrew(9)], loads: fx(4), owed: 'unloading' }),
+    process({ id: PROCESS.workshops, key: 'workshops', name: 'Work the small workshops', shifts: [anyCrew(30)], owed: 'workshops', note: 'Goes to the whole city, outside the six rows.' }),
+    process({ id: PROCESS.masonry, key: 'masonry', name: 'Make brick and block', outputs: [q(GOOD.masonry, 1)], shifts: [anyCrew(6)], owed: 'masonry' }),
     process({ id: PROCESS.benchClass, key: 'benchClass', name: 'Class at the bench', inputs: [q(GOOD.seats, 1)], shifts: [trainedCrew(8), anyCrew(2)], trains: [{ skill: SKILL.trained, crews: fx(0.25) }], note: 'The seat is the instructor\'s, from the Works.' }),
     process({ id: PROCESS.workshopClass, key: 'workshopClass', name: 'Class in the workshop', inputs: [q(GOOD.seats, 1)], shifts: [trainedCrew(8), anyCrew(2)], trains: [{ skill: SKILL.trained, crews: fx(0.5) }] }),
     process({ id: PROCESS.kitByHand, key: 'kitByHand', name: 'Build a kit', outputs: [q(GOOD.kits, 1)], shifts: [trainedCrew(5), anyCrew(15)], season: [1], takes: 3, note: 'Three rounds\' work, ready for the fitting round.' }),
@@ -216,7 +218,11 @@ export const grainLine: Scenario = {
     process({ id: PROCESS.refit, key: 'refit', name: 'Refit the shop', shifts: [anyCrew(18)], season: [4], note: 'Leaves two trained shifts for the fitter who travels with the kit.' }),
     process({ id: PROCESS.steelwork, key: 'steelwork', name: 'Make rails and frames', outputs: [q(GOOD.steelwork, 1.5)], shifts: [anyCrew(10)] }),
     process({ id: PROCESS.localKitchen, key: 'localKitchen', name: 'Canteen from local farms', outputs: [q(GOOD.meals, 1)], shifts: [anyCrew(3)], note: 'No grain from this line.' }),
-    process({ id: PROCESS.runYard, key: 'runYard', name: 'Run the yard and the trains', shifts: [anyCrew(18)] }),
+    process({ id: PROCESS.runYard, key: 'runYard', name: 'Run the yard and the trains', shifts: [anyCrew(18)], owed: 'yard' }),
+    process({
+      id: PROCESS.stackHarvest, key: 'stackHarvest', name: 'Weigh, fill and stack the harvest', shifts: [anyCrew(27)], season: [1, 2, 3], owed: 'stacking',
+      note: 'Done by those who come from Bihar and eastern Uttar Pradesh for the season. A silo ends it, and with it their wage.',
+    }),
   ],
 
   skills: [{ id: SKILL.trained, key: 'trained', name: 'Trained crew', good: GOOD.trained, shiftsPerCrew: fx(5) }],
@@ -229,12 +235,12 @@ export const grainLine: Scenario = {
     }, 2, 2, 3, 2),
     group({
       id: GROUP.migrants, key: 'migrants', name: 'Harvest and mandi workers from the east', region: REGION.plain,
-      week: [...week('women', [[SITE.mandi, 7]], 1.5, 2, 1.1), ...week('men', [[SITE.mandi, 30]], 0, 4, 0.8)],
-      comes: { rounds: [1, 2, 3], from: 'Bihar and eastern Uttar Pradesh', service: SERVICE.migrantsTrain, seats: FIXED_ONE },
+      week: [...week('women', [[SITE.mandi, 7]], 1.5, 2, 1.1), ...week('men', [[SITE.mandi, 29]], 0, 4, 0.8)],
+      comes: { rounds: [1, 2, 3], from: 'Bihar and eastern Uttar Pradesh', service: SERVICE.migrantsTrain, seats: FIXED_ONE, sheltered: fx(3) },
     }, 1, 3, 0, 1),
-    group({ id: GROUP.settlement, key: 'settlement', name: 'Workers of the informal settlements', region: REGION.harbour, week: [...week('women', [[SITE.workshops, 18]], 9, 7, 8), ...week('men', [[SITE.workshops, 12], [SITE.harbourBuilders, 6]], 0, 4, 3)] }, 3, 3, 4, 5),
-    group({ id: GROUP.dockers, key: 'dockers', name: 'Dock workers and head-loaders', region: REGION.harbour, week: [...week('women', [[SITE.docks, 5]], 3, 1, 1), ...week('men', [[SITE.docks, 24]], 0, 4, 2)] }, 1, 3, 3, 4),
-    group({ id: GROUP.instructors, key: 'instructors', name: 'Instructors', region: REGION.harbour, skills: [{ skill: SKILL.trained, crews: fx(2) }], week: [...week('women', [[SITE.dockSchool, 5]], 1.5, 1, 1.5), ...week('men', [[SITE.dockSchool, 5]], 1.5, 1, 0.5)] }, 1, 1, 1, 1),
+    group({ id: GROUP.settlement, key: 'settlement', name: 'Workers of the informal settlements', region: REGION.harbour, week: [...week('women', [[SITE.workshops, 18]], 7.5, 8.5, 8), ...week('men', [[SITE.workshops, 12], [SITE.harbourBuilders, 6]], 0, 4, 3)] }, 3, 3, 4, 5),
+    group({ id: GROUP.dockers, key: 'dockers', name: 'Dock workers and head-loaders', region: REGION.harbour, week: [...week('women', [[SITE.docks, 2]], 6, 1, 1), ...week('men', [[SITE.docks, 27]], 0, 4, 2)] }, 1, 3, 3, 4),
+    group({ id: GROUP.instructors, key: 'instructors', name: 'Instructors', region: REGION.harbour, skills: [{ skill: SKILL.trained, crews: fx(2) }], week: [...week('women', [[SITE.dockSchool, 5]], 0.75, 1, 1.5), ...week('men', [[SITE.dockSchool, 5]], 0.75, 1, 0.5)] }, 1, 1, 1, 1),
     group({ id: GROUP.engineers, key: 'engineers', name: 'Contract engineering workers', region: REGION.works, skills: [{ skill: SKILL.trained, crews: fx(2) }], week: [...week('women', [[SITE.kitShop, 6]], 0, 2, 2), ...week('men', [[SITE.kitShop, 24]], 0, 4, 2)] }, 1, 3, 3, 3),
     group({ id: GROUP.worksCooks, key: 'worksCooks', name: 'Canteen crews, Works', region: REGION.works, week: [...week('women', [[SITE.worksCanteen, 10]], 0, 4, 4), ...week('men', [[SITE.worksCanteen, 5]], 0, 2, 1)] }, 2, 1, 2, 2),
     group({ id: GROUP.trainCrews, key: 'trainCrews', name: 'Train crews and yard staff', region: REGION.junction, week: [...week('women', [[SITE.yard, 6]], 0, 2, 1.3), ...week('men', [[SITE.yard, 12]], 0, 4, 2.6)] }, 1, 2, 2, 2),
@@ -261,22 +267,25 @@ export const grainLine: Scenario = {
   techniques: [
     card({
       id: TECHNIQUE.openPlinths, key: 'openPlinths', name: 'Open plinths and sacks',
-      processes: [{ process: PROCESS.loadByHand, runs: FIXED_ONE }, { process: PROCESS.coverStacks, runs: FIXED_ONE }, { process: PROCESS.plinthLoss, runs: FIXED_ONE }],
+      processes: [
+        { process: PROCESS.loadByHand, runs: FIXED_ONE }, { process: PROCESS.stackHarvest, runs: FIXED_ONE }, { process: PROCESS.coverStacks, runs: FIXED_ONE },
+        { process: PROCESS.plinthLoss, runs: FIXED_ONE },
+      ],
       makes: { goods: [], forRegions: [REGION.plain], need: 'Eight loads leave in a year.' },
     }),
     card({
       id: TECHNIQUE.railhead, key: 'railhead', name: 'Build the railhead', answer: 'holdOutput',
-      processes: [{ process: PROCESS.runRailhead, runs: FIXED_ONE }, { process: PROCESS.coverStacks, runs: FIXED_ONE }, { process: PROCESS.plinthLoss, runs: FIXED_ONE }],
+      processes: [{ process: PROCESS.runRailhead, runs: FIXED_ONE }],
       makes: { goods: [GOOD.grain], forRegions: [REGION.plain, REGION.harbour], need: 'Two loads a year that now stand while their trains do not leave.' },
-      hours: { saved: fx(42), build: fx(20), staff: fx(10), train: FIXED_ZERO, repair: FIXED_ZERO },
-      weeks: [{ group: GROUP.labourers, sex: 'women', change: fx(-8) }, { group: GROUP.migrants, sex: 'men', change: fx(-24) }],
+      hours: { saved: fx(43), build: fx(28), staff: fx(10), train: FIXED_ZERO, repair: FIXED_ZERO },
+      weeks: [{ group: GROUP.labourers, sex: 'women', change: fx(-6) }, { group: GROUP.migrants, sex: 'men', change: fx(-29) }],
       kits: oneKit, mastery: learns, operators: { crews: trainedOne, trainedAt: SITE.dockSchool }, upkeep: worksHolds, fitting: byFitter,
     }),
     card({
       id: TECHNIQUE.commonKitchen, key: 'commonKitchen', name: 'Equip a common kitchen', answer: 'holdOutput', processes: [{ process: PROCESS.kitchen, runs: fx(10) }],
       makes: { goods: [GOOD.meals], forRegions: [REGION.harbour], need: 'Meals for those who live near, part of them from grain grown in Maharashtra.' },
-      hours: { saved: fx(15), build: fx(14), staff: fx(3), train: FIXED_ZERO, repair: FIXED_ZERO },
-      weeks: [{ group: GROUP.settlement, sex: 'women', change: fx(-9) }, { group: GROUP.dockers, sex: 'women', change: fx(-3) }],
+      hours: { saved: fx(13.5), build: fx(14), staff: fx(2.7), train: FIXED_ZERO, repair: FIXED_ZERO },
+      weeks: [{ group: GROUP.settlement, sex: 'women', change: fx(-7.5) }, { group: GROUP.dockers, sex: 'women', change: fx(-6) }],
       kits: oneKit, mastery: learns, operators: { crews: [], trainedAt: SITE.dockSchool }, upkeep: worksHolds, fitting: byFitter,
     }),
     card({ id: TECHNIQUE.benchClass, key: 'benchClass', name: 'Class at the bench', processes: [{ process: PROCESS.benchClass, runs: FIXED_ONE }], makes: { goods: [GOOD.trained], forRegions: [REGION.harbour], need: 'One trained crew a year.' } }),
@@ -348,7 +357,7 @@ export const grainLine: Scenario = {
     through: { kind: 'years', years: [3, 4] },
     conditions: [
       { kind: 'needMet', good: GOOD.meals },
-      { kind: 'reserveKept', site: SITE.seedStore, good: GOOD.grain, amount: fx(2) },
+      { kind: 'reserveKept', site: SITE.seedStore, good: GOOD.grain, amount: fx(1.8) },
       { kind: 'insideLimits', stocks: [STOCK.groundwater] },
       { kind: 'groupWeekCut', groups: [{ group: GROUP.labourers, sex: 'women' }, { group: GROUP.settlement, sex: 'women' }], shifts: FIXED_ONE },
       { kind: 'deliveriesVoluntary' },
