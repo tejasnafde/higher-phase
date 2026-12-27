@@ -143,8 +143,7 @@ Reads `net.ts`, `sim.ts`, `commands.ts`, `constants.ts`.
    order takes over.
 6. `signal/`: a Cloudflare Worker with one Durable Object per room code. The
    design is in ARCHITECTURE.md; `../voidstrike/signal` is the model, with this
-   game's own room namespace; the relay is new. Whether it goes out as part of
-   voidstrike's Worker or as its own is the owner's choice. Test it locally. Do not deploy it and do not
+   game's own room namespace; the relay is new. It goes out as its own Worker (owner, 2026-12-27). Test it locally. Do not deploy it and do not
    touch any Cloudflare account. Ask before adding `wrangler`: it is large.
 7. Until the sim exists, test against a small fake `Sim` that keeps the
    contract.

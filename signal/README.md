@@ -32,7 +32,9 @@ has the design; `src/net/room-protocol.ts` has every message.
 
 ## Before it is deployed
 The Worker has run only against a stand-in for the platform
-(`tests/net/worker.test.ts`). The owner decides:
+(`tests/net/worker.test.ts`). The owner chose on 2026-12-27: **its own Worker**, so this game and voidstrike
+cannot break each other. `wrangler` is added only when it is deployed, and
+nothing is deployed until the owner says so. The two options were:
 
 1. **Its own Worker** (`wrangler.jsonc` is ready), or **part of voidstrike's**:
    export `HigherPhaseRoom` there, bind it as `HIGHER_PHASE_ROOMS` with its own

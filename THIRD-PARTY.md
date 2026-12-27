@@ -31,9 +31,8 @@ versions are in `pnpm-lock.yaml`. Licences were read from each package's own
 | vite | 8.4.6 | Dev server and build | No | MIT | https://github.com/vitejs/vite |
 | vitest | 5.1.2 | Tests | No | MIT | https://github.com/vitest-dev/vitest |
 
-One package that Vite brings along, lightningcss, is under MPL 2.0, which the
-table above leaves to the owner. It is a build tool, is not changed here and
-does not ship with the game. The owner's yes is still to be recorded.
+One package that Vite brings along, lightningcss, is under MPL 2.0. The owner
+approved it on 2026-12-27: it is a build tool and is not shipped in the game.
 
 ## Assets and data
 
