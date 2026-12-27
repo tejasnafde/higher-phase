@@ -21,6 +21,8 @@ export interface MapRenderer extends GameRenderer {
   readonly cost: Cost;
   /** For the bench alone, to see what is drawn. */
   readonly stage: Stage;
+  /** Where a service's train is drawn, and where it is heading in degrees clockwise from north; null when it does not run. */
+  train(service: number): (Flat & { heading: number }) | null;
   /** Whether every district stands. */
   readonly whole: boolean;
 }
@@ -100,6 +102,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     cost: stage.cost,
     stage,
     get whole() { return world.whole; },
+    train: (service) => world.fleet.headAt(service),
     camera: report,
     look(at, asked, heading, slant) {
       const distance = Math.min(FURTHEST, Math.max(NEAREST, asked));
@@ -126,7 +129,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
       stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
       world.lay(frame?.state.works?.stretches ?? NO_STRETCHES);
-      if (!stage.without.has('fill')) world.see(pose.heading);
+      if (!stage.without.has('fill')) world.see(pose.heading, frame, dt);
       stage.draw();
       report.scale = scaleAt(pose.distance);
       report.nearness = nearnessAt(pose.distance);

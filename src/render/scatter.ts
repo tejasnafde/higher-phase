@@ -18,6 +18,8 @@ export interface Model {
   finish: Finish;
   /** Which of the lods throws the shadow; the last if left out. Null throws none. */
   shade?: number | null;
+  /** A few boxes that throw its shadow far off, where its last form would be too much. */
+  mass?: BufferGeometry;
   /** Too small for its shadow to be seen from afar. */
   small?: boolean;
 }
@@ -42,6 +44,56 @@ export interface Stand {
 }
 
 const BLOCK = 250;
+
+/** One mesh for `n` things of a form, on a scene and with nothing in it yet. */
+export function crowd(name: string, kind: Finish, geometry: BufferGeometry, material: ShaderMaterial, n: number, scene: Scene): InstancedMesh {
+  const own = new BufferGeometry();
+  for (const [key, attribute] of Object.entries(geometry.attributes)) own.setAttribute(key, attribute);
+  own.setIndex(geometry.index);
+  const tint = new InstancedBufferAttribute(new Uint8Array(n * 4), 4, true);
+  const walk = new InstancedBufferAttribute(new Float32Array(n * 4), 4);
+  tint.setUsage(DynamicDrawUsage);
+  walk.setUsage(DynamicDrawUsage);
+  own.setAttribute('iTint', tint);
+  own.setAttribute('iWalk', walk);
+  const mesh = new InstancedMesh(own, material, n);
+  mesh.name = name;
+  // Whatever has holes in it goes last: before it, the GPU can throw away what is hidden.
+  mesh.renderOrder = kind === 'leaves' || kind === 'stalks' ? 8 : 0;
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.visible = false;
+  scene.add(mesh);
+  return mesh;
+}
+/** Sends the first `count` of a crowd to the GPU. */
+export function send(mesh: InstancedMesh, count: number): void {
+  mesh.count = count;
+  mesh.visible = count > 0;
+  if (count === 0) return;
+  sendPart(mesh.instanceMatrix, count * 16);
+  sendPart(mesh.geometry.attributes.iTint as InstancedBufferAttribute, count * 4);
+  sendPart(mesh.geometry.attributes.iWalk as InstancedBufferAttribute, count * 4);
+}
+function sendPart(a: InstancedBufferAttribute, length: number): void {
+  a.clearUpdateRanges();
+  a.addUpdateRange(0, length);
+  a.needsUpdate = true;
+}
+/** The sides and the near edge of what a camera sees, as planes that look inward. The sides stand `wide` times as far out and `slack` metres more. */
+export function sidesOf(camera: PerspectiveCamera, m: Matrix4, out: readonly Vector4[], wide: number, slack: number): void {
+  const e = m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+  for (let i = 0; i < 5; i += 1) {
+    const s = i % 2 === 0 ? 1 : -1;
+    const k = i < 2 ? 0 : i < 4 ? 1 : 2;
+    const w = i < 4 ? wide : 1;
+    const p = out[i] as Vector4;
+    p.set((e[3] as number) * w + s * (e[k] as number), (e[7] as number) * w + s * (e[k + 4] as number), (e[11] as number) * w + s * (e[k + 8] as number), (e[15] as number) * w + s * (e[k + 12] as number));
+    p.divideScalar(Math.hypot(p.x, p.y, p.z));
+    p.w += slack;
+  }
+}
 
 class Flock {
   private readonly n: number;
@@ -99,27 +151,7 @@ class Flock {
       open.to = i + 1;
       open.r = Math.max(open.r, BLOCK * 0.71 + reach * big + way / 2);
     }
-    const make = (geometry: BufferGeometry, material: ShaderMaterial, scene: Scene): InstancedMesh => {
-      const own = new BufferGeometry();
-      for (const [name, attribute] of Object.entries(geometry.attributes)) own.setAttribute(name, attribute);
-      own.setIndex(geometry.index);
-      const tint = new InstancedBufferAttribute(new Uint8Array(n * 4), 4, true);
-      const walk = new InstancedBufferAttribute(new Float32Array(n * 4), 4);
-      tint.setUsage(DynamicDrawUsage);
-      walk.setUsage(DynamicDrawUsage);
-      own.setAttribute('iTint', tint);
-      own.setAttribute('iWalk', walk);
-      const mesh = new InstancedMesh(own, material, n);
-      mesh.name = this.name;
-      // Whatever has holes in it goes last: before it, the GPU can throw away what is hidden.
-      mesh.renderOrder = model.finish === 'leaves' || model.finish === 'stalks' ? 8 : 0;
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-      mesh.frustumCulled = false;
-      mesh.count = 0;
-      mesh.visible = false;
-      scene.add(mesh);
-      return mesh;
-    };
+    const make = (geometry: BufferGeometry, material: ShaderMaterial, scene: Scene): InstancedMesh => crowd(this.name, model.finish, geometry, material, n, scene);
     this.meshes = model.lods.map((l) => make(l.geometry, materials.picture, stage.scene));
     this.counts = model.lods.map(() => 0);
     if (model.shade !== null) {
@@ -129,7 +161,7 @@ class Flock {
       const formOf = (k: number): BufferGeometry => (model.lods[k] as Model['lods'][number]).geometry;
       this.shade[0] = make(formOf(fine), materials.shadow, map);
       if (fine !== last) this.shade[1] = make(formOf(last), materials.shadow, map);
-      if (!model.small && !this.moves) this.shade[2] = make(formOf(last), materials.shadow, stage.shades[1]);
+      if (!model.small && !this.moves) this.shade[2] = make(model.mass ?? formOf(last), materials.shadow, stage.shades[1]);
     }
   }
 
@@ -148,17 +180,6 @@ class Flock {
       w[to * 4 + k] = this.walk[i * 4 + k] as number;
     }
   }
-  private static send(mesh: InstancedMesh, count: number): void {
-    mesh.count = count;
-    mesh.visible = count > 0;
-    if (count === 0) return;
-    for (const [a, size] of [[mesh.instanceMatrix, 16], [mesh.geometry.attributes.iTint, 4], [mesh.geometry.attributes.iWalk, 4]] as [InstancedBufferAttribute, number][]) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, count * size);
-      a.needsUpdate = true;
-    }
-  }
-
   /** Picks what is in sight. */
   fill(planes: readonly Vector4[], eye: { x: number; y: number; z: number }, reach: number): void {
     const { ball, model } = this;
@@ -185,14 +206,14 @@ class Flock {
         }
       }
     }
-    for (let l = 0; l < lods.length; l += 1) Flock.send(this.meshes[l] as InstancedMesh, this.counts[l] as number);
+    for (let l = 0; l < lods.length; l += 1) send(this.meshes[l] as InstancedMesh, this.counts[l] as number);
   }
 
   /** Picks what throws a shadow into a map: everything within it, whichever way the camera looks, so that the map can be kept. */
   cast(k: 0 | 1, stage: Stage): void {
     const [fine, coarse, wide] = this.shade;
     const map = stage.shadows[k];
-    if (k === 0 && coarse && fine) Flock.send(map.texel > 0.3 ? fine : coarse, 0);
+    if (k === 0 && coarse && fine) send(map.texel > 0.3 ? fine : coarse, 0);
     const mesh = k === 1 ? wide : coarse && map.texel > 0.3 ? coarse : fine;
     if (!mesh) return;
     const { ball, model } = this;
@@ -217,7 +238,7 @@ class Flock {
         }
       }
     }
-    Flock.send(mesh, count);
+    send(mesh, count);
   }
   hide(): void { for (const m of [...this.meshes, ...this.shade]) if (m) { m.count = 0; m.visible = false; } }
   dispose(): void {
@@ -231,7 +252,7 @@ class Flock {
 }
 
 /** Whether a ball is on the inner side of every plane. */
-function inside(planes: readonly Vector4[], x: number, y: number, z: number, r: number): boolean {
+export function inside(planes: readonly Vector4[], x: number, y: number, z: number, r: number): boolean {
   for (const p of planes) if (p.x * x + p.y * y + p.z * z + p.w < -r) return false;
   return true;
 }
@@ -290,18 +311,8 @@ export class Scatter {
     if (reach !== this.reach) { this.reach = reach; this.fresh = true; }
     for (const k of [0, 1] as const) if (this.stage.shadows[k].stale) for (const f of this.flocks) f.cast(k, this.stage);
     if (!this.left(camera)) return;
-    const e = this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
     // Sides stand a little wider than the picture, for as far as the camera may go before this is done again.
-    const slack = this.stage.distance * 0.03;
-    for (let i = 0; i < 5; i += 1) {
-      const s = i % 2 === 0 ? 1 : -1;
-      const k = i < 2 ? 0 : i < 4 ? 1 : 2;
-      const wide = i < 4 ? 1.09 : 1;
-      const p = this.planes[i] as Vector4;
-      p.set((e[3] as number) * wide + s * (e[k] as number), (e[7] as number) * wide + s * (e[k + 4] as number), (e[11] as number) * wide + s * (e[k + 8] as number), (e[15] as number) * wide + s * (e[k + 12] as number));
-      p.divideScalar(Math.hypot(p.x, p.y, p.z));
-      p.w += slack;
-    }
+    sidesOf(camera, this.m, this.planes, 1.09, this.stage.distance * 0.03);
     for (const f of this.flocks) f.fill(this.planes, camera.position, reach);
   }
   /** Takes everything away, to be set up anew. */

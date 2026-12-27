@@ -52,7 +52,7 @@ export function layWorks(ground: GroundDef, net: Network, country: readonly Rect
     const [x0, z0] = [cx * 100, cy * 100];
     // Along the track what has come in, under the cranes; then roofs over the cutting; then the kits on their beds.
     if (cy === 5) {
-      for (let i = 0; i < 2; i += 1) for (let j = 0; j < 3; j += 1) if (rnd.odds(0.94)) put(rnd.odds(0.6) ? 'works.steelBayA' : 'works.steelBayB', { x: x0 + 27 + i * 47, z: z0 + 26 + j * 25, y: 0.05, turn: rnd.of([0, 180]), cell });
+      // The steel itself is the shop's store; building.ts lays it out from the state.
       if (cx % 2 === 0) put('works.gantry', { x: x0 + 50, z: z0 + 36, y: 0.05, cell });
     } else if (cy === 6 && cx % 4 !== 3) {
       for (let j = 0; j < 2; j += 1) for (let i = 0; i < 2; i += 1) {

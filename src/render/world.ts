@@ -1,12 +1,14 @@
 // The whole corridor on the stage: the land, four districts, and the country
 // and the railway between them. What the camera opens on is put up first; the
 // rest follows a few milliseconds at a time.
+import type { Frame } from '../shared/net';
 import type { GroundDef, MapDef, StretchState } from '../shared/works';
 import { District } from './district';
 import { layCountry, layLines, stationsOf } from './grounds/country';
 import { layHarbour } from './grounds/harbour';
 import { layJunction } from './grounds/junction';
 import { layWorks } from './grounds/works';
+import { Fleet } from './fleet';
 import { Land } from './land';
 import type { Layout, Town } from './lay';
 import { Network } from './network';
@@ -16,6 +18,7 @@ import { NearCrop } from './plain/crop';
 import { layPlain } from './plain/layout';
 import { ParcelMap } from './plain/parcels';
 import { clearOf } from './rails';
+import { Sites } from './sites';
 import type { Stage } from './stage';
 
 /** How far the country is drawn field by field round each ground. Together they cover the corridor without overlap. */
@@ -37,12 +40,15 @@ export class World {
   readonly network: Network;
   readonly districts = new Map<string, District>();
   private readonly land: Land;
+  readonly fleet: Fleet;
+  private readonly sites: Sites;
   private readonly crop: NearCrop;
   private readonly todo: Generator<void>[] = [];
   /** How far the land stays plain round each ground: to the edge of its fields, or only round the ground when they are not drawn. */
   private readonly reaches: { i: number; key: string; near: Rect; far: Rect; is: boolean | null }[] = [];
   private lines: District | null = null;
   private linesAre = '';
+  private begun = false;
   /** The towns by the stations; nothing is sown where they stand. */
   private readonly stations: Town[];
   constructor(private readonly stage: Stage, private readonly map: MapDef) {
@@ -50,6 +56,8 @@ export class World {
     this.land = new Land(stage);
     this.network = new Network(map);
     this.stations = stationsOf(map, this.network).flatMap((s) => [-1, 0, 1].map((k): Town => ({ x: s.at.x + s.heading.x * k * 260 - s.heading.z * 190, z: s.at.z + s.heading.z * k * 260 + s.heading.x * 190, r: 170 })));
+    this.fleet = new Fleet(stage, this.palette, this.network);
+    this.sites = new Sites(stage, this.palette, map, this.network, this.districts, this.todo);
     this.crop = new NearCrop(stage, this.palette.pair('stalks').picture);
     for (const g of map.grounds) this.todo.push(this.raise(g));
     this.todo.splice(1, 0, this.between());
@@ -63,7 +71,7 @@ export class World {
     const outer = COUNTRY[ground.key] ?? groundRect(ground);
     const country = ground.key === 'harbour' ? [outer] : around(outer, groundRect(ground));
     const lay: Record<string, () => Layout> = {
-      plain: () => layPlain(ground), works: () => layWorks(ground, this.network, country), junction: () => layJunction(ground, this.network, country), harbour: () => layHarbour(ground, this.network, country),
+      plain: () => layPlain(ground, this.network), works: () => layWorks(ground, this.network, country), junction: () => layJunction(ground, this.network, country), harbour: () => layHarbour(ground, this.network, country),
     };
     const plan = lay[ground.key]?.();
     if (!plan) return;
@@ -103,19 +111,31 @@ export class World {
     }
   }
   /** Call for each frame once the camera is set. */
-  see(heading: number): void {
+  see(heading: number, frame: Frame | null, dt: number): void {
+    if (frame) {
+      const first = !this.begun;
+      this.begun = true;
+      const before = this.todo.length;
+      this.sites.take(frame);
+      // What stands on the ground that the camera opens on belongs to the first picture.
+      if (first) { const own = this.todo.splice(before, 1)[0]; if (own) for (const _ of own) void _; }
+    }
     if (this.todo.length > 0) this.work(SLICE);
     this.land.see();
     for (const d of this.districts.values()) d.see();
+    this.sites.see();
     for (const r of this.reaches) {
       const seen = this.districts.get(r.key)?.seen ?? false;
       if (seen !== r.is) { r.is = seen; this.land.reach(r.i, seen ? r.near : r.far); }
     }
     this.lines?.see();
+    this.fleet.see(frame, dt);
     this.crop.fill(heading);
   }
   dispose(): void {
     this.crop.dispose();
+    this.fleet.dispose();
+    this.sites.dispose();
     this.lines?.dispose();
     for (const d of this.districts.values()) d.dispose();
     this.land.dispose();

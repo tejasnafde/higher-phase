@@ -68,23 +68,18 @@ export function layHarbour(ground: GroundDef, net: Network, country: readonly Re
       if (cy % 4 !== 1) put('port.shed', { x: 2528, y: 0.05, z, cell: at(2528, z) });
       if (cy % 3 !== 2) { put('port.shed', { x: 2214, y: 0.05, z, cell: at(2214, z) }); put('port.shed', { x: 2186.5, y: 0.05, z, cell: at(2186, z) }); }
     }
-    for (let i = 0; i < 9; i += 1) for (let j = 0; j < 7; j += 1) {
-      // Grain and steel off the ships, sorted by the hundred metres.
-      const [x, z] = [2392 + i * 12.6, z0 + 9 + j * 13];
-      const cell = at(x, z);
-      const kind = (cy + Math.floor(i / 5)) % 4;
-      if (rnd.odds(0.14)) { person(rnd.of(['loader', 'manWorks', 'womanWorks']), x, z, rnd.span(0, 360), { walk: [0, rnd.span(1, 2.2), rnd.next(), 0], cell }); continue; }
-      if (kind === 0) put(rnd.odds(0.8) ? 'mandi.stackBlue' : 'mandi.stackOpen', { x, z, y: 0.05, turn: rnd.of([0, 180]), cell });
-      else if (kind === 1 && i % 3 === 0 && j % 2 === 0) put(cy % 2 ? 'works.steelBayA' : 'works.steelBayB', { x: x + 13, z, y: 0.05, cell });
-      else if (kind === 2) for (let b = 0; b < 2; b += 1) put('mandi.sackPile', { x: x - 3 + b * 5.6, z: z + rnd.span(-1, 1), y: 0.06, turn: rnd.span(-3, 3), size: [1, rnd.span(0.9, 1.6), 1], cell });
-      else if (kind === 3) put('mandi.stackBlack', { x, z, y: 0.05, turn: rnd.of([0, 180]), cell });
-    }
+    // Between the sheds and the cranes lies what the docks have in store; building.ts puts it there from the state.
+    for (let i = 0; i < 9; i += 1) { const [x, z] = [2392 + rnd.next() * 100, z0 + 9 + Math.floor(rnd.next() * 7) * 13 + 6.5]; person(rnd.of(['loader', 'manWorks', 'womanWorks']), x, z, rnd.span(0, 360), { walk: [0, rnd.span(1, 2.2), rnd.next(), 0] }); }
     for (let i = 0; i < 11; i += 1) if (rnd.odds(0.6)) { const z = z0 + 6 + i * 8.6; put(rnd.of(['works.lorrySacks', 'works.lorrySacks', 'works.lorrySteel']), { x: 2250, z, y: 0.05, turn: rnd.of([90, -90]), colour: rnd.of(['#b3231d', '#c25a1e', '#2f5f8a', '#2f6d4f']), cell: at(2250, z) }); }
     for (let i = 0; i < 4; i += 1) if (rnd.odds(0.8)) { const z = z0 + 14 + i * 24; tree(rnd.of(['pipal', 'neem', 'neem', 'shisham']), 2150 + rnd.span(-2, 2), z, 0.95, at(2150, z)); }
     for (let i = 0; i < 6; i += 1) walker(rnd.of(['loader', 'loader', 'manWalks', 'womanWalks']), 2470 + rnd.span(0, 20), z0 + 8 + i * 15, 2566 + rnd.span(0, 8), z0 + 8 + i * 15 + rnd.span(-3, 3), 1.05);
-    // By the line: the grain that waits for shares to be sent on, and people going home between.
-    for (let i = 0; i < 4; i += 1) for (let j = 0; j < 7; j += 1) { const [x, z] = [2086 + i * 13, z0 + 9 + j * 13]; if (cy % 3 !== 0 && rnd.odds(0.8)) put(rnd.odds(0.6) ? 'mandi.stackBlue' : 'mandi.stackHalf', { x, z, y: 0.05, turn: rnd.of([0, 180]), cell: at(x, z) }); }
   }
+  // Bays marked on the paving and numbered by stripes, lamps over them, carts and boards left between.
+  yard.paint('#d9cfb8', 'plaster');
+  for (let z = 412; z < 1600; z += 52) for (const [x0, x1] of [[2384, 2508], [2062, 2140], [2280, 2350]] as const) for (let x = x0; x < x1; x += 31) yard.quad([ox + x, 0.14, oz + z + 0.22], [ox + Math.min(x1, x + 31), 0.14, oz + z + 0.22], [ox + Math.min(x1, x + 31), 0.14, oz + z - 0.22], [ox + x, 0.14, oz + z - 0.22]);
+  for (const x of [2384, 2446, 2508, 2062, 2140, 2280, 2350]) for (let z = 412; z < 1580; z += 52) yard.quad([ox + x - 0.22, 0.14, oz + z + 52], [ox + x + 0.22, 0.14, oz + z + 52], [ox + x + 0.22, 0.14, oz + z], [ox + x - 0.22, 0.14, oz + z]);
+  for (let z = 440; z < 1600; z += 104) for (const x of [2379, 2145]) put('mandi.mast', { x, z });
+  for (let i = 0; i < 70; i += 1) { const [x, z] = [rnd.of([rnd.span(2540, 2570), rnd.span(2064, 2138), rnd.span(2284, 2346)]), rnd.span(420, 1580)]; put(rnd.of(['mandi.sackPile', 'works.coils', 'rail.railStack', 'site.masonry', 'mandi.sackPile']), { x, z, y: 0.06, turn: rnd.span(0, 180) }); }
   traffic(kit, 'z', 420, 1580, 2366, ['works.lorrySacks', 'works.lorrySteel'], 8, 275);
   puffs.push({ x: ox + 2613, y: 27, z: oz + 624, life: 22, size: 20, rise: 1.4, thick: 0.2, ink: [0.4, 0.38, 0.36], many: 14 });
 
@@ -161,7 +156,7 @@ export function layHarbour(ground: GroundDef, net: Network, country: readonly Re
   // Borivali: the depot with its godowns and its buses and lorries drawn up.
   pave(kit, yard, 804, 1304, 1396, 1796, '#94897b');
   for (let cx = 8; cx < 14; cx += 1) for (const cy of [13, 15]) for (let k = 0; k < 3; k += 1) put('port.shed', { x: cx * 100 + 17 + k * 32, z: cy * 100 + 24, y: 0.05, turn: 0, cell: cy * 1000 + cx });
-  for (let cx = 8; cx < 14; cx += 1) for (const cy of [14, 16, 17]) for (let i = 0; i < 12; i += 1) if (rnd.odds(0.7)) put(rnd.of(['works.bus', 'works.bus', 'works.lorrySacks']), { x: cx * 100 + 6 + i * 7.6, z: cy * 100 + 40, y: 0.05, turn: rnd.of([0, 0, 180]), colour: rnd.of(['#b3231d', '#c25a1e', '#2f5f8a']), cell: cy * 1000 + cx });
+  for (let cx = 8; cx < 14; cx += 1) for (const cy of [16, 17]) for (let i = 0; i < 12; i += 1) if (rnd.odds(0.7)) put(rnd.of(['works.bus', 'works.bus', 'works.lorrySacks']), { x: cx * 100 + 6 + i * 7.6, z: cy * 100 + 40, y: 0.05, turn: rnd.of([0, 0, 180]), colour: rnd.of(['#b3231d', '#c25a1e', '#2f5f8a']), cell: cy * 1000 + cx });
 
   // Ground kept free: between the lanes, by the dock lines, and the dock school with its court.
   rough(kit, { x0: 204, z0: 1104, x1: 796, z1: 1296 }, 280, 1.3);

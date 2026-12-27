@@ -201,6 +201,11 @@ export class Network {
       return { x: gate.at.x + gate.inward.x * t + side.x * o, z: gate.at.z + gate.inward.z * t + side.z * o };
     });
   }
+  /** Metres from the line that comes in by a gate to a siding beside it, or null when it lies across that line. */
+  siding(ground: GroundDef, at: Flat, spot: TrackSpot): number | null {
+    const gate = gateOf(ground, at);
+    return gate && this.alongside(gate, spot) ? this.berth(ground, gate, 0, spot).off : null;
+  }
   /** Every gate of a ground: where stretches come in. */
   gates(ground: GroundDef): Flat[] {
     const out: Flat[] = [];

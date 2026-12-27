@@ -18,7 +18,7 @@ const WAY: readonly (readonly [at: number, x: number, z: number, distance: numbe
 
 export interface Measured {
   seconds: number; frames: number; median: number; p95: number; p99: number; worst: number; workMedian: number; workP95: number; script: number;
-  calls: number; triangles: number; heapMb: number | null; share: number; quality: string;
+  calls: number; triangles: number; /** Seconds into the flight, of sixty, where most was drawn and where the slowest frames were. */ mostAt: number; slowAt: string; heapMb: number | null; share: number; quality: string;
 }
 
 function place(t: number): [number, number, number, number] {
@@ -47,17 +47,22 @@ export function createFlight(map: MapRenderer, seconds: number, done: (m: Measur
   let share = 1;
   let over = false;
   let warm = 0;
+  let now60 = 0;
+  let mostAt = 0;
+  const slow: { ms: number; at: number }[] = [];
   const heap = (): number | null => (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
   let heap0: number | null = null;
   return {
     step(now) {
       // The first frames compile shaders; ?measure is about the ones after.
-      if (over || (warm += 1) < 20) return;
+      if (over || !map.whole || (warm += 1) < 20) return;
       if (start === 0) { start = now; last = now; heap0 = heap(); }
       if (now > last) times.push(now - last);
+      if (now - last > 24) slow.push({ ms: Math.round(now - last), at: Math.round(now60 * 10) / 10 });
       last = now;
       const t = (now - start) / 1000;
-      const [x, z, distance, heading] = place((Math.min(t, seconds) / seconds) * 60);
+      now60 = (Math.min(t, seconds) / seconds) * 60;
+      const [x, z, distance, heading] = place(now60);
       map.look({ x, z }, distance, heading);
       began = performance.now();
       if (t < seconds) return;
@@ -66,7 +71,7 @@ export function createFlight(map: MapRenderer, seconds: number, done: (m: Measur
       const of = (q: number, list = times): number => list[Math.min(list.length - 1, Math.floor(list.length * q))] ?? 0;
       const heap1 = heap();
       done({
-        seconds, frames: times.length, median: of(0.5), p95: of(0.95), p99: of(0.99), worst: of(1), workMedian: of(0.5, works), workP95: of(0.95, works), script: of(0.5, scripts), calls, triangles,
+        seconds, frames: times.length, median: of(0.5), p95: of(0.95), p99: of(0.99), worst: of(1), workMedian: of(0.5, works), workP95: of(0.95, works), script: of(0.5, scripts), calls, triangles, mostAt, slowAt: slow.sort((a, b) => b.ms - a.ms).slice(0, 14).map((k) => `${k.ms}@${k.at}`).join(' '),
         heapMb: heap0 === null || heap1 === null ? null : (heap1 - heap0) / 1048576, share, quality: map.quality ?? '',
       });
     },
@@ -77,7 +82,7 @@ export function createFlight(map: MapRenderer, seconds: number, done: (m: Measur
       scripts.push(script - began);
       works.push(performance.now() - began);
       calls = Math.max(calls, map.cost.calls);
-      triangles = Math.max(triangles, map.cost.triangles);
+      if (map.cost.triangles > triangles) { triangles = map.cost.triangles; mostAt = Math.round(now60); }
       share = Math.min(share, map.stage.pace.share);
     },
   };

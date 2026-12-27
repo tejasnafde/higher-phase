@@ -45,13 +45,8 @@ export function layJunction(ground: GroundDef, net: Network, country: readonly R
   }
   for (let cx = 10; cx < 23; cx += 1) if (cx % 4 !== 3) for (let k = 0; k < 3; k += 1) put('rail.goodsShed', { x: cx * 100 + 18 + k * 31, z: 1270, y: 0.05, cell: 12000 + cx });
   for (let cx = 10; cx < 23; cx += 1) {
-    // By the road: ranks of sacks and steel, and the lorries that bring and fetch them.
+    // By the road the lorries; what the yard has in store lies between them and the sheds, and comes from the state.
     const cell = 13000 + cx;
-    const kind = cx % 5;
-    for (let i = 0; i < 2; i += 1) {
-      const x = cx * 100 + 27 + i * 47;
-      if (kind === 1 || kind === 4) { put(kind === 1 ? 'works.steelBayA' : 'works.steelBayB', { x, z: 1330, y: 0.05, cell }); put('yard.brickStack', { x, z: 1352, y: 0.05, size: 1.6, cell }); } else for (let a = 0; a < 6; a += 1) for (let b = 0; b < 4; b += 1) if (rnd.odds(0.86)) put('mandi.sackPile', { x: x - 17 + a * 6.8, z: 1322 + b * 6.6, y: 0.06, turn: rnd.span(-2, 2), size: [1, rnd.span(0.9, 1.5), 1], cell });
-    }
     for (let i = 0; i < 10; i += 1) if (rnd.odds(0.5)) put(rnd.of(['works.lorrySacks', 'works.lorrySteel', 'works.lorrySacks']), { x: cx * 100 + 8 + i * 9, z: 1376, y: 0.05, turn: rnd.of([0, 180]), colour: rnd.of(['#b3231d', '#c25a1e', '#2f5f8a', '#2f6d4f']), cell });
     for (let i = 0; i < 7; i += 1) person(rnd.of(['manWorks', 'womanWorks', 'loader', 'manWalks']), cx * 100 + rnd.span(4, 96), rnd.of([1218, 1290, 1364]) + rnd.span(-4, 4), rnd.span(0, 360), { walk: [0, rnd.span(1, 2.2), rnd.next(), 0], cell });
   }

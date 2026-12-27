@@ -12,7 +12,7 @@ import { GRADES, Pace } from './pace';
 import type { RenderQuality } from '../shared/render';
 
 /** Above this distance people and carts are too small for their shadows to be seen to move. */
-const MOVERS_SEEN = 650;
+export const MOVERS_SEEN = 650;
 const AO_VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 /** What a frame cost, for the measuring page. */

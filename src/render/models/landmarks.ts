@@ -174,6 +174,13 @@ export const LANDMARKS = {
     rails(far);
     return { finish: 'solid', small: true, shade: null, lods: [{ geometry: near.build(), until: 260 }, { geometry: far.build(), until: 6000 }] };
   },
+  /** The way up on to a platform for those who carry: eight metres across, twenty long, the high end at z = 0. */
+  ramp: (): Model => {
+    const g = new Solid();
+    g.paint('#a8806a', 'paving').quad([-4, 0.05, 20], [4, 0.05, 20], [4, 1.72, 0], [-4, 1.72, 0]);
+    g.paint('#9b6450', 'brick').tri([-4, 0, 0], [-4, 0, 20], [-4, 1.72, 0]).tri([4, 0, 20], [4, 0, 0], [4, 1.72, 0]);
+    return one(g, 3000, { small: true });
+  },
   signal: (): Model => {
     const g = new Solid();
     g.paint('#d8d2c4', 'enamel').bar([0, 0, 0], [0, 5.4, 0], 0.08, 7).paint('#5a5a55', 'enamel').box(-0.4, 3.6, -0.5, 0.4, 3.66, 0.35, '');

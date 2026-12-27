@@ -11,8 +11,8 @@ import { layPlain } from '../../src/render/plain/layout';
 import { HOUSES, modelOf } from '../../src/render/registry';
 import { LAYERS } from '../../src/render/surfaces';
 
-const plan = layPlain(grainLineMap.grounds[0] as GroundDef);
 const net = new Network(grainLineMap);
+const plan = layPlain(grainLineMap.grounds[0] as GroundDef, net);
 const groundOf = (key: string): GroundDef => grainLineMap.grounds.find((g) => g.key === key) as GroundDef;
 const others: Record<string, () => Layout> = {
   works: () => layWorks(groundOf('works'), net, []), junction: () => layJunction(groundOf('junction'), net, []), harbour: () => layHarbour(groundOf('harbour'), net, []), country: () => layCountry(grainLineMap, net),
@@ -54,7 +54,7 @@ describe('models', () => {
 
 describe('the plain', () => {
   it('is the same for every player', () => {
-    const again = layPlain(grainLineMap.grounds[0] as GroundDef);
+    const again = layPlain(grainLineMap.grounds[0] as GroundDef, net);
     expect([...again.stands]).toEqual([...plan.stands]);
     expect(again.map.data).toEqual(plan.map.data);
   });

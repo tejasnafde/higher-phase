@@ -8,8 +8,9 @@ import { LIVERY } from '../models/machines';
 import { sweep, type Strip } from '../models/landmarks';
 import { kitFor, PLATFORM_Y, roadway, TRACK_Y, type Layout } from '../lay';
 import { WASHES } from '../models/village';
-import { blocksOf, type Rect } from '../place';
-import type { ModelKey } from '../registry';
+import { GAP, type Network } from '../network';
+import { blocksOf, type Flat, type Rect } from '../place';
+import { track, wideBed } from '../rails';
 import { Solid } from '../solid';
 import { harvesting, parcelsOf } from './parcels';
 
@@ -17,7 +18,7 @@ import { harvesting, parcelsOf } from './parcels';
 const OUT = 4600;
 const CROSSING = 950;
 
-export function layPlain(ground: GroundDef): Layout {
+export function layPlain(ground: GroundDef, net: Network): Layout {
   const { rnd, ox, oz, W, D, stands, spans, puffs, towns, map, put, cellOf, area, tree, person, walker, drive, settle, taken } = kitFor(ground, 1905);
   // Everything below is measured in metres from the north-west corner of the ground.
 
@@ -103,8 +104,8 @@ export function layPlain(ground: GroundDef): Layout {
     { from: [-21, 0.2], to: [-22.4, 0.6], colour: '#5c4c3c', surface: 'terrace', open: 0.6 }, { from: [-22.4, 0.6], to: [-30, 2.55], colour: '#a87e66', surface: 'terrace', open: 0.85 },
     { from: [-30, 2.55], to: [-38, 2.5], colour: '#c09a6a', surface: 'soil' }, { from: [-38, 2.5], to: [-47, 0], colour: '#8f7f42', surface: 'grass' },
   ];
-  const bodies = [new Solid(), new Solid(), new Solid(), new Solid(), new Solid()];
-  const [canal, rail, road, yard, pads] = bodies as [Solid, Solid, Solid, Solid, Solid];
+  const bodies = [new Solid(), new Solid(), new Solid(), new Solid()];
+  const [canal, rail, road, yard] = bodies as [Solid, Solid, Solid, Solid];
   sweep(canal, 'x', west, east, oz + canalZ, banks, 40, 0);
   // The branch that waters this side: narrower, brick lined, down to the railway.
   const branchX = 2850;
@@ -136,11 +137,20 @@ export function layPlain(ground: GroundDef): Layout {
     { from: [-2.1, TRACK_Y], to: [-4.4, 0.42], colour: '#8a7f76', surface: 'ballast' }, { from: [-4.4, 0.42], to: [-9, 0], colour: '#8d7c4a', surface: 'grass' },
   ], 40);
   for (let x = 0; x < W; x += 12) put('mark.track', { x: x + 6, y: TRACK_Y, z: lineZ });
+  // Three spare tracks on the side of the fields, where trains wait and are made up.
+  const gate = net.gates(ground).find((g) => Math.abs(g.x - ox - W) < 1);
+  if (gate) {
+    const spare = [1, 2, 3].map((k) => net.berthLine(ground, gate, -GAP * k, null, 0));
+    const outer = spare[2] as Flat[];
+    wideBed(rail, outer, (i) => (outer[i] as Flat).z - oz - lineZ, () => 0);
+    for (const t of spare) track({ put, ox, oz }, t);
+  }
   const pitch = 54;
   let wasMast: number | null = null;
   for (let x = 27; x < W; x += pitch) {
     if (Math.abs(x - CROSSING) < 8) continue;
-    put('mark.railMast', { x, y: 0.4, z: lineZ - 3.1 });
+    // In the yard the masts stand between the tracks.
+    put('mark.railMast', { x, y: 0.4, z: lineZ - (x > 990 && x < 2160 ? GAP / 2 : 3.1) });
     if (wasMast !== null) {
       spans.push({ from: [ox + wasMast, 7.3, oz + lineZ], to: [ox + x, 7.3, oz + lineZ], sag: 0.75, r: 0.011 });
       spans.push({ from: [ox + wasMast, 6.05, oz + lineZ], to: [ox + x, 6.05, oz + lineZ], sag: 0.04, r: 0.011 });
@@ -151,9 +161,9 @@ export function layPlain(ground: GroundDef): Layout {
   put('mark.signal', { x: 2262, z: lineZ - 4.6, turn: -90 });
 
   // The platform, with the station at its west end; the rest is for goods.
-  yard.paint('#b3aa9a', 'concrete').box(ox + 1000, 0, oz + lineZ + 1.75, ox + 1992, PLATFORM_Y, oz + lineZ + 2.6, 'dn').box(ox + 1000, 0, oz + lineZ + 2.6, ox + 1150, PLATFORM_Y, oz + 984).box(ox + 1150, 0, oz + lineZ + 2.6, ox + 1992, PLATFORM_Y, oz + 968);
-  yard.paint('#efe8d8', 'plaster').quad([ox + 1000, PLATFORM_Y + 0.012, oz + lineZ + 2.5], [ox + 1992, PLATFORM_Y + 0.012, oz + lineZ + 2.5], [ox + 1992, PLATFORM_Y + 0.012, oz + lineZ + 2.25], [ox + 1000, PLATFORM_Y + 0.012, oz + lineZ + 2.25]);
-  yard.paint('#b3aa9a', 'concrete').box(ox + 1000, 0, oz + lineZ + 1.75, ox + 1992, PLATFORM_Y, oz + lineZ + 1.76, 'dsewu');
+  // In pieces of a hundred metres, since a siding that is laid later has to cross it.
+  for (let x = 1000; x < 2000; x += 100) put('rail.platform', { x: x + 50, z: lineZ + 1.75, turn: 180, size: [1, 1, 1.8] });
+  yard.paint('#b3aa9a', 'concrete').box(ox + 1000, 0, oz + 966, ox + 1150, PLATFORM_Y - 0.01, oz + 984);
   put('mark.station', { x: 1076, y: PLATFORM_Y - 1.1, z: 969 });
   for (const x of [1024, 1132, 1960]) { put('mark.stationBoard', { x, y: PLATFORM_Y, z: 962 }); put('mark.boardPosts', { x, y: PLATFORM_Y, z: 962 }); }
   for (let x = 1165; x < 1980; x += 7) {
@@ -162,8 +172,7 @@ export function layPlain(ground: GroundDef): Layout {
   }
   // Ramps from the yard up to the platform; loaders go up one after another.
   for (const x of [1240, 1420, 1600, 1780]) {
-    yard.paint('#a8806a', 'paving').quad([ox + x - 4, 0.05, oz + 988], [ox + x + 4, 0.05, oz + 988], [ox + x + 4, PLATFORM_Y, oz + 968], [ox + x - 4, PLATFORM_Y, oz + 968]);
-    yard.paint('#9b6450', 'brick').tri([ox + x - 4, 0, oz + 968], [ox + x - 4, 0, oz + 988], [ox + x - 4, PLATFORM_Y, oz + 968]).tri([ox + x + 4, 0, oz + 988], [ox + x + 4, 0, oz + 968], [ox + x + 4, PLATFORM_Y, oz + 968]);
+    put('mark.ramp', { x, z: 968 });
     for (let i = 0; i < 7; i += 1) walker('loader', x + rnd.span(-3, 3) + 2, 1024 + rnd.span(0, 30), x + rnd.span(-3, 3), 990, 1.05);
     for (let i = 0; i < 4; i += 1) walker('loader', x - 26 + i * 12, 958.5 + rnd.span(0, 2), x + 4 + i * 12, 957 + rnd.span(0, 3), 1.0, PLATFORM_Y);
   }
@@ -396,31 +405,6 @@ export function layPlain(ground: GroundDef): Layout {
   map.rect(area(806, 1706, 1396, 1894), 'green', 0.72, 5);
   for (let i = 0; i < 46; i += 1) { const [x, z] = [rnd.span(830, 1380), rnd.span(1715, 1885)]; put(rnd.odds(0.7) ? 'yard.buffalo' : 'yard.buffaloRests', { x, z, turn: rnd.span(0, 360), size: rnd.span(0.75, 1.05), cell: cellOf(x, z) }); }
   for (let i = 0; i < 34; i += 1) { const [x, z] = [rnd.span(830, 1380), rnd.span(1715, 1885)]; tree(rnd.of(['kikar', 'neem', 'bush', 'kikar', 'shisham']), x, z, 1, cellOf(x, z)); }
-
-  // ------------------------------------------------------------ what was built before the game opens
-
-  /** An open plinth: a raised floor two cells square with stacks in ranks. */
-  const plinth = (px: number, pz: number): void => {
-    pads.paint('#9b6450', 'brick').box(px + ox + 4, 0, pz + oz + 6, px + ox + 196, 0.85, pz + oz + 194, 'du');
-    pads.paint('#b3aa9a', 'concrete');
-    for (let i = 0; i < 4; i += 1) for (let j = 0; j < 4; j += 1) pads.quad([px + ox + 4 + i * 48, 0.85, pz + oz + 53 + j * 47], [px + ox + 52 + i * 48, 0.85, pz + oz + 53 + j * 47], [px + ox + 52 + i * 48, 0.85, pz + oz + 6 + j * 47], [px + ox + 4 + i * 48, 0.85, pz + oz + 6 + j * 47], i * 48, -j * 47);
-    pads.paint('#efe8d8', 'plaster').box(px + ox + 3.7, 0.78, pz + oz + 5.7, px + ox + 196.3, 0.92, pz + oz + 194.3, 'du');
-    for (let i = 0; i < 14; i += 1) {
-      for (let j = 0; j < 16; j += 1) {
-        if (j % 4 === 3 && i > 0) { if (rnd.odds(0.3)) person(rnd.of(['loader', 'manWorks', 'manWalks']), px + 14 + i * 13.2, pz + 14 + j * 11.4, rnd.span(0, 360), { y: 0.86, walk: [0, rnd.span(0.8, 1.6), rnd.next(), 0] }); continue; }
-        const x = px + 14 + i * 13.2;
-        const z = pz + 15 + j * 11.4;
-        // Filled from the west; the east end is still being stacked.
-        const edge = i + hash2(j, px, 4) * 2.4;
-        const r = hash2(i, j, px + 5);
-        const key: ModelKey | null = edge > (px === 1800 ? 14.6 : 11.4) ? (r < 0.4 ? 'mandi.stackBegun' : null) : edge > (px === 1800 ? 12.8 : 9.4) ? (r < 0.6 ? 'mandi.stackOpen' : 'mandi.stackHalf') : hash2(Math.floor(i / 4), Math.floor(j / 4), px) < 0.62 ? (r < 0.92 ? 'mandi.stackBlue' : 'mandi.stackHalf') : r < 0.9 ? 'mandi.stackBlack' : 'mandi.stackOpen';
-        if (key) put(key, { x, y: 0.85, z, turn: rnd.of([0, 180]) + rnd.span(-0.8, 0.8), size: [1, rnd.span(0.92, 1.06), 1], own: rnd.next() });
-        if (key === 'mandi.stackBegun' || key === null || key === 'mandi.stackOpen') for (let k = 0; k < 2; k += 1) if (rnd.odds(0.6)) walker('loader', x - 5.8, z + 5.2 + k * 0.7, x + 6, z + 5.2 + k * 0.7, 1, 0.86);
-      }
-    }
-  };
-  plinth(1800, 1100);
-  plinth(2000, 1100);
 
   const ponds = [{ x: pond.x + ox, z: pond.z + oz, rx: pond.rx, rz: pond.rz, y: 0.07 }];
   return { stands, bodies, water, ponds, parcels, spans, puffs, map, towns };

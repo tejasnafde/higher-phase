@@ -57,7 +57,7 @@ export function layCountry(map: MapDef, net: Network): Layout {
     const edge = GAP / 2 + 1.75;
     for (const a of [-150, -50, 50, 150]) put('rail.platform', { ...at(a, edge), turn: turn + 180 });
     for (const a of [-60, -20, 20, 60]) put('rail.canopy', { ...at(a, edge), turn: turn + 180 });
-    put('mark.station', { ...at(0, edge + 13), y: PLATFORM_Y - 1.1, turn: turn + 180 });
+    put('mark.station', { ...at(0, edge + 13), y: 0, turn: turn + 180 });
     for (const a of [-120, 120]) { put(`mark.board${s.name}`, { ...at(a, edge + 7), y: PLATFORM_Y, turn: turn + 180 }); put('mark.boardPosts', { ...at(a, edge + 7), y: PLATFORM_Y, turn: turn + 180 }); }
     put('rail.footbridge', { ...at(-30, 0), turn, size: [1, 1, 1.1] });
     put('rail.cabin', { ...at(260, -18), turn });

@@ -74,7 +74,9 @@ function lanes(seed: number): Model {
   row(1.1, 4.7, -1);
   row(4.9, 9, 1);
   g.paint('#3f3a34', 'concrete').quad([-12, 0.065, 0.12], [12, 0.065, 0.12], [12, 0.065, -0.12], [-12, 0.065, -0.12]);
-  return { finish: 'solid', shade: 1, lods: [{ geometry: g.build(), until: 330 }, { geometry: far.build(), until: 1100 }, { geometry: wide.build(), until: 14000 }] };
+  const mass = new Solid();
+  for (const s of [-1, 1]) mass.box(-12, 0, s * 5.4 - 3, 0, 4.9, s * 5.4 + 3).box(0, 0, s * 5.4 - 3, 12, 3.6, s * 5.4 + 3);
+  return { finish: 'solid', shade: 1, mass: mass.build(), lods: [{ geometry: g.build(), until: 330 }, { geometry: far.build(), until: 1100 }, { geometry: wide.build(), until: 14000 }] };
 }
 
 /** Old blocks of rooms along galleries: four floors, thirty metres by twelve. */
