@@ -314,9 +314,9 @@ has a gain that can be counted and a cost that falls on somebody.
 
 | Build | It gives | It takes |
 |---|---|---|
-| **Railhead** (kit) | Two more loads a round can be put on trains; the carrying of sacks ends | The year's kit, 2 masonry, 1 steel, a siding first. The loaders lose the wage that work paid, so their hours need a new decision |
+| **Railhead** (kit) | Three more loads a round can be put on trains; the carrying of sacks ends | The year's kit, 2 masonry, 1 steel, a siding first. The loaders lose the wage that work paid, so their hours need a new decision |
 | **Common kitchen** (kit) | The homes near it stop cooking: up to three shifts a week for each crew of women. Part of the plate comes from Maharashtra, so less grain is drawn | The year's kit, 2 masonry, 1 steel, three public shifts a week. Those who live further off gain nothing |
-| Siding | One more load a round, and the ground a railhead needs | Steel by length; yard or field under it |
+| Siding | The track a railhead needs, where a whole train stands off the line. By itself it loads nothing more: when it did, it was the cheapest answer to everything (job 8) | Steel by length; yard or field under it |
 | Passing loop | One more slot on one stretch | 2 steel, ten shifts for two rounds, from the same gangs that run the yard |
 | Second track | Lifts the stretch right out of the question | Six masonry and twelve steel: more than these four years can spare. It is there to be argued about |
 | Covered store | Ends the covering of stacks, five shifts a week, and lets trains load in the rain | 1 masonry, 1 steel. It saves little grain, because little is lost, and it says so |
