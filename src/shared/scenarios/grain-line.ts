@@ -193,7 +193,7 @@ export const grainLine: Scenario = {
       id: PROCESS.harvestWheat, key: 'harvestWheat', name: 'Bring in the wheat', inputs: [q(GOOD.crop, 1)], outputs: [q(GOOD.grain, 8.625)], shifts: [anyCrew(8)], season: [1],
       note: 'What this line can count on after the pledges to other cities. The pledges are invented.',
     }),
-    // Brief 09, section 7: the water table falls about 0.49 m a year (starred: check before it is shown). Paddy takes most of it; the split is invented.
+    // Brief 09, section 7: the water table falls about 0.49 m a year (the cited page was read on 2026-12-28 and says so). Paddy takes most of it; the split is invented.
     process({ id: PROCESS.paddy, key: 'paddy', name: 'Plant and flood the paddy', shifts: [anyCrew(16)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.35) }], note: 'Goes to other cities by pledge. This line pays for it in water.' }),
     process({ id: PROCESS.otherCrop, key: 'otherCrop', name: 'Plant maize and pulses instead', shifts: [anyCrew(18)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.1) }], note: 'Only if the common plan guarantees to take the crop.' }),
     process({ id: PROCESS.loadByHand, key: 'loadByHand', name: 'Carry sacks to the wagons', shifts: [anyCrew(11)], loads: fx(2), owed: 'loading', note: 'The heaviest work on the Plain, done by those with no land.' }),

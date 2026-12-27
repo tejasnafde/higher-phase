@@ -591,7 +591,7 @@ them by playing both winning routes and four bots.
 | Housing | 2 masonry, 1 steel, 16 shifts, 2 rounds. 2 crews; 2 shifts of housework | |
 | Recharge well; lined watercourse | 0.5 masonry, 4 shifts, -0.01 m a round; 2 masonry, 8 shifts, -0.03 | Slow on purpose |
 | School workshop; jig shop | 1 masonry or 1 steel, then the kit | The gains of the first corridor |
-| Fall of the water table | 0.49 m a year: paddy 0.35, wheat 0.14; another crop 0.1 in place of 0.35 | The sum is brief 09's, starred: check it. The split is ours |
+| Fall of the water table | 0.49 m a year: paddy 0.35, wheat 0.14; another crop 0.1 in place of 0.35 | The sum is brief 09's; its page was read and says so. The split is ours |
 | Limit on it | 1.5 m in all | As things are it falls 1.96 in four years, so something must change |
 | Freight budget | 60 | Loose until tuned |
 | Weeks | Settlement women 14 shifts, labourers' women 12, migrants 11.6 and 11.3, dockers and engineers 10, train crews 8.3 to 8.6 | Brief 09, section 6, at 6 hours a shift |

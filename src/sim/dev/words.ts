@@ -4,6 +4,7 @@ import { formatFixed, type Fixed } from '../../shared/fixed';
 import type { Scenario } from '../../shared/scenario';
 import type { BotReason, DraftState, DraftTerms, OrderState, Remedy, ShortageLink, WorldState } from '../../shared/state';
 import type { OrderTerms, PledgeTerms, Quantity } from '../../shared/terms';
+import type { StallReason, WorkWhat } from '../../shared/works';
 import { at } from '../base';
 
 type Child = Node | string | null;
@@ -63,6 +64,20 @@ export function words(s: Scenario) {
     ];
   }
 
+  /** What a building or a piece of line work is called, and where it is. */
+  const work = (x: WorkWhat): string => (x.kind === 'building' ? s.map?.buildingTypes[x.type]?.name ?? ''
+    : x.kind === 'line' ? `${s.map?.lineWorks[x.work]?.name ?? ''}${x.place.kind === 'stretch' ? `, ${s.map?.stretches[x.place.stretch]?.name ?? ''}` : ''}`
+      : x.kind === 'demolish' ? 'Taking a building down' : 'Lifting a siding');
+  function stall(r: StallReason): string {
+    switch (r.kind) {
+      case 'goods': return `${num(r.short)} ${good(r.good)}`;
+      case 'crew': return `${num(r.short)} shifts${r.skill === null ? '' : ` of a ${at(s.skills, r.skill).name.toLowerCase()}`}`;
+      case 'kit': return r.order === null ? 'a kit that nobody has sent' : 'its kit, which is ordered';
+      case 'season': return `its season, ${when(r.nextRound)}`;
+      case 'startsSuspended': return 'the Congress to allow new starts again';
+    }
+  }
+
   function link(l: ShortageLink): string {
     switch (l.kind) {
       case 'need': return `${group(l.group)} go without ${num(l.short)} ${good(l.good)}`;
@@ -73,7 +88,7 @@ export function words(s: Scenario) {
       case 'path': return `${at(s.paths, l.path).name} lacks ${num(l.short)} ${l.what === 'freight' ? 'freight slots' : 'seats'}`;
       case 'reserve': return `${site(l.site)} holds back ${num(l.held)} ${good(l.good)}`;
       case 'ecology': return `${at(s.stocks, l.stock).name} would be ${num(l.over)} past its limit`;
-      case 'project': return `Project ${l.project} waits: ${l.reason.kind}`;
+      case 'project': return `Project ${l.project} waits for ${stall(l.reason)}`;
       case 'stretch': return `${s.map?.stretches[l.stretch]?.name ?? ''} lacks ${num(l.short)} freight slots`;
       case 'loading': return `${region(l.region)} cannot load or unload ${num(l.short)}`;
     }
@@ -139,11 +154,21 @@ export function words(s: Scenario) {
       case 'appealBrought': return `${seat(e.seat)} brought an appeal`;
       case 'congressStage': return `The Congress moved to: ${STAGE[e.stage]}`;
       case 'limitCrossed': return `${at(s.stocks, e.stock).name} is ${e.inside ? 'back inside' : 'past'} its limit`;
+      case 'projectPlaced': return `${seat(e.seat)} marked out: ${work(e.what)}, at ${site(e.site)} (project ${e.project})`;
+      case 'constructionStarted': return `Work began on project ${e.project}, ${site(e.site)}`;
+      case 'constructionStage': return `Project ${e.project} goes on to stage ${e.stage + 1}`;
+      case 'goodsDelivered': return `Project ${e.project} was brought ${num(e.amount)} ${good(e.good)}`;
+      case 'constructionStalled': return `Project ${e.project} stands still. It waits for ${stall(e.reason)}`;
+      case 'constructionPaused': return `Project ${e.project} is paused`;
+      case 'constructionCompleted': return `Finished: project ${e.project}, ${site(e.site)}`;
+      case 'projectCancelled': return `Project ${e.project} is given up`;
+      case 'goodsAsked': return `${seat(e.by)} asks ${seat(e.seat)} for ${num(e.amount)} ${good(e.good)}`;
+      case 'pathCapacity': return `${at(s.paths, e.path).name} now carries ${num(e.slots)} loads a round`;
       case 'gameEnded': return e.end.outcome === 'won' ? 'The plan is fulfilled' : 'The mandate has failed';
       default: return null;
     }
   }
-  return { seat, region, site, good, group, technique, process, service, line, goods, when, now, terms, promise, draft, link, remedy, reason, choice, event };
+  return { seat, region, site, good, group, technique, process, service, line, goods, when, now, terms, promise, draft, work, stall, link, remedy, reason, choice, event };
 }
 
 export const STAGE: Record<string, string> = {
