@@ -6,6 +6,7 @@ import { id, type AmendmentId, type DraftId, type SeatId } from '../shared/ids';
 import type { AmendmentTerms, BotReason, CongressStage, CongressState, DraftState, DraftTerms } from '../shared/state';
 import type { Scenario } from '../shared/scenario';
 import { at, minute, type Ctx } from './base';
+import { textOf } from './codec';
 import { checkAmendment, checkDraft, known, refused } from './check';
 import { bringAppeal } from './close';
 import { enactDraft } from './enact';
@@ -126,7 +127,7 @@ export function applyCongress(c: Ctx, seat: SeatId, a: CongressAct, reason: BotR
       const terms = checkDraft(c, a.draft);
       if (refused(terms)) return terms;
       // Two drafts that say the same are one draft: endorse it.
-      if (sitting.drafts.some((d) => JSON.stringify({ ...d.terms, title: '' }) === JSON.stringify({ ...terms, title: '' }))) return 'notPossible';
+      if (sitting.drafts.some((d) => textOf({ ...d.terms, title: '' }) === textOf({ ...terms, title: '' }))) return 'notPossible';
       const draft: DraftState = {
         id: id<DraftId>(w.nextIds.draft), sponsor: seat, role: a.role, version: 1, terms, endorsedBy: [], signedBy: [], comparison: compareDraft(w, s, terms),
       };
@@ -277,7 +278,7 @@ function close(c: Ctx, draft: DraftState | null): boolean {
   const open = sitting.appeals.filter((a) => a.id !== sitting.appeal);
   w.congress = null;
   if (open.length > 0) w.waitingAppeals = open;
-  if (draft) enactDraft(c, draft.terms, draft.signedBy, draft.id);
+  if (draft) enactDraft(c, draft.terms, [...draft.signedBy, draft.sponsor], draft.id);
   else if (sitting.dispute) {
     w.commonRules.startsSuspended = true;
     const order = w.orders.find((o) => o.id === sitting.dispute?.order);

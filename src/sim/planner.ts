@@ -8,7 +8,7 @@ import type { Scenario } from '../shared/scenario';
 import type { KitValue } from '../shared/sim';
 import type { KitTerms, Quantity } from '../shared/terms';
 import {
-  addStock, at, copy, depotOf, F, indexOf, longestWeek, nextYear, ONE, rateOf, recipesOf, seatOf, seedHeld, stockIn, type Bump, type Ctx, type Trace,
+  addStock, at, copy, depotOf, F, indexOf, longestWeek, nextYear, ONE, recipesOf, seatOf, stockIn, type Bump, type Ctx, type Trace,
 } from './base';
 import { isOpen } from './check';
 import { closeRound, setWeek, useTechnique } from './close';
@@ -343,4 +343,3 @@ export function valueKits(state: WorldState, s: Scenario): KitValue[] {
     return { site, technique, shifts: F(hours.saved - hours.staff - hours.repair), needsMet: F(Math.max(0, before - missedIn(with_.trace))) };
   });
 }
-export { rateOf, seedHeld };

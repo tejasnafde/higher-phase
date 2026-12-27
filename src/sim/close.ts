@@ -2,17 +2,15 @@
 // posted to the stores, what falls due, and what is new when the year turns.
 import { planPeriodOf, roundOfYear, yearOf } from '../shared/calendar';
 import { shareOut, type Fixed } from '../shared/fixed';
-import { id, type AppealId, type GoodId, type KitId, type PledgeId, type ProposalId, type SeatId, type SiteId, type TechniqueId } from '../shared/ids';
+import { id, type AppealId, type GoodId, type KitId, type ProposalId, type SeatId, type SiteId, type TechniqueId } from '../shared/ids';
 import { weekPerCrew } from '../shared/opening';
-import type { PledgeState, SiteReport } from '../shared/state';
-import type { Quantity } from '../shared/terms';
+import type { AppealState, PledgeState, SiteReport } from '../shared/state';
+import type { RotaLine } from '../shared/terms';
 import { addStock, at, copy, depotOf, F, holds, minute, ONE, recipesAt, shiftsOf, stockAt, trainedCrews, type Ctx } from './base';
 import { judge } from './measure';
 import { balanceRota } from './rota';
-import { demandFor, yieldOf, type RoundWork } from './round';
+import { yieldOf, type RoundWork } from './round';
 import { judgeGame } from './verdict';
-
-const amountOf = (list: readonly Quantity[], good: GoodId): number => list.reduce((n, q) => n + (q.good === good ? q.amount : 0), 0);
 
 /** Shares out what there is: floors first, then the rest of each need, by need. */
 function serve(c: Ctx, rw: RoundWork): void {
@@ -164,7 +162,10 @@ function kept(c: Ctx, p: PledgeState, rw: RoundWork): boolean {
       const opening = at(c.ix.groupsOf, t.region).reduce((n, g) => n + at(s.groups, g).skills.reduce((m, k) => m + (k.skill === t.skill ? k.crews : 0), 0), 0);
       return trainedCrews(c, t.region, t.skill) >= opening + t.crews;
     }
-    case 'kit': return w.kits.some((k) => k.kitType === t.kitType && k.site === t.site && k.status !== 'inStore');
+    case 'kit':
+      return w.kits.some((k) => k.kitType === t.kitType && k.site === t.site && k.status !== 'inStore')
+        // A forecast does not call a promise broken while the kit for it is still to be settled.
+        || (c.trace !== null && w.orders.some((o) => o.giver === p.terms.giver && o.status === 'unsettled' && o.terms.kind === 'kit' && o.firstRound <= p.terms.dueRound));
     case 'settlement': return false;
   }
 }
@@ -202,7 +203,7 @@ export function settlePledge(c: Ctx, p: PledgeState, as: 'kept' | 'missed' | 'ma
 }
 
 /** Enters an appeal: in the session that is open, or on the floor until the next one. */
-export function bringAppeal(c: Ctx, seat: SeatId, about: { order: import('../shared/ids').OrderId } | { pledge: PledgeId } | { accused: import('../shared/ids').AccusedId }, first: boolean): void {
+export function bringAppeal(c: Ctx, seat: SeatId, about: AppealState['about'], first: boolean): void {
   const { w } = c;
   const appeal = { id: id<AppealId>(w.nextIds.appeal), seat, about, round: w.clock.round, first };
   w.nextIds.appeal += 1;
@@ -258,7 +259,7 @@ function readyKits(c: Ctx): void {
 }
 
 /** Gives a group a new week and counts it. */
-export function setWeek(c: Ctx, group: number, week: import('../shared/terms').RotaLine[]): void {
+export function setWeek(c: Ctx, group: number, week: RotaLine[]): void {
   const g = at(c.w.groups, group);
   const def = at(c.s.groups, group);
   g.week = week;
@@ -368,4 +369,3 @@ export function closeRound(c: Ctx, rw: RoundWork): void {
   report(c);
   c.ev.push({ type: 'roundAdvanced', round, year: yearOf(s.length, round), roundOfYear: roundOfYear(s.length, round) });
 }
-export { amountOf, demandFor };

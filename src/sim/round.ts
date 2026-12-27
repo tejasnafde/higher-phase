@@ -2,14 +2,13 @@
 // cooking, floors and signed orders, other work, services. Everything draws on
 // what was in store when the round opened. The ledger and the planner both run
 // this file, so a preview cannot differ from the round it foretells.
-import { inSeason } from '../shared/calendar';
 import type { GoodId, KitId, OrderId, PathId, PledgeId, ProcessId, RegionId, SeatId, ServiceId, SiteId } from '../shared/ids';
-import { id, type ReceiptId, type RunId } from '../shared/ids';
+import { id, type ProposalId, type ReceiptId, type RunId } from '../shared/ids';
 import type { KitState, OrderState, ReceiptState } from '../shared/state';
 import type { KitTerms } from '../shared/terms';
 import {
   addStock, at, behindOn, carry, depotOf, F, holds, homeShare, legsOf, nextYear, ONE, rateOf, recipesAt, remainder, seatOf, seedHeld,
-  shiftsOf, stockAt, table, wantedRuns, zeros, type Cause, type Ctx, type Recipe,
+  shiftsOf, table, wantedRuns, zeros, type Cause, type Ctx, type Recipe,
 } from './base';
 
 /** One shipment that left this round. */
@@ -249,7 +248,8 @@ function work(c: Ctx, rw: RoundWork, r: Recipe, wanted: number): number {
       if (l.kind === 'good' && l.region === r.region && l.good === line.key) there = Math.min(there, Math.max(0, l.perRound - at(at(rw.used, r.region), line.key)));
     }
     const rest = remainder(w, inputKey(r, line.key));
-    const most = Math.max(0, Math.floor(((there + 1) * line.per - 1 - rest) / line.amount));
+    // What earlier rounds left owing counts too, so no run starts on a thousandth that is not there.
+    const most = Math.max(0, Math.floor((there * line.per - rest) / line.amount));
     if (sows.includes(line.key)) at(rw.sowing, r.region)[line.key] = at(at(rw.sowing, r.region), line.key) + Math.floor((wanted * line.amount) / line.per);
     if (most < runs) {
       runs = most;
@@ -664,7 +664,7 @@ function services(c: Ctx, rw: RoundWork): void {
         w.actual.transit.push({ receipt: l.receipt.id, amount: F(waits), arrivesRound: rw.round + 1, waits: 'behindPassengerTrain' });
         for (const d of s.proposals) {
           if (d.when.kind !== 'wagonWaits' || d.when.service !== service.id || c.trace || w.proposals.some((p) => p.key === d.key)) continue;
-          const made = id<import('../shared/ids').ProposalId>(w.nextIds.proposal);
+          const made = id<ProposalId>(w.nextIds.proposal);
           w.nextIds.proposal += 1;
           w.proposals.push({ id: made, key: d.key, site: d.site, round: rw.round, status: 'open', replicatedAt: [], critic: null });
           c.ev.push({ type: 'proposal', proposal: made, site: d.site, what: 'made' });
@@ -789,7 +789,3 @@ export function workRound(c: Ctx): RoundWork {
   }
   return rw;
 }
-
-/** Whether a process may start in this round of the year, for the reports. */
-export const startsIn = (c: Ctx, r: Recipe, round: number): boolean => inSeason(c.s.length, r.def.season, round);
-export { stockAt };

@@ -4,6 +4,7 @@
 import type { GroupId, ProcessId, RegionId, SiteId } from '../shared/ids';
 import type { RotaLine, Sex } from '../shared/terms';
 import { at, F, ONE, rateOf, recipesAt, shiftsOf, wantedRuns, zeros, type Ctx } from './base';
+import { textOf } from './codec';
 import { demandFor } from './round';
 
 /** Work moves in half shifts, so a rota stays readable. */
@@ -165,5 +166,5 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
   }
 
   return groups.map((g) => ({ group: g, week: rows.filter((r) => r.group === g && r.line.shifts > 0).map((r) => r.line) }))
-    .filter((x) => JSON.stringify(x.week) !== JSON.stringify(at(w.groups, x.group).week));
+    .filter((x) => textOf(x.week) !== textOf(at(w.groups, x.group).week));
 }

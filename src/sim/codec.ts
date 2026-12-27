@@ -24,11 +24,16 @@ function write(value: unknown, out: string[]): void {
   } else out.push(JSON.stringify(value));
 }
 
+/** Any plain value as text that does not depend on the order of its keys. Compare terms with this, never with JSON.stringify. */
+export function textOf(value: unknown): string {
+  const out: string[] = [];
+  write(value, out);
+  return out.join('');
+}
+
 /** The whole state as bytes. */
 export function encode(state: WorldState): Uint8Array {
-  const out: string[] = [];
-  write(state, out);
-  return new TextEncoder().encode(out.join(''));
+  return new TextEncoder().encode(textOf(state));
 }
 
 /** The state back from its bytes. */

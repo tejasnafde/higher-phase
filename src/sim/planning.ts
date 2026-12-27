@@ -6,6 +6,7 @@ import { id, type OrderId } from '../shared/ids';
 import type { OrderState } from '../shared/state';
 import type { OrderTerms, RotaLine } from '../shared/terms';
 import { at, F, leads, longestWeek, minute, ONE, recipesAt, type Ctx } from './base';
+import { textOf } from './codec';
 import { bindsAll, checkCut, checkKit, checkTerms, isAmount, isRound, isText, known, oneOf, refused } from './check';
 import { setWeek, useTechnique } from './close';
 
@@ -18,14 +19,14 @@ export function raises(old: OrderTerms | null, next: OrderTerms): boolean {
     return !same || next.byRound.some((n, i) => n > (old.byRound[i] ?? 0));
   }
   if (old.kind === 'crewLoan' && next.kind === 'crewLoan') return old.group !== next.group || old.to !== next.to || old.skill !== next.skill || next.crews > old.crews;
-  return JSON.stringify(old) !== JSON.stringify(next);
+  return textOf(old) !== textOf(next);
 }
 
 /** Enters a signature. The giver's ends compulsion; both make the order adopted between them. */
 export function sign(c: Ctx, o: OrderState, seat: SeatId): void {
   if (!o.signedBy.includes(seat)) o.signedBy = [...o.signedBy, seat].sort((a, b) => a - b);
   if (seat === o.giver && (o.basis === 'compulsory' || o.basis === 'emergency')) o.basis = 'voluntary';
-  if (o.recipient !== null && o.signedBy.includes(o.giver) && o.signedBy.includes(o.recipient)) {
+  if (o.basis !== 'adopted' && o.recipient !== null && o.signedBy.includes(o.giver) && o.signedBy.includes(o.recipient)) {
     c.ev.push({ type: 'orderAdopted', order: o.id });
     minute(c, o.giver, { kind: 'orderAdopted', order: o.id });
   }

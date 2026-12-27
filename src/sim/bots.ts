@@ -3,12 +3,13 @@
 // Order of judgement: unmet basic needs, broken signed obligations, the line's
 // tie-break, the lower draft id.
 import type { Act, Command, PlanningAct } from '../shared/commands';
-import type { DraftId, GoodId, PathId, RegionId, SeatId, ServiceId, SiteId, TechniqueId } from '../shared/ids';
+import type { DraftId, PathId, RegionId, SeatId, ServiceId, SiteId, TechniqueId } from '../shared/ids';
 import type { AmendmentTerms, BotReason, Comparison, CongressState, DraftTerms, OrderState, WorldState } from '../shared/state';
 import type { Scenario } from '../shared/scenario';
 import type { DeliveryTerms, KitTerms } from '../shared/terms';
 import { at, copy, F, holds, indexOf, legsOf, ONE, seatOf, type Ctx } from './base';
 import { checkDraft, refused } from './check';
+import { textOf } from './codec';
 import { amended, mustSign, qualifies, sessionAt } from './congress';
 import { comparisonOf, missedIn, openings, replay, replayDraft, valueKits, type Replay } from './planner';
 import { applyPlanning } from './planning';
@@ -388,7 +389,7 @@ function inSession(d: Desk): void {
       const list = answers(d, sitting);
       const { choice } = best(s, me.line, list.map((terms, i) => judged(w, s, i as DraftId, terms)));
       const wish = choice === null ? undefined : list[choice.id ?? 0];
-      const same = wish && sitting.drafts.find((x) => JSON.stringify(x.terms.changes) === JSON.stringify(wish.changes));
+      const same = wish && sitting.drafts.find((x) => textOf(x.terms.changes) === textOf(wish.changes));
       if (wish && !same) {
         // Tabling reopens the floor, so readiness waits for the next turn.
         d.send({ type: 'tableDraft', role: mine ? 'repair' : 'alternative', draft: wish });
@@ -447,4 +448,3 @@ export function botActs(state: WorldState, s: Scenario, seat: SeatId): BotAct[] 
 export function botCommands(state: WorldState, s: Scenario, seat: SeatId): Command[] {
   return botActs(state, s, seat).map((a) => a.command);
 }
-export type { GoodId };
