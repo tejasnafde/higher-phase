@@ -1,0 +1,150 @@
+// The light and the air, shared by every material. One set of uniforms, so that
+// a change of hour is one change. The GLSL here is pasted in front of each
+// shader that is lit.
+import { Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, type IUniform, type Texture } from 'three';
+import { LAYERS, paintClouds, paintSurfaces, TILE } from './surfaces';
+
+/** The sun over the Malwa in the second week of April, an hour and a half after it is up. */
+export const SUN = { heading: 84, height: 17 } as const;
+
+/** Direction to the sun for a heading in degrees clockwise from north and a height above the horizon. */
+export function sunDirection(heading: number, height: number): Vector3 {
+  const a = (heading * Math.PI) / 180;
+  const h = (height * Math.PI) / 180;
+  return new Vector3(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h));
+}
+
+export interface Light {
+  /** Uniforms by name; every material holds these same objects. */
+  uniforms: Record<string, IUniform>;
+  dispose(): void;
+}
+
+function tiled(t: DataArrayTexture | DataTexture, anisotropy: number): void {
+  t.wrapS = RepeatWrapping;
+  t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = anisotropy;
+  t.format = RGBAFormat;
+  t.type = UnsignedByteType;
+  t.needsUpdate = true;
+}
+
+/** Paints the surfaces and sets the hour. */
+export function createLight(anisotropy: number): Light {
+  const data = paintSurfaces();
+  const colour = new DataArrayTexture(data.colour, TILE, TILE, LAYERS);
+  const relief = new DataArrayTexture(data.relief, TILE, TILE, LAYERS);
+  const clouds = new DataTexture(paintClouds(), TILE, TILE);
+  tiled(colour, anisotropy);
+  tiled(relief, Math.min(4, anisotropy));
+  tiled(clouds, 2);
+  const rgb = (r: number, g: number, b: number): Color => new Color().setRGB(r, g, b);
+  return {
+    uniforms: {
+      uSurfaces: { value: colour },
+      uRelief: { value: relief },
+      uClouds: { value: clouds },
+      uSun: { value: sunDirection(SUN.heading, SUN.height) },
+      uSunColour: { value: rgb(5.0, 3.5, 2.12) },
+      uSkyTop: { value: rgb(0.25, 0.37, 0.52) },
+      uSkyEdge: { value: rgb(0.92, 0.79, 0.61) },
+      uGlow: { value: rgb(2.1, 1.35, 0.72) },
+      uBounce: { value: rgb(0.4, 0.29, 0.17) },
+      uHaze: { value: 0.0002 },
+      uEye: { value: new Vector3() },
+      uTime: { value: 0 },
+      uWind: { value: 0 },
+      uShadow0: { value: null as Texture | null },
+      uShadow1: { value: null as Texture | null },
+      uShadowFrom0: { value: new Matrix4() },
+      uShadowFrom1: { value: new Matrix4() },
+      uShadowTexel: { value: new Vector2(1, 1) },
+      uShadowSize: { value: 2048 },
+    },
+    dispose() {
+      colour.dispose();
+      relief.dispose();
+      clouds.dispose();
+    },
+  };
+}
+
+/** Uniforms, the sky, the air between and the shadow of the sun. */
+export const LIGHT_GLSL = /* glsl */ `
+precision highp sampler2DArray;
+precision highp sampler2DShadow;
+uniform sampler2DArray uSurfaces;
+uniform sampler2DArray uRelief;
+uniform sampler2D uClouds;
+uniform vec3 uSun;
+uniform vec3 uSunColour;
+uniform vec3 uSkyTop;
+uniform vec3 uSkyEdge;
+uniform vec3 uGlow;
+uniform vec3 uBounce;
+uniform float uHaze;
+uniform vec3 uEye;
+uniform float uTime;
+uniform float uWind;
+uniform sampler2DShadow uShadow0;
+uniform sampler2DShadow uShadow1;
+uniform mat4 uShadowFrom0;
+uniform mat4 uShadowFrom1;
+uniform vec2 uShadowTexel;
+uniform float uShadowSize;
+
+vec3 skyAlong(vec3 d) {
+  float up = max(d.y, 0.0);
+  vec3 c = mix(uSkyEdge, uSkyTop, 1.0 - exp(-up * 6.5));
+  float s = max(dot(d, uSun), 0.0);
+  c += uGlow * (pow(s, 5.0) * 0.16 + pow(s, 38.0) * 0.4) * exp(-up * 1.8);
+  return c;
+}
+// Dust hangs low: the higher the eye, the thinner the air it looks through.
+vec3 throughAir(vec3 c, vec3 at) {
+  vec3 v = at - uEye;
+  float far = length(v);
+  vec3 d = v / max(far, 0.001);
+  float h = max(uEye.y - at.y, 0.0) / 260.0;
+  float thin = h > 0.01 ? (1.0 - exp(-h)) / h : 1.0;
+  float air = 1.0 - exp(-uHaze * far * thin);
+  float s = max(dot(d, uSun), 0.0);
+  // Towards the sun the dust is gold; away from it the sky shows through, and it is blue.
+  vec3 haze = mix(uSkyEdge * 0.86, uSkyTop * 1.25, 0.34 * (0.5 - 0.5 * dot(d, uSun))) + uGlow * (pow(s, 4.0) * 0.26 + 0.02);
+  return mix(c, haze, air);
+}
+float taps(sampler2DShadow map, vec3 p) {
+  float e = 1.0 / uShadowSize;
+  float a = texture(map, p);
+  a += texture(map, p + vec3(1.3 * e, 0.5 * e, 0.0));
+  a += texture(map, p + vec3(-0.5 * e, 1.3 * e, 0.0));
+  a += texture(map, p + vec3(-1.3 * e, -0.5 * e, 0.0));
+  a += texture(map, p + vec3(0.5 * e, -1.3 * e, 0.0));
+  return a * 0.2;
+}
+float sunOn(vec3 at, vec3 n) {
+  float slope = 1.0 - clamp(dot(n, uSun), 0.0, 1.0);
+  vec3 p = (uShadowFrom0 * vec4(at + n * uShadowTexel.x * (0.6 + 1.6 * slope), 1.0)).xyz;
+  vec2 e = abs(p.xy - 0.5);
+  if (max(e.x, e.y) < 0.49 && p.z < 1.0) return taps(uShadow0, p);
+  p = (uShadowFrom1 * vec4(at + n * uShadowTexel.y * (0.6 + 1.6 * slope), 1.0)).xyz;
+  e = abs(p.xy - 0.5);
+  float edge = smoothstep(0.42, 0.495, max(e.x, e.y));
+  if (edge >= 1.0 || p.z >= 1.0) return 1.0;
+  return mix(taps(uShadow1, p), 1.0, edge);
+}
+// Thin cloud passes over the plain; the land under it is a shade cooler.
+float cloudOver(vec3 at) {
+  float c = texture2D(uClouds, at.xz / 5200.0 + vec2(uWind * 0.0011, 0.13)).r;
+  return 1.0 - 0.34 * smoothstep(0.56, 0.82, c);
+}
+vec3 ambientOn(vec3 n) {
+  float up = n.y * 0.5 + 0.5;
+  vec3 dome = mix(uSkyEdge * 0.4, uSkyTop * 0.95, up * up);
+  vec3 side = uGlow * 0.1 * max(dot(n, normalize(vec3(uSun.x, 0.1, uSun.z))), 0.0);
+  return mix(uBounce, dome, smoothstep(0.0, 0.75, up)) + side;
+}
+`;

@@ -1,0 +1,500 @@
+// The materials. One shader draws everything built, grown or walking; variants
+// are cut from it by defines, so that light, dust and shadow are the same on a
+// wall, a sack and a field.
+import { BackSide, DoubleSide, FrontSide, ShaderMaterial, type IUniform } from 'three';
+import { LIGHT_GLSL, type Light } from './light';
+
+/** Moves of the things themselves, shared by the picture and the shadow. */
+const MOVES = /* glsl */ `
+attribute vec4 tone;
+attribute vec4 bend;
+#ifdef USE_INSTANCING
+attribute vec4 iTint;
+attribute vec4 iWalk;
+#endif
+
+mat2 spin(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
+
+// iWalk: metres of the way, metres a second (or strokes, standing), where in it, stride in metres.
+void placed(out vec4 world, out vec3 n) {
+  vec3 p = position;
+  n = normal;
+  mat4 m = modelMatrix;
+  #ifdef USE_INSTANCING
+  m = m * instanceMatrix;
+  float limb = floor(bend.y * 255.0 + 0.5);
+  if (iWalk.x > 0.0) {
+    // There and back, with a halt at each end.
+    float way = iWalk.x;
+    float loop = mod(iWalk.z * way * 2.0 + uTime * iWalk.y, way * 2.0);
+    bool back = loop > way;
+    float s = back ? 2.0 * way - loop : loop;
+    if (limb > 0.5 && iWalk.w > 0.0) {
+      float swing = sin(loop / iWalk.w * 6.2832) * 0.55;
+      float side = limb < 1.5 || (limb > 3.5 && limb < 4.5) ? 1.0 : -1.0;
+      float pivot = limb < 2.5 ? 0.9 : 1.4;
+      mat2 r = spin(swing * side * (limb < 2.5 ? 1.0 : 0.7));
+      p.zy = r * (p.zy - vec2(0.0, pivot)) + vec2(0.0, pivot);
+      n.zy = r * n.zy;
+    }
+    if (iWalk.w > 0.0) p.y += abs(cos(loop / iWalk.w * 6.2832)) * 0.03;
+    if (back) { p.xz = -p.xz; n.xz = -n.xz; }
+    p.z += s;
+  } else if (limb > 2.5 && iWalk.y > 0.0) {
+    // Work on the spot: a stroke of the arms, quicker down than up.
+    float t = uTime * iWalk.y + iWalk.z * 6.2832;
+    float a = 0.35 * sin(t + 0.5 * sin(t));
+    p.zy = spin(a) * (p.zy - vec2(0.1, 1.2)) + vec2(0.1, 1.2);
+    n.zy = spin(a) * n.zy;
+  }
+  #endif
+  world = m * vec4(p, 1.0);
+  n = normalize(mat3(m) * n);
+  #ifndef CROP
+  float sway = bend.x;
+  if (sway > 0.0) {
+    float g = texture2D(uClouds, world.xz / 170.0 - vec2(uWind * 0.05, uWind * 0.012)).g;
+    float t = uWind * 2.1 + world.x * 0.21 + world.z * 0.17;
+    vec2 push = vec2(0.8, 0.45) * (g - 0.3) + vec2(sin(t), cos(t * 0.83)) * 0.16;
+    world.xz += push * sway * 0.9;
+  }
+  #endif
+}
+`;
+
+const VERTEX = /* glsl */ `
+${LIGHT_GLSL}
+${MOVES}
+varying vec3 vAt;
+varying vec3 vNormal;
+varying vec2 vUv;
+varying vec3 vTone;
+varying float vOpen;
+flat varying float vLayer;
+#ifdef CROP
+flat varying vec2 vDrill;
+#endif
+void main() {
+  vec4 world;
+  vec3 n;
+  placed(world, n);
+  vAt = world.xyz;
+  vNormal = n;
+  vUv = uv;
+  vec3 paint = tone.rgb * tone.rgb;
+  #ifdef USE_INSTANCING
+  vec3 own = iTint.rgb * iTint.rgb;
+  paint = mix(paint, own, bend.z);
+  #ifdef LEAVES
+  // No two trees are quite one green.
+  #ifdef TUFT
+  // Of one piece with the field they stand in: ripe where it is ripe, pale where the wind goes over.
+  float w = texture2D(uClouds, world.xz / vec2(150.0, 210.0) - vec2(uWind * 0.055, uWind * 0.016)).g;
+  float ripe = (texture2D(uClouds, world.xz / 760.0).g - 0.5) * 0.3 + (texture2D(uClouds, world.xz / 118.0 + 0.37).g - 0.5) * 0.34;
+  paint *= (0.6 + 0.12 * iTint.a) * (1.0 + ripe + (w - 0.5) * 0.4);
+  #else
+  paint *= mix(vec3(0.82, 0.86, 0.8), vec3(1.2, 1.12, 0.96), iTint.a);
+  #endif
+  #else
+  // Nor two walls of one age.
+  paint *= mix(vec3(0.84, 0.82, 0.8), vec3(1.14, 1.15, 1.16), iTint.a);
+  #endif
+  #endif
+  vTone = paint;
+  vOpen = bend.w;
+  vLayer = floor(tone.a * 255.0 + 0.5);
+  #ifdef CROP
+  vDrill = bend.xz * 2.0 - 1.0;
+  #endif
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+${LIGHT_GLSL}
+varying vec3 vAt;
+varying vec3 vNormal;
+varying vec2 vUv;
+varying vec3 vTone;
+varying float vOpen;
+flat varying float vLayer;
+#ifdef CROP
+flat varying vec2 vDrill;
+#endif
+#ifdef SIGN
+uniform sampler2D uSigns;
+#endif
+#ifdef LAND
+uniform sampler2D uGroundMap;
+uniform vec4 uGroundRect;
+#endif
+
+vec3 leaned(vec3 n, vec3 at, vec2 uv, vec2 lean) {
+  vec3 q0 = dFdx(at), q1 = dFdy(at);
+  vec2 s0 = dFdx(uv), s1 = dFdy(uv);
+  vec3 a = cross(q1, n), b = cross(n, q0);
+  vec3 t = a * s0.x + b * s1.x, u = a * s0.y + b * s1.y;
+  float d = max(dot(t, t), dot(u, u));
+  float k = d == 0.0 ? 0.0 : inversesqrt(d);
+  return normalize(n + (t * lean.x + u * lean.y) * k);
+}
+
+void main() {
+  vec3 n = normalize(vNormal);
+  #ifdef LEAVES
+  if (!gl_FrontFacing) n = normalize(mix(n, -n, 0.12));
+  #else
+  if (!gl_FrontFacing) n = -n;
+  #endif
+  vec3 toEye = uEye - vAt;
+  float far = length(toEye);
+  toEye /= far;
+  vec3 paint = vTone;
+  #ifdef SIGN
+  vec4 look = vec4(pow(texture2D(uSigns, vUv).rgb, vec3(2.2)) * 0.5, 1.0);
+  #else
+  vec4 look = texture(uSurfaces, vec3(vUv, vLayer));
+  #endif
+  float open = vOpen;
+  float glow = 0.0;
+
+  #ifdef CUT
+  // Leaves drawn small would thin out; they are kept as full as they are near by.
+  vec2 px = vUv * 512.0;
+  float mip = max(0.0, 0.5 * log2(max(dot(dFdx(px), dFdx(px)), dot(dFdy(px), dFdy(px)))));
+  float solid = look.a * (1.0 + mip * 0.2);
+  solid = (solid - 0.42) / max(fwidth(solid), 0.0001) + 0.5;
+  if (solid < 0.08) discard;
+  #endif
+
+  vec4 lean = texture(uRelief, vec3(vUv, vLayer));
+  float nearby = 1.0 - smoothstep(180.0, 900.0, far);
+  #ifdef CROP
+  nearby = 1.0 - smoothstep(60.0, 420.0, far);
+  #endif
+  vec3 face = leaned(n, vAt, vUv, (lean.xy * 2.0 - 1.0) * nearby);
+  float rough = lean.b;
+  open *= mix(1.0, lean.a, nearby);
+  vec3 body = paint * look.rgb * 2.0;
+
+  #ifdef CROP
+  if (n.y > 0.5) {
+    vec4 wide = texture2D(uClouds, vAt.xz / 760.0);
+    vec4 near = texture2D(uClouds, vAt.xz / 118.0 + 0.37);
+    vec4 close = texture2D(uClouds, vAt.xz / 21.0);
+    // Drills and the wheel marks between them, which carry the eye along a field from the air.
+    float across = dot(vAt.xz, vec2(-vDrill.y, vDrill.x));
+    float drills = texture2D(uClouds, vec2(across / 26.0, dot(vAt.xz, vDrill) / 900.0)).b;
+    float ripe = (wide.g - 0.5) * 0.3 + (near.g - 0.5) * 0.34 + ((close.b - 0.5) * 0.24 + (drills - 0.5) * 0.4) * (1.0 - smoothstep(300.0, 1600.0, far) * 0.75);
+    body *= 1.0 + ripe;
+    body.b *= 1.0 - ripe * 0.35;
+    body.g *= 1.0 + (0.5 - near.r) * 0.1;
+    float wheel = abs(fract(across / 18.0) - 0.5) * 18.0;
+    float marks = 1.0 - smoothstep(0.25, 0.5, abs(wheel - 1.0));
+    body *= 1.0 - marks * 0.3 * (1.0 - smoothstep(400.0, 1400.0, far)) * step(12.5, vLayer) * step(vLayer, 13.5);
+    #ifdef STANDING
+    if (vLayer > 12.5 && vLayer < 13.5) {
+      // Wind goes over ripe wheat in long pale waves.
+      float w = texture2D(uClouds, vAt.xz / vec2(150.0, 210.0) - vec2(uWind * 0.055, uWind * 0.016)).g;
+      float w2 = texture2D(uClouds, vAt.zx / 47.0 - vec2(uWind * 0.03, uWind * 0.1)).b;
+      float wave = (w - 0.5) * 1.1 + (w2 - 0.5) * 0.5;
+      body *= 1.0 + wave * 0.34;
+      face = normalize(face + vec3(0.8, 0.0, 0.45) * wave * 0.4);
+      glow = 0.55;
+    }
+    #endif
+  }
+  #endif
+
+  #ifdef PLAIN
+  // Floors and roads are never of one piece: dust gathers, feet polish, oil stains.
+  if (n.y > 0.8 && vLayer > 8.5 && vLayer < 11.5) {
+    vec4 broad = texture2D(uClouds, vAt.xz / 83.0);
+    vec4 small = texture2D(uClouds, vAt.xz / 12.7 + 0.2);
+    body *= 0.7 + 0.6 * mix(broad.g, small.b, 0.45);
+    body = mix(body, vec3(0.44, 0.335, 0.21), smoothstep(0.42, 0.8, broad.b * 0.6 + small.g * 0.4) * 0.6);
+  }
+  #endif
+
+  #ifdef LAND
+  vec2 g = (vAt.xz - uGroundRect.xy) / uGroundRect.zw;
+  vec4 map = texture2D(uGroundMap, g);
+  float on = step(0.0, min(g.x, g.y)) * step(max(g.x, g.y), 1.0);
+  vec4 wide = texture2D(uClouds, vAt.xz / 640.0);
+  vec4 near = texture2D(uClouds, vAt.xz / 73.0);
+  vec4 close = texture2D(uClouds, vAt.xz / 11.0);
+  map = mix(vec4(0.5, 1.0, 0.0, 0.0), map, on);
+  float even = 1.0 - smoothstep(350.0, 1300.0, far);
+  close = mix(vec4(0.5), close, even);
+  vec4 fine = texture2D(uClouds, vAt.xz / 3.1);
+  float green = smoothstep(0.22, 0.78, map.r + (near.g - 0.5) * 0.42 + (close.b - 0.5) * 0.5 + (fine.b - 0.5) * 0.4);
+  vec4 grass = texture(uSurfaces, vec3(vAt.xz / 4.0, 14.0));
+  vec4 soil = texture(uSurfaces, vec3(vAt.xz / 7.0, 11.0));
+  vec4 leanG = texture(uRelief, vec3(vAt.xz / 4.0, 14.0));
+  vec4 leanS = texture(uRelief, vec3(vAt.xz / 7.0, 11.0));
+  // Seen from the air a tile would show as a net, so it gives way to larger, uneven fields.
+  float seen = 1.0 - smoothstep(120.0, 700.0, far);
+  vec3 flatTone = vec3(0.43 + (near.b - 0.5) * 0.16 + (close.g - 0.5) * 0.2 * even);
+  grass.rgb = mix(flatTone * vec3(1.06, 1.0, 0.9), grass.rgb, seen);
+  soil.rgb = mix(flatTone * 1.12, soil.rgb, seen);
+  vec3 grassy = mix(vec3(0.27, 0.215, 0.1), vec3(0.15, 0.155, 0.056), smoothstep(0.3, 0.75, wide.g * 0.5 + near.r * 0.5)) * grass.rgb * 2.0;
+  vec3 earthy = mix(vec3(0.33, 0.235, 0.145), vec3(0.43, 0.33, 0.215), near.g) * soil.rgb * 2.0;
+  // Where feet and wheels go the ground is pale and beaten; where water stands it is dark.
+  earthy *= mix(1.0, 1.22, map.b);
+  body = mix(earthy, grassy, green * (1.0 - map.b * 0.85));
+  body *= mix(1.0, 0.42, map.a);
+  // Past the fields that are drawn one by one the country goes on as a quilt.
+  vec2 off = max(uGroundRect.xy - vAt.xz, vAt.xz - uGroundRect.xy - uGroundRect.zw);
+  float beyond = smoothstep(4000.0, 4300.0, max(off.x, off.y));
+  if (beyond > 0.0) {
+    vec2 id = floor(vAt.xz / vec2(230.0, 130.0));
+    float h = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 quilt = h < 0.74 ? vec3(0.62, 0.32, 0.075) * (0.85 + h * 0.4) : h < 0.88 ? vec3(0.5, 0.33, 0.13) : vec3(0.13, 0.2, 0.05);
+    body = mix(body, quilt * (0.8 + near.g * 0.4), beyond);
+  }
+  rough = mix(0.95, 0.35, map.a);
+  open = map.g * mix(leanS.a, leanG.a, green);
+  vec2 l = mix(leanS.xy, leanG.xy, green) * 2.0 - 1.0;
+  face = normalize(vec3(l.x * nearby, 1.0, l.y * nearby));
+  #endif
+
+  float cloud = cloudOver(vAt);
+  float shade = sunOn(vAt, n) * cloud;
+  float lit = dot(face, uSun);
+  #ifdef LEAVES
+  // Light comes through a leaf from behind.
+  float through = pow(max(dot(-toEye, uSun), 0.0), 3.0);
+  #ifdef TUFT
+  lit = (0.42 + lit * 0.72) * mix(0.55, 1.0, open) + through * 0.3;
+  body = mix(body, body * vec3(1.12, 1.04, 0.84), through * 0.6);
+  #else
+  lit = clamp(lit * 0.54 + 0.46, 0.0, 1.0) * mix(0.72, 1.0, open) + through * 0.36;
+  body = mix(body, body * vec3(1.2, 1.1, 0.68), through * 0.7);
+  #endif
+  #else
+  lit = max(lit, 0.0);
+  #ifdef CROP
+  // Low light catches the ears, and they shine when one looks towards the sun.
+  float into = max(dot(normalize(-toEye.xz), normalize(uSun.xz)), 0.0);
+  lit = mix(lit, 0.34 + lit * 0.72, glow) + glow * into * into * 0.62;
+  body = mix(body, body * vec3(1.14, 1.04, 0.78), glow * into);
+  #endif
+  #endif
+
+  vec3 light = uSunColour * lit * shade + ambientOn(face) * open;
+  vec3 c = body * light;
+  #ifndef LEAVES
+  vec3 half_ = normalize(toEye + uSun);
+  float gloss = 1.0 - rough;
+  float power = exp2(2.0 + gloss * 8.0);
+  float edge = pow(1.0 - max(dot(face, toEye), 0.0), 5.0);
+  float shine = pow(max(dot(face, half_), 0.0), power) * (power + 8.0) * 0.012 * gloss * gloss * (0.2 + edge);
+  c += uSunColour * shine * shade * step(0.0, dot(n, uSun));
+  c += skyAlong(reflect(-toEye, face)) * gloss * gloss * (0.05 + 0.5 * edge) * open;
+  #endif
+  c = throughAir(c, vAt);
+  #ifdef CUT
+  gl_FragColor = vec4(c, clamp(solid, 0.0, 1.0));
+  #else
+  gl_FragColor = vec4(c, 1.0);
+  #endif
+}
+`;
+
+const SHADOW_VERTEX = /* glsl */ `
+uniform sampler2D uClouds;
+uniform float uTime;
+uniform float uWind;
+${MOVES}
+varying vec2 vUv;
+flat varying float vLayer;
+void main() {
+  vec4 world;
+  vec3 n;
+  placed(world, n);
+  vUv = uv;
+  vLayer = floor(tone.a * 255.0 + 0.5);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+const SHADOW_FRAGMENT = /* glsl */ `
+precision highp sampler2DArray;
+uniform sampler2DArray uSurfaces;
+varying vec2 vUv;
+flat varying float vLayer;
+void main() {
+  #ifdef CUT
+  if (texture(uSurfaces, vec3(vUv, vLayer)).a < 0.32) discard;
+  #endif
+  gl_FragColor = vec4(1.0);
+}
+`;
+
+/** Sorts of material. */
+export type Finish = 'solid' | 'leaves' | 'stalks' | 'crop' | 'standing' | 'land' | 'sign';
+
+const DEFINES: Record<Finish, Record<string, string>> = {
+  solid: { PLAIN: '' }, leaves: { LEAVES: '', CUT: '' }, stalks: { LEAVES: '', CUT: '', TUFT: '' }, crop: { CROP: '' }, standing: { CROP: '', STANDING: '' }, land: { LAND: '' }, sign: { SIGN: '' },
+};
+
+/** A material for the picture. */
+export function finish(light: Light, kind: Finish, extra: Record<string, IUniform> = {}): ShaderMaterial {
+  const cut = kind === 'leaves' || kind === 'stalks';
+  return new ShaderMaterial({
+    name: kind, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...light.uniforms, ...extra }, defines: { ...DEFINES[kind] },
+    side: cut ? DoubleSide : FrontSide, alphaToCoverage: cut, polygonOffset: kind === 'land', polygonOffsetFactor: 1, polygonOffsetUnits: 8,
+  });
+}
+
+/** What casts the same shape as a shadow. */
+export function shadowOf(light: Light, kind: Finish): ShaderMaterial {
+  const cut = kind === 'leaves' || kind === 'stalks';
+  return new ShaderMaterial({
+    name: `${kind} shadow`, vertexShader: SHADOW_VERTEX, fragmentShader: SHADOW_FRAGMENT, uniforms: light.uniforms, defines: cut ? { CUT: '' } : {},
+    side: DoubleSide, colorWrite: false,
+  });
+}
+
+/** Water that moves along x of its own frame. uv is in metres: along, and across from -1 to 1. */
+export function waterMaterial(light: Light, look: { flow: number; colour: readonly [number, number, number] }): ShaderMaterial {
+  return new ShaderMaterial({
+    name: 'water',
+    uniforms: { ...light.uniforms, uFlow: { value: look.flow }, uDeep: { value: look.colour } },
+    vertexShader: /* glsl */ `
+      varying vec3 vAt; varying vec2 vUv;
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */ `
+      ${LIGHT_GLSL}
+      uniform float uFlow; uniform vec3 uDeep;
+      varying vec3 vAt; varying vec2 vUv;
+      vec2 ripple(vec2 p) { vec4 a = texture2D(uClouds, p); return vec2(a.b - 0.5, a.a - 0.5); }
+      void main() {
+        vec3 v = vAt - uEye; float far = length(v); v /= far;
+        vec2 run = vec2(uTime * uFlow, 0.0);
+        vec2 r = ripple((vAt.xz - run) / 23.0) + ripple((vAt.zx * vec2(1.0, 1.3) - run.yx * 0.7) / 9.0 + 0.4) * 0.8 + ripple((vAt.xz - run * 1.3) / 61.0) * 0.9;
+        float calm = 1.0 / (1.0 + far * 0.0011);
+        vec3 n = normalize(vec3(r.x * 0.17 * calm, 1.0, r.y * 0.17 * calm));
+        vec3 back = reflect(v, n); back.y = abs(back.y);
+        float edge = 0.03 + 0.97 * pow(1.0 - max(dot(-v, n), 0.0), 5.0);
+        float shade = sunOn(vAt, vec3(0.0, 1.0, 0.0)) * cloudOver(vAt);
+        float side = abs(vUv.y);
+        // Silt stays in the slow water by the bank.
+        vec3 deep = uDeep * (0.75 + 0.5 * texture2D(uClouds, (vAt.xz - run) / vec2(180.0, 40.0)).g);
+        deep = mix(deep, vec3(0.2, 0.17, 0.1), smoothstep(0.7, 1.0, side) * 0.5);
+        vec3 c = deep * (uSunColour * uSun.y * shade + ambientOn(vec3(0.0, 1.0, 0.0)));
+        // The banks and their trees stand in it.
+        vec3 mirror = skyAlong(back) * mix(1.0, 0.45, smoothstep(0.35, 0.95, side) * (1.0 - smoothstep(0.1, 0.5, back.y)));
+        c = mix(c, mirror, clamp(edge, 0.0, 0.85));
+        float glint = pow(max(dot(back, uSun), 0.0), 260.0) * 14.0 + pow(max(dot(back, uSun), 0.0), 30.0) * 0.35;
+        c += uSunColour * glint * shade * edge * 2.4;
+        gl_FragColor = vec4(throughAir(c, vAt), 1.0);
+      }`,
+  });
+}
+
+/** The sky as the inside of a ball round the eye. */
+export function skyMaterial(light: Light): ShaderMaterial {
+  return new ShaderMaterial({
+    name: 'sky', uniforms: light.uniforms, side: BackSide, depthWrite: false, depthTest: true,
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() { vDir = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }`,
+    fragmentShader: /* glsl */ `
+      ${LIGHT_GLSL}
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        vec3 c = skyAlong(d) * mix(vec3(1.0), vec3(0.8, 1.04, 1.22), smoothstep(0.04, 0.3, d.y));
+        float up = max(d.y, 0.02);
+        vec2 p = d.xz / up * 0.05;
+        float veil = texture2D(uClouds, p * vec2(0.5, 1.7) + vec2(uWind * 0.0004, 0.2)).g * 0.6 + texture2D(uClouds, p * vec2(1.6, 5.0) + 0.3).b * 0.4;
+        c = mix(c, uSkyEdge * 1.15 + uGlow * 0.12, smoothstep(0.5, 0.85, veil) * smoothstep(0.03, 0.2, d.y) * 0.5);
+        float s = max(dot(d, uSun), 0.0);
+        c += uGlow * smoothstep(0.99985, 0.99995, s) * 16.0;
+        // The dust that lies on the land lies on the foot of the sky as well.
+        vec3 haze = mix(uSkyEdge * 0.86, uSkyTop * 1.25, 0.34 * (0.5 - 0.5 * dot(d, uSun))) + uGlow * (pow(s, 4.0) * 0.26 + 0.02);
+        // Long flat banks of cloud low over the land, lit along their lower edge.
+        float bank = texture2D(uClouds, vec2(atan(d.x, d.z) * 0.55, d.y * 5.5 + 0.12)).g * 0.65 + texture2D(uClouds, vec2(atan(d.x, d.z) * 1.7, d.y * 17.0)).b * 0.35;
+        c = mix(c, uSkyEdge * 1.08 + uGlow * (0.1 + 0.3 * pow(s, 3.0)), smoothstep(0.47, 0.72, bank) * smoothstep(0.02, 0.07, d.y) * (1.0 - smoothstep(0.2, 0.4, d.y)) * 0.75);
+        c = mix(haze, c, smoothstep(-0.004, 0.055, d.y));
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+}
+
+/** Wires: ribbons that never get thinner than the screen can draw, but paler. */
+export function wireMaterial(light: Light, pixel: IUniform<number>): ShaderMaterial {
+  return new ShaderMaterial({
+    name: 'wire', uniforms: { ...light.uniforms, uPixel: pixel }, transparent: true, depthWrite: false, side: DoubleSide,
+    vertexShader: /* glsl */ `
+      ${LIGHT_GLSL}
+      uniform float uPixel;
+      attribute vec4 along;
+      varying vec3 vAt; varying float vThin;
+      void main() {
+        vec3 at = (modelMatrix * vec4(position, 1.0)).xyz;
+        vec3 v = at - uEye; float far = length(v);
+        float least = far * uPixel * 0.55;
+        float r = max(abs(along.w), least);
+        vThin = abs(along.w) / r;
+        vec3 side = normalize(cross(along.xyz, v));
+        at += side * r * sign(along.w);
+        vAt = at;
+        gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      ${LIGHT_GLSL}
+      varying vec3 vAt; varying float vThin;
+      void main() { gl_FragColor = vec4(throughAir(vec3(0.045, 0.04, 0.035), vAt), sqrt(vThin) * 0.85); }`,
+  });
+}
+
+/** Dust and smoke: soft round puffs that are born, drift with the wind, grow and go. */
+export function puffMaterial(light: Light): ShaderMaterial {
+  return new ShaderMaterial({
+    name: 'puffs', uniforms: light.uniforms, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */ `
+      ${LIGHT_GLSL}
+      attribute vec4 iFrom; // where it rises, and when in its life it starts
+      attribute vec4 iWay;  // heading of the thing that raises it, metres of its way, metres a second, where in it
+      attribute vec4 iPuff; // seconds it lasts, size at the end, rise, how thick
+      attribute vec3 iInk;
+      varying vec2 vUv; varying float vThick; varying vec3 vAt; varying vec3 vInk; varying float vSeed;
+      void main() {
+        float life = iPuff.x;
+        float age = mod(uTime + iFrom.w * life, life);
+        float born = uTime - age;
+        vec3 at = iFrom.xyz;
+        if (iWay.y > 0.0) {
+          float loop = mod(iWay.w * iWay.y * 2.0 + born * iWay.z, iWay.y * 2.0);
+          float s = loop > iWay.y ? 2.0 * iWay.y - loop : loop;
+          at.xz += vec2(sin(iWay.x), cos(iWay.x)) * s;
+        }
+        float t = age / life;
+        float size = iPuff.y * (0.12 + 0.88 * sqrt(t));
+        at += vec3(1.7, iPuff.z, 0.8) * age * (0.6 + 0.5 * fract(iFrom.w * 7.3)) + vec3(sin(iFrom.w * 40.0), 0.0, cos(iFrom.w * 31.0)) * size * 0.3;
+        vec3 v = normalize(at - uEye);
+        vec3 r = normalize(cross(v, vec3(0.0, 1.0, 0.0)));
+        vec3 u = cross(r, v);
+        vUv = position.xy;
+        vSeed = iFrom.w;
+        vAt = at + (r * position.x + u * position.y) * size;
+        vThick = iPuff.w * smoothstep(0.0, 0.08, t) * (1.0 - t) * (1.0 - t);
+        vInk = iInk;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      ${LIGHT_GLSL}
+      varying vec2 vUv; varying float vThick; varying vec3 vAt; varying vec3 vInk; varying float vSeed;
+      void main() {
+        float d = length(vUv);
+        float n = texture2D(uClouds, vUv * 0.23 + vSeed * 7.0 - vec2(uTime * 0.012, 0.0)).g;
+        float a = vThick * smoothstep(1.0, 0.1, d + (n - 0.5) * 1.1);
+        if (a < 0.004) discard;
+        vec3 v = normalize(vAt - uEye);
+        float s = pow(max(dot(v, uSun), 0.0), 3.0);
+        vec3 c = vInk * (uSunColour * (0.32 + 0.22 * vUv.y + s * 0.5) + uSkyTop * 0.6);
+        gl_FragColor = vec4(throughAir(c, vAt), a);
+      }`,
+  });
+}
