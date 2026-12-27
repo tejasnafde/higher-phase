@@ -1,0 +1,79 @@
+// What src/sim offers. Interfaces only. Everything here is deterministic: the
+// same scenario, seed and commands give the same bytes on every machine.
+import type { Command, PlanDraft } from './commands';
+import type { SimEvent } from './events';
+import type { Fixed } from './fixed';
+import type { DraftId, SeatId, SiteId, TechniqueId } from './ids';
+import type { Scenario } from './scenario';
+import type { BotReason, Comparison, DraftTerms, ShortageCard, WorldState } from './state';
+
+/** A running world. */
+export interface Sim {
+  /** The world now. Read only for everyone but the sim; a step may change it in place. */
+  readonly state: WorldState;
+  /**
+   * Advances one lockstep turn. Applies the commands in seat order and then in
+   * the order given, moves the clock at the shared speed, and works a dispatch
+   * round when it is full or every seat is ready. Seats held by a bot act by
+   * themselves inside the step, so their commands are never passed in.
+   */
+  step(commands: readonly Command[]): SimEvent[];
+  /** The whole state as bytes, equal for equal states. */
+  snapshot(): Uint8Array;
+  /** Replaces the whole state. Afterwards the same commands give the same results as before the snapshot. */
+  restore(bytes: Uint8Array): void;
+  /** An unsigned 32-bit hash of the state, for comparing peers. */
+  hash(): number;
+}
+
+/** Opens a scenario. The seed feeds the one random generator. */
+export type CreateSim = (scenario: Scenario, seed: number) => Sim;
+
+/**
+ * Replays the plan on reported stocks for a fixed number of rounds, with the
+ * draft's commands applied, and says where it does not close. Pure: it changes
+ * nothing. Cards come soonest first, then by region, then by good.
+ */
+export type PreviewPlan = (state: WorldState, scenario: Scenario, draft: PlanDraft) => ShortageCard[];
+
+/** What a bot in this seat would send now. Pure, and in the order it would send them. */
+export type BotCommands = (state: WorldState, scenario: Scenario, seat: SeatId) => Command[];
+
+/** Compares a Congress draft with carrying on as now, on the four rows. Null gives the row for carrying on. Pure. */
+export type CompareDraft = (state: WorldState, scenario: Scenario, draft: DraftTerms | null) => Comparison;
+
+/** How a seat's bot would vote now, and the first difference that decides it. Pure. */
+export type PreviewVote = (
+  state: WorldState, scenario: Scenario, seat: SeatId, ballot: 'draftVote' | 'finalVote',
+) => { choice: DraftId | null; reason: BotReason };
+
+/** What one more kit is worth at a site. It cannot see who can stop the machine, and the screen says so. */
+export interface KitValue {
+  /** The site. */
+  site: SiteId;
+  /** The technique the kit would bring. */
+  technique: TechniqueId;
+  /** Shifts a week it would return, net. */
+  shifts: Fixed;
+  /** Needs it would meet that are now missed, over the rounds looked at. */
+  needsMet: Fixed;
+}
+
+/** Values one more kit at every site that has room, in site order. Pure. */
+export type ValueKits = (state: WorldState, scenario: Scenario) => KitValue[];
+
+/** All of src/sim, as one object that main.ts hands to net and ui. */
+export interface SimApi {
+  /** Opens a world. */
+  createSim: CreateSim;
+  /** Shortage cards for a plan on the desk. */
+  previewPlan: PreviewPlan;
+  /** A bot's commands. */
+  botCommands: BotCommands;
+  /** A Congress draft on four rows. */
+  compareDraft: CompareDraft;
+  /** A bot's vote before it is cast. */
+  previewVote: PreviewVote;
+  /** The most wanted kit. */
+  valueKits: ValueKits;
+}

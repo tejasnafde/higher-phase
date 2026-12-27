@@ -1,0 +1,46 @@
+// The ui as src/main.ts drives it. It turns intents into commands and owns the
+// panels, the plan on the desk and the ViewState.
+import type { Command } from './commands';
+import type { GameAudio } from './audio';
+import type { InputSource, Intent } from './input';
+import type { FindScenario, Frame, NetApi, Session } from './net';
+import type { GameRenderer } from './render';
+import type { SimApi } from './sim';
+import type { ViewState } from './view';
+
+/** What the ui is given. It imports no other module. */
+export interface UiDeps {
+  /** To open lobbies and games. */
+  net: NetApi;
+  /** For previews and comparisons of drafts on this machine. It never steps a sim. */
+  sim: Omit<SimApi, 'createSim'>;
+  /** To say what the player is doing, and to name buttons. */
+  input: Pick<InputSource, 'device' | 'padFamily' | 'setContext' | 'label' | 'rumble'>;
+  /** For sounds of the interface and the volume settings. */
+  audio: Pick<GameAudio, 'play' | 'setVolume'>;
+  /** To ask what is under the cursor and where to hang a label. */
+  renderer: Pick<GameRenderer, 'pick' | 'pickToward' | 'project'>;
+  /** Finds a scenario by key. */
+  findScenario: FindScenario;
+  /** Keys of the scenarios that can be played, in the order of the menu. */
+  scenarioKeys: readonly string[];
+  /** A game is ready to play. */
+  onSession(session: Session): void;
+  /** The player has left the game. */
+  onQuit(): void;
+}
+
+/** What src/ui offers. */
+export interface GameUi {
+  /** Where the player is looking. The renderer and the audio read it. */
+  readonly view: ViewState;
+  /** Takes the frame's intents and returns the commands they led to, to be sent in order. */
+  handle(intents: readonly Intent[]): Command[];
+  /** Draws the panels for a frame. A null frame shows the menus. */
+  update(frame: Frame | null, dtSec: number): void;
+  /** Removes everything. */
+  dispose(): void;
+}
+
+/** Starts the ui in an element. */
+export type CreateUi = (root: HTMLElement, deps: UiDeps) => GameUi;
