@@ -45,20 +45,26 @@ Licence allowed and confirmed on the source's own page.
 
 | Source | What blocks it |
 |---|---|
-| Quaternius packs (trains, ships, tanks, farm, city) | Pack pages say CC0; the site licence page names a "Quaternius Asset License" that forbids resale of the files. Read the licence file inside a pack. |
+| Quaternius packs (trains, ships, tanks, farm, city) | Checked again on 2026-12-27. The train and tank pack pages say CC0. The site licence (QAL v1.0, dated 2026-08-28) forbids redistributing the files "in original or modified form", free or paid. A public repository is redistribution. Commit a pack only if the zip itself carries a CC0 licence file. |
 | KayKit packs | CC0 on the page; formats not checked. |
 | OpenGameArt models (industrial pack, locomotive, silo, rail) | Per-file licences from CC0 to CC-BY-SA. Take share-alike files under CC-BY-SA, not GPL. |
 | 3dtextures.me, TextureCan | Licence read on one page only. |
 | game-icons.net | CC-BY, version not confirmed. |
-| OpenStreetMap railways and ports | ODbL. A derived file must ship as its own ODbL file. Owner's yes needed. |
-| HydroSHEDS, HydroBASINS (watersheds) | Licence page not found. System 6 needs this. |
+| OpenStreetMap railways and ports | ODbL. Not needed at globe scale: use Natural Earth's railways and ports (public domain) and confirm both layers exist in the download. Keep OpenStreetMap for district maps, as a separate ODbL file, with the owner's yes. |
+| Time use and unpaid care work by sex | Our World in Data's chart is CC-BY 4.0, but its underlying source was not readable. The UN and ILO terms pages refused the fetch. System 2 needs this. |
 | NASA Black Marble, ETOPO, SRTM, Copernicus DEM, MODIS, USGS minerals, power plant database | Pages blocked or silent. Most are probably public domain. Retry by hand. |
-| WorldPop, UN population, FAOSTAT, OECD time use, Global Carbon Project | Terms not read. System 2 needs time use by sex. |
+| WorldPop, UN population, FAOSTAT, Global Carbon Project | Terms not read. |
 | Philharmonia and Iowa samples, Sonatina | Licences unclear or in conflict. |
 | Klutsis and Izostat prints | No file opened. A repressed author's Russian term can run from the year of rehabilitation, so death year alone does not settle it. |
 
 ## 3. Do not take
 
+- HydroSHEDS and HydroBASINS. Checked on 2026-12-27 in the licence
+  agreement of the Technical Documentation v1.4: free for commercial use, but
+  derived products must go out under an end user licence at least as
+  protective, and the licensee must guard against copying (sections 2.1.2
+  and 2.1.3). That cannot sit in an open repository. Watersheds are made
+  here: see section 4.
 - Eora and EXIOBASE 1 and 2 (academic or paid), Princeton's Soviet poster scans (non-commercial), Unsplash photographs, Sonniss bundles, EchoThief, BBC Sound Effects, Fontshare fonts.
 - WebAudioFont (GPL 3.0) and Strudel (AGPL 3.0): other people's copyleft code cannot receive our store exception.
 - Rodchenko (died 1956), Vladimir Stenberg (died 1982) and any other artist still in copyright somewhere we will sell. Look, do not copy.
@@ -83,6 +89,7 @@ work in; a particular poster is not.
 | Panel housing blocks, canteen, creche, school, clinic, palace of culture | Kits are American suburbs. The architecture is the art direction. |
 | Tractors, combines, trucks | None found. |
 | Militia figures, artillery, armoured train | Only toy figures and steampunk turrets found. |
+| River basins and watersheds | HydroSHEDS is closed to us. Derive coarse basins from the GEBCO height grid and Natural Earth rivers, both public domain. |
 | Mosaic, enamel, painted metal | None found. Generate in code or paint. |
 | Wheat, ploughed furrows, water surface | None found. Shader work. |
 | Night with sodium light | No sky has it. It is lighting, built in the scene. |
@@ -104,3 +111,38 @@ be rebuilt and restyled together.
 4. Materials for that set: concrete, rust and sheet taken; mosaic and enamel
    made.
 5. Score engine and the first theme.
+
+## For the owner to check in a browser
+
+These pages refused the agents. Each line says what to look for.
+
+1. Quaternius: download the Modular Train pack from
+   https://quaternius.com/packs/modulartrain.html and open the zip. Is there
+   a licence text file, and does it say CC0?
+2. Time use by sex: open
+   https://ourworldindata.org/grapher/time-spent-in-domestic-work-female-vs-male
+   and the "Sources" tab. Which organisation is the source, and what licence
+   is named?
+3. ILO data: https://ilostat.ilo.org/about/copyright-and-permissions/ . Is
+   reuse allowed for commercial products, and under which licence?
+4. OECD time use: https://www.oecd.org/en/data/datasets/oecd-time-use-database.html .
+   Find "Terms and conditions". Is the data CC-BY 4.0?
+5. Night lights: https://blackmarble.gsfc.nasa.gov/ . Does any page state a
+   data use policy or "no restrictions"?
+6. Elevation: https://www.ncei.noaa.gov/products/etopo-global-relief-model .
+   Any "use constraints" line? GEBCO already covers this, so low priority.
+7. Population: https://www.worldpop.org/ (look for "Data licence", expect
+   CC-BY 4.0) and https://population.un.org/wpp/ (look for a copyright or
+   licence line, expect CC-BY 3.0 IGO).
+8. Food balances: https://www.fao.org/faostat/en/ . Footer, "Terms of use":
+   is the database CC-BY 4.0?
+9. Carbon: https://globalcarbonproject.org/ , the "Data use" page of the
+   Global Carbon Atlas.
+10. Power plants: https://datasets.wri.org/dataset/globalpowerplantdatabase .
+    Licence field on the dataset page.
+11. Izostat prints: https://commons.wikimedia.org/wiki/Category:Izostat .
+    Open three files you like and read the licence box on each.
+12. Posters: https://www.loc.gov/item/2017658452 . Read "Rights and Access".
+
+The expected licences in items 4, 7 and 8 are the lead's memory, not a
+reading.
