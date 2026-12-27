@@ -8,6 +8,7 @@ import { Mixer } from './mixer';
 import type { Palette } from './palette';
 import { paletteFor } from './palettes';
 import { Player } from './player';
+import SoundWorker from './worker?worker&inline';
 import { arrange, type Arrangement } from './world';
 
 /** How far ahead notes are handed over, in seconds. Long enough for a page in the background, whose timers run once a second. */
@@ -48,7 +49,7 @@ export function createDesk(): AudioDesk {
     if (live || over || typeof AudioContext !== 'function') return;
     try {
       const ctx = new AudioContext({ latencyHint: 'interactive' });
-      const bank = new Bank(ctx);
+      const bank = new Bank(ctx, typeof Worker === 'function' ? new SoundWorker() : null);
       const mixer = new Mixer(ctx, bank.room());
       const player = new Player(ctx, mixer, bank);
       mixer.setVolumes(volumes);
@@ -114,6 +115,7 @@ export function createDesk(): AudioDesk {
       over = true;
       if (!live) return;
       clearInterval(live.timer);
+      live.bank.close();
       live.ctx.close().catch(() => {});
       live = null;
     },
