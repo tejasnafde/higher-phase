@@ -15,6 +15,7 @@ import {
 import { buildsFor, crewOf, goesUp, needsBuilding, readyBy, regionOf, stagesOf, waitingFor } from './buildings';
 import { isOpen } from './check';
 import { closeRound, setWeek, useTechnique } from './close';
+import { openForecasts } from './conditions';
 import { enactDraft } from './enact';
 import { applyPlanning } from './planning';
 import { balanceRota } from './rota';
@@ -284,7 +285,7 @@ function toBuild(c: Ctx, state: WorldState, home: RegionId, t: Traced): Remedy[]
     const busy = state.works.projects.some((p) => p.what.kind === 'line' && p.what.place.kind === 'stretch' && p.what.place.stretch === l.stretch);
     if (busy || row.tracks === 2) continue;
     for (const work of map.lineWorks) {
-      if (work.kind === 'siding' || (work.kind === 'loop' && row.loops >= def.mostLoops)) continue;
+      if (work.kind === 'siding' || (work.kind === 'repair') !== (row.damage !== undefined) || (work.kind === 'loop' && row.loops >= def.mostLoops)) continue;
       out.push({ kind: 'lineWork', work: work.id, stretch: l.stretch, readyRound: readyBy(s, work.stages, at0) });
     }
   }
@@ -345,6 +346,12 @@ export interface Outlook { cards: ShortageCard[]; stalls: ShortageCard[]; ready:
 /** One card for each region and good that runs short, soonest first. */
 export const cardsOf = (state: WorldState, s: Scenario, prepare: (c: Ctx) => void): ShortageCard[] => outlook(state, s, prepare).cards;
 
+/** The conditions still to come that a forecast has counted by their likelihood. */
+function restsOn(run: Replay, from: number, to: number): Pick<ShortageCard, 'restsOn'> {
+  const list = openForecasts(run.c.s, from, to);
+  return list.length > 0 ? { restsOn: list } : {};
+}
+
 /** The cards of a plan, and what becomes of its projects, all from one replay. */
 export function outlook(state: WorldState, s: Scenario, prepare: (c: Ctx) => void): Outlook {
   const run = replay(state, s, prepare);
@@ -364,6 +371,7 @@ export function outlook(state: WorldState, s: Scenario, prepare: (c: Ctx) => voi
     return {
       round: k.round, good: k.good, region: k.region, short: F(short),
       shortInAll: F(run.trace.missed.filter((m) => m.region === k.region && m.good === k.good).reduce((n, m) => n + m.short, 0)),
+      ...restsOn(run, state.clock.round, k.round),
       chain: traced.chain, oneMore: { worth: F(worthOfOne(state, s, prepare, traced.bump, run.trace, k.good)), good: k.good },
       goesWithout: now.map((m) => ({ group: m.group, short: F(m.short) })),
       remedies: remediesFor(run, desk.w, { ...k, short }, traced),

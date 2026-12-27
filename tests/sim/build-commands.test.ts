@@ -193,20 +193,21 @@ describe('what stands', () => {
   it('sends a train another way between the same ends, until it has left', () => {
     const g = new Ground();
     const by = (...route: number[]): Act => ({ type: 'setRoute', service: SERVICE.grainTrain, route: route as never });
-    refuses(g, SEAT.plain, by(PATH.oldLine), 'notPossible');
-    refuses(g, SEAT.plain, by(PATH.trunkSouth, PATH.oldLine), 'notPossible');
-    refuses(g, SEAT.plain, by(PATH.singleLine, PATH.trunkNorth, PATH.trunkSouth), 'notPossible');
-    refuses(g, SEAT.plain, by(), 'notPossible');
-    refuses(g, SEAT.plain, by(77), 'unknownId');
-    refuses(g, SEAT.plain, { type: 'setRoute', service: none, route: [PATH.oldLine] }, 'unknownId');
+    refuses(g, SEAT.junction, by(PATH.oldLine), 'notPossible');
+    refuses(g, SEAT.junction, by(PATH.trunkSouth, PATH.oldLine), 'notPossible');
+    refuses(g, SEAT.junction, by(PATH.singleLine, PATH.trunkNorth, PATH.trunkSouth), 'notPossible');
+    refuses(g, SEAT.junction, by(), 'notPossible');
+    refuses(g, SEAT.junction, by(77), 'unknownId');
+    refuses(g, SEAT.junction, { type: 'setRoute', service: none, route: [PATH.oldLine] }, 'unknownId');
+    refuses(g, SEAT.plain, by(PATH.oldLine, PATH.trunkSouth), 'notYourSeat');
     refuses(g, SEAT.works, { type: 'setRoute', service: SERVICE.migrantsTrain, route: [PATH.trunkNorth, PATH.singleLine] }, 'notYourSeat');
-    expect(g.act(SEAT.plain, by(PATH.oldLine, PATH.trunkSouth))).toBeNull();
+    expect(g.act(SEAT.junction, by(PATH.oldLine, PATH.trunkSouth))).toBeNull();
     expect(g.w.services[SERVICE.grainTrain]!.route).toEqual([PATH.oldLine, PATH.trunkSouth]);
-    expect(g.act(SEAT.plain, by(PATH.singleLine, PATH.trunkNorth, PATH.trunkSouth))).toBeNull();
+    expect(g.act(SEAT.junction, by(PATH.singleLine, PATH.trunkNorth, PATH.trunkSouth))).toBeNull();
     expect('route' in g.w.services[SERVICE.grainTrain]!).toBe(false);
     g.works.trains[0]!.status = 'running';
-    refuses(g, SEAT.plain, by(PATH.oldLine, PATH.trunkSouth), 'trainGone');
-    refuses(g, SEAT.plain, { type: 'setService', service: SERVICE.grainTrain, runs: true, window: 1, priority: true }, 'trainGone');
+    refuses(g, SEAT.junction, by(PATH.oldLine, PATH.trunkSouth), 'trainGone');
+    refuses(g, SEAT.junction, { type: 'setService', service: SERVICE.grainTrain, runs: true, window: 1, priority: true }, 'trainGone');
   });
 });
 

@@ -27,6 +27,23 @@ export type Phase = 'revision' | 'dispatch' | 'congress' | 'ended';
 /** The stages of a Congress session, in order. */
 export type CongressStage = 'readback' | 'dispute' | 'drafts' | 'amendments' | 'draftVote' | 'finalVote';
 
+/**
+ * A condition of one round. There is no hidden answer in the state: until `step` is set it has not been decided. The
+ * likelihoods are those of the scenario at first and narrow one round before it comes.
+ */
+export interface ConditionState {
+  /** Which, as an index into Scenario.conditions. */
+  condition: number;
+  /** The round it is about. */
+  round: number;
+  /** How likely each step is, in thousandths that add up to one. A step at zero is ruled out. likelihoodOf in forecast.ts puts it in words. */
+  weights: Fixed[];
+  /** Whether later signs have narrowed the likelihoods. */
+  narrowed: boolean;
+  /** What came, or null while nobody knows. */
+  step: number | null;
+}
+
 /** The whole world at one moment. */
 export interface WorldState {
   /** Which scenario this is, by key and version. */
@@ -101,6 +118,8 @@ export interface WorldState {
   crises: CrisisState[];
   /** Projects, buildings, sidings and trains. Present only when the scenario has a map. */
   works?: WorksState;
+  /** Weather and the like, for this round and the next ones, by round and then by condition. Left out where the scenario has none. */
+  conditions?: ConditionState[];
   /** Progress towards winning and towards defeat. */
   verdict: VerdictState;
   /** The minutes: append only. */
@@ -612,6 +631,8 @@ export interface ShortageCard {
   goesWithout: { group: GroupId; short: Fixed }[];
   /** What can be done about it, in a fixed order. */
   remedies: Remedy[];
+  /** Forecasts the card rests on: conditions that have not come yet, up to its round. Left out when there are none. */
+  restsOn?: { condition: number; round: number }[];
   /** The project that stands still, on a card in WorksState.stalls. Then good and short are what it waits for. */
   project?: ProjectId;
 }

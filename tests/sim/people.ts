@@ -1,0 +1,103 @@
+// People at the table of the grain line: a game in which one seat is played by
+// a script and the other three by bots.
+import { fx } from '../../src/shared/fixed';
+import { plotAt, validSpots } from '../../src/shared/ground';
+import type { SimEvent } from '../../src/shared/events';
+import type { Command } from '../../src/shared/commands';
+import type { BuildingTypeId, GroundId, GroupId, RegionId, SeatId, SiteId } from '../../src/shared/ids';
+import { PATH, PROCESS, REGION, SERVICE } from '../../src/shared/scenarios/grain-line-ids';
+import type { Sim } from '../../src/shared/sim';
+import { botCommands } from '../../src/sim/bots';
+import { createSim } from '../../src/sim/clock';
+import { grain, otherCrop, type Route, type Step } from '../fixtures/grain-line-worked-example';
+import { kitchenRoute, railheadRoute } from './grain-routes';
+import { BUILDING, GOOD, GROUND, GROUP, grainLine as s, SEAT, SITE } from './ground';
+
+/** What a person sends before saying ready, asked at every stage. Several in a row see each what the one before has done. */
+export type Person = (sim: Sim) => Step[];
+
+/** One person and three bots, or four bots when nobody is named. */
+export function game(seed: number, seat: SeatId | null, ...people: Person[]): { sim: Sim; events: SimEvent[] } {
+  const sim = createSim(s, seed);
+  const events = sim.step(s.seats.filter((x) => x.id !== seat).map((x): Command => ({ seat: SEAT.plain, round: 0, type: 'setControl', target: x.id, control: 'bot' })));
+  for (let i = 0; i < 2000 && sim.state.clock.phase !== 'ended'; i += 1) {
+    if (seat === null) { events.push(...sim.step([])); continue; }
+    let said = 0;
+    const { stage } = sim.state.clock;
+    for (const person of people) {
+      const { round } = sim.state.clock;
+      const mine = person(sim).filter((x) => x.seat === seat).map((x) => ({ seat, round, ...x.act }));
+      if (mine.length > 0) events.push(...sim.step(mine));
+      said += mine.length;
+    }
+    // In a sitting they hear what the others answer before they say they are done, and a vote may have opened the round.
+    if (sim.state.clock.stage !== stage || (said > 0 && sim.state.clock.phase === 'congress')) continue;
+    // Nor do they close a stage in which they are waiting for somebody else to speak.
+    const waits = people.length > 0 && sim.state.clock.phase === 'congress' && !botCommands(sim.state, s, seat).some((x) => x.type === 'ready');
+    if (waits) { events.push(...sim.step([])); continue; }
+    events.push(...sim.step([{ seat, round: sim.state.clock.round, type: 'ready', stage }]));
+  }
+  return { sim, events };
+}
+
+/** The daily work of a seat, done as well as a bot does it. A careful person does this too, after what only a person thinks of. */
+export const chores = (seat: SeatId): Person => (sim) => botCommands(sim.state, s, seat).filter((x) => x.type !== 'ready').map(({ seat: by, round: _, ...act }) => ({ seat: by, act }) as Step);
+
+/** Acts of a person by round, sent once when the round opens for planning. */
+export const inRound = (route: Record<number, (sim: Sim) => Step[]>, always: Person = () => []): Person => {
+  let last = -1;
+  return (sim) => {
+    const { round, phase } = sim.state.clock;
+    if (round === last || phase === 'congress') return [];
+    last = round;
+    return [...(route[round]?.(sim) ?? []), ...always(sim)];
+  };
+};
+
+/** Puts up a building on the first spot that takes it, on one site if one is named. */
+function put(sim: Sim, seat: SeatId, building: BuildingTypeId, ground: GroundId, group: GroupId, shifts: number, site?: SiteId): Step[] {
+  const spot = validSpots(s, sim.state, seat, building, ground).find((x) => site === undefined || plotAt(s, ground, x.x, x.y)?.site === site);
+  return spot ? [{ seat, act: { type: 'placeBuilding', building, spot, start: true, crews: [{ group, sex: 'men', shifts: fx(shifts) }] } }] : [];
+}
+/** A load of steel for the Plain in one round. */
+const steel = (seat: SeatId, from: RegionId, round: number): Step => ({ seat, act: {
+  type: 'offerOrder', title: 'Steel for a roof over the grain', recipient: SEAT.plain, firstRound: round, lastRound: round,
+  terms: { kind: 'delivery', good: GOOD.steelwork, from, to: REGION.plain, service: SERVICE.worksNorth, byRound: [0, 1, 2, 3].map((i) => fx(i === round % 4 ? 1 : 0)) },
+} });
+/** The Works' train goes by Rewari, where the Junction's own steel can be put on it. */
+const byRewari: Step = { seat: SEAT.junction, act: { type: 'setRoute', service: SERVICE.worksNorth, route: [PATH.trunkNorth, PATH.oldLine] } };
+const roof = (shifts: number) => (sim: Sim): Step[] => put(sim, SEAT.plain, BUILDING.coveredStore, GROUND.plain, GROUP.owners, shifts);
+
+/** Before the monsoon it sees to it that maize is planted and not paddy. */
+const maize: Person = (sim) => (sim.state.clock.round % 4 === 1 && sim.state.planned.runs.some((r) => r.process === PROCESS.paddy && r.byRound.some((n) => n > 0)) ? otherCrop : []);
+/** In the first year and a half the Harbour lets a load wait in the round in which goods for a building are due at the mandi, so that hands are free to unload them. */
+const makesWay: Person = (sim) => {
+  const { clock, orders } = sim.state;
+  const place = clock.round % 4;
+  const o = orders[0]!;
+  const due = orders.some((x) => x.status === 'running' && x.terms.kind === 'delivery' && x.terms.to === REGION.plain && x.firstRound === clock.round);
+  if (clock.phase !== 'dispatch' || clock.round > 6 || !due || o.terms.kind !== 'delivery' || o.terms.byRound[place]! <= fx(1)) return [];
+  return [{ seat: SEAT.harbour, act: { type: 'setOrder', order: o.id, terms: { ...o.terms, byRound: o.terms.byRound.map((n, i) => (i === place ? fx(1) : n)) } } }];
+};
+/** The second kitchen is begun in good time for the second kit. */
+const secondKitchen = (sim: Sim): Step[] => (sim.state.works!.projects.some((p) => p.site === SITE.harbourHomes && p.what.kind === 'building' && p.what.type === BUILDING.commonKitchen)
+  ? [] : put(sim, SEAT.harbour, BUILDING.commonKitchen, GROUND.harbour, GROUP.settlement, 6, SITE.harbourHomes));
+
+/** A careful person in each seat, playing with three bots. What each adds to the daily work is what a bot does not settle with the others. */
+export const careful: [name: string, seat: SeatId, people: () => Person[]][] = [
+  // A roof over the stacks before anything else, and no paddy.
+  ['the Plain', SEAT.plain, () => [inRound({ 0: roof(4) }), chores(SEAT.plain), maize]],
+  ['the Harbour', SEAT.harbour, () => [inRound({ 2: secondKitchen, 3: secondKitchen, 4: secondKitchen }), chores(SEAT.harbour), makesWay]],
+  // Steel for that roof before it is asked for; and once the kitchen stands, nothing that takes the place of grain at the mandi.
+  ['the Works', SEAT.works, () => [inRound({ 0: () => [steel(SEAT.works, REGION.works, 1)] }), (sim) => chores(SEAT.works)(sim).filter(({ act }) => !(sim.state.clock.round >= 4 && act.type === 'offerOrder' && act.terms.kind === 'delivery' && act.terms.to === REGION.plain))]],
+  // The same steel out of its own yard, by the line that it alone can choose.
+  ['the Junction', SEAT.junction, () => [inRound({ 0: () => [byRewari, steel(SEAT.junction, REGION.junction, 1)] }), chores(SEAT.junction),
+    (sim) => (sim.state.clock.round === 1 && sim.state.services[SERVICE.worksNorth]!.route === undefined ? [byRewari] : [])]],
+];
+
+const and = (a: Route, b: Route): Route => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, (sim: Sim) => [...(a[+k]?.(sim) ?? []), ...(b[+k]?.(sim) ?? [])]]));
+/** Four people on one route, the Junction doing its daily work. Each route has one precaution: a roof, or grain sent ahead. */
+export const teams: [name: string, route: Route][] = [
+  ['the kitchen', and(kitchenRoute, { 1: roof(6) })],
+  ['the railhead', and(railheadRoute, { 5: () => [{ seat: SEAT.plain, act: grain(3, 3, 3, 3) }, { seat: SEAT.harbour, act: { type: 'signOrder', order: 0 as never } }] })],
+];

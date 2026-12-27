@@ -255,13 +255,13 @@ export const grainLineMap: MapDef = {
       uses: [{ key: 'open', name: 'Carrying water', effects: [{ kind: 'ecology', stock: STOCK.groundwater, amount: fx(-0.03) }] }],
     }),
     building({
-      id: BUILDING.schoolWorkshop, key: 'schoolWorkshop', name: 'School workshop', menu: 'works', size: { w: 2, d: 2 },
+      id: BUILDING.schoolWorkshop, key: 'schoolWorkshop', name: 'School workshop', menu: 'works', size: { w: 2, d: 2 }, buildable: false, // Kept for the campaign, like the jig shop.
       note: 'Machines to learn on. Twice the trainees in the same class, and no more grain and no fewer hours this year.',
       siteKinds: ['school'], touches: [besideRoad], most: 1, kit: oneKit, technique: TECHNIQUE.workshop,
       stages: [groundwork([need(GOOD.masonry, 1)], 5), fitting], uses: [{ key: 'open', name: 'Teaching', effects: [] }],
     }),
     building({
-      id: BUILDING.jig, key: 'jig', name: 'Jig shop', menu: 'works', size: { w: 2, d: 1 },
+      id: BUILDING.jig, key: 'jig', name: 'Jig shop', menu: 'works', size: { w: 2, d: 1 }, buildable: false,
       note: 'The Works keeps a kit to make the next ones with less labour. Whoever was promised that kit waits a year.',
       siteKinds: ['works'], most: 1, kit: oneKit, technique: TECHNIQUE.jig,
       stages: [groundwork([need(GOOD.steelwork, 1)], 4), fitting], uses: [{ key: 'open', name: 'Building kits', effects: [] }],
@@ -288,6 +288,11 @@ export const grainLineMap: MapDef = {
       id: LINE_WORK.secondTrack, key: 'secondTrack', name: 'Second track', kind: 'secondTrack', minCells: 0, maxCells: 0, terrain: [], loading: FIXED_ZERO,
       note: 'The whole stretch doubled. More steel than the Works can spare in these years; a campaign can finish it.',
       stages: [groundwork([need(GOOD.masonry, 6)], 20, 3), { key: 'track', name: 'Laying track', goods: [need(GOOD.steelwork, 12)], shifts: [crews(20)], rounds: 3, season: [] }],
+    },
+    {
+      id: LINE_WORK.repair, key: 'repair', name: 'Repair the line', kind: 'repair', minCells: 0, maxCells: 0, terrain: [], loading: FIXED_ZERO,
+      note: 'Puts back the bank and the rails where water took them. Until it is done the stretch carries less, and so does the whole path.',
+      stages: [groundwork([need(GOOD.steelwork, 0.25)], 8)],
     },
   ],
 

@@ -6,7 +6,7 @@ import type { Length } from './calendar';
 import type { Fixed } from './fixed';
 import type {
   BandId, CauseId, ClaimId, ForceId, GoodId, GroupId, KitTypeId, LineId, OfficeId, OrderId, PathId, PowerId,
-  ProcessId, RegionId, SeatId, ServiceId, SiteId, SkillId, StockId, TechniqueId,
+  ProcessId, RegionId, SeatId, ServiceId, SiteId, SkillId, StockId, StretchId, TechniqueId,
 } from './ids';
 import type {
   BySex, ComparisonRow, ForceInstrument, Governance, MandateTerms, Measure, OrderTerms,
@@ -84,7 +84,51 @@ export interface Scenario {
   rules: RulesDef;
   /** The ground, the lines in detail and what can be built. Left out in a scenario played without building. */
   map?: MapDef;
+  /** Weather and other things that differ from game to game. Left out where every game is the same. */
+  conditions?: ConditionDef[];
+  /** The one delegation that sets the timetable: when a service runs, what goes first and by which line. Left out, any council on its way may. */
+  timetable?: SeatId;
 }
+
+/**
+ * Something that comes in some games and not in others, and is forecast. Its steps run from the mildest to the worst.
+ * Until it comes nobody knows which it will be, and nothing in the state says: only the likelihoods are kept.
+ */
+export interface ConditionDef {
+  /** Stable name for code and saves. */
+  key: string;
+  /** What people call it. */
+  name: string;
+  /** Rounds of the year in which it may come, from 1. */
+  season: number[];
+  /** The first round of the game, from 0, in which it may come, so that it is always forecast. */
+  firstRound: number;
+  /** Whether it is known when its round opens, so that the round can still be changed, or only when the round has been worked. */
+  known: 'opening' | 'close';
+  /** At least two, from the mildest to the worst. The weights are thousandths and add up to one. */
+  steps: { key: string; name: string; weight: Fixed; effects: ConditionEffect[] }[];
+  /** What can be done before it comes, in words for a player. */
+  prepare: string[];
+  /** What can be done after it. */
+  repair: string;
+  /** Where the facts come from, or that they are the scenario's own. */
+  source: string;
+}
+
+/** What a step of a condition does in its round. */
+export type ConditionEffect =
+  /** So many runs more of a loss, wherever that loss goes on, in or out of its season. */
+  | { kind: 'loss'; process: ProcessId; more: Fixed }
+  /** A work moves only this share of its loads, at sites where the named loss still goes on. */
+  | { kind: 'slowsLoading'; process: ProcessId; to: Fixed; while: ProcessId }
+  /** A process draws this many times as much on a stock. */
+  | { kind: 'draw'; process: ProcessId; stock: StockId; times: Fixed }
+  /** What stands on the ground does this many times as much for a stock. */
+  | { kind: 'recharge'; stock: StockId; times: Fixed }
+  /** Nothing may enter a stretch between two moments of the round, counted in clock.progress. */
+  | { kind: 'closes'; stretch: StretchId; from: number; until: number }
+  /** A stretch loses freight slots until it has been repaired. */
+  | { kind: 'damages'; stretch: StretchId; slots: Fixed };
 
 /** A place on the maps, in whole numbers so that every peer agrees. */
 export interface MapPoint {
@@ -740,8 +784,9 @@ export type WinCondition =
   /** The longest combined week of any crews is this many shifts shorter than at the start, and no one's is longer. */
   | { kind: 'longestWeekCut'; shifts: Fixed }
   /**
-   * The combined week of at least one of these named crews is this many shifts shorter than at the opening, and
-   * no one's is longer. More than one is named so that a gain at either end of the line counts.
+   * The combined week of at least one of these named crews is this many shifts shorter than at the opening. More than
+   * one is named so that a gain at either end of the line counts. In the last round no one's week may have grown past the
+   * average of the opening weeks, nor at all where it opened above that average: weeksOver in opening.ts names who breaks it.
    */
   | { kind: 'groupWeekCut'; groups: { group: GroupId; sex: Sex }[]; shifts: Fixed }
   /** Paid and unpaid work per adult per day, at most, in every group. */

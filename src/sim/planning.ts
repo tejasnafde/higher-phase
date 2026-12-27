@@ -7,7 +7,7 @@ import type { OrderState } from '../shared/state';
 import type { OrderTerms, RotaLine } from '../shared/terms';
 import { at, F, leads, longestWeek, minute, ONE, recipesAt, stopsOf, type Ctx } from './base';
 import { applyBuild } from './build';
-import { homeOwed, isOpenBuilding, needsBuilding, projectOf, typeOf } from './buildings';
+import { homeOwed, isOpenBuilding, needsBuilding, projectOf, railGangs, typeOf } from './buildings';
 import { textOf } from './codec';
 import { bindsAll, checkCut, checkKit, checkTerms, isAmount, isRound, isText, known, oneOf, refused } from './check';
 import { setWeek, useTechnique } from './close';
@@ -55,7 +55,8 @@ export function setRota(c: Ctx, seat: SeatId, a: Extract<PlanningAct, { type: 's
     if (!isAmount(l.shifts) || (l.shifts > 0 && def.crews[l.sex] === 0)) return 'badAmount';
     if (l.kind === 'assigned') {
       if (!known(s.sites, l.site)) return 'unknownId';
-      if (at(s.sites, l.site as number).region !== def.region || l.process !== null) return 'notPossible';
+      const lent = projectOf(c, l.project);
+      if ((at(s.sites, l.site as number).region !== def.region && !(lent && railGangs(c, a.group, lent))) || l.process !== null) return 'notPossible';
       if (l.project !== undefined && projectOf(c, l.project)?.site !== l.site) return 'unknownId';
     } else if (l.site !== null || l.project !== undefined) return 'notPossible';
     if (l.process !== null && (!known(s.processes, l.process) || at(s.processes, l.process).kind !== 'household' || l.kind !== 'household')) return 'notPossible';
@@ -214,7 +215,7 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
     }
     case 'setService': {
       if (!known(s.services, a.service)) return 'unknownId';
-      if (!stopsOf(c, a.service).some((r) => own(r))) return 'notYourSeat';
+      if (s.timetable === undefined ? !stopsOf(c, a.service).some((r) => own(r)) : seat !== s.timetable) return 'notYourSeat';
       if (!known(s.rules.windows, a.window)) return 'unknownId';
       if (gone(c, a.service) || hasWindowPassed(c, a.service)) return 'trainGone';
       const row = at(w.services, a.service);

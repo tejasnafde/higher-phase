@@ -169,6 +169,10 @@ export function words(s: Scenario) {
       case 'constructionCompleted': return `Finished: project ${e.project}, ${site(e.site)}`;
       case 'projectCancelled': return `Project ${e.project} is given up`;
       case 'goodsAsked': return `${seat(e.by)} asks ${seat(e.seat)} for ${num(e.amount)} ${good(e.good)}`;
+      case 'forecastNarrowed': return `The forecast for round ${e.round + 1} is clearer: ${at(s.conditions ?? [], e.condition).name.toLowerCase()}`;
+      case 'conditionCame': return at(at(s.conditions ?? [], e.condition).steps, e.step).name;
+      case 'stretchDamaged': return `${at(s.map?.stretches ?? [], e.stretch).name}: the line is damaged and carries ${num(e.slots)} loads less until it is repaired`;
+      case 'stretchRepaired': return `${at(s.map?.stretches ?? [], e.stretch).name}: the line is repaired`;
       case 'pathCapacity': return `${at(s.paths, e.path).name} now carries ${num(e.slots)} loads a round`;
       case 'gameEnded': return e.end.outcome === 'won' ? 'The plan is fulfilled' : 'The mandate has failed';
       default: return null;

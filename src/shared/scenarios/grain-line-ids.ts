@@ -79,7 +79,7 @@ export const BUILDING = {
   schoolWorkshop: id<BuildingTypeId>(8), jig: id<BuildingTypeId>(9), openPlinth: id<BuildingTypeId>(10),
 } as const;
 /** Sorts of line work. */
-export const LINE_WORK = { siding: id<LineWorkId>(0), loop: id<LineWorkId>(1), secondTrack: id<LineWorkId>(2) } as const;
+export const LINE_WORK = { siding: id<LineWorkId>(0), loop: id<LineWorkId>(1), secondTrack: id<LineWorkId>(2), repair: id<LineWorkId>(3) } as const;
 /** Stretches of line. */
 export const STRETCH = {
   ludhianaAmbala: id<StretchId>(0), ambalaSaharanpur: id<StretchId>(1), saharanpurKhurja: id<StretchId>(2), khurjaDadri: id<StretchId>(3),
