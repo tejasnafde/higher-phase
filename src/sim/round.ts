@@ -927,6 +927,7 @@ export function workRound(c: Ctx): RoundWork {
       rw.handling[region] = Math.min(at(rw.handling, region), Math.max(0, most - used));
     }
   }
+  if (c.bump?.kind === 'loading') rw.handling[c.bump.region] = at(rw.handling, c.bump.region) + ONE;
   shipments(c, rw);
   drawNeeds(c, rw, 'finalUses');
   carryOn(c, rw);

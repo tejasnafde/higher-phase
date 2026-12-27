@@ -2,14 +2,17 @@
 // round, for a fixed number of rounds, and reads the trace back from a need
 // that is missed to the limit behind it. Nothing here changes the world.
 import type { PlanDraft } from '../shared/commands';
-import type { GoodId, GroupId, RegionId, SiteId } from '../shared/ids';
+import { tightestStretch } from '../shared/ground';
+import type { BuildingId, GoodId, GroupId, RegionId, SiteId } from '../shared/ids';
 import type { Comparison, DraftTerms, Remedy, ShortageCard, ShortageLink, WorldState } from '../shared/state';
 import type { Scenario } from '../shared/scenario';
-import type { KitValue } from '../shared/sim';
+import type { KitValue, WorksPreview } from '../shared/sim';
 import type { KitTerms, Quantity } from '../shared/terms';
+import type { ProjectState, StallReason } from '../shared/works';
 import {
-  addStock, at, copy, depotOf, F, indexOf, longestWeek, nextYear, ONE, recipesOf, seatOf, stockIn, stopsOf, type Bump, type Ctx, type Trace,
+  addStock, at, copy, depotOf, F, indexOf, longestWeek, nextYear, ONE, recipesAt, recipesOf, seatOf, stockIn, stopsOf, type Bump, type Ctx, type Trace,
 } from './base';
+import { buildsFor, crewOf, goesUp, needsBuilding, readyBy, regionOf, stagesOf, waitingFor } from './buildings';
 import { isOpen } from './check';
 import { closeRound, setWeek, useTechnique } from './close';
 import { enactDraft } from './enact';
@@ -49,14 +52,16 @@ export function onDesk(draft: PlanDraft): (c: Ctx) => void {
 
 interface Traced { chain: ShortageLink[]; bump: Bump | { kind: 'good'; region: RegionId; good: GoodId } | null; goods: GoodId[]; regions: RegionId[]; wants: { region: RegionId; good: GoodId; amount: number }[] }
 
-/** Follows a missed need back to the first binding limit, one tracing pass for each step. */
-function traceBack(run: Replay, first: { round: number; region: RegionId; good: GoodId; short: number; group: GroupId; groupShort: number }): Traced {
+/** Follows a missed need back to the first binding limit. */
+function traceNeed(run: Replay, first: { round: number; region: RegionId; good: GoodId; short: number; group: GroupId; groupShort: number }): Traced {
+  return traceBack(run, first, { kind: 'need', group: first.group, good: first.good, short: F(first.groupShort) });
+}
+
+/** Follows a good that is short, from what wants it to the first binding limit, one tracing pass for each step. */
+function traceBack(run: Replay, first: { round: number; region: RegionId; good: GoodId; short: number }, from: ShortageLink): Traced {
   const { c, trace } = run;
   const { s } = c;
-  const chain: ShortageLink[] = [
-    { kind: 'need', group: first.group, good: first.good, short: F(first.groupShort) },
-    { kind: 'good', region: first.region, good: first.good, short: F(first.short) },
-  ];
+  const chain: ShortageLink[] = [from, { kind: 'good', region: first.region, good: first.good, short: F(first.short) }];
   const goods = [first.good];
   const regions = [first.region];
   const wants: Traced['wants'] = [{ region: first.region, good: first.good, amount: first.short }];
@@ -101,6 +106,14 @@ function traceBack(run: Replay, first: { round: number; region: RegionId; good: 
     if (load?.path !== undefined && load.path !== null) {
       chain.push({ kind: 'path', path: load.path, short: F(load.short), what: 'freight' });
       limit = { kind: 'path', path: load.path };
+      const tight = c.w.works ? tightestStretch(s, c.w.works.stretches, load.path) : null;
+      if (tight) chain.push({ kind: 'stretch', stretch: tight.stretch, short: F(load.short) });
+      break;
+    }
+    if (load?.loading !== undefined) {
+      chain.push({ kind: 'loading', region: load.loading, short: F(load.short) });
+      limit = { kind: 'loading', region: load.loading };
+      note(regions, load.loading);
       break;
     }
     if (load) {
@@ -187,8 +200,10 @@ function remediesFor(run: Replay, state: WorldState, card: { round: number; regi
       out.push({ kind: 'cutUse', region: o.terms.to, good: o.terms.good, by: F(wanted(o.terms.good)) });
     }
   }
+  // A card that needs a building comes by kit only where that building waits for it.
   const fits = (kit: boolean) => s.sites.flatMap((x) => (!t.regions.includes(x.region) ? [] : x.techniques.filter((k) => at(state.sites, x.id).technique !== k
-    && (at(s.techniques, k).kits.kitType !== null) === kit && isOpen(c, k) && eases(c, x.id, k, t.goods)).map((technique) => ({ site: x.id, technique }))));
+    && (at(s.techniques, k).kits.kitType !== null) === kit && isOpen(c, k) && eases(c, x.id, k, t.goods)
+    && (!needsBuilding(c, k) || waitingFor(c, x.id, k).length > 0)).map((technique) => ({ site: x.id, technique }))));
   for (const f of fits(false)) out.push({ kind: 'switchTechnique', ...f, readyRound: state.clock.round });
   for (const good of stored) {
     for (const region of [card.region, ...t.regions.filter((r) => r !== card.region).sort((a, b) => a - b)]) {
@@ -233,11 +248,105 @@ function remediesFor(run: Replay, state: WorldState, card: { round: number; regi
       out.push({ kind: 'fitKit', ...f, readyRound: nextYear(s, fitted) });
     }
   }
+  if (state.works) out.push(...toBuild(c, state, card.region, t));
   return out;
 }
 
+/** What could be put up or laid against a shortage, in the order of the catalogue. */
+function toBuild(c: Ctx, state: WorldState, home: RegionId, t: Traced): Remedy[] {
+  const { s } = c;
+  const { map } = s;
+  if (!map || !state.works) return [];
+  const now: Ctx = { ...c, w: state };
+  const out: Remedy[] = [];
+  const at0 = state.clock.round;
+  const has = <K extends ShortageLink['kind']>(kind: K) => t.chain.filter((l): l is Extract<ShortageLink, { kind: K }> => l.kind === kind);
+  const shifts = new Set(has('shifts').map((l) => regionOf(c, l.site)));
+  const loading = new Set(has('loading').map((l) => l.region));
+  const ecology = new Set(has('ecology').map((l) => l.stock));
+  for (const region of [home, ...t.regions.filter((r) => r !== home).sort((a, b) => a - b)]) {
+    for (const type of map.buildingTypes) {
+      const sites = buildsFor(now, type, region);
+      if (sites.length === 0) continue;
+      const helps = type.uses.some((u) => u.effects.some((e) => (e.kind === 'loading' && loading.has(region))
+        || (e.kind === 'relieves' && shifts.has(region)) || (e.kind === 'ecology' && ecology.has(e.stock))
+        || (e.kind === 'houses' && shifts.has(region) && at(c.ix.groupsOf, region).some((g) => at(s.groups, g).comes))
+        || (e.kind === 'process' && at(s.processes, e.process).outputs.some((o) => t.goods.includes(o.good) && shifts.has(region)))
+        || (e.kind === 'takesOver' && at(s.processes, e.process).inputs.some((i) => t.goods.includes(i.good))
+          && sites.some((x) => recipesAt(now, x).some((r) => r.process === e.process && r.cap > 0)))))
+        || (type.technique !== null && isOpen(c, type.technique) && sites.some((x) => waitingFor(now, x, type.technique as never).length === 0 && eases(now, x, type.technique as number, t.goods)));
+      if (helps) out.push({ kind: 'build', building: type.id, region, readyRound: readyBy(s, type.stages, at0) });
+    }
+  }
+  for (const l of has('stretch')) {
+    const def = at(map.stretches, l.stretch);
+    const row = at(state.works.stretches, l.stretch);
+    const busy = state.works.projects.some((p) => p.what.kind === 'line' && p.what.place.kind === 'stretch' && p.what.place.stretch === l.stretch);
+    if (busy || row.tracks === 2) continue;
+    for (const work of map.lineWorks) {
+      if (work.kind === 'siding' || (work.kind === 'loop' && row.loops >= def.mostLoops)) continue;
+      out.push({ kind: 'lineWork', work: work.id, stretch: l.stretch, readyRound: readyBy(s, work.stages, at0) });
+    }
+  }
+  return out;
+}
+
+/** A card for each project that stands still or will, unless what it waits for is on its way. */
+function stallsOf(run: Replay, state: WorldState): ShortageCard[] {
+  const { trace } = run;
+  const out: ShortageCard[] = [];
+  for (const p of state.works?.projects ?? []) {
+    const own = trace.stalls.filter((x) => x.project === p.id && x.reason.kind !== 'season');
+    // A kit that is posted for the fitting round is not missing before then.
+    const first = own.find((x) => x.reason.kind !== 'kit' || x.reason.order === null || !trace.finished.some((f) => f.project === p.id));
+    if (!first) continue;
+    out.push(stallCard(run, state, p, first.round, first.reason));
+  }
+  return out;
+}
+
+function stallCard(run: Replay, state: WorldState, p: ProjectState, round: number, reason: StallReason): ShortageCard {
+  const { c, trace } = run;
+  const { s } = c;
+  const region = regionOf(c, p.site);
+  const link: ShortageLink = { kind: 'project', project: p.id, reason };
+  const kit = goesUp(c, p)?.kit;
+  const stage = stagesOf({ ...c, w: state }, p.what)[p.stage];
+  // A card must name a good. One that waits for hands of no trade names what the stage is built of.
+  const good = (reason.kind === 'goods' ? reason.good : reason.kind === 'kit' && kit ? at(s.kitTypes, kit.kitType).good
+    : reason.kind === 'crew' && reason.skill !== null ? at(s.skills, reason.skill).good : null) ?? stage?.goods[0]?.good ?? at(s.goods, 0).id;
+  const short = reason.kind === 'goods' || reason.kind === 'crew' ? reason.short : F(reason.kind === 'kit' ? ONE : 0);
+  const card: ShortageCard = {
+    round, good, region, short, shortInAll: short, chain: [link], oneMore: { worth: F(0), good }, goesWithout: [], remedies: [], project: p.id,
+  };
+  if (reason.kind === 'goods') {
+    const traced = traceBack(run, { round, region, good, short }, link);
+    // Asking for less makes no sense of a building: it takes what it takes.
+    card.chain = traced.chain;
+    card.remedies = remediesFor(run, state, { round, region, good, short }, traced).filter((r) => r.kind !== 'cutUse');
+  } else if (reason.kind === 'crew') {
+    card.remedies.push({ kind: 'staffProject', project: p.id, shifts: reason.short });
+  } else if (reason.kind === 'kit' && kit) {
+    const technique = goesUp(c, p)?.technique;
+    const next = state.orders.filter((o) => o.terms.kind === 'kit' && o.status === 'unsettled').reduce((n, o) => Math.min(n, Math.max(o.firstRound, state.clock.round)), Infinity);
+    if (technique !== null && technique !== undefined && Number.isFinite(next)) card.remedies.push({ kind: 'fitKit', site: p.site, technique, readyRound: nextYear(s, next) });
+  }
+  if (reason.kind === 'goods' && !card.remedies.some((r) => r.kind === 'staffProject')) {
+    const need = crewOf(c, stage?.shifts ?? []).any;
+    const crew = state.groups.reduce((n, g) => n + g.week.reduce((m, l) => m + (l.project === p.id ? l.shifts : 0), 0), 0);
+    if (crew < need && trace.finished.every((f) => f.project !== p.id)) card.remedies.push({ kind: 'staffProject', project: p.id, shifts: F(need - crew) });
+  }
+  return card;
+}
+
+/** What the desk shows of a plan: who goes without, which projects stand still, and when each will be ready. */
+export interface Outlook { cards: ShortageCard[]; stalls: ShortageCard[]; ready: { project: ProjectState['id']; round: number }[] }
+
 /** One card for each region and good that runs short, soonest first. */
-export function cardsOf(state: WorldState, s: Scenario, prepare: (c: Ctx) => void): ShortageCard[] {
+export const cardsOf = (state: WorldState, s: Scenario, prepare: (c: Ctx) => void): ShortageCard[] => outlook(state, s, prepare).cards;
+
+/** The cards of a plan, and what becomes of its projects, all from one replay. */
+export function outlook(state: WorldState, s: Scenario, prepare: (c: Ctx) => void): Outlook {
   const run = replay(state, s, prepare);
   const keys: { round: number; region: RegionId; good: GoodId }[] = [];
   for (const m of run.trace.missed) {
@@ -246,12 +355,12 @@ export function cardsOf(state: WorldState, s: Scenario, prepare: (c: Ctx) => voi
   keys.sort((a, b) => a.round - b.round || a.region - b.region || a.good - b.good);
   // The state the remedies speak of is the one with the draft in it.
   const desk: Ctx = { ...run.c, w: copy(state), ev: [], trace: null };
-  if (keys.length > 0) prepare(desk);
-  return keys.map((k): ShortageCard => {
+  if (keys.length > 0 || state.works) prepare(desk);
+  const cards = keys.map((k): ShortageCard => {
     const now = run.trace.missed.filter((m) => m.round === k.round && m.region === k.region && m.good === k.good);
     const short = now.reduce((n, m) => n + m.short, 0);
     const most = now.reduce((a, b) => (b.short > a.short ? b : a));
-    const traced = traceBack(run, { ...k, short, group: most.group, groupShort: most.short });
+    const traced = traceNeed(run, { ...k, short, group: most.group, groupShort: most.short });
     return {
       round: k.round, good: k.good, region: k.region, short: F(short),
       shortInAll: F(run.trace.missed.filter((m) => m.region === k.region && m.good === k.good).reduce((n, m) => n + m.short, 0)),
@@ -260,6 +369,21 @@ export function cardsOf(state: WorldState, s: Scenario, prepare: (c: Ctx) => voi
       remedies: remediesFor(run, desk.w, { ...k, short }, traced),
     };
   });
+  return { cards, stalls: stallsOf(run, desk.w), ready: run.trace.finished };
+}
+
+/** See PreviewWorks in src/shared/sim.ts. */
+export function previewWorks(state: WorldState, s: Scenario, draft: PlanDraft): WorksPreview {
+  let desk = state;
+  const with_ = replay(state, s, (c) => { onDesk(draft)(c); desk = copy(c.w); });
+  const stalls = stallsOf(with_, desk);
+  return {
+    projects: (desk.works?.projects ?? []).map((p) => ({
+      project: p.id, what: p.what, readyRound: with_.trace.finished.find((f) => f.project === p.id)?.round ?? null,
+      card: stalls.find((x) => x.project === p.id) ?? null,
+    })),
+    withDraft: comparisonOf(with_, state, null), asNow: comparisonOf(replay(state, s), state, null),
+  };
 }
 
 /** The plan replayed with one more unit of the limit, against the plan as it is. */
@@ -321,7 +445,8 @@ export function openings(state: WorldState, s: Scenario): { site: SiteId; techni
       + state.orders.filter((o) => o.status === 'running' && o.terms.kind === 'kit' && o.terms.site === x.id
         && !state.kits.some((k) => k.site === x.id && k.technique !== null)).length;
     if (taken >= x.kitSlots) return [];
-    return x.techniques.filter((t) => at(s.techniques, t).kits.kitType !== null && at(state.sites, x.id).technique !== t && isOpen(c, t))
+    return x.techniques.filter((t) => at(s.techniques, t).kits.kitType !== null && at(state.sites, x.id).technique !== t && isOpen(c, t)
+      && (!needsBuilding(c, t) || waitingFor(c, x.id, t).length > 0))
       .map((technique) => ({ site: x.id, technique: technique as KitTerms['technique'] & number }));
   });
 }
@@ -336,6 +461,14 @@ export function valueKits(state: WorldState, s: Scenario): KitValue[] {
   return openings(state, s).map(({ site, technique }) => {
     const { hours } = at(s.techniques, technique);
     const with_ = replay(state, s, (c) => {
+      const p = needsBuilding(c, technique) ? waitingFor(c, site, technique)[0] : undefined;
+      if (p?.what.kind === 'building' && c.w.works) {
+        // The building is taken to stand as well.
+        const { works } = c.w;
+        works.projects = works.projects.filter((x) => x !== p);
+        works.buildings.push({ id: works.nextIds.building as BuildingId, type: p.what.type, spot: p.what.spot, site, use: 0, builtRound: c.w.clock.round, idle: null });
+        works.nextIds.building += 1;
+      }
       useTechnique(c, site, technique);
       at(c.w.sites, site).mastery.rate = F(ONE);
       for (const m of balanceRota(c, at(s.sites, site).region)) setWeek(c, m.group, m.week);

@@ -74,9 +74,11 @@ describe('a round of trains', () => {
 
   it('foretells after a train has left what it foretold before', () => {
     const g = new Ground();
-    const before = textOf(cardsOf(g.w, grainLine, quiet));
+    // What one more pair of hands is worth does change: this round's trains have gone without them.
+    const cards = () => textOf(cardsOf(g.w, grainLine, quiet).map((x) => ({ ...x, oneMore: null })));
+    const before = cards();
     run(g, 450);
-    expect(textOf(cardsOf(g.w, grainLine, quiet))).toBe(before);
+    expect(cards()).toBe(before);
   });
 });
 

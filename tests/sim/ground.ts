@@ -40,11 +40,14 @@ export class Ground {
     this.events.push(...this.c.ev);
     return [...this.c.ev];
   }
-  give(site: SiteId, good: GoodId, amount: number): void { addStock(this.w, site, good, fx(amount)); countKits(this.c); }
+  give(site: SiteId, good: GoodId, amount: number): void { addStock(this.w, site, good, fx(amount)); this.report(); }
+  /** What is in store is known: the planner reads the reported books. */
+  private report(): void { countKits(this.c); this.w.reported.stock = structuredClone(this.w.actual.stock); }
   /** Empties every store of a good in the region of a site. */
   empty(site: SiteId, good: GoodId): void {
     const region = this.s.sites[site]!.region;
     for (const x of this.s.sites) if (x.region === region) addStock(this.w, x.id, good, -(this.w.actual.stock[x.id]!.find((q) => q.good === good)?.amount ?? 0));
+    this.report();
   }
   project(id: number): ProjectState { return this.works.projects.find((p) => p.id === id)!; }
   /** A canteen in the lanes: one stage, masonry, any crew. */

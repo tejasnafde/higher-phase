@@ -13,7 +13,7 @@ import { closeRound, countKits } from './close';
 import { decode, encode, hashBytes } from './codec';
 import { applyCommand } from './commands';
 import { leaveCongressStage, openCongress, sessionAt } from './congress';
-import { cardsOf } from './planner';
+import { outlook } from './planner';
 import { workRound } from './round';
 import { runTrains, timetable } from './trains';
 
@@ -35,7 +35,12 @@ function beforeDispatch(c: Ctx): void {
 
 /** The cards for the plan as it stands. */
 function refresh(c: Ctx): void {
-  c.w.shortages = c.w.clock.phase === 'ended' ? [] : cardsOf(c.w, c.s, () => {});
+  const { works } = c.w;
+  const seen = c.w.clock.phase === 'ended' ? { cards: [], stalls: [], ready: [] } : outlook(c.w, c.s, () => {});
+  c.w.shortages = seen.cards;
+  if (!works) return;
+  works.stalls = seen.stalls;
+  for (const p of works.projects) p.readyRound = seen.ready.find((x) => x.project === p.id)?.round ?? null;
 }
 
 /** Leaves the present stage for the next. */

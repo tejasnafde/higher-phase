@@ -249,3 +249,23 @@ export function waitingFor(c: Ctx, site: SiteId, technique: TechniqueId): Projec
 }
 /** Whether a card is brought by a building, so that a kit alone does not put it into use. */
 export const needsBuilding = (c: Pick<Ctx, 's'>, technique: TechniqueId): boolean => c.s.map?.buildingTypes.some((t) => t.technique === technique) ?? false;
+
+/** Sites of a region that could take one more of a building, whether or not there is ground free for it just now. */
+export function buildsFor(c: Ctx, type: BuildingTypeDef, region: RegionId): SiteId[] {
+  const { works } = c.w;
+  const leader = at(c.w.regions, region).seat;
+  if (!works || !type.buildable || (type.seats.length > 0 && !type.seats.includes(leader))) return [];
+  const sites = new Set(mapOf(c).plots.map((p) => p.site).filter((x) => regionOf(c, x) === region
+    && (type.siteKinds.length === 0 || type.siteKinds.includes(at(c.s.sites, x).kind))));
+  return [...sites].filter((x) => type.most === 0 || works.buildings.filter((b) => b.site === x && b.type === type.id).length
+    + works.projects.filter((p) => p.site === x && p.what.kind === 'building' && p.what.type === type.id).length < type.most);
+}
+
+/** The round from which something begun now would be in use, if nothing it needs is ever short. */
+export function readyBy(s: Ctx['s'], stages: readonly StageDef[], from: number): number {
+  let round = from;
+  for (const x of stages) {
+    for (let done = 0; done < x.rounds; round += 1) if (x.season.length === 0 || x.season.includes(roundOfYear(s.length, round))) done += 1;
+  }
+  return round;
+}

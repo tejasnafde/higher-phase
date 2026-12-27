@@ -153,6 +153,7 @@ export type Cause =
 export type Bump =
   | { kind: 'shifts'; site: SiteId }
   | { kind: 'path'; path: PathId }
+  | { kind: 'loading'; region: RegionId }
   | { kind: 'mastery'; site: SiteId };
 
 /** What the rules work on. A forecast has a trace; the real world has none. */
