@@ -4,6 +4,7 @@ import type { CameraReport, CreateRenderer, GameRenderer } from '../shared/rende
 import type { MapDef, StretchState } from '../shared/works';
 import type { PickResult, ScreenPoint, Target, ViewState } from '../shared/view';
 import { grainLineMap } from '../shared/scenarios/grain-line-map';
+import { clearSlant } from './headroom';
 import { distanceAt, ease, FURTHEST, LENS, NEAREST, nearnessAt, pushed, RESTS, scaleAt, slantAt, turnBetween, type Pose } from './camera';
 import { skyMaterial } from './material';
 import { groundRect, middle, type Flat } from './place';
@@ -33,6 +34,9 @@ const HOME: Flat = { x: -5100 + 1500, z: -10000 + 1180 };
 const HOME_HEADING = -24;
 const NO_STRETCHES: readonly StretchState[] = [];
 
+/** Nearer than this the eye can be lower than the highest thing. */
+const CLOSE = 330;
+
 /** Builds the map on a canvas. */
 export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   const stage = new Stage(canvas);
@@ -46,6 +50,10 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
 
   const pose: Pose = { at: { ...HOME }, distance: RESTS.district, heading: HOME_HEADING, slant: slantAt(RESTS.district) };
   const wish = { x: pose.at.x, z: pose.at.z, distance: pose.distance, heading: pose.heading };
+  /** Degrees the camera is put steeper to be clear of what stands there, and whether it was put somewhere without a flight. */
+  let climb = 0;
+  let cut = true;
+  const ahead: Pose = { at: { x: 0, z: 0 }, distance: 0, heading: 0, slant: 0 };
   let fixedSlant: number | null = null;
   let lastFocus: Target | null = null;
   let lastScale: ViewState['scale'] | null = null;
@@ -84,6 +92,20 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     pose.distance = Math.exp(ease(Math.log(pose.distance), Math.log(wish.distance), dt, 4.2));
     pose.heading += turnBetween(pose.heading, wish.heading) * (1 - Math.exp(-5 * dt));
     pose.slant = fixedSlant ?? slantAt(pose.distance);
+    // Something tall in the way: the camera climbs over it. It starts for where it is going as well as for where it is.
+    let over = 0;
+    if (pose.distance < CLOSE && fixedSlant === null) {
+      over = clearSlant(pose, world.need) - pose.slant;
+      ahead.at.x = wish.x;
+      ahead.at.z = wish.z;
+      ahead.distance = wish.distance;
+      ahead.heading = wish.heading;
+      ahead.slant = slantAt(wish.distance);
+      if (ahead.distance < CLOSE) over = Math.max(over, clearSlant(ahead, world.need) - ahead.slant);
+    }
+    climb = cut ? over : ease(climb, over, dt, over > climb ? 7 : 2);
+    cut = false;
+    pose.slant += climb;
     moving = Math.hypot(pose.at.x - wish.x, pose.at.z - wish.z) > pose.distance * 0.002 || Math.abs(Math.log(pose.distance / wish.distance)) > 0.004 || Math.abs(turnBetween(pose.heading, wish.heading)) > 0.1;
   }
 
@@ -107,6 +129,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       pose.heading = heading;
       fixedSlant = slant ?? null;
       pose.slant = fixedSlant ?? slantAt(distance);
+      cut = true;
     },
     update(frame, view, passed) {
       // The stamp of a first frame can be older than the clock it is held against.

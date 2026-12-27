@@ -7,9 +7,10 @@ import { wires } from './models/landmarks';
 import type { Palette } from './palette';
 import type { Rect } from './place';
 import { GRADES } from './pace';
-import type { Crop, Parcel } from './plain/parcels';
-import { modelOf } from './registry';
-import { Scatter } from './scatter';
+import { Headroom, LOW } from './headroom';
+import { without, type Crop, type Parcel } from './plain/parcels';
+import { modelOf, type ModelKey } from './registry';
+import { Scatter, type Stand } from './scatter';
 import { pack } from './solid';
 import type { Stage } from './stage';
 import { SURFACE, type Surface } from './surfaces';
@@ -134,7 +135,13 @@ const OUT_OF_SIGHT = 15000;
 
 export class District {
   readonly scatter: Scatter;
+  /** How high its things stand, for the camera. */
+  readonly room = new Headroom();
   private readonly own: { mesh: Object3D; geometry: BufferGeometry }[] = [];
+  /** What was sown at first, the meshes of what is sown now, and which land was taken out. */
+  private sown: readonly Parcel[] = [];
+  private sheets: { mesh: Object3D; geometry: BufferGeometry }[] = [];
+  private cut = '';
   /** Whether the camera is near enough for it to be drawn. */
   seen = true;
   /** Whether all of it stands. */
@@ -151,25 +158,69 @@ export class District {
     if (shadow) for (const s of this.stage.shades) { const m = new Mesh(geometry, shadow); m.visible = this.seen; s.add(m); this.own.push({ mesh: m, geometry }); }
     return mesh;
   }
+  private sow(parcels: readonly Parcel[]): void {
+    const from = this.own.length;
+    this.show(fields(parcels, true), this.palette.crop, this.palette.cropShadow, 4);
+    this.sheets = this.own.slice(from);
+  }
+  /** Clears the ground for what is built on it: things that stand on those cells go, and nothing is sown there. */
+  cover(cells: ReadonlySet<number>, holes: readonly Rect[]): void {
+    this.scatter.cover(cells);
+    const left = without(this.sown, holes);
+    const is = left.length === this.sown.length ? '' : JSON.stringify(holes);
+    if (is === this.cut) return;
+    this.cut = is;
+    for (const o of this.sheets) { o.mesh.removeFromParent(); o.geometry.dispose(); this.own.splice(this.own.indexOf(o), 1); }
+    this.sow(left);
+  }
   /** Puts it up, a part at each step. */
   *raise(plan: Layout): Generator<void> {
     const { palette: p } = this;
     const solid = p.pair('solid');
-    if (plan.parcels.near.length > 0) this.show(fields(plan.parcels.near, true), p.crop, p.cropShadow, 4);
+    this.sown = plan.parcels.near;
+    if (this.sown.length > 0) this.sow(this.sown);
     if (plan.parcels.far.length > 0) this.show(fields(plan.parcels.far, false), p.crop, undefined, 4);
     yield;
-    for (const b of plan.bodies) if (b.triangles > 0) this.show(b.build(), solid.picture, solid.shadow, 3);
+    for (const b of plan.bodies) {
+      if (b.triangles === 0) continue;
+      const body = b.build();
+      this.show(body, solid.picture, solid.shadow, 3);
+      if (body.index) this.room.body((body.attributes.position as BufferAttribute).array, body.index.array);
+    }
     for (const w of plan.water) this.show(flat(w.x0, w.z0, w.x1, w.z1, w.y, w.way, w.sea ? 24 : 60, w.sea), w.sea ? p.sea : p.canal, undefined, 6);
     for (const q of plan.ponds) this.show(pool(q), p.still);
     yield;
     for (const [key, list] of plan.stands) {
       this.scatter.add(key, modelOf(key), list);
+      this.stand(key, list);
       yield;
     }
     if (plan.spans.length > 0) this.show(wires(plan.spans), p.wire, undefined, 20);
     if (plan.puffs.length > 0) this.show(puffs(plan.puffs), p.puff, undefined, 21).frustumCulled = false;
     this.scatter.stir();
     this.whole = true;
+  }
+  /** Notes how high things of a sort stand. What moves is not noted: it is gone before the camera is there. */
+  private stand(key: ModelKey, list: readonly Stand[]): void {
+    const { finish, lods } = modelOf(key);
+    const form = (lods[0] as (typeof lods)[number]).geometry;
+    if (!form.boundingBox) form.computeBoundingBox();
+    const b = form.boundingBox;
+    if (!b || b.max.y < LOW / 2) return;
+    // Leaves thin out towards the edge of a crown.
+    const full = finish === 'leaves' ? 0.75 : 1;
+    for (const s of list) {
+      if ((s.walk?.[0] ?? 0) > 0) continue;
+      const [sx, sy, sz] = typeof s.size === 'number' || s.size === undefined ? [s.size ?? 1, s.size ?? 1, s.size ?? 1] : s.size;
+      const a = ((s.turn ?? 0) * Math.PI) / 180;
+      const [mx, mz] = [((b.min.x + b.max.x) / 2) * sx, ((b.min.z + b.max.z) / 2) * sz];
+      this.room.box(s.x + mx * Math.cos(a) - mz * Math.sin(a), s.z + mx * Math.sin(a) + mz * Math.cos(a), ((b.max.x - b.min.x) / 2) * sx * full, ((b.max.z - b.min.z) / 2) * sz * full, a, (s.y ?? 0) + b.max.y * sy);
+    }
+  }
+  /** How high the eye has to be at a point to be clear of what stands here. */
+  need(x: number, z: number): number {
+    const a = this.area;
+    return x < a.x0 - 500 || x > a.x1 + 500 || z < a.z0 - 500 || z > a.z1 + 500 ? 0 : this.room.need(x, z);
   }
   see(): void {
     const { x, y, z } = this.stage.camera.position;

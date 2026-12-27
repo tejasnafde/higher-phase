@@ -4,6 +4,7 @@
 // more than a few thousand.
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, type ShaderMaterial } from 'three';
 import { chance, hash2 } from '../chance';
+import type { Rect } from '../place';
 import type { Stage } from '../stage';
 import { pack, Solid } from '../solid';
 import type { ParcelMap } from './parcels';
@@ -31,6 +32,8 @@ export class NearCrop {
   private readonly tint: InstancedBufferAttribute;
   private readonly m = new Matrix4();
   private readonly maps: ParcelMap[] = [];
+  private readonly holes: (readonly Rect[])[] = [];
+  private near: Rect[] = [];
   private lastX = Number.NaN;
   private lastZ = Number.NaN;
   constructor(private readonly stage: Stage, material: ShaderMaterial) {
@@ -47,6 +50,8 @@ export class NearCrop {
   }
   /** Takes the fields of one more ground. */
   sow(map: ParcelMap): void { this.maps.push(map); this.lastX = Number.NaN; }
+  /** Takes land of a ground out of the fields, where something is built. */
+  clear(ground: number, holes: readonly Rect[]): void { this.holes[ground] = holes; this.lastX = Number.NaN; }
   /** Sets the tufts round the land in front of the eye. */
   fill(heading: number): void {
     const eye = this.stage.camera.position;
@@ -60,6 +65,8 @@ export class NearCrop {
     this.lastZ = cz;
     let parcels: ParcelMap | null = null;
     for (const p of this.maps) if (p.covers(cx, cz)) parcels = p;
+    this.near = [];
+    for (const h of this.holes.flat()) if (h.x0 < cx + reach && h.x1 > cx - reach && h.z0 < cz + reach && h.z1 > cz - reach) this.near.push(h);
     const mats = this.mesh.instanceMatrix.array as Float32Array;
     const tints = this.tint.array as Uint8Array;
     let n = 0;
@@ -68,10 +75,11 @@ export class NearCrop {
       for (let i = i0; i <= i1 && n < MOST; i += 1) {
         const x = (i + 0.5) * STEP;
         const z = (j + 0.5) * STEP;
-        const far = Math.hypot(x - eye.x, eye.y, z - eye.z);
-        if (far > REACH || Math.hypot(x - cx, z - cz) > reach) continue;
+        const square = (x - eye.x) * (x - eye.x) + eye.y * eye.y + (z - eye.z) * (z - eye.z);
+        if (square > REACH * REACH || (x - cx) * (x - cx) + (z - cz) * (z - cz) > reach * reach) continue;
+        const far = Math.sqrt(square);
         const p = parcels?.at(x, z);
-        if (!p || p.crop !== 'wheat') continue;
+        if (!p || p.crop !== 'wheat' || (this.near.length > 0 && this.near.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1))) continue;
         const own = hash2(i, j, 5);
         // Towards the edge of the circle the tufts sink into the sheet.
         const sink = Math.min(1, (REACH - far) / 30);

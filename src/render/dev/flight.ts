@@ -32,8 +32,8 @@ function place(t: number): [number, number, number, number] {
   return [mix(a[1], b[1]), mix(a[2], b[2]), Math.exp(mix(Math.log(a[3]), Math.log(b[3]))), mix(a[4], b[4])];
 }
 
-/** Flies once. Call `step` for each frame before the map is drawn and `drawn` after it. */
-export function createFlight(map: MapRenderer, seconds: number, done: (m: Measured) => void): { step(now: number): void; drawn(): void } {
+/** Flies once, or hangs at one second of the way: what is slow then is the machine and not the flight. Call `step` for each frame before the map is drawn and `drawn` after it. */
+export function createFlight(map: MapRenderer, seconds: number, done: (m: Measured) => void, hold: number | null = null): { step(now: number): void; drawn(): void } {
   const times: number[] = [];
   const works: number[] = [];
   const scripts: number[] = [];
@@ -49,7 +49,9 @@ export function createFlight(map: MapRenderer, seconds: number, done: (m: Measur
   let warm = 0;
   let now60 = 0;
   let mostAt = 0;
-  const slow: { ms: number; at: number }[] = [];
+  const slow: { ms: number; at: number; why: string }[] = [];
+  /** What the last frame did besides: its script, the whole of its work, the shadow maps drawn, and whether something was put up. */
+  let why = '';
   const heap = (): number | null => (performance as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
   let heap0: number | null = null;
   return {
@@ -58,11 +60,11 @@ export function createFlight(map: MapRenderer, seconds: number, done: (m: Measur
       if (over || !map.whole || (warm += 1) < 20) return;
       if (start === 0) { start = now; last = now; heap0 = heap(); }
       if (now > last) times.push(now - last);
-      if (now - last > 24) slow.push({ ms: Math.round(now - last), at: Math.round(now60 * 10) / 10 });
+      if (now - last > 20) slow.push({ ms: Math.round(now - last), at: Math.round(now60 * 10) / 10, why });
       last = now;
       const t = (now - start) / 1000;
       now60 = (Math.min(t, seconds) / seconds) * 60;
-      const [x, z, distance, heading] = place(now60);
+      const [x, z, distance, heading] = place(hold ?? now60);
       map.look({ x, z }, distance, heading);
       began = performance.now();
       if (t < seconds) return;
@@ -71,16 +73,20 @@ export function createFlight(map: MapRenderer, seconds: number, done: (m: Measur
       const of = (q: number, list = times): number => list[Math.min(list.length - 1, Math.floor(list.length * q))] ?? 0;
       const heap1 = heap();
       done({
-        seconds, frames: times.length, median: of(0.5), p95: of(0.95), p99: of(0.99), worst: of(1), workMedian: of(0.5, works), workP95: of(0.95, works), script: of(0.5, scripts), calls, triangles, mostAt, slowAt: slow.sort((a, b) => b.ms - a.ms).slice(0, 14).map((k) => `${k.ms}@${k.at}`).join(' '),
+        seconds, frames: times.length, median: of(0.5), p95: of(0.95), p99: of(0.99), worst: of(1), workMedian: of(0.5, works), workP95: of(0.95, works), script: of(0.5, scripts), calls, triangles, mostAt, slowAt: slow.sort((a, b) => b.ms - a.ms).slice(0, 24).map((k) => `${k.ms}@${k.at}[${k.why}]`).join(' '),
         heapMb: heap0 === null || heap1 === null ? null : (heap1 - heap0) / 1048576, share, quality: map.quality ?? '',
       });
     },
     drawn() {
-      if (over || began === 0) return;
+      if (over) return;
+      // Before the start the GPU is only made to finish, so that the first frame does not pay for the ones that waited.
+      if (began === 0) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); return; }
       const script = performance.now();
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       scripts.push(script - began);
-      works.push(performance.now() - began);
+      const all = performance.now() - began;
+      works.push(all);
+      why = `js${(script - began).toFixed(0)}/${all.toFixed(0)}${map.stage.redrawn > 0 ? `s${map.stage.redrawn}` : ''}${map.whole ? '' : 'w'}`;
       calls = Math.max(calls, map.cost.calls);
       if (map.cost.triangles > triangles) { triangles = map.cost.triangles; mostAt = Math.round(now60); }
       share = Math.min(share, map.stage.pace.share);

@@ -34,7 +34,9 @@ function sheet(): BufferGeometry {
 
 
 export class Land {
+  /** The land whole, and the land with a hole for the sea; one of them is seen. */
   private readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
+  private readonly shore: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly dry: ShaderMaterial;
   private readonly wet: ShaderMaterial;
   private readonly maps: { value: DataArrayTexture | null } = { value: null };
@@ -52,9 +54,9 @@ export class Land {
     this.dry = finish(stage.light, 'land', extra);
     this.wet = finish(stage.light, 'land', extra, { SEA: '' });
     this.mesh = new Mesh(base, this.dry);
-    this.mesh.renderOrder = 5;
-    this.mesh.frustumCulled = false;
-    stage.scene.add(this.mesh);
+    this.shore = new Mesh(base, this.wet);
+    for (const m of [this.mesh, this.shore]) { m.renderOrder = 5; m.frustumCulled = false; stage.scene.add(m); }
+    this.shore.visible = false;
   }
   /** Takes the picture of a ground. All of them are of one size. */
   paint(index: number, map: GroundMap): void {
@@ -86,15 +88,15 @@ export class Land {
     // Leaving a hole costs the GPU something, so it is done only where the sea can be seen.
     let near = y > 2600;
     for (let i = 0; i < this.seas && !near; i += 1) { const r = this.sea[i] as Vector4; near = Math.hypot(Math.max(r.x - x, 0, x - r.x - r.z), Math.max(r.y - z, 0, z - r.y - r.w)) < 12000; }
-    this.mesh.material = near && this.seas > 0 ? this.wet : this.dry;
+    this.shore.visible = near && this.seas > 0;
+    this.mesh.visible = !this.shore.visible;
     const [nx, nz] = [Math.round(x / SNAP) * SNAP, Math.round(z / SNAP) * SNAP];
     if (this.mesh.position.x === nx && this.mesh.position.z === nz) return;
-    this.mesh.position.set(nx, 0, nz);
-    this.mesh.updateMatrix();
-    this.mesh.updateMatrixWorld(true);
+    for (const m of [this.mesh, this.shore]) { m.position.set(nx, 0, nz); m.updateMatrix(); m.updateMatrixWorld(true); }
   }
   dispose(): void {
     this.mesh.removeFromParent();
+    this.shore.removeFromParent();
     this.mesh.geometry.dispose();
     this.dry.dispose();
     this.wet.dispose();

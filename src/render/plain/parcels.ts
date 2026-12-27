@@ -86,6 +86,21 @@ export function parcelsOf(fields: readonly Rect[], country: readonly Rect[], see
   return { near, far };
 }
 
+/** Parcels with some land taken out of them: what is left of each, in at most four pieces for every hole. */
+export function without(parcels: readonly Parcel[], holes: readonly Rect[]): Parcel[] {
+  let left = [...parcels];
+  for (const h of holes) {
+    left = left.flatMap((p) => {
+      if (h.x1 <= p.x0 || h.x0 >= p.x1 || h.z1 <= p.z0 || h.z0 >= p.z1) return [p];
+      const [z0, z1] = [Math.max(p.z0, h.z0), Math.min(p.z1, h.z1)];
+      const pieces: Parcel[] = [{ ...p, z1: z0 }, { ...p, z0: z1 }, { ...p, z0, z1, x1: h.x0 }, { ...p, z0, z1, x0: h.x1 }];
+      // A strip too narrow to be worked is not sown.
+      return pieces.filter((q) => q.x1 - q.x0 > 3 && q.z1 - q.z0 > 3);
+    });
+  }
+  return left;
+}
+
 /** Which parcel lies under a point, by a raster: 0 for none, else its index and one. */
 export class ParcelMap {
   private readonly w: number;

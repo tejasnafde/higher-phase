@@ -146,7 +146,10 @@ export class Print {
     this.sheets = [this.front, this.behind].map((m, i) => { const mesh = new Mesh(new BufferGeometry(), m); mesh.renderOrder = 22 + i; return mesh; });
     this.run = new Mesh(this.room(), this.front);
     this.run.renderOrder = 24;
-    this.model = new Mesh(new BufferGeometry(), this.paper);
+    // Something to make its shader with, before there is a ghost.
+    const speck = new BufferGeometry();
+    for (const k of ['position', 'normal']) speck.setAttribute(k, new BufferAttribute(new Float32Array(9), 3));
+    this.model = new Mesh(speck, this.paper);
     this.model.renderOrder = 21;
     this.model.matrixAutoUpdate = false;
     for (const m of [...this.sheets, this.run, this.model]) { m.name = 'print'; m.frustumCulled = false; m.visible = false; stage.scene.add(m); }

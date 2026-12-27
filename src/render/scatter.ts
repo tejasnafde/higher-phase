@@ -77,8 +77,13 @@ export function send(mesh: InstancedMesh, count: number): void {
   sendPart(mesh.geometry.attributes.iWalk as InstancedBufferAttribute, count * 4);
 }
 function sendPart(a: InstancedBufferAttribute, length: number): void {
-  a.clearUpdateRanges();
-  a.addUpdateRange(0, length);
+  const range = a.updateRanges[0];
+  if (range) range.count = length;
+  else {
+    // three.js empties this list after each upload, and filling it again makes garbage: half a megabyte a frame, for all crowds. So the one entry stays.
+    a.updateRanges.push({ start: 0, count: length });
+    a.clearUpdateRanges = () => undefined;
+  }
   a.needsUpdate = true;
 }
 /** The sides and the near edge of what a camera sees, as planes that look inward. The sides stand `wide` times as far out and `slack` metres more. */
@@ -95,6 +100,18 @@ export function sidesOf(camera: PerspectiveCamera, m: Matrix4, out: readonly Vec
   }
 }
 
+interface Block { x: number; z: number; r: number; from: number; to: number }
+/** The arrays of a crowd: where each stands, its tint, its walk. */
+interface Room { m: Float32Array; t: Uint8Array; w: Float32Array }
+const roomOf = (mesh: InstancedMesh): Room => ({
+  m: mesh.instanceMatrix.array as Float32Array, t: (mesh.geometry.attributes.iTint as InstancedBufferAttribute).array as Uint8Array, w: (mesh.geometry.attributes.iWalk as InstancedBufferAttribute).array as Float32Array,
+});
+/** Whether a ball is on the inner side of five planes that lie one after the other. */
+function within(sides: Float64Array, x: number, y: number, z: number, r: number): boolean {
+  for (let p = 0; p < 20; p += 4) if ((sides[p] as number) * x + (sides[p + 1] as number) * y + (sides[p + 2] as number) * z + (sides[p + 3] as number) < -r) return false;
+  return true;
+}
+
 class Flock {
   private readonly n: number;
   private readonly mat: Float32Array;
@@ -103,12 +120,14 @@ class Flock {
   private readonly ball: Float32Array;
   private readonly cell: Int32Array;
   private readonly hidden: Uint8Array;
-  private readonly blocks: { x: number; z: number; r: number; from: number; to: number }[] = [];
+  private readonly blocks: Block[] = [];
   private readonly meshes: InstancedMesh[];
   /** What throws the shadow in the fine map, in the fine map seen from high up, and in the wide one. */
   private readonly shade: [InstancedMesh | null, InstancedMesh | null, InstancedMesh | null] = [null, null, null];
   private readonly moves: boolean;
-  private readonly counts: number[];
+  private readonly counts: Int32Array;
+  private readonly until: Float64Array;
+  private readonly rooms: Room[];
 
   constructor(private readonly name: string, private readonly model: Model, stands: readonly Stand[], materials: { picture: ShaderMaterial; shadow: ShaderMaterial }, stage: Stage) {
     const block = (s: Stand): number => Math.floor(s.x / BLOCK) * 100003 + Math.floor(s.z / BLOCK);
@@ -153,7 +172,9 @@ class Flock {
     }
     const make = (geometry: BufferGeometry, material: ShaderMaterial, scene: Scene): InstancedMesh => crowd(this.name, model.finish, geometry, material, n, scene);
     this.meshes = model.lods.map((l) => make(l.geometry, materials.picture, stage.scene));
-    this.counts = model.lods.map(() => 0);
+    this.counts = new Int32Array(model.lods.length);
+    this.until = new Float64Array(model.lods.length);
+    this.rooms = this.meshes.map(roomOf);
     if (model.shade !== null) {
       const last = model.lods.length - 1;
       const fine = model.shade ?? last;
@@ -170,43 +191,55 @@ class Flock {
     for (let i = 0; i < this.n; i += 1) this.hidden[i] = cells.has(this.cell[i] as number) ? 1 : 0;
   }
 
-  private copy(mesh: InstancedMesh, i: number, to: number): void {
-    const m = mesh.instanceMatrix.array as Float32Array;
-    for (let k = 0; k < 16; k += 1) m[to * 16 + k] = this.mat[i * 16 + k] as number;
-    const t = (mesh.geometry.attributes.iTint as InstancedBufferAttribute).array as Uint8Array;
-    const w = (mesh.geometry.attributes.iWalk as InstancedBufferAttribute).array as Float32Array;
+  /** Puts one of them into a crowd. The arrays are handed in, and nothing is made, not even a pair to take apart: this runs for thousands in a frame. */
+  private copy(m: Float32Array, t: Uint8Array, w: Float32Array, i: number, to: number): void {
+    const { mat, tint, walk } = this;
+    const a = i * 16;
+    const b = to * 16;
+    for (let k = 0; k < 16; k += 1) m[b + k] = mat[a + k] as number;
     for (let k = 0; k < 4; k += 1) {
-      t[to * 4 + k] = this.tint[i * 4 + k] as number;
-      w[to * 4 + k] = this.walk[i * 4 + k] as number;
+      t[to * 4 + k] = tint[i * 4 + k] as number;
+      w[to * 4 + k] = walk[i * 4 + k] as number;
     }
   }
-  /** Picks what is in sight. */
-  fill(planes: readonly Vector4[], eye: { x: number; y: number; z: number }, reach: number): void {
-    const { ball, model } = this;
-    const lods = model.lods;
-    const furthest = (lods[lods.length - 1] as Model['lods'][number]).until;
-    this.counts.fill(0);
-    for (const b of this.blocks) {
-      const flat = Math.hypot(b.x - eye.x, eye.y, b.z - eye.z) - b.r;
-      if (flat > furthest || !inside(planes, b.x, 10, b.z, b.r)) continue;
-      for (let i = b.from; i < b.to; i += 1) {
-        const x = ball[i * 4] as number;
-        const y = ball[i * 4 + 1] as number;
-        const z = ball[i * 4 + 2] as number;
-        const r = ball[i * 4 + 3] as number;
-        if (this.hidden[i] === 1 || !inside(planes, x, y, z, r)) continue;
-        const far = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
-        for (let l = 0; l < lods.length; l += 1) {
-          // Forms give way sooner on a lower grade; where a thing ends altogether does not change.
-          const until = (lods[l] as Model['lods'][number]).until;
-          if (far > (l === lods.length - 1 ? until : until * reach)) continue;
-          this.copy(this.meshes[l] as InstancedMesh, i, this.counts[l] as number);
-          this.counts[l] = (this.counts[l] as number) + 1;
+  /** Picks what is in sight. `sides` are five planes of four numbers. */
+  fill(sides: Float64Array, eye: { x: number; y: number; z: number }, reach: number): void {
+    const { ball, model, hidden, counts, until, rooms } = this;
+    const levels = model.lods.length;
+    // Forms give way sooner on a lower grade; where a thing ends altogether does not change.
+    for (let l = 0; l < levels; l += 1) { const u = (model.lods[l] as Model['lods'][number]).until * (l === levels - 1 ? 1 : reach); until[l] = u * u; }
+    const furthest = Math.sqrt(until[levels - 1] as number);
+    const [ex, ey, ez] = [eye.x, eye.y, eye.z];
+    counts.fill(0);
+    for (let n = 0; n < this.blocks.length; n += 1) {
+      const b = this.blocks[n] as Block;
+      const bx = b.x - ex;
+      const bz = b.z - ez;
+      const most = furthest + b.r;
+      if (bx * bx + ey * ey + bz * bz > most * most || !within(sides, b.x, 10, b.z, b.r)) continue;
+      const to = b.to;
+      for (let i = b.from; i < to; i += 1) {
+        if (hidden[i] === 1) continue;
+        const k = i * 4;
+        const x = ball[k] as number;
+        const y = ball[k + 1] as number;
+        const z = ball[k + 2] as number;
+        const r = ball[k + 3] as number;
+        let out = false;
+        for (let p = 0; p < 20; p += 4) if ((sides[p] as number) * x + (sides[p + 1] as number) * y + (sides[p + 2] as number) * z + (sides[p + 3] as number) < -r) { out = true; break; }
+        if (out) continue;
+        const far = (x - ex) * (x - ex) + (y - ey) * (y - ey) + (z - ez) * (z - ez);
+        for (let l = 0; l < levels; l += 1) {
+          if (far > (until[l] as number)) continue;
+          const room = rooms[l] as Room;
+          const c = counts[l] as number;
+          this.copy(room.m, room.t, room.w, i, c);
+          counts[l] = c + 1;
           break;
         }
       }
     }
-    for (let l = 0; l < lods.length; l += 1) send(this.meshes[l] as InstancedMesh, this.counts[l] as number);
+    for (let l = 0; l < levels; l += 1) send(this.meshes[l] as InstancedMesh, counts[l] as number);
   }
 
   /** Picks what throws a shadow into a map: everything within it, whichever way the camera looks, so that the map can be kept. */
@@ -216,24 +249,34 @@ class Flock {
     if (k === 0 && coarse && fine) send(map.texel > 0.3 ? fine : coarse, 0);
     const mesh = k === 1 ? wide : coarse && map.texel > 0.3 ? coarse : fine;
     if (!mesh) return;
-    const { ball, model } = this;
+    const { ball, model, hidden } = this;
     const furthest = (model.lods[model.lods.length - 1] as Model['lods'][number]).until;
-    const inner = k === 1 ? stage.shadows[0] : null;
+    const { texel, radius } = map;
+    const [ax, az] = [map.at.x, map.at.z];
+    const inner = stage.shadows[0];
+    const [ix, iz] = [inner.at.x, inner.at.z];
+    // The fine map covers the middle; the wide one leaves it out.
+    const hole = k === 1 ? Math.max(0, inner.radius * 0.5 - 60) : 0;
+    const { m, t, w } = roomOf(mesh);
     let count = 0;
     // What is not drawn from here throws nothing either.
-    if (stage.distance - map.radius < furthest) {
-      for (const b of this.blocks) {
-        if (Math.hypot(b.x - map.at.x, b.z - map.at.z) > map.radius + b.r + 60) continue;
+    if (stage.distance - radius < furthest) {
+      for (let n = 0; n < this.blocks.length; n += 1) {
+        const b = this.blocks[n] as Block;
+        const bx = b.x - ax;
+        const bz = b.z - az;
+        const most = radius + b.r + 60;
+        if (bx * bx + bz * bz > most * most) continue;
         for (let i = b.from; i < b.to; i += 1) {
           const x = ball[i * 4] as number;
           const z = ball[i * 4 + 2] as number;
           const r = ball[i * 4 + 3] as number;
           // Less than two texels of the map would only flicker.
-          if (this.hidden[i] === 1 || r < map.texel) continue;
-          if (Math.hypot(x - map.at.x, z - map.at.z) > map.radius + r * 4) continue;
-          // The fine map covers the middle; the wide one leaves it out.
-          if (inner && Math.hypot(x - inner.at.x, z - inner.at.z) < inner.radius * 0.5 - 60) continue;
-          this.copy(mesh, i, count);
+          if (hidden[i] === 1 || r < texel) continue;
+          const reach = radius + r * 4;
+          if ((x - ax) * (x - ax) + (z - az) * (z - az) > reach * reach) continue;
+          if (hole > 0 && (x - ix) * (x - ix) + (z - iz) * (z - iz) < hole * hole) continue;
+          this.copy(m, t, w, i, count);
           count += 1;
         }
       }
@@ -263,6 +306,7 @@ export class Scatter {
   private readonly planes = Array.from({ length: 5 }, () => new Vector4());
   private readonly m = new Matrix4();
   private readonly seen = new Float64Array(8);
+  private readonly sides = new Float64Array(20);
   private fresh = true;
   private reach = 1;
   constructor(private readonly stage: Stage, private readonly palette: Palette) {}
@@ -313,7 +357,8 @@ export class Scatter {
     if (!this.left(camera)) return;
     // Sides stand a little wider than the picture, for as far as the camera may go before this is done again.
     sidesOf(camera, this.m, this.planes, 1.09, this.stage.distance * 0.03);
-    for (const f of this.flocks) f.fill(this.planes, camera.position, reach);
+    for (let i = 0; i < 5; i += 1) (this.planes[i] as Vector4).toArray(this.sides, i * 4);
+    for (const f of this.flocks) f.fill(this.sides, camera.position, reach);
   }
   /** Takes everything away, to be set up anew. */
   clear(): void {

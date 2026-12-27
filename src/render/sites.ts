@@ -9,7 +9,9 @@ import { layBuilt, layLineWorks } from './building';
 import { District } from './district';
 import type { Network } from './network';
 import type { Palette } from './palette';
-import { groundRect, type Rect } from './place';
+import { cellsRect, groundRect, type Rect } from './place';
+import { blocks } from './ink';
+import type { NearCrop } from './plain/crop';
 import type { Stage } from './stage';
 
 const EVERYWHERE: Rect = { x0: -9700, z0: -10000, x1: 7600, z1: 11500 };
@@ -23,7 +25,7 @@ export class Sites {
   private at = 0;
   private seen: WorldState | null = null;
   private readonly siteGround: (number | undefined)[] = [];
-  constructor(private readonly stage: Stage, private readonly palette: Palette, private readonly map: MapDef, private readonly network: Network, private readonly base: ReadonlyMap<string, District>, private readonly todo: Generator<void>[]) {
+  constructor(private readonly stage: Stage, private readonly palette: Palette, private readonly map: MapDef, private readonly network: Network, private readonly base: ReadonlyMap<string, District>, private readonly todo: Generator<void>[], private readonly crop: NearCrop) {
     this.sites = map.grounds.map(() => ({ is: '', district: null }));
   }
 
@@ -48,9 +50,14 @@ export class Sites {
     yield* next.raise(layout);
     // The ground itself has to stand before anything on it can make way.
     while (on !== null && !this.base.get(on)?.whole) yield;
+    yield* this.stage.warm();
     site.district?.dispose();
     site.district = next;
-    if (covered && on !== null) this.base.get(on)?.scatter.cover(covered);
+    const ground = this.map.grounds.find((g) => g.key === on);
+    if (!covered || !ground) return;
+    const holes = blocks([...covered].map((c) => ({ x: c % 1000, y: Math.floor(c / 1000) }))).map((b) => cellsRect(ground, b.x, b.y, b.w, b.d));
+    this.base.get(ground.key)?.cover(covered, holes);
+    this.crop.clear(ground.id, holes);
   }
 
   private look(frame: Frame, works: WorksState, ground: GroundDef): void {
@@ -83,5 +90,11 @@ export class Sites {
     if (ground) this.look(frame, works, ground); else this.lookAtLines(works);
   }
   see(): void { for (const s of this.sites) s.district?.see(); this.line.district?.see(); }
+  /** How high the eye has to be at a point to be clear of what is built there. */
+  need(x: number, z: number): number {
+    let most = this.line.district?.need(x, z) ?? 0;
+    for (const s of this.sites) if (s.district) most = Math.max(most, s.district.need(x, z));
+    return most;
+  }
   dispose(): void { for (const s of [...this.sites, this.line]) s.district?.dispose(); }
 }

@@ -12,6 +12,8 @@ import { Fleet } from './fleet';
 import { Land } from './land';
 import type { Layout, Town } from './lay';
 import { Network } from './network';
+import { builtKey } from './models/built';
+import { modelOf } from './registry';
 import { Palette } from './palette';
 import { groundRect, type Rect } from './place';
 import { NearCrop } from './plain/crop';
@@ -57,10 +59,11 @@ export class World {
     this.network = new Network(map);
     this.stations = stationsOf(map, this.network).flatMap((s) => [-1, 0, 1].map((k): Town => ({ x: s.at.x + s.heading.x * k * 260 - s.heading.z * 190, z: s.at.z + s.heading.z * k * 260 + s.heading.x * 190, r: 170 })));
     this.fleet = new Fleet(stage, this.palette, this.network);
-    this.sites = new Sites(stage, this.palette, map, this.network, this.districts, this.todo);
     this.crop = new NearCrop(stage, this.palette.pair('stalks').picture);
+    this.sites = new Sites(stage, this.palette, map, this.network, this.districts, this.todo, this.crop);
     for (const g of map.grounds) this.todo.push(this.raise(g));
     this.todo.splice(1, 0, this.between());
+    this.todo.push(this.ready());
     // The first district stands before the first picture.
     this.work(Infinity, 1);
   }
@@ -103,6 +106,11 @@ export class World {
     this.lines = new District(this.stage, this.palette, { x0: -9700, z0: -10000, x1: 7600, z1: 11500 });
     for (const _ of this.lines.raise(layLines(this.network, states))) void _;
   }
+  /** What a player may ask for next is made before it is asked for. */
+  private *ready(): Generator<void> {
+    yield* this.stage.warm();
+    for (const t of this.map.buildingTypes) { for (const phase of ['whole', 'fitting'] as const) { modelOf(builtKey(t.key, phase)); yield; } }
+  }
   private work(ms: number, most = Infinity): void {
     const until = performance.now() + ms;
     let done = 0;
@@ -110,6 +118,12 @@ export class World {
       if ((this.todo[0] as Generator<void>).next().done) { this.todo.shift(); done += 1; }
     }
   }
+  /** How high the eye has to be at a point to be clear of all that stands there. */
+  readonly need = (x: number, z: number): number => {
+    let most = this.sites.need(x, z);
+    for (const d of this.districts.values()) if (d.seen) most = Math.max(most, d.need(x, z));
+    return most;
+  };
   /** Call for each frame once the camera is set. */
   see(heading: number, frame: Frame | null, dt: number): void {
     if (frame) {
@@ -118,7 +132,12 @@ export class World {
       const before = this.todo.length;
       this.sites.take(frame);
       // What stands on the ground that the camera opens on belongs to the first picture.
-      if (first) { const own = this.todo.splice(before, 1)[0]; if (own) for (const _ of own) void _; }
+      if (first) {
+        const own = this.todo.splice(before, 1)[0];
+        this.stage.rush = true;
+        if (own) for (const _ of own) void _;
+        this.stage.rush = false;
+      }
     }
     if (this.todo.length > 0) this.work(SLICE);
     this.land.see();

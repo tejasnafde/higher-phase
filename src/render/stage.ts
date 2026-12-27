@@ -4,7 +4,7 @@
 import {
   BufferAttribute, BufferGeometry, Camera, Color, DepthTexture, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
   NoBlending, OrthographicCamera, PerspectiveCamera, RedFormat, RGBFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, UnsignedIntType, Vector2, Vector3,
-  WebGLRenderer, WebGLRenderTarget, type Texture,
+  WebGLRenderer, WebGLRenderTarget, type InstancedMesh, type Texture,
 } from 'three';
 import { eyeOf, LENS, type Pose } from './camera';
 import { createLight, type Light } from './light';
@@ -103,6 +103,8 @@ export class Stage {
   /** Width of a pixel at a distance of one metre. */
   readonly pixel = { value: 0.001 };
   readonly cost: Cost = { calls: 0, triangles: 0 };
+  /** Which of the sun's maps were drawn in this frame, one bit for each: for the bench. */
+  redrawn = 0;
   /** Parts of the work the bench leaves out, to see what they cost. */
   readonly without = new Set<string>();
   width = 1;
@@ -278,11 +280,13 @@ export class Stage {
   /** The sun's maps. What stands still is kept; what moves is drawn over a copy of it. */
   private castShadows(): void {
     const { renderer, live } = this;
+    this.redrawn = 0;
     if (!live) return;
     for (const i of [0, 1] as const) {
       const s = this.shadows[i];
       if (!s.stale) continue;
       s.stale = false;
+      this.redrawn |= i + 1;
       renderer.setRenderTarget(s.target);
       renderer.clear(true, true, false);
       renderer.render(this.shades[i], s.camera);
@@ -302,6 +306,71 @@ export class Stage {
     renderer.setRenderTarget(live);
     renderer.render(this.movers, near.camera);
     slot.value = live.depthTexture;
+  }
+
+  /** What has been handed to the GPU already. */
+  private readonly warmed = new WeakSet<object>();
+  /** While the first picture is made nobody can wait for a shader: the driver answers only between frames. */
+  rush = false;
+  /**
+   * Hands everything that stands on the stage, seen or not, to the GPU before it is needed: shaders are made beside the
+   * frames, then buffers go over a few at a time, each drawn once into a corner nobody sees. Without this the first look
+   * at a new place stops the picture.
+   */
+  *warm(): Generator<void> {
+    if (this.rush || !this.film) return;
+    const { renderer } = this;
+    const scenes: readonly (readonly [Scene, Camera])[] = [[this.scene, this.camera], [this.shades[0], this.shadows[0].camera], [this.shades[1], this.shadows[1].camera], [this.movers, this.shadows[0].camera]];
+    const all: { mesh: Mesh; camera: Camera }[] = [];
+    for (const [scene, camera] of scenes) scene.traverse((o) => {
+      const mesh = o as Mesh;
+      if (mesh.isMesh && !this.warmed.has(mesh) && mesh.geometry.attributes.position) all.push({ mesh, camera });
+    });
+    if (all.length === 0) return;
+    // Shaders first, one for each sort of material. The driver makes them on threads of its own where it can.
+    const sorts = new Map<string, (typeof all)[number]>();
+    for (const one of all) sorts.set(`${(one.mesh.material as ShaderMaterial).uuid}${(one.mesh as InstancedMesh).isInstancedMesh === true}`, one);
+    let waiting = 0;
+    // The driver keeps a pipeline for each kind of target, so these are small ones of the same kinds as the real ones.
+    const small = this.film.clone();
+    small.setSize(4, 4);
+    small.scissorTest = false;
+    const shade = shadowTarget(4);
+    const targetFor = (camera: Camera): WebGLRenderTarget => (camera === this.camera ? small : shade);
+    for (const { mesh, camera } of sorts.values()) {
+      const key = mesh.material as ShaderMaterial;
+      if (this.warmed.has(key)) continue;
+      this.warmed.add(key);
+      const was = mesh.visible;
+      mesh.visible = true;
+      waiting += 1;
+      const settle = (): void => { waiting -= 1; };
+      // A shader is made for the kind of target it draws into, and the picture is drawn into a film first.
+      renderer.setRenderTarget(targetFor(camera));
+      renderer.compileAsync(mesh, camera, this.scene).then(settle, settle);
+      renderer.setRenderTarget(null);
+      mesh.visible = was;
+      yield;
+    }
+    while (waiting > 0) yield;
+    // Then the buffers. Each mesh is drawn by itself, so that nobody has to walk through the whole scene for it.
+    for (const { mesh, camera } of all) {
+      this.warmed.add(mesh);
+      if (!mesh.parent) continue;
+      const crowd = mesh as InstancedMesh;
+      const [seen, count, culled] = [mesh.visible, crowd.count, mesh.frustumCulled];
+      mesh.visible = true;
+      mesh.frustumCulled = false;
+      if (crowd.isInstancedMesh && count === 0) crowd.count = 1;
+      renderer.setRenderTarget(targetFor(camera));
+      renderer.render(mesh, camera);
+      renderer.setRenderTarget(null);
+      mesh.visible = seen;
+      mesh.frustumCulled = culled;
+      if (crowd.isInstancedMesh) crowd.count = count;
+      yield;
+    }
+    for (const t of [small, shade]) { t.depthTexture?.dispose(); t.dispose(); }
   }
 
   /** Draws one frame. */

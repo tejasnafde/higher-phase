@@ -141,7 +141,7 @@ if (query.has('lock')) map.stage.pace.locked = true;
 const flight = query.has('measure') ? createFlight(map, Number(query.get('measure')) || 60, (m: Measured) => {
   Object.assign(window, { measured: m });
   cost.textContent = Object.entries(m).map(([k, v]) => `${k.padEnd(10)} ${typeof v === 'number' ? Math.round(v * 100) / 100 : v}`).join('\n');
-}) : null;
+}, query.has('hold') ? Number(query.get('hold')) : null) : null;
 const times = new Float32Array(120);
 let n = 0;
 let turned = 0;
