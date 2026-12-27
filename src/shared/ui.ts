@@ -15,7 +15,7 @@ export interface UiDeps {
   /** For previews and comparisons of drafts on this machine. It never steps a sim. */
   sim: Omit<SimApi, 'createSim'>;
   /** To say what the player is doing, and to name buttons. */
-  input: Pick<InputSource, 'device' | 'padFamily' | 'setContext' | 'label' | 'rumble'>;
+  input: Pick<InputSource, 'device' | 'padFamily' | 'setContext' | 'setCursor' | 'label' | 'rumble'>;
   /** For sounds of the interface and the volume settings. */
   audio: Pick<GameAudio, 'play' | 'setVolume'>;
   /** To ask what is under the cursor and where to hang a label. */

@@ -179,6 +179,7 @@ describe('context', () => {
     expect(t.frame([key('KeyT', true), key('Space', true), key('Backspace', true), key('KeyR', true)])).toEqual([]);
     t.context = 'text';
     expect(t.frame([key('KeyT'), key('KeyP'), key('Tab')])).toEqual([]);
+    expect(t.state.device).toBe('keyboard');
     expect(t.frame([key('Enter'), key('Escape')])).toEqual([{ type: 'confirm' }, { type: 'back' }]);
   });
 

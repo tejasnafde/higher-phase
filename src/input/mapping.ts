@@ -40,6 +40,8 @@ export interface RawInput {
   readonly focused: boolean;
   readonly context: InputContext;
   readonly radialItems: number;
+  /** Where the ui's cursor stands, if it said so. */
+  readonly cursor?: ScreenPoint | null;
   readonly viewport: { readonly width: number; readonly height: number };
 }
 
@@ -235,7 +237,7 @@ class Pass {
   private togglePointer(): void {
     if (this.s.pointer) return this.endPointer();
     const { width, height } = this.raw.viewport;
-    const at = this.s.mouse ?? { x: Math.round(width / 2), y: Math.round(height / 2) };
+    const at = this.raw.cursor ?? this.s.mouse ?? { x: Math.round(width / 2), y: Math.round(height / 2) };
     this.s.pointer = { at, down: [] };
     this.out.push({ type: 'pointerMove', at });
   }
@@ -308,8 +310,8 @@ class Pass {
   private keyDown(code: string, field: boolean): void {
     const typing = field || this.mode === 'text';
     const known = typing ? [...CONFIRM_KEYS, 'Escape', ...Object.keys(TEXT_ARROWS)].includes(code) : true;
-    if (!known) return;
     this.s.device = this.s.deskDevice = 'keyboard';
+    if (!known) return;
     if (!this.s.keys.includes(code)) this.s.keys = [...this.s.keys, code];
     this.tapped.push(code);
     if (typing) {

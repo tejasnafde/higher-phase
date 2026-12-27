@@ -1,6 +1,7 @@
 // Collects what the browser reports and hands it to mapInput once per frame.
 // All meaning is in mapping.ts; this file only listens.
 import type { InputContext, InputSource } from '../shared/input';
+import type { ScreenPoint } from '../shared/view';
 import { labelFor } from './labels';
 import { mapInput, START, TAKEN_KEYS, type MapState, type PointerButton, type RawEvent } from './mapping';
 import { padFamily } from './pads';
@@ -58,6 +59,7 @@ export function createInput(target: HTMLElement, env: InputEnv = browser()): Dev
   let events: RawEvent[] = [];
   let context: InputContext = 'map';
   let radialItems = 8;
+  let cursor: ScreenPoint | null = null;
 
   const padNow = (): Gamepad | null => env.getGamepads().find((p) => p?.connected && p.index === state.padIndex) ?? null;
   const family = (): ReturnType<typeof padFamily> | null => {
@@ -118,7 +120,7 @@ export function createInput(target: HTMLElement, env: InputEnv = browser()): Dev
     },
     poll(dtSec) {
       const pads = env.getGamepads().filter((p) => p !== null);
-      const raw = { events, pads, focused: env.hasFocus(), context, radialItems, viewport: env.viewport() };
+      const raw = { events, pads, focused: env.hasFocus(), context, radialItems, cursor, viewport: env.viewport() };
       events = [];
       const mapped = mapInput(state, raw, dtSec);
       state = mapped.state;
@@ -127,6 +129,9 @@ export function createInput(target: HTMLElement, env: InputEnv = browser()): Dev
     setContext(next, items = 8) {
       context = next;
       radialItems = Math.max(1, Math.floor(items));
+    },
+    setCursor(to) {
+      cursor = to;
     },
     label: (intent) => labelFor(intent, state.device, family(), context),
     rumble(weak, strong, ms) {

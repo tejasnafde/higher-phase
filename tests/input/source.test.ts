@@ -42,6 +42,13 @@ describe('createInput', () => {
     expect(input.poll(0.016)).toContainEqual({ type: 'pointerUp', at: { x: 0, y: 0 }, button: 'secondary' });
   });
 
+  it('starts the free pointer where the ui says its cursor stands', () => {
+    const { window, input, send } = room();
+    input.setCursor?.({ x: 70, y: 80 });
+    send(window, 'keydown', { code: 'KeyF' });
+    expect(input.poll(0.016)).toEqual([{ type: 'pointerMove', at: { x: 70, y: 80 } }]);
+  });
+
   it('names buttons and rumbles for the controller in use, and a tick does not cut off a thump', () => {
     const { window, pads, input, send } = room();
     const playEffect = vi.fn(() => Promise.resolve('complete'));
