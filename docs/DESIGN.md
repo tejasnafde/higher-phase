@@ -4,11 +4,11 @@ Working title, from Marx's "higher phase of communist society" in the
 Critique of the Gotha Programme.
 
 v1 folds in the four research briefs (`docs/research/01` to `04`) and the
-co-designer's review (`05`). Where the lead and the review disagree, the
-decision and its reason are in "Decisions" at the end. The texts listed in
-`docs/research/MISSING-FROM-CORPUS.md` had not reached the corpus when this
-was written (2026-12-27), so the briefs' "from memory" and "Not found" marks
-still stand. All numbers are tuning proposals unless a brief sources them.
+co-designer's review (`05`), and has since been corrected against briefs `06`
+to `10`. Where the lead and the review disagree, the
+decision and its reason are in "Decisions" at the end. Most of the texts listed in `docs/research/MISSING-FROM-CORPUS.md` have since
+arrived. A "from memory" or "Not found" mark in a brief stands unless a later
+brief lifts it. All numbers are tuning proposals unless a brief sources them.
 
 ## The premise
 The world revolution has won. Capital is expropriated everywhere. Nobody is
@@ -130,10 +130,12 @@ first scenario).
 
 ## Two economies
 The simulation always runs the **real economy**: every good, process and
-stock. Workplaces and regions send **reports**, which lean towards what the
-centre asked for (brief 01, correction 6). They also hide capacity, overstate
-the inputs they need and oversell their projects (Cockshott and Cottrell,
-Towards a New Socialism, ch. 9). The player works on the **plan**: a
+stock. Workplaces and regions send **reports**, and which way they lean depends
+on the moment. Before the plan, capacity is reported low, the inputs needed
+high, and the cost of a project low. After it, results are reported at or just
+above the target (Kornai, The Socialist System, 7.5, 9.2, 9.7; Cockshott and
+Cottrell, Towards a New Socialism, ch. 9; brief 10, correction 1). The gap has
+causes, and they can be cured: see "Trust in the plan" under system 5. The player works on the **plan**: a
 model built from reports, with fewer goods and older data. These are three
 separate states. Planning technology narrows the gaps between them. It never
 adds a flat output bonus (brief 04, section 1).
@@ -366,7 +368,10 @@ campaign and the build order".
    of it is worth in kind (Kantorovich's valuation, brief 04), who goes
    without, and the remedies. The planner proposes and the player chooses.
    Double entry compares what suppliers say they sent with what users say
-   they received; the gap is where to send a work team. A good is added to
+   they received; the gap is where to send a work team. It finds lost goods, not
+hoarded ones, which arrive correctly and then sit there. So the stock in each
+user's own yard is counted and seen on the map: a full yard beside a stopped
+line is the first sign (brief 10, correction 3). A good is added to
    the game only when it changes a choice of technique or of ally. The
    40-good list in brief 04 is a ceiling, and 12 on screen is the limit.
    The planner's own technique is a choice under system 8.
@@ -397,7 +402,19 @@ campaign and the build order".
    supplement 5, as read in brief 06). Freeing a good switches off its demand
    signal, so the plan must then count attendance, unmet requests and
    leftovers (brief 04, correction 3, as amended by review 05). Free a good
-   before there is abundance to support it and the queue is on the map.
+   before there is abundance to support it and the queue is on the map. People
+   who give up leave the queue, so those who went away unserved are shown at
+   the door as well: a short queue can hide a long want (Kornai, ch. 11).
+   What is used on the spot is freed first. Nobody eats ten lunches because
+   lunch is free. A good that can be stored, such as a coat, starts on equal
+   points for everyone until there is plenty (Barkai, Growth Patterns of the
+   Kibbutz Economy; brief 10, correction 5).
+   **Free care has its own failure, and its cure.** Where places are scarce,
+   one person hands them out and that person is badly paid, private payments
+   grow (Kornai and Eggleston, Welfare, Choice, and Solidarity in Transition,
+   ch. 5). Care stays free. The cure is a waiting list on the wall, more
+   trained staff, better conditions for them, and places assigned by the ward
+   council. A ban alone moves the envelope elsewhere (brief 10, M7).
 5. **Who decides, and who reports.** Each complex chooses who directs (a
    director, a director under a committee, a joint team, or a council), how
    they are chosen (appointed, elected or by lot), whether they can be
@@ -411,11 +428,44 @@ campaign and the build order".
    work, a collective bonus set by the staff, and political appeal. Each fails
    in its own way (Mao, Reading Notes, notes 40 to 46). Offices exist for a named problem and
    should close when it is solved (brief 01, mechanic M6).
+      **Trust in the plan.** Every workplace and every district has its own level,
+   and it moves slowly. All begin low, some lower than others, because people
+   bring the old society with them: "the enormous force of habit of running
+   things in a petty-bourgeois and bourgeois way can only be overcome by a long
+   and stubborn struggle" (Lenin, Greetings to the Hungarian Workers, 1919).
+   Habit is not the only cause. Scarcity, low pay and managers nobody can
+   recall produce the same conduct anew, so persuasion without better
+   conditions does not last, and better conditions without persuasion are not
+   understood.
+   - *What lowers it:* a delivery that failed, a target raised because it was
+     beaten, an overrun forgiven without a public account, bad news punished,
+     privilege. Clicking a place names the largest cause.
+   - *What raises it:* promises kept, bad news answered with help, managers who
+     can be recalled and who work on the floor, study in paid time, criticism
+     from below that changes something, common work that people see the use of.
+   - *What it changes:* where it is low, sites hoard, reports lean and envelopes
+     pass. As it rises these fade, counts come true, and voluntary work becomes
+     habit. That is also what lets system 7 retire its powers.
+   - *It can be lost again,* faster than it was won. Pressure without conviction
+     buys the right words and more hiding, never trust.
+   - *Workers' control is needed and is not enough.* It changes what is hidden and
+     from whom. It does not by itself end rescue, since a council wants its own
+     factory saved too (Kornai, 20.3; Barkai, ch. 9; thin evidence, brief 10,
+     correction 4). Waste therefore meets a public review and its crew may be
+     moved to other work, while jobs and basic needs are never at stake.
+   Kornai takes hoarding and false reports to be the nature of planning. The game
+   takes them to have causes that politics can remove, and says so openly: no
+   text we read shows a whole economy where it was done (brief 10, "Not found").
+
    The restoration model of brief 02, section 3 runs on these settings, with
    managers and officials tracked apart from professionals.
 6. **The debt and the planet.** The first act is to stop the drain, not to
    send aid: cancel the inherited claim, so a machine transfer cannot buy its
-   renewal (brief 03, correction 3; review 05). The former core must then
+   renewal (brief 03, correction 3; review 05). The debt is counted in goods and
+   hours, never in money with interest, since compounding lets the chosen rate
+   and not the history set the total (brief 10, correction 11). How much the
+   core leaned on others' labour is a range, 52 to 85 percent of its own hours,
+   and the setup says which was chosen (brief 10, correction 12). The former core must then
    replace the labour it used to import, by conversion, by less consumption
    or by a longer day. That collides with the shorter day, and that collision
    is the central tension of the game (brief 03, correction 2). Carbon is
@@ -423,6 +473,10 @@ campaign and the build order".
    correction 6). Soil, water and seed are stocks that fail late and across
    borders. Restoration is a built system, not a rollback (brief 04, on
    Capital vol. 1, ch. 15).
+      Grain that leaves a district takes its soil with it, and the return has to be
+   built: city works, and wagons that would otherwise go back empty (Marx,
+   Capital vol. 3, and Lenin, 1901, both as quoted in Foster, Marx's Theory of
+   Metabolic Rift; brief 10, M8).
    Watersheds, nutrient return, land tenure by district, the national
    question and the right to leave all belong to this system. Between money
    trade and one common property stands products-exchange: standing swaps of
@@ -460,9 +514,13 @@ campaign and the build order".
      from mastery, crews and transport, and a spread kit with one parts shop
      binds everyone at once. *Hold output, change technique:* the same
      product in fewer hours, the use of machinery that capital blocks (Marx,
-     Capital vol. 1, ch. 15, as read in brief 07). *Hold technique,
+     Capital vol. 1, ch. 15, as read in brief 07). It can also mean the same
+     product with less taken from soil and water, by working with a river or a
+     fallow: few kits, much organisation, slow (Marx's notes on Fraas, in Saito,
+     Karl Marx's Ecosocialism, ch. 6; notes, not a programme). *Hold technique,
      redistribute:* no new kit here; share the work, send the kit elsewhere,
-     reduce final use. The last has no support in Stalin or Mao. It is this
+     reduce final use. The last has no support in Stalin, Mao or Saito's 2017 book.
+     Half-Earth Socialism supports only the part about reducing final use. It is this
      game's own option, made necessary by planetary limits, and its cost is
      shown: needs that only new plant can meet stay unmet. "Do both" is lawful: the large guides the small.
    - **The mastery gap.** A new kit runs below its rated output until trained
@@ -772,6 +830,11 @@ Where the lead followed the co-designer's review (05) and where not.
 | One vote per delegation | Kept; a Congress may change it (owner) | A federal rule while the national question is open. |
 | Trade in means of production | The Congress chooses what may be traded (owner) | Stalin and Mao disagree; players may hold either line. |
 | "Hold technique, redistribute" | Kept as a vote, labelled as the game's own option with its cost shown (owner) | Neither Stalin nor Mao supports it; planetary limits argue for it. |
+| Hoarding, false reports and private payments | They have named causes, and a slow, reversible trust in the plan that politics can win (owner, brief 10) | Without causes the game would agree with Kornai that they are the nature of planning. |
+| What is freed first | What is used on the spot; storable goods start on equal points (owner, brief 10) | Free coats while coats are scarce give some people five and others none. |
+| Clinics | Free from the first day, with private payments as their failure and a cure for it (owner, brief 10) | The cause is scarce places and low pay, not the free price. |
+| How the debt is counted | In goods and hours, never money with interest (owner, brief 10) | The interest rate would set the total, not the history. |
+| A kibbutz, if one ever appears | Only with the land taken, the outside finance and the hired workers in the same view (owner, brief 10) | It was a settlement inside a settler-colonial project, not a neutral model. |
 | Fronts and armed holdouts | A core system, in the campaign from the start, using the shared crews and stores (owner, against 05) | The old order does not leave quietly, and the withering of the state means nothing if nothing had to be defended. |
 | Ten systems | Nine, with contradictions moved into Congress and uneven development merged with the planet | 05 would defer most of them; the owner asked for one whole plan. |
 
@@ -784,6 +847,5 @@ Where the lead followed the co-designer's review (05) and where not.
   into one? Ask people who know the Malwa and Mumbai before release.
 - How long does the planner take across all regions? Unmeasured (brief 04).
   It must be benchmarked before the number of regions is fixed.
-- When the missing texts arrive (first: Gotha, State and Revolution, Stalin's
-  Economic Problems, Mao's critique, Cockshott and Cottrell), which sections
-  above change?
+- Brief 10 read Kornai, Saito, Barkai and Kornai and Eggleston in the relevant
+  chapters, not whole.

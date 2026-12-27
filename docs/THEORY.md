@@ -16,7 +16,12 @@ what is missing. The corpus is `radicalize-me-v2/data/corpus/*.jsonl`
 | Planning in practice | Allende (53), Guevara (5), DPRK collections, Vietnam and Laos |
 | Ecology | Dialectics of Nature (21) |
 
-## What is missing and worth finding
+## What was missing on 2026-12-27
+Since then Foster, Saito, Emmanuel, Hickel, the Patnaiks, Barkai, Vettese and
+Pendergrass, and Kornai's *The Socialist System* have arrived (brief 10). Still
+missing: Kornai's *Economics of Shortage*, Feldman's essays, the Anshan charter's
+own text, the main text of *The Civil War in France*.
+
 | Gap | Why the game needs it |
 |---|---|
 | Marx, Critique of the Gotha Programme; Lenin, State and Revolution and On Cooperation | The basis of the win conditions; the briefs list more gaps under "Not found" |

@@ -80,7 +80,7 @@ Ten seats match the lobby cap. Groupings are not claims about sovereignty; T2 le
 | CO2 per head, 2022, by consumption | Annex 1 10.3 t; others 3.6 t | Same |
 | Proposed equal allowance to 2050 | 3 t per head a year; the author doubts it secures 1.5C | Same |
 
-**Tuning warning:** Cope's figures are one contested model on 2002-2010 data. Use them as a range, never as fact on screen. By his numbers, imported Southern hours equal 52% of all OECD hours worked (490/947, my division). Start T1 there.
+**Tuning warning:** Cope's figures are one contested model on 2002-2010 data. Use them as a range, never as fact on screen. By his numbers, imported Southern hours equal 52% of all OECD hours worked (490/947, my division). Start T1 there. (Amended by brief 10, correction 12: use 52% as the low case and 85% as the high case.)
 
 ## 5. Corrections to DESIGN.md
 

@@ -341,6 +341,12 @@ After 8, 5 and 4b are merged into `build`, in that order.
    bot's turn drops a frame, the sim moves into a Web Worker behind the same `Session`.
 8. Send the owner the build and the pictures.
 
+## Job 10: trust in the plan (after job 9)
+DESIGN.md, system 5, "Trust in the plan". Not in the first playable, so jobs 8,
+5 and 4b do not wait for it and do not build it. It needs a contract of its own:
+trust for each workplace and district, its causes, stock in users' yards, and
+reports that lean by it. The lead writes that contract when the grain line plays.
+
 # Finished jobs
 Kept as they were given, because their rules still hold.
 
