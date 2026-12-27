@@ -7,6 +7,7 @@ import type { WorldState } from '../../shared/state';
 import type { ViewState } from '../../shared/view';
 import { createMap } from '..';
 import { roll, STATES } from './states';
+import { VIEWS } from './views';
 import { createFlight, type Measured } from './flight';
 import type { RenderQuality } from '../../shared/render';
 
@@ -51,8 +52,11 @@ const map = createMap(canvas);
 Object.assign(window, { bench: map });
 const named = STATES[query.get('state') ?? (query.has('measure') ? 'full' : 'opening')] ?? (STATES.opening as () => WorldState);
 const frame: Frame = { scenario: grainLine, state: named(), events: [], sessionEvents: [], localSeat: SEAT.plain, alpha: 0 };
+Object.assign(window, { benchFrame: frame });
 const nudge = { x: 0, y: 0, zoom: 0, turn: 0 };
 const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge };
+const looked = VIEWS[query.get('view') ?? ''];
+if (looked) Object.assign(view, looked(frame));
 
 function jump(name: string): void {
   const s = SHOTS[name];
@@ -101,6 +105,24 @@ for (const name of Object.keys(STATES)) {
   b.onclick = () => { frame.state = (STATES[name] as () => WorldState)(); };
   states.append(b);
 }
+const shown = document.createElement('div');
+states.after(shown);
+for (const name of Object.keys(VIEWS)) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => { Object.assign(view, { selection: null, highlights: [], mode: undefined, alerts: [] }, (VIEWS[name] as (f: Frame) => Partial<ViewState>)(frame)); };
+  shown.append(b);
+}
+// A click selects; the arrow keys send the cursor to the next thing.
+let cursor = { x: innerWidth / 2, y: innerHeight / 2 };
+canvas.addEventListener('click', (e) => { cursor = { x: e.clientX, y: e.clientY }; view.selection = map.pick(cursor).target; });
+addEventListener('keydown', (e) => {
+  const way = { ArrowUp: 0, ArrowRight: 90, ArrowDown: 180, ArrowLeft: 270 }[e.key];
+  if (way === undefined) return;
+  const hit = map.pickToward(cursor, way);
+  cursor = hit.snap;
+  view.selection = hit.target;
+});
 const held = new Set<string>();
 addEventListener('keydown', (e) => held.add(e.key.toLowerCase()));
 addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));

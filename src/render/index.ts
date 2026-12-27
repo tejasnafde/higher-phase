@@ -1,5 +1,4 @@
 import { Mesh, SphereGeometry } from 'three';
-import { plotAt } from '../shared/ground';
 import type { Frame } from '../shared/net';
 import type { CameraReport, CreateRenderer, GameRenderer } from '../shared/render';
 import type { MapDef, StretchState } from '../shared/works';
@@ -9,7 +8,9 @@ import { distanceAt, ease, FURTHEST, LENS, NEAREST, nearnessAt, pushed, RESTS, s
 import { skyMaterial } from './material';
 import { groundRect, middle, type Flat } from './place';
 import { placeOf } from './places';
-import { cellUnder, landUnder, screenOf, wayTo } from './sight';
+import { pickAt, pickNext, placeOnScreen, type Scene } from './pick';
+import { Print } from './print';
+import { screenOf, wayTo } from './sight';
 import { Stage, type Cost } from './stage';
 import { World } from './world';
 
@@ -61,7 +62,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   function steer(view: ViewState, dt: number): void {
     if (!same(view.focus, lastFocus)) {
       lastFocus = view.focus;
-      const at = view.focus && frameNow ? placeOf(view.focus, frameNow) : null;
+      const at = view.focus && frameNow ? placeOf(view.focus, frameNow, rails) : null;
       if (at) { wish.x = at.x; wish.z = at.z; if (at.distance) wish.distance = Math.min(wish.distance, at.distance); fixedSlant = null; }
     }
     // The ui takes the scale over from the camera, so only a scale the camera is not in is a request.
@@ -86,17 +87,10 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     moving = Math.hypot(pose.at.x - wish.x, pose.at.z - wish.z) > pose.distance * 0.002 || Math.abs(Math.log(pose.distance / wish.distance)) > 0.004 || Math.abs(turnBetween(pose.heading, wish.heading)) > 0.1;
   }
 
-  const project = (target: Target): ScreenPoint | null => {
-    const at = frameNow ? placeOf(target, frameNow) : null;
-    return at ? screenOf(stage, at.x, at.y ?? 0, at.z) : null;
-  };
-  const pick = (at: ScreenPoint): PickResult => {
-    const land = landUnder(stage, at);
-    const cell = land && map ? cellUnder(map, land) : null;
-    if (!cell || !frameNow || !map) return { target: null, snap: at, cell };
-    const plot = plotAt(frameNow.scenario, cell.ground, cell.x, cell.y);
-    return { target: plot ? { kind: 'plot', plot: plot.id } : null, snap: at, cell };
-  };
+  const rails = { lines: world.network.lines, train: (service: number, behind = 0): Flat | null => world.fleet.spot(service, behind), into: (service: number, behind: number, out: Flat): boolean => world.fleet.into(service, behind, out), long: (service: number): number => world.fleet.long(service) };
+  const print = new Print(stage, world.network);
+  const scene = (): Scene | null => (frameNow ? { frame: frameNow, sight: stage, rails, scale: report.scale } : null);
+  const nothing = (at: ScreenPoint): PickResult => ({ target: null, snap: at, cell: null });
 
   return {
     cost: stage.cost,
@@ -129,7 +123,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
       stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
       world.lay(frame?.state.works?.stretches ?? NO_STRETCHES);
-      if (!stage.without.has('fill')) world.see(pose.heading, frame, dt);
+      if (!stage.without.has('fill')) { world.see(pose.heading, frame, dt); print.see(frame, view, rails); }
       stage.draw();
       report.scale = scaleAt(pose.distance);
       report.nearness = nearnessAt(pose.distance);
@@ -141,21 +135,22 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
         for (const g of map.grounds) { const m = middle(groundRect(g)); const d = Math.hypot(m.x - pose.at.x, m.z - pose.at.z); if (d < best) { best = d; report.ground = g.id; } }
       }
     },
-    pick,
-    pickToward: (at) => pick(at),
-    project,
+    pick(at, wanted) { const s = scene(); return s ? pickAt(s, at, wanted) : nothing(at); },
+    pickToward(at, degrees, wanted) { const s = scene(); return s ? pickNext(s, at, degrees, wanted) : nothing(at); },
+    project(target) { const s = scene(); return s ? placeOnScreen(s, target) : null; },
     projectCell(ground, x, y) {
       const def = map?.grounds[ground];
       return def ? screenOf(stage, def.at.x + (x + 0.5) * def.cell, 0, -def.at.y + (y + 0.5) * def.cell) : null;
     },
     bearing(target) {
-      const at = frameNow ? placeOf(target, frameNow) : null;
+      const at = frameNow ? placeOf(target, frameNow, rails) : null;
       return at ? wayTo(stage, at.x, at.y ?? 0, at.z) : null;
     },
     get quality() { return stage.quality; },
     setQuality: (level) => stage.setQuality(level),
     resize: (w, h, r) => stage.resize(w, h, r),
     dispose() {
+      print.dispose();
       world.dispose();
       sky.geometry.dispose();
       sky.material.dispose();

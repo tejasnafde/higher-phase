@@ -175,5 +175,20 @@ export class Fleet {
     const [p, q] = [r.journey.way.at(r.shown - 10, { x: 0, z: 0 }), r.journey.way.at(r.shown, { x: 0, z: 0 })];
     return { ...p, heading: (Math.atan2(q.x - p.x, p.z - q.z) * 180) / Math.PI };
   }
+  /** A point of a train so many metres behind its head, as it is drawn; null past its end or when it does not run. */
+  spot(service: number, behind: number): Flat | null {
+    const at: Flat = { x: 0, z: 0 };
+    return behind <= this.long(service) + 20 && this.into(service, behind, at) ? at : null;
+  }
+  /** The same, put into `out`. */
+  into(service: number, behind: number, out: Flat): boolean {
+    for (const r of this.runs) if (r.service === service) { r.journey.way.at(r.shown - behind, out); return true; }
+    return false;
+  }
+  /** Metres of a train; none when it does not run. */
+  long(service: number): number {
+    for (const r of this.runs) if (r.service === service) return r.train.length;
+    return 0;
+  }
   dispose(): void { for (const t of [...this.troops, this.red, this.green]) t.dispose(); }
 }
