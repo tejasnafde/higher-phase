@@ -2,7 +2,7 @@
 // two different ways of building win, and eating the seed does not.
 import { describe, expect, it } from 'vitest';
 import { fx } from '../../src/shared/fixed';
-import { GOOD, SITE, grainLine as s, SEAT } from './ground';
+import { GOOD, SITE, fair as s, SEAT } from './ground';
 import { follow, kitchenRoute, railheadRoute, type Route } from './grain-routes';
 import { play } from './helpers';
 import { checkWorld } from './invariants';

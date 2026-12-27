@@ -80,6 +80,14 @@ export type SimEvent =
   | { type: 'goodsAsked'; project: ProjectId; by: SeatId; seat: SeatId; good: GoodId; amount: Fixed }
   /** Crews came to a place of work: to a project, or to a district for the season. */
   | { type: 'crewArrived'; group: GroupId; crews: Fixed; site: SiteId; project: ProjectId | null }
+  /** The likelihoods of a condition have narrowed: read WorldState.conditions. */
+  | { type: 'forecastNarrowed'; condition: number; round: number }
+  /** A condition has come, as this step of it. */
+  | { type: 'conditionCame'; condition: number; round: number; step: number }
+  /** A stretch was damaged and has fewer slots until it is repaired. */
+  | { type: 'stretchDamaged'; stretch: StretchId; slots: Fixed }
+  /** Gangs have repaired a stretch. */
+  | { type: 'stretchRepaired'; stretch: StretchId }
   /** A path can carry more or less than before, and this stretch sets it. */
   | { type: 'pathCapacity'; path: PathId; slots: Fixed; tightest: StretchId }
 

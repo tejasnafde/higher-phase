@@ -28,6 +28,7 @@ import { roundAt, type Length } from '../calendar';
 import { FIXED_ONE, FIXED_ZERO, fx, type Fixed } from '../fixed';
 import { id, type ClaimId, type GoodId, type LineId, type OrderId, type PowerId, type ProcessId, type SiteId } from '../ids';
 import { LINES } from '../lines';
+import { grainLineConditions } from './grain-line-conditions';
 import type { GoodDef, GroupDef, OrderDef, ProcessDef, Scenario, ServiceDef, SiteDef, SiteKind, TechniqueDef } from '../scenario';
 import type { Governance, Quantity, RotaLine, Sex } from '../terms';
 import { GOOD, GROUP, KIT, ORDER, PATH, PROCESS, REGION, SEAT, SERVICE, SITE, SKILL, STOCK, TECHNIQUE } from './grain-line-ids';
@@ -255,7 +256,7 @@ export const grainLine: Scenario = {
     { id: PATH.trunkSouth, key: 'trunkSouth', name: 'Freight line, Rewari to the port', kind: 'rail', ends: [REGION.junction, REGION.harbour], freightSlots: fx(10), passengerSeats: fx(1), ecologyPerSlot: slotCost },
   ],
   services: [
-    train({ id: SERVICE.grainTrain, key: 'grainTrain', name: 'Grain train', route: [PATH.singleLine, PATH.trunkNorth, PATH.trunkSouth], from: REGION.plain, to: REGION.harbour, window: 0, priority: true }, 3, 0),
+    train({ id: SERVICE.grainTrain, key: 'grainTrain', name: 'Grain train', route: [PATH.singleLine, PATH.trunkNorth, PATH.trunkSouth], from: REGION.plain, to: REGION.harbour, window: 1, priority: true }, 3, 0),
     train({ id: SERVICE.reliefGrain, key: 'reliefGrain', name: 'Relief grain train by Bathinda', route: [PATH.oldLine, PATH.trunkSouth], from: REGION.plain, to: REGION.harbour, window: 2, idleAtStart: true }, 1, 0),
     train({ id: SERVICE.migrantsTrain, key: 'migrantsTrain', name: 'Harvest workers\' train', route: [PATH.oldLine], from: REGION.junction, to: REGION.plain, window: 1, priority: true }, 0, 1),
     train({ id: SERVICE.morningTrain, key: 'morningTrain', name: 'Morning passenger train', route: [PATH.trunkNorth, PATH.trunkSouth], from: REGION.works, to: REGION.harbour, window: 1, priority: true }, 0, 1),
@@ -372,4 +373,6 @@ export const grainLine: Scenario = {
   },
 
   map: grainLineMap,
+  conditions: grainLineConditions,
+  timetable: SEAT.junction,
 };

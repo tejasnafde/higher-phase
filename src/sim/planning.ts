@@ -214,7 +214,7 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
     }
     case 'setService': {
       if (!known(s.services, a.service)) return 'unknownId';
-      if (!stopsOf(c, a.service).some((r) => own(r))) return 'notYourSeat';
+      if (s.timetable === undefined ? !stopsOf(c, a.service).some((r) => own(r)) : seat !== s.timetable) return 'notYourSeat';
       if (!known(s.rules.windows, a.window)) return 'unknownId';
       if (gone(c, a.service) || hasWindowPassed(c, a.service)) return 'trainGone';
       const row = at(w.services, a.service);

@@ -35,8 +35,9 @@ export function atFitting(c: Ctx, p: ProjectState): boolean {
   const stage = stagesOf(c, p.what)[p.stage];
   return stage?.key === 'fitting' && suits(c, stage.season) && (p.status === 'building' || p.status === 'stalled') && !held(c, p);
 }
+const isRepair = (c: Ctx, p: ProjectState): boolean => p.what.kind === 'line' && at(c.s.map?.lineWorks ?? [], p.what.work).kind === 'repair';
 /** After a Congress that agreed nothing, what has had no work and no goods may not begin. */
-const held = (c: Ctx, p: ProjectState): boolean => c.w.commonRules.startsSuspended && p.stage === 0 && p.done === 0 && p.delivered.length === 0;
+const held = (c: Ctx, p: ProjectState): boolean => c.w.commonRules.startsSuspended && !isRepair(c, p) && p.stage === 0 && p.done === 0 && p.delivered.length === 0;
 
 /** Works every project of the round, by region, rank and id. */
 export function workProjects(c: Ctx, rw: RoundWork): void {
@@ -122,15 +123,7 @@ export function finishWorks(c: Ctx, rw: RoundWork): void {
     changed.add(regionOf(c, p.site));
     c.trace?.finished.push({ round: w.clock.round, project: p.id });
   }
-  for (const path of s.paths) {
-    const tight = tightestStretch(s, works.stretches, path.id);
-    const row = at(w.paths, path.id);
-    const band = row.closedBy?.kind === 'band' ? s.bands.find((b) => b.holds === path.id)?.slotsClosed ?? 0 : 0;
-    const slots = tight ? Math.max(0, tight.slots - band) : row.freightSlots;
-    if (!tight || slots === row.freightSlots) continue;
-    row.freightSlots = F(slots);
-    c.ev.push({ type: 'pathCapacity', path: path.id, slots: row.freightSlots, tightest: tight.stretch });
-  }
+  measureLines(c);
   for (const g of s.groups) if (g.comes) at(w.groups, g.id).here = F(expectedCrews(c, g.id, w.clock.round));
   // A creche that shut, or that nobody staffed, leaves the children at home again; so does a kitchen its cooking.
   for (const x of homeOwed(c, (g) => at(w.groups, g).week, null)) {
@@ -145,6 +138,20 @@ export function finishWorks(c: Ctx, rw: RoundWork): void {
   if (!c.trace) return;
   // Nobody can set a rota for what does not stand yet, so a forecast staffs it from the work it ends.
   for (const region of changed) for (const m of balanceRota(c, at(s.regions, region).id)) setWeek(c, m.group, m.week);
+}
+
+/** Sets what each path can carry by its tightest stretch. */
+export function measureLines(c: Ctx): void {
+  const { s, w } = c;
+  for (const path of s.paths) {
+    const tight = tightestStretch(s, w.works?.stretches ?? [], path.id);
+    const row = at(w.paths, path.id);
+    const band = row.closedBy?.kind === 'band' ? s.bands.find((b) => b.holds === path.id)?.slotsClosed ?? 0 : 0;
+    const slots = tight ? Math.max(0, tight.slots - band) : row.freightSlots;
+    if (!tight || slots === row.freightSlots) continue;
+    row.freightSlots = F(slots);
+    c.ev.push({ type: 'pathCapacity', path: path.id, slots: row.freightSlots, tightest: tight.stretch });
+  }
 }
 
 /** Why a building did nothing in the round just worked, or null. */
@@ -191,7 +198,11 @@ function complete(c: Ctx, p: ProjectState): void {
     } else {
       const row = at(works.stretches, what.place.stretch);
       made.stretch = row.id;
-      if (at(s.map?.lineWorks ?? [], what.work).kind === 'loop') row.loops += 1;
+      const { kind } = at(s.map?.lineWorks ?? [], what.work);
+      if (kind === 'repair') {
+        delete row.damage;
+        c.ev.push({ type: 'stretchRepaired', stretch: row.id });
+      } else if (kind === 'loop') row.loops += 1;
       else row.tracks = 2;
     }
   } else if (what.kind === 'demolish') {

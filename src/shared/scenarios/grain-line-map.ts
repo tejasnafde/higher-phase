@@ -289,6 +289,11 @@ export const grainLineMap: MapDef = {
       note: 'The whole stretch doubled. More steel than the Works can spare in these years; a campaign can finish it.',
       stages: [groundwork([need(GOOD.masonry, 6)], 20, 3), { key: 'track', name: 'Laying track', goods: [need(GOOD.steelwork, 12)], shifts: [crews(20)], rounds: 3, season: [] }],
     },
+    {
+      id: LINE_WORK.repair, key: 'repair', name: 'Repair the line', kind: 'repair', minCells: 0, maxCells: 0, terrain: [], loading: FIXED_ZERO,
+      note: 'Puts back the bank and the rails where water took them. Until it is done the stretch carries less, and so does the whole path.',
+      stages: [groundwork([need(GOOD.steelwork, 0.25)], 8)],
+    },
   ],
 
   buildings: [

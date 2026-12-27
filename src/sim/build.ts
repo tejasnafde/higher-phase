@@ -212,7 +212,7 @@ export function applyBuild(c: Ctx, seat: SeatId, a: BuildAct): RefusalReason | n
     }
     case 'setRoute': {
       if (!known(s.services, a.service)) return 'unknownId';
-      if (!stopsOf(c, a.service).some((r) => leads(w, seat, r))) return 'notYourSeat';
+      if (s.timetable === undefined ? !stopsOf(c, a.service).some((r) => leads(w, seat, r)) : seat !== s.timetable) return 'notYourSeat';
       const def = at(s.services, a.service);
       if (a.route.length === 0 || a.route.length > s.paths.length || new Set(a.route).size !== a.route.length) return 'notPossible';
       if (!a.route.every((p) => known(s.paths, p))) return 'unknownId';

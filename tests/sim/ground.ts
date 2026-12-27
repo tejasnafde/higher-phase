@@ -17,9 +17,12 @@ import { timetable } from '../../src/sim/trains';
 
 export { BUILDING, GOOD, GROUND, GROUP, KIT, LINE_WORK, SEAT, SITE, TECHNIQUE, grainLine };
 
+/** The grain line in a year like any other: no rain on the stacks, no flood, no fog. What is worked by hand is worked on this. */
+export const fair: Scenario = (({ conditions: _, ...rest }) => rest)(grainLine);
+
 /** The grain line with the two shops it leaves to the campaign: the engine must go on working them. */
 export const withShops: Scenario = {
-  ...grainLine,
+  ...fair,
   techniques: grainLine.techniques.map((t) => ({ ...t, open: true })),
   sites: grainLine.sites.map((x) => (x.id === SITE.dockSchool ? { ...x, kitSlots: 1, techniques: [...x.techniques, TECHNIQUE.workshop] }
     : x.id === SITE.kitShop ? { ...x, kitSlots: 1, techniques: [...x.techniques, TECHNIQUE.jig] } : x)),
@@ -29,7 +32,7 @@ export const withShops: Scenario = {
 export class Ground {
   readonly c: Ctx;
   readonly events: SimEvent[] = [];
-  constructor(readonly s: Scenario = grainLine, round = 0) {
+  constructor(readonly s: Scenario = fair, round = 0) {
     this.c = contextOf(s, openingState(s, 1, s.seats.map((x) => x.id)), []);
     this.c.w.clock.round = round;
     this.c.w.clock.phase = 'dispatch';

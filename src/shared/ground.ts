@@ -2,7 +2,7 @@
 // alike: which cells a building covers, what stands there, whether something
 // may be placed. Pure, whole numbers, fixed order. The sim refuses a command
 // for the same reasons the ghost on the map shows.
-import { add, FIXED_ZERO, fx, minFixed, mul, type Fixed } from './fixed';
+import { add, FIXED_ZERO, fx, maxFixed, minFixed, mul, sub, type Fixed } from './fixed';
 import type { BuildingId, BuildingTypeId, GroundId, LineWorkId, PathId, ProjectId, SeatId, SiteId, StretchId, TrackId } from './ids';
 import type { MapPoint, Scenario } from './scenario';
 import type { WorldState } from './state';
@@ -189,7 +189,14 @@ export function checkLineWork(scenario: Scenario, state: WorldState, seat: SeatI
     const now = works.stretches[place.stretch];
     if (!stretch || !now) return [{ kind: 'unknown' }];
     out.push(...otherSeat(scenario, state, seat, stretch.site));
-    const busy = works.projects.some((p) => p.what.kind === 'line' && p.what.place.kind === 'stretch' && p.what.place.stretch === place.stretch);
+    // Damage is repaired whatever else is being built there.
+    const same = (id: LineWorkId) => (scenario.map?.lineWorks[id]?.kind === 'repair') === (def.kind === 'repair');
+    const busy = works.projects.some((p) => p.what.kind === 'line' && p.what.place.kind === 'stretch' && p.what.place.stretch === place.stretch && same(p.what.work));
+    if (def.kind === 'repair') {
+      if (!now.damage) return [{ kind: 'unknown' }];
+      if (busy) out.push({ kind: 'tooMany' });
+      return out;
+    }
     if (busy || now.tracks === 2 || (def.kind === 'loop' && now.loops >= stretch.mostLoops)) out.push({ kind: 'tooMany' });
   }
   if (state.commonRules.startsSuspended) out.push({ kind: 'startsSuspended' });
@@ -217,8 +224,9 @@ export function validSpots(scenario: Scenario, state: WorldState, seat: SeatId, 
 }
 
 /** Freight slots a round that a stretch can carry. */
-export function stretchSlots(def: StretchDef, now: Pick<StretchState, 'tracks' | 'loops'>): Fixed {
-  return now.tracks === 2 ? def.slots.double : add(def.slots.single, mul(def.slots.perLoop, fx(now.loops)));
+export function stretchSlots(def: StretchDef, now: Pick<StretchState, 'tracks' | 'loops' | 'damage'>): Fixed {
+  const whole = now.tracks === 2 ? def.slots.double : add(def.slots.single, mul(def.slots.perLoop, fx(now.loops)));
+  return maxFixed(FIXED_ZERO, sub(whole, now.damage ?? FIXED_ZERO));
 }
 
 /** The stretch that sets what a path can carry, the lowest id among equals, or null for a path without stretches. */
