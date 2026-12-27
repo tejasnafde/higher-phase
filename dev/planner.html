@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Higher Phase: planner</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body { margin: 0; height: 100%; background: #26313a; overflow: hidden; }
+      #ui { position: fixed; inset: 0 0 28px; }
+      .dev { position: fixed; inset: auto 0 0; height: 28px; display: flex; gap: 20px; align-items: center; padding: 0 24px; background: #fff; color: #000; font: 13px sans-serif; box-sizing: border-box; }
+      .bare #ui { inset: 0; }
+      .bare .dev { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="ui"></div>
+    <form class="dev"><span>Stand-in for the simulation. These choices are for review and not part of the game.</span></form>
+    <script type="module" src="/src/ui/dev/planner.ts"></script>
+  </body>
+</html>

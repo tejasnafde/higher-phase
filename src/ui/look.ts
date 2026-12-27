@@ -1,0 +1,173 @@
+// What the sheets read off the plan: the plan with the desk laid on it, the
+// planner's cards, and sums that need no planner. Costly answers are kept until
+// the world or the desk changes.
+import type { PlanDraft } from '../shared/commands';
+import { roundAt, roundOfYear, yearOf } from '../shared/calendar';
+import { FIXED_ZERO, mul, sum, type Fixed } from '../shared/fixed';
+import type { GoodId, GroupId, OrderId, PathId, RegionId, ServiceId } from '../shared/ids';
+import type { KitValue } from '../shared/sim';
+import type { Comparison, DraftTerms, OrderState, ReceiptState, ShortageCard, WorldState } from '../shared/state';
+import type { Sex } from '../shared/terms';
+import { withDesk } from './desk';
+import type { Game, Model } from './model';
+
+/** One answer per question for as long as the world and the desk stay the same. */
+class Memo {
+  private epoch = '';
+  private answers = new Map<string, unknown>();
+  private readonly names = new WeakMap<object, number>();
+  private count = 0;
+  /** A desk or a draft is replaced when it changes, so the object itself names it. */
+  name(o: object | null): number {
+    if (o === null) return -1;
+    let n = this.names.get(o);
+    if (n === undefined) { n = this.count++; this.names.set(o, n); }
+    return n;
+  }
+  get<T>(env: Game, key: string, work: () => T): T {
+    const epoch = `${env.epoch}|${this.name(env.sim)}`;
+    if (epoch !== this.epoch) { this.epoch = epoch; this.answers.clear(); }
+    if (!this.answers.has(key)) this.answers.set(key, work());
+    return this.answers.get(key) as T;
+  }
+}
+const memo = new Memo();
+
+export const deskOf = (m: Model): PlanDraft => m.desks[m.desk];
+
+/** The world as it would stand with the desk adopted. */
+export function planned(env: Game, m: Model): WorldState {
+  const desk = deskOf(m);
+  return memo.get(env, `planned:${memo.name(desk)}`, () => withDesk(env.state, env.scenario, desk));
+}
+
+/** The planner's cards for a desk. With nothing on the desk, those the state already carries. */
+export function cardsFor(env: Game, desk: PlanDraft): readonly ShortageCard[] {
+  if (desk.commands.length === 0) return env.state.shortages;
+  return memo.get(env, `cards:${memo.name(desk)}`, () => env.sim.previewPlan(env.state, env.scenario, desk));
+}
+export const cards = (env: Game, m: Model): readonly ShortageCard[] => cardsFor(env, deskOf(m));
+
+export function compare(env: Game, draft: DraftTerms | null): Comparison {
+  return memo.get(env, `compare:${memo.name(draft)}`, () => env.sim.compareDraft(env.state, env.scenario, draft));
+}
+export function kitValues(env: Game): readonly KitValue[] {
+  return memo.get(env, 'kits', () => env.sim.valueKits(env.state, env.scenario));
+}
+/** How a bot would vote if a draft on this table read as given. Nothing is sent: the bot reads a copy. */
+export function voteIf(env: Game, seat: number, ballot: 'draftVote' | 'finalVote', draftId: number | null, terms: DraftTerms | null) {
+  return memo.get(env, `vote:${seat}:${ballot}:${draftId}:${memo.name(terms)}`, () => {
+    let state = env.state;
+    if (terms !== null && state.congress !== null) {
+      state = JSON.parse(JSON.stringify(state)) as WorldState;
+      const d = state.congress!.drafts.find((x) => x.id === draftId);
+      if (d) { d.terms = terms; d.comparison = env.sim.compareDraft(env.state, env.scenario, terms); }
+    }
+    return env.sim.previewVote(state, env.scenario, env.state.seats[seat]!.id, ballot);
+  });
+}
+
+export const roundsOfYear = (env: Game): number[] => Array.from({ length: env.scenario.length.roundsPerYear }, (_, i) => i);
+/** First round of the year shown on the sheet. */
+export function yearStart(env: Game, m: Model): number {
+  const l = env.scenario.length;
+  return roundAt(l, yearOf(l, env.state.clock.round) + m.yearAhead, 1);
+}
+export const thisRound = (env: Game): number => roundOfYear(env.scenario.length, env.state.clock.round) - 1;
+
+/** Whether an order holds in a round. */
+export const holds = (o: OrderState, round: number): boolean =>
+  o.status !== 'ended' && o.status !== 'suspended' && round >= o.firstRound && (o.lastRound === null || round <= o.lastRound);
+
+/** What an order puts on its train in a round of the year that begins at `start`. */
+export function loadIn(env: Game, o: OrderState, start: number, i: number): { slots: Fixed; seats: Fixed } {
+  const none = { slots: FIXED_ZERO, seats: FIXED_ZERO };
+  if (!holds(o, start + i)) return none;
+  const t = o.terms;
+  if (t.kind === 'delivery') return { slots: t.byRound[i] ?? FIXED_ZERO, seats: FIXED_ZERO };
+  if (t.kind === 'travel') return { slots: FIXED_ZERO, seats: t.byRound[i] ?? FIXED_ZERO };
+  if (t.kind === 'kit' && t.service !== null && t.technique !== null) {
+    const fitting = env.scenario.techniques[t.technique]?.fitting;
+    return { slots: env.scenario.kitTypes[t.kitType]?.freightSlots ?? FIXED_ZERO, seats: t.way === 'fitter' ? fitting?.seats ?? FIXED_ZERO : FIXED_ZERO };
+  }
+  return none;
+}
+export function serviceOf(o: OrderState): ServiceId | null {
+  const t = o.terms;
+  return t.kind === 'delivery' || t.kind === 'travel' || t.kind === 'kit' ? t.service : null;
+}
+
+/** What is booked on a path in a round, against what it can carry. */
+export function booked(env: Game, state: WorldState, path: PathId, start: number, i: number) {
+  const on = state.orders.filter((o) => {
+    const s = serviceOf(o);
+    return s !== null && state.services[s]?.runs && env.scenario.services[s]?.route.includes(path);
+  }).map((o) => loadIn(env, o, start, i));
+  const p = state.paths[path]!;
+  return { slots: sum(on.map((l) => l.slots)), seats: sum(on.map((l) => l.seats)), openSlots: p.freightSlots, openSeats: p.passengerSeats };
+}
+
+/** Where a train would leave its last wagon standing: a shared path and window, and no right to go first. */
+export function waitsBehind(env: Game, state: WorldState, service: ServiceId, start: number, i: number): { path: PathId; behind: ServiceId } | null {
+  const busy = (s: ServiceId): boolean => state.orders.some((o) => {
+    if (serviceOf(o) !== s) return false;
+    const l = loadIn(env, o, start, i);
+    return l.slots > 0 || l.seats > 0;
+  });
+  const slots = sum(state.orders.filter((o) => serviceOf(o) === service).map((o) => loadIn(env, o, start, i).slots));
+  const mine = state.services[service]!;
+  if (slots === 0 || mine.priority || !mine.runs) return null;
+  for (const path of env.scenario.services[service]!.route) {
+    const other = state.services.find((s) => s.id !== service && s.runs && s.window === mine.window && s.priority
+      && env.scenario.services[s.id]!.route.includes(path) && busy(s.id));
+    if (other) return { path, behind: other.id };
+  }
+  return null;
+}
+
+/** Reported stock of a good in a region, and what of it is held back. */
+export function inStore(env: Game, state: WorldState, region: RegionId, good: GoodId): { stock: Fixed; held: Fixed } {
+  const here = env.scenario.sites.filter((s) => s.region === region);
+  return {
+    stock: sum(here.flatMap((s) => (state.reported.stock[s.id] ?? []).filter((q) => q.good === good).map((q) => q.amount))),
+    held: sum(here.flatMap((s) => (state.sites[s.id]?.reserves ?? []).filter((r) => r.good === good).map((r) => r.amount))),
+  };
+}
+
+export const localRegions = (env: Game): readonly RegionId[] =>
+  (env.seat === null ? env.scenario.regions.map((r) => r.id) : env.scenario.regions.filter((r) => env.state.regions[r.id]?.seat === env.seat).map((r) => r.id));
+export const seatOfRegion = (env: Game, region: number) => env.state.regions[region]!.seat;
+
+/** Seed in a set of regions, held and asked for at the opening. */
+export function seed(env: Game, state: WorldState, regions: readonly RegionId[]) {
+  return env.scenario.sites.filter((s) => regions.includes(s.region)).flatMap((s) => s.reserves.filter((r) => r.purpose === 'seed').map((r) => ({
+    site: s.id, good: r.good, whole: r.amount,
+    held: state.sites[s.id]?.reserves.find((x) => x.good === r.good && x.purpose === 'seed')?.amount ?? FIXED_ZERO,
+  })));
+}
+/** Unpaid shifts a week at home, housework and care together. */
+export function unpaid(env: Game, week: 'now' | 'opening', state: WorldState, regions: readonly RegionId[], sex: Sex): Fixed {
+  return sum(env.scenario.groups.filter((g) => regions.includes(g.region)).flatMap((g) =>
+    (week === 'now' ? state.groups[g.id]!.week : g.week).filter((l) => l.sex === sex && l.kind !== 'assigned').map((l) => l.shifts)));
+}
+/** The longest combined week on the table: who works it, and how long it is. */
+export function longestWeek(state: WorldState): { group: GroupId; sex: Sex; shifts: Fixed } | null {
+  let best: { group: GroupId; sex: Sex; shifts: Fixed } | null = null;
+  for (const g of state.groups) {
+    for (const sex of ['women', 'men'] as const) if (best === null || g.weekPerCrew[sex] > best.shifts) best = { group: g.id, sex, shifts: g.weekPerCrew[sex] };
+  }
+  return best;
+}
+
+export const receiptIn = (state: WorldState, order: OrderId, round: number): ReceiptState | undefined => state.receipts.find((r) => r.order === order && r.round === round);
+export const gapOf = (r: ReceiptState): Fixed => (r.sent - r.received - r.receivedLate) as Fixed;
+
+/** Trained shifts a region can give in a week, and what its planned work asks. */
+export function skilled(env: Game, state: WorldState, region: RegionId, good: GoodId, i: number): { asked: Fixed; have: Fixed } {
+  const skills = env.scenario.skills.filter((s) => s.good === good);
+  const have = sum(skills.flatMap((k) => state.groups.filter((g) => env.scenario.groups[g.id]!.region === region)
+    .flatMap((g) => g.skills.filter((s) => s.skill === k.id).map((s) => mul(s.crews, k.shiftsPerCrew)))));
+  const asked = sum(skills.flatMap((k) => state.planned.runs.filter((r) => env.scenario.sites[r.site]!.region === region)
+    .flatMap((r) => env.scenario.processes[r.process]!.shifts.filter((s) => s.skill === k.id).map((s) => mul(s.shifts, r.byRound[i] ?? FIXED_ZERO)))));
+  return { asked, have };
+}
