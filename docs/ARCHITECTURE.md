@@ -1,4 +1,4 @@
-# Architecture (v0)
+# Architecture (v1)
 
 ## Stack
 - TypeScript, Vite, three.js (WebGL2). Same stack as the owner's `voidstrike`
@@ -9,6 +9,10 @@
 - The same build runs in a browser. That is the debug target: Playwright
   screenshots, headless sim runs, two tabs as two players.
 - Tests: vitest for sim and net.
+- Package manager: pnpm (decided 2026-12-27). It keeps one copy of each
+  package in a shared store and links it into every worktree, so a new
+  worktree costs almost no disk. `desktop/` and `signal/` are separate
+  workspace packages.
 
 ## Multiplayer: peer-to-peer, no server we pay for
 
@@ -77,6 +81,25 @@ down, LAN and direct connect still work.
 - The sim runs in a Web Worker so a heavy plan year never drops a frame.
 - `snapshot()`, `restore()` and `hash()` are part of the contract from day one.
 
+## The planner and the three states (from brief 04 and review 05)
+- **Three states, kept apart:** actual quantities, reported quantities and
+  planned quantities. A report never creates grain.
+- **Dispatch rounds.** A plan year is four rounds, the last for fitting and
+  reconciliation. Each round reserves inputs from opening stocks, serves
+  signed floors before other orders, and breaks equal ranks by rotating seat
+  and then order ID. Outputs post in the next round. Integer remainders carry.
+  No shipment is consumed twice.
+- **The planner** uses sparse lists, integer arithmetic, a fixed number of
+  passes and fixed tie-breaking. "Until converged" always means a fixed cap.
+  A preview replays a fixed number of rounds on reported stocks and shows the
+  first missing input and the effect of one more unit of it.
+- **Drafts** are local previews. An adopted plan travels as a command, and so
+  does each amendment in Congress, so every peer votes on identical versions.
+- **Not ported:** Half-Earth Socialism's planner ranks processes with
+  floating-point powers (brief 04).
+- **Unmeasured:** planner time across all regions. Benchmark it before the
+  number of regions is fixed.
+
 ## World data
 The real Earth: coastlines, rivers and borders from Natural Earth, elevation
 from ETOPO (both public domain), baked at build time into a hex globe of a few
@@ -92,7 +115,8 @@ Blood (github.com/anomalyco/blood) is pre-alpha; voidstrike already produced
 `bloodsim` in it. This game's candidates to give back, each small and useful
 on its own:
 1. A fixed-point number library with exact results on native and WebAssembly.
-2. A material-balance and linear-programming kernel (the plan solver), behind
-   the same interface as the TypeScript one, with a parity test.
+2. A material-balance kernel (the planner), behind the same interface as the
+   TypeScript one, with a parity test. Linear programming is an offline check
+   on planner quality, not part of the kernel.
 3. A lockstep command-log format and state hash.
 Each is a checkpoint only after the TypeScript version is fun and tuned.

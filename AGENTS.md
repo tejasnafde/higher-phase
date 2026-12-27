@@ -29,9 +29,10 @@ Read `docs/DESIGN.md` and `docs/ARCHITECTURE.md` before you write anything.
   git identity. Never use `--no-verify`. Merge, never rebase.
 
 ## This machine
-- 8 GB RAM, many agents at once, and the disk is nearly full (under 5 GB free
-  on 2026-12-27). Do not run `npm install` in a worktree without checking free
-  space (`df -h .`). Never a watch mode. Start a dev server, check, stop it.
+- 8 GB RAM, many agents at once, and the disk fills up (21 GB free on
+  2026-12-27). The package manager is pnpm, so worktrees share one package
+  store: use `pnpm install`, never `npm install`, and check free space first
+  (`df -h .`). Never a watch mode. Start a dev server, check, stop it.
   One Playwright run at a time.
 - Shell is zsh on macOS: no `timeout` (use `gtimeout`), quote globs, BSD sed.
 

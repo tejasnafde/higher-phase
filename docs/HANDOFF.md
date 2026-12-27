@@ -26,6 +26,19 @@ checkpoints. Work may be reused from `../voidstrike` (same stack; its
   source denies mass starvation, so do not model famine on it alone; the
   solver in 04 is not benchmarked and several comparables rest on memory.
 
+## Progress by the lead chat (2026-12-27)
+- Next steps 1 to 4 are done. The repo is public at
+  github.com/tejasnafde/higher-phase. Astra's review is
+  `docs/research/05-astra-design-review.md`. `docs/DESIGN.md` is v1 on the
+  branch `design-v1`, waiting for the owner's OK to merge into `main`.
+- Decided: pnpm (not installed on this Mac yet), and the first playable is
+  the corridor scenario in DESIGN.md, "The Last Compulsory Delivery".
+- The lead changed its first answers on lines and loss states after Astra's
+  review. The table "Decisions" in DESIGN.md says where and why.
+- Corpus intake: no missing text had arrived (newest corpus file is dated
+  2026-12-23). The Opus reading pass is still owed before v1 is final.
+- Step 5 waits for the owner to approve the module map.
+
 ## Owner's answers on 2026-12-27 (answer the two questions in your first reply)
 1. Question: are lines chosen in the lobby and fixed, or can players
    reshuffle their policy priorities periodically? First chat's leaning: pick
