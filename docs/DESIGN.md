@@ -53,7 +53,11 @@ cap, and bots fill empty seats. Brief 03 proposes ten seats (North America,
 Europe, Northern Eurasia, China and Mongolia, South Asia, the Pacific Arc,
 West Asia and North Africa, West and Central Africa, Eastern and Southern
 Africa, Latin America and the Caribbean). Those profiles are design judgement
-and need sourcing before they ship. The balance rule stands: every seat has
+and need sourcing before they ship. The host chooses the map at setup: this
+coarse one of ten delegations, or a fine one of about sixteen built from the
+same regions. At most ten delegations are held by people; bots hold the
+rest. The campaign opens in 2030, projected from present data, on a hotter
+planet, with real names on the map. The balance rule stands: every seat has
 one thing the others need, one contradiction no transfer can solve, and one
 early success.
 
@@ -413,24 +417,57 @@ Trust is not capped for good: it returns through delivered restitution.
   whole plan period despite an offer to reconvene.
 
 ## The first playable: The Last Compulsory Delivery
-From review 05, adopted as the first scenario and the vertical slice.
+The shape is from review 05. The place and the numbers are from brief 09: the
+owner chose to ground the first scenario in a real corridor. The year is 2030.
 
-Four one-region delegations share a rail corridor: the Plain, the Harbour,
-the Works and the Junction. The revolution has ended the Harbour's right to
-draw ten loads of grain a year. The schedule still calls for ten. The Plain
-can spare eight; two more would come out of seed. One machine kit is ready
-each year: it can repair the Plain's drying shed or equip the Harbour's common
-kitchen, and either closes the balance. Who works there, who gets the saved
-hours and what happens to the other project are the game.
+Four delegations share the grain line from Punjab to Mumbai:
+
+| Seat | Place |
+|---|---|
+| The Plain | Five districts of Punjab's Malwa: Sangrur, Malerkotla, Moga, Sri Muktsar Sahib, Bathinda |
+| The Junction | Rewari, where the freight line meets the older lines |
+| The Works | Faridabad |
+| The Harbour | Mumbai, with the Mumbai-Thane rationing area |
+
+The old order tied this Harbour to this Plain by a **Schedule**: ten loads of
+grain a year, whatever the harvest, the water or the trains. One load is
+50,000 tonnes, one silo complex, about 19 trains. The Harbour's claim is
+just: it is poor people's food. Who carries the shortfall and the water is
+the argument.
+
+Grain is not scarce. The Plain grows about a hundred loads. What is scarce is
+trains on the single line, sound storage, loading crews, groundwater and
+women's hours. Eight loads are cleaned and beside a working siding. Two more
+are within reach this month: the seed store. That is the quick, wrong answer.
+
+The revolution ends the Schedule and the debt to the commission agent. It
+keeps public purchase, the mandi as a public weighing place, the reserve and
+the ration. A table that abolishes purchase meets the anger of the Plain.
+
+One machine kit is ready each year. It can build the Plain's railhead (store,
+siding and dryer: its gain is despatch) or equip the Harbour's common kitchen
+(its gain is hours, women's first). Who works there, who gets the saved hours
+and what happens to the other project are the game.
 
 - **Rows on screen:** grain, meals, machine kits, freight slots, passenger
-  seats, trained crew shifts. Seed and household labour stay visible.
+  seats, trained crew shifts (loading labour is inside them). Seed,
+  groundwater and household labour stay visible.
+- **Groups:** on the Plain, landowners, landless labourers and migrant harvest
+  workers, each with its own week; in the Harbour, dock and informal workers.
 - **Length:** four plan years, one Congress, about an hour.
 - **Win:** years three and four feed every group, protect seed, stay inside
-  the freight budget, and cut the longest combined week by one shift without
-  lengthening anyone's, with deliveries voluntary and no emergency orders.
+  the freight budget, and take one shift off the longest combined week of a
+  named group of women without lengthening anyone's, with deliveries
+  voluntary and no emergency orders.
 - **Done when:** strangers can explain a missed delivery, each seat changes a
-  partner's decision, and both the dryer route and the kitchen route can win.
+  partner's decision, and both the railhead route and the kitchen route can
+  win.
+
+Brief 09 marks many figures as seen only in excerpts: each is checked before
+it appears on screen. The Plain's pledges to other cities are invented and
+are labelled so. The abstract corridor of review 05 (the Plain, the Harbour,
+the Works, the Junction, with a drying shed) stays in the code as the
+engine's test scenario.
 
 It is not a tutorial to be thrown away. It is the first chapter of the
 campaign, and it is drawn as a district of the planet diorama.
@@ -482,6 +519,8 @@ Where the lead followed the co-designer's review (05) and where not.
 
 | Question | Decision | Why |
 |---|---|---|
+| Where the first scenario is set | The grain line from Punjab to Mumbai in 2030, with real names (owner, brief 09) | A real place gives the first hour its weight, and the real corridor is about trains, water and hours, not scarce grain. |
+| Delegations in the campaign | Host's choice of ten or about sixteen; at most ten people (owner) | Ten is readable; sixteen is truer. |
 | First playable | The corridor, four seats, six rows (05) | A first hour that works beats a planet with ten dashboards. |
 | The planet | Kept as the campaign, designed now and built last (against 05's silence on it) | It is the owner's brief and the first goal needs the whole Earth. |
 | Scope of the design | The whole game is planned at once; only the build is staged (owner) | Contracts written for one corridor would be rewritten for the globe. |
