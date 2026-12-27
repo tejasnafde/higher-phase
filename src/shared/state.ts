@@ -10,7 +10,7 @@ import type { Fixed } from './fixed';
 import type {
   AccusedId, AmendmentId, AppealId, BandId, CauseId, ClaimId, ColumnId, CrisisId, DraftId, ForceId, GoodId,
   GroupId, KitId, KitTypeId, LineId, OfficeId, OrderId, PathId, PledgeId, PowerId, ProcessId, ProposalId,
-  ReceiptId, RegionId, RunId, SeatId, ServiceId, SiteId, StockId, TechniqueId, ThesisId,
+  ReceiptId, RegionId, RunId, SeatId, ServiceId, SiteId, SkillId, StockId, TechniqueId, ThesisId,
 } from './ids';
 import type { CauseKind, OrderBasis, ReserveDef } from './scenario';
 import type {
@@ -77,6 +77,8 @@ export interface WorldState {
   proposals: ProposalState[];
   /** The Congress in session, or null between sessions. */
   congress: CongressState | null;
+  /** Appeals brought between sessions, oldest first. They move into the next session when it opens. */
+  waitingAppeals?: AppealState[];
   /** Rules a Congress has set for everyone. */
   commonRules: CommonRules;
   /** Emergency powers, in force or retired. */
@@ -381,7 +383,11 @@ export interface GroupState {
   /** Trained crews among it. */
   skills: SkilledCrews[];
   /** Crews away on loan, in a force or in training. */
-  away: { crews: Fixed; where: 'loan' | 'force' | 'training'; until: number | null }[];
+  away: {
+    crews: Fixed; where: 'loan' | 'force' | 'training'; until: number | null;
+    /** For crews in training: the trade, and the site that holds the class. */
+    class?: { skill: SkillId; site: SiteId };
+  }[];
   /** What it was served last round. */
   served: Quantity[];
   /** What it went without last round. */

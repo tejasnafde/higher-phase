@@ -302,6 +302,11 @@ export interface ProcessDef {
   trains: SkilledCrews[];
   /** What a player should know that the rows do not say, or ''. */
   note: string;
+  /**
+   * Whether it may take the seed reserve of its inputs. Left out, the sim works it
+   * out: a process sows when what it makes leads, through stores, back to its input.
+   */
+  sows?: boolean;
 }
 
 /** A trade that takes training. */

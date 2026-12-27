@@ -1,0 +1,45 @@
+/* Print sheet for the sim's own pages: two inks on paper, square corners, a rule for every edge. */
+:root { --paper: #ece2cc; --ink: #17191b; --red: #b3261a; --pale: #d9ccb0; --quiet: #5d574b; }
+* { box-sizing: border-box; }
+html { background: var(--paper); color: var(--ink); }
+body { margin: 0; font: 15px/1.4 "Avenir Next", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+header { display: grid; grid-template-columns: minmax(0, 1fr) auto; border-bottom: 10px solid var(--ink); }
+header h1 { margin: 0; padding: 20px 28px 14px; font: 700 clamp(30px, 5vw, 60px)/0.95 "Avenir Next Condensed", "Arial Narrow", sans-serif; }
+header .when { background: var(--red); color: var(--paper); padding: 20px 28px 14px; min-width: 260px; font: 600 20px/1.2 "Avenir Next Condensed", "Arial Narrow", sans-serif; }
+header .when b { display: block; font-size: 32px; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; border-bottom: 2px solid var(--ink); }
+button { font: 600 16px/1 "Avenir Next Condensed", "Arial Narrow", sans-serif; color: var(--ink); background: none; border: 0; border-right: 2px solid var(--ink); padding: 14px 20px; cursor: pointer; }
+button:hover { background: var(--pale); }
+button.main { background: var(--ink); color: var(--paper); }
+button.main:hover { background: var(--red); }
+button:disabled { color: var(--quiet); background: none; cursor: default; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
+nav p { margin: 0; padding: 12px 20px; color: var(--quiet); }
+main { overflow: hidden; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); }
+/* The rule at the left edge of the page is pulled out of sight. */
+section { margin-left: -2px; border-left: 2px solid var(--ink); padding: 18px 28px 26px; border-bottom: 2px solid var(--ink); min-width: 0; overflow-x: auto; }
+.half { grid-column: span 6; } .wide { grid-column: span 7; } .narrow { grid-column: span 5; } .full { grid-column: span 12; }
+h2 { margin: 0 0 10px; font: 700 25px/1.1 "Avenir Next Condensed", "Arial Narrow", sans-serif; }
+h3 { margin: 16px 0 4px; font: 700 19px/1.2 "Avenir Next Condensed", "Arial Narrow", sans-serif; }
+p { margin: 0 0 8px; max-width: 74ch; }
+.quiet { color: var(--quiet); } .bad { color: var(--red); font-weight: 700; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--ink); vertical-align: top; }
+thead th { border-bottom-width: 2px; font-weight: 700; }
+.n { text-align: right; }
+tbody th { font-weight: 500; }
+input, select { font: inherit; color: inherit; background: none; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; padding: 2px 4px; }
+input[type="number"] { width: 58px; text-align: right; }
+input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--red); }
+select { max-width: 100%; }
+.card { border-left: 10px solid var(--red); padding: 0 0 4px 16px; margin: 0 0 20px; }
+.card h3 { margin-top: 0; }
+ol, ul { margin: 4px 0 10px; padding-left: 22px; }
+.log { list-style: none; padding: 0; margin: 0; }
+.log li { padding: 4px 0; border-bottom: 1px solid var(--pale); }
+.log li.head { font: 700 17px/1.2 "Avenir Next Condensed", "Arial Narrow", sans-serif; border-bottom: 2px solid var(--ink); padding-top: 14px; }
+@media (max-width: 900px) {
+  header { grid-template-columns: 1fr; }
+  .half, .wide, .narrow { grid-column: span 12; }
+  section, header h1, header .when { padding-left: 16px; padding-right: 16px; }
+}
