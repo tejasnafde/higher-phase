@@ -1,0 +1,10 @@
+{
+  // Not deployed yet, and never run on the platform. See README.md.
+  "name": "higher-phase-signal",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "HIGHER_PHASE_ROOMS", "class_name": "HigherPhaseRoom" }] },
+  // The free plan offers Durable Objects with SQLite storage only.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HigherPhaseRoom"] }]
+}

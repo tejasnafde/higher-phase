@@ -568,11 +568,14 @@ export class NetSession extends BaseSession {
     const name = cleanName(msg.name);
     let m = this.members.find((x) => x.id === from);
     if (!m) {
-      // A player who comes back on another machine, or to a save, is known by name, if nobody is in that seat.
-      m = this.members.find((x) => !x.here && x.seat !== null && sameName(x.name, name) && !this.transport.peers.includes(x.id));
+      // A player who comes back on another machine, or to a save, is known by name, if whoever had the seat is
+      // not connected. That can be before the grace has run out: a program is quickly started again.
+      const gone = (x: Member): boolean => x.id !== this.selfId && !this.transport.peers.includes(x.id);
+      m = this.members.find((x) => x.seat !== null && sameName(x.name, name) && gone(x));
       if (m) {
         this.followers.delete(m.id);
         m.id = from;
+        this.tellMembers();
       } else {
         this.members = this.members.filter((x) => x.here || x.seat !== null);
         m = { id: from, name, seat: null, here: false };

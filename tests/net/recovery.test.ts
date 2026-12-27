@@ -72,6 +72,21 @@ test('a player whose program was closed comes back by the code, with the same pl
   expect(reasons(third)).toEqual(['from another machine']);
 });
 
+test('a program that is started again at once finds its seat before the grace has run out', async () => {
+  const t = new Table({ delay: 20 });
+  await t.open(['Ada', 'Bela', 'Cora']);
+  t.start();
+  t.net.drop(t.players.splice(1, 1)[0]!.transport);
+  t.run(500);
+  const again = await t.join('Bela');
+  expect(again.session.localSeat).toBe(1);
+  again.session.send(line(seat(1), 'quick'));
+  t.run(3000);
+  t.settle();
+  expect(controls(t)).toEqual(['player', 'player', 'player', 'bot']);
+  expect(reasons(t.players[1]!)).toEqual(['quick']);
+});
+
 test('nobody takes a seat by the name of a player who is there', async () => {
   const t = new Table({ delay: 20 });
   await t.open(['Ada', 'Bela']);
