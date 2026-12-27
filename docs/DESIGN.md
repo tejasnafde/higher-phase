@@ -65,7 +65,13 @@ what the old world took from it or brought to it.
 A **line** is a public argument about how to get to communism ("productive
 forces first", "politics in command", "repair the metabolic rift first",
 "equalize the world first", "cybernetic planning"). It is chosen in the lobby
-and it can change. Three layers change at three speeds:
+and it can change. A line is named by its argument, not by a person. "Productive
+forces first" is the position Stalin criticised in Yaroshenko, not his own:
+his line is expansion led by means of production, one public property reached
+through products-exchange, and a shorter day for education, all together
+(Stalin, Economic Problems, "Concerning the Errors of Comrade Yaroshenko", I).
+Stalin and Mao differ on emphasis and on who holds the machines (brief 07).
+Three layers change at three speeds:
 
 1. **Practice changes every plan year.** Targets, rotas, routes and the
    accumulation split are free to revise at annual revision.
@@ -117,7 +123,9 @@ first scenario).
 ## Two economies
 The simulation always runs the **real economy**: every good, process and
 stock. Workplaces and regions send **reports**, which lean towards what the
-centre asked for (brief 01, correction 6). The player works on the **plan**: a
+centre asked for (brief 01, correction 6). They also hide capacity, overstate
+the inputs they need and oversell their projects (Cockshott and Cottrell,
+Towards a New Socialism, ch. 9). The player works on the **plan**: a
 model built from reports, with fewer goods and older data. These are three
 separate states. Planning technology narrows the gaps between them. It never
 adds a flat output bonus (brief 04, section 1).
@@ -149,27 +157,38 @@ campaign and the build order".
    is the measure of wealth and the main victory track. Ecological limits
    are separate rows and are never converted into hours (brief 04,
    correction 6).
-3. **Where the surplus goes.** The social product is cut in a visible order:
-   replacement, expansion, reserves, common services, then personal shares by
-   labour (brief 01, mechanic M5). Investment is concrete: a machine kit goes
+3. **Where the surplus goes.** The social product is cut twice, in view. From
+   the whole: replacement, expansion, reserves. From what is left to consume:
+   administration, which should shrink; common services, which should grow;
+   support for those unable to work; then personal shares by labour (Marx,
+   Critique of the Gotha Programme, Part I, 3). Certificates for hours worked
+   exist from the start, since shares by labour need them. Investment is concrete: a machine kit goes
    to one site and not to another, and the foregone kitchen is on the map.
    The source of accumulation matters: from the socialised sector, from the
    former core's conversion, or drawn out of the countryside, where taking
    reserves or seed cuts the next harvest (brief 01, mechanic M1).
    In the campaign the Congress also sets the share that goes to means of
    production, shown as two projected curves, never as a bare percentage.
-4. **From work to need.** Services and goods are freed one at a time,
-   starting with a meal service. Freeing a good switches off its demand
+4. **From work to need.** Schools, clinics and child care are free from the
+   first day, out of the common fund (Gotha, Part I, 3). Goods beyond them are
+   freed one at a time. Meals are the first great test, because free meals
+   have failed before (Mao, Reading Notes on the Soviet Text, note 25 and
+   supplement 5, as read in brief 06). Freeing a good switches off its demand
    signal, so the plan must then count attendance, unmet requests and
    leftovers (brief 04, correction 3, as amended by review 05). Free a good
    before there is abundance to support it and the queue is on the map.
-5. **Who decides, and who reports.** Each complex has two settings: command
-   (director or board) and recall (elected or appointed) (brief 01, mechanic
-   M4). Workplaces answer the plan with counteroffers, and a report is worth
+5. **Who decides, and who reports.** Each complex chooses who directs (a
+   director, a director under a committee, a joint team, or a council), how
+   they are chosen (appointed, elected or by lot), whether they can be
+   recalled, and how many shifts they work on the floor (Lenin, State and
+   Revolution, ch. 3; Mao, Reading Notes, notes 29 and 34; Towards a New
+   Socialism, ch. 13). Workplaces answer the plan with counteroffers, and a report is worth
    having only if it lets someone change the plan. Autonomy handed to
    managers without workers' control grows a vested interest that raises the
    price of reversing it (brief 02, tension T1). Premiums fill scarce posts
-   fast, fade, and become expectations. Offices exist for a named problem and
+   fast, fade, and become expectations. The other roads are training, better
+   work, a collective bonus set by the staff, and political appeal. Each fails
+   in its own way (Mao, Reading Notes, notes 40 to 46). Offices exist for a named problem and
    should close when it is solved (brief 01, mechanic M6).
    The restoration model of brief 02, section 3 runs on these settings, with
    managers and officials tracked apart from professionals.
@@ -184,64 +203,123 @@ campaign and the build order".
    borders. Restoration is a built system, not a rollback (brief 04, on
    Capital vol. 1, ch. 15).
    Watersheds, nutrient return, land tenure by district, the national
-   question and the right to leave all belong to this system.
+   question and the right to leave all belong to this system. Between money
+   trade and one common property stands products-exchange: standing swaps of
+   manufactures for crops. Who holds the machine kits, a public pool or the
+   communes, is a Congress dispute (Stalin, Economic Problems, reply to
+   Sanina and Venzher; Mao disagrees in his critique of it).
 7. **Emergency powers that must be retired.** Requisition, compulsory
    delivery, labour conscription and rule by decree all work at once and all
    have a delayed cost: sowing shrinks, reports go quiet, the next voluntary
-   call is soured (brief 01, mechanics M2 and M7). The state withers as these
-   powers expire while services and councils persist. Two things are tracked
+   call is soured (brief 01, mechanics M2 and M7). Command over persons withers; the
+   administration of things persists. Powers expire by vote, but they stay
+   unused only when voluntary work has become habit. Control over the measure
+   of labour and consumption goes last (Lenin, State and Revolution, ch. 1,
+   s. 4; ch. 5, s. 2 to 4). Retirement is audited by function, not by name: a
+   mandate names a district, a size, an end date and the body that takes
+   over, and if arrests, searches or collection continue under a new office,
+   the power counts as not retired (brief 08, M10). Two things are tracked
    apart: popular authority, which should grow, and coercive reach, which
    must shrink (brief 02, correction 7).
 8. **Technique, and who it serves.** There is no technology tree that only
-   goes up. Whether to pursue technical progress now, where, and in whose
-   hands is itself the decision, and it is on the table at every Congress.
-   - Every technique has a card with the same rows: output per hour, the kits
-     and energy it needs, the skill to run it and who holds that skill, who
-     must repair it, what it takes from soil, water and carbon, and how far it
-     separates those who plan the work from those who do it.
-   - The standing choice is concentration against spread. Advanced kits in a
-     few complexes raise output fastest, widen the gap between regions and
-     leave the rest dependent for spares and specialists. Intermediate
-     technique spread widely is slower, builds skill where people live and
-     narrows the gap. Both are defensible and the Congress can do both.
-   - A third answer is always offered: hold technique where it is and
-     redistribute hours, kits and consumption instead. For the former core
-     this is often the honest route to a shorter day inside planetary limits.
-   - Innovation comes from two places: institutes, and workers changing their
-     own process. The second needs workers in management and technicians on
-     the shop floor, so it depends on system 5.
-   - Planning technique is one of these cards. Hand balances track few goods
-     with growing error. Computing narrows the gap between actual, reported
-     and planned, and can do so for a central office alone or for every
-     council that wants to contest the plan. Which one is a vote.
-   Sources to confirm in the reading pass: Marx, Capital vol. 1, ch. 15, on
-   machinery as a means of lengthening the day under capital; Mao, A Critique
-   of Soviet Economics; the Anshan Constitution. Until then this system rests
-   on the lead's memory of them, not on the corpus.
-9. **Defending the revolution.** Armed restorationist holdouts are in the
-   campaign from the first plan year. This is the game's wargame layer and it
-   is drawn on the same map.
-   - Holdouts are remnants of the old order: officers, owners, their paid
-     men. They hold ground, cut rail and power, raid stores and run a black
-     market. They never receive a player. Their strength is not a timer: they
-     recruit where needs go unmet, where a levy soured the countryside and
-     where a restored coalition (system 5) shelters them.
-   - Two instruments answer them. A workers' militia takes hours from the
-     rota, is slow to move and stays under the councils. A standing force is
-     faster and stronger, raises coercive reach, and is one of the powers
-     system 7 says must be retired.
-   - A campaign is fought with crews, stores, freight slots and paths, so
-     every column sent is a harvest or a kitchen not served. Supply lines,
-     fronts and timetables are on the map.
-   - Victory in the field is not enough. A district cleared by requisition
-     recruits for the next band. It is won when its people are fed and its
-     council sits again.
-   - The final victory condition already requires it: no armed body stands
-     apart from the people.
-   Relief fronts (flood, famine, pandemic) use the same pieces and rules.
-   Sources to confirm in the reading pass: Lenin, State and Revolution, ch. 3
-   and 5; Marx, The Civil War in France, part III. The research briefs did
-   not cover armed struggle, so this system needs its own brief.
+   goes up. Whether to pursue technical progress now, where, in which
+   branches and in whose hands is itself the decision. The Congress never
+   votes on "more technology". It votes on one kit, or one block of kits
+   (brief 07).
+   - **The technique card.** Every row is a physical count or a named holder,
+     never a score: what it makes and for whom; hours returned, net of the
+     shifts to build, staff, train and repair it; whose week falls and whose
+     rises; kits, energy and freight; time to master; who can run it; who can
+     repair it and who can stop it; soil, water, carbon and materials; and
+     whether the crew can change the process. A small card shows four rows.
+   - **Four answers.** *Concentrate:* several kits at one complex, highest
+     output once mastered, and others depend on it. *Spread:* kits, drawings
+     and a repair shop to several sites, which trains crews where people
+     live; quality varies. Spreading is not slower by nature: speed comes
+     from mastery, crews and transport, and a spread kit with one parts shop
+     binds everyone at once. *Hold output, change technique:* the same
+     product in fewer hours, the use of machinery that capital blocks (Marx,
+     Capital vol. 1, ch. 15, as read in brief 07). *Hold technique,
+     redistribute:* no new kit here; share the work, send the kit elsewhere,
+     reduce final use. The last has no support in Stalin or Mao. It is this
+     game's own option, made necessary by planetary limits, and it is open
+     for the owner's ruling. "Do both" is lawful: the large guides the small.
+   - **The mastery gap.** A new kit runs below its rated output until trained
+     crews close the gap. Time alone does not.
+   - **A transfer that equalises** arrives with five lamps lit: no claim is
+     renewed by it, it meets a local need first, a local crew runs it, a
+     local shop stocks its parts, and the drawings are open. Each unlit lamp
+     is a dependency with a holder's name. The receiver also chooses custody:
+     the common plan or the local council.
+   - **Two sources of innovation.** Institutes open new cards and are slow to
+     spread. Workers' proposals change a row on an existing card. They need
+     idle time, someone on the floor with power to alter the process, and a
+     technician who answers. A mixed team on paper is not enough: the texts
+     show the forms lapsing where managers let them. Piece rates lower the
+     chance. Proposals come from the site's worst row by a fixed rule.
+   - **The most wanted kit.** The planner shows what one more kit is worth at
+     each site, in shifts and goods (Kantorovich, The Best Use of Economic
+     Resources). It cannot see who can stop the machine, and the screen says
+     so.
+   - **Planning technique is a card with two settings:** reach (hand
+     balances, office, linked centres) and access (who reads it, who may add
+     a variable, who may table a rival plan). A vote does not open it. Access
+     takes training shifts at each council and a due round for each office to
+     hand over its data. Cybersyn's hardware worked while access failed
+     (Medina, as read in brief 07).
+   Terms follow Mao: large, medium, small, native and foreign. "Intermediate"
+   suggests a fixed rung. Not in the corpus: the Anshan charter's own text
+   (only Mao's note and later summaries).
+9. **Defending the revolution.** Armed restorationist bands are in the
+   campaign from the first plan year. This is the game's wargame layer, drawn
+   on the same map. With no foreign supplier behind them they are bands, not
+   fronts (brief 08).
+   - **A band is a list of causes.** Its core is officers, owners and paid
+     men, who do not replace themselves. Its followers are local people, and
+     every follower is filed under one cause: seed taken, land unsettled,
+     crews laid off, kin detained, a national grievance, an office that
+     shelters it. An open cause adds followers each round. A remedied cause
+     sends them home. No cause, no growth, however many years pass. Click the
+     band and one line may read "seed taken, year 1, by your order".
+   - **Two waves.** The first is the inherited remnant, small and well armed.
+     The second is made by our own levies, detentions and demobilisation, and
+     the texts put the worst risings after the military victory.
+   - **Two instruments.** A workers' militia is drawn from the rota and
+     commanded by the district council, which can recall it. It musters at
+     once at home and tells follower from core; away from home it is slow
+     unless rail and roads are good. A standing force is fast, concentrated
+     and good at breaking a held junction, and poor at holding a district it
+     does not know. It raises coercive reach until it is retired, not until
+     it is idle. It departs from State and Revolution, which replaces the
+     standing army with the armed people (ch. 3, s. 2): a Congress that
+     raises one says so in the minutes and names the date it disbands. Track
+     and roads built for the economy are what make it unnecessary.
+   - **How a column eats** is set each round: by train (freight slots), by
+     fair exchange (goods), by work (half the column joins the harvest and
+     fights less), or by taking, which costs nothing now and opens the cause
+     "seed taken" at once.
+   - **Supply and position decide a fight, not dice.** A column two rounds
+     without supply withdraws. Cut track closes the path for the clinic train
+     too. The dead are named on both sides. Nothing rewards killing.
+   - **Four states of a district:** held, contested, cleared and won. Cleared
+     means no band in sight with the causes still open: remove the column and
+     the band returns. Won means that for two rounds meals are at the floor,
+     an elected council sits and can recall its militia, nothing is taken by
+     order, and the outside column has gone.
+   - **Name the person in front of you.** The player rules on each captured
+     or accused group: neighbour, offender, enemy, or not yet known. People
+     taken for the enemy stop the raid now and recruit for the band later.
+     The enemy taken for the people costs nothing now and stores leak.
+     Release, restitution and exoneration repair an error. A death cannot be
+     repaired. Sentences belong to an elected court, and the game has no
+     execution order.
+   - **Amnesty, land and restitution** are pledges under the Congress rules.
+     A broken amnesty closes that road in the region for a plan period.
+   - **Relief fronts** (flood, famine, pandemic) use the same columns, slots,
+     paths and mandates. They have causes and no core, and relief powers
+     expire too.
+   Not in the corpus: the main text of Marx's Civil War in France, any
+   account from the Tambov insurgents' side, and the army's share of output.
 
 **Merged from v0.**
 - *Contradictions* is no longer an event system. A contradiction appears as a
@@ -250,7 +328,8 @@ campaign and the build order".
   treated as hostile, and a hostile act treated as a dispute (Mao, On the
   Correct Handling of Contradictions Among the People, as extracted in
   brief 02).
-- *Fronts* is now system 9. It has no pieces of its own: relief and armed
+- *Fronts* is now system 9, where the word is kept for relief. It has no
+  pieces of its own: relief and armed
   defence draw on the same crews, stores and paths as everything else. A
   subbotnik can be called but not ordered (brief 01, mechanic M7).
 
@@ -273,7 +352,10 @@ A session takes 10 to 15 minutes and never becomes a list of cards.
    needs the signature of the council that carries it. Only the creditor can
    release a pledge.
 5. **Vote.** One vote per delegation, absolute majority to replace the
-   standing orders. If nothing passes, standing commitments run and new
+   standing orders. This is a federal rule, kept because the national
+   question is not yet settled, and a Congress may vote to change it.
+   Delegates carry mandates and can be recalled (State and Revolution, ch. 4,
+   s. 4 and 5). If nothing passes, standing commitments run and new
    starts are suspended. No compulsory delivery revives by default.
 
 Friends talk freely on voice. Every binding act is a command with a
@@ -288,7 +370,15 @@ advances on ready commands.
 everywhere; combined work, paid and unpaid, is at or under four hours per
 adult per day in every tracked group; the planet's stocks are inside their
 published limits; access to basic services is equal within and across
-regions; and no compulsory allocation powers remain. The opening population
+regions; no compulsory power over persons remains; no armed body stands
+apart from the people, and no security office sits outside council recall;
+and administration is done in turn by people who are recallable and live on a
+worker's wage. Accounting, planning and services continue. This opens the
+door to the higher phase; it is not its completion (State and Revolution,
+ch. 3, s. 2 and 3; ch. 5, s. 4). Four hours is this game's own figure:
+Stalin's condition was six, then five, of paid work, and ours counts unpaid
+work too. The time freed goes partly to study and to administration, and
+intensity may not rise to pay for it (Economic Problems, Yaroshenko, I). The opening population
 is the denominator throughout, and a region that has left still counts.
 Nobody wins by dropping a region or by letting people die.
 
@@ -309,6 +399,11 @@ Trust is not capped for good: it returns through delivered restitution.
   dismiss labour and controls succession, it directs that seat's votes. Its
   player leads the councils in opposition and wins the vote back by breaking
   any one of the three. The player is never given a capitalist objective.
+  There is a second route: where trade widens to basic means of production,
+  a local group can come to dispose of the surplus without holding office
+  (Stalin, Economic Problems, reply to Sanina and Venzher). Mao disputes
+  this: with the capitalists gone, commodity production can serve socialism.
+  The Congress chooses what may be traded.
 
 **The game ends in defeat only when:**
 - a published, irreversible planetary threshold is crossed;
@@ -399,13 +494,20 @@ Where the lead followed the co-designer's review (05) and where not.
 | Restoration ending | Needs seats and over half the opening population (05) | Seats alone let a few small delegations decide the fate of billions. |
 | Withdrawal ending | A whole plan period below half, after an offer to reconvene (05) | Instant defeat on quorum hands any walkout a veto. |
 | Congress agenda | One disputed order and one appeal (05), with the Ten Major Relationships as the writers' index (brief 02) | Three agenda slots on one kitchen and nobody moves the train. |
-| Token prices for consumer goods | Later, as optional evidence of demand (05, brief 04) | Not needed until many goods are distributed by labour share. |
+| Labour certificates and token prices | Certificates for hours worked exist from the start; only market-clearing token prices are optional (brief 06) | Shares by labour need certificates (Gotha, Part I, 3). |
+| The four-hour day | Kept, labelled as the game's own figure (owner) | Stalin's condition was six, then five, of paid work. Ours counts unpaid work. |
+| Free from the first day | Schools, clinics and child care; meals are the hard test (owner, brief 06) | Gotha's common fund; free meals have a recorded failure. |
+| A standing force | Allowed, minuted as a departure with a disbanding date (owner, briefs 06 and 08) | State and Revolution replaces the standing army with the armed people. |
+| One vote per delegation | Kept; a Congress may change it (owner) | A federal rule while the national question is open. |
+| Trade in means of production | The Congress chooses what may be traded (owner) | Stalin and Mao disagree; players may hold either line. |
+| "Hold technique, redistribute" | Open: the owner has not ruled | Neither Stalin nor Mao supports it; planetary limits argue for it. |
 | Fronts and armed holdouts | A core system, in the campaign from the start, using the shared crews and stores (owner, against 05) | The old order does not leave quietly, and the withering of the state means nothing if nothing had to be defended. |
 | Ten systems | Nine, with contradictions moved into Congress and uneven development merged with the planet | 05 would defer most of them; the owner asked for one whole plan. |
 
 ## Open questions
-- Systems 8 and 9 have no research brief yet. Each needs one from the
-  corpus before its numbers are set.
+- Brief 06 did not read all of State and Revolution (ch. 2, most of ch. 6),
+  Economic Problems or Towards a New Socialism. The lead has not checked the
+  citations in briefs 06 to 08 against the corpus.
 - Do the ten delegation profiles survive sourcing?
 - How long does the planner take across all regions? Unmeasured (brief 04).
   It must be benchmarked before the number of regions is fixed.
