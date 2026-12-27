@@ -1,14 +1,15 @@
 // Who wins the grain line, over many seeds. The whole sweep takes a quarter of an
 // hour, so it runs only when asked for:
-//   SWEEP=30 corepack pnpm exec vitest run tests/sim/grain-line-sweep.test.ts --maxWorkers=2
-// SWEEP is the number of seeds. The suite plays the few games in grain-line-seats.test.ts.
+//   SWEEP=30 corepack pnpm exec vitest run tests/sim/grain-line-sweep.test.ts --maxWorkers=2 --silent=false
+// SWEEP is the number of seeds, SWEEP_FROM the first of them (1 if left out). The suite plays the few games in grain-line-seats.test.ts.
 import { describe, expect, it } from 'vitest';
 import { grainLine as s, SEAT } from './ground';
 import { follow } from './grain-routes';
 import { play } from './helpers';
 import { careful, chores, game, teams } from './people';
 
-const seeds = Array.from({ length: Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env['SWEEP'] ?? 0) }, (_, i) => i + 1);
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+const seeds = Array.from({ length: Number(env['SWEEP'] ?? 0) }, (_, i) => i + Number(env['SWEEP_FROM'] ?? 1));
 const hour = 3600000;
 
 describe.runIf(seeds.length > 0)('the grain line over many seeds', () => {
