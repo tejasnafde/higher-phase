@@ -17,6 +17,15 @@ import { timetable } from '../../src/sim/trains';
 
 export { BUILDING, GOOD, GROUND, GROUP, KIT, LINE_WORK, SEAT, SITE, TECHNIQUE, grainLine };
 
+/** The grain line with the two shops it leaves to the campaign: the engine must go on working them. */
+export const withShops: Scenario = {
+  ...grainLine,
+  techniques: grainLine.techniques.map((t) => ({ ...t, open: true })),
+  sites: grainLine.sites.map((x) => (x.id === SITE.dockSchool ? { ...x, kitSlots: 1, techniques: [...x.techniques, TECHNIQUE.workshop] }
+    : x.id === SITE.kitShop ? { ...x, kitSlots: 1, techniques: [...x.techniques, TECHNIQUE.jig] } : x)),
+  map: { ...grainLine.map!, buildingTypes: grainLine.map!.buildingTypes.map((b) => (b.id === BUILDING.schoolWorkshop || b.id === BUILDING.jig ? { ...b, buildable: true } : b)) },
+};
+
 export class Ground {
   readonly c: Ctx;
   readonly events: SimEvent[] = [];

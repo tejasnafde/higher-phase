@@ -162,10 +162,10 @@ export const grainLine: Scenario = {
     site({ id: SITE.borivali, key: 'borivali', name: 'Emergency store, Borivali', region: REGION.harbour, reserves: [{ good: GOOD.grain, amount: fx(2), purpose: 'emergency' }] }, 'store', -5500, -12500, [], [q(GOOD.grain, 2)]),
     site({ id: SITE.harbourHomes, key: 'harbourHomes', name: 'Homes of the rationing area', region: REGION.harbour, kitSlots: 1, techniques: [TECHNIQUE.commonKitchen] }, 'homes', -6100, -12200, [[PROCESS.cookAtHome, 10]]),
     site({ id: SITE.millLand, key: 'millLand', name: 'Old mill land', region: REGION.harbour, kitSlots: 1, techniques: [TECHNIQUE.commonKitchen] }, 'kitchen', -5500, -11600, [], [q(GOOD.steelwork, 1), q(GOOD.masonry, 2)]),
-    site({ id: SITE.dockSchool, key: 'dockSchool', name: 'Dock school', region: REGION.harbour, kitSlots: 1, techniques: [TECHNIQUE.benchClass, TECHNIQUE.workshop], openingTechnique: TECHNIQUE.benchClass }, 'school', -4900, -12350),
+    site({ id: SITE.dockSchool, key: 'dockSchool', name: 'Dock school', region: REGION.harbour, techniques: [TECHNIQUE.benchClass], openingTechnique: TECHNIQUE.benchClass }, 'school', -4900, -12350),
     site({ id: SITE.workshops, key: 'workshops', name: 'Small workshops in the lanes', region: REGION.harbour }, 'works', -6300, -11500, [[PROCESS.workshops, 1]]),
     site({ id: SITE.harbourBuilders, key: 'harbourBuilders', name: 'Builders\' yard, Harbour', region: REGION.harbour }, 'works', -6000, -12800, [[PROCESS.masonry, 1]]),
-    site({ id: SITE.kitShop, key: 'kitShop', name: 'Kit shop, Faridabad', region: REGION.works, kitSlots: 1, techniques: [TECHNIQUE.kitByHand, TECHNIQUE.jig], openingTechnique: TECHNIQUE.kitByHand }, 'works', 4600, 2350, [[PROCESS.refit, 1], [PROCESS.steelwork, 1]], [q(GOOD.steelwork, 1), q(GOOD.masonry, 2)]),
+    site({ id: SITE.kitShop, key: 'kitShop', name: 'Kit shop, Faridabad', region: REGION.works, techniques: [TECHNIQUE.kitByHand], openingTechnique: TECHNIQUE.kitByHand }, 'works', 4600, 2350, [[PROCESS.refit, 1], [PROCESS.steelwork, 1]], [q(GOOD.steelwork, 1), q(GOOD.masonry, 2)]),
     site({ id: SITE.worksCanteen, key: 'worksCanteen', name: 'Works canteen', region: REGION.works }, 'kitchen', 5600, 1900, [[PROCESS.localKitchen, 5]]),
     site({ id: SITE.yard, key: 'yard', name: 'Rewari yard', region: REGION.junction }, 'yard', 0, -200, [[PROCESS.runYard, 1]], [q(GOOD.steelwork, 2), q(GOOD.masonry, 2)]),
     site({ id: SITE.colonyCanteen, key: 'colonyCanteen', name: 'Railway colony canteen', region: REGION.junction }, 'kitchen', -350, -600, [[PROCESS.localKitchen, 4]]),
@@ -290,12 +290,13 @@ export const grainLine: Scenario = {
     }),
     card({ id: TECHNIQUE.benchClass, key: 'benchClass', name: 'Class at the bench', processes: [{ process: PROCESS.benchClass, runs: FIXED_ONE }], makes: { goods: [GOOD.trained], forRegions: [REGION.harbour], need: 'One trained crew a year.' } }),
     card({
-      id: TECHNIQUE.workshop, key: 'workshop', name: 'Equip the school workshop', answer: 'spread', processes: [{ process: PROCESS.workshopClass, runs: FIXED_ONE }],
+      // This card and the jig's are for the campaign: no site here takes them and no one can build their shops. Their ids stay taken.
+      id: TECHNIQUE.workshop, key: 'workshop', name: 'Equip the school workshop', open: false, answer: 'spread', processes: [{ process: PROCESS.workshopClass, runs: FIXED_ONE }],
       makes: { goods: [GOOD.trained], forRegions: [REGION.harbour, REGION.plain], need: 'Two trained crews a year.' }, hours: { ...noHours, build: fx(7) }, kits: oneKit, upkeep: worksHolds, fitting: byFitter,
     }),
     card({ id: TECHNIQUE.kitByHand, key: 'kitByHand', name: 'Kits built by hand', processes: [{ process: PROCESS.kitByHand, runs: FIXED_ONE }], makes: { goods: [GOOD.kits], forRegions: [], need: 'One kit a year for the line.' } }),
     card({
-      id: TECHNIQUE.jig, key: 'jig', name: 'Keep the kit and build a jig', answer: 'concentrate', processes: [{ process: PROCESS.kitWithJig, runs: FIXED_ONE }],
+      id: TECHNIQUE.jig, key: 'jig', name: 'Keep the kit and build a jig', open: false, answer: 'concentrate', processes: [{ process: PROCESS.kitWithJig, runs: FIXED_ONE }],
       makes: { goods: [GOOD.kits], forRegions: [], need: 'The same kit a year for four shifts a week less, which can make steel.' },
       hours: { saved: fx(20), build: fx(6), staff: fx(16), train: FIXED_ZERO, repair: FIXED_ZERO }, kits: oneKit, upkeep: worksHolds, fitting: { ...byFitter, seats: FIXED_ZERO, drawingsDelay: 0 },
     }),

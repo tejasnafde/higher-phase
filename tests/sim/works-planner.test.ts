@@ -1,5 +1,6 @@
 // What the desk foretells of building: cards for projects that stand still,
 // remedies that can be put on the ground, and that a preview is the round.
+import { averageOpeningWeek } from '../../src/shared/opening';
 import { describe, expect, it } from 'vitest';
 import type { PlanningAct } from '../../src/shared/commands';
 import { fx } from '../../src/shared/fixed';
@@ -76,7 +77,8 @@ describe('previewWorks', () => {
     const seen = previewWorks(g.w, grainLine, desk(H, canteen(5)));
     expect(textOf(g.w)).toBe(before);
     expect(seen.projects).toMatchObject([{ project: CANTEEN, readyRound: 1, card: null }]);
-    expect(seen.withDraft.losesShift).toEqual([]);
+    // The dockers' long week is relieved by shorter ones, which may grow up to the average.
+    expect(seen.withDraft.losesShift.every((x) => (g.w.groups[x.group]!.weekPerCrew[x.sex] + x.shifts) <= averageOpeningWeek(grainLine))).toBe(true);
     expect(previewWorks(g.w, grainLine, desk(H, canteen(0))).projects[0]).toMatchObject({ readyRound: null, card: { project: CANTEEN } });
   });
   it('foretells the rounds that then come', () => {

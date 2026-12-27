@@ -4,7 +4,7 @@
 import { inSeason } from './calendar';
 import { div, FIXED_ONE, FIXED_ZERO, maxFixed, mul, sub, sum, type Fixed } from './fixed';
 import { openingWorks } from './ground';
-import type { GoodId, RegionId, SeatId } from './ids';
+import type { GoodId, GroupId, RegionId, SeatId } from './ids';
 import type { ProcessDef, Scenario, SiteDef } from './scenario';
 import type { DistrictState, GroupState, SiteReport, WorldState } from './state';
 import type { BySex, Quantity, RotaLine } from './terms';
@@ -14,6 +14,33 @@ export function weekPerCrew(week: readonly RotaLine[], crews: BySex<Fixed>): ByS
   const of = (sex: 'women' | 'men'): Fixed =>
     crews[sex] === 0 ? FIXED_ZERO : div(sum(week.filter((l) => l.sex === sex).map((l) => l.shifts)), crews[sex]);
   return { women: of('women'), men: of('men') };
+}
+
+/** The average week of all crews at the opening, women's and men's, paid and unpaid work together. */
+export function averageOpeningWeek(scenario: Scenario): Fixed {
+  const all = scenario.groups.flatMap((g) => g.week.map((l) => l.shifts));
+  return div(sum(all), sum(scenario.groups.flatMap((g) => [g.crews.women, g.crews.men])));
+}
+
+/** A week that has grown further than it may: the group, the week now, the most it may be, and the difference. */
+export interface WeekOver { group: GroupId; sex: 'women' | 'men'; opening: Fixed; now: Fixed; most: Fixed; over: Fixed }
+
+/**
+ * The weeks that are too long for the end of a game. A shorter week may grow to relieve a longer one, up to the average of
+ * the opening weeks; one that opened above that average may not be longer than it was.
+ */
+export function weeksOver(scenario: Scenario, groups: readonly Pick<GroupState, 'id' | 'weekPerCrew'>[]): WeekOver[] {
+  const average = averageOpeningWeek(scenario);
+  return groups.flatMap((g) => {
+    const def = scenario.groups[g.id];
+    if (!def) return [];
+    const opened = weekPerCrew(def.week, def.crews);
+    return (['women', 'men'] as const).flatMap((sex): WeekOver[] => {
+      const most = maxFixed(opened[sex], average);
+      const now = g.weekPerCrew[sex];
+      return now > most ? [{ group: g.id, sex, opening: opened[sex], now, most, over: sub(now, most) }] : [];
+    });
+  });
 }
 
 /** What a site can run with its opening technique, with runs a round. */

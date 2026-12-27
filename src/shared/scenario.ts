@@ -740,8 +740,9 @@ export type WinCondition =
   /** The longest combined week of any crews is this many shifts shorter than at the start, and no one's is longer. */
   | { kind: 'longestWeekCut'; shifts: Fixed }
   /**
-   * The combined week of at least one of these named crews is this many shifts shorter than at the opening, and
-   * no one's is longer. More than one is named so that a gain at either end of the line counts.
+   * The combined week of at least one of these named crews is this many shifts shorter than at the opening. More than
+   * one is named so that a gain at either end of the line counts. In the last round no one's week may have grown past the
+   * average of the opening weeks, nor at all where it opened above that average: weeksOver in opening.ts names who breaks it.
    */
   | { kind: 'groupWeekCut'; groups: { group: GroupId; sex: Sex }[]; shifts: Fixed }
   /** Paid and unpaid work per adult per day, at most, in every group. */

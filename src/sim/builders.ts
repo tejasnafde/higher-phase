@@ -12,6 +12,7 @@ import type { DeliveryTerms, Sex } from '../shared/terms';
 import type { ProjectState, StageDef, TrackSpot } from '../shared/works';
 import { addStock, at, depotOf, F, legsOf, longestWeek, ONE, recipesAt, routeOf, stockIn, type Ctx } from './base';
 import { buildsFor, crewOf, goesUp, groundIn, mapOf, regionOf, stagesOf, waitingFor } from './buildings';
+import { averageOpeningWeek } from '../shared/opening';
 import { suits } from './projects';
 import { setWeek } from './close';
 import { firstDifference, roomOn, trainFor, type Desk, type Judged } from './desk';
@@ -53,18 +54,21 @@ function crewFor(d: Desk, region: RegionId, shifts: readonly ShiftNeed[]): Proje
   const week = (g: (typeof groups)[number], sex: Sex) => Math.floor((at(w.groups, g).week.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0) * ONE) / at(s.groups, g).crews[sex]);
   const people = groups.flatMap((group) => (['women', 'men'] as const).filter((sex) => at(s.groups, group).crews[sex] > 0).map((sex) => ({ group, sex })));
   const longest = longestWeek(w).perCrew;
+  const average = averageOpeningWeek(s);
   const best = people.map((p) => ({ ...p, after: week(p.group, p.sex) + Math.ceil((need * ONE) / at(s.groups, p.group).crews[p.sex]) }))
-    .filter((p) => p.after <= longest).sort((a, b) => a.after - b.after || a.group - b.group)[0];
+    .filter((p) => p.after <= longest).sort((a, b) => Number(a.after > average) - Number(b.after > average) || a.after - b.after || a.group - b.group)[0];
   return best ? [{ group: best.group, sex: best.sex, shifts: F(need) }] : null;
 }
 
 /** Sends to each project the crews its present stage needs, and home while it waits for its season or its kit. */
 function staff(d: Desk): void {
+  // What is not finished when the last round opens never opens, and the weeks of that round are counted.
+  const over = d.s.length.years !== null && d.w.clock.round >= d.s.length.years * d.s.length.roundsPerYear - 1;
   for (const p of own(d)) {
     if (p.status !== 'building' && p.status !== 'stalled') continue;
     const stage = at(stagesOf(d.c, p.what), p.stage);
     // The fitter who travels with a kit does the fitting.
-    const need = stage.key === 'fitting' || !suits(d.c, stage.season) ? 0 : crewOf(d.c, stage.shifts).any;
+    const need = over || stage.key === 'fitting' || !suits(d.c, stage.season) ? 0 : crewOf(d.c, stage.shifts).any;
     const lines = d.w.groups.flatMap((g) => g.week.filter((l) => l.project === p.id).map((l) => ({ group: g.id, sex: l.sex, shifts: l.shifts })));
     if (lines.reduce((n, l) => n + l.shifts, 0) === need) continue;
     for (const l of lines) d.plan({ type: 'assignCrews', project: p.id, group: l.group, sex: l.sex, shifts: F(0) });

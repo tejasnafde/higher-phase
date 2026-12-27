@@ -81,7 +81,7 @@ describe('the grain line', () => {
 
   it('gives a building with a card a site that can take that card into use', () => {
     for (const type of map.buildingTypes) {
-      if (type.technique === null) continue;
+      if (type.technique === null || !type.buildable) continue;
       const sites = s.sites.filter((x) => type.siteKinds.includes(x.kind) && x.techniques.includes(type.technique!));
       expect(sites.length, type.key).toBeGreaterThan(0);
       expect(type.kit?.count, type.key).toBe(s.techniques[type.technique]!.kits.count);

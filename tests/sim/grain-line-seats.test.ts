@@ -1,16 +1,15 @@
 // One person and three bots on the grain line: each seat in turn follows its
-// part of a winning route. Then what the loop, the workshop and the jig do
-// beside a route that wins.
+// part of a winning route. Then what the loop does beside a route that wins.
 import { describe, expect, it, vi } from 'vitest';
-import { tightestStretch, validSpots } from '../../src/shared/ground';
+import { tightestStretch } from '../../src/shared/ground';
 import { fx } from '../../src/shared/fixed';
-import type { OrderId, SeatId } from '../../src/shared/ids';
+import type { SeatId } from '../../src/shared/ids';
 import type { Command } from '../../src/shared/commands';
 import type { Scenario } from '../../src/shared/scenario';
-import { GROUP as G, ORDER, PATH, PROCESS, REGION, SERVICE, STOCK } from '../../src/shared/scenarios/grain-line-ids';
+import { GROUP as G, PATH, PROCESS, REGION, SERVICE, STOCK } from '../../src/shared/scenarios/grain-line-ids';
 import type { Sim } from '../../src/shared/sim';
 import { createSim } from '../../src/sim/clock';
-import { BUILDING, GOOD, grainLine as s, Ground, GROUND, LINE_WORK, SEAT, SITE, TECHNIQUE } from './ground';
+import { GOOD, grainLine as s, Ground, LINE_WORK, SEAT, SITE } from './ground';
 import { follow, kitchenRoute, railheadRoute, type Route } from './grain-routes';
 import { botGame, play } from './helpers';
 
@@ -118,20 +117,4 @@ describe('beside a winning route', () => {
     expect(without.rows.missed - withIt.rows.missed).toBe(fx(4));
   });
 
-  // A problem of design, set down so that a cure shows: see 'Open' in docs/BUILD_PLAN.md, job 8.
-  const kit = (site: number, technique: number, service: number | null) => ({ seat: SEAT.works, act: { type: 'setKit' as const, order: ORDER.kitYear3 as OrderId, site: site as never, technique: technique as never, way: 'fitter' as const, custody: 'commonPlan' as const, service: service as never } });
-  const put = (seat: SeatId, building: number, ground: number, group: number, shifts: number): Route[number] => (sim) => [{ seat, act: {
-    type: 'placeBuilding', building: building as never, spot: validSpots(s, sim.state, seat, building as never, ground as never)[0]!, start: true, crews: [{ group: group as never, sex: 'men', shifts: fx(shifts) }],
-  } }];
-  const fitterRides: Route[number] = (sim) => [{ seat: SEAT.works, act: { type: 'setOrder', order: ORDER.instructor, terms: { ...sim.state.orders[ORDER.instructor]!.terms, byRound: [1, 1, 1, 0].map(fx) } as never } }];
-  const workshop: Route = { 10: put(SEAT.harbour, BUILDING.schoolWorkshop, GROUND.harbour, G.settlement, 5), 11: (sim) => [...fitterRides(sim), kit(SITE.dockSchool, TECHNIQUE.workshop, SERVICE.worksSouth)] };
-  const jig: Route = { 10: put(SEAT.works, BUILDING.jig, GROUND.works, G.worksCooks, 4), 11: () => [kit(SITE.kitShop, TECHNIQUE.jig, null)] };
-  it.each([['railhead', railheadRoute], ['kitchen', kitchenRoute]] as const)('a workshop or a jig changes none of the four rows beside the %s', (_, route) => {
-    const plain = game(route);
-    for (const [more, technique] of [[workshop, TECHNIQUE.workshop], [jig, TECHNIQUE.jig]] as const) {
-      const other = game(both(route, more));
-      expect(other.kits).toContain(technique);
-      expect(other.rows).toEqual(plain.rows);
-    }
-  });
 });

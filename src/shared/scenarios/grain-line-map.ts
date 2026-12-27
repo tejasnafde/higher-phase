@@ -255,13 +255,13 @@ export const grainLineMap: MapDef = {
       uses: [{ key: 'open', name: 'Carrying water', effects: [{ kind: 'ecology', stock: STOCK.groundwater, amount: fx(-0.03) }] }],
     }),
     building({
-      id: BUILDING.schoolWorkshop, key: 'schoolWorkshop', name: 'School workshop', menu: 'works', size: { w: 2, d: 2 },
+      id: BUILDING.schoolWorkshop, key: 'schoolWorkshop', name: 'School workshop', menu: 'works', size: { w: 2, d: 2 }, buildable: false, // Kept for the campaign, like the jig shop.
       note: 'Machines to learn on. Twice the trainees in the same class, and no more grain and no fewer hours this year.',
       siteKinds: ['school'], touches: [besideRoad], most: 1, kit: oneKit, technique: TECHNIQUE.workshop,
       stages: [groundwork([need(GOOD.masonry, 1)], 5), fitting], uses: [{ key: 'open', name: 'Teaching', effects: [] }],
     }),
     building({
-      id: BUILDING.jig, key: 'jig', name: 'Jig shop', menu: 'works', size: { w: 2, d: 1 },
+      id: BUILDING.jig, key: 'jig', name: 'Jig shop', menu: 'works', size: { w: 2, d: 1 }, buildable: false,
       note: 'The Works keeps a kit to make the next ones with less labour. Whoever was promised that kit waits a year.',
       siteKinds: ['works'], most: 1, kit: oneKit, technique: TECHNIQUE.jig,
       stages: [groundwork([need(GOOD.steelwork, 1)], 4), fitting], uses: [{ key: 'open', name: 'Building kits', effects: [] }],
