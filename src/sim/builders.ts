@@ -83,6 +83,16 @@ function heldBack(c: Ctx, region: RegionId, place: number, coming: number): Extr
   const less = most.n - over;
   return { type: 'setOrder', order: most.order, terms: { ...most.terms, byRound: most.terms.byRound.map((n, i) => (i === place ? F(less) : n)) } };
 }
+/** What people go without because of an act, over the rounds played ahead: a machine that comes sooner is worth a lean round. */
+function cost(d: Desk, act: PlanningAct): number {
+  const missed = (then: PlanningAct | null) => missedIn(replay(d.w, d.s, (c) => {
+    if (then) applyPlanning(c, d.seat, then);
+    for (const p of [...(c.w.works?.projects ?? [])]) {
+      if (p.kit === null && goesUp(c, p)?.kit && !c.w.orders.some((o) => o.status === 'running' && o.terms.kind === 'kit' && o.terms.site === p.site)) promise(c, p);
+    }
+  }).trace);
+  return missed(act) - missed(null);
+}
 /** Holds grain back in the round a kit or goods for a building are due at home, when hands are too few for both. */
 function makeRoom(d: Desk): void {
   const { round } = d.w.clock;
@@ -94,7 +104,7 @@ function makeRoom(d: Desk): void {
     const act = heldBack(d.c, region, place, kits + goods);
     if (!act) continue;
     // A kit was weighed when the building was begun. A building can wait a round for its goods; people cannot wait for theirs.
-    const costs = kits > 0 ? 0 : missedIn(replay(d.w, d.s, (c) => { applyPlanning(c, d.seat, act); }).trace) - missedIn(d.replay().trace);
+    const costs = kits > 0 ? 0 : cost(d, act);
     if (costs <= 0) d.plan(act);
   }
 }
@@ -149,7 +159,7 @@ function answerAsks(d: Desk): void {
         type: 'offerOrder', title: `${at(s.goods, a.good).name} for the building at ${at(s.sites, p.site).name}`, recipient, firstRound: round, lastRound: round,
         terms: { kind: 'delivery', good: a.good, from, to, service: service.id, byRound: Array.from({ length: s.length.roundsPerYear }, (_, i) => F(i === place ? amount : 0)) },
       };
-      if (missedIn(replay(d.w, s, (x) => { applyPlanning(x, d.seat, offer); }).trace) <= missedIn(d.replay().trace)) d.plan(offer);
+      if (cost(d, offer) <= 0) d.plan(offer);
     }
   }
 }

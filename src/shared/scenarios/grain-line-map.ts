@@ -208,7 +208,7 @@ export const grainLineMap: MapDef = {
       uses: [{
         key: 'open', name: 'Storing grain', effects: [
           { kind: 'takesOver', process: PROCESS.plinthLoss, runs: fx(1) }, { kind: 'takesOver', process: PROCESS.coverStacks, runs: fx(1) },
-          { kind: 'loading', slots: fx(0.25) },
+          { kind: 'loading', slots: fx(0.125) },
         ],
       }],
       salvage: [need(GOOD.steelwork, 0.5)],

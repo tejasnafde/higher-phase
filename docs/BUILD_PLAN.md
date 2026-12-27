@@ -568,8 +568,8 @@ Values in `rules` for famine, bands and columns are from briefs 05 and 08, where
 they are tuning too. The corridor does not use them.
 
 ### New for the grain line
-All in `src/shared/scenarios/grain-line.ts` and `grain-line-map.ts`. Untuned: job 8
-changes them and brings this table up to date.
+All in `src/shared/scenarios/grain-line.ts` and `grain-line-map.ts`, as job 8 tuned
+them by playing both winning routes and four bots.
 
 | Where | Value | Why |
 |---|---|---|
@@ -578,15 +578,15 @@ changes them and brings this table up to date.
 | On hand in April beside the seed | 3.25 at the mandi, 1.25 of it for the Plain's own round | Two can go; the third is the seed |
 | The Schedule over the year | 3, 3, 2, 2 | Never more than the single line carries |
 | Loading by hand at the mandi | 2 loads a round | Eight a year; 0.79 of planned trains left (brief 09) |
-| Loading elsewhere | Harbour 3, Works 2, Junction 2; an old siding at the first and last | They should not bind in year one |
-| A siding | 7 to 12 cells; 0.2 steel and 0.1 masonry a cell; 8 shifts, 1 round; 1 load a round | A full train of about 700 m |
+| Loading elsewhere | Harbour 4, Works 2, Junction 3; an old siding at the first and last | They should not bind in year one |
+| A siding | 7 to 12 cells; 0.2 steel and 0.1 masonry a cell; 8 shifts, 1 round; loads nothing by itself | A full train of about 700 m. When it loaded one, it was the cheapest answer to everything |
 | Slots on the single line | 4, 3, 4, 5 by stretch; a loop adds 1; doubled 8 | No source gives a capacity (brief 09, section 13). One stretch must be the tightest |
 | Slots on the older line | 2, 2, 3 | A relief route, not a second trunk |
 | Slots on the double line | 10 | Easy south of Dadri |
 | Loop; second track | 2 steel, 1 masonry, 10 shifts, 2 rounds; 12 steel, 6 masonry, 20 shifts, 6 rounds | One is a year's choice, the other is out of reach |
-| Railhead | 2 masonry; 1 steel; kit. 8, 10 and 2 shifts. Loading 2 more | Fits one year with no round to spare |
-| Common kitchen | 2 masonry; 1 steel; kit. 6, 6 and 2 shifts. 10 shares at 0.2 grain and 0.3 shift | Three public shifts against fifteen at home. Brief 09 has a kitchen take over about half of home cooking: lower the runs if the route wins too easily |
-| Covered store | 1 masonry, 1 steel, 10 shifts, 2 rounds. Ends 5 shifts of covering and 0.25 load lost; loading 0.5 more | The loss is above the audit's figure, to be visible at all |
+| Railhead | 2 masonry; 1 steel; kit. 8, 10 and 2 shifts. Loading 3 more; 10 shifts to run, for any crew | Fits one year with no round to spare. The Plain's steel lays the siding, so the frame waits for the Works |
+| Common kitchen | 2 masonry; 1 steel; kit. 6, 6 and 2 shifts. 10 shares at 0.19 grain and 0.3 shift, never more than those near it eat | Three public shifts against fifteen at home. At 0.19 the eight loads feed the Harbour and leave a little over |
+| Covered store | 1 masonry, 1 steel, 10 shifts, 2 rounds; one at a site. Ends 5 shifts of covering and 0.25 load lost; loading 0.125 more | At 0.5 two stores met the Schedule without a kit |
 | Canteen; creche | 1 masonry, 5 shifts, 1 round each. 2 shares at 0.8 shift; 5 shifts of care for 2 | Something to build in the first round |
 | Housing | 2 masonry, 1 steel, 16 shifts, 2 rounds. 2 crews; 2 shifts of housework | |
 | Recharge well; lined watercourse | 0.5 masonry, 4 shifts, -0.01 m a round; 2 masonry, 8 shifts, -0.03 | Slow on purpose |
@@ -594,11 +594,32 @@ changes them and brings this table up to date.
 | Fall of the water table | 0.49 m a year: paddy 0.35, wheat 0.14; another crop 0.1 in place of 0.35 | The sum is brief 09's, starred: check it. The split is ours |
 | Limit on it | 1.5 m in all | As things are it falls 1.96 in four years, so something must change |
 | Freight budget | 60 | Loose until tuned |
-| Weeks | Settlement women 14 shifts, labourers' women 12, migrants 11.6, dockers and engineers 10, train crews 9.3 | Brief 09, section 6, at 6 hours a shift |
+| Weeks | Settlement women 14 shifts, labourers' women 12, migrants 11.6 and 11.3, dockers and engineers 10, train crews 8.3 to 8.6 | Brief 09, section 6, at 6 hours a shift |
 | Cooking at home | 1.5 shifts a week for each share | Near 18 hours a week for an average woman in a town (brief 09, section 5) |
-| Carrying sacks | 42 shifts a week | What the railhead ends |
+| Work at the mandi by hand | 27 shifts a week to weigh, fill and stack from April to December; 11 to load two trains; 5 to cover | What the railhead ends, with the wage. 42 in all, as in the draft, but split by who does it and when |
 | Steel; masonry | 1.5 loads a round at the Works; 1 a round at the Plain and at the Harbour | Steel for one project at a time |
-| In store at the opening | Steel 1.5, 1, 1, 2 and masonry 2, 2, 1, 1 at Plain, Harbour, Works, Junction | Each can begin one thing at once |
+| Roofs for those who come | 3 of 4 crews | Housing beside the mandi brings the fourth |
+| Another crop | 18 shifts against 16 for paddy; idle until chosen | It costs the owners two shifts and saves a quarter of a metre a year |
+| Seed kept to win | 1.8 of 2 loads | The store dips by rounding, not by choice |
+| Freight for the instructor | One seat, given up in a fitting round | A class or a fitter, not both |
+| In store at the opening | Steel 1.5, 1, 1, 2 and masonry 2, 2, 2, 2 at Plain, Harbour, Works, Junction | Each can begin one thing at once, and the last two a second |
+
+What each building does alone, in four years played by bots that may build nothing
+else. The four rows are those of the comparison; the grain is what is in store at the end.
+Nothing alone wins.
+
+| Built alone | Meals missed | Longest week | Grain in store | Freight, last year | What it changes besides |
+|---|---|---|---|---|---|
+| Nothing | 22 | 14 | 17 | 24 | |
+| Railhead | 23.6 | 14 | 17.7 | 27 | None missed once it runs, in year four. Labourers' women 12 to 9.5 |
+| Common kitchen | 0 | 12 | 17.8 | 22 | Settlement women 14 to 10.7 |
+| Covered store | 13.5 | 14 | 15.6 | 27 | Labourers' women 12 to 11.5 |
+| Canteen | 22 | 12.3 | 17 | 24 | 8 shifts a week fewer in all |
+| Creche | 22 | 12 | 17 | 24 | 25 shifts fewer in all; both groups' weeks cut |
+| Housing | 22 | 12 | 17 | 23 | Settlement women 14 to 12 |
+| Recharge well | 22 | 14 | 17 | 24 | Water table 1.96 to 1.34 m |
+| Lined watercourse | 22 | 14 | 17.1 | 24 | Water table 1.96 to 1.83 m |
+| Passing loop, school workshop, jig shop | 22 | 14 | 17 | 24 | Nothing in the rows alone. A loop adds a slot, a workshop a trained crew, a jig four shifts |
 
 ## Decisions the documents did not settle
 Made in stage one, and still standing:
