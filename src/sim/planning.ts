@@ -1,0 +1,290 @@
+// Practice: the acts a plan is made of. A draft on the desk and an adopted plan
+// run through the same function, so a preview and an adoption cannot differ.
+import type { PlanningAct, RefusalReason } from '../shared/commands';
+import type { SeatId } from '../shared/ids';
+import { id, type OrderId } from '../shared/ids';
+import type { OrderState } from '../shared/state';
+import type { OrderTerms, RotaLine } from '../shared/terms';
+import { at, F, leads, longestWeek, minute, ONE, recipesAt, type Ctx } from './base';
+import { bindsAll, checkCut, checkKit, checkTerms, isAmount, isRound, isText, known, oneOf, refused } from './check';
+import { setWeek, useTechnique } from './close';
+
+/** Whether new terms ask more of the giver than the old. */
+export function raises(old: OrderTerms | null, next: OrderTerms): boolean {
+  if (old === null || old.kind !== next.kind) return true;
+  if ((old.kind === 'delivery' && next.kind === 'delivery') || (old.kind === 'travel' && next.kind === 'travel')) {
+    const same = old.from === next.from && old.to === next.to && old.service === next.service
+      && (old.kind !== 'delivery' || next.kind !== 'delivery' || old.good === next.good);
+    return !same || next.byRound.some((n, i) => n > (old.byRound[i] ?? 0));
+  }
+  if (old.kind === 'crewLoan' && next.kind === 'crewLoan') return old.group !== next.group || old.to !== next.to || old.skill !== next.skill || next.crews > old.crews;
+  return JSON.stringify(old) !== JSON.stringify(next);
+}
+
+/** Enters a signature. The giver's ends compulsion; both make the order adopted between them. */
+export function sign(c: Ctx, o: OrderState, seat: SeatId): void {
+  if (!o.signedBy.includes(seat)) o.signedBy = [...o.signedBy, seat].sort((a, b) => a - b);
+  if (seat === o.giver && (o.basis === 'compulsory' || o.basis === 'emergency')) o.basis = 'voluntary';
+  if (o.recipient !== null && o.signedBy.includes(o.giver) && o.signedBy.includes(o.recipient)) {
+    c.ev.push({ type: 'orderAdopted', order: o.id });
+    minute(c, o.giver, { kind: 'orderAdopted', order: o.id });
+  }
+}
+
+function changed(c: Ctx, o: OrderState, seat: SeatId): void {
+  o.author = { seat, round: c.w.clock.round };
+  o.signedBy = [];
+  c.ev.push({ type: 'orderChanged', order: o.id, by: seat });
+  minute(c, seat, { kind: 'orderChanged', order: o.id });
+}
+
+/** Writes a new week, if it keeps to the working day and does not make housework or care vanish. */
+function setRota(c: Ctx, seat: SeatId, a: Extract<PlanningAct, { type: 'setRota' }>): RefusalReason | null {
+  const { s, w } = c;
+  if (!known(s.groups, a.group)) return 'unknownId';
+  const def = at(s.groups, a.group);
+  if (!leads(w, seat, def.region)) return 'notYourSeat';
+  if (a.week.length > 60) return 'limitReached';
+  const week: RotaLine[] = [];
+  for (const l of a.week) {
+    if (!oneOf(l.sex, 'women', 'men') || !oneOf(l.kind, 'assigned', 'household', 'care')) return 'notPossible';
+    if (!isAmount(l.shifts) || (l.shifts > 0 && def.crews[l.sex] === 0)) return 'badAmount';
+    if (l.kind === 'assigned') {
+      if (!known(s.sites, l.site)) return 'unknownId';
+      if (at(s.sites, l.site as number).region !== def.region || l.process !== null) return 'notPossible';
+    } else if (l.site !== null) return 'notPossible';
+    if (l.process !== null && (!known(s.processes, l.process) || at(s.processes, l.process).kind !== 'household' || l.kind !== 'household')) return 'notPossible';
+    if (l.shifts > 0) week.push({ sex: l.sex, kind: l.kind, site: l.site, process: l.process, shifts: F(l.shifts + 0) });
+  }
+  const total = (list: readonly RotaLine[], kind: RotaLine['kind']) => list.reduce((n, l) => n + (l.kind === kind && l.process === null ? l.shifts : 0), 0);
+  // Cooking can move into a common kitchen. The rest of the housework, and care, only change hands.
+  if (total(week, 'household') < total(def.week, 'household') || total(week, 'care') < total(def.week, 'care')) return 'badAmount';
+  for (const sex of ['women', 'men'] as const) {
+    const all = week.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0);
+    const paid = week.reduce((n, l) => n + (l.sex === sex && l.kind === 'assigned' ? l.shifts : 0), 0);
+    // A week has 168 hours.
+    if (all * s.rules.shiftHours > 168 * ONE * def.crews[sex]) return 'badAmount';
+    if (w.commonRules.workingDay !== null && paid * ONE > w.commonRules.workingDay * def.crews[sex]) return 'limitReached';
+  }
+  const before = longestWeek(w);
+  setWeek(c, a.group, week);
+  const after = longestWeek(w);
+  if (after.perCrew !== before.perCrew) {
+    c.ev.push({ type: 'longestWeekChanged', group: after.group, sex: after.sex, perCrew: after.perCrew, before: before.perCrew });
+  }
+  return null;
+}
+
+/** Works one planning act. It is refused before anything has changed. */
+export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReason | null {
+  const { s, w } = c;
+  if (w.clock.phase === 'congress') return 'wrongPhase';
+  const own = (region: number) => leads(w, seat, region as never);
+  switch (a.type) {
+    case 'setFinalUse': case 'setFloor': {
+      if (!known(s.regions, a.region) || !known(s.goods, a.good)) return 'unknownId';
+      if (!own(a.region)) return 'notYourSeat';
+      if (!isAmount(a.perRound)) return 'badAmount';
+      const list = a.type === 'setFloor' ? w.planned.floors : w.planned.finalUses;
+      const row = list.find((r) => r.region === a.region && r.good === a.good);
+      if (row) row.perRound = a.perRound;
+      else {
+        list.push({ region: a.region, good: a.good, perRound: a.perRound });
+        list.sort((x, y) => x.region - y.region || x.good - y.good);
+      }
+      return null;
+    }
+    case 'setLimit': {
+      const l = a.limit;
+      let clean: typeof l;
+      if (l.kind === 'week') {
+        if (!known(s.groups, l.group)) return 'unknownId';
+        if (!own(at(s.groups, l.group).region)) return 'notYourSeat';
+        clean = { kind: 'week', group: l.group, shifts: l.shifts };
+      } else if (l.kind === 'ecology') {
+        if (!known(s.regions, l.region) || !known(s.stocks, l.stock)) return 'unknownId';
+        if (!own(l.region)) return 'notYourSeat';
+        clean = { kind: 'ecology', region: l.region, stock: l.stock, perYear: l.perYear };
+      } else if (l.kind === 'good') {
+        if (!known(s.regions, l.region) || !known(s.goods, l.good)) return 'unknownId';
+        if (!own(l.region)) return 'notYourSeat';
+        clean = { kind: 'good', region: l.region, good: l.good, perRound: l.perRound };
+      } else return 'notPossible';
+      const place = (x: typeof l) => (x.kind === 'week' ? `week ${x.group}` : x.kind === 'ecology' ? `ecology ${x.region} ${x.stock}` : `good ${x.region} ${x.good}`);
+      if (!a.remove && !isAmount(clean.kind === 'week' ? clean.shifts : clean.kind === 'ecology' ? clean.perYear : clean.perRound)) return 'badAmount';
+      w.planned.limits = w.planned.limits.filter((x) => place(x) !== place(clean));
+      if (!a.remove) w.planned.limits.push(clean);
+      w.planned.limits.sort((x, y) => (place(x) < place(y) ? -1 : 1));
+      return null;
+    }
+    case 'setReserve': {
+      if (!known(s.sites, a.site) || !known(s.goods, a.good)) return 'unknownId';
+      if (!own(at(s.sites, a.site).region)) return 'notYourSeat';
+      if (!oneOf(a.purpose, 'seed', 'emergency', 'working') || at(s.goods, a.good).lasts !== 'stored') return 'notPossible';
+      if (!isAmount(a.amount)) return 'badAmount';
+      const site = at(w.sites, a.site);
+      const before = site.reserves.find((r) => r.good === a.good && r.purpose === a.purpose)?.amount ?? 0;
+      site.reserves = site.reserves.filter((r) => r.good !== a.good || r.purpose !== a.purpose);
+      if (a.amount > 0) site.reserves.push({ good: a.good, amount: a.amount, purpose: a.purpose });
+      site.reserves.sort((x, y) => x.good - y.good || (x.purpose < y.purpose ? -1 : 1));
+      if (a.amount < before) c.ev.push({ type: 'reserveOpened', site: a.site, good: a.good, amount: F(before - a.amount), purpose: a.purpose });
+      return null;
+    }
+    case 'setRuns': {
+      if (!known(s.sites, a.site) || !known(s.processes, a.process)) return 'unknownId';
+      if (!own(at(s.sites, a.site).region)) return 'notYourSeat';
+      const recipe = recipesAt(c, a.site).find((r) => r.process === a.process && r.def.kind === 'work');
+      const row = w.planned.runs.find((r) => r.site === a.site && r.process === a.process);
+      if (!recipe || !row) return 'notPossible';
+      if (a.byRound.length !== s.length.roundsPerYear || !a.byRound.every((n) => isAmount(n) && n <= recipe.cap)) return 'badAmount';
+      row.byRound = a.byRound.map((n) => F(n + 0));
+      return null;
+    }
+    case 'setRota': return setRota(c, seat, a);
+    case 'train': {
+      if (!known(s.groups, a.group) || !known(s.skills, a.skill) || !known(s.sites, a.site)) return 'unknownId';
+      const def = at(s.groups, a.group);
+      if (!own(def.region)) return 'notYourSeat';
+      const site = at(s.sites, a.site);
+      if (!recipesAt(c, a.site).some((r) => r.def.trains.some((t) => t.skill === a.skill))) return 'notPossible';
+      if (site.region !== def.region && !s.services.some((v) => {
+        const stops = at(c.ix.stops, v.id);
+        return at(w.services, v.id).runs && v.passengerSeats > 0 && stops.includes(def.region) && stops.includes(site.region);
+      })) return 'notPossible';
+      const group = at(w.groups, a.group);
+      const trained = group.skills.reduce((n, k) => n + (k.skill === a.skill ? k.crews : 0), 0);
+      const others = group.away.filter((x) => x.where === 'training' && (x.class?.site !== a.site || x.class.skill !== a.skill));
+      const learning = others.reduce((n, x) => n + (x.class?.skill === a.skill ? x.crews : 0), 0);
+      if (!isAmount(a.crews) || a.crews + trained + learning > def.crews.women + def.crews.men) return 'badAmount';
+      group.away = [...group.away.filter((x) => x.where !== 'training'), ...others];
+      if (a.crews > 0) group.away.push({ crews: a.crews, where: 'training', until: null, class: { skill: a.skill, site: a.site } });
+      return null;
+    }
+    case 'setOrder': {
+      const o = w.orders.find((x) => x.id === a.order);
+      if (!o) return 'unknownId';
+      if (o.status === 'ended' || o.terms.kind !== a.terms.kind || bindsAll(o.terms)) return 'notPossible';
+      if (seat !== o.giver && seat !== o.recipient) return 'notYourSeat';
+      if (a.terms.kind === 'kit') return setKit(c, seat, o, a.terms);
+      const terms = checkTerms(c, o.giver, a.terms, o.id);
+      if (refused(terms)) return terms;
+      if (seat !== o.giver && raises(o.terms, terms)) return 'notYourSeat';
+      o.terms = terms;
+      changed(c, o, seat);
+      sign(c, o, seat);
+      return null;
+    }
+    case 'offerOrder': {
+      if (bindsAll(a.terms)) return 'needsCongress';
+      if (w.commonRules.startsSuspended) return 'startsSuspended';
+      if (!isText(a.title, 120) || a.title.length === 0) return 'notPossible';
+      if (a.recipient !== null && (!known(s.seats, a.recipient) || a.recipient === seat)) return 'unknownId';
+      if (!isRound(a.firstRound) || a.firstRound < w.clock.round || (a.lastRound !== null && (!isRound(a.lastRound) || a.lastRound < a.firstRound))) return 'badAmount';
+      if (w.orders.filter((o) => o.status !== 'ended').length >= 200) return 'limitReached';
+      const terms = checkTerms(c, seat, a.terms, null);
+      if (refused(terms)) return terms;
+      const order: OrderState = {
+        id: id<OrderId>(w.nextIds.order), title: a.title, giver: seat, recipient: a.recipient, terms, basis: 'voluntary', signedBy: [seat],
+        firstRound: a.firstRound, lastRound: a.lastRound, status: 'running', claim: null, author: { seat, round: w.clock.round },
+      };
+      w.nextIds.order += 1;
+      w.orders.push(order);
+      c.ev.push({ type: 'orderChanged', order: order.id, by: seat });
+      return null;
+    }
+    case 'signOrder': {
+      const o = w.orders.find((x) => x.id === a.order);
+      if (!o) return 'unknownId';
+      if (seat !== o.giver && seat !== o.recipient) return 'notYourSeat';
+      if (o.status === 'ended' || o.status === 'unsettled' || o.signedBy.includes(seat)) return 'notPossible';
+      sign(c, o, seat);
+      return null;
+    }
+    case 'setService': {
+      if (!known(s.services, a.service)) return 'unknownId';
+      if (!at(c.ix.stops, a.service).some((r) => own(r))) return 'notYourSeat';
+      if (!known(s.rules.windows, a.window)) return 'unknownId';
+      const row = at(w.services, a.service);
+      row.runs = a.runs === true;
+      row.window = a.window;
+      row.priority = a.priority === true;
+      return null;
+    }
+    case 'setKit': {
+      const o = w.orders.find((x) => x.id === a.order);
+      if (!o) return 'unknownId';
+      if (seat !== o.giver) return 'notYourSeat';
+      if (o.terms.kind !== 'kit' || o.status === 'ended') return 'notPossible';
+      return setKit(c, seat, o, {
+        kind: 'kit', kitType: o.terms.kitType, site: a.site, technique: a.technique, way: a.way, custody: a.custody, service: a.service,
+      });
+    }
+    case 'setTechnique': {
+      if (!known(s.sites, a.site) || !known(s.techniques, a.technique)) return 'unknownId';
+      const site = at(s.sites, a.site);
+      if (!own(site.region)) return 'notYourSeat';
+      const card = at(s.techniques, a.technique);
+      if (!site.techniques.includes(a.technique) || !card.open || at(w.sites, a.site).technique === a.technique) return 'notPossible';
+      const kits = w.kits.filter((k) => k.site === a.site && k.technique === a.technique && k.status === 'inUse').length;
+      if (card.kits.kitType !== null && kits < card.kits.count) return 'notPossible';
+      useTechnique(c, a.site, a.technique);
+      return null;
+    }
+    case 'setGovernance': {
+      if (!known(s.sites, a.site)) return 'unknownId';
+      if (!own(at(s.sites, a.site).region)) return 'notYourSeat';
+      const g = a.governance;
+      if (!oneOf(g.direction, 'director', 'directorUnderCommittee', 'jointTeam', 'council') || !oneOf(g.chosenBy, 'appointed', 'elected', 'lot')
+        || !oneOf(g.incentive, 'none', 'premium', 'training', 'betterWork', 'collectiveBonus', 'appeal')) return 'notPossible';
+      if (!isAmount(g.floorShifts)) return 'badAmount';
+      at(w.sites, a.site).governance = {
+        direction: g.direction, chosenBy: g.chosenBy, recallable: g.recallable === true, floorShifts: g.floorShifts, incentive: g.incentive,
+        pieceRates: g.pieceRates === true,
+      };
+      return null;
+    }
+    case 'setSocialProduct': {
+      if (s.socialProduct === null) return 'notPossible';
+      const cut = checkCut(a.cut);
+      if (refused(cut)) return cut;
+      w.planned.socialProduct = cut;
+      return null;
+    }
+    case 'freeGood': {
+      if (!known(s.regions, a.region) || !known(s.goods, a.good)) return 'unknownId';
+      if (!own(a.region)) return 'notYourSeat';
+      setFree(c, a.good, a.region, a.free === true);
+      return null;
+    }
+    default: return 'notPossible';
+  }
+}
+
+/** Makes a good free in a region, or ends that. */
+export function setFree(c: Ctx, good: number, region: number, free: boolean): void {
+  const row = at(c.w.goods, good);
+  const r = at(c.w.regions, region).id;
+  if (row.freeIn.includes(r) === free) return;
+  row.freeIn = free ? [...row.freeIn, r].sort((a, b) => a - b) : row.freeIn.filter((x) => x !== r);
+  c.ev.push({ type: 'goodFreed', good: row.id, region: r, free });
+  if (free) minute(c, at(c.w.regions, r).seat, { kind: 'goodFreed', good: row.id });
+}
+
+/** Settles a kit order, while its kit is still in store. */
+function setKit(c: Ctx, seat: SeatId, o: OrderState, asked: Extract<OrderTerms, { kind: 'kit' }>): RefusalReason | null {
+  const { s, w } = c;
+  if (seat !== o.giver) return 'notYourSeat';
+  if (w.commonRules.startsSuspended || o.status === 'suspended') return 'startsSuspended';
+  if (o.basis === 'adopted') return 'needsCongress';
+  const old = o.terms;
+  if (old.kind !== 'kit' || w.kits.some((k) => (k.status === 'moving' || k.status === 'waitingForCrew') && k.site === old.site && k.technique === old.technique)) return 'notPossible';
+  const terms = checkKit(c, seat, { ...asked, kitType: old.kitType }, o.id);
+  if (refused(terms)) return terms;
+  o.terms = terms;
+  o.status = 'running';
+  const to = at(w.regions, at(s.sites, terms.site as number).region).seat;
+  o.recipient = to === seat ? null : to;
+  changed(c, o, seat);
+  sign(c, o, seat);
+  return null;
+}
