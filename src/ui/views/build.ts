@@ -68,7 +68,8 @@ export function ghostCard(env: Game, m: Model): VNode | null {
   const starting = mode.kind === 'line' && !m.laid && what.kind === 'line' && what.place.kind === 'ground';
   if (starting) return box(true, h('b', null, 'It starts here'));
   const ground = what.kind === 'building' ? what.spot.ground : what.place.kind === 'ground' ? what.place.spot.ground : null;
-  const reasons = [...new Set(mode.reasons.map((r) => firstReason(env, ground, [r])!))];
+  // The card leads with what the menu says, then the rest.
+  const reasons = [...new Set([mode.reasons, ...mode.reasons.map((r) => [r])].flatMap((r) => firstReason(env, m, ground, r) ?? []))];
   const n = needsOf(env, m, whatOf(what));
   const cells = what.kind === 'line' && what.place.kind === 'ground' ? what.place.spot.length : 0;
   const length = cells > 0 ? `${cap(count(fx(cells)))} ${cells === 1 ? 'cell' : 'cells'}` : null;

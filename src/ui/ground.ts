@@ -8,11 +8,11 @@ import { buildingCells, checkBuilding, checkLineWork, plotAt, stretchSlots, terr
 import type { BuildingTypeId, GoodId, GroundId, GroupId, LineWorkId, PlotId, ProjectId, RegionId, SeatId, SkillId, StretchId } from '../shared/ids';
 import type { Sex } from '../shared/terms';
 import type { MapMode, ScreenPoint, Target } from '../shared/view';
-import type { BuildingSpot, Cell, LinePlace, PlacementReason, PlotDef, StageDef, Terrain, TrackSpot, Turn, WorkWhat } from '../shared/works';
+import type { BuildingSpot, Cell, LinePlace, PlacementReason, PlotDef, StageDef, Terrain, TouchRule, TrackSpot, Turn, WorkWhat } from '../shared/works';
 import { siteOfWork } from './desk';
 import { forecast, inStore, kept, localRegions, planned } from './look';
 import { command, type Game, type Menu, type Model, type Placing } from './model';
-import { placementLine } from './words';
+import { placementLine, uncap } from './words';
 
 export type Ghost = Extract<MapMode, { kind: 'build' | 'line' }>;
 const seatOf = (env: Game): SeatId => env.seat ?? (0 as SeatId);
@@ -213,11 +213,51 @@ export function under(env: Game, ground: GroundId, r: PlacementReason): Terrain[
   const g = mapOf(env).grounds[ground]!;
   return r.kind === 'wrongGround' ? [...new Set(r.cells.map((c) => terrainAt(g, c.x, c.y)).filter((t): t is Terrain => t !== null))] : [];
 }
+/** Something a building must stand beside that is not on this ground yet. */
+export interface FirstStep {
+  /** What to do, in the words of the card, the menu and the ghost alike. */
+  words: string;
+  /** The work that brings it, or null when it is under way or nobody can build it. */
+  take: BuildRow['what'] | null;
+  /** The work that is bringing it. */
+  project: ProjectId | null;
+}
+/** What has to be there before a rule about standing beside something can be met anywhere on a ground, or null when it can be met. */
+function stepFor(env: Game, m: Model, ground: GroundId, rule: TouchRule): FirstStep | null {
+  const { works } = planned(env, m);
+  const { lineWorks, buildingTypes } = mapOf(env);
+  if (!works) return null;
+  if (rule.what === 'track') {
+    const here = works.tracks.filter((t) => t.spot.ground === ground);
+    if (here.some((t) => t.spot.length >= rule.length)) return null;
+    const def = lineWorks.find((w) => w.kind === 'siding' && w.maxCells >= rule.length);
+    const name = uncap(def?.name ?? 'siding');
+    const coming = works.projects.find((p) => p.what.kind === 'line' && p.what.place.kind === 'ground' && p.what.place.spot.ground === ground && p.what.place.spot.length >= rule.length);
+    if (coming) return { words: `The ${name} is not laid yet`, take: null, project: coming.id };
+    return { words: here.length > 0 ? `Lay a ${name} of ${rule.length} cells or more first` : `Lay a ${name} first`, take: def ? { kind: 'line', work: def.id } : null, project: null };
+  }
+  if (rule.what === 'building' && rule.type !== null) {
+    if (works.buildings.some((b) => b.type === rule.type && b.spot.ground === ground)) return null;
+    const def = buildingTypes[rule.type]!;
+    const coming = works.projects.find((p) => p.what.kind === 'building' && p.what.type === rule.type && p.what.spot.ground === ground);
+    if (coming) return { words: `The ${uncap(def.name)} is not built yet`, take: null, project: coming.id };
+    return { words: `Build a ${uncap(def.name)} first`, take: def.buildable ? { kind: 'building', building: def.id } : null, project: null };
+  }
+  return null;
+}
+/** The first thing a type of building still waits for on a ground, by its own rules. */
+export function firstStep(env: Game, m: Model, building: BuildingTypeId, ground: GroundId): FirstStep | null {
+  for (const rule of mapOf(env).buildingTypes[building]!.touches) { const s = stepFor(env, m, ground, rule); if (s) return s; }
+  return null;
+}
+
 /** What a player can do something about comes first: a thing that is missing beside it, then where it lies. */
-export function firstReason(env: Game, ground: GroundId | null, reasons: readonly PlacementReason[]): string | null {
+export function firstReason(env: Game, m: Model, ground: GroundId | null, reasons: readonly PlacementReason[]): string | null {
   const order: PlacementReason['kind'][] = ['notYourRegion', 'notYourWork', 'startsSuspended', 'tooMany', 'wrongSite', 'notTouching'];
   const r = order.map((k) => reasons.find((x) => x.kind === k)).find(Boolean) ?? reasons[0];
-  return r ? placementLine(env, r, ground === null ? [] : under(env, ground, r)) : null;
+  if (!r) return null;
+  const step = r.kind === 'notTouching' && ground !== null ? stepFor(env, m, ground, r.rule) : null;
+  return step?.words ?? placementLine(env, r, ground === null ? [] : under(env, ground, r));
 }
 
 /** What stands under an entry of the menu, or everything: what fits the plot, or the district, first. */
@@ -242,7 +282,7 @@ export function buildRows(env: Game, m: Model, menu: Menu | null, plot: PlotId |
       const at = p ?? startPlot(env, t.id, ground);
       rows.push({
         id: `type:${t.id}`, what: { kind: 'building', building: t.id }, name: t.name, note: t.note, cost: costOf(t.stages, t.kit !== null),
-        against: fits ? null : at ? firstReason(env, at.ground, bestSpot(env, m, t.id, at).reasons) ?? 'It fits nowhere here' : 'It fits nowhere here',
+        against: fits ? null : at ? firstReason(env, m, at.ground, bestSpot(env, m, t.id, at).reasons) ?? 'It fits nowhere here' : 'It fits nowhere here',
       });
     }
     return [...rows.filter((r) => r.against === null), ...rows.filter((r) => r.against !== null)];
