@@ -242,8 +242,8 @@ campaign and the build order".
      Capital vol. 1, ch. 15, as read in brief 07). *Hold technique,
      redistribute:* no new kit here; share the work, send the kit elsewhere,
      reduce final use. The last has no support in Stalin or Mao. It is this
-     game's own option, made necessary by planetary limits, and it is open
-     for the owner's ruling. "Do both" is lawful: the large guides the small.
+     game's own option, made necessary by planetary limits, and its cost is
+     shown: needs that only new plant can meet stay unmet. "Do both" is lawful: the large guides the small.
    - **The mastery gap.** A new kit runs below its rated output until trained
      crews close the gap. Time alone does not.
    - **A transfer that equalises** arrives with five lamps lit: no claim is
@@ -500,7 +500,7 @@ Where the lead followed the co-designer's review (05) and where not.
 | A standing force | Allowed, minuted as a departure with a disbanding date (owner, briefs 06 and 08) | State and Revolution replaces the standing army with the armed people. |
 | One vote per delegation | Kept; a Congress may change it (owner) | A federal rule while the national question is open. |
 | Trade in means of production | The Congress chooses what may be traded (owner) | Stalin and Mao disagree; players may hold either line. |
-| "Hold technique, redistribute" | Open: the owner has not ruled | Neither Stalin nor Mao supports it; planetary limits argue for it. |
+| "Hold technique, redistribute" | Kept as a vote, labelled as the game's own option with its cost shown (owner) | Neither Stalin nor Mao supports it; planetary limits argue for it. |
 | Fronts and armed holdouts | A core system, in the campaign from the start, using the shared crews and stores (owner, against 05) | The old order does not leave quietly, and the withering of the state means nothing if nothing had to be defended. |
 | Ten systems | Nine, with contradictions moved into Congress and uneven development merged with the planet | 05 would defer most of them; the owner asked for one whole plan. |
 
