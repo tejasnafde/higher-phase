@@ -6,8 +6,10 @@ import { id, type OrderId } from '../../src/shared/ids';
 import type { Frame } from '../../src/shared/net';
 import { openingState } from '../../src/shared/opening';
 import { corridor, GOOD, KIT_USE, REGION, SEAT, SERVICE, SITE } from './fixture';
+import { SCENARIOS } from '../../src/shared/scenarios';
 import type { ViewState } from '../../src/shared/view';
 
+const line = SCENARIOS.find((s) => s.map)!;
 const view = (more: Partial<ViewState> = {}): ViewState => ({
   scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, ...more,
 });
@@ -57,4 +59,16 @@ test('place on the map is place between the ears, and height is distance', () =>
   expect(high!.gain).toBeLessThan(plain!.gain);
   const [away] = cuesOf(frame(train), view({ focus: { kind: 'region', region: REGION.harbour } })).cues;
   expect(away!.gain).toBeLessThan(plain!.gain);
+});
+
+test('on a map a train is heard when it leaves, and a work is heard as it rises', () => {
+  const heard = (e: SimEvent): string[] =>
+    cuesOf({ ...frame(e), scenario: line, state: openingState(line, 1, [SEAT.harbour]) }, view()).cues.map((c) => c.sound);
+  const work = { project: id(0), site: line.sites[0]!.id } as const;
+  expect(heard(train)).toEqual([]);
+  expect(heard({ type: 'trainDeparted', service: line.services[0]!.id, region: REGION.harbour, freight: fx(3), seats: fx(0) } as SimEvent)).toEqual(['train']);
+  expect(heard({ type: 'constructionStage', ...work, stage: 1 } as SimEvent)).toEqual(['crate']);
+  expect(heard({ type: 'constructionCompleted', ...work, building: null, track: null, stretch: null } as SimEvent)).toEqual(['kit']);
+  expect(heard({ type: 'projectPlaced', ...work, seat: SEAT.harbour, what: {} } as unknown as SimEvent)).toEqual(['stamp']);
+  expect(heard({ type: 'projectPlaced', ...work, seat: SEAT.plain, what: {} } as unknown as SimEvent)).toEqual([]);
 });

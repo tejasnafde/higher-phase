@@ -21,7 +21,7 @@ export interface UiDeps {
   /** For sounds of the interface and the volume settings. */
   audio: Pick<GameAudio, 'play' | 'setVolume'>;
   /** To ask what is under the cursor and where to hang a label. */
-  renderer: Pick<GameRenderer, 'pick' | 'pickToward' | 'project' | 'projectCell' | 'bearing' | 'camera'>;
+  renderer: Pick<GameRenderer, 'pick' | 'pickToward' | 'project' | 'projectCell' | 'bearing' | 'camera' | 'quality' | 'setQuality'>;
   /** Finds a scenario by key. */
   findScenario: FindScenario;
   /** Keys of the scenarios that can be played, in the order of the menu. */
