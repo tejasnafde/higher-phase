@@ -14,7 +14,7 @@
 }
 .ui { position: absolute; inset: 0; }
 .ui.large { font-size: 19.5px; }
-.ui.framed { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.ui.framed { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
 .ui *, .ui *::before { box-sizing: border-box; }
 .ui h1, .ui h2, .ui h3, .ui h4, .ui p, .ui ul, .ui ol, .ui dl, .ui dd, .ui blockquote { margin: 0; padding: 0; }
 .ui ul, .ui ol { list-style: none; }
@@ -59,7 +59,7 @@
 .foot .cell.on, .foot .cell.on small { background: var(--chalk); color: var(--night); }
 .say { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; padding: 5px 18px 3px; min-height: 30px; font-size: 17px; }
 .say p { flex: 1; min-width: 0; color: var(--chalk); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.say .notice, .say .guide { font-weight: 700; }
+.say .notice, .say .guide, .say .news { font-weight: 700; } .say .news { flex: 0 1 auto; } .say .news b { margin-left: 14px; text-decoration: underline; text-underline-offset: 3px; }
 .keys { display: flex; gap: 14px; color: var(--dust); white-space: nowrap; font-size: 15px; }
 .keys kbd { font: 700 14px/1 var(--table); color: var(--night); background: var(--dust); padding: 1px 6px; margin-right: 5px; }
 .foot .bar { display: flex; align-items: stretch; height: 44px; border-top: 1px solid #3a4147; }
@@ -71,8 +71,15 @@
 .clock li:last-child { border-right-width: 1px; } .clock li.past { background: #3a4147; color: var(--chalk); } .clock li.now { color: var(--chalk); font-weight: 700; }
 .clock li.now::before { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--done); background: var(--chalk); }
 .clock .phase { display: none; }
-.builds { flex: 1; display: flex; align-items: stretch; justify-content: center; border: solid #3a4147; border-width: 0 1px; min-width: 0; }
-.builds .entry { display: grid; place-items: center; padding: 0 13px; font: 700 15px/1 var(--head); }
+/* What may come: the round and the name small, the worst that is open large, and how likely. What does not fit wraps out of sight. */
+.clock li.has::after { content: ''; position: absolute; right: 2px; top: 2px; border: 4px solid transparent; border-top-color: var(--dust); border-right-color: var(--dust); } .clock li.bad::after { border-top-color: var(--lamp); border-right-color: var(--lamp); }
+.clock li.cell.on { background: var(--chalk); color: var(--night); }
+.outlook { display: flex; flex: 0 1 auto; flex-wrap: wrap; min-width: 172px; height: 43px; overflow: hidden; border-left: 1px solid #3a4147; }
+.may { flex: 1 0 172px; max-width: 270px; min-width: 0; overflow: hidden; height: 43px; padding: 5px 12px 0; line-height: 1.1; white-space: nowrap; color: var(--dust); border-right: 1px solid #3a4147; }
+.may small { display: block; font-size: 14px; } .may small { overflow: hidden; text-overflow: ellipsis; } .may b { display: flex; font-size: 16px; font-weight: 400; } .may b span { overflow: hidden; text-overflow: ellipsis; } .may i { flex: none; font-style: normal; }
+.may.hurts b { color: var(--chalk); font-weight: 700; } .may.hurts { box-shadow: inset 0 -4px 0 var(--chalk); } .may.cell.on b { color: var(--night); }
+.builds { flex: 1 0 auto; display: flex; align-items: stretch; justify-content: center; border: solid #3a4147; border-width: 0 1px; min-width: 0; }
+.builds .entry { display: grid; place-items: center; white-space: nowrap; padding: 0 13px; font: 700 15px/1 var(--head); }
 .builds .entry.here { background: var(--paper); color: var(--ink); } .builds .down { color: var(--dust); font-weight: 400; margin-left: 10px; }
 .builds .button { align-self: center; border-color: var(--dust); margin: 0 6px; } .builds .what { align-self: center; font: 700 17px/1 var(--head); margin-right: 16px; }
 .builds .button.strong { outline: 0; border-color: var(--chalk); }
@@ -82,6 +89,7 @@
 .foot .desk .button { display: grid; place-items: center; border: 0; border-left: 1px solid #3a4147; padding: 0 11px; white-space: nowrap; }
 .foot .desk .button.strong { outline: 0; background: var(--chalk); color: var(--night); font-weight: 700; } .foot .desk .button.strong.on { background: var(--lamp); }
 .foot .desk .button.faint { display: none; } .foot .desk .button.done { color: var(--dust); }
+@media (max-width: 1400px) { .builds .entry { padding: 0 8px; } .outlook .may { padding: 5px 8px 0; } .foot .desk .button { padding: 0 8px; } .desk .draft { padding: 5px 6px 0; } }
 
 /* Over the map: only paper stops the pointer. */
 .ui.over, .ui.over .onmap { pointer-events: none; }
@@ -129,6 +137,9 @@
 /* Panels of things. */
 .thing .foreign { font-weight: 700; } .panel .note { color: var(--soft); }
 .stands { background: var(--red); color: var(--chalk); padding: 8px 12px 10px; margin: 0 0 10px; } .stands p { font: 700 18px/1.2 var(--head); } .stands .button { margin-top: 8px; border-color: var(--chalk); } .stands .button.on { background: var(--chalk); color: var(--red); }
+.may-be { border-top: 3px solid var(--ink); } .may-be li { display: grid; grid-template-columns: 1fr auto; padding: 6px 0; border-bottom: 1px solid #11161c60; line-height: 1.2; }
+.may-be small { grid-column: 1 / -1; } .may-be .out { color: var(--soft); } .may-be .out b { font-weight: 400; text-decoration: line-through; }
+.can li { padding: 4px 0 4px 14px; border-left: 4px solid var(--ink); margin-bottom: 5px; line-height: 1.25; }
 .steps-of { border-top: 3px solid var(--ink); counter-reset: s; margin-bottom: 6px; }
 .steps-of li { display: grid; grid-template-columns: 1fr auto; padding: 5px 0 5px 12px; border-bottom: 1px solid #11161c60; border-left: 4px solid transparent; line-height: 1.2; }
 .steps-of small { grid-column: 1 / -1; } .steps-of .past { color: var(--soft); } .steps-of .past b { text-decoration: line-through; } .steps-of .now { border-left-color: var(--ink); }

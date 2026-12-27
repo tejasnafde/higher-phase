@@ -4,6 +4,7 @@
 import { otherEnd } from './route';
 import type { BuildingTypeId, LineWorkId, OrderId, ProjectId, ServiceId, StretchId } from '../shared/ids';
 import type { Intent } from '../shared/input';
+import type { News } from './news';
 import type { CameraScale, MapMode, ScreenPoint, Target } from '../shared/view';
 import type { TrackSpot, Turn } from '../shared/works';
 import { alertsOf, pins, type Alarm } from './alerts';
@@ -11,7 +12,7 @@ import {
   buildGhost, cellPoint, checkDemolish, firstReason, firstSpot, firstStretch, groundUnder, heldLine, holdOf, lineGhost, midOf, nearSiding, nextSpot, ownStretches, sidingsFor, spotAround, standing, stretchTo, toward,
   type BuildRow,
 } from './ground';
-import { planned } from './look';
+import { keeper, planned, setsTrains } from './look';
 import { go, looking, openPanel, refuse, type Game, type Model, type Result } from './model';
 import { serviceName, seatName } from './words';
 import { trainsFor } from './views/kits';
@@ -54,6 +55,7 @@ export const take = (m: Model, env: Game, what: BuildRow['what'], at: ScreenPoin
   (what.kind === 'building' ? enterBuild(m, env, what.building, at, plot) : enterLine(m, env, what.work, at));
 
 export function enterRoute(m: Model, env: Game, service: ServiceId): Result {
+  if (!setsTrains(env)) return refuse(m, `${seatName(env, keeper(env))} sets which way a train goes.`);
   return { model: { ...m, ...HELD, mode: { kind: 'route', service, route: [], joins: false }, selection: { kind: 'service', service } }, sound: 'paper', look: { target: { kind: 'service', service }, scale: 'region' } };
 }
 export function enterDemolish(m: Model, env: Game, onto: Target | null = null): Result {
@@ -92,6 +94,14 @@ export const select = (m: Model, t: Target): Result => ({ model: { ...looking(m)
 /** Goes to an alert and opens its card. */
 export function openAlarm(m: Model, a: Alarm): Result {
   return { model: { ...looking(m), screen: 'map', selection: a.at, alert: a.key, panels: [a.card ?? { kind: 'thing' }], notice: null }, sound: 'paper', look: { target: a.at, scale: scaleFor(a.at) } };
+}
+
+/** Goes to where a piece of news happened. */
+export function openNews(m: Model, n: News): Result {
+  const news = m.news.filter((x) => x !== n);
+  if (!n.at && !n.panel) return go(m, { news });
+  const map: Model = { ...looking(m), news, screen: 'map', held: null, selection: n.at, alert: null, panels: n.panel ? [n.panel] : [], notice: null };
+  return { model: map, sound: 'paper', ...(n.at ? { look: { target: n.at, scale: scaleFor(n.at) } } : {}) };
 }
 
 /** Where a thing of the Congress stands on the ground. */
@@ -187,7 +197,8 @@ function lays(m: Model, env: Game, mode: Extract<MapMode, { kind: 'line' }>, i: 
   const put = (): Result => {
     const { place } = mode;
     if (!place) return refuse(m, def.kind === 'siding' ? 'There is no ground under the cursor.' : 'Point at a stretch of line.');
-    const ghost = lineGhost(env, m, work, place);
+    // A press asks the simulation too, when it was not asked while the hand moved.
+    const ghost = place.kind === 'ground' ? heldLine({ ...env, calm: true }, m, work, place) : lineGhost(env, m, work, place);
     if (ghost.reasons.length > 0) return refuse({ ...m, mode: ghost }, `${firstReason(env, m, place.kind === 'ground' ? place.spot.ground : null, ghost.reasons)}.`);
     return openPanel(m, { kind: 'place', what: { kind: 'line', work, place }, start: true, crews: [] });
   };

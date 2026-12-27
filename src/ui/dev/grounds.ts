@@ -25,16 +25,19 @@ const kit = by(SEAT.works, { type: 'setKit', order: ORDER.kitYear1, site: SITE.m
 const kitchen = by(SEAT.harbour, { type: 'placeBuilding', building: BUILDING.commonKitchen, spot: { ground: GROUND.harbour, x: 12, y: 3, turn: 0 }, start: true, crews: [{ group: GROUP.settlement, sex: 'men', shifts: fx(6) }] });
 /** Nobody is left at the mandi: the silo stands there and no one works it. */
 const nobody = (s: WorldState): Said[] => s.groups.filter((g) => g.week.some((l) => l.site === SITE.mandi)).map((g) => by(SEAT.plain, { type: 'setRota', group: g.id, week: g.week.filter((l) => l.site !== SITE.mandi) }));
-/** The Works sends its train up the single line in the window in which the grain comes down. */
-const meeting = [by(SEAT.plain, { type: 'setService', service: SERVICE.grainTrain, runs: true, window: 1, priority: true }), by(SEAT.works, { type: 'setService', service: SERVICE.worksNorth, runs: true, window: 1, priority: false })];
+/** The Junction sends the train of the Works up the single line in the window in which the grain comes down. */
+const meeting = [by(SEAT.junction, { type: 'setService', service: SERVICE.grainTrain, runs: true, window: 1, priority: true }), by(SEAT.junction, { type: 'setService', service: SERVICE.worksNorth, runs: true, window: 1, priority: false })];
 
 const nothing = (): Said[] => [];
 const cut = (): Said[] => [siding, steel, ...grain(2, 1, 2, 1)];
 
-function played(play: Play, until?: (s: WorldState) => boolean): Condition['make'] {
+/** Seeds by what the weather does to the single line in round II. */
+const SEED = { washout: 1, water: 5, dry: 8 };
+
+function played(play: Play, until?: (s: WorldState) => boolean, seed = SEED.washout): Condition['make'] {
   const kept = new Map<SeatId, Uint8Array>();
   return (seat) => {
-    if (!kept.has(seat)) kept.set(seat, playTo(grainLine, seat, play, until).snapshot());
+    if (!kept.has(seat)) kept.set(seat, playTo(grainLine, seat, play, until, seed).snapshot());
     const sim = resumed(grainLine, kept.get(seat)!);
     return { scenario: grainLine, state: sim.state, sim };
   };
@@ -45,5 +48,7 @@ export const GROUNDS: Condition[] = [
   { key: 'siding', name: 'The siding lies there; the railhead can be placed', make: played([() => [siding], nothing]) },
   { key: 'stalled', name: 'The railhead waits for steel', make: played([() => [siding], () => [railhead], nothing, nothing]) },
   { key: 'held', name: 'A train held behind the grain train', make: played([() => [siding, ...meeting], nothing], (s) => s.works!.trains.some((t) => t.status === 'held')) },
-  { key: 'secondYear', name: 'Year two: a railhead without a crew, a kitchen going up', make: played([cut, () => [railhead], nothing, () => [kit], nothing, (s) => [kitchen, ...nobody(s)], nothing]) },
+  { key: 'secondYear', name: 'Year two: a railhead without a crew, a kitchen going up', make: played([cut, () => [railhead], nothing, () => [kit], nothing, (s) => [kitchen, ...nobody(s)], nothing], undefined, SEED.dry) },
+  { key: 'washout', name: 'Round II: a bank has washed out on the single line', make: played([nothing, nothing]) },
+  { key: 'water', name: 'Round II: water over the rails, and the grain train waits', make: played([nothing, nothing], (s) => s.works!.trains.some((t) => t.status === 'held' && t.behind === null), SEED.water) },
 ];

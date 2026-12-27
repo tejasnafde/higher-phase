@@ -10,7 +10,7 @@ import type { Sex } from '../shared/terms';
 import type { MapMode, ScreenPoint, Target } from '../shared/view';
 import type { BuildingSpot, Cell, LinePlace, PlacementReason, PlotDef, StageDef, Terrain, TouchRule, TrackSpot, Turn, WorkWhat } from '../shared/works';
 import { siteOfWork } from './desk';
-import { forecast, inStore, kept, localRegions, planned } from './look';
+import { answered, forecast, inStore, kept, localRegions, planned } from './look';
 import { command, type Game, type Menu, type Model, type Placing } from './model';
 import { metres, placementLine, uncap } from './words';
 
@@ -181,13 +181,16 @@ export const cellPoint = pointOf;
 /** Stretches a council decides on. */
 export const ownStretches = (env: Game): StretchId[] => mapOf(env).stretches.filter((s) => localRegions(env).includes(env.scenario.sites[s.site]!.region)).map((s) => s.id);
 
+/** The stretches a repair is for: those that are damaged. None for any other work. */
+const damaged = (env: Game, work: LineWorkId): StretchId[] => (mapOf(env).lineWorks[work]!.kind === 'repair' ? env.state.works!.stretches.filter((s) => s.damage).map((s) => s.id) : []);
+
 /** The stretch a loop helps most: the tightest of the busiest line that is one's own. */
 export function firstStretch(env: Game, m: Model, work: LineWorkId): StretchId | null {
   const w = planned(env, m);
   const own = ownStretches(env);
-  const fits = own.filter((s) => lineGhost(env, m, work, { kind: 'stretch', stretch: s }).reasons.length === 0);
+  const fits = (mapOf(env).lineWorks[work]!.kind === 'repair' ? mapOf(env).stretches.map((s) => s.id) : own).filter((s) => lineGhost(env, m, work, { kind: 'stretch', stretch: s }).reasons.length === 0);
   const tight = env.scenario.paths.map((p) => tightestStretch(env.scenario, w.works!.stretches, p.id)?.stretch).filter((s): s is StretchId => s !== undefined && fits.includes(s));
-  return tight[0] ?? fits[0] ?? own[0] ?? mapOf(env).stretches[0]?.id ?? null;
+  return tight[0] ?? fits[0] ?? damaged(env, work)[0] ?? own[0] ?? mapOf(env).stretches[0]?.id ?? null;
 }
 
 // ------------------------------------------------------------------ the menu
@@ -271,12 +274,15 @@ export function buildRows(env: Game, m: Model, menu: Menu | null, plot: PlotId |
     const rows: BuildRow[] = [];
     if (menu === null || menu === 'rail') for (const w of lineWorks) {
       if (w.kind !== 'siding' && p) continue;
+      // Nothing is broken: there is nothing to repair.
+      const broken = damaged(env, w.id);
+      if (w.kind === 'repair' && broken.length === 0) continue;
       const fits = w.kind === 'siding' ? sidingsFor(env, m, w.id, p?.ground ?? ground).filter((s) => !p || plotAt(env.scenario, s.ground, s.x, s.y) === p).length > 0
         : ownStretches(env).some((s) => lineGhost(env, m, w.id, { kind: 'stretch', stretch: s }).reasons.length === 0);
-      const seat = env.state.regions[w.kind === 'siding' ? mapOf(env).grounds[p?.ground ?? ground]!.region : env.scenario.sites[mapOf(env).stretches[0]!.site]!.region]!.seat;
+      const seat = env.state.regions[w.kind === 'siding' ? mapOf(env).grounds[p?.ground ?? ground]!.region : env.scenario.sites[mapOf(env).stretches[broken[0] ?? 0]!.site]!.region]!.seat;
       rows.push({
         id: `line:${w.id}`, what: { kind: 'line', work: w.id }, name: w.name, note: w.note, cost: costOf(w.stages, false, w.kind === 'siding' ? w.minCells : 1),
-        against: fits ? null : seat !== env.seat ? placementLine(env, { kind: 'notYourRegion', seat }) : w.kind === 'siding' ? 'No free run of ground meets the line here' : 'No stretch has room for it',
+        against: fits ? null : seat !== env.seat ? placementLine(env, { kind: 'notYourRegion', seat }) : w.kind === 'siding' ? 'No free run of ground meets the line here' : w.kind === 'repair' ? 'The gangs are there already' : 'No stretch has room for it',
       });
     }
     for (const t of buildingTypes) {
@@ -360,9 +366,11 @@ export function placeAct(what: Placing, start: boolean, crews: Extract<PlanningA
 }
 /** The number a thing placed now would get. */
 export const nextProject = (env: Game, m: Model): ProjectId => (planned(env, m).works?.nextIds.project ?? 0) as ProjectId;
-/** The round from which a thing would be in use, by the preview of the simulation; undefined where there is none. */
+/** The round from which a thing would be in use, by the preview of the simulation; undefined where there is none, or none yet. */
 export function readyIf(env: Game, m: Model, act: PlanningAct): number | null | undefined {
-  const f = forecast(env, m, command(env, act) as PlanningCommand);
+  const more = command(env, act) as PlanningCommand;
+  if (!answered(env, m, more)) return undefined;
+  const f = forecast(env, m, more);
   if (!f) return undefined;
   const id = nextProject(env, m);
   return f.projects.find((p) => p.project === id)?.readyRound ?? null;
@@ -377,7 +385,9 @@ export function trialOf(env: Game, m: Model, what: Placing): PlanningAct {
 export function heldLine(env: Game, m: Model, work: LineWorkId, place: LinePlace | null): Extract<MapMode, { kind: 'line' }> {
   const ghost = lineGhost(env, m, work, place);
   if (place === null || ghost.reasons.length > 0) return ghost;
-  const f = forecast(env, m, command(env, trialOf(env, m, { kind: 'line', work, place })) as PlanningCommand);
+  const more = command(env, trialOf(env, m, { kind: 'line', work, place })) as PlanningCommand;
+  if (!answered(env, m, more)) return ghost;
+  const f = forecast(env, m, more);
   const id = nextProject(env, m);
   return f === null || f.projects.some((p) => p.project === id) ? ghost : { ...ghost, reasons: [{ kind: 'unknown' }] };
 }

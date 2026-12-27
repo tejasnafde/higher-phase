@@ -16,6 +16,7 @@ import { endScreen, lobbyScreen, menuPanel, minutesSheet, savesScreen, settingsS
 import { adopt, deskPanel, offerPanel, orderPanel, powerPanel, receiptPanel, shortagePanel, typingPanel } from './views/panels';
 import { cell } from './views/parts';
 import { planSheet } from './views/plan';
+import { forecastPanel } from './views/forecast';
 import { bar, MENU_NAMES, open, strip } from './views/strip';
 import { loadingPanel, thingPanel } from './views/things';
 import { timetableSheet } from './views/timetable';
@@ -73,7 +74,7 @@ function onMap(env: Game, m: Model, on: string | null): VNode {
   return h('section.onmap', { key: 'map' }, legend(env, m),
     ...all.map((p, n) => cell('div.pin', { key: p.alarm.key, 'data-pin': p.alarm.key, class: `${p.alarm.urgency}${p.edge === null ? '' : ' edge'}${(n === 0 && m.mode.kind === 'inspect') || m.alert === p.alarm.key || on === `alert:${p.alarm.key}` ? ' says' : ''}${m.alert === p.alarm.key ? ' chosen' : ''}${n === 0 ? ' first' : ''}` },
       { id: `alert:${p.alarm.key}`, x: 10 + n * 5, y: 50, hint: p.alarm.words, confirm: (mm) => openAlarm(mm, p.alarm) }, on,
-      h('i.mark', null, KIND_LETTER[p.alarm.kind]), h('span.what', null, p.alarm.words, p.alarm.under ? h('small', null, p.alarm.under) : null), p.edge !== null && p.alarm.where ? h('span.where', null, p.alarm.where) : null)),
+      h('i.mark', null, p.alarm.letter ?? KIND_LETTER[p.alarm.kind]), h('span.what', null, p.alarm.words, p.alarm.under ? h('small', null, p.alarm.under) : null), p.edge !== null && p.alarm.where ? h('span.where', null, p.alarm.where) : null)),
     name ? h('p.sign', { 'data-sign': 'true' }, name) : null, ghostCard(env, m),
     h('i.cursor', null));
 }
@@ -148,6 +149,7 @@ function paper(env: Env, m: Model, on: string | null): VNode | null {
     case 'thesis': return thesisPanel(env, m, p, on);
     case 'line': return linePanel(env, m, p, on);
     case 'power': return powerPanel(env, m, p, on);
+    case 'forecast': return forecastPanel(env, m, p, on);
     case 'desk': return deskPanel(env, m, on);
   }
 }

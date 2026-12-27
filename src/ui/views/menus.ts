@@ -2,7 +2,7 @@
 // settings, the minutes and the last page.
 import { GAME_NAME } from '../../shared/constants';
 import { sum, sub } from '../../shared/fixed';
-import { weekPerCrew } from '../../shared/opening';
+import { averageOpeningWeek, weekPerCrew } from '../../shared/opening';
 import type { MinuteEntry, WorldState } from '../../shared/state';
 import type { Scenario, WinCondition } from '../../shared/scenario';
 import { deskOf } from '../look';
@@ -10,6 +10,7 @@ import { go, inGame, looking, openPanel, refuse, SHEETS, type Sheet, type Env, t
 import { h, type VNode } from '../vnode';
 import { cap, fig, goodName, groupName, list, orderTitle, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
 import { button, caption, cell, choice, setting } from './parts';
+import { openForecast } from './forecast';
 import { adopt, proposalLines } from './panels';
 
 export const SHEET_NAMES: Record<Sheet, string> = { plan: 'The plan', timetable: 'Timetable', weeks: 'Weeks', kits: 'Kits', congress: 'Congress', minutes: 'Minutes' };
@@ -122,7 +123,8 @@ export function menuPanel(env: Env, m: Model, on: string | null): VNode {
       h('div.row', null, ...SHEETS.map((s, n) => button(SHEET_NAMES[s], { id: `table:${s}`, x: (n % 3) * 10, y: 2 + Math.floor(n / 3), confirm: (mm) => go({ ...looking(mm), panels: [], held: null }, { screen: s }, 'paper') }, on))),
       h('h4', null, 'The desk'),
       h('div.row', null, button('What is on it', { id: 'desk', x: 0, y: 4, confirm: (mm) => openPanel({ ...mm, panels: [] }, { kind: 'desk' }) }, on),
-        deskOf(m).commands.length > 0 ? button(`Adopt ${plural(deskOf(m).commands.length, 'change')}`, { id: 'adopt', x: 10, y: 4, hint: 'Now it is sent, and it binds.', confirm: (mm) => adopt(mm, env) }, on, 'strong') : null),
+        deskOf(m).commands.length > 0 ? button(`Adopt ${plural(deskOf(m).commands.length, 'change')}`, { id: 'adopt', x: 10, y: 4, hint: 'Now it is sent, and it binds.', confirm: (mm) => adopt(mm, env) }, on, 'strong') : null,
+        (env.state.conditions?.length ?? 0) > 0 ? button('What may come', { id: 'forecast', x: 20, y: 4, hint: 'The forecast for this round and the two ahead.', confirm: (mm) => openForecast(mm, env) }, on) : null),
     ] : []),
     h('h4', null, 'Settings'), ...settingsLines(m, on, 5),
     top(12, 'Leave the game', 'quit', (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' })));
@@ -181,14 +183,16 @@ export function minutesSheet(env: Game, _m: Model, on: string | null): VNode {
   open.length > 0 ? h('h4', null, 'Proposals waiting') : null, ...open.flatMap((p, n) => proposalLines(env, p.id, 100 + n, on))));
 }
 
+/** What holds for every other week. */
+const rest = (n: { scenario: Scenario }): string => `no other has grown past ${fig(averageOpeningWeek(n.scenario))}, or past where it opened if that was more`;
 export function conditionLine(n: { scenario: Scenario; state?: WorldState }, c: WinCondition): string {
   switch (c.kind) {
     case 'needMet': return `Everyone has their ${goodName(n, c.good).toLocaleLowerCase()}`;
     case 'goodsFree': return `Free everywhere: ${list(c.goods.map((g) => goodName(n, g).toLocaleLowerCase()))}`;
     case 'reserveKept': return `${fig(c.amount)} ${goodName(n, c.good).toLocaleLowerCase()} kept whole at ${siteName(n, c.site)}`;
     case 'insideLimits': return `Inside its limit: ${list(c.stocks.map((s) => n.scenario.stocks[s]?.name.toLocaleLowerCase() ?? ''))}`;
-    case 'longestWeekCut': return `The longest week is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and no one's is longer`;
-    case 'groupWeekCut': return `The week of ${c.groups.map((g) => `${uncap(groupName(n, g.group))} (${g.sex})`).join(' or ')} is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and no one's is longer`;
+    case 'longestWeekCut': return `The longest week is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and ${rest(n)}`;
+    case 'groupWeekCut': return `The week of ${c.groups.map((g) => `${uncap(groupName(n, g.group))} (${g.sex})`).join(' or ')} is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and ${rest(n)}`;
     case 'hoursPerDay': return `No more than ${fig(c.hours)} hours of work a day, paid and unpaid`;
     case 'deliveriesVoluntary': return 'Every delivery runs on its giver\'s word';
     case 'noEmergencyOrders': return 'No emergency order is used';

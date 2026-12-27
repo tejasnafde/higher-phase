@@ -4,7 +4,7 @@
 import type { PlanDraft, PlanningCommand } from '../shared/commands';
 import { roundAt, roundOfYear, yearOf } from '../shared/calendar';
 import { FIXED_ZERO, div, mul, sum, type Fixed } from '../shared/fixed';
-import type { GoodId, GroupId, OrderId, PathId, RegionId, ServiceId } from '../shared/ids';
+import type { GoodId, GroupId, OrderId, PathId, RegionId, SeatId, ServiceId } from '../shared/ids';
 import type { KitValue, WorksPreview } from '../shared/sim';
 import type { Comparison, DraftTerms, OrderState, ReceiptState, ShortageCard, WorldState } from '../shared/state';
 import type { Sex } from '../shared/terms';
@@ -24,6 +24,7 @@ class Memo {
     if (n === undefined) { n = this.count++; this.names.set(o, n); }
     return n;
   }
+  has(env: Game, key: string): boolean { return `${env.epoch}|${this.name(env.sim)}` === this.epoch && this.answers.has(key); }
   get<T>(env: Game, key: string, work: () => T): T {
     const epoch = `${env.epoch}|${this.name(env.sim)}`;
     if (epoch !== this.epoch) { this.epoch = epoch; this.answers.clear(); }
@@ -59,8 +60,11 @@ export function forecast(env: Game, m: Model, more: PlanningCommand | null = nul
   const desk = deskOf(m);
   if (!env.sim.previewWorks || (desk.commands.length === 0 && more === null)) return null;
   const draft = more === null ? desk : { ...desk, commands: [...desk.commands, more] };
-  return memo.get(env, `works:${memo.name(desk)}:${more === null ? '' : JSON.stringify(more)}`, () => env.sim.previewWorks!(env.state, env.scenario, draft));
+  return memo.get(env, trialKey(desk, more), () => env.sim.previewWorks!(env.state, env.scenario, draft));
 }
+const trialKey = (desk: PlanDraft, more: PlanningCommand | null): string => `works:${memo.name(desk)}:${more === null ? '' : JSON.stringify(more)}`;
+/** Whether a trial has an answer without working for it, or may be worked now. While the hand moves over new ground it has neither. */
+export const answered = (env: Game, m: Model, more: PlanningCommand): boolean => env.calm || !env.sim.previewWorks || memo.has(env, trialKey(deskOf(m), more));
 /** An answer kept for as long as the world and the desk stay as they are. */
 export const kept = <T>(env: Game, m: Model, key: string, work: () => T): T => memo.get(env, `${key}|${memo.name(deskOf(m))}`, work);
 
@@ -112,6 +116,10 @@ export function serviceOf(o: OrderState): ServiceId | null {
   const t = o.terms;
   return t.kind === 'delivery' || t.kind === 'travel' || t.kind === 'kit' ? t.service : null;
 }
+
+/** The one council that sets when trains leave and by which line, or null where every council on the way may. */
+export const keeper = (env: Game): SeatId | null => env.scenario.timetable ?? null;
+export const setsTrains = (env: Game): boolean => keeper(env) === null || keeper(env) === env.seat;
 
 /** The paths a service runs now: those a council has sent it by, else the scenario's. */
 export const routeOf = (env: Game, state: WorldState, s: ServiceId): readonly PathId[] => state.services[s]?.route ?? env.scenario.services[s]?.route ?? [];

@@ -13,6 +13,8 @@ import {
 } from '../words';
 import { firstThesis } from './congress';
 import { button, caption, choice, lay, setting, stepped } from './parts';
+import { restsLines } from './forecast';
+import { tooLong } from './weeks';
 import { enterKit } from '../modes';
 import { basisWord, forced, remedy, setAmount } from './plan';
 
@@ -45,6 +47,7 @@ export function shortagePanel(env: Game, m: Model, index: number, on: string | n
       const line = remedyLine(names, r);
       return button([h('b', null, line.what), h('small', null, line.cost)], { id: `remedy:${n}`, x: 0, y: n, hint: 'Confirm lays it on the desk. Nothing is sent until you adopt the plan.', confirm: (mm) => remedy(mm, env, c, n) }, on, 'remedy');
     }),
+    ...restsLines(env, c.restsOn, on),
     all.length > 1 ? setting('Card', `${place + 1} of ${all.length}`, { id: 'which', x: 0, y: 50, ...choice(keys, keys[place]!, (mm, k) => changePanel(mm, { kind: 'shortage', index: k, ...(of ? { of } : {}) })) }, on) : null,
     close(51, on));
 }
@@ -217,6 +220,7 @@ export function deskPanel(env: Game, m: Model, on: string | null): VNode {
       id: `drop:${n}`, x: 0, y: n, hint: 'Confirm takes this change off the desk.',
       confirm: (mm) => { const next = { ...desk, commands: desk.commands.filter((_, k) => k !== n) }; return go(mm, { desks: mm.desk === 0 ? [next, mm.desks[1]] : [mm.desks[0], next] }, 'back'); },
     }, on, 'line')),
+    ...tooLong(env, planned(env, m).groups, env.scenario.groups.filter((g) => localRegions(env).includes(g.region)).map((g) => g.id)),
     desk.commands.length > 0 ? button(`Adopt ${plural(desk.commands.length, 'change')}`, { id: 'adopt', x: 0, y: 90, hint: 'Now it is sent, and it binds.', confirm: (mm) => adopt(mm, env) }, on, 'strong') : null,
     close(91, on));
 }

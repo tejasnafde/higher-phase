@@ -6,10 +6,11 @@ import { buildingCells, loadingOf, tightestStretch, trackCells } from '../shared
 import type { GoodId, GroundId, RegionId, StockId } from '../shared/ids';
 import type { GoodDef } from '../shared/scenario';
 import type { MapAlert, ScreenPoint, Target } from '../shared/view';
+import { crosses, hurts, isOver, outlooks, sayOf, shutFor, whenOf } from './outlook';
 import { booked, gapOf, holds, loadIn, localRegions, serviceOf } from './look';
 import type { Cell, StallReason, WorkWhat } from '../shared/works';
 import type { Env, Game, Panel } from './model';
-import { cap, count, fig, goodName, goods, pathName, plural, projectName, roman, roundName, seatName, serviceName, stallLine, standingName, stretchName } from './words';
+import { cap, count, fig, goodName, goods, pathName, plural, projectName, roman, roundName, seatName, serviceName, stallLine, standingName, stretchName, uncap } from './words';
 
 export const MOST_ALERTS = 8;
 export interface Alarm extends MapAlert {
@@ -19,6 +20,8 @@ export interface Alarm extends MapAlert {
   under: string | null;
   /** Whose place it is, for a pin at the edge that points out of sight. */
   where: string;
+  /** The letter on the pin, where the kind has none of its own. */
+  letter: string | null;
   /** The card it opens; without one, the panel of its place. */
   card: Panel | null;
   /** Goods and stocks of one's own that it is about, so that the strip can bring them forward. */
@@ -87,9 +90,9 @@ export function alertsOf(env: Game): Alarm[] {
   const start = now - inYear;
   const left = Array.from({ length: scenario.length.roundsPerYear - inYear }, (_, i) => inYear + i);
   const out: (Alarm & { own: boolean })[] = [];
-  const add = (a: Omit<Alarm, 'key' | 'card' | 'about' | 'under' | 'where'> & { under?: string | null; card?: Panel; own: boolean; place: string | number; goods?: readonly GoodId[]; stock?: StockId }): void => {
+  const add = (a: Omit<Alarm, 'key' | 'card' | 'about' | 'under' | 'where' | 'letter'> & { under?: string | null; letter?: string; card?: Panel; own: boolean; place: string | number; goods?: readonly GoodId[]; stock?: StockId }): void => {
     const key = `${a.kind}:${a.place}`;
-    if (!out.some((x) => x.key === key)) out.push({ key, kind: a.kind, at: a.at, urgency: a.urgency, words: a.words, under: a.under ?? null, where: whereOf(env, a.at), card: a.card ?? null, own: a.own, about: { goods: a.own ? a.goods ?? [] : [], stock: a.own ? a.stock ?? null : null } });
+    if (!out.some((x) => x.key === key)) out.push({ key, kind: a.kind, at: a.at, urgency: a.urgency, words: a.words, under: a.under ?? null, where: whereOf(env, a.at), letter: a.letter ?? null, card: a.card ?? null, own: a.own, about: { goods: a.own ? a.goods ?? [] : [], stock: a.own ? a.stock ?? null : null } });
   };
   const from = (...sources: GoodDef['source'][]): GoodId[] => scenario.goods.filter((g) => sources.includes(g.source)).map((g) => g.id);
   /** The goods a stopped project waits for. */
@@ -129,9 +132,18 @@ export function alertsOf(env: Game): Alarm[] {
     }
     for (const t of works.trains) if (t.status === 'held') {
       const def = scenario.services[t.service]!;
+      const shut = t.behind === null ? shutFor(env, t.service)?.by : undefined;
       add({
         kind: 'trainHeld', place: `service:${t.service}`, goods: from('freightSlots', 'passengerSeats'), at: { kind: 'service', service: t.service }, urgency: 'now', own: own.includes(def.from) || own.includes(def.to),
-        words: t.behind === null ? `${def.name} stands before a closed line` : `${def.name} waits behind ${serviceName(env, t.behind)}`,
+        words: t.behind === null ? `${def.name} waits for the line to open${shut ? `: ${uncap(shut)}` : ''}` : `${def.name} waits behind ${serviceName(env, t.behind)}`,
+      });
+    }
+    for (const s of works.stretches) if (s.damage) {
+      const mending = works.projects.find((p) => p.what.kind === 'line' && p.what.place.kind === 'stretch' && p.what.place.stretch === s.id && scenario.map!.lineWorks[p.what.work]!.kind === 'repair');
+      add({
+        kind: 'full', place: `damage:${s.id}`, at: { kind: 'stretch', stretch: s.id }, urgency: 'now', own: left.some((i) => crosses(env, s.id, start + i)), goods: from('freightSlots'),
+        words: `The line is broken between ${stretchName(env, s.id)}. ${fig(s.damage)} loads fewer can pass.`,
+        under: !mending ? null : mending.readyRound === null || mending.status === 'stalled' ? 'The gangs are on it' : `The gangs are on it, due ${at(mending.readyRound)}`,
       });
     }
     for (const b of works.buildings) if (b.idle === 'noCrew' || b.idle === 'noInputs') {
@@ -152,6 +164,10 @@ export function alertsOf(env: Game): Alarm[] {
       });
     }
   }
+  // What a round may bring, where it would hurt. What broke a line is told by the line.
+  for (const o of outlooks(env)) if (o.at && hurts(o) && !isOver(env, o) && !(o.now.step !== null && o.worst.effects.some((e) => e.kind === 'damages'))) {
+    add({ kind: 'limit', letter: 'W', place: `may:${o.key}`, at: o.at, urgency: o.now.step === null ? 'soon' : 'now', own: true, words: `${cap(whenOf(env, o.now.round))}: ${uncap(sayOf(o))}`, card: { kind: 'forecast', condition: o.now.condition, round: o.now.round } });
+  }
   for (const p of scenario.paths) {
     if (state.paths[p.id]!.closedBy) {
       add({ kind: 'band', place: `path:${p.id}`, at: { kind: 'path', path: p.id }, urgency: 'now', own: true, words: `${p.name} is closed` });
@@ -161,6 +177,8 @@ export function alertsOf(env: Game): Alarm[] {
     if (!over) continue;
     const { b, i } = over;
     const tight = works ? tightestStretch(scenario, works.stretches, p.id) : null;
+    // Where the narrow place is a broken one, its own pin says so already.
+    if (tight && works?.stretches[tight.stretch]!.damage && b.seats <= b.openSeats) continue;
     const freight = b.slots > b.openSlots;
     add({
       kind: 'full', place: `path:${p.id}`, goods: from(freight ? 'freightSlots' : 'passengerSeats'), at: tight ? { kind: 'stretch', stretch: tight.stretch } : { kind: 'path', path: p.id }, urgency: i === inYear ? 'now' : 'soon',

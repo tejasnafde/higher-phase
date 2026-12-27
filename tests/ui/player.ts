@@ -47,7 +47,7 @@ export class Player {
   }
   get env(): Env {
     return {
-      scenario: this.scenario, state: this.state, seat: this.seat, epoch: `${this.turn}`, sim: fakeSim, label: (i) => i, scenarioKeys: ['corridor'], findScenario: () => this.scenario,
+      scenario: this.scenario, state: this.state, seat: this.seat, epoch: `${this.turn}`, calm: true, sim: fakeSim, label: (i) => i, scenarioKeys: ['corridor'], findScenario: () => this.scenario,
       lobby: null, saves: [], problem: null, waitingFor: [], hit: () => this.under, pick: (at) => ({ target: null, snap: at }), pickToward: (at) => ({ target: null, snap: at }),
       project: () => null, projectCell: () => null, bearing: () => null, ground: null, clear: { left: 0, top: 48, right: 1280, bottom: 716 }, cursor: this.cursor, ...this.more,
     } as Env;

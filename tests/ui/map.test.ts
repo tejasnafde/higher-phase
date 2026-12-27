@@ -277,7 +277,7 @@ describe('line', () => {
 describe('route', () => {
   const by = (p: MapPlayer): MapPlayer => { p.model = { ...p.model, selection: { kind: 'service', service: SERVICE.grainTrain }, panels: [{ kind: 'thing' }] }; return p.press('route'); };
   it('picks lines one after another until they arrive, and lays the change on the desk', () => {
-    const p = by(play());
+    const p = by(play('opening', SEAT.junction));
     expect(p.model.mode).toEqual({ kind: 'route', service: SERVICE.grainTrain, route: [], joins: false });
     const line = (stretch: number): void => { p.click(p.at({ kind: 'stretch', stretch: stretch as never })); };
     line(STRETCH.hisarBhiwani);
@@ -289,7 +289,7 @@ describe('route', () => {
     expect(p.adopt()).toMatchObject([{ type: 'setRoute', service: SERVICE.grainTrain, route: [PATH.oldLine, PATH.trunkSouth] }]);
   });
   it('takes back one line at a time, then leaves', () => {
-    const p = by(play());
+    const p = by(play('opening', SEAT.junction));
     p.click(p.at({ kind: 'stretch', stretch: STRETCH.hisarBhiwani }));
     expect(p.give({ type: 'back' }).model.mode).toMatchObject({ kind: 'route', route: [] });
     expect(p.give({ type: 'back' }).model.mode.kind).toBe('inspect');
@@ -380,8 +380,8 @@ describe('alerts', () => {
       expect(alertsOf({ ...game(p), epoch: 'later' })).toEqual(all);
     }
   });
-  it('say one thing of one\'s own at the opening, and that is the first; then who goes hungry elsewhere', () => {
-    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.', 'The Harbour: meals short by 2 in round II']);
+  it('begin at the opening with the trouble of today, then what may come over one\'s own loads, then who goes hungry elsewhere', () => {
+    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.', expect.stringMatching(/^Round II: /), 'The Harbour: meals short by 2 in round II']);
     expect(alertsOf(game(play()))[0]).toMatchObject({ kind: 'full', urgency: 'now', at: { kind: 'site', site: SITE.mandi } });
   });
   it('name the project that stands still, the train that is held, and the building without a crew', () => {

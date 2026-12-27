@@ -13,6 +13,7 @@ import { cellsOf, ownStretches, whatOf } from './ground';
 import { kitProjects, lookAgain } from './modes';
 import { buildPage, isSheet, radialItems, type Page } from './page';
 import { readSaves, rowOf, writeSaves } from './saves';
+import { MOST_NEWS, newsOf } from './news';
 import { step } from './step';
 import { PROBLEM, REFUSED } from './words';
 import type { VNode } from './vnode';
@@ -55,6 +56,9 @@ function handLights(e: Game, m: Model): { target: Target; reason: HighlightReaso
   return out;
 }
 
+/** Frames that a thing in the hand must rest before the simulation is asked about it. So no frame of a movement waits for the answer. */
+const CALM = 6;
+
 export const createUi: CreateUi = (root, deps): GameUi => {
   const { input } = deps;
   const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, mode: { kind: 'inspect' }, alerts: [], covered: { left: 0, top: 0, right: 0, bottom: 0 }, still: false };
@@ -72,6 +76,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   let turn = -1;
   let changes = 0;
   let plan = '';
+  /** Frames since what is in the hand last moved. */
+  let still = CALM;
   let shown: VNode | null = null;
   let page: Page | null = null;
   let dirty = true;
@@ -96,7 +102,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     return el.closest('.sheet, .head, .foot, .legend') ? { paper: 'page' } : null;
   };
   const env = (): Env => ({
-    scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, sim: deps.sim,
+    scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
     saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, waitingFor, hit, cursor,
     pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
@@ -323,8 +329,11 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       view.nudge = { x: 0, y: 0, zoom: 0, turn: 0 };
       if (intents.length === 0) return [];
       const before = model;
+      // The first frame of a movement counts as moving too.
+      if (intents.some((i) => i.type === 'pointerMove') && (model.mode.kind === 'line' || model.mode.kind === 'build')) still = 0;
       const r = step(model, intents, env());
       model = r.model;
+      if (model.mode !== before.mode) still = 0;
       if (r.cursor.x !== cursor.x || r.cursor.y !== cursor.y) { cursor = r.cursor; dirty ||= model.screen === 'map' && input.device !== 'mouse'; input.setCursor?.(cursor); }
       if (r.look) { view.focus = r.look.target; view.scale = r.look.scale; }
       view.nudge = r.nudge;
@@ -357,6 +366,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
           if (e.type === 'commandRefused' && e.seat === next.localSeat) model = { ...model, notice: REFUSED[e.reason] };
           // The session opens on its own sheet; the table stays on whatever each player was reading.
           if (e.type === 'phaseChanged' && e.phase === 'congress') model = { ...model, screen: 'congress', panels: [], held: null, notice: null };
+          if (e.type === 'roundAdvanced') model = { ...model, news: [] };
           if (e.type === 'gameEnded') model = { ...model, screen: 'end', panels: [], held: null, notice: null };
         }
         if (next.state.clock.turn !== turn || next.events.length > 0 || was?.state !== next.state) {
@@ -364,16 +374,21 @@ export const createUi: CreateUi = (root, deps): GameUi => {
           dirty = true;
           // The state changes in place, so what a preview rests on is read once a turn and compared.
           const s = next.state;
-          const now = JSON.stringify([s.clock.round, s.clock.stage, s.planned, s.orders, s.services, s.sites, s.groups, s.goods, s.pledges, s.congress, s.kits, s.receipts.length, s.reported, s.works && { ...s.works, trains: null }, s.shortages, s.commonRules]);
+          const now = JSON.stringify([s.clock.round, s.clock.stage, s.planned, s.orders, s.services, s.sites, s.groups, s.goods, s.pledges, s.congress, s.kits, s.receipts.length, s.reported, s.works && { ...s.works, trains: null }, s.conditions, s.shortages, s.commonRules]);
           if (now !== plan || was?.state !== next.state) {
             plan = now; changes += 1;
             const e = env();
             if (inGame(e)) model = lookAgain(model, e);
           }
+          const e = env();
+          const fresh = inGame(e) && next.events.length > 0 ? newsOf(e, next.events) : [];
+          if (fresh.length > 0) model = { ...model, news: [...fresh, ...model.news].slice(0, MOST_NEWS) };
         }
       }
       const labels = `${deps.input.device}:${deps.input.padFamily}`;
       if (labels !== toldLabels) { toldLabels = labels; dirty = true; host.dataset['device'] = deps.input.device; }
+      // Once the hand rests, what it holds is tried in the simulation, once for each place.
+      if (still < CALM) { still += 1; const e = env(); if (still === CALM && inGame(e) && (model.mode.kind === 'line' || model.mode.kind === 'build')) { model = lookAgain(model, e); dirty = true; } }
       if (dirty) draw();
       hang();
       tellInput();

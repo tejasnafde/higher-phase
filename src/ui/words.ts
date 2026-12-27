@@ -43,7 +43,7 @@ export const STAGES: Record<CongressStage, { name: string; task: string }> = {
 };
 
 export const REFUSED: Record<RefusalReason, string> = {
-  roundGone: 'That round has already been dispatched.', wrongPhase: 'This is not the time for it.', notYourSeat: 'That order belongs to another council.',
+  roundGone: 'That round has already been dispatched.', wrongPhase: 'This is not the time for it.', notYourSeat: 'That is for another council to decide.',
   unknownId: 'There is no such entry any more.', badAmount: 'That amount cannot be entered.', notSigned: 'A council has yet to sign for what it would carry.',
   oldVersion: 'The draft has changed since you read it.', noVote: 'This seat has no vote.', limitReached: 'You have used what the rules give each seat.',
   needsCongress: 'Only a Congress can decide that.', notCreditor: 'Only the council it is owed to can release a promise.',

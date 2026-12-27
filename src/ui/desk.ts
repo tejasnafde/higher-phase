@@ -11,7 +11,7 @@ import type { OrderState, WorldState } from '../shared/state';
 import type { ProjectState, WorkWhat } from '../shared/works';
 
 /** What a command settles. A later command about the same thing takes the place of the earlier one. */
-function subject(c: PlanningAct): string {
+function subject(c: PlanningAct, scenario: Scenario): string {
   switch (c.type) {
     case 'setFinalUse': case 'setFloor': case 'freeGood': return `${c.type}:${c.region}:${c.good}`;
     case 'setLimit': return `${c.type}:${limitSubject(c.limit)}`;
@@ -25,7 +25,7 @@ function subject(c: PlanningAct): string {
     case 'setTechnique': case 'setGovernance': return `${c.type}:${c.site}`;
     case 'setSocialProduct': return c.type;
     case 'placeBuilding': return `place:${c.spot.ground}:${c.spot.x}:${c.spot.y}`;
-    case 'placeLineWork': return c.place.kind === 'stretch' ? `stretch:${c.place.stretch}` : `place:${c.place.spot.ground}:${c.place.spot.x}:${c.place.spot.y}`;
+    case 'placeLineWork': return c.place.kind === 'stretch' ? `stretch:${c.place.stretch}:${scenario.map?.lineWorks[c.work]?.kind === 'repair' ? 'repair' : 'work'}` : `place:${c.place.spot.ground}:${c.place.spot.x}:${c.place.spot.y}`;
     case 'startProject': case 'pauseProject': case 'cancelProject': return `project:${c.project}`;
     case 'demolish': return c.what.kind === 'building' ? `demolish:building:${c.what.building}` : `demolish:track:${c.what.track}`;
     case 'rankProject': return `${c.type}:${c.project}`;
@@ -193,7 +193,7 @@ export function withDesk(state: WorldState, scenario: Scenario, desk: PlanDraft)
 
 /** Lays a command on the desk. One that only restores what stands takes the change off again. */
 export function putOnDesk(state: WorldState, scenario: Scenario, desk: PlanDraft, c: PlanningCommand): PlanDraft {
-  const others = desk.commands.filter((d) => subject(d) !== subject(c));
+  const others = desk.commands.filter((d) => subject(d, scenario) !== subject(c, scenario));
   const makes = c.type === 'placeBuilding' || c.type === 'placeLineWork' || c.type === 'demolish';
   if (!makes && c.type !== 'train' && c.type !== 'offerOrder' && c.type !== 'signOrder') {
     const before = withDesk(state, scenario, { ...desk, commands: others });

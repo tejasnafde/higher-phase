@@ -8,7 +8,7 @@ import { stagesOf } from '../ground';
 import { booked, cards, localRegions, planned, thisRound } from '../look';
 import type { Env, Game, Model } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, fig, goodName, groupName, plural, projectName, regionName, roundName, seatName, stallLine } from '../words';
+import { cap, fig, goodName, groupName, metres, plural, projectName, regionName, roundName, seatName, stallLine } from '../words';
 
 export const OVERLAY_NAMES: Record<MapOverlay, string> = {
   none: '', weeks: 'Hours', meals: 'Meals', needs: 'Who goes without', freight: 'Freight', water: 'Water', land: 'Land', works: 'Works',
@@ -65,7 +65,7 @@ function lines(env: Game, m: Model): { note: string; all: Line[] } {
     case 'land': {
       const names = { public: 'Public land', commons: 'Common land', cooperative: 'Held by a cooperative', households: 'Held by households' };
       return {
-        note: 'Cells, and how many are built on', all: (Object.keys(names) as (keyof typeof names)[]).map((k) => {
+        note: `Squares of ${metres(env, 1)}, and how many are built on`, all: (Object.keys(names) as (keyof typeof names)[]).map((k) => {
           const plots = map!.plots.filter((p) => p.holder.kind === k);
           const cells = plots.reduce((a, p) => a + p.w * p.d, 0);
           const taken = [...w.works!.buildings.map((b) => ({ s: b.spot, t: b.type })), ...w.works!.projects.flatMap((p) => (p.what.kind === 'building' ? [{ s: p.what.spot, t: p.what.type }] : []))]
