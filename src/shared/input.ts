@@ -55,6 +55,9 @@ export type Intent =
 /** The word that names an intent. */
 export type IntentType = Intent['type'];
 
+/** A radialAim with less reach than this points at nothing, and radialClose then chooses nothing. */
+export const RADIAL_REACH = 0.5;
+
 /** What the player is doing, so the same stick can move a cursor or a list. */
 export type InputContext = 'map' | 'sheet' | 'radial' | 'text';
 
@@ -67,7 +70,11 @@ export interface InputSource {
   /** Intents since the last call, in order. Call once per rendered frame. */
   poll(dtSec: number): Intent[];
   /** The ui says what the player is doing. */
-  setContext(context: InputContext): void;
+  setContext(
+    context: InputContext,
+    /** With 'radial': how many entries stand around the menu, the first at the top and the rest clockwise. The number keys need it; 8 if not given. */
+    radialItems?: number,
+  ): void;
   /** Name of the key or button for an intent on the device in use, for example 'A' or 'Enter'. */
   label(intent: IntentType): string;
   /** Rumble, 0 to 1 for each motor; does nothing without support. */
