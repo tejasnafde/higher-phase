@@ -98,6 +98,19 @@ function touches(scenario: Scenario, works: WorksState, ground: GroundDef, cells
   }
 }
 
+/** Whether something that stands or is being built needs this siding beside it, and has no other. */
+export function needsTrack(scenario: Scenario, works: WorksState, track: TrackId): boolean {
+  const without = { ...works, tracks: works.tracks.filter((t) => t.id !== track) };
+  const held = [...works.buildings, ...works.projects.flatMap((p) => (p.what.kind === 'building' ? [p.what] : []))];
+  return held.some((b) => {
+    const type = scenario.map?.buildingTypes[b.type];
+    const ground = scenario.map?.grounds[b.spot.ground];
+    if (!type || !ground) return false;
+    const cells = buildingCells(type, b.spot);
+    return type.touches.some((rule) => rule.what === 'track' && touches(scenario, works, ground, cells, rule) && !touches(scenario, without, ground, cells, rule));
+  });
+}
+
 /** The reasons that hold for any cells: the edge, the ground under them, and what stands there. */
 function groundReasons(scenario: Scenario, works: WorksState, ground: GroundDef, cells: readonly Cell[], allowed: readonly Terrain[]): PlacementReason[] {
   const out: PlacementReason[] = [];

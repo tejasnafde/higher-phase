@@ -2,15 +2,25 @@
 // posted to the stores, what falls due, and what is new when the year turns.
 import { planPeriodOf, roundOfYear, yearOf } from '../shared/calendar';
 import { shareOut, type Fixed } from '../shared/fixed';
-import { id, type AppealId, type GoodId, type KitId, type ProposalId, type SeatId, type SiteId, type TechniqueId } from '../shared/ids';
+import { id, type AppealId, type GoodId, type KitId, type ProcessId, type ProposalId, type SeatId, type SiteId, type TechniqueId } from '../shared/ids';
 import { weekPerCrew } from '../shared/opening';
 import type { AppealState, PledgeState, SiteReport } from '../shared/state';
+import type { GroupDef } from '../shared/scenario';
 import type { RotaLine } from '../shared/terms';
-import { addStock, at, copy, depotOf, F, holds, minute, ONE, recipesAt, shiftsOf, stockAt, trainedCrews, type Ctx } from './base';
+import { addStock, at, copy, depotOf, F, holds, homeShare, minute, ONE, recipesAt, shiftsOf, stockAt, stopsOf, trainedCrews, type Ctx } from './base';
+import { isOpenBuilding, needsBuilding, typeOf } from './buildings';
 import { judge } from './measure';
+import { finishWorks } from './projects';
 import { balanceRota } from './rota';
 import { yieldOf, type RoundWork } from './round';
 import { judgeGame } from './verdict';
+
+/** The part of a need of people who come for the season that is felt here now. Residents need all of it wherever they work. */
+export function hereOf(c: Ctx, g: GroupDef, amount: number): number {
+  if (!g.comes || !c.w.works) return amount;
+  const { here, all } = homeShare(c, g.id);
+  return Math.floor((amount * here) / all);
+}
 
 /** Shares out what there is: floors first, then the rest of each need, by need. */
 function serve(c: Ctx, rw: RoundWork): void {
@@ -22,8 +32,8 @@ function serve(c: Ctx, rw: RoundWork): void {
     let below = false;
     for (const good of s.goods) {
       const pool = at(at(good.lasts === 'round' ? rw.pool : rw.drawn, region.id), good.id);
-      const needs = groups.map((g) => g.needs.filter((n) => n.good === good.id).reduce((n, x) => n + x.perRound, 0));
-      const floors = groups.map((g, i) => Math.min(at(needs, i), g.needs.filter((n) => n.good === good.id).reduce((n, x) => n + x.floor, 0)));
+      const needs = groups.map((g) => hereOf(c, g, g.needs.filter((n) => n.good === good.id).reduce((n, x) => n + x.perRound, 0)));
+      const floors = groups.map((g, i) => Math.min(at(needs, i), hereOf(c, g, g.needs.filter((n) => n.good === good.id).reduce((n, x) => n + x.floor, 0))));
       if (needs.every((n) => n === 0)) continue;
       const reach = groups.map((g, i) => {
         const share = at(w.groups, g.id).access.find((a) => a.good === good.id)?.share ?? ONE;
@@ -70,7 +80,17 @@ function post(c: Ctx, rw: RoundWork): void {
     const recipe = recipesAt(c, run.site).find((r) => r.process === run.process)
       ?? { site: run.site, region: at(s.sites, run.site).region, process: run.process, def, cap: 0, technique: false, inputs: [], ecology: [] };
     for (const o of def.outputs) {
-      if (at(s.goods, o.good).lasts === 'stored') addStock(w, depotOf(c, recipe.region, o.good, run.site), o.good, yieldOf(c, recipe, o.good, o.amount, run.runs));
+      if (at(s.goods, o.good).lasts !== 'stored') continue;
+      const depot = depotOf(c, recipe.region, o.good, run.site);
+      let made = yieldOf(c, recipe, o.good, o.amount, run.runs);
+      // The next seed is laid by from the harvest first, where it is kept in a store of its own.
+      for (const x of at(c.ix.sitesOf, recipe.region)) {
+        const wants = at(w.sites, x).reserves.reduce((n, q) => n + (q.good === o.good && q.purpose === 'seed' ? q.amount : 0), 0);
+        const lay = x === depot ? 0 : Math.min(made, Math.max(0, wants - stockAt(w, x, o.good)));
+        addStock(w, x, o.good, lay);
+        made -= lay;
+      }
+      addStock(w, depot, o.good, made);
     }
     if (def.takes > 1) for (const t of def.trains) rw.classes.push({ site: run.site, skill: t.skill, crews: Math.floor((t.crews * run.runs) / ONE) });
   }
@@ -190,7 +210,7 @@ export function settlePledge(c: Ctx, p: PledgeState, as: 'kept' | 'missed' | 'ma
     const from = at(at(c.s.seats, p.terms.giver).regions, 0);
     const to = at(c.s.sites, f.site).region;
     const service = c.s.services.find((v) => {
-      const stops = at(c.ix.stops, v.id);
+      const stops = stopsOf(c, v.id);
       return v.freightSlots > 0 && stops.indexOf(from) >= 0 && stops.indexOf(to) > stops.indexOf(from);
     });
     if (next && next.terms.kind === 'kit' && technique !== undefined && (service || from === to)) {
@@ -220,12 +240,12 @@ function pledges(c: Ctx, rw: RoundWork): void {
 }
 
 /** Puts a technique into use at a site: its work, its mastery and its place in the plan. */
-export function useTechnique(c: Ctx, site: SiteId, technique: TechniqueId): void {
+export function useTechnique(c: Ctx, site: SiteId, technique: TechniqueId | null): void {
   const { s, w } = c;
   const row = at(w.sites, site);
   row.technique = technique;
-  const card = at(s.techniques, technique).mastery;
-  row.mastery = { roundsWorked: 0, rate: card.rounds > 0 ? card.startRate : F(ONE) };
+  const card = technique === null ? null : at(s.techniques, technique).mastery;
+  row.mastery = { roundsWorked: 0, rate: card && card.rounds > 0 ? card.startRate : F(ONE) };
   const old = w.planned.runs.filter((r) => r.site === site);
   const { roundsPerYear } = s.length;
   const next = recipesAt(c, site).filter((r) => r.def.kind === 'work').map((r) => old.find((x) => x.process === r.process) ?? {
@@ -233,7 +253,40 @@ export function useTechnique(c: Ctx, site: SiteId, technique: TechniqueId): void
     byRound: Array.from({ length: roundsPerYear }, (_, i) => F(r.def.season.length === 0 || r.def.season.includes(i + 1) ? r.cap : 0)),
   });
   w.planned.runs = [...w.planned.runs.filter((r) => r.site < site), ...next, ...w.planned.runs.filter((r) => r.site > site)];
-  c.ev.push({ type: 'techniqueInUse', site, technique });
+  if (technique !== null) c.ev.push({ type: 'techniqueInUse', site, technique });
+}
+
+/** Gives every work of a site a row in the plan. Rows that are there grow by what `more` says, inside the season and the capacity. */
+export function planRuns(c: Ctx, site: SiteId, more: (process: ProcessId) => number): void {
+  const { s, w } = c;
+  const inYear = (season: readonly number[], i: number) => season.length === 0 || season.includes(i + 1);
+  for (const r of recipesAt(c, site)) {
+    if (r.def.kind !== 'work') continue;
+    const row = w.planned.runs.find((x) => x.site === site && x.process === r.process);
+    const of = (i: number, now: number) => F(inYear(r.def.season, i) ? Math.min(r.cap, now) : 0);
+    if (row) {
+      const add = more(r.process);
+      if (add > 0) row.byRound = row.byRound.map((n, i) => of(i, n + add));
+      continue;
+    }
+    w.planned.runs.push({ site, process: r.process, byRound: Array.from({ length: s.length.roundsPerYear }, (_, i) => of(i, r.cap)) });
+  }
+  w.planned.runs.sort((a, b) => a.site - b.site || a.process - b.process);
+}
+
+/** Takes into use the card a site has the kits for, and the building where it needs one. Returns whether it changed. */
+export function takeUp(c: Ctx, site: SiteId): boolean {
+  const { s, w } = c;
+  let changed = false;
+  for (const t of at(s.sites, site).techniques) {
+    const card = at(s.techniques, t);
+    const own = w.kits.filter((k) => k.status === 'inUse' && k.site === site && k.technique === t).length;
+    if (card.kits.kitType === null || own < card.kits.count || at(w.sites, site).technique === t) continue;
+    if (needsBuilding(c, t) && !w.works?.buildings.some((b) => b.site === site && isOpenBuilding(b) && typeOf(c, b).technique === t)) continue;
+    useTechnique(c, site, t);
+    changed = true;
+  }
+  return changed;
 }
 
 /** Kits that are ready come into use, once a site has as many as the card asks for. */
@@ -247,14 +300,8 @@ function readyKits(c: Ctx): void {
     sites.add(k.site);
   }
   for (const site of sites) {
-    for (const t of at(s.sites, site).techniques) {
-      const card = at(s.techniques, t);
-      const own = w.kits.filter((k) => k.status === 'inUse' && k.site === site && k.technique === t).length;
-      if (card.kits.kitType === null || own < card.kits.count || at(w.sites, site).technique === t) continue;
-      useTechnique(c, site, t);
-      // Nobody can set a rota for a kit that is not there yet, so a forecast staffs it from the work it ends.
-      if (c.trace) for (const m of balanceRota(c, at(s.sites, site).region)) setWeek(c, m.group, m.week);
-    }
+    // Nobody can set a rota for a kit that is not there yet, so a forecast staffs it from the work it ends.
+    if (takeUp(c, site) && c.trace) for (const m of balanceRota(c, at(s.sites, site).region)) setWeek(c, m.group, m.week);
   }
 }
 
@@ -363,6 +410,7 @@ export function closeRound(c: Ctx, rw: RoundWork): void {
   }
   const period = planPeriodOf(s.length, round);
   w.receipts = w.receipts.filter((r) => period - planPeriodOf(s.length, r.round) <= 1);
+  finishWorks(c, rw);
   readyKits(c);
   if (c.trace) return;
   if (newYear) propose(c);

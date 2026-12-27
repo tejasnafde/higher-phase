@@ -8,7 +8,7 @@ import type { Scenario } from '../shared/scenario';
 import type { KitValue } from '../shared/sim';
 import type { KitTerms, Quantity } from '../shared/terms';
 import {
-  addStock, at, copy, depotOf, F, indexOf, longestWeek, nextYear, ONE, recipesOf, seatOf, stockIn, type Bump, type Ctx, type Trace,
+  addStock, at, copy, depotOf, F, indexOf, longestWeek, nextYear, ONE, recipesOf, seatOf, stockIn, stopsOf, type Bump, type Ctx, type Trace,
 } from './base';
 import { isOpen } from './check';
 import { closeRound, setWeek, useTechnique } from './close';
@@ -25,7 +25,7 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
   // The minutes and old receipts have no part in a forecast.
   const w = copy({ ...state, minutes: [], shortages: [], receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)) });
   w.actual.stock = copy(state.reported.stock);
-  const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [] };
+  const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
   const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
   if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
   prepare(c);
@@ -205,7 +205,7 @@ function remediesFor(run: Replay, state: WorldState, card: { round: number; regi
   for (const good of stored) {
     for (const region of s.regions) {
       if (region.id === card.region || !s.services.some((v) => {
-        const stops = at(c.ix.stops, v.id);
+        const stops = stopsOf(c, v.id);
         const a = stops.indexOf(region.id);
         return v.freightSlots > 0 && a >= 0 && stops.indexOf(card.region, a + 1) > 0;
       })) continue;

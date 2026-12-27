@@ -15,6 +15,7 @@ import { applyCommand } from './commands';
 import { leaveCongressStage, openCongress, sessionAt } from './congress';
 import { cardsOf } from './planner';
 import { workRound } from './round';
+import { runTrains, timetable } from './trains';
 
 function enter(c: Ctx, phase: Phase): void {
   const { clock } = c.w;
@@ -22,6 +23,7 @@ function enter(c: Ctx, phase: Phase): void {
   clock.progress = 0;
   if (clock.phase !== phase) c.ev.push({ type: 'phaseChanged', phase, stage: clock.stage });
   clock.phase = phase;
+  timetable(c);
 }
 
 /** Opens the Congress if one sits before this round, or else the dispatch. */
@@ -65,6 +67,7 @@ export function createSim(scenario: Scenario, seed: number): Sim {
   {
     const c = contextOf(s, state, []);
     countKits(c);
+    timetable(c);
     refresh(c);
     state = c.w;
   }
@@ -90,7 +93,12 @@ export function createSim(scenario: Scenario, seed: number): Sim {
       }
       const { clock } = c.w;
       if (clock.phase !== 'ended') {
-        if (clock.phase === 'dispatch') clock.progress = Math.min(TURNS_PER_ROUND, clock.progress + (SPEEDS[clock.speed] ?? 0));
+        if (clock.phase === 'dispatch') {
+          const from = clock.progress;
+          clock.progress = Math.min(TURNS_PER_ROUND, from + (SPEEDS[clock.speed] ?? 0));
+          timetable(c);
+          runTrains(c, from, clock.progress);
+        } else if (changed) timetable(c);
         if (c.w.seats.every((x) => x.readyStage === clock.stage) || (clock.phase === 'dispatch' && clock.progress >= TURNS_PER_ROUND)) {
           moveOn(c);
           settled = false;

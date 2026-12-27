@@ -404,6 +404,8 @@ export interface GroupState {
   freeTime: BySex<Fixed>;
   /** How willing it is to answer a voluntary call. Emergency orders sour it. */
   goodwill: Fixed;
+  /** For people who come for the season: crews that are here in the open round. Left out for residents. */
+  here?: Fixed;
 }
 
 /** A path in play. */

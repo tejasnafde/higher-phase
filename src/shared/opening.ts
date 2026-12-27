@@ -19,7 +19,8 @@ export function weekPerCrew(week: readonly RotaLine[], crews: BySex<Fixed>): ByS
 /** What a site can run with its opening technique, with runs a round. */
 function openingRuns(scenario: Scenario, site: SiteDef) {
   const technique = site.openingTechnique === null ? undefined : scenario.techniques[site.openingTechnique];
-  return [...site.capacity, ...(technique?.processes ?? [])].map((r) => ({ ...r, def: scenario.processes[r.process] as ProcessDef }));
+  const own = site.capacity.map(({ process, runs, idleAtStart }) => ({ process, runs, idle: idleAtStart === true }));
+  return [...own, ...(technique?.processes ?? []).map((r) => ({ ...r, idle: false }))].map((r) => ({ ...r, def: scenario.processes[r.process] as ProcessDef }));
 }
 
 /** Adds up amounts by good, sorted by good. */
@@ -82,7 +83,7 @@ export function openingState(scenario: Scenario, seed: number, players: readonly
       floors: scenario.regions.flatMap((r) => needsOf(scenario, r.id, 'floor')),
       limits: [],
       runs: scenario.sites.flatMap((s) => openingRuns(scenario, s).filter((r) => r.def.kind === 'work').map((r) => ({
-        site: s.id, process: r.process, byRound: yearRounds.map((i) => (inSeason(scenario.length, r.def.season, i) ? r.runs : FIXED_ZERO)),
+        site: s.id, process: r.process, byRound: yearRounds.map((i) => (!r.idle && inSeason(scenario.length, r.def.season, i) ? r.runs : FIXED_ZERO)),
       }))),
       socialProduct: scenario.socialProduct,
     },

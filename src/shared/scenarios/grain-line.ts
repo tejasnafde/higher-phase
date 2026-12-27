@@ -149,7 +149,7 @@ export const grainLine: Scenario = {
   ],
 
   sites: [
-    site({ id: SITE.fields, key: 'fields', name: 'The fields', region: REGION.plain }, 'farm', -3500, 9500, [[PROCESS.sowWheat, 2], [PROCESS.harvestWheat, 2], [PROCESS.paddy, 1], [PROCESS.otherCrop, 1]]),
+    site({ id: SITE.fields, key: 'fields', name: 'The fields', region: REGION.plain }, 'farm', -3500, 9500, [[PROCESS.sowWheat, 2], [PROCESS.harvestWheat, 2], [PROCESS.paddy, 1], [PROCESS.otherCrop, 1]], [q(GOOD.crop, 2)]),
     site({ id: SITE.mandi, key: 'mandi', name: 'Mandi and railhead', region: REGION.plain, kitSlots: 1, techniques: [TECHNIQUE.openPlinths, TECHNIQUE.railhead], openingTechnique: TECHNIQUE.openPlinths }, 'store', -3500, 8850, [], [q(GOOD.grain, 3.25), q(GOOD.steelwork, 1.5), q(GOOD.masonry, 2)]),
     // Seed for the five districts is 1.9 loads (brief 09, section 4).
     site({ id: SITE.seedStore, key: 'seedStore', name: 'Seed store', region: REGION.plain, reserves: [{ good: GOOD.grain, amount: fx(2), purpose: 'seed' }] }, 'store', -2450, 8450, [], [q(GOOD.grain, 2)]),

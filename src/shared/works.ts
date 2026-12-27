@@ -16,7 +16,7 @@
 import type { Fixed } from './fixed';
 import type {
   BuildingId, BuildingTypeId, GoodId, GroundId, GroupId, KitId, KitTypeId, LineWorkId, OrderId, PathId, PlotId, ProcessId,
-  ProjectId, RegionId, SeatId, ServiceId, SiteId, SkillId, StockId, StretchId, TechniqueId, TrackId,
+  PledgeId, ProjectId, RegionId, SeatId, ServiceId, SiteId, SkillId, StockId, StretchId, TechniqueId, TrackId,
 } from './ids';
 import type { MapPoint, ShiftNeed, SiteKind } from './scenario';
 import type { ShortageCard } from './state';
@@ -466,7 +466,15 @@ export interface TrainState {
   /** The service it stands behind while it is held, or null. */
   behind: ServiceId | null;
   /** What it carries, fixed when it leaves: in the order it was loaded. */
-  loads: { order: OrderId | null; good: GoodId; amount: Fixed }[];
+  loads: {
+    order: OrderId | null; good: GoodId; amount: Fixed;
+    /** What was asked for; more than the amount when the train left short. */
+    ordered?: Fixed;
+    /** Where it was put on and where it gets off. */
+    from?: RegionId; to?: RegionId;
+    /** The promise it keeps, when it goes under one. */
+    pledge?: PledgeId;
+  }[];
   /** Seats taken. */
   seats: Fixed;
 }

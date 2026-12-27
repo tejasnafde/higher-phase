@@ -5,11 +5,13 @@ import { inSeason } from '../shared/calendar';
 import { FIXED_ONE, fromRaw, type Fixed } from '../shared/fixed';
 import type { SimEvent } from '../shared/events';
 import type {
-  GoodId, GroupId, PathId, ProcessId, RegionId, SeatId, ServiceId, SiteId, TechniqueId,
+  GoodId, GroupId, PathId, ProcessId, ProjectId, RegionId, SeatId, ServiceId, SiteId, TechniqueId,
 } from '../shared/ids';
 import type { EcologyLine, ProcessDef, Scenario } from '../shared/scenario';
 import type { MinuteEntry, OrderState, WorldState } from '../shared/state';
 import type { Quantity } from '../shared/terms';
+import type { StallReason } from '../shared/works';
+import { built, builtKey, expectedCrews } from './buildings';
 
 /** The row at an index that must exist. */
 export function at<T>(list: readonly T[], index: number): T {
@@ -115,14 +117,7 @@ export function indexOf(s: Scenario): Index {
     sows: s.processes.map((p) => (p.kind !== 'work' || p.sows === false ? []
       : p.inputs.map((i) => i.good).filter((g) => at(s.goods, g).lasts === 'stored' && (p.sows === true || leadsTo(p, g))))),
     seats: s.goods.find((g) => g.source === 'passengerSeats')?.id ?? null,
-    stops: s.services.map((v) => {
-      const stops = [v.from];
-      for (const path of v.route) {
-        const [a, b] = at(s.paths, path).ends;
-        stops.push(stops[stops.length - 1] === a ? b : a);
-      }
-      return stops;
-    }),
+    stops: s.services.map((v) => stopsAlong(s, v.from, v.route) ?? [v.from]),
     recipes: new Map(),
   };
   indexes.set(s, index);
@@ -132,7 +127,7 @@ export function indexOf(s: Scenario): Index {
 /** What a forecast writes down on its way, so that a shortage can be traced back. */
 export interface Trace {
   idle: { round: number; site: SiteId; region: RegionId; process: ProcessId; short: number; cause: Cause }[];
-  loads: { round: number; from: RegionId; to: RegionId; good: GoodId; short: number; path: PathId | null }[];
+  loads: { round: number; from: RegionId; to: RegionId; good: GoodId; short: number; path: PathId | null; loading?: RegionId }[];
   held: { round: number; region: RegionId; site: SiteId; good: GoodId; amount: number; purpose: 'seed' | 'emergency' | 'working' }[];
   missed: { round: number; group: GroupId; region: RegionId; good: GoodId; short: number }[];
   /** What a region had left over, unreserved, when a round had been worked. */
@@ -141,6 +136,10 @@ export interface Trace {
   carbon: number;
   /** Signed orders and pledges that fell short. */
   broken: { seat: SeatId }[];
+  /** Projects that stood still, the first round of each. */
+  stalls: { round: number; project: ProjectId; reason: StallReason }[];
+  /** Projects that were finished, with the round from which they are in use. */
+  finished: { round: number; project: ProjectId }[];
 }
 
 /** Why a run fell short of what was wanted. */
@@ -179,24 +178,28 @@ export function minute(c: Ctx, seat: SeatId | null, what: MinuteEntry['what']): 
 /** What a site can run now, sorted by process. */
 export function recipesAt(c: Ctx, site: SiteId): Recipe[] {
   const technique = at(c.w.sites, site).technique;
-  const key = `${site}:${technique ?? ''}`;
+  const key = `${site}:${technique ?? ''}${builtKey(c, site)}`;
   let list = c.ix.recipes.get(key);
   if (!list) {
-    list = recipesOf(c.s, site, technique);
+    list = built(c, site, recipesOf(c.s, site, technique));
     c.ix.recipes.set(key, list);
   }
   return list;
 }
 
+/** What one run of a process takes, line by line. */
+export const inputsOf = (p: ProcessDef): Pick<Recipe, 'inputs' | 'ecology'> => ({
+  inputs: p.inputs.map((q: Quantity) => ({ key: q.good, amount: q.amount, per: ONE })),
+  ecology: p.ecology.map((e: EcologyLine) => ({ key: e.stock, amount: e.amount, per: ONE })),
+});
+
 /** What a site could run with a technique in use. */
 export function recipesOf(s: Scenario, site: SiteId, technique: TechniqueId | null): Recipe[] {
   const def = at(s.sites, site);
-  const line = (q: Quantity): Line<GoodId> => ({ key: q.good, amount: q.amount, per: ONE });
-  const effect = (e: EcologyLine): Line<number> => ({ key: e.stock, amount: e.amount, per: ONE });
   const one = (process: ProcessId, cap: number, fromTechnique: boolean): Recipe => {
     const p = at(s.processes, process);
     return {
-      site, region: def.region, process, def: p, cap, technique: fromTechnique, inputs: p.inputs.map(line), ecology: p.ecology.map(effect),
+      site, region: def.region, process, def: p, cap, technique: fromTechnique, ...inputsOf(p),
     };
   };
   const list = def.capacity.map((r) => one(r.process, r.runs, false));
@@ -305,21 +308,38 @@ export function remainder(w: WorldState, key: string): number {
   return w.actual.remainders.find((r) => r.key === key)?.value ?? 0;
 }
 
-/** The stretches a service works between two regions, or null when it does not go that way. */
-export function legsOf(c: Pick<Ctx, 's' | 'ix'>, service: ServiceId, from: RegionId, to: RegionId): PathId[] | null {
-  const stops = c.ix.stops[service];
-  if (!stops) return null;
+/** The paths a service runs now. */
+export const routeOf = (c: Pick<Ctx, 's' | 'w'>, service: ServiceId): PathId[] => at(c.w.services, service).route ?? at(c.s.services, service).route;
+/** Regions some paths pass from a start, or null where two of them do not meet. */
+export function stopsAlong(s: Scenario, from: RegionId, route: readonly PathId[]): RegionId[] | null {
+  const stops = [from];
+  for (const path of route) {
+    const here = at(stops, stops.length - 1);
+    const [a, b] = at(s.paths, path).ends;
+    if (here !== a && here !== b) return null;
+    stops.push(here === a ? b : a);
+  }
+  return stops;
+}
+/** Regions a service passes now, in order. */
+export function stopsOf(c: Pick<Ctx, 's' | 'ix' | 'w'>, service: ServiceId): RegionId[] {
+  const own = c.w.services[service]?.route;
+  return own ? stopsAlong(c.s, at(c.s.services, service).from, own) ?? [] : c.ix.stops[service] ?? [];
+}
+
+/** The paths a service works between two regions, or null when it does not go that way. */
+export function legsOf(c: Pick<Ctx, 's' | 'ix' | 'w'>, service: ServiceId, from: RegionId, to: RegionId): PathId[] | null {
+  const stops = stopsOf(c, service);
   const a = stops.indexOf(from);
   const b = a < 0 ? -1 : stops.indexOf(to, a + 1);
-  return b < 0 ? null : at(c.s.services, service).route.slice(a, b);
+  return b < 0 ? null : routeOf(c, service).slice(a, b);
 }
 /** Stretches on which a service stands behind another that goes first in the same window. */
 export function behindOn(c: Ctx, service: ServiceId): PathId[] {
   const own = at(c.w.services, service);
   if (!own.runs || own.priority) return [];
-  const route = at(c.s.services, service).route;
-  return route.filter((path) => c.w.services.some((o) => o.id !== service && o.runs && o.priority && o.window === own.window
-    && at(c.s.services, o.id).route.includes(path)));
+  return routeOf(c, service).filter((path) => c.w.services.some((o) => o.id !== service && o.runs && o.priority && o.window === own.window
+    && routeOf(c, o.id).includes(path)));
 }
 
 /** The delegation that leads a region now. */
@@ -383,7 +403,8 @@ export function seedHeld(c: Ctx, region: RegionId, good: GoodId, round: number):
 export function homeShare(c: Ctx, group: GroupId): { here: number; all: number } {
   const def = at(c.s.groups, group);
   const all = def.crews.women + def.crews.men;
-  let away = 0;
+  // Those who come for the season and are not here count as away.
+  let away = c.w.works && def.comes ? all - (at(c.w.groups, group).here ?? expectedCrews(c, group, c.w.clock.round)) : 0;
   for (const a of at(c.w.groups, group).away) if (a.where !== 'training') away += a.crews;
   for (const o of c.w.orders) if (o.terms.kind === 'crewLoan' && o.terms.group === group && holds(o, c.w.clock.round)) away += o.terms.crews;
   return { here: Math.max(0, all - away), all };
@@ -393,7 +414,7 @@ export function homeShare(c: Ctx, group: GroupId): { here: number; all: number }
 export function longestWeek(w: WorldState): { group: GroupId; sex: 'women' | 'men'; perCrew: Fixed } {
   let best = { group: 0 as GroupId, sex: 'women' as 'women' | 'men', perCrew: 0 as Fixed };
   for (const g of w.groups) for (const sex of ['women', 'men'] as const) {
-    if (g.weekPerCrew[sex] > best.perCrew) best = { group: g.id, sex, perCrew: g.weekPerCrew[sex] };
+    if (g.here !== 0 && g.weekPerCrew[sex] > best.perCrew) best = { group: g.id, sex, perCrew: g.weekPerCrew[sex] };
   }
   return best;
 }
