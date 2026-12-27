@@ -110,6 +110,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     update(frame, view, passed) {
       // The stamp of a first frame can be older than the clock it is held against.
       const dt = Math.max(0, passed);
+      stage.pace.feed(dt * 1000);
       frameNow = frame;
       if (frame) map = frame.scenario.map;
       steer(view, dt);
@@ -120,7 +121,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       shift.x = ease(shift.x, c ? (c.left - c.right) / 2 : 0, dt, 6);
       shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
       stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
-      plain.see(pose.heading);
+      if (!stage.without.has('fill')) plain.see(pose.heading);
       stage.draw();
       report.scale = scaleAt(pose.distance);
       report.nearness = nearnessAt(pose.distance);
@@ -143,6 +144,8 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       const at = frameNow ? placeOf(target, frameNow) : null;
       return at ? wayTo(stage, at.x, at.y ?? 0, at.z) : null;
     },
+    get quality() { return stage.quality; },
+    setQuality: (level) => stage.setQuality(level),
     resize: (w, h, r) => stage.resize(w, h, r),
     dispose() {
       plain.dispose();

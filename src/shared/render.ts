@@ -18,6 +18,9 @@ export interface CameraReport {
   moving: boolean;
 }
 
+/** How much the picture may cost, for the settings screen. Within a level the renderer lowers its resolution by itself when frames run over. */
+export type RenderQuality = 'low' | 'medium' | 'high';
+
 /** What src/render offers. */
 export interface GameRenderer {
   /** Draws one frame. A null frame draws the scene behind the title. */
@@ -34,6 +37,10 @@ export interface GameRenderer {
   bearing?(target: Target): number | null;
   /** The camera as it was last drawn. The optional members are missing only in the stub and in tests. */
   readonly camera?: CameraReport;
+  /** The level it draws at. Missing in the stub and in tests, like setQuality. */
+  readonly quality?: RenderQuality;
+  /** Sets the level; it takes effect with the next frame. */
+  setQuality?(level: RenderQuality): void;
   /** Fits a new size, in CSS pixels. */
   resize(width: number, height: number, pixelRatio: number): void;
   /** Frees everything. */

@@ -11,6 +11,7 @@ import { modelOf } from '../registry';
 import { Scatter } from '../scatter';
 import { finish, puffMaterial, shadowOf, waterMaterial, wireMaterial } from '../material';
 import { pack } from '../solid';
+import { GRADES } from '../pace';
 import type { Stage } from '../stage';
 import { SURFACE, type Surface } from '../surfaces';
 import { NearCrop } from './crop';
@@ -211,7 +212,7 @@ export function createPlain(stage: Stage, ground: GroundDef): District {
   const crop = new NearCrop(stage, new ParcelMap(plan.parcels.near, { x0: area.x0, z0: area.z0, x1: area.x1, z1: area.z1 }), scatter.material('stalks').picture);
   return {
     see(heading) {
-      scatter.fill(stage.camera);
+      scatter.fill(stage.camera, GRADES[stage.quality].reach);
       crop.fill(heading);
     },
     dispose() {

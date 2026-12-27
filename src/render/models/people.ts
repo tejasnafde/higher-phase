@@ -93,9 +93,24 @@ export function sack(g: Solid, x: number, y: number, z: number, detail: boolean)
   }, 0.95, 1.2);
 }
 
+/** Someone a long way off: legs, a body and a head, still walking. */
+function mark(pose: Pose, wear: Wear): Solid {
+  const g = new Solid();
+  const low = pose === 'sit' ? -0.42 : 0;
+  for (const side of [1, -1]) g.paint(wear.legs, 'plain', { limb: pose === 'sit' ? 0 : side === 1 ? 1 : 2 }).bar([side * 0.1, 0, 0], [side * 0.1, 0.9 + low, 0], 0.08, 3);
+  g.within(0, 0.82 + low, 0, 0, (s) => {
+    s.paint(wear.cloth, 'plain', { tint: 1 }).lathe(0, 0, 0, [[wear.long ? 0.25 : 0.18, wear.long && pose !== 'sit' ? -0.3 : 0], [0.22, 0.5], [0.06, 0.64]], 4);
+    if (wear.head === 'bare') s.paint('#1c1613', 'plain'); else s.paint(wear.cloth, 'plain', { tint: 1 });
+    s.lathe(0, 0.66, 0, [[0.09, 0], [0.13, 0.12], [0, 0.27]], 4);
+    if (wear.load === 'sack') s.paint('#b08a57', 'jute').block(0, 0.05, -0.38, 0.5, 0.85, 0.3, '');
+    if (wear.load === 'bundle') s.paint('#a8a24a', 'straw').block(0, 0.92, 0, 0.8, 0.3, 0.7, '');
+  }, pose === 'bend' ? 68 : pose === 'carry' ? 24 : pose === 'work' ? 14 : 0);
+  return g;
+}
+
 const person = (pose: Pose, wear: Wear): Model => ({
-  finish: 'solid', small: true, shade: 1,
-  lods: [{ geometry: figure(pose, wear, true).build(), until: 170 }, { geometry: figure(pose, wear, false).build(), until: 950 }],
+  finish: 'solid', small: true, shade: 2,
+  lods: [{ geometry: figure(pose, wear, true).build(), until: 130 }, { geometry: figure(pose, wear, false).build(), until: 330 }, { geometry: mark(pose, wear).build(), until: 950 }],
 });
 
 const white = '#d9d2c2';

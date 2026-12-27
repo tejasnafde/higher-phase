@@ -6,6 +6,8 @@ import { grainLine } from '../../shared/scenarios/grain-line';
 import { SEAT } from '../../shared/scenarios/grain-line-ids';
 import type { ViewState } from '../../shared/view';
 import { createMap } from '..';
+import { createFlight, type Measured } from './flight';
+import type { RenderQuality } from '../../shared/render';
 
 /** Places by name: metres from the north-west corner of the Plain's ground, distance, heading, and slant. */
 const SHOTS: Record<string, [x: number, z: number, distance: number, heading: number, slant?: number]> = {
@@ -37,6 +39,17 @@ function jump(name: string): void {
 const custom = query.get('at');
 if (custom) { const [x = 0, z = 0, d = 1000, h = 0, s] = custom.split(',').map(Number); map.look({ x: -5100 + x, z: -10000 + z }, d, h, s); } else jump(query.get('shot') ?? 'wide');
 
+// For profiling: a place with one part of the work left out.
+Object.assign(window, {
+  benchVariant(name: string, without: string): void {
+    jump(name);
+    const { stage } = map;
+    stage.scene.traverse((o) => o.layers.set(0));
+    stage.without.clear();
+    if (without !== 'all') stage.without.add(without);
+  },
+});
+
 const resize = (): void => map.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2));
 addEventListener('resize', resize);
 resize();
@@ -60,6 +73,13 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => { drag.zoom -= e.deltaY; e.preventDefault(); }, { passive: false });
 
 const cost = document.getElementById('cost') as HTMLElement;
+const level = query.get('quality');
+if (level === 'low' || level === 'medium' || level === 'high') map.setQuality?.(level satisfies RenderQuality);
+if (query.has('lock')) map.stage.pace.locked = true;
+const flight = query.has('measure') ? createFlight(map, Number(query.get('measure')) || 60, (m: Measured) => {
+  Object.assign(window, { measured: m });
+  cost.textContent = Object.entries(m).map(([k, v]) => `${k.padEnd(10)} ${typeof v === 'number' ? Math.round(v * 100) / 100 : v}`).join('\n');
+}) : null;
 const times = new Float32Array(120);
 let n = 0;
 let last = performance.now();
@@ -77,11 +97,13 @@ function step(now: number): void {
   drag.y = 0;
   drag.turn = 0;
   drag.zoom = 0;
+  flight?.step(now);
   map.update(frame, view, dt);
+  flight?.drawn();
   if (map.camera) view.scale = map.camera.scale;
   if (n === 0) document.title = `first picture after ${Math.round(performance.now() - started)} ms`;
   n += 1;
-  if (n % 30 === 0) {
+  if (n % 30 === 0 && !flight) {
     const sorted = Array.from(times.slice(0, Math.min(n, 120))).sort((a, b) => a - b);
     cost.textContent = `${sorted[sorted.length >> 1]?.toFixed(1)} ms   ${map.cost.calls} calls   ${Math.round(map.cost.triangles / 1000)}k triangles`;
   }

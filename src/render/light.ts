@@ -38,8 +38,8 @@ export function createLight(anisotropy: number): Light {
   const colour = new DataArrayTexture(data.colour, TILE, TILE, LAYERS);
   const relief = new DataArrayTexture(data.relief, TILE, TILE, LAYERS);
   const clouds = new DataTexture(paintClouds(), TILE, TILE);
-  tiled(colour, anisotropy);
-  tiled(relief, Math.min(4, anisotropy));
+  tiled(colour, Math.min(4, anisotropy));
+  tiled(relief, Math.min(2, anisotropy));
   tiled(clouds, 2);
   const rgb = (r: number, g: number, b: number): Color => new Color().setRGB(r, g, b);
   return {
@@ -134,7 +134,7 @@ float sunOn(vec3 at, vec3 n) {
   e = abs(p.xy - 0.5);
   float edge = smoothstep(0.42, 0.495, max(e.x, e.y));
   if (edge >= 1.0 || p.z >= 1.0) return 1.0;
-  return mix(taps(uShadow1, p), 1.0, edge);
+  return mix(texture(uShadow1, p), 1.0, edge);
 }
 // Thin cloud passes over the plain; the land under it is a shade cooler.
 float cloudOver(vec3 at) {
