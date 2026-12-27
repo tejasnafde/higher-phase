@@ -29,6 +29,9 @@ export function bandsOf(env: Game): { path: PathId; top: number; bottom: number 
   return out;
 }
 
+/** A station's name on its line, cut short when it would run into the graph. */
+const station = (name: string, y: number): VNode => h('foreignObject', { x: 0, y: y - 24, width: LEFT - 6, height: 24 }, h('p.stationname', null, name));
+
 /** Puts a wagon down where it hangs: one load leaves one round and joins another, or stays off. */
 export function putDown(m: Model, env: Game, held: Held): Result {
   const w = planned(env, m);
@@ -92,8 +95,8 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
   }
   svg.push(h('line.rule.heavy', { x1: W, x2: W, y1: 0, y2: H - 34 }));
   for (const b of placed) {
-    if (!b.joined) svg.push(h('line.station', { x1: 0, x2: W, y1: b.y0, y2: b.y0 }), h('text.stationname', { x: 0, y: b.y0 - 5 }, regionName(env, b.top)));
-    svg.push(h('line.station', { x1: 0, x2: W, y1: b.y1, y2: b.y1 }), h('text.stationname', { x: 0, y: b.y1 - 5 }, regionName(env, b.bottom)));
+    if (!b.joined) svg.push(h('line.station', { x1: 0, x2: W, y1: b.y0, y2: b.y0 }), station(regionName(env, b.top), b.y0));
+    svg.push(h('line.station', { x1: 0, x2: W, y1: b.y1, y2: b.y1 }), station(regionName(env, b.bottom), b.y1));
     svg.push(h('text.pathname', { x: 0, y: (b.y0 + b.y1) / 2 }, env.scenario.paths[b.path]!.name));
     for (const i of rounds) {
       const k = booked(env, w, b.path, start, i);
@@ -245,7 +248,7 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
       const y = 700 + n;
       const set = (mm: Model, change: Partial<typeof now>): Result => lay(mm, env, { type: 'setService', service: s.id, runs: now.runs, window: now.window, priority: now.priority, ...change });
       return h('tr', null,
-        h('th', null, s.name), h('td', null, `${regionName(env, s.from)}, ${regionName(env, s.to)}`),
+        h('th', null, s.name), h('td.way', null, `${regionName(env, s.from)}, ${regionName(env, s.to)}`),
         cell('td.edit', { class: now.window !== was.window ? 'changed' : '' }, {
           id: `window:${s.id}`, x: 30, y, hint: 'Trains that share a line and a window get in each other\'s way.', target: { kind: 'service', service: s.id },
           ...choice(windows.map((_, k) => k), now.window, (mm, window) => set(mm, { window })),

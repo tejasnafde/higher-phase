@@ -180,12 +180,15 @@ function goodRow(env: Game, m: Model, w: WorldState, region: RegionId, g: GoodDe
 function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, start: number, y: number, on: string | null): VNode {
   const rows = roundsOfYear(env);
   const t = o.terms;
+  // An order between two regions on one sheet has a row in each. The first keeps the plain name.
+  const first = localRegions(env).find((r) => (t.kind !== 'delivery' && t.kind !== 'travel') || t.from === r || t.to === r);
+  const again = first === region ? '' : `:${region}`;
   const standing = env.state.orders.find((x) => x.id === o.id);
   const outward = 'from' in t && t.from === region;
   const other = o.giver === env.seat ? o.recipient : o.giver;
   const mayact = env.seat === o.giver || env.seat === o.recipient;
   const name = cell('th', null, {
-    id: `order:${o.id}`, x: 0, y, hint: 'Open the order: who carries it, who has signed, and what it rests on.',
+    id: `order:${o.id}${again}`, x: 0, y, hint: 'Open the order: who carries it, who has signed, and what it rests on.',
     confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }), inspect: (mm) => openPanel(mm, { kind: 'order', order: o.id }), target: { kind: 'order', order: o.id },
   }, on, o.title, h('small', null, other === null ? 'not yet given to anyone' : `${env.seat === o.giver ? 'to' : 'from'} ${seatName(env, other)}`));
   const basis = h('td.standing', { class: forced(o) ? 'forced' : '' }, basisWord(o));
@@ -199,7 +202,7 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
         const r = receiptIn(env.state, o.id, start + i);
         const gap = r ? gapOf(r) : 0;
         return cell('td.n.edit', { class: `${v !== was[i] ? 'changed' : ''} ${start + i === env.state.clock.round ? 'now' : ''} ${past ? 'past' : ''}` }, {
-          id: `amount:${o.id}:${i}`, x: 40 + i * 6, y, target: { kind: 'order', order: o.id },
+          id: `amount:${o.id}:${i}${again}`, x: 40 + i * 6, y, target: { kind: 'order', order: o.id },
           hint: r && gap > 0 ? `${fig(r.sent)} sent, ${fig(r.received)} received. Open the receipt.` : mayact ? 'Raise or lower this round\'s load.' : 'Two other councils settle this one.',
           adjust: (mm, n, large) => setAmount(mm, env, o, i, stepped(v, n, large, 1, 5)),
           confirm: (mm) => openPanel(mm, r && gap > 0 ? { kind: 'receipt', receipt: r.id, group: 0 } : { kind: 'order', order: o.id }),
@@ -209,7 +212,7 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
   const kit = t.kind === 'kit' ? t : null;
   return h('tr.sub.order', attrs, name,
     cell('td.wide', { colspan: 5 + rows.length }, {
-      id: `kit:${o.id}`, x: 30, y, hint: 'Where one kit goes, another place goes without. Open the kits sheet.',
+      id: `kit:${o.id}${again}`, x: 30, y, hint: 'Where one kit goes, another place goes without. Open the kits sheet.',
       confirm: (mm) => go(mm, { screen: 'kits', kit: o.id }, 'paper'),
     }, on, `Round ${roman(roundOfYear(env.scenario.length, o.firstRound))}. ${kit?.site == null ? 'No destination yet' : siteName(env, kit.site)}`), basis);
 }

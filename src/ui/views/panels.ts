@@ -88,7 +88,7 @@ export function offerPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'offer
     ...t.byRound.map((v, i) => setting(`Round ${roman(i + 1)}`, fig(v), { id: `round:${i}`, x: 0, y: 2 + i, adjust: (mm, n, large) => set(mm, { byRound: t.byRound.map((b, k) => (k === i ? stepped(b, n, large, 1, 5) : b)) }) }, on)),
     button('Lay it on the desk', {
       id: 'lay', x: 0, y: 40, hint: 'It goes out with your signature when you adopt the plan.',
-      confirm: (mm) => (sum(t.byRound) === 0 ? refuse(mm, 'There is nothing in it.') : lay({ ...mm, panels: mm.panels.slice(0, -1) }, env, { type: 'offerOrder', title: `${goodName(env, t.good)} for ${seatName(env, p.recipient)}`, recipient: p.recipient, terms: t, firstRound: env.state.clock.round, lastRound: null }, 'The offer is on the desk.')),
+      confirm: (mm) => (sum(t.byRound) === 0 ? refuse(mm, 'There is nothing in it.') : lay({ ...mm, panels: [] }, env, { type: 'offerOrder', title: `${goodName(env, t.good)} for ${seatName(env, p.recipient)}`, recipient: p.recipient, terms: t, firstRound: env.state.clock.round, lastRound: null }, 'The offer is on the desk.')),
     }, on, 'strong'), close(41, on, 'Leave it'));
 }
 
@@ -127,7 +127,7 @@ export function proposalLines(env: Game, id: number, y: number, on: string | nul
   const own = localRegions(env).includes(env.scenario.sites[p.site]!.region);
   const say = (accept: boolean) => (mm: Model): Result => send(mm, env, [{ type: 'answerProposal', proposal: p.id, accept }], { notice: accept ? 'They start on it.' : 'It stays on the card, with your refusal and its date.' });
   return [h('blockquote.proposal', null, h('p', null, def.text), h('small', null, `${def.from === 'workers' ? 'The crew' : 'The institute'} at ${siteName(env, p.site)}. It costs ${fig(def.shifts)} shifts a week.`)),
-    ...(own ? [h('div.row', null, button('Agree', { id: `yes:${id}`, x: 0, y, confirm: say(true) }, on, 'strong'), button('Refuse', { id: `no:${id}`, x: 20, y, confirm: say(false) }, on))] : [])];
+    ...(own ? [h('div.row', null, button('Agree', { id: `yes:${id}`, x: 60, y, confirm: say(true) }, on, 'strong'), button('Refuse', { id: `no:${id}`, x: 80, y, confirm: say(false) }, on))] : [])];
 }
 
 export function powerPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'power' }>, on: string | null): VNode {

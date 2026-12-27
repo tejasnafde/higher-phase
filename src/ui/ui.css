@@ -170,7 +170,7 @@
 .graph .rule { stroke: var(--ink); stroke-width: .5; stroke-opacity: .5; }
 .graph .rule.heavy { stroke-width: 1.5; stroke-opacity: 1; }
 .graph .station { stroke: var(--ink); stroke-width: 1.5; }
-.graph .stationname { font-weight: 700; font-size: 17px; }
+.graph .stationname { font: 700 17px/24px var(--table); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .graph .pathname, .graph .window, .graph .legend { fill: var(--soft); }
 .graph .roundname { font-weight: 700; font-size: 19px; }
 .graph .nowband { fill: var(--shade); }
@@ -199,6 +199,7 @@
 .timetable > .scroll { flex: 1 0 auto; margin-top: 4px; }
 .services td, .services th { height: 25px; padding-top: 2px; padding-bottom: 2px; white-space: nowrap; }
 .services tbody th { font-weight: 700; }
+.services .way { max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
 .services td.over { background: none; }
 /* Double entry: above the stroke what was sent, below it what came. */
 .ui td.double { padding: 0 8px; min-width: 84px; background: linear-gradient(to top right, transparent calc(50% - .7px), var(--ink) calc(50% - .7px), var(--ink) calc(50% + .7px), transparent calc(50% + .7px)); }
@@ -233,6 +234,10 @@
 .kitorder { padding: 6px 8px 7px; border-top: var(--hair); line-height: 1.15; }
 .kitorder b, .kitorder span, .kitorder small { display: block; }
 .kitorder.chosen { border-left: 6px solid var(--ink); }
+/* The table and the terms under it scroll as one, so that going down to the terms shows its last rows. */
+.sheet.kits > .main { overflow: auto; padding-bottom: 14px; scrollbar-width: thin; }
+.sheet.kits .scroll { flex: none; overflow: visible; }
+.sheet.kits .places thead { position: static; }
 .places { table-layout: fixed; }
 .places thead th:first-child, .places tbody th { width: 150px; color: var(--soft); }
 .ui .places thead th { color: var(--ink); font-size: 17px; line-height: 1.15; padding: 8px 10px; }

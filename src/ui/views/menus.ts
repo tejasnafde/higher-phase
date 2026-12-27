@@ -8,7 +8,7 @@ import type { Scenario, WinCondition } from '../../shared/scenario';
 import { go, openPanel, refuse, type Env, type Game, type Model, type Result, type Settings } from '../model';
 import { h, type VNode } from '../vnode';
 import { cap, fig, goodName, groupName, list, orderTitle, plural, regionName, roundName, seatName, siteName } from '../words';
-import { button, caption, choice, setting } from './parts';
+import { button, caption, cell, choice, setting } from './parts';
 import { proposalLines } from './panels';
 
 const back = (y: number, on: string | null): VNode => button('Back', { id: 'back', x: 0, y, confirm: (m) => go(m, { screen: 'title' }, 'back') }, on);
@@ -157,9 +157,9 @@ export function minutesSheet(env: Game, _m: Model, on: string | null): VNode {
   const open = env.state.proposals.filter((p) => p.status === 'open');
   let round = -1;
   return h('section.sheet.minutes', { key: 'minutes' }, h('div.main', null, caption('The minutes', 'Entries are added and never changed.'),
-    entries.length === 0 ? h('p.plain', null, 'Nothing has been entered yet.') : h('div.scroll', null, h('dl.entries', null, ...entries.flatMap((e) => {
+    entries.length === 0 ? h('p.plain', null, 'Nothing has been entered yet.') : h('div.scroll', null, h('dl.entries', null, ...entries.flatMap((e, n) => {
       const head = e.round !== round; round = e.round;
-      return [head ? h('dt', null, cap(roundName(env.scenario.length, e.round))) : null, h('dd', null, h('b', null, e.seat === null ? 'The Congress' : seatName(env, e.seat)), h('span', null, minuteLine(env, e)))].filter((x) => x !== null);
+      return [head ? h('dt', null, cap(roundName(env.scenario.length, e.round))) : null, cell('dd', null, { id: `entry:${n}`, x: 0, y: 100 + n }, on, h('b', null, e.seat === null ? 'The Congress' : seatName(env, e.seat)), h('span', null, minuteLine(env, e)))].filter((x) => x !== null);
     })))),
   h('aside.dock', null, h('h3', null, 'The word of each council'), h('table.trust', null, h('thead', null, h('tr', null, h('th', null, ''), h('th.n', null, 'Kept'), h('th.n', null, 'Broken'), h('th.n', null, 'Made good'))),
     h('tbody', null, ...env.state.seats.map((s) => h('tr', null, h('th', null, seatName(env, s.id)), ...(['kept', 'broken', 'madeGood'] as const).map((k) => h('td.n', null, String(s.trust.reduce((a, t) => a + t[k], 0)))))))),

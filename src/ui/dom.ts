@@ -9,7 +9,7 @@ function create(node: Child, svg: boolean): Node {
   const inSvg = svg || node.tag === 'svg';
   const el = inSvg ? document.createElementNS(SVG, node.tag) : document.createElement(node.tag);
   setAttrs(el, {}, attrsOf(node));
-  for (const k of node.kids) el.append(create(k, inSvg));
+  for (const k of node.kids) el.append(create(k, inSvg && node.tag !== 'foreignObject'));
   return el;
 }
 
@@ -34,7 +34,7 @@ export function patch(parent: Node, at: number, before: Child | null, after: Chi
     if (before !== after) parent.replaceChild(create(after, svg), el);
     return;
   }
-  const inSvg = svg || after.tag === 'svg';
+  const inSvg = (svg || after.tag === 'svg') && after.tag !== 'foreignObject';
   setAttrs(el as Element, attrsOf(before), attrsOf(after));
   const shared = Math.min(before.kids.length, after.kids.length);
   for (let i = 0; i < shared; i++) patch(el, i, before.kids[i]!, after.kids[i]!, inSvg);

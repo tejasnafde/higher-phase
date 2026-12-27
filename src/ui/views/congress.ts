@@ -179,7 +179,7 @@ function drafts(env: Game, m: Model, c: CongressState, on: string | null): VNode
           button('Accept', { id: `accept:${a.id}`, x: 20, y: 220 + n, hint: 'A new version. Every signature is asked for again.', confirm: (mm) => answer(mm, env, a.id, true) }, on, 'strong'),
           button('Decline', { id: `decline:${a.id}`, x: 40, y: 220 + n, confirm: (mm) => answer(mm, env, a.id, false) }, on)) : null);
     })),
-    c.drafts.length > 0 ? botsLine(env, c, null) : null);
+    c.drafts.length > 0 ? botsLine(env, c, null, on) : null);
 }
 const answer = (m: Model, env: Game, amendment: AmendmentId, accept: boolean): Result =>
   send(m, env, [{ type: 'answerAmendment', amendment, accept }], { notice: accept ? 'Accepted. The new version needs its signatures.' : 'Declined.' });
@@ -203,14 +203,14 @@ function draftText(env: Game, d: DraftState): VNode {
 }
 
 /** How each bot would vote as things stand, and the first difference that decides it. */
-function botsLine(env: Game, c: CongressState, hypothetical: { draft: DraftId; terms: DraftTerms } | null): VNode | null {
+function botsLine(env: Game, c: CongressState, hypothetical: { draft: DraftId; terms: DraftTerms } | null, on: string | null): VNode | null {
   const bots = env.state.seats.filter((s) => s.control !== 'player' && s.votes);
   if (bots.length === 0) return null;
   const which = c.stage === 'finalVote' || c.drafts.length < 2 ? 'finalVote' : 'draftVote';
   return h('table.bots', null, h('thead', null, h('tr', null, h('th', { colspan: 3 }, hypothetical ? 'If this amendment were accepted, the bots would vote' : 'How the bots would vote now'))),
-    h('tbody', null, ...bots.map((s) => {
+    h('tbody', null, ...bots.map((s, n) => {
       const v = voteIf(env, s.id, which, hypothetical?.draft ?? null, hypothetical?.terms ?? null);
-      return h('tr', null, h('th', null, seatName(env, s.id)), h('td', null, choiceName(c, v.choice, which)), h('td', null, reasonLine(v.reason)));
+      return h('tr', null, cell('th', null, { id: `bot:${s.id}`, x: 45, y: 40 + (hypothetical ? 0 : 200) + n, hint: 'Its first difference between the choices, in the order its line puts them.' }, on, seatName(env, s.id)), h('td', null, choiceName(c, v.choice, which)), h('td', null, reasonLine(v.reason)));
     })));
 }
 const choiceName = (c: CongressState, id: DraftId | null, which: 'draftVote' | 'finalVote'): string =>
@@ -238,7 +238,7 @@ function ballot(env: Game, m: Model, c: CongressState, on: string | null): VNode
       : `${plural(c.ballots.filter((b) => b.ballot === which).length, 'vote')} of ${voters.length} cast.`),
     comparison(env, cols),
     c.ballots.some((b) => b.ballot === which && b.reason !== null) ? h('table.bots', null, h('thead', null, h('tr', null, h('th', { colspan: 3 }, 'What decided it'))),
-      h('tbody', null, ...c.ballots.filter((b) => b.ballot === which && b.reason !== null).map((b) => h('tr', null, h('th', null, seatName(env, b.seat)), h('td', null, choiceName(c, b.choice, which)), h('td', null, reasonLine(b.reason!)))))) : botsLine(env, c, null));
+      h('tbody', null, ...c.ballots.filter((b) => b.ballot === which && b.reason !== null).map((b, n) => h('tr', null, cell('th', null, { id: `bot:${b.seat}`, x: 45, y: 240 + n, hint: 'The first difference that decided it.' }, on, seatName(env, b.seat)), h('td', null, choiceName(c, b.choice, which)), h('td', null, reasonLine(b.reason!)))))) : botsLine(env, c, null, on));
 }
 
 // Between sessions.
@@ -338,9 +338,10 @@ function thingOf(env: Game, kind: 'goods' | 'shifts', giver: SeatId, recipient: 
   const from = regionOf(env, giver); const to = regionOf(env, recipient);
   const service = env.scenario.services.find((s) => s.from === from && s.to === to && s.freightSlots > 0)?.id;
   const good = env.state.orders.find((o) => o.giver === giver && o.terms.kind === 'delivery')?.terms;
-  const stored = env.scenario.goods.find((g) => g.onSheet && g.lasts === 'stored' && !g.meansOfProduction);
-  if (kind === 'shifts' || service === undefined || !stored) return { kind: 'shifts', skill: null, shifts: amount, to };
-  return { kind: 'goods', good: good?.kind === 'delivery' ? good.good : stored.id, amount, from, to, service };
+  // What it already sends, or something it has in store. A council with neither promises work.
+  const stored = env.scenario.goods.find((g) => g.onSheet && g.lasts === 'stored' && !g.meansOfProduction && env.scenario.sites.some((s) => s.region === from && (env.state.reported.stock[s.id] ?? []).some((q) => q.good === g.id && q.amount > 0)));
+  if (kind === 'shifts' || service === undefined || (!stored && !good)) return { kind: 'shifts', skill: null, shifts: amount, to };
+  return { kind: 'goods', good: good?.kind === 'delivery' ? good.good : stored!.id, amount, from, to, service };
 }
 const amountOf = (t: PledgeThing): Fixed => (t.kind === 'goods' ? t.amount : t.kind === 'shifts' ? t.shifts : FIXED_ONE);
 
@@ -433,7 +434,7 @@ export function amendPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'amend
       ...(p.terms.change ? changeEditor(env, p.terms.change, on, 0, (mm, change) => set(mm, { ...p.terms, change: { ...change, recipient: change.terms ? owedTo(env, change.terms, change.recipient) : change.recipient } })) : []),
       ...pledgeEditor(env, p.terms.pledges[0], on, 20, (mm, q) => set(mm, { ...p.terms, pledges: q ? [q] : [] }))),
     h('div', null, comparison(env, [{ title: 'As now', c: compare(env, null) }, { title: `Version ${d.version}`, c: d.comparison }, { title: 'As amended', c: compare(env, terms) }]),
-      botsLine(env, c, { draft: d.id, terms }))),
+      botsLine(env, c, { draft: d.id, terms }, on))),
     stale ? h('p.warn', null, `The draft has moved on to version ${d.version}. Open a new amendment.`) : null,
     h('div.row', null, button('Offer it', {
       id: 'offer', x: 0, y: 60, hint: 'The sponsor accepts or declines. Those who would carry it must then sign.',
