@@ -14,6 +14,7 @@ import {
 } from './base';
 import { effectsOf, expectedCrews, groundIn, needsBuilding, projectOf, stagesOf, waitingFor } from './buildings';
 import { hereOf } from './close';
+import { drawTimes, extraLoss, loadingShare, rechargeTimes, slotsExpectedLost } from './conditions';
 import { atFitting, workProjects } from './projects';
 import { gone, lateTrains } from './trains';
 
@@ -92,7 +93,7 @@ function open(c: Ctx): RoundWork {
     sown: table(s.sites.length, goods), sowing: table(s.regions.length, goods),
     staff: zeros(s.sites.length), trained: table(s.sites.length, s.skills.length),
     loan: s.regions.map(() => ({ any: 0, trained: zeros(s.skills.length) })), home: table(s.regions.length, s.processes.length),
-    slots: w.paths.map((p) => p.freightSlots), seats: w.paths.map((p) => p.passengerSeats),
+    slots: w.paths.map((p) => Math.max(0, p.freightSlots - slotsExpectedLost(c, p.id))), seats: w.paths.map((p) => p.passengerSeats),
     serviceSlots: s.services.map((v) => routeOf(c, v.id).map(() => v.freightSlots)),
     serviceSeats: s.services.map((v) => routeOf(c, v.id).map(() => v.passengerSeats)),
     loads: [], fitters: [], cleared: [], worked: [], levy: zeros(s.regions.length), classes: [],
@@ -373,7 +374,7 @@ function work(c: Ctx, rw: RoundWork, r: Recipe, wanted: number): number {
     if (at(s.goods, line.key).lasts === 'stored') draw(c, rw, r.region, line.key, amount, sows.includes(line.key) ? (r.def.seedOnly ? 'seedOnly' : 'sowing') : 'free');
     else at(rw.pool, r.region)[line.key] = at(at(rw.pool, r.region), line.key) - amount;
   }
-  for (const line of r.ecology) affect(c, line.key, `eco:${r.site}:${r.process}:${line.key}`, runs * line.amount, line.per, r.region);
+  for (const line of r.ecology) affect(c, line.key, `eco:${r.site}:${r.process}:${line.key}`, Math.floor((runs * line.amount * drawTimes(c, r.process, line.key)) / ONE), line.per, r.region);
   if (r.technique) rw.worked.push(r.site);
   if (r.def.takes === 1) finish(c, rw, r, runs);
   if (r.def.takes > 1 || r.def.outputs.some((o) => at(s.goods, o.good).lasts === 'stored')) {
@@ -758,7 +759,7 @@ function carryOn(c: Ctx, rw: RoundWork): void {
 function losses(c: Ctx, rw: RoundWork, all: Recipe[]): void {
   for (const r of all) {
     if (r.def.kind !== 'loss') continue;
-    const runs = wantedRuns(c, r, rw.round);
+    const runs = wantedRuns(c, r, rw.round) + Math.floor((r.cap * extraLoss(c, r.process)) / ONE);
     if (runs === 0) continue;
     for (const line of r.inputs) {
       const wants = carry(c.w, inputKey(r, line.key), runs * line.amount, line.per);
@@ -920,7 +921,7 @@ export function workRound(c: Ctx): RoundWork {
     const moved = new Map<RegionId, number>();
     for (const r of loaders) {
       const runs = work(c, rw, r, wantedRuns(c, r, rw.round));
-      moved.set(r.region, (moved.get(r.region) ?? 0) + Math.floor((Math.floor((runs * rateOf(c, r)) / ONE) * (r.def.loads ?? 0)) / ONE));
+      moved.set(r.region, (moved.get(r.region) ?? 0) + Math.floor((Math.floor((Math.floor((runs * rateOf(c, r)) / ONE) * (r.def.loads ?? 0)) / ONE) * loadingShare(c, r)) / ONE));
     }
     for (const [region, most] of moved) {
       const used = rw.manifest.reduce((n, l) => n + (l.good !== c.ix.seats && (l.from === region || l.to === region) ? l.amount : 0), 0);
@@ -937,7 +938,7 @@ export function workRound(c: Ctx): RoundWork {
   fitKits(c, rw);
   // A well or a watercourse does its work by standing there.
   for (const b of w.works?.buildings ?? []) {
-    for (const e of effectsOf(c, b)) if (e.kind === 'ecology') affect(c, e.stock, `built:${b.id}:${e.stock}`, e.amount, 1, at(s.sites, b.site).region);
+    for (const e of effectsOf(c, b)) if (e.kind === 'ecology') affect(c, e.stock, `built:${b.id}:${e.stock}`, Math.trunc((e.amount * rechargeTimes(c, e.stock)) / ONE), 1, at(s.sites, b.site).region);
   }
   workProjects(c, rw);
   if (c.trace) {

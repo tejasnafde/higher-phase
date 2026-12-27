@@ -50,7 +50,13 @@ export function cuesOf(frame: Frame, view: ViewState): Heard {
 
   const one = (e: SimEvent): void => {
     switch (e.type) {
-      case 'dispatched': return there('train', 0.7, from(e.service));
+      // On a map the train is heard when it leaves, not when the books are written.
+      case 'dispatched': return scenario.map ? undefined : there('train', 0.7, from(e.service));
+      case 'trainDeparted': return there('train', 0.7, e.region);
+      case 'projectPlaced': return e.seat === localSeat ? here('stamp', 0.6) : undefined;
+      case 'constructionStage': return there('crate', 0.6, scenario.sites[e.site]?.region);
+      case 'constructionStalled': return there('missed', 0.5, scenario.sites[e.site]?.region);
+      case 'constructionCompleted': return there('kit', 0.85, scenario.sites[e.site]?.region);
       case 'deliveryMade': return there(scenario.kitTypes.some((k) => k.good === e.good) ? 'crate' : 'unload', 0.75, e.to, 0.5);
       case 'lateArrival': {
         const receipt = frame.state.receipts.find((r) => r.id === e.receipt);

@@ -51,8 +51,8 @@ export function choice<T>(all: readonly T[], now: T, set: (m: Model, value: T) =
 }
 
 /** Heading of a table, numbered like one in a yearbook. */
-export function caption(title: Kid, note?: Kid): VNode {
-  return h('header.caption', null, h('h2', null, title), note ? h('p', null, note) : null);
+export function caption(title: Kid, note?: Kid, who?: Kid): VNode {
+  return h('header.caption', null, h('h2', null, title), note ? h('p', null, note, who ? h('b', null, ' ', who) : null) : null);
 }
 
 /** Puts another list of changes on the open desk. */

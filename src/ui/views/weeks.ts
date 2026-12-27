@@ -1,7 +1,8 @@
 // The week of each group by sex: assigned, household and care work side by
 // side, one block for one shift, against the week the game opened with.
 import { FIXED_ONE, div, fx, sub, sum, type Fixed } from '../../shared/fixed';
-import { weekPerCrew } from '../../shared/opening';
+import { averageOpeningWeek, weekPerCrew, weeksOver } from '../../shared/opening';
+import type { GroupState } from '../../shared/state';
 import type { GroupId, ProjectId, SiteId } from '../../shared/ids';
 import type { RotaLine, Sex, WorkKind } from '../../shared/terms';
 import type { ProjectCrew } from '../../shared/commands';
@@ -15,6 +16,17 @@ import { button, caption, cell, lay, next, setting, stepped } from './parts';
 
 const KINDS: WorkKind[] = ['assigned', 'household', 'care'];
 const UNIT = 24;
+
+/**
+ * The groups among some whose week would be longer than the rule allows at the end of the game, and by how much. Crews of a work that is done
+ * before then (`until`) go home in time: that is said as a remark and not as a warning.
+ */
+export function tooLong(env: Game, groups: readonly Pick<GroupState, 'id' | 'weekPerCrew'>[], among: readonly GroupId[], until: number | null = null): VNode[] {
+  const { years, roundsPerYear } = env.scenario.length;
+  const passes = until !== null && years !== null && until < years * roundsPerYear - 1;
+  return weeksOver(env.scenario, groups.filter((g) => among.includes(g.id))).map((x) => h(passes ? 'p.note' : 'p.warn', null,
+    `${groupName(env, x.group)}, ${x.sex}: ${fig(x.now)} shifts a week. In the last round ${fig(x.most)} is the most, so this is ${fig(x.over)} too many.${passes ? ' They are free again when the work is done.' : ''}`));
+}
 
 /** One bar: a block for each shift of one crew's week, and a tick where it stood at the opening. */
 function bar(week: readonly RotaLine[], sex: Sex, crews: Fixed, opening: Fixed, longest: Fixed): VNode {
@@ -40,6 +52,7 @@ export function weeksSheet(env: Game, m: Model, on: string | null): VNode {
   const longest = longestWeek(w);
   const target = env.scenario.win.conditions.find((c) => c.kind === 'longestWeekCut');
   const mark = env.state.verdict.openingLongestWeek;
+  const past = weeksOver(env.scenario, w.groups);
   let y = 100;
   const rows: VNode[] = [];
   const regions = [...env.scenario.regions].sort((a, b) => Number(own.includes(b.id)) - Number(own.includes(a.id)) || a.id - b.id);
@@ -57,7 +70,7 @@ export function weeksSheet(env: Game, m: Model, on: string | null): VNode {
           h('td.sex', null, cap(sex)), h('td.n', null, fig(g.crews[sex])),
           h('td.bar', null, bar(now.week, sex, g.crews[sex], opening[sex], longest?.shifts ?? fx(12))),
           h('td.n.total', null, fig(week)), h('td.n', { class: change > 0 ? 'worse' : change < 0 ? 'better' : '' }, change === 0 ? '' : `${signed(change)} ${change > 0 ? 'longer' : 'shorter'}`),
-          h('td.standing', null, isLongest ? 'Longest' : ''),
+          h('td.standing', null, isLongest ? 'Longest' : '', past.filter((x) => x.group === g.id && x.sex === sex).map((x) => h('span.warn', null, `${isLongest ? ', ' : ''}${fig(x.over)} too long`))),
         ];
         if (n > 0) { rows.push(h('tr', { class: isLongest ? 'longest' : '' }, ...cells)); return; }
         rows.push(h('tr.first', { class: isLongest ? 'longest' : '' },
@@ -82,7 +95,8 @@ export function weeksSheet(env: Game, m: Model, on: string | null): VNode {
     h('aside.dock', null, longest ? [
       h('h3', null, `${fig(longest.shifts)} shifts`), h('p.when', null, `The longest week: ${groupName(env, longest.group)}, ${longest.sex}, ${regionName(env, env.scenario.groups[longest.group]!.region)}.`),
       h('p', null, `That is ${fig((longest.shifts * (env.scenario.rules.shiftHours / FIXED_ONE)) as Fixed)} hours. It was ${fig(mark)} shifts at the opening.`),
-      target && target.kind === 'longestWeekCut' ? h('p.limit', null, h('span', null, 'To win'), h('b', null, `${fig(sub(mark, target.shifts))} at most, and no week longer than it was.`)) : null,
+      target && target.kind === 'longestWeekCut' ? h('p.limit', null, h('span', null, 'To win'), h('b', null, `${fig(sub(mark, target.shifts))} at most.`)) : null,
+      env.scenario.win.conditions.some((c) => c.kind === 'longestWeekCut' || c.kind === 'groupWeekCut') ? h('p', null, `A week may grow to relieve a longer one, up to ${fig(averageOpeningWeek(env.scenario))} shifts, the average at the opening. One that opened above that may not be longer than it was.`) : null,
     ] : null));
 }
 
@@ -154,7 +168,7 @@ export function rotaPanel(env: Game, m: Model, group: GroupId, on: string | null
   const sent = m.desks[m.desk].commands.find((c) => c.type === 'train' && c.group === group);
   const sentCrews = sent?.type === 'train' ? sent.crews : (0 as Fixed);
   return h('div.panel', { key: `rota:${group}` }, caption(g.name, `${regionName(env, g.region)}. ${fig(g.dependants)} crews' worth of people who do not work.`),
-    half('women'), half('men'),
+    half('women'), half('men'), ...tooLong(env, [now], [group]),
     ...(own ? classes.flatMap((s) => {
       const skill = env.scenario.skills.find((k) => {
         const t = w.sites[s.id]!.technique;

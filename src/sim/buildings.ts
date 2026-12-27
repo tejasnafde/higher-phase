@@ -16,6 +16,9 @@ export function mapOf(c: Pick<Ctx, 's'>): MapDef {
 }
 export const typeOf = (c: Pick<Ctx, 's'>, b: Pick<BuildingState, 'type'>): BuildingTypeDef => at(mapOf(c).buildingTypes, b.type);
 /** The plot something stands in, by its first cell. */
+/** Whether a group is of the delegation that keeps the timetable and a project is track to be laid: its gangs may work on it anywhere. */
+export const railGangs = (c: Ctx, group: GroupId, p: ProjectState): boolean => p.what.kind === 'line' && c.s.timetable !== undefined && at(c.w.regions, at(c.s.groups, group).region).seat === c.s.timetable;
+
 export function plotOf(c: Pick<Ctx, 's'>, spot: { ground: GroundId; x: number; y: number }): PlotDef {
   const plot = plotAt(c.s, spot.ground, spot.x, spot.y);
   if (!plot) throw new RangeError('it stands in no plot');

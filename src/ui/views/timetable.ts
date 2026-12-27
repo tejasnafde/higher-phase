@@ -4,7 +4,7 @@ import { yearOf } from '../../shared/calendar';
 import { FIXED_ONE, sum, wholeUnits, type Fixed } from '../../shared/fixed';
 import type { PathId, ServiceId } from '../../shared/ids';
 import type { OrderState, WorldState } from '../../shared/state';
-import { booked, gapOf, holds, loadIn, planned, receiptIn, roundsOfYear, serviceOf, waitsBehind, yearStart } from '../look';
+import { booked, gapOf, holds, keeper, loadIn, planned, receiptIn, roundsOfYear, serviceOf, setsTrains, waitsBehind, yearStart } from '../look';
 import { go, openPanel, refuse, type Game, type Held, type Model, type Result } from '../model';
 import { focusable, h, type Focus, type VNode } from '../vnode';
 import { fig, regionName, roman, seatName } from '../words';
@@ -153,7 +153,7 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
   return h('section.sheet.timetable', { key: 'timetable' },
     caption(`Timetable of year ${yearOf(env.scenario.length, start)}`, held
       ? held.over === null ? 'The wagon is off the timetable. Put it down to leave it off.' : `One load of round ${roman(held.from + 1)}, over round ${roman(held.over + 1)}.`
-      : 'A slanted line is a train, a mark on it one load. Pick one up and carry it to another round.'),
+      : 'A slanted line is a train, a mark on it one load. Pick one up and carry it to another round.', !held && !setsTrains(env) ? `${seatName(env, keeper(env))} sets the windows and who goes first.` : null),
     h('svg', { viewBox: `0 0 ${W} ${H}`, class: 'graph', role: 'img', 'aria-label': 'Railway graph' }, ...svg),
     services(env, m, w, start, on));
 }
@@ -249,7 +249,7 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
       const set = (mm: Model, change: Partial<typeof now>): Result => lay(mm, env, { type: 'setService', service: s.id, runs: now.runs, window: now.window, priority: now.priority, ...change });
       return h('tr', null,
         h('th', null, s.name), h('td.way', null, `${regionName(env, s.from)}, ${regionName(env, s.to)}`),
-        cell('td.edit', { class: now.window !== was.window ? 'changed' : '' }, {
+        ...(!setsTrains(env) ? [h('td', null, windows[now.window] ?? ''), h('td', null, now.priority ? 'First' : 'Gives way'), h('td', null, now.runs ? 'Runs' : 'Stands')] : [cell('td.edit', { class: now.window !== was.window ? 'changed' : '' }, {
           id: `window:${s.id}`, x: 30, y, hint: 'Trains that share a line and a window get in each other\'s way.', target: { kind: 'service', service: s.id },
           ...choice(windows.map((_, k) => k), now.window, (mm, window) => set(mm, { window })),
         }, on, windows[now.window] ?? ''),
@@ -260,7 +260,7 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
         cell('td.edit', { class: now.runs !== was.runs ? 'changed' : '' }, {
           id: `runs:${s.id}`, x: 48, y, hint: 'A train that does not run carries no one.', target: { kind: 'service', service: s.id },
           confirm: (mm) => set(mm, { runs: !now.runs }), adjust: (mm) => set(mm, { runs: !now.runs }),
-        }, on, now.runs ? 'Runs' : 'Stands'),
+        }, on, now.runs ? 'Runs' : 'Stands')]),
         ...rounds.map((i) => {
           const orders = w.orders.filter((o) => serviceOf(o) === s.id);
           const receipts = orders.map((o) => receiptIn(env.state, o.id, start + i)).filter((r) => r !== undefined);

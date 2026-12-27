@@ -8,7 +8,7 @@ import type { WorldState } from '../../src/shared/state';
 import { createSim } from '../../src/sim/clock';
 import { expected, railheadRoute } from '../fixtures/grain-line-worked-example';
 import { follow } from './grain-routes';
-import { BUILDING, GOOD, GROUND, GROUP, grainLine as s, TECHNIQUE, SITE } from './ground';
+import { BUILDING, GOOD, GROUND, GROUP, fair as s, TECHNIQUE, SITE } from './ground';
 import { ready } from './helpers';
 
 /** The world as each round opened, and what was heard in it, for the first two years. */

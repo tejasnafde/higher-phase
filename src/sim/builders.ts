@@ -4,17 +4,20 @@
 // When no card asks for anything it looks to its own people's weeks and water.
 import type { BuildAct, PlanningAct, ProjectCrew } from '../shared/commands';
 import { checkLineWork, loadingOf, plotAt, tightestStretch, validSpots } from '../shared/ground';
-import type { BuildingTypeId, DraftId, GoodId, LineWorkId, RegionId, StockId, StretchId } from '../shared/ids';
-import type { ShiftNeed } from '../shared/scenario';
+import type { BuildingTypeId, DraftId, GoodId, LineWorkId, PathId, RegionId, StockId, StretchId } from '../shared/ids';
+import type { Scenario, ShiftNeed } from '../shared/scenario';
 import type { ShortageCard, SowingReason } from '../shared/state';
 import type { KitValue } from '../shared/sim';
 import type { DeliveryTerms, Sex } from '../shared/terms';
 import type { ProjectState, StageDef, TrackSpot } from '../shared/works';
 import { addStock, at, depotOf, F, legsOf, longestWeek, ONE, recipesAt, routeOf, stockIn, type Ctx } from './base';
 import { buildsFor, crewOf, goesUp, groundIn, mapOf, regionOf, stagesOf, waitingFor } from './buildings';
-import { suits } from './projects';
+import { averageOpeningWeek } from '../shared/opening';
+import { badYear } from './conditions';
+import { isRepair, suits } from './projects';
+import { lateTrains } from './trains';
 import { setWeek } from './close';
-import { firstDifference, roomOn, trainFor, type Desk, type Judged } from './desk';
+import { Desk, firstDifference, roomOn, trainFor, type Judged } from './desk';
 import { comparisonOf, missedIn, replay, type Replay } from './planner';
 import { applyPlanning } from './planning';
 import { balanceRota, siteNeeds } from './rota';
@@ -31,7 +34,9 @@ export function build(d: Desk): boolean {
   const { works, commonRules } = d.w;
   if (!works) return false;
   const before = d.acts.length;
+  mend(d);
   staff(d);
+  dispatch(d);
   makeRoom(d);
   ask(d);
   answerAsks(d);
@@ -42,10 +47,49 @@ export function build(d: Desk): boolean {
 
 const own = (d: Desk): ProjectState[] => (d.w.works?.projects ?? []).filter((p) => d.regions.includes(regionOf(d.c, p.site)));
 
+/** Sends gangs at once to every stretch that has been damaged. It is not a new thing begun: the line was whole before. */
+function mend(d: Desk): void {
+  const repair = mapOf(d.c).lineWorks.find((x) => x.kind === 'repair');
+  if (!repair) return;
+  for (const x of d.w.works?.stretches ?? []) {
+    const plan = x.damage ? onStretch(d, repair.id, x.id).map((p) => crewed(d, p) ?? p)[0] : undefined;
+    if (plan) d.plan(plan.act);
+  }
+}
+
+/** Every way between two regions that passes no place twice. */
+function waysBetween(s: Scenario, from: RegionId, to: RegionId, been: readonly RegionId[] = [from]): PathId[][] {
+  if (from === to) return [[]];
+  return s.paths.flatMap((p) => {
+    const next = p.ends[0] === from ? p.ends[1] : p.ends[1] === from ? p.ends[0] : null;
+    return next === null || been.includes(next) ? [] : waysBetween(s, next, to, [...been, next]).map((rest) => [p.id, ...rest]);
+  });
+}
+
+/** Keeps the timetable: a train that would be late, or finds its line cut, goes another way, and comes back when it can. */
+function dispatch(d: Desk): void {
+  const { s } = d;
+  if (s.timetable !== d.seat) return;
+  for (const v of s.services) {
+    const now = at(d.w.services, v.id);
+    const cut = routeOf(d.c, v.id).some((p) => (d.w.works?.stretches ?? []).some((x) => x.damage && at(mapOf(d.c).stretches, x.id).path === p));
+    if (!now.runs || v.freightSlots === 0 || (now.route === undefined && !cut && !lateTrains(d.c).includes(v.id))) continue;
+    const seen = [null, ...waysBetween(s, v.from, v.to)].flatMap((route) => {
+      const trial = new Desk(d.w, s, d.seat);
+      if (route && !trial.plan({ type: 'setRoute', service: v.id, route })) return [];
+      // ponytail: what people miss over the rounds ahead, then trains late today, then the usual way; no windows are tried.
+      return [{ route, cost: [missedIn(trial.replay().trace), lateTrains(trial.c).length, trial.w.services[v.id]?.route === undefined ? 0 : 1] }];
+    });
+    const by = (a: number[], b: number[]) => a.map((n, i) => n - at(b, i)).find((n) => n !== 0) ?? 0;
+    const best = [...seen].sort((a, b) => by(a.cost, b.cost))[0];
+    if (best?.route && by(best.cost, at(seen, 0).cost) < 0) d.plan({ type: 'setRoute', service: v.id, route: best.route });
+  }
+}
+
 // Keeping what is begun moving.
 
-/** Crews for a stage from the shortest week that can take them: nobody's gets longer than the longest on the line. */
-function crewFor(d: Desk, region: RegionId, shifts: readonly ShiftNeed[]): ProjectCrew[] | null {
+/** Crews for a stage from the shortest week that can take them: nobody's gets longer than the longest on the line, except for the one round of a repair. */
+function crewFor(d: Desk, region: RegionId, shifts: readonly ShiftNeed[], repair = false): ProjectCrew[] | null {
   const { c, s, w } = d;
   const need = crewOf(c, shifts).any;
   if (need === 0) return [];
@@ -53,22 +97,27 @@ function crewFor(d: Desk, region: RegionId, shifts: readonly ShiftNeed[]): Proje
   const week = (g: (typeof groups)[number], sex: Sex) => Math.floor((at(w.groups, g).week.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0) * ONE) / at(s.groups, g).crews[sex]);
   const people = groups.flatMap((group) => (['women', 'men'] as const).filter((sex) => at(s.groups, group).crews[sex] > 0).map((sex) => ({ group, sex })));
   const longest = longestWeek(w).perCrew;
+  const average = averageOpeningWeek(s);
   const best = people.map((p) => ({ ...p, after: week(p.group, p.sex) + Math.ceil((need * ONE) / at(s.groups, p.group).crews[p.sex]) }))
-    .filter((p) => p.after <= longest).sort((a, b) => a.after - b.after || a.group - b.group)[0];
+    .filter((p) => repair || p.after <= longest).sort((a, b) => Number(a.after > average) - Number(b.after > average) || a.after - b.after || a.group - b.group)[0];
   return best ? [{ group: best.group, sex: best.sex, shifts: F(need) }] : null;
 }
 
 /** Sends to each project the crews its present stage needs, and home while it waits for its season or its kit. */
 function staff(d: Desk): void {
+  // What is not finished when the last round opens never opens, and the weeks of that round are counted.
+  const over = d.s.length.years !== null && d.w.clock.round >= d.s.length.years * d.s.length.roundsPerYear - 1;
   for (const p of own(d)) {
     if (p.status !== 'building' && p.status !== 'stalled') continue;
     const stage = at(stagesOf(d.c, p.what), p.stage);
     // The fitter who travels with a kit does the fitting.
-    const need = stage.key === 'fitting' || !suits(d.c, stage.season) ? 0 : crewOf(d.c, stage.shifts).any;
-    const lines = d.w.groups.flatMap((g) => g.week.filter((l) => l.project === p.id).map((l) => ({ group: g.id, sex: l.sex, shifts: l.shifts })));
+    const all = over || stage.key === 'fitting' || !suits(d.c, stage.season) ? 0 : crewOf(d.c, stage.shifts).any;
+    // Gangs that others have sent stay, and this council makes up the rest.
+    const [lines, sent] = [true, false].map((mine) => d.w.groups.filter((g) => d.regions.includes(at(d.s.groups, g.id).region) === mine).flatMap((g) => g.week.filter((l) => l.project === p.id).map((l) => ({ group: g.id, sex: l.sex, shifts: l.shifts })))) as [ProjectCrew[], ProjectCrew[]];
+    const need = Math.max(0, all - sent.reduce((n, l) => n + l.shifts, 0));
     if (lines.reduce((n, l) => n + l.shifts, 0) === need) continue;
     for (const l of lines) d.plan({ type: 'assignCrews', project: p.id, group: l.group, sex: l.sex, shifts: F(0) });
-    const crew = need > 0 ? crewFor(d, regionOf(d.c, p.site), stage.shifts) : null;
+    const crew = need > 0 ? crewFor(d, regionOf(d.c, p.site), [{ kind: 'assigned', skill: null, shifts: F(need) }], isRepair(d.c, p)) : null;
     for (const x of crew ?? []) d.plan({ type: 'assignCrews', project: p.id, ...x });
   }
 }
@@ -245,8 +294,8 @@ interface Weighed extends Judged { home: number[]; undone: number }
 function weigh(d: Desk, id: number | null, run: Replay): Weighed {
   const { c } = run;
   const groups = d.regions.flatMap((r) => at(c.ix.groupsOf, r)).map((g) => at(c.w.groups, g));
-  // Water comes first while the stock would pass its limit before the game is over, at the pace of the rounds played ahead.
-  const water = watched(d).reduce((n, x) => n + Math.max(0, forecast(d, run, x.id) - x.limit), 0);
+  // Water comes first while the stock would pass its limit before the game is over, at the pace of the rounds played ahead and with room for one bad year.
+  const water = watched(d).reduce((n, x) => n + Math.max(0, forecast(d, run, x.id) + badYear(d.c, x.id) - x.limit), 0);
   // A path is full when a round of the year asks as much of it as its tightest stretch lets by.
   const full = d.s.paths.reduce((n, p) => {
     const asked = Array.from({ length: d.s.length.roundsPerYear }, (_, i) => c.w.orders.reduce((m, o) => m
@@ -384,7 +433,7 @@ function crewed(d: Desk, plan: Plan): Plan | null {
     const plot = act.type === 'placeBuilding' ? act.spot : act.place.kind === 'ground' ? act.place.spot : null;
     const site = plot ? plotAt(d.s, plot.ground, plot.x, plot.y)?.site : act.type === 'placeLineWork' && act.place.kind === 'stretch' ? at(mapOf(c).stretches, act.place.stretch).site : undefined;
     if (site === undefined) return null;
-    const list = crewFor(d, regionOf(c, site), at(stagesOf(c, what), 0).shifts);
+    const list = crewFor(d, regionOf(c, site), at(stagesOf(c, what), 0).shifts, isRepair(c, { what }));
     return list && { ...act, crews: list };
   };
   const act = crews(plan.act);

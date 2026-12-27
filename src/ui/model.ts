@@ -7,12 +7,14 @@ import { FIXED_ZERO, type Fixed } from '../shared/fixed';
 import type { BuildingTypeId, DraftId, GroundId, GroupId, LineId, LineWorkId, OrderId, PlotId, PowerId, ReceiptId, SeatId, SiteId, TechniqueId } from '../shared/ids';
 import type { IntentType } from '../shared/input';
 import type { FindScenario, Lobby } from '../shared/net';
+import type { RenderQuality } from '../shared/render';
 import type { Scenario } from '../shared/scenario';
 import type { SimApi } from '../shared/sim';
 import type { AmendmentTerms, DraftTerms, WorldState } from '../shared/state';
 import type { MandateTerms, OrderTerms, ThesisTerms } from '../shared/terms';
 import type { CameraScale, MapMode, MapOverlay, PickFor, PickResult, ScreenPoint, Target } from '../shared/view';
-import type { BuildingSpot, BuildingTypeDef, LinePlace } from '../shared/works';
+import type { News } from './news';
+import type { BuildingSpot, BuildingTypeDef, LinePlace, TrackSpot } from '../shared/works';
 
 /** The full tables of a game, in the order they turn. They open from the strip; the map lies under them. */
 export const SHEETS = ['plan', 'timetable', 'weeks', 'kits', 'congress', 'minutes'] as const;
@@ -47,6 +49,8 @@ export type Panel =
   | { kind: 'thesis'; order: OrderId; terms: ThesisTerms }
   | { kind: 'line'; line: LineId }
   | { kind: 'power'; power: PowerId; mandate: MandateTerms }
+  /** What may come in a round, and what can be done about it. */
+  | { kind: 'forecast'; condition: number; round: number }
   | { kind: 'desk' }
   | { kind: 'menu' }
   | { kind: 'typing'; field: 'name' | 'code' | 'save'; value: string };
@@ -60,7 +64,7 @@ export interface Held {
   amount: Fixed;
 }
 
-export interface Settings { master: number; score: number; effects: number; largeText: boolean; stillness: boolean }
+export interface Settings { master: number; score: number; effects: number; largeText: boolean; stillness: boolean; /** Null where the map has no levels to choose from. */ quality: RenderQuality | null }
 
 export interface Model {
   screen: Screen;
@@ -73,6 +77,8 @@ export interface Model {
   /** The radial menu: what is aimed at, the ring that is open, and the plot it was opened over. */
   radial: { aim: number | null; menu?: Menu; plot?: PlotId | null } | null;
   notice: string | null;
+  /** What happened and has not been read yet: one sentence at a time, the next when it was opened or put away. */
+  news: readonly News[];
   /** The stage for which a first press of ready has already been answered with a warning. */
   warnedStage: number | null;
   /** Plan years ahead of the present one on the delegation sheet. */
@@ -86,8 +92,8 @@ export interface Model {
   alert: string | null;
   /** What confirm and back mean on the map. */
   mode: MapMode;
-  /** Where a siding starts, once that is settled. */
-  laid: { ground: GroundId; x: number; y: number } | null;
+  /** The siding as it was when the button went down on it, while it is held and can be drawn out longer. */
+  laid: TrackSpot | null;
   overlay: MapOverlay;
   /** A place of the Congress that is being looked at. The next press goes back to the hall. */
   shown: Target | null;
@@ -129,6 +135,8 @@ export interface Env {
   seat: SeatId | null;
   /** Changes whenever the state may have changed in a way that alters a preview. */
   epoch: string;
+  /** Whether a costly trial of what is in the hand may be worked now. Not while the hand moves: what it held before is still known. */
+  calm: boolean;
   sim: Omit<SimApi, 'createSim'>;
   label(intent: IntentType): string;
   scenarioKeys: readonly string[];
@@ -167,8 +175,8 @@ export function openingModel(seat: SeatId | null = null): Model {
   const s = seat ?? (0 as SeatId);
   return {
     screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, radial: null,
-    notice: null, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', shown: null,
-    settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false },
+    notice: null, news: [], warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', shown: null,
+    settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null },
     setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '' },
   };
 }

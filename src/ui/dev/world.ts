@@ -19,14 +19,14 @@ const send = (sim: Sim, all: readonly Said[]): SimEvent[] => sim.step(all.map((x
 
 /** A game as it was when these bytes were taken. */
 export function resumed(scenario: Scenario, bytes: Uint8Array): Sim {
-  const sim = simApi.createSim(scenario, 1);
+  const sim = simApi.createSim(scenario, 1); // The bytes bring their own seed.
   sim.restore(bytes);
   return sim;
 }
 
-/** Plays a scenario with nobody but the given commands, up to a moment, and then hands the other councils to bots. */
-export function playTo(scenario: Scenario, seat: SeatId, play: Play, until: (state: WorldState) => boolean = () => true): Sim {
-  const sim = simApi.createSim(scenario, 1);
+/** Plays a scenario with nobody but the given commands, up to a moment, and then hands the other councils to bots. The seed decides the weather. */
+export function playTo(scenario: Scenario, seat: SeatId, play: Play, until: (state: WorldState) => boolean = () => true, seed = 1): Sim {
+  const sim = simApi.createSim(scenario, seed);
   const refused = (events: readonly SimEvent[]): void => { for (const e of events) if (e.type === 'commandRefused') throw new Error(`Refused in round ${sim.state.clock.round}: ${JSON.stringify(e)}`); };
   play.forEach((say, round) => {
     refused(send(sim, say(sim.state)));

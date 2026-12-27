@@ -45,7 +45,7 @@ function back(m: Model): Result {
 }
 
 /** Papers that belong to what lies on the map: a click elsewhere on it goes on to the next thing. */
-const ofTheMap = (m: Model): boolean => m.panels.every((p) => ['thing', 'shortage', 'loading', 'build', 'order', 'receipt', 'rota', 'technique'].includes(p.kind));
+const ofTheMap = (m: Model): boolean => m.panels.every((p) => ['thing', 'shortage', 'loading', 'build', 'order', 'receipt', 'rota', 'technique', 'forecast'].includes(p.kind));
 
 const plotTarget = (env: Game, s: BuildingSpot): Target | null => { const p = plotAt(env.scenario, s.ground, s.x, s.y); return p ? { kind: 'plot', plot: p.id } : null; };
 
@@ -203,7 +203,11 @@ export function step(model: Model, intents: readonly Intent[], env: Env): StepRe
   const out: StepResult = { model, commands: [], effects: [], sounds: [], nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, scale: 0, cursor: env.cursor, pin: null, look: null };
   for (const i of intents) {
     const r = one(out.model, { ...env, cursor: out.cursor }, i, out);
+    const before = out.model.news;
+    const quiet = out.model.panels.length === 0 && out.model.mode.kind === 'inspect' && !out.model.held && !out.model.radial;
     out.model = afresh(out.model, r.model);
+    // A piece of news stands until it is opened, put away with back, or its round is over.
+    if (i.type === 'back' && before.length > 0 && quiet && out.model.news === before) out.model = { ...out.model, news: before.slice(1) };
     if (r.commands) out.commands.push(...r.commands);
     if (r.effects) out.effects.push(...r.effects);
     if (r.sound) out.sounds.push(r.sound);

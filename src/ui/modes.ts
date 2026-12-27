@@ -4,14 +4,15 @@
 import { otherEnd } from './route';
 import type { BuildingTypeId, LineWorkId, OrderId, ProjectId, ServiceId, StretchId } from '../shared/ids';
 import type { Intent } from '../shared/input';
+import type { News } from './news';
 import type { CameraScale, MapMode, ScreenPoint, Target } from '../shared/view';
 import type { TrackSpot, Turn } from '../shared/works';
 import { alertsOf, pins, type Alarm } from './alerts';
 import {
-  buildGhost, cellPoint, checkDemolish, endOf, firstReason, firstSpot, firstStretch, groundUnder, holdOf, lineGhost, nextSpot, ownStretches, sidingStarts, sidingTo, spotAround, standing, toward, turnToward,
+  buildGhost, cellPoint, checkDemolish, firstReason, firstSpot, firstStretch, groundUnder, heldLine, holdOf, lineGhost, midOf, nearSiding, nextSpot, ownStretches, sidingsFor, spotAround, standing, stretchTo, toward,
   type BuildRow,
 } from './ground';
-import { planned } from './look';
+import { keeper, planned, setsTrains } from './look';
 import { go, looking, openPanel, refuse, type Game, type Model, type Result } from './model';
 import { serviceName, seatName } from './words';
 import { trainsFor } from './views/kits';
@@ -43,18 +44,18 @@ export function enterLine(m: Model, env: Game, work: LineWorkId, at: ScreenPoint
   }
   const ground = groundUnder(env, at);
   const here = env.pick(at, 'ground').cell;
-  const starts = sidingStarts(env, m, work, ground);
-  const away = (c: { x: number; y: number }): number => (here ? Math.abs(c.x - here.x) + Math.abs(c.y - here.y) : 0);
-  const cell = starts.reduce<{ x: number; y: number } | null>((a, c) => (a === null || away(c) < away(a) ? c : a), null) ?? here ?? null;
-  if (!cell) return { model: { ...base, mode: lineGhost(env, m, work, null) }, sound: 'paper' };
-  const cursor = env.projectCell(ground, cell.x, cell.y);
-  return { model: { ...base, mode: lineGhost(env, m, work, { kind: 'ground', spot: { ground, x: cell.x, y: cell.y, turn: 0, length: 1 } }) }, sound: 'paper', ...(cursor ? { cursor } : {}) };
+  const g = env.scenario.map!.grounds[ground]!;
+  const spot = nearSiding(env, m, work, ground, here ?? { x: Math.floor(g.rows[0]!.length / 2), y: Math.floor(g.rows.length / 2) }, def.minCells);
+  const mid = midOf(spot);
+  const cursor = env.projectCell(ground, mid.x, mid.y);
+  return { model: { ...base, mode: heldLine(env, m, work, { kind: 'ground', spot }) }, sound: 'paper', ...(cursor ? { cursor } : {}) };
 }
 /** Takes a line of the build menu into the hand. */
 export const take = (m: Model, env: Game, what: BuildRow['what'], at: ScreenPoint, plot: number | null = null): Result =>
   (what.kind === 'building' ? enterBuild(m, env, what.building, at, plot) : enterLine(m, env, what.work, at));
 
 export function enterRoute(m: Model, env: Game, service: ServiceId): Result {
+  if (!setsTrains(env)) return refuse(m, `${seatName(env, keeper(env))} sets which way a train goes.`);
   return { model: { ...m, ...HELD, mode: { kind: 'route', service, route: [], joins: false }, selection: { kind: 'service', service } }, sound: 'paper', look: { target: { kind: 'service', service }, scale: 'region' } };
 }
 export function enterDemolish(m: Model, env: Game, onto: Target | null = null): Result {
@@ -93,6 +94,14 @@ export const select = (m: Model, t: Target): Result => ({ model: { ...looking(m)
 /** Goes to an alert and opens its card. */
 export function openAlarm(m: Model, a: Alarm): Result {
   return { model: { ...looking(m), screen: 'map', selection: a.at, alert: a.key, panels: [a.card ?? { kind: 'thing' }], notice: null }, sound: 'paper', look: { target: a.at, scale: scaleFor(a.at) } };
+}
+
+/** Goes to where a piece of news happened. */
+export function openNews(m: Model, n: News): Result {
+  const news = m.news.filter((x) => x !== n);
+  if (!n.at && !n.panel) return go(m, { news });
+  const map: Model = { ...looking(m), news, screen: 'map', held: null, selection: n.at, alert: null, panels: n.panel ? [n.panel] : [], notice: null };
+  return { model: map, sound: 'paper', ...(n.at ? { look: { target: n.at, scale: scaleFor(n.at) } } : {}) };
 }
 
 /** Where a thing of the Congress stands on the ground. */
@@ -188,7 +197,8 @@ function lays(m: Model, env: Game, mode: Extract<MapMode, { kind: 'line' }>, i: 
   const put = (): Result => {
     const { place } = mode;
     if (!place) return refuse(m, def.kind === 'siding' ? 'There is no ground under the cursor.' : 'Point at a stretch of line.');
-    const ghost = lineGhost(env, m, work, place);
+    // A press asks the simulation too, when it was not asked while the hand moved.
+    const ghost = place.kind === 'ground' ? heldLine({ ...env, calm: true }, m, work, place) : lineGhost(env, m, work, place);
     if (ghost.reasons.length > 0) return refuse({ ...m, mode: ghost }, `${firstReason(env, m, place.kind === 'ground' ? place.spot.ground : null, ghost.reasons)}.`);
     return openPanel(m, { kind: 'place', what: { kind: 'line', work, place }, start: true, crews: [] });
   };
@@ -207,43 +217,53 @@ function lays(m: Model, env: Game, mode: Extract<MapMode, { kind: 'line' }>, i: 
       default: return null;
     }
   }
-  const lines = (spot: TrackSpot): Model => ({ ...m, mode: lineGhost(env, m, work, { kind: 'ground', spot }), notice: null });
+  // A siding is held by its middle and lies where one fits, nearest to the cursor. One press lays it.
+  const lines = (spot: TrackSpot | null): Model => ({ ...m, mode: heldLine(env, m, work, spot && { kind: 'ground', spot }), notice: null });
+  const same = (a: TrackSpot | null, b: TrackSpot | null): boolean => JSON.stringify(a) === JSON.stringify(b);
   const spot = mode.place?.kind === 'ground' ? mode.place.spot : null;
-  const single = (ground: TrackSpot['ground'], x: number, y: number): TrackSpot => ({ ground, x, y, turn: 0, length: 1 });
+  const length = spot?.length ?? def.minCells;
+  const near = (at: ScreenPoint): TrackSpot | null => { const c = env.pick(at, 'ground').cell; return c ? nearSiding(env, m, work, c.ground, c, length) : null; };
+  const held = (next: TrackSpot): Result => {
+    const mid = midOf(next);
+    const at = env.projectCell(next.ground, mid.x, mid.y);
+    return { model: lines(next), sound: 'move', ...(at ? { cursor: at } : {}) };
+  };
   switch (i.type) {
     case 'pointerMove': {
+      if (!m.laid) { const to = near(i.at); return same(to, spot) ? { model: m } : { model: lines(to) }; }
       const c = env.pick(i.at, 'ground').cell;
-      if (!c) return { model: m };
-      if (!m.laid) return spot && spot.x === c.x && spot.y === c.y && spot.ground === c.ground ? { model: m } : { model: lines(single(c.ground, c.x, c.y)) };
-      if (c.ground !== m.laid.ground) return { model: m };
-      const to = sidingTo(env, work, m.laid, c);
-      return spot && to.turn === spot.turn && to.length === spot.length ? { model: m } : { model: lines(to), sound: 'move' };
+      if (!c || c.ground !== m.laid.ground) return { model: m };
+      const to = stretchTo(env, work, m.laid, c);
+      return same(to, spot) ? { model: m } : { model: lines(to), sound: 'move' };
     }
     case 'snapCursor': {
-      if (!m.laid) {
-        const ground = spot?.ground ?? groundUnder(env, cursor);
-        const starts = sidingStarts(env, m, work, ground).map((c) => ({ at: cellPoint(env, ground, c), item: c }));
-        const to = toward(spot ? cellPoint(env, ground, spot) : cursor, i.degrees, starts);
-        if (!to) return { model: m };
-        const at = env.projectCell(ground, to.item.x, to.item.y);
-        return { model: lines(single(ground, to.item.x, to.item.y)), sound: 'move', ...(at ? { cursor: at } : {}) };
-      }
-      const now = spot ?? single(m.laid.ground, m.laid.x, m.laid.y);
-      const turn = turnToward(env, m.laid.ground, m.laid, i.degrees);
-      // On in the same direction is a cell longer, back is a cell shorter, and across is a new run of the shortest length.
-      const length = now.length < def.minCells || (turn !== now.turn && turn !== (now.turn + 2) % 4) ? def.minCells : turn === now.turn ? Math.min(def.maxCells, now.length + 1) : now.length - 1;
-      const next: TrackSpot = length < def.minCells ? { ...now, turn, length: def.minCells } : { ...now, turn: turn === (now.turn + 2) % 4 && now.length >= def.minCells ? now.turn : turn, length };
-      const end = endOf(next);
-      const at = env.projectCell(next.ground, end.x, end.y);
-      return { model: lines(next), sound: 'move', ...(at ? { cursor: at } : {}) };
+      const from = spot ?? near(cursor);
+      if (!from) return { model: m };
+      const at = (s: TrackSpot): ScreenPoint => cellPoint(env, s.ground, midOf(s));
+      const to = toward(at(from), i.degrees, sidingsFor(env, m, work, from.ground, length).filter((s) => !same(s, from)).map((s) => ({ at: at(s), item: s })));
+      return to ? held(to.item) : { model: m };
     }
-    case 'confirm': case 'pointerDown':
-      if (m.laid) return put();
-      if (!spot) return refuse(m, 'There is no ground under the cursor.');
-      return go(m, { laid: { ground: spot.ground, x: spot.x, y: spot.y }, notice: null });
-    // Drawn with the button held: letting go at a sound end is the second press.
-    case 'pointerUp': return m.laid && mode.place && spot && spot.length > 1 && mode.reasons.length === 0 ? put() : { model: m };
-    case 'back': return m.laid ? { model: { ...lines(single(m.laid.ground, m.laid.x, m.laid.y)), laid: null }, sound: 'back' } : null;
+    // Longer by a step where a longer one fits, else the shortest again.
+    case 'inspect': {
+      if (!spot) return { model: m };
+      const longer = sidingsFor(env, m, work, spot.ground, length + 1).length > 0 && length < def.maxCells;
+      return held(nearSiding(env, m, work, spot.ground, midOf(spot), longer ? length + 1 : def.minCells));
+    }
+    case 'confirm': return put();
+    // The button goes down on a siding that is whole already. Held and drawn, it gets longer; let go, it is laid.
+    case 'pointerDown': {
+      const to = near(i.at);
+      const next = lines(to);
+      if (!to || (next.mode.kind === 'line' && next.mode.reasons.length > 0)) return lays(next, env, next.mode as typeof mode, { type: 'confirm' }, cursor);
+      return { model: { ...next, laid: to } };
+    }
+    case 'pointerUp': {
+      if (!m.laid) return { model: m };
+      const r = put();
+      // Drawn out to where it may not lie: it springs back, and the reason stands.
+      return mode.reasons.length > 0 ? { ...r, model: { ...r.model, mode: heldLine(env, m, work, { kind: 'ground', spot: m.laid }), laid: null } } : { ...r, model: { ...r.model, laid: null } };
+    }
+    case 'back': return m.laid ? { model: { ...lines(m.laid), laid: null }, sound: 'back' } : null;
     default: return null;
   }
 }
@@ -324,7 +344,7 @@ export function onMap(m: Model, env: Game, i: Intent, cursor: ScreenPoint): Resu
 export function lookAgain(m: Model, env: Game): Model {
   const { mode } = m;
   if (mode.kind === 'build') return { ...m, mode: buildGhost(env, m, mode.building, mode.turn, mode.spot) };
-  if (mode.kind === 'line') return { ...m, mode: lineGhost(env, m, mode.work, mode.place) };
+  if (mode.kind === 'line') return { ...m, mode: heldLine(env, m, mode.work, mode.place) };
   if (mode.kind === 'kit') return { ...m, mode: kitGhost(env, m, mode.order, mode.onto) };
   if (mode.kind === 'demolish') return { ...m, mode: { ...mode, allowed: checkDemolish(env, m, mode.onto) === null } };
   return m;

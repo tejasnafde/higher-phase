@@ -2,7 +2,7 @@
 // population is counted throughout.
 import { inSeason, planPeriodOf, yearOf } from '../shared/calendar';
 import type { RegionId } from '../shared/ids';
-import { weekPerCrew } from '../shared/opening';
+import { weekPerCrew, weeksOver } from '../shared/opening';
 import type { GroupState, OrderState } from '../shared/state';
 import type { DefeatCondition, WinCondition } from '../shared/scenario';
 import { at, F, longestWeek, minute, recipesAt, recipesOf, stockAt, type Ctx } from './base';
@@ -29,7 +29,7 @@ function owedDone(c: Ctx, rw: RoundWork, region: RegionId): boolean {
 }
 
 /** Whether a winning condition held in the round just worked. */
-function holdsNow(c: Ctx, rw: RoundWork, k: WinCondition): boolean {
+function holdsNow(c: Ctx, rw: RoundWork, k: WinCondition, atTheEnd: boolean): boolean {
   const { s, w } = c;
   const reach = (g: GroupState, good: number) => g.access.find((a) => a.good === good)?.share ?? 1000;
   switch (k.kind) {
@@ -45,11 +45,10 @@ function holdsNow(c: Ctx, rw: RoundWork, k: WinCondition): boolean {
     case 'insideLimits': return k.stocks.every((x) => at(w.stocks, x).insideLimit);
     case 'longestWeekCut':
       return longestWeek(w).perCrew <= w.verdict.openingLongestWeek - k.shifts && w.groups.every((g) => g.freeTime.women >= 0 && g.freeTime.men >= 0);
-    // One named group is enough. That no one else's week is longer is not checked: see 'Open' in docs/BUILD_PLAN.md, job 8.
     case 'groupWeekCut': return k.groups.some(({ group, sex }) => {
       const def = at(s.groups, group);
       return at(w.groups, group).weekPerCrew[sex] <= weekPerCrew(def.week, def.crews)[sex] - k.shifts && owedDone(c, rw, def.region);
-    });
+    }) && (!atTheEnd || weeksOver(s, w.groups).length === 0);
     case 'hoursPerDay': return longestWeek(w).perCrew * s.rules.shiftHours <= k.hours * 1000 * 7;
     case 'deliveriesVoluntary':
       return w.orders.every((o) => !deliveries(o) || o.status !== 'running' || o.firstRound > rw.round
@@ -90,14 +89,14 @@ export function judgeGame(c: Ctx, rw: RoundWork): void {
   const { through } = s.win;
   const year = yearOf(s.length, rw.round);
   const counted = through.kind === 'planPeriods' || through.years.includes(year);
+  const last = through.kind === 'years' ? Math.max(...through.years) * s.length.roundsPerYear - 1 : null;
   s.win.conditions.forEach((k, i) => {
     const row = at(w.verdict.win, i);
-    row.holds = holdsNow(c, rw, k);
+    row.holds = holdsNow(c, rw, k, last === null || rw.round === last);
     if (counted) row.rounds = row.holds ? row.rounds + 1 : 0;
   });
   const needed = through.kind === 'years' ? through.years.length * s.length.roundsPerYear
     : through.count * s.length.planPeriodYears * s.length.roundsPerYear;
-  const last = through.kind === 'years' ? Math.max(...through.years) * s.length.roundsPerYear - 1 : null;
   const won = w.verdict.win.every((x) => x.rounds >= needed) && (last === null || rw.round === last);
   if (won) return end(c, rw.round, 'won', null);
 

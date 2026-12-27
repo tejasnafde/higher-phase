@@ -12,6 +12,7 @@ import type { OrderId, PathId, ServiceId, StretchId } from '../shared/ids';
 import type { TrainState } from '../shared/works';
 import { at, copy, F, ONE, routeOf, stopsOf, type Ctx } from './base';
 import { mapOf } from './buildings';
+import { isClosed } from './conditions';
 import { workRound } from './round';
 
 /** Map distance a train covers in a tick: the grain train's whole way takes a little under one window. */
@@ -121,8 +122,9 @@ function tick(c: Ctx, tickNow: number, legs: ReadonlyMap<ServiceId, Leg[]>, leav
       continue;
     }
     if (!next) continue;
-    const blocker = blockedBy(c, trains, legs, t, next);
-    if (blocker !== null) {
+    const shut = next.stretch !== null && isClosed(c, next.stretch, tickNow);
+    const blocker = shut ? null : blockedBy(c, trains, legs, t, next);
+    if (shut || blocker !== null) {
       // It stands at the end of the stretch it came by, off the line that others need.
       if (t.status !== 'held') c.ev.push({ type: 'trainHeld', service: t.service, path: next.path, stretch: next.stretch, behind: blocker });
       t.status = 'held';

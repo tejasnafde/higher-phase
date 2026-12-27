@@ -225,8 +225,8 @@ export interface LineWorkDef {
   name: string;
   /** What it is for, and what it does not do. */
   note: string;
-  /** A siding is laid on the ground of a district; a loop and a second track belong to a stretch of line. */
-  kind: 'siding' | 'loop' | 'secondTrack';
+  /** A siding is laid on the ground of a district; the others belong to a stretch of line. A repair gives back what damage took. */
+  kind: 'siding' | 'loop' | 'secondTrack' | 'repair';
   /** For a siding: cells it must have at least, so that a whole train fits; else 0. */
   minCells: number;
   /** For a siding: cells it may have at most; else 0. */
@@ -441,6 +441,8 @@ export interface StretchState {
   tracks: 1 | 2;
   /** Passing loops now. */
   loops: number;
+  /** Freight slots lost to damage until gangs have repaired it. Left out while there is none. */
+  damage?: Fixed;
 }
 
 /**

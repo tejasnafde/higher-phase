@@ -16,6 +16,7 @@ import { leaveCongressStage, openCongress, sessionAt } from './congress';
 import { outlook } from './planner';
 import { workRound } from './round';
 import { runTrains, timetable } from './trains';
+import { openConditions, settleConditions } from './conditions';
 
 function enter(c: Ctx, phase: Phase): void {
   const { clock } = c.w;
@@ -47,7 +48,9 @@ function refresh(c: Ctx): void {
 function moveOn(c: Ctx): void {
   const { s, w } = c;
   if (w.clock.phase === 'dispatch') {
+    settleConditions(c, 'close');
     closeRound(c, workRound(c));
+    if (!w.end) openConditions(c);
     if (w.end) enter(c, 'ended');
     else {
       refresh(c);
@@ -72,6 +75,7 @@ export function createSim(scenario: Scenario, seed: number): Sim {
   {
     const c = contextOf(s, state, []);
     countKits(c);
+    openConditions(c);
     timetable(c);
     refresh(c);
     state = c.w;

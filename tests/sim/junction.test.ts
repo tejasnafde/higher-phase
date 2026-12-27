@@ -1,0 +1,81 @@
+// What only the Junction decides: the timetable, the way a train takes, what
+// goes first, and where the gangs of the line are sent.
+import { describe, expect, it } from 'vitest';
+import type { Act } from '../../src/shared/commands';
+import { fx } from '../../src/shared/fixed';
+import type { ConditionState } from '../../src/shared/state';
+import { LINE_WORK, PATH, SERVICE, STRETCH } from '../../src/shared/scenarios/grain-line-ids';
+import { botCommands } from '../../src/sim/bots';
+import { lateTrains } from '../../src/sim/trains';
+import { GROUND, Ground, GROUP, grainLine as s, SEAT } from './ground';
+
+const J = SEAT.junction;
+const came = (key: string, step: number, round: number): Ground => {
+  const g = new Ground(s, round);
+  const condition = s.conditions!.findIndex((d) => d.key === key);
+  g.w.conditions = [{ condition, round, weights: s.conditions![condition]!.steps.map((_, i) => fx(i === step ? 1 : 0)), narrowed: true, step } satisfies ConditionState];
+  return g;
+};
+
+describe('the timetable', () => {
+  const acts: Act[] = [
+    { type: 'setService', service: SERVICE.grainTrain, runs: true, window: 2, priority: false },
+    { type: 'setRoute', service: SERVICE.grainTrain, route: [PATH.oldLine, PATH.trunkSouth] },
+  ];
+  it('is set by the Junction and by nobody else', () => {
+    for (const act of acts) {
+      const g = new Ground();
+      for (const seat of [SEAT.plain, SEAT.harbour, SEAT.works]) expect(g.act(seat, act)).toBe('notYourSeat');
+      expect(g.act(J, act)).toBeNull();
+    }
+  });
+  it('decides within the round what comes late: left as it is the grain waits for the fog, sent round it does not', () => {
+    const [left, sent] = [came('winterFog', 2, 7), came('winterFog', 2, 7)];
+    expect(sent.act(J, acts[1]!)).toBeNull();
+    const inHarbour = (g: Ground) => { g.round(); return g.w.receipts.filter((r) => r.service === SERVICE.grainTrain).reduce((n, r) => n + r.received, 0); };
+    expect(inHarbour(left)).toBe(0);
+    expect(inHarbour(sent)).toBeGreaterThan(0);
+  });
+  it('on a stretch where two meet, priority says which of them is late', () => {
+    const late = (first: number) => {
+      const g = new Ground();
+      for (const service of [SERVICE.grainTrain, SERVICE.worksNorth]) expect(g.act(J, { type: 'setService', service, runs: true, window: 2, priority: service === first })).toBeNull();
+      return lateTrains(g.c).includes(SERVICE.grainTrain);
+    };
+    expect([late(SERVICE.grainTrain), late(SERVICE.worksNorth)]).toEqual([false, true]);
+  });
+});
+
+describe('the gangs of the line', () => {
+  it('may lay a siding for another council, but not its buildings', () => {
+    const g = new Ground();
+    const siding: Act = { type: 'placeLineWork', work: LINE_WORK.siding, place: { kind: 'ground', spot: { ground: GROUND.plain, x: 10, y: 10, turn: 0, length: 7 } }, start: true, crews: [] };
+    expect(g.act(SEAT.plain, siding)).toBeNull();
+    const send = (group: typeof GROUP.trainCrews, project: number): Act => ({ type: 'assignCrews', project: project as never, group, sex: 'men', shifts: fx(8) });
+    expect(g.act(SEAT.works, send(GROUP.engineers, 0))).toBe('notYourSeat');
+    expect(g.act(SEAT.plain, send(GROUP.trainCrews, 0))).not.toBeNull();
+    expect(g.act(J, send(GROUP.trainCrews, 0))).toBeNull();
+    expect(g.canteen(true, null)).toBeNull();
+    expect(g.act(J, send(GROUP.trainCrews, 1))).toBe('notYourSeat');
+    expect(g.round().some((e) => e.type === 'constructionCompleted' && e.project === 0)).toBe(true);
+  });
+});
+
+describe('a bot at the Junction', () => {
+  const does = (g: Ground) => botCommands(g.w, s, J);
+  it('sends the grain round a line that is shut, and brings it back when the line is clear', () => {
+    const g = came('winterFog', 2, 7);
+    const act = does(g).find((x) => x.type === 'setRoute')!;
+    expect(act).toMatchObject({ service: SERVICE.grainTrain, route: [PATH.oldLine, PATH.trunkSouth] });
+    expect(g.act(J, act)).toBeNull();
+    g.w.conditions![0]!.step = 0;
+    expect(does(g)).toContainEqual(expect.objectContaining({ type: 'setRoute', service: SERVICE.grainTrain, route: s.services[SERVICE.grainTrain]!.route }));
+  });
+  it('sends gangs to a washed-out bank at once, though it makes their week the longest on the line', () => {
+    const g = came('waterOnTheLine', 2, 5);
+    g.works.stretches[STRETCH.ambalaSaharanpur]!.damage = fx(2);
+    for (const x of g.w.groups) x.weekPerCrew = { women: fx(8), men: fx(8) };
+    const act = does(g).find((x) => x.type === 'placeLineWork' && x.work === LINE_WORK.repair);
+    expect(act).toMatchObject({ start: true, crews: [{ shifts: fx(8) }] });
+  });
+});

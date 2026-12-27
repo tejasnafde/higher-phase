@@ -2,26 +2,28 @@
 // down to one place, with what can be done there under it.
 import type { PlanningAct, PlanningCommand } from '../../shared/commands';
 import { FIXED_ZERO, sum, type Fixed } from '../../shared/fixed';
-import { buildingCells, loadingOf, plotAt, tightestStretch } from '../../shared/ground';
-import type { BuildingId, GoodId, GroundId, PathId, PlotId, ProjectId, SeatId, ServiceId, SiteId, StretchId, TrackId } from '../../shared/ids';
+import { buildingCells, loadingOf, plotAt, stretchSlots, tightestStretch } from '../../shared/ground';
+import type { BuildingId, GoodId, GroundId, LineWorkId, PathId, PlotId, ProjectId, SeatId, ServiceId, SiteId, StretchId, TrackId } from '../../shared/ids';
 import type { Target } from '../../shared/view';
 import type { BuildingEffect, ProjectState } from '../../shared/works';
 import { loadingAt } from '../alerts';
 import { placedBy } from '../desk';
-import { buildRows, crewsAt, firstStep, stagesOf } from '../ground';
-import { booked, deskOf, inStore, loadIn, localRegions, planned, roundsOfYear, routeOf, serviceOf, stalls, thisRound, waitsBehind } from '../look';
+import { buildRows, crewsAt, firstStep, stagesOf, trialOf } from '../ground';
+import { booked, deskOf, inStore, keeper, loadIn, localRegions, planned, setsTrains, roundsOfYear, routeOf, serviceOf, stalls, thisRound, waitsBehind } from '../look';
 import { closePanel, go, openPanel, type Game, type Model, type Result } from '../model';
 import { enterDemolish, enterLine, enterRoute, select, take } from '../modes';
 import { h, type Kid, type VNode } from '../vnode';
 import {
   cap, count, crewCount, fig, goodName, goods, groupName, holderLine, linkLine, list, pathName, plotName, plural, projectName, regionName, roman, seatName, serviceName, siteName, stallLine, standingName, techniqueName, uncap,
+  metres,
 } from '../words';
 import { menuRows } from './build';
 import { statusLine } from './legend';
 import { orderPanel, receiptPanel } from './panels';
 import { button, caption, choice, lay, setting, stepped, swap } from './parts';
 import { reserveRow, runRow } from './plan';
-import { rotaPanel } from './weeks';
+import { rotaPanel, tooLong } from './weeks';
+import { shutBy, shutFor } from '../outlook';
 
 const close = (on: string | null): VNode => button('Close', { id: 'close', x: 0, y: 95, confirm: closePanel }, on);
 const goTo = (word: Kid, id: string, y: number, t: Target, on: string | null, small?: Kid): VNode => button([h('span', null, word), small ? h('small', null, small) : null], { id, x: 0, y, target: t, confirm: (m) => select(m, t) }, on, 'line');
@@ -59,7 +61,7 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
     ...crews.map((c) => button([h('span', null, `${groupName(env, c.g)}, ${c.sex}`), h('b', null, `${fig(c.shifts)} shifts`)], { id: `crew:${c.g}:${c.sex}`, x: 0, y: y++, hint: 'Open this group\'s week.', target: { kind: 'group', group: c.g }, confirm: (mm) => openPanel(mm, { kind: 'rota', group: c.g }) }, on, 'line')),
     ground && main && w.works ? button([h('span', null, 'Loading and unloading'), h('b', null, `${fig(loadingOf(env.scenario, w.works, ground.id))} loads a round`)], { id: 'loading', x: 0, y: y++, hint: 'What is booked against what can be handled.', confirm: (mm) => openPanel(mm, { kind: 'loading', ground: ground.id }) }, on, 'line') : null,
     ...orders.map((o) => button([h('span', null, o.title), h('small', null, o.basis === 'compulsory' ? 'compulsory' : '')], { id: `order:${o.id}`, x: 0, y: y++, target: { kind: 'order', order: o.id }, hint: 'Open the order.', confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }) }, on, 'line')),
-    plots.length > 0 ? h('h4', null, 'Its ground') : null, ...plots.map((p) => goTo(p.name, `plot:${p.id}`, y++, { kind: 'plot', plot: p.id }, on, `${p.w} by ${p.d} cells`)),
+    plots.length > 0 ? h('h4', null, 'Its ground') : null, ...plots.map((p) => goTo(p.name, `plot:${p.id}`, y++, { kind: 'plot', plot: p.id }, on, `${metres(env, p.w, p.ground)} by ${metres(env, p.d, p.ground)}`)),
     s.kitSlots > 0 && s.techniques.some((t) => env.scenario.techniques[t]!.kits.count > 0) ? h('h4', null, 'What a kit would do here') : null,
     ...(s.kitSlots > 0 ? s.techniques.filter((t) => env.scenario.techniques[t]!.kits.count > 0) : []).map((t) => button(techniqueName(env, t), { id: `card:${t}`, x: 0, y: y++, confirm: (mm) => openPanel(mm, { kind: 'technique', order: null, site: id, technique: t }) }, on, 'line')),
     close(on));
@@ -88,7 +90,7 @@ function track(env: Game, m: Model, id: TrackId, on: string | null): VNode {
   if (!t) return h('div.panel.thing', { key: 'gone' }, caption('It has been lifted'), close(on));
   const def = env.scenario.map!.lineWorks[t.work]!;
   const own = localRegions(env).includes(env.scenario.map!.grounds[t.spot.ground]!.region);
-  return h('div.panel.thing', { key: `track:${id}` }, caption(def.name, `${plural(t.spot.length, 'cell')} long`), h('p', null, def.note), def.loading > 0 ? h('p', null, `${fig(def.loading)} more loads a round can be loaded here.`) : null,
+  return h('div.panel.thing', { key: `track:${id}` }, caption(def.name, `${metres(env, t.spot.length, t.spot.ground)} long`), h('p', null, def.note), def.loading > 0 ? h('p', null, `${fig(def.loading)} more loads a round can be loaded here.`) : null,
     own ? button('Lift it', { id: 'demolish', x: 0, y: 0, confirm: (mm) => enterDemolish(mm, env, { kind: 'track', track: id }) }, on) : null, close(on));
 }
 
@@ -104,6 +106,8 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
   if (!p) return h('div.panel.thing', { key: 'gone' }, caption('The work here has ended', 'It is finished, or it was given up. The minutes say which.'), close(on));
   const names = { ...env, state: w };
   const own = p.seat === env.seat;
+  // The council that keeps the timetable has the gangs of the line, and may lend them wherever track is laid.
+  const lends = !own && p.what.kind === 'line' && env.seat !== null && keeper(env) === env.seat;
   const command = placedBy(env.state, deskOf(m), id);
   const placed = command?.type === 'placeBuilding' || command?.type === 'placeLineWork' ? command : null;
   const stages = stagesOf(env, w, p.what);
@@ -112,16 +116,17 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
   const binds = card?.chain[card.chain.length - 1];
   const asksFor = stages[Math.min(p.stage, stages.length - 1)]!;
   const wanted = sum(asksFor.shifts.map((s) => s.shifts));
-  const crews = crewsAt(env, m, region);
+  const crews = lends ? localRegions(env).flatMap((r) => crewsAt(env, m, r)) : crewsAt(env, m, region);
   const has = (group: number, sex: string): Fixed => sum(w.groups[group]!.week.filter((l) => l.project === id && l.sex === sex).map((l) => l.shifts));
-  const given = sum(crews.map((c) => has(c.group, c.sex)));
+  const given = sum(w.groups.flatMap((g) => g.week.filter((l) => l.project === id).map((l) => l.shifts)));
+  const lent = env.scenario.groups.filter((g) => g.region !== region).map((g) => ({ g, shifts: (has(g.id, 'women') + has(g.id, 'men')) as Fixed })).filter((x) => x.shifts > 0);
   const missing = stillShort(env, m, p);
   const act = (mm: Model, a: PlanningAct, notice: string): Result => lay(mm, env, a, notice);
   let y = 0;
   const rows: Kid[] = [];
-  if (own) {
+  if (own || lends) {
     if (command) rows.push(h('p.note', null, 'Only on the desk. Adopt the plan to send it.'));
-    rows.push(h('h4', null, 'Who builds it', h('span.count', { class: given < wanted ? 'lacks' : '' }, `${fig(given)} of ${fig(wanted)} shifts a week`)),
+    rows.push(h('h4', null, lends ? 'Lend your gangs' : 'Who builds it', h('span.count', { class: given < wanted ? 'lacks' : '' }, `${fig(given)} of ${fig(wanted)} shifts a week`)),
       ...crews.map((c) => {
         const v = has(c.group, c.sex);
         const set = (mm: Model, shifts: Fixed): Result => {
@@ -133,7 +138,9 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
           id: `crew:${c.group}:${c.sex}`, x: 0, y: y++, hint: 'Confirm gives them all that is still missing. Their week grows by it.', target: { kind: 'group', group: c.group },
           adjust: (mm, n, large) => set(mm, stepped(v, n, large, 1, 4)), confirm: (mm) => set(mm, (given < wanted ? v + wanted - given : 0) as Fixed),
         }, on);
-      }));
+      }), ...(own ? lent.map((x) => h('p.note', null, `${groupName(env, x.g.id)} give ${fig(x.shifts)} shifts.`)) : []), ...tooLong(env, w.groups, crews.filter((c) => has(c.group, c.sex) > 0).map((c) => c.group), p.readyRound));
+  }
+  if (own) {
     if (!command) for (const q of missing) for (const seat of helpers(env, m, q.good, p.seat)) {
       const asked = p.asks.find((a) => a.seat === seat.seat && a.good === q.good);
       rows.push(button([h('b', null, asked ? `${seatName(env, seat.seat)} has been asked for ${goods(env, asked.amount, q.good)}` : `Ask ${seatName(env, seat.seat)} for ${goods(env, q.short, q.good)}`), h('small', null, seat.stock > 0 ? `${fig(seat.stock)} in store there` : 'They make it')], {
@@ -202,22 +209,27 @@ function train(env: Game, m: Model, id: ServiceId, on: string | null): VNode {
   const live = env.state.works?.trains.find((t) => t.service === id);
   const start = env.state.clock.round - thisRound(env);
   const i = thisRound(env);
-  const behind = live?.status === 'held' && live.behind !== null ? live.behind : waitsBehind(env, w, id, start, i)?.behind ?? null;
+  // A train held behind nobody waits for a closed line to open.
+  const behind = live?.status === 'held' ? live.behind : waitsBehind(env, w, id, start, i)?.behind ?? null;
   const orders = w.orders.filter((o) => serviceOf(o) === id && roundsOfYear(env).some((n) => { const l = loadIn(env, o, start, n); return l.slots > 0 || l.seats > 0; }));
   const set = (mm: Model, to: Partial<typeof now>): Result => lay(mm, env, { type: 'setService', service: id, runs: now.runs, window: now.window, priority: now.priority, ...to });
+  const held = live?.status === 'held' && live.behind === null;
+  const shut = held ? shutFor(env, id) : null;
   const status = live ? { standing: 'It waits for its window.', loading: 'It is being loaded.', running: 'It is on its way.', held: 'It is held at a signal.', unloading: 'It is being unloaded.', arrived: 'It has come in.' }[live.status] : null;
   const windows = env.scenario.rules.windows;
   return h('div.panel.thing', { key: `service:${id}` }, caption(s.name, `${regionName(env, s.from)} to ${regionName(env, s.to)}. ${status ?? ''}`),
+    held ? h('p.warn', null, `It waits for the line to open${shut === null ? '' : ` between ${env.scenario.map!.stretches[shut.stretch]!.name}. ${shut.by}`}.`) : null,
     behind !== null ? h('p.warn', null, live?.status === 'held' ? `It stands behind ${serviceName(env, behind)}.` : `This round it would wait behind ${serviceName(env, behind)}.`) : null,
     live && live.loads.length > 0 ? h('p', null, `On board: ${list(live.loads.map((l) => goods(env, l.amount, l.good)))}.`) : null,
     ...orders.map((o, n) => { const l = loadIn(env, o, start, i); return button([h('span', null, o.title), h('b', null, l.slots > 0 ? `${fig(l.slots)} loads now` : l.seats > 0 ? `${fig(l.seats)} seats now` : 'nothing now')], { id: `order:${o.id}`, x: 0, y: n, target: { kind: 'order', order: o.id }, confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }) }, on, 'line'); }),
     orders.length === 0 ? h('p', null, 'No order uses it this year.') : null,
     h('p', null, `Room for ${s.freightSlots > 0 ? plural(s.freightSlots / 1000, 'load') : ''}${s.freightSlots > 0 && s.passengerSeats > 0 ? ' and ' : ''}${s.passengerSeats > 0 ? plural(s.passengerSeats / 1000, 'party', 'parties') : ''}.`),
-    setting('Window', windows[now.window] ?? '', { id: 'window', x: 0, y: 20, hint: 'Trains that share a line and a window get in each other\'s way.', ...choice(windows.map((_, k) => k), now.window, (mm, window) => set(mm, { window })) }, on),
+    ...(setsTrains(env) ? [setting('Window', windows[now.window] ?? '', { id: 'window', x: 0, y: 20, hint: 'Trains that share a line and a window get in each other\'s way.', ...choice(windows.map((_, k) => k), now.window, (mm, window) => set(mm, { window })) }, on),
     setting('On a shared line', now.priority ? 'Goes first' : 'Gives way', { id: 'first', x: 0, y: 21, ...choice([true, false], now.priority, (mm, priority) => set(mm, { priority })) }, on),
-    setting('This year', now.runs ? 'Runs' : 'Stands', { id: 'runs', x: 0, y: 22, ...choice([true, false], now.runs, (mm, runs) => set(mm, { runs })) }, on),
+    setting('This year', now.runs ? 'Runs' : 'Stands', { id: 'runs', x: 0, y: 22, ...choice([true, false], now.runs, (mm, runs) => set(mm, { runs })) }, on)]
+      : [h('p.foreign', null, `${seatName(env, keeper(env))} sets when it runs.`), h('p', null, now.runs ? `${windows[now.window] ?? ''}. It ${now.priority ? 'goes first' : 'gives way'} on a shared line.` : 'It stands this year.')]),
     h('p', null, `By ${list(routeOf(env, w, id).map((p) => pathName(env, p)))}.`),
-    button('Send it another way', { id: 'route', x: 0, y: 23, hint: 'Choose its lines on the map.', confirm: (mm) => enterRoute(mm, env, id) }, on), close(on));
+    setsTrains(env) ? button('Send it another way', { id: 'route', x: 0, y: 23, hint: 'Choose its lines on the map.', confirm: (mm) => enterRoute(mm, env, id) }, on) : null, close(on));
 }
 
 /** Trains of a path in a line each: what they carry over it, round by round. */
@@ -235,17 +247,34 @@ function stretch(env: Game, m: Model, id: StretchId, on: string | null): VNode {
   const def = env.scenario.map!.stretches[id]!;
   const now = w.works!.stretches[id]!;
   const tight = tightestStretch(env.scenario, w.works!.stretches, def.path);
-  const slots = now.tracks === 2 ? def.slots.double : (def.slots.single + def.slots.perLoop * now.loops) as Fixed;
+  const slots = stretchSlots(def, now);
   const own = localRegions(env).includes(env.scenario.sites[def.site]!.region);
-  const works = env.scenario.map!.lineWorks.filter((x) => x.kind !== 'siding');
-  const busy = w.works!.projects.find((p) => p.what.kind === 'line' && p.what.place.kind === 'stretch' && p.what.place.stretch === id);
+  const { lineWorks } = env.scenario.map!;
+  const works = lineWorks.filter((x) => x.kind === 'loop' || x.kind === 'secondTrack');
+  const mends = lineWorks.find((x) => x.kind === 'repair');
+  const here = w.works!.projects.filter((p) => p.what.kind === 'line' && p.what.place.kind === 'stretch' && p.what.place.stretch === id);
+  const isMend = (p: ProjectState): boolean => p.what.kind === 'line' && p.what.work === mends?.id;
+  const mending = here.find(isMend);
+  const busy = here.find((p) => !isMend(p));
+  const shut = shutBy(env, id);
   return h('div.panel.thing', { key: `stretch:${id}` }, caption(def.name, `${pathName(env, def.path)}${def.km === null ? '' : `, ${def.km} km`}`),
-    h('p', null, `${now.tracks === 2 ? 'Two tracks' : now.loops === 0 ? 'One track, and no place to pass' : `One track, ${plural(now.loops, 'passing loop')}`}. ${fig(slots)} loads a round.`),
+    now.damage ? h('p.warn', null, `It is damaged. ${fig(now.damage)} loads a round are lost until gangs repair it.`) : null,
+    shut === null ? null : h('p.warn', null, `Nothing passes now. ${shut}.`),
+    now.damage && own && !mending && mends ? button('Send the gangs', { id: 'mend', x: 0, y: -1, hint: mends.note, confirm: (mm) => sendGangs(mm, env, mends.id, id) }, on, 'strong') : null,
+    mending ? goTo('The gangs are on it', 'mending', -1, { kind: 'project', project: mending.id }, on, statusLine(env, mending)) : null,
+    h('p', null, `${now.tracks === 2 ? 'Two tracks' : now.loops === 0 ? 'One track, and no place to pass' : `One track, ${plural(now.loops, 'passing loop')}`}. ${fig(slots)} ${slots === 1000 ? 'load' : 'loads'} a round.`),
     h('p', { class: tight?.stretch === id ? 'warn' : '' }, tight?.stretch === id ? 'This is the tightest stretch. It sets what the whole line can carry.' : `The line is tighter between ${env.scenario.map!.stretches[tight!.stretch]!.name}. More room here helps nobody yet.`),
     pathRows(env, m, def.path),
     busy ? goTo(cap(projectName({ ...env, state: w }, busy.id)), 'project', 0, { kind: 'project', project: busy.id }, on, statusLine(env, busy)) : null,
     ...(own && !busy && now.tracks === 1 ? works.map((x, n) => button([h('b', null, x.name), h('small', null, x.note)], { id: `line:${x.id}`, x: 0, y: 1 + n, confirm: (mm) => enterLine(mm, env, x.id, env.cursor, id) }, on, 'remedy')) : []),
     own ? null : foreign(env, w.regions[env.scenario.sites[def.site]!.region]!.seat), close(on));
+}
+
+/** The repair of a stretch, with the gang that has the shortest week put on it already. */
+function sendGangs(m: Model, env: Game, work: LineWorkId, stretch: StretchId): Result {
+  const what = { kind: 'line', work, place: { kind: 'stretch', stretch } } as const;
+  const act = trialOf(env, m, what);
+  return openPanel(m, { kind: 'place', what, start: true, crews: act.type === 'placeLineWork' ? act.crews : [] });
 }
 
 function plot(env: Game, m: Model, id: PlotId, on: string | null): VNode {
@@ -258,7 +287,7 @@ function plot(env: Game, m: Model, id: PlotId, on: string | null): VNode {
   let y = 0;
   return h('div.panel.thing', { key: `plot:${id}` }, caption(plotName(env, id), `${holderLine(env, p.holder)}.`), foreign(env, seat),
     h('p', null, p.serves.length === 0 ? 'Nobody lives near enough to use what stands here.' : `Near enough to use it: ${list(p.serves.map((g) => uncap(groupName(env, g))))}.`),
-    ...p.yields.map((x) => h('p', null, `Each cell gives ${fig(x.runs)} runs of "${uncap(env.scenario.processes[x.process]!.name)}" a round. That is lost under a building.`)),
+    ...p.yields.map((x) => h('p', null, `Each ${metres(env, 1, p.ground)} square gives ${fig(x.runs)} runs of "${uncap(env.scenario.processes[x.process]!.name)}" a round. That is lost under a building.`)),
     ...here.map((b) => goTo(standingName(env, b.id), `building:${b.id}`, y++, { kind: 'building', building: b.id }, on, 'stands here')),
     ...works.map((x) => goTo(cap(projectName({ ...env, state: w }, x.id)), `project:${x.id}`, y++, { kind: 'project', project: x.id }, on, statusLine(env, x))),
     goTo(siteName(env, p.site), 'site', y++, { kind: 'site', site: p.site }, on, 'what is worked here'),

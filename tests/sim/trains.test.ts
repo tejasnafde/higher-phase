@@ -12,7 +12,7 @@ import { textOf } from '../../src/sim/codec';
 import { cardsOf } from '../../src/sim/planner';
 import { runTrains, lateTrains, timetable } from '../../src/sim/trains';
 import { ready } from './helpers';
-import { GOOD, Ground, grainLine, GROUP, SEAT } from './ground';
+import { fair, GOOD, Ground, grainLine, GROUP, SEAT } from './ground';
 
 const quiet = () => {};
 /** Runs the clock of an open round forward. */
@@ -31,12 +31,13 @@ describe('a round of trains', () => {
   it('leaves when its window opens, moves over the stretches in turn, and is in before the close', () => {
     const g = new Ground();
     expect(g.works.trains.map((t) => t.service)).toEqual([...g.works.trains.map((t) => t.service)].sort((a, b) => a - b));
+    expect(train(g, SERVICE.grainTrain)).toMatchObject({ status: 'standing', leavesAt: 200 });
+    run(g, 200);
     expect(train(g, SERVICE.grainTrain).status).toBe('loading');
-    expect(train(g, SERVICE.morningTrain)).toMatchObject({ status: 'standing', leavesAt: 200 });
-    const left = run(g, 1);
+    const left = run(g, 201);
     expect(left.find((e) => e.type === 'trainDeparted')).toMatchObject({ service: SERVICE.grainTrain, seats: 0 });
     const seen: (number | null)[] = [];
-    for (let t = 2; t <= TURNS_PER_ROUND; t += 1) {
+    for (let t = 202; t <= TURNS_PER_ROUND; t += 1) {
       run(g, t);
       const { stretch } = train(g, SERVICE.grainTrain);
       if (seen.at(-1) !== stretch) seen.push(stretch);
@@ -48,7 +49,7 @@ describe('a round of trains', () => {
 
   it('gives the same books at any speed, and when everybody is ready at once', () => {
     const ends = [0, 1, 2, 3].map((speed) => {
-      const sim = createSim(grainLine, 5);
+      const sim = createSim(fair, 5);
       sim.step(ready(sim));
       const { stage } = sim.state.clock;
       if (speed > 0) sim.step([{ seat: SEAT.plain, round: 0, type: 'setSpeed', speed: speed as never }]);
@@ -61,7 +62,7 @@ describe('a round of trains', () => {
 
   it('fixes what a train carries when it leaves; a change after that holds from the next round', () => {
     const g = new Ground();
-    const before = run(g, 1).length;
+    const before = run(g, 201).length;
     expect(before).toBeGreaterThan(0);
     const carried = train(g, SERVICE.grainTrain).loads.reduce((n, l) => n + l.amount, 0);
     expect(carried).toBeGreaterThan(0);
@@ -75,7 +76,7 @@ describe('a round of trains', () => {
   it('foretells after a train has left what it foretold before', () => {
     const g = new Ground();
     // What one more pair of hands is worth does change: this round's trains have gone without them.
-    const cards = () => textOf(cardsOf(g.w, grainLine, quiet).map((x) => ({ ...x, oneMore: null })));
+    const cards = () => textOf(cardsOf(g.w, fair, quiet).map((x) => ({ ...x, oneMore: null })));
     const before = cards();
     run(g, 450);
     expect(cards()).toBe(before);
@@ -86,7 +87,7 @@ describe('one track', () => {
   /** The Works sends a train up the single line in the window in which the grain comes down. */
   const meeting = (window: number, first: 'grain' | 'works' = 'grain') => {
     const g = new Ground();
-    const set = (service: number, priority: boolean) => g.act(service === SERVICE.grainTrain ? SEAT.plain : SEAT.works, { type: 'setService', service: service as never, runs: true, window, priority });
+    const set = (service: number, priority: boolean) => g.act(SEAT.junction, { type: 'setService', service: service as never, runs: true, window, priority });
     expect(set(SERVICE.grainTrain, first === 'grain')).toBeNull();
     expect(set(SERVICE.worksNorth, first === 'works')).toBeNull();
     return g;

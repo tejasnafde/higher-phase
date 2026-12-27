@@ -4,6 +4,7 @@
 import type { GroupId, ProcessId, RegionId, SiteId } from '../shared/ids';
 import type { RotaLine, Sex } from '../shared/terms';
 import { roundOfYear } from '../shared/calendar';
+import { averageOpeningWeek } from '../shared/opening';
 import { at, F, ONE, rateOf, recipesAt, shiftsOf, wantedRuns, zeros, type Ctx } from './base';
 import { homeOwed, sheltered } from './buildings';
 import { textOf } from './codec';
@@ -65,7 +66,10 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
   const rows: Row[] = groups.flatMap((g) => at(w.groups, g).week.map((line) => ({ group: g, line: { ...line } })));
   const crews = (g: GroupId, sex: Sex): number => at(s.groups, g).crews[sex];
   const total = (g: GroupId, sex: Sex, list: readonly RotaLine[]) => list.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0);
-  const opening = new Map(groups.flatMap((g) => (['women', 'men'] as const).map((x) => [`${g}${x}`, total(g, x, at(s.groups, g).week)] as const)));
+  // On a map a shorter week may grow as far as the average of the opening weeks, to relieve a longer one.
+  const average = w.works ? averageOpeningWeek(s) : 0;
+  const opening = new Map(groups.flatMap((g) => (['women', 'men'] as const)
+    .map((x) => [`${g}${x}`, Math.max(total(g, x, at(s.groups, g).week), Math.floor((average * crews(g, x)) / ONE))] as const)));
   const now = (g: GroupId, sex: Sex) => rows.reduce((n, r) => n + (r.group === g && r.line.sex === sex ? r.line.shifts : 0), 0);
   const perCrew = (g: GroupId, sex: Sex, shifts: number) => Math.floor((shifts * ONE) / crews(g, sex));
   const people = groups.flatMap((g) => (['women', 'men'] as const).filter((x) => crews(g, x) > 0).map((sex) => ({ group: g, sex })));

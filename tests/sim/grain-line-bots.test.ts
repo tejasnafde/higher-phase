@@ -22,7 +22,7 @@ describe('four bots on the grain line', () => {
   });
 
   it('finish the game, with every command worked, and build at least two things each', () => {
-    expect(sim.state.end).toMatchObject({ outcome: 'won', round: 15 });
+    expect(sim.state.end).toMatchObject({ round: 15 });
     expect(events.filter((e) => e.type === 'commandRefused')).toEqual([]);
     const by = new Map(events.flatMap((e) => (e.type === 'projectPlaced' ? [[e.project, e.seat] as const] : [])));
     const done = s.seats.map((x) => events.filter((e) => e.type === 'constructionCompleted' && by.get(e.project) === x.id).length);

@@ -1,16 +1,17 @@
 // What never leaves the screen: one strip of numbers along the top and one bar
 // along the bottom, with the clock, the build menu, the desk and one sentence.
-import { SPEEDS, TURNS_PER_ROUND } from '../../shared/constants';
+import { SPEEDS } from '../../shared/constants';
 import { roundOfYear, yearOf } from '../../shared/calendar';
 import { add, sum, type Fixed } from '../../shared/fixed';
 import type { GoodDef } from '../../shared/scenario';
-import { booked, cards, cardsFor, deskOf, inStore, localRegions, openKitsLeft, planned, roundsOfYear, seed, skilled, thisRound, unpaid } from '../look';
+import { booked, cards, cardsFor, deskOf, inStore, localRegions, openKitsLeft, planned, seed, skilled, thisRound, unpaid } from '../look';
 import { command, go, looking, MENUS, openPanel, refuse, type Game, type Menu, type Model, type Result, type Screen } from '../model';
 import { h, type Focus, type Kid, type VNode } from '../vnode';
 import { fig, plural, roman, seatName, serviceName, siteName } from '../words';
 import { alertsOf } from '../alerts';
 import { firstReason, plotUnder } from '../ground';
-import { enterDemolish } from '../modes';
+import { enterDemolish, openNews } from '../modes';
+import { outlook, rounds } from './forecast';
 import { adopt } from './panels';
 import { button, cell } from './parts';
 
@@ -94,11 +95,10 @@ const setSpeed = (m: Model, env: Game, speed: number): Result => (env.seat === n
 
 function clock(env: Game, on: string | null): VNode {
   const { clock: c } = env.state;
-  const now = roundOfYear(env.scenario.length, c.round) - 1;
   const phase = { revision: 'The clock stands while the year is planned', dispatch: c.speed === 0 ? 'Paused' : 'Dispatch', congress: 'The Congress sits', ended: 'The plan is closed' }[c.phase];
   return h('div.clock', null,
     h('div.speeds', null, ...SPEEDS.map((s, n) => cell('span', { class: c.speed === n ? 'here' : '', 'aria-label': n === 0 ? 'Pause' : `Speed ${s}` }, { id: `speed:${n}`, x: n * 2, y: 900, hint: n === 0 ? 'Holds the clock for the whole table.' : 'The speed is shared by the whole table.', confirm: (mm) => setSpeed(mm, env, n) }, on, n === 0 ? h('svg', { width: 11, height: 12, 'aria-hidden': 'true' }, h('path', { d: 'M1 0h3v12h-3zM7 0h3v12h-3z', fill: 'currentColor' })) : String(s)))),
-    h('ol', { title: phase }, ...roundsOfYear(env).map((i) => h('li', { class: i < now ? 'past' : i === now ? 'now' : '', style: i === now ? `--done:${Math.floor((c.progress / TURNS_PER_ROUND) * 100)}%` : null }, roman(i + 1)))),
+    rounds(env, on, phase),
     h('span.phase', null, phase));
 }
 
@@ -110,7 +110,7 @@ function guidance(env: Game, m: Model): string {
     case 'build': return mode.spot === null ? 'Move over the ground.' : mode.reasons.length === 0 ? 'It fits here.' : `${firstReason(env, m, mode.spot.ground, mode.reasons)}.`;
     case 'line': {
       const siding = env.scenario.map!.lineWorks[mode.work]!.kind === 'siding';
-      if (siding && !m.laid) return 'Choose where it starts, beside the line.';
+      if (mode.place === null) return siding ? 'Move over the ground.' : 'Point at a stretch of line.';
       return mode.reasons.length === 0 ? siding ? 'A whole train fits.' : 'It fits on this stretch.' : `${firstReason(env, m, mode.place?.kind === 'ground' ? mode.place.spot.ground : null, mode.reasons)}.`;
     }
     case 'route': return mode.joins ? 'It arrives. Confirm to send it this way.' : `Choose the lines ${serviceName(env, mode.service)} takes, one after the other.`;
@@ -140,16 +140,17 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
   const hold = map && m.panels.length === 0 ? m.mode.kind : null;
   const keys = m.held ? [key('navigate', 'carry'), key('confirm', 'put down'), key('back', 'put back')]
     : hold === 'build' ? [key('confirm', 'place'), key('inspect', 'turn'), key('back', 'leave')]
-      : hold === 'line' ? [key('confirm', m.laid || env.scenario.map!.lineWorks[(m.mode as { work: number }).work]!.kind !== 'siding' ? 'lay it' : 'start'), key('back', 'leave')]
+      : hold === 'line' ? [key('confirm', 'lay it'), env.scenario.map!.lineWorks[(m.mode as { work: number }).work]!.kind === 'siding' ? key('inspect', 'longer') : null, key('back', 'leave')]
         : hold !== null && hold !== 'inspect' ? [key('confirm', 'choose'), key('back', 'leave')]
           : hold === 'inspect' ? [key('confirm', 'open'), key('radialOpen', env.scenario.map ? 'build' : 'tables'), key('page', 'overlay'), key('ready', 'ready')]
             : [key('confirm', 'choose'), focus?.adjust ? key('adjust', 'change') : null, focus?.inspect ? key('inspect', 'open') : null, map ? null : key('page', 'tables'), key('back', m.panels.length > 0 ? 'close' : 'map')];
   const say = m.shown ? 'Any press goes back to the hall.' : m.notice ?? env.problem ?? (hold !== null && hold !== 'inspect' ? null : focus?.hint) ?? guidance(env, m);
+  const first = m.shown || m.notice !== null || env.problem !== null || (hold !== null && hold !== 'inspect') || (focus?.hint && focus.id !== 'news') ? undefined : m.news[0];
   const draft = (d: 0 | 1, x: number): VNode => cell('span.draft', { class: m.desk === d ? 'here' : '' }, { id: `desk:${d}`, x, y: 900, hint: 'Two plans can lie on the desk. Neither is sent before you adopt it.', confirm: (mm) => go(mm, { desk: d }, 'paper') }, on,
     `Draft ${m.desks[d].name}`, h('small', null, plural(m.desks[d].commands.length, 'change'), map ? null : `, ${missed(d)}`));
   return h('footer.foot', null,
-    h('div.say', { role: 'status' }, h('p', { class: m.notice ? 'notice' : hold !== null && hold !== 'inspect' ? 'guide' : '' }, say), h('div.keys', null, ...keys)),
-    h('div.bar', null, clock(env, on),
+    h('div.say', { role: 'status' }, first ? cell('p.news', null, { id: 'news', x: 0, y: 890, target: first.at ?? undefined, confirm: (mm) => openNews(mm, first) }, on, first.words, first.at ? h('b', null, 'Show it') : null) : h('p', { class: m.notice ? 'notice' : hold !== null && hold !== 'inspect' ? 'guide' : '' }, say), h('div.keys', null, ...keys)),
+    h('div.bar', null, clock(env, on), outlook(env, on),
       !map ? h('div.builds', null, button('Back to the map', { id: 'map', x: 14, y: 900, confirm: (mm) => go(mm, { screen: 'map', held: null, panels: [] }, 'back') }, on, 'strong'))
         : m.mode.kind !== 'inspect' ? modeBar(env, m, on)
           : env.scenario.map && env.state.works ? h('div.builds', null, ...MENUS.map((menu, n) => {

@@ -582,6 +582,12 @@ them by playing both winning routes and four bots.
 | A siding | 7 to 12 cells; 0.2 steel and 0.1 masonry a cell; 8 shifts, 1 round; loads nothing by itself | A full train of about 700 m. When it loaded one, it was the cheapest answer to everything |
 | Slots on the single line | 4, 3, 4, 5 by stretch; a loop adds 1; doubled 8 | No source gives a capacity (brief 09, section 13). One stretch must be the tightest |
 | Slots on the older line | 2, 2, 3 | A relief route, not a second trunk |
+| Rain at the harvest, from year two | Dry 0.4, showers 0.35, heavy 0.25. In the open it spoils 0.25 or 0.75 of a load more and leaves three quarters or half of the loading by hand | A covered store or the silo ends both. Invented |
+| The monsoon | Good 0.3, ordinary 0.4, weak 0.3. Paddy draws 0.7, 1 or 1.4 times as much; maize half as much again in a weak one; wells give 0.4 | Known only at the close. Invented |
+| Water on the single line, July to September | None 0.45, shut until tick 440 0.3, a bank washed out 0.25: two slots less until it is repaired | The older line lies clear of it. Invented |
+| Winter fog, January to March | None 0.4, shut until tick 260 0.3, until 440 0.3, between Ludhiana and Ambala | Past 440 a train that left in the morning is late. Invented |
+| Repair of the line | 0.25 steel, 8 shifts, 1 round | One round if it is begun at once |
+| The grain train | Leaves in the second window, not the first | Whoever keeps the timetable hears of a closure when the round opens, and needs time to act |
 | Slots on the double line | 10 | Easy south of Dadri |
 | Loop; second track | 2 steel, 1 masonry, 10 shifts, 2 rounds; 12 steel, 6 masonry, 20 shifts, 6 rounds | One is a year's choice, the other is out of reach |
 | Railhead | 2 masonry; 1 steel; kit. 8, 10 and 2 shifts. Loading 3 more; 10 shifts to run, for any crew | Fits one year with no round to spare. The Plain's steel lays the siding, so the frame waits for the Works |
@@ -605,7 +611,7 @@ them by playing both winning routes and four bots.
 | In store at the opening | Steel 1.5, 1, 1, 2 and masonry 2, 2, 2, 2 at Plain, Harbour, Works, Junction | Each can begin one thing at once, and the last two a second |
 
 What each building does alone, in four years played by bots that may build nothing
-else. The four rows are those of the comparison; the grain is what is in store at the end.
+else, in years without weather. The four rows are those of the comparison; the grain is what is in store at the end.
 Nothing alone wins.
 
 | Built alone | Meals missed | Longest week | Grain in store | Freight, last year | What it changes besides |
@@ -619,24 +625,54 @@ Nothing alone wins.
 | Housing | 22 | 12 | 17 | 23 | Settlement women 14 to 12 |
 | Recharge well | 22 | 14 | 17 | 24 | Water table 1.96 to 1.34 m |
 | Lined watercourse | 22 | 14 | 17.1 | 24 | Water table 1.96 to 1.83 m |
-| Passing loop, school workshop, jig shop | 22 | 14 | 17 | 24 | Nothing in the rows alone. A loop adds a slot, a workshop a trained crew, a jig four shifts |
+| Passing loop | 22 | 14 | 17 | 24 | Nothing in the rows alone. It adds a slot |
 
-**Who can win.** Four bots win, and so does one person with three bots from any seat
-(ten seeds). The seed changes nothing: no code in the sim draws on it, so four bots
-play one game, and win it always. The bot at the Plain gives up the paddy when the
-forecast passes the water's limit, and goes back to it in year three when there is room.
+**What differs from game to game.** `Scenario.conditions` declares it, and it may be left
+out. The state holds likelihoods and never an answer: they are published two rounds ahead,
+narrow to two neighbouring steps one round ahead, and are drawn from the sim's generator
+when the round opens or closes. A preview counts each step by its likelihood, and
+`ShortageCard.restsOn` says which forecasts a card rests on. A closure is not counted
+ahead of time, since a train is late or it is not. What is worked by hand
+(`tests/fixtures`) is worked without conditions.
+
+**The Junction** alone sets the timetable (`Scenario.timetable`): windows, priority and
+the way a train takes. Its gangs may lay a siding in another district, and repair a
+damaged stretch even after a Congress that agreed nothing.
+
+**Who can win.** Seeds 1 to 30, from `SWEEP=30 corepack pnpm exec vitest run
+tests/sim/grain-line-sweep.test.ts --silent=false`; the suite plays a small sample. The scripts of the
+careful people are in `tests/sim/people.ts`: each does the daily work as a bot would, and
+adds the one or two things that a bot does not settle with the others.
+
+| Seat | Idle person, three bots | Careful person, three bots |
+|---|---|---|
+| Plain | 0 of 30 | 29 of 30 |
+| Harbour | 0 of 30 | 27 of 30 |
+| Works | 0 of 30 | 30 of 30 |
+| Junction | 0 of 30 | 25 of 30 |
+
+Four bots alone win 8 of 30. Four scripted people win 30 of 30 by the kitchens and 23 of
+30 by the railhead. No careful person with three bots won by the railhead: that route
+needs several people to agree.
+
+The game was tuned on seeds 1 to 30. On seeds 31 to 60 (`SWEEP_FROM=31`), not used for
+tuning, the careful person won 30 (Plain), 25 (Harbour), 30 (Works) and 28 (Junction) of
+30, four bots 7, the kitchens 30 and the railhead 23. The idle person was not run on them.
+
+**The week, as ruled.** A shorter week may grow to relieve a longer one, up to the average
+of the opening weeks: 9.8 shifts, over all crews, women and men together, paid and unpaid.
+A week that opened above it may not be longer than it was. It is judged in the last round.
+`weeksOver` in `src/shared/opening.ts` names each group past it and by how much.
+
+**The school workshop and the jig shop** are not in this scenario. Their ids and
+definitions stay for the campaign, and `tests/sim/weeks-and-shops.test.ts` keeps them working.
 
 **Open.** For the owner or the lead to settle:
-- *The week that nobody else pays for.* `groupWeekCut` now holds when one named group
-  has its shift less, as its contract says. The contract also says that no one's week is
-  longer than at the opening, and the interface tells the player so. That is not checked:
-  the other crop alone takes the owners' men from 7 shifts to 8, so both routes would lose.
+- *The railhead needs more than one person.* Beside three bots nobody has won by it in our
+  scripts: the bots at the Harbour and the Works send the first two kits to kitchens.
 - *The price of the other crop.* Only the two shifts are charged. The promise that the
   common plan takes the crop, and the pledges to other cities, are words: no command and
   no row carries them.
-- *The school workshop and the jig shop* change none of the four rows, alone or beside
-  either winning route. Trained shifts are never what is short, and the jig's four shifts
-  come off a week that is not the longest. `tests/sim/grain-line-seats.test.ts` says so.
 - *The passing loop* saves a plan in which steel goes up while three loads of grain come
   down. The relief train by Bathinda saves the same plan, for no steel.
 
