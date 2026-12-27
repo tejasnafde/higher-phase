@@ -3,13 +3,13 @@
 import type { Act, Command, PlanningAct } from '../shared/commands';
 import type { DraftId, PathId, RegionId, SeatId, ServiceId, SiteId } from '../shared/ids';
 import type { Scenario } from '../shared/scenario';
-import type { BotReason, Comparison, DraftTerms, WorldState } from '../shared/state';
+import type { BotReason, Comparison, DraftTerms, SowingReason, WorldState } from '../shared/state';
 import { at, copy, F, indexOf, legsOf, ONE, type Ctx } from './base';
 import { comparisonOf, replay, replayDraft, type Replay } from './planner';
 import { applyPlanning } from './planning';
 
-/** A command, and for a vote what decided it. */
-export interface BotAct { command: Command; reason?: BotReason }
+/** A command, and for a vote or a change of crop what decided it. */
+export interface BotAct { command: Command; reason?: BotReason | SowingReason }
 
 // Judging.
 
@@ -46,12 +46,12 @@ export class Desk {
   get w(): WorldState { return this.c.w; }
   get regions(): readonly RegionId[] { return this.w.regions.filter((r) => r.seat === this.seat).map((r) => r.id); }
   /** Tries a planning act, and keeps it if it would be worked. */
-  plan(act: PlanningAct): boolean {
+  plan(act: PlanningAct, reason?: SowingReason): boolean {
     if (applyPlanning(this.c, this.seat, act) !== null) return false;
-    this.send(act);
+    this.send(act, reason);
     return true;
   }
-  send(act: Act, reason?: BotReason): void {
+  send(act: Act, reason?: BotReason | SowingReason): void {
     const command = { seat: this.seat, round: this.w.clock.round, ...act };
     this.acts.push(reason ? { command, reason } : { command });
   }

@@ -13,7 +13,7 @@ import { checkDraft, refused } from './check';
 import { textOf } from './codec';
 import { amended, mustSign, qualifies, sessionAt } from './congress';
 import { comparisonOf, missedIn, openings, replay, replayDraft, valueKits, type Replay } from './planner';
-import { build, willBeReady } from './builders';
+import { build, sow, willBeReady } from './builders';
 import { Desk, firstDifference, judged, trainFor, type BotAct, type Judged } from './desk';
 import { applyPlanning } from './planning';
 import { balanceRota, siteNeeds } from './rota';
@@ -220,6 +220,8 @@ function practice(d: Desk): void {
   shareSpare(d);
   signOrders(d);
   settleKits(d);
+  // What is sown decides whose week the fields take, so it comes before the weeks.
+  sow(d);
   fitWork(d);
   // Those who build have less to give elsewhere, so the weeks are fitted once more.
   if (build(d)) fitWork(d);

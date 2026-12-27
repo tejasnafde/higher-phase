@@ -170,7 +170,7 @@ function draw(): void {
 }
 const IDLE: Record<string, string> = { shut: 'shut', comingDown: 'coming down', noCrew: 'no crew', noInputs: 'nothing to work with' };
 const CONDITION: Record<string, string> = {
-  needMet: 'Everyone eats', reserveKept: 'The seed is kept', insideLimits: 'The water table is inside its limit', groupWeekCut: 'The labourers\' and settlement women work a shift less each',
+  needMet: 'Everyone eats', reserveKept: 'The seed is kept', insideLimits: 'The water table is inside its limit', groupWeekCut: 'The labourers\' or the settlement women work a shift less each',
   deliveriesVoluntary: 'Deliveries are signed, not levied', noEmergencyOrders: 'No emergency orders',
 };
 draw();

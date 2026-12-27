@@ -45,7 +45,8 @@ function holdsNow(c: Ctx, rw: RoundWork, k: WinCondition): boolean {
     case 'insideLimits': return k.stocks.every((x) => at(w.stocks, x).insideLimit);
     case 'longestWeekCut':
       return longestWeek(w).perCrew <= w.verdict.openingLongestWeek - k.shifts && w.groups.every((g) => g.freeTime.women >= 0 && g.freeTime.men >= 0);
-    case 'groupWeekCut': return k.groups.every(({ group, sex }) => {
+    // One named group is enough. That no one else's week is longer is not checked: see 'Open' in docs/BUILD_PLAN.md, job 8.
+    case 'groupWeekCut': return k.groups.some(({ group, sex }) => {
       const def = at(s.groups, group);
       return at(w.groups, group).weekPerCrew[sex] <= weekPerCrew(def.week, def.crews)[sex] - k.shifts && owedDone(c, rw, def.region);
     });
