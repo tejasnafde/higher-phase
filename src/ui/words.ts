@@ -1,0 +1,163 @@
+// Names and figures as the sheets print them. Every name comes from the
+// scenario; the sentences here are the game's own.
+import type { RefusalReason } from '../shared/commands';
+import { roundOfYear, yearOf, type Length } from '../shared/calendar';
+import { FIXED_ONE, formatFixed, type Fixed } from '../shared/fixed';
+import type { SessionProblem } from '../shared/net';
+import type { Scenario } from '../shared/scenario';
+import type { BotReason, CongressStage, Remedy, ShortageLink, WorldState } from '../shared/state';
+import type { ComparisonRow, Fallback, Measure, OrderTerms, PledgeThing, WorkKind } from '../shared/terms';
+
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+/** A round of the year, the way a printed timetable numbers its columns. */
+export const roman = (n: number): string => ROMAN[n] ?? String(n);
+export const roundName = (length: Length, round: number): string => `year ${yearOf(length, round)}, round ${roman(roundOfYear(length, round))}`;
+/** Two decimals at most: 10.666 prints as 10.67. */
+export function fig(v: Fixed): string {
+  return formatFixed((Math.round(v / 10) * 10) as Fixed);
+}
+export const signed = (v: Fixed): string => (v > 0 ? `+${fig(v)}` : fig(v));
+export const cap = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+/** The first letter made small, for a phrase that lands inside a sentence. Names keep theirs. */
+export const uncap = (s: string): string => s.charAt(0).toLocaleLowerCase() + s.slice(1);
+export function list(words: readonly string[]): string {
+  if (words.length < 2) return words[0] ?? '';
+  return `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+export const crewCount = (n: Fixed): string => `${fig(n)} ${n === FIXED_ONE ? 'crew' : 'crews'}`;
+
+export const WORK: Record<WorkKind, string> = { assigned: 'Assigned', household: 'Household', care: 'Care' };
+export const ROWS: Record<ComparisonRow, string> = {
+  needsMissed: 'Needs missed', longestWeek: 'Longest week', reserves: 'Reserves at the end', carbon: 'Carbon',
+};
+export const STAGES: Record<CongressStage, { name: string; task: string }> = {
+  readback: { name: 'Readback', task: 'Last session\'s promises, read against receipts.' },
+  dispute: { name: 'The dispute', task: 'One order is before the Congress, and one appeal from the floor.' },
+  drafts: { name: 'Drafts', task: 'The council it touches tables a repair. Any seat may sponsor one alternative.' },
+  amendments: { name: 'Amendments', task: 'An amendment changes one order and its compensation together. Whoever carries a burden signs for it.' },
+  draftVote: { name: 'First ballot', task: 'Between the drafts. A tie sends the affected council\'s draft forward.' },
+  finalVote: { name: 'Final ballot', task: 'The surviving draft against carrying on as now.' },
+};
+
+export const REFUSED: Record<RefusalReason, string> = {
+  roundGone: 'That round has already been dispatched.', wrongPhase: 'This is not the time for it.', notYourSeat: 'That order belongs to another council.',
+  unknownId: 'There is no such entry any more.', badAmount: 'That amount cannot be entered.', notSigned: 'A council has yet to sign for what it would carry.',
+  oldVersion: 'The draft has changed since you read it.', noVote: 'This seat has no vote.', limitReached: 'You have used what the rules give each seat.',
+  needsCongress: 'Only a Congress can decide that.', notCreditor: 'Only the council it is owed to can release a promise.',
+  startsSuspended: 'New starts are suspended until the next Congress agrees something.', slotTaken: 'The place on that train is taken.', notPossible: 'That cannot be done here.',
+};
+export const PROBLEM: Record<SessionProblem, string> = {
+  roomNotFound: 'No room answers to that code.', roomFull: 'Every seat in that room is taken.', cannotConnect: 'The other side cannot be reached.',
+  signallingDown: 'The room service is not answering. A direct address still works.', versionDiffers: 'You and the host have different versions of the game.',
+  saveUnreadable: 'That save cannot be read.', hostLost: 'The host has gone.', removed: 'The host has given your seat to another.',
+};
+
+export interface Names { scenario: Scenario; state?: WorldState }
+export const seatName = (n: Names, id: number | null): string => (id === null ? 'everyone' : n.scenario.seats[id]?.name ?? '');
+export const regionName = (n: Names, id: number): string => n.scenario.regions[id]?.name ?? '';
+export const siteName = (n: Names, id: number): string => n.scenario.sites[id]?.name ?? '';
+export const goodName = (n: Names, id: number): string => n.scenario.goods[id]?.name ?? '';
+export const groupName = (n: Names, id: number): string => n.scenario.groups[id]?.name ?? '';
+export const serviceName = (n: Names, id: number | null): string => (id === null ? 'no train' : n.scenario.services[id]?.name ?? '');
+export const techniqueName = (n: Names, id: number): string => n.scenario.techniques[id]?.name ?? '';
+export const orderTitle = (n: Names & { state: WorldState }, id: number | null): string => n.state.orders.find((o) => o.id === id)?.title ?? 'a new order';
+/** "2 of Grain (wagon load)" reads badly in every language; a figure, a name and no more reads in all of them. */
+export const goods = (n: Names, amount: Fixed, good: number): string => `${fig(amount)} ${goodName(n, good).toLocaleLowerCase()}`;
+
+/** What an order commits its giver to, in one line. */
+export function termsLine(n: Names, t: OrderTerms): string {
+  const total = (xs: readonly Fixed[]): Fixed => xs.reduce((a, b) => a + b, 0) as Fixed;
+  switch (t.kind) {
+    case 'delivery': return `${goods(n, total(t.byRound), t.good)} a year, ${regionName(n, t.from)} to ${regionName(n, t.to)}, by ${serviceName(n, t.service)} (${t.byRound.map(fig).join(', ')})`;
+    case 'travel': return `${cap(t.who)}, ${regionName(n, t.from)} to ${regionName(n, t.to)}, by ${serviceName(n, t.service)} (${t.byRound.map(fig).join(', ')})`;
+    case 'kit': return t.site === null || t.technique === null ? 'Destination not settled'
+      : `${techniqueName(n, t.technique)}, at ${siteName(n, t.site)}. ${t.way === 'fitter' ? 'A fitter comes with it' : 'Drawings are sent and a crew is trained there'}. Held by ${t.custody === 'commonPlan' ? 'the common plan' : 'the local council'}`;
+    case 'crewLoan': return `${crewCount(t.crews)} of ${groupName(n, t.group)} at work at ${regionName(n, t.to)}`;
+    case 'exchange': return `${t.gives.map((q) => goods(n, q.amount, q.good)).join(', ')} for ${t.receives.map((q) => goods(n, q.amount, q.good)).join(', ')}`;
+    case 'freeGood': return `${goodName(n, t.good)} free ${t.regions.length === 0 ? 'everywhere' : `in ${list(t.regions.map((r) => regionName(n, r)))}`}`;
+    case 'workingDay': return `No assigned week above ${fig(t.maxShifts)} shifts`;
+    case 'custodyRule': return `Kits held by ${t.custody === 'commonPlan' ? 'the common plan' : 'the local council'}`;
+    case 'tradeRule': return `${goodName(n, t.good)} ${t.allowed ? 'may' : 'may not'} be traded`;
+    case 'cancelClaim': return `${n.scenario.claims[t.claim]?.name ?? 'The claim'} is ended`;
+    case 'power': return `${n.scenario.powers[t.power]?.name ?? 'A power'}: ${t.action}`;
+    case 'collectionBan': return `No collection in ${regionName(n, t.region)}`;
+    case 'relief': return `Relief for ${regionName(n, t.region)}`;
+    case 'review': return `A public review in ${regionName(n, t.region)}`;
+    case 'office': return `${t.action === 'open' ? 'Opens' : 'Closes'} an office in ${regionName(n, t.region)}: ${t.purpose}`;
+    case 'ecologyLimit': return `${n.scenario.stocks[t.stock]?.name ?? ''} in ${regionName(n, t.region)}: ${fig(t.perYear)} a year at most`;
+    case 'returnTerms': return `Terms for the return of ${regionName(n, t.region)}`;
+    case 'force': return `A force in ${regionName(n, t.mandate.region)}: ${t.action}`;
+    case 'settlement': return `Terms offered in ${regionName(n, t.region)}`;
+    case 'socialProduct': return 'How the social product is cut';
+    case 'planning': return 'How the plan is made and who may use it';
+    case 'votingRule': return t.rule === 'onePerDelegation' ? 'One vote for each delegation' : 'Votes by population';
+  }
+}
+
+export function linkLine(n: Names, l: ShortageLink): { what: string; figure: string } {
+  switch (l.kind) {
+    case 'need': return { what: `${groupName(n, l.group)} go without ${goodName(n, l.good).toLocaleLowerCase()}`, figure: fig(l.short) };
+    case 'good': return { what: `${goodName(n, l.good)} short at ${regionName(n, l.region)}`, figure: fig(l.short) };
+    case 'process': return { what: `${n.scenario.processes[l.process]?.name ?? ''} runs below plan at ${siteName(n, l.site)}`, figure: fig(l.short) };
+    case 'mastery': return { what: `The crew at ${siteName(n, l.site)} is still learning its kit`, figure: `${Math.round(l.rate / 10)}%` };
+    case 'shifts': return { what: `Shifts short at ${siteName(n, l.site)}`, figure: fig(l.short) };
+    case 'path': return { what: `${l.what === 'freight' ? 'Wagon places' : 'Seats'} short on ${n.scenario.paths[l.path]?.name ?? ''}`, figure: fig(l.short) };
+    case 'reserve': return { what: `${goodName(n, l.good)} held back at ${siteName(n, l.site)}`, figure: fig(l.held) };
+    case 'ecology': return { what: `${n.scenario.stocks[l.stock]?.name ?? ''} over its limit`, figure: fig(l.over) };
+  }
+}
+
+export function remedyLine(n: Names, r: Remedy): { what: string; cost: string } {
+  const by = (round: number): string => `Ready in ${roundName(n.scenario.length, round)}`;
+  switch (r.kind) {
+    case 'cutUse': return { what: `Ask for ${goods(n, r.by, r.good)} less at ${regionName(n, r.region)}`, cost: 'People go without, by plan and in the open' };
+    case 'switchTechnique': return { what: `${techniqueName(n, r.technique)} at ${siteName(n, r.site)}`, cost: by(r.readyRound) };
+    case 'drawReserve': return {
+      what: `Release ${goods(n, r.amount, r.good)} from ${siteName(n, r.site)}`,
+      cost: r.costsLater.length === 0 ? 'It can be spent once' : `Costs ${r.costsLater.map((q) => goods(n, q.amount, q.good)).join(', ')} later`,
+    };
+    case 'askSeat': return { what: `Ask ${seatName(n, r.seat)} for ${goods(n, r.amount, r.good)}`, cost: 'Only the giver can raise an order' };
+    case 'lengthenWeek': return { what: `${fig(r.shifts)} more shifts from ${groupName(n, r.group)}`, cost: 'Their week grows' };
+    case 'fitKit': return { what: `${techniqueName(n, r.technique)}, with a kit`, cost: by(r.readyRound) };
+  }
+}
+
+export function thingLine(n: Names, t: PledgeThing): string {
+  switch (t.kind) {
+    case 'goods': return `${goods(n, t.amount, t.good)} by ${serviceName(n, t.service)}`;
+    case 'shifts': return `${fig(t.shifts)} shifts a week at ${regionName(n, t.to)}`;
+    case 'seats': return `${fig(t.seats)} seats on ${serviceName(n, t.service)}`;
+    case 'training': return `${crewCount(t.crews)} trained at ${regionName(n, t.region)}`;
+    case 'kit': return `The next kit, for ${siteName(n, t.site)}`;
+    case 'settlement': return `Terms for the people of ${regionName(n, t.region)}`;
+  }
+}
+export function fallbackLine(n: Names, f: Fallback): string {
+  switch (f.kind) {
+    case 'openReserve': return `${siteName(n, f.site)} is opened for ${goods(n, f.amount, f.good)}`;
+    case 'shifts': return `${fig(f.shifts)} shifts are worked at ${regionName(n, f.to)} instead`;
+    case 'nextKit': return `The next kit goes to ${siteName(n, f.site)}`;
+    case 'firstAppeal': return 'The first appeal at the next Congress';
+  }
+}
+export function reasonLine(r: BotReason): string {
+  const d = r.difference === 0 ? '' : `, by ${fig(Math.abs(r.difference) as Fixed)}`;
+  switch (r.decidedBy) {
+    case 'unmetNeeds': return `Fewer needs missed${d}`;
+    case 'brokenObligations': return `Keeps more signed promises${d}`;
+    case 'linePriority': return `${r.row ? ROWS[r.row] : 'Its line'} decided it${d}`;
+    case 'draftOrder': return 'No difference; the first draft tabled';
+  }
+}
+export function measureLine(n: Names, m: Measure): string {
+  switch (m.kind) {
+    case 'needsMissed': return `${goodName(n, m.good)} missed at ${regionName(n, m.region)}`;
+    case 'longestWeek': return `Longest week at ${regionName(n, m.region)}`;
+    case 'stock': return `${goodName(n, m.good)} in store at ${regionName(n, m.region)}`;
+    case 'output': return `${goodName(n, m.good)} made at ${siteName(n, m.site)}`;
+    case 'shiftsNeeded': return `Shifts needed at ${siteName(n, m.site)}`;
+    case 'ecology': return `${n.scenario.stocks[m.stock]?.name ?? ''} used this year`;
+  }
+}
