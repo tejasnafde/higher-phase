@@ -276,7 +276,7 @@ void main() {
     leanS = mix(leanS, textureGrad(uRelief, vec3(vAt.xz / 7.0, 11.0), gx / 7.0, gy / 7.0), seen);
   }
   float green = smoothstep(0.22, 0.78, map.r + (near.g - 0.5) * 0.42 + (close.b - 0.5) * 0.5 + (fine - 0.5) * 0.4);
-  vec3 grassy = mix(vec3(0.27, 0.215, 0.1), vec3(0.15, 0.155, 0.056), smoothstep(0.3, 0.75, wide.g * 0.5 + near.r * 0.5)) * grass * 2.0;
+  vec3 grassy = mix(vec3(0.27, 0.215, 0.1), vec3(0.15, 0.155, 0.056), smoothstep(0.35, 0.8, wide.g * 0.25 + near.r * 0.25 + map.r * 0.55)) * grass * 2.0;
   vec3 earthy = mix(vec3(0.33, 0.235, 0.145), vec3(0.43, 0.33, 0.215), near.g) * soil * 2.0;
   // Where feet and wheels go the ground is pale and beaten; where water stands it is dark.
   earthy *= mix(1.0, 1.22, map.b);
@@ -459,11 +459,11 @@ export function skyMaterial(light: Light): ShaderMaterial {
         float s = max(dot(d, uSun), 0.0);
         c += uGlow * smoothstep(0.99985, 0.99995, s) * 16.0;
         // The dust that lies on the land lies on the foot of the sky as well.
-        vec3 haze = mix(uSkyEdge * 0.86, uSkyTop * 1.25, 0.34 * (0.5 - 0.5 * dot(d, uSun))) + uGlow * (pow(s, 4.0) * 0.26 + 0.02);
+        vec3 haze = hazeAlong(d);
         // Long flat banks of cloud low over the land, lit along their lower edge.
         float bank = texture2D(uClouds, vec2(atan(d.x, d.z) * 0.55, d.y * 5.5 + 0.12)).g * 0.65 + texture2D(uClouds, vec2(atan(d.x, d.z) * 1.7, d.y * 17.0)).b * 0.35;
-        c = mix(c, uSkyEdge * 1.08 + uGlow * (0.1 + 0.3 * pow(s, 3.0)), smoothstep(0.47, 0.72, bank) * smoothstep(0.02, 0.07, d.y) * (1.0 - smoothstep(0.2, 0.4, d.y)) * 0.75);
-        c = mix(haze, c, smoothstep(-0.004, 0.055, d.y));
+        c = mix(c, uSkyEdge * 1.08 + uGlow * (0.1 + 0.3 * pow(s, 3.0)), smoothstep(0.47, 0.72, bank) * smoothstep(0.004, 0.035, d.y) * (1.0 - smoothstep(0.2, 0.4, d.y)) * 0.85);
+        c = mix(haze, c, smoothstep(-0.006, 0.026, d.y));
         gl_FragColor = vec4(c, 1.0);
       }`,
   });

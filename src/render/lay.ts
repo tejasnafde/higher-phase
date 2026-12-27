@@ -47,8 +47,8 @@ const VERGE = '#b18c60';
 export const roadway = (half: number, y: number): readonly Strip[] => [{ from: [half + 2.4, y - 0.05], to: [half - 0.2, y - 0.012], colour: VERGE, surface: 'soil' }, { from: [half, y], to: [-half, y], colour: TAR, surface: 'asphalt' }, { from: [-half + 0.2, y - 0.012], to: [-half - 2.4, y - 0.05], colour: VERGE, surface: 'soil' }];
 /** A bed of ballast wide enough for tracks lying between two offsets from its middle. */
 export const trackbed = (a: number, b: number): readonly Strip[] => [
-  { from: [b + 9, 0], to: [b + 4.4, 0.42], colour: '#8d7c4a', surface: 'grass' }, { from: [b + 4.4, 0.42], to: [b + 2.1, TRACK_Y], colour: '#8a7f76', surface: 'ballast' }, { from: [b + 2.1, TRACK_Y], to: [a - 2.1, TRACK_Y], colour: '#857a70', surface: 'ballast' },
-  { from: [a - 2.1, TRACK_Y], to: [a - 4.4, 0.42], colour: '#8a7f76', surface: 'ballast' }, { from: [a - 4.4, 0.42], to: [a - 9, 0], colour: '#8d7c4a', surface: 'grass' },
+  { from: [b + 9, 0], to: [b + 4.4, 0.42], colour: '#6e6a45', surface: 'grass' }, { from: [b + 4.4, 0.42], to: [b + 2.1, TRACK_Y], colour: '#8a7f76', surface: 'ballast' }, { from: [b + 2.1, TRACK_Y], to: [a - 2.1, TRACK_Y], colour: '#857a70', surface: 'ballast' },
+  { from: [a - 2.1, TRACK_Y], to: [a - 4.4, 0.42], colour: '#8a7f76', surface: 'ballast' }, { from: [a - 4.4, 0.42], to: [a - 9, 0], colour: '#6e6a45', surface: 'grass' },
 ];
 
 export type Kit = ReturnType<typeof kitFor>;
@@ -105,47 +105,80 @@ export function kitFor(ground: Pick<GroundDef, 'at' | 'cell' | 'rows'>, seed: nu
     const seedX = r.x0 * 0.013;
     const bent = (x: number, z: number): [number, number] => {
       const edge = Math.min(1, Math.max(0, Math.min(x - r.x0, r.x1 - x, z - r.z0, r.z1 - z)) / 70) * wild;
-      return [x + edge * (13 * Math.sin(z / 61 + seedX) + 5 * Math.sin(z / 27 + x / 90)), z + edge * (19 * Math.sin(x / 97 + seedX) + 7 * Math.sin(x / 38 + z / 80))];
+      return [x + edge * (13 * Math.sin(z / 61 + seedX) + 5 * Math.sin(z / 27 + x / 90)), z + edge * (15 * Math.sin(x / 97 + seedX) + 6 * Math.sin(x / 38 + z / 80))];
     };
-    const askew = (x: number, z: number): number => { const [ax, az] = bent(x - 4, z); const [bx, bz] = bent(x + 4, z); return (Math.atan2(bz - az, bx - ax) * 180) / Math.PI; };
-    let strip = 0;
-    for (let z = r.z0 + 3; z + depth <= r.z1; strip += 1) {
-      const south = strip % 2 === 1;
-      let x = r.x0 + r2.span(0, 8);
-      let sinceLane = 0;
-      while (x < r.x1 - 8) {
-        const name = r2.of(names);
-        const h = HOUSES[name];
-        if (x + h.w > r.x1) break;
-        const [hx, hz] = bent(x + h.w / 2, south ? z + depth - h.d / 2 : z + h.d / 2);
-        const skew = askew(x + h.w / 2, z);
-        const corner = Math.min(hx - r.x0, r.x1 - hx) < 42 && Math.min(hz - r.z0, r.z1 - hz) < 42;
-        if (free(x, z, x + h.w, z + depth) && r2.odds(corner ? fill * 0.45 : fill)) {
-          put(`house.${name}`, { x: hx, z: hz + r2.span(-0.5, 0.5), turn: (south ? 0 : 180) + skew + r2.span(-1.2, 1.2), size: [r2.span(0.96, 1.02), r2.span(0.86, 1.14), r2.span(0.88, 1.02)], colour: r2.of(WASHES), own: r2.next() });
-          map.shade(hx + ox, hz + oz, h.w, h.d, 0.62);
-          if (h.kind !== 'town' && r2.odds(0.42)) tree(r2.of(['neem', 'neem', 'shisham', 'kikar']), hx + r2.span(-0.32, 0.32) * h.w, hz + (south ? 1 : -1) * h.d * 0.3, 0.72);
-        } else if (free(x, z, x + h.w, z + depth) && h.kind !== 'town') {
-          // An empty lot is never empty: fuel, straw, a tree with a bed under it.
-          put(r2.of(['yard.fuelStack', 'yard.brickStack', 'yard.strawRick']), { x: hx - 3, z: hz - 3, turn: r2.span(0, 360), size: r2.span(0.8, 1.1) });
-          tree(r2.of(['neem', 'shisham']), hx + 4, hz + 3, 1.05);
-          if (r2.odds(0.5)) tree('kikar', hx - 4, hz + 5, 0.9);
+    // It grew ward by ward, and each ward faced its own well: some rows run one way, some the other.
+    const wards: Rect[] = [];
+    const divide = (w: Rect): void => {
+      const [dx, dz] = [w.x1 - w.x0, w.z1 - w.z0];
+      const least = depth * 2 + 1;
+      const long = Math.max(dx, dz);
+      if (long < Math.max(88, depth * 6) + r2.span(0, 45) || long < least * 2 + lane) { wards.push(w); return; }
+      const at = r2.span(0.36, 0.64) * long;
+      const gap = lane * r2.span(0.5, 1.1);
+      const cut = dx > dz ? w.x0 + at : w.z0 + at;
+      map.path(Array.from({ length: 9 }, (_, i): [number, number] => { const [bx, bz] = dx > dz ? bent(cut, w.z0 + (dz * i) / 8) : bent(w.x0 + (dx * i) / 8, cut); return [bx + ox, bz + oz]; }), lane * 1.3, 'trodden', 0.95);
+      if (dx > dz) { divide({ ...w, x1: cut - gap }); divide({ ...w, x0: cut + gap }); } else { divide({ ...w, z1: cut - gap }); divide({ ...w, z0: cut + gap }); }
+    };
+    divide({ x0: r.x0, z0: r.z0 + 3, x1: r.x1, z1: r.z1 });
+    for (const w of wards) {
+      const [dx, dz] = [w.x1 - w.x0, w.z1 - w.z0];
+      const cross = r2.odds(dx > dz ? 0.3 : 0.7);
+      const [run, deep] = cross ? [dz, dx] : [dx, dz];
+      /** From along the rows and across them to the ground. */
+      const to = (u: number, v: number): [number, number] => (cross ? [w.x0 + v, w.z0 + u] : [w.x0 + u, w.z0 + v]);
+      // Rows stand back to back in pairs, with a lane after each pair; a row may be left over at the end.
+      const pair = depth * 2 + 0.4;
+      const whole = Math.floor((deep + lane) / (pair + lane));
+      const odd = deep - whole * (pair + lane) >= depth - 1 ? 1 : 0;
+      const strips = Math.max(1, whole * 2 + odd);
+      const lanes = Math.ceil(strips / 2) - 1;
+      const slack = lanes > 0 ? Math.min(lane * 0.8, Math.max(0, deep - whole * pair - odd * depth - lanes * lane) / lanes) : 0;
+      // In some wards a square is left open, with its tree.
+      const square = run > 75 && deep > depth * 4 && r2.odds(0.55) ? { u: run * r2.span(0.35, 0.65), v: deep * r2.span(0.3, 0.7), r: r2.span(12, 19) } : null;
+      if (square) { const [x, z] = bent(...to(square.u, square.v)); tree(r2.of(['pipal', 'neem', 'neem']), x, z, 0.85); map.disc(x + ox, z + oz, square.r, 'trodden', 0.9, 8); for (let i = 0; i < 4; i += 1) person(r2.of(['sits', 'sits', 'womanWalks']), x + r2.span(-6, 6), z + r2.span(-6, 6), r2.span(0, 360)); }
+      for (let strip = 0; strip < strips; strip += 1) {
+        const back = strip % 2 === 1;
+        const v0 = Math.floor(strip / 2) * (pair + lane + slack) + (back ? depth + 0.4 : 0);
+        let u = r2.span(0, 9);
+        while (u < run - 8) {
+          const name = r2.of(names);
+          const h = HOUSES[name];
+          if (u + h.w > run) break;
+          const mid = back ? v0 + depth - h.d / 2 : v0 + h.d / 2;
+          const [fx, fz] = to(u + h.w / 2, mid);
+          const [hx, hz] = bent(fx, fz);
+          const [ax, az] = bent(...to(u + h.w / 2 - 4, mid));
+          const [bx, bz] = bent(...to(u + h.w / 2 + 4, mid));
+          const skew = (Math.atan2(cross ? -(bx - ax) : bz - az, cross ? bz - az : bx - ax) * 180) / Math.PI;
+          const [c0x, c0z] = to(u, v0);
+          const [c1x, c1z] = to(u + h.w, v0 + depth);
+          const open = free(c0x, c0z, c1x, c1z) && !(square && Math.hypot(u + h.w / 2 - square.u, mid - square.v) < square.r + h.w * 0.4);
+          const corner = Math.min(hx - r.x0, r.x1 - hx) < 42 && Math.min(hz - r.z0, r.z1 - hz) < 42;
+          if (open && r2.odds(corner ? fill * 0.45 : fill)) {
+            // The front faces the lane: rows along x face south or north, the others west or east.
+            put(`house.${name}`, { x: hx, z: hz, turn: (cross ? (back ? 270 : 90) : back ? 0 : 180) + skew + r2.span(-1.6, 1.6), size: [r2.span(0.95, 1.02), r2.span(0.78, 1.24), r2.span(0.84, 1.02)], colour: r2.of(WASHES), own: r2.next() });
+            map.shade(hx + ox, hz + oz, cross ? h.d : h.w, cross ? h.w : h.d, 0.62);
+            if (h.kind !== 'town' && r2.odds(0.36)) { const [tu, tv] = [r2.span(-0.32, 0.32) * h.w, (back ? 1 : -1) * h.d * 0.3]; tree(r2.of(['neem', 'neem', 'shisham', 'kikar']), hx + (cross ? tv : tu), hz + (cross ? tu : tv), r2.span(0.55, 0.85)); }
+          } else if (open && h.kind !== 'town') {
+            // An empty lot is never empty: fuel, straw, a tree with a bed under it.
+            put(r2.of(['yard.fuelStack', 'yard.brickStack', 'yard.strawRick']), { x: hx - 3, z: hz - 3, turn: r2.span(0, 360), size: r2.span(0.8, 1.1) });
+            tree(r2.of(['neem', 'shisham']), hx + 4, hz + 3, 1.05);
+            if (r2.odds(0.5)) tree('kikar', hx - 4, hz + 5, 0.9);
+          }
+          u += h.w + (r2.odds(0.07) ? lane * 0.9 : 0.35);
         }
-        x += h.w + 0.35;
-        sinceLane += h.w;
-        if (sinceLane > r2.span(62, 105)) { x += lane * 0.85; sinceLane = 0; }
-      }
-      z += depth + (south ? lane : 0.4);
-      if (south) {
-        const lz = z - lane / 2 + oz;
+        if (!back || strip >= strips - 1) continue;
+        const lv = v0 + depth + (lane + slack) / 2;
         const way: [number, number][] = [];
-        for (let x = r.x0 - 6; x <= r.x1 + 6; x += 20) { const [bx, bz] = bent(x, lz - oz); way.push([bx + ox, bz + oz]); }
+        for (let t = 0; t <= run + 1; t += 16) { const [bx, bz] = bent(...to(Math.min(t, run), lv)); way.push([bx + ox, bz + oz]); }
         map.path(way, lane, 'trodden', 0.9).path(way, lane * 0.3, 'wet', 0.4, 0.5);
-        for (let i = 0; i < (r.x1 - r.x0) / 42; i += 1) {
-          const wx = r2.span(r.x0, r.x1 - 40);
-          const from = bent(wx, z - lane / 2);
-          const to = bent(wx + r2.span(14, 30), z - lane / 2);
-          if (r2.odds(0.6)) walker(r2.of(['manWalks', 'womanWalks', 'womanWalks', 'womanBundle']), from[0], from[1], to[0], to[1], 1.1);
-          else person(r2.of(['sits', 'womanWorks', 'manWalks']), from[0], from[1] + r2.span(-1.2, 1.2), r2.span(0, 360));
+        for (let i = 0; i < run / 36; i += 1) {
+          const wu = r2.span(4, Math.max(5, run - 34));
+          const from = bent(...to(wu, lv));
+          const end = bent(...to(wu + r2.span(14, 30), lv));
+          if (r2.odds(0.6)) walker(r2.of(['manWalks', 'womanWalks', 'womanWalks', 'womanBundle']), from[0], from[1], end[0], end[1], 1.1);
+          else person(r2.of(['sits', 'womanWorks', 'manWalks']), from[0] + r2.span(-1.2, 1.2), from[1] + r2.span(-1.2, 1.2), r2.span(0, 360));
         }
       }
     }

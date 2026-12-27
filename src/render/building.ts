@@ -8,7 +8,7 @@ import type { WorldState } from '../shared/state';
 import type { BuildingSpot, BuildingTypeDef, GroundDef, ProjectState, StageDef, StretchDef, TrackSpot, WorksState } from '../shared/works';
 import { chance } from './chance';
 import { kitFor, type Kit, type Layout } from './lay';
-import { builtKey, type Phase } from './models/built';
+import { BEDS, builtKey, type Phase } from './models/built';
 import { GAP, shifted, type Network } from './network';
 import type { Flat } from './place';
 import { track, turnAlong, wideBed } from './rails';
@@ -45,7 +45,7 @@ function placeOn(kit: Kit, ground: GroundDef, type: Pick<BuildingTypeDef, 'size'
 /** Where doors, queues and work are, by sort, in the frame of the footprint. */
 interface Front { doors: readonly (readonly [number, number])[]; people: number; lorries?: readonly (readonly [number, number, number])[]; smoke?: readonly (readonly [number, number, number])[]; crane: number }
 const FRONT: Readonly<Record<string, Front>> = {
-  railhead: { doors: [[-150, 66]], people: 20, lorries: [[60, 34, 90], [84, 34, 90], [108, 34, 90], [150, 30, 90], [168, 30, 90], [150, 62, 90], [120, 62, 90], [90, 62, 90]], smoke: [[56, 27, -52], [76, 27, -52]], crane: -14 },
+  railhead: { doors: [[-150, 66]], people: 20, lorries: [[60, 34, 90], [84, 34, 90], [108, 34, 90], [158, 34, 90]], smoke: [[56, 27, -52], [76, 27, -52]], crane: -14 },
   commonKitchen: { doors: [[-38, -11], [-2, -11], [34, -11]], people: 46, lorries: [[-82, -30, 0], [-82, -48, 0]], smoke: [[84, 34, -62]], crane: 6 },
   coveredStore: { doors: [], people: 16, lorries: [[-40, 0, 90], [-10, 0, 90], [40, 0, -90]], crane: 0 },
   canteen: { doors: [[-18, -3], [10, -3]], people: 26, smoke: [[38, 13, -24]], crane: 34 },
@@ -161,7 +161,19 @@ export function layBuilt(scenario: Scenario, state: Pick<WorldState, 'actual'>, 
       const q = i < 6 ? p.at((i % 2 === 0 ? -1 : 1) * (p.w / 2 - 4), t * p.d) : p.at(t * p.w, i < 10 && type.key !== 'railhead' ? -p.d / 2 + 4 : p.d / 2 - 3);
       kit.tree(rnd.of(['neem', 'pipal', 'shisham', 'poplar']), q.x, q.z, rnd.span(0.55, 0.85), q.cell);
     }
-    if (idle === 'shut' || idle === 'comingDown') { for (const [x, z] of front.doors) put('site.shut', p.at(x, z + 0.4)); if (front.doors.length === 0) for (const x of [-p.w / 4, p.w / 4]) put('site.barrier', p.at(x, p.d / 2 - 2)); return; }
+    if (type.key === 'railhead') for (const [x0, x1, z0, z1] of BEDS) for (let x = x0 + 7; x < x1 - 4; x += rnd.span(11, 19)) { const q = p.at(x, (z0 + z1) / 2 + rnd.span(-1, 1)); kit.tree(rnd.of(['neem', 'shisham', 'neem', 'pipal']), q.x, q.z, rnd.span(0.5, 0.75), q.cell); }
+    if (idle === 'shut' || idle === 'comingDown') {
+      // Boards on the doors, and trestles across the whole front.
+      for (const [x, z] of front.doors) put('site.shut', p.at(x, z + 0.4));
+      for (let x = -p.w / 2 + 8; x < p.w / 2 - 4; x += 13) put('site.barrier', { ...p.at(x, p.d / 2 - 2), size: 1.3 });
+      return;
+    }
+    // Three lanes of trolleys come up from the weighbridge to the shed; with nobody to unload them they stand along one.
+    if (type.key === 'railhead') for (let i = 0; i < (idle === null ? 27 : 9); i += 1) {
+      const q = p.at(idle === null ? 136 - Math.floor(i / 3) * 14.5 - (i % 3) * 4 : 120 - i * 13, idle === null ? 64.3 + (i % 3) * 7.8 : 80);
+      put(idle === null && rnd.odds(0.8) ? 'machine.grainTrolley' : 'machine.parkedTrolley', { ...q, y: 0.12, turn: p.turn + 90, colour: rnd.of(['#b3231d', '#c25a1e', '#2f5f8a', '#2f6d4f']) });
+      if (idle === null && i % 2 === 0) { const w = p.at(140 - Math.floor(i / 3) * 14.5, 68 + (i % 3) * 7.8 - 7.8); person(rnd.of(['manWalks', 'womanWalks', 'manWalks', 'sits']), w.x, w.z, rnd.span(0, 360)); }
+    }
     if (idle !== null) {
       // Nobody at work: two or three sit by the door.
       const [x, z] = front.doors[0] ?? [0, p.d / 2 - 4];

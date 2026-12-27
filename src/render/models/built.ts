@@ -213,6 +213,19 @@ const tables = (g: Solid, x0: number, z0: number, nx: number, nz: number): void 
   for (let i = 0; i < nx; i += 1) for (let k = 0; k < nz; k += 1) { const [x, z] = [x0 + i * 5.4, z0 + k * 3.6]; g.paint('#8a6a45', 'wood').box(x - 2, 0.72, z - 0.4, x + 2, 0.8, z + 0.4, '').box(x - 2, 0.42, z - 0.95, x + 2, 0.48, z - 0.65, '').box(x - 2, 0.42, z + 0.65, x + 2, 0.48, z + 0.95, '').paint(IRON, 'enamel').block(x - 1.6, 0, z, 0.1, 0.72, 0.9, 'ud').block(x + 1.6, 0, z, 0.1, 0.72, 0.9, 'ud'); }
 };
 
+/** The railhead's court: a dark way in three lanes for the trolleys, the weighbridge at its head, beds of grass between kerbs. */
+const yard = (g: Solid, light: boolean): void => {
+  g.paint('#6d675e', 'asphalt').box(-126, 0, 60, 186, 0.1, 84, 'dewns').box(148, 0, 26, 186, 0.1, 60, 'dewns').box(134, 0, 26, 148, 0.1, 42, 'dewns');
+  for (const [x0, x1, z0, z1] of BEDS) g.paint('#b8b0a0', 'concrete').box(x0, 0, z0, x1, 0.32, z1, 'd').paint('#66703c', 'grass', { open: 0.9 }).quad([x0 + 0.4, 0.36, z1 - 0.4], [x1 - 0.4, 0.36, z1 - 0.4], [x1 - 0.4, 0.36, z0 + 0.4], [x0 + 0.4, 0.36, z0 + 0.4]);
+  // The two plates of the weighbridge and the hut between them.
+  g.paint(STEEL, 'sheet').box(-112, 0, 62, -98, 0.22, 65.4, 'd').box(-112, 0, 77, -98, 0.22, 80.4, 'd').paint(CREAM, 'plaster').box(-108, 0, 69, -102, 3.2, 73, 'd').paint(RED, 'enamel').box(-108.6, 3.2, 68.4, -101.4, 3.6, 73.6, '');
+  g.paint('#e6e0d0', 'plain');
+  for (const z of [68, 76]) for (let x = -88; x < 142; x += light ? 24 : 12) g.box(x, 0, z - 0.12, x + (light ? 14 : 7), 0.13, z + 0.12, 'dewns');
+  for (const z of [60.6, 83.4]) g.box(-90, 0, z - 0.12, 146, 0.13, z + 0.12, 'dewns');
+};
+/** Beds in the railhead's court, by their sides. */
+export const BEDS: readonly (readonly [x0: number, x1: number, z0: number, z1: number])[] = [[-116, -46, 6, 20], [-34, 36, 6, 20], [-126, 186, 89, 95]];
+
 /** By the key of the building's sort. */
 const SORTS: Readonly<Record<string, (g: Solid, s: Step) => void>> = {
   /** Four cells by two: ten silos, the tower that lifts the grain, the dryer for paddy, the shed where trolleys tip. */
@@ -223,6 +236,7 @@ const SORTS: Readonly<Record<string, (g: Solid, s: Step) => void>> = {
     hall(g, { x: 66, z: -52, w: 36, d: 26, h: 17, roof: 'flat', wall: CREAM, made: 'plaster', band: RED, glass: 0.35 }, s);
     hall(g, { x: 122, z: -52, w: 48, d: 22, h: 10, roof: 'saw', wall: BRICK, bay: 8 }, s);
     hall(g, { x: -150, z: 58, w: 42, d: 13, h: 4.6, roof: 'fold', wall: CREAM, made: 'plaster', glass: 0.7 }, s);
+    if (whole(s)) yard(g, s.light);
     const lift = s.phase === 'ground' ? 0 : s.phase === 'frame' ? share(s.part, 0.1, 0.95) : 1;
     if (lift > 0) {
       const h = 52 * lift;
