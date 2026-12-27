@@ -17,7 +17,7 @@ export interface Parcel extends Rect {
   colour: string;
 }
 
-export const HEIGHT: Readonly<Record<Crop, number>> = { wheat: 0.84, cut: 0.1, stubble: 0.12, fodder: 0.55, cane: 2.3, ploughed: 0.12 };
+export const HEIGHT: Readonly<Record<Crop, number>> = { wheat: 0.6, cut: 0.1, stubble: 0.12, fodder: 0.55, cane: 2.3, ploughed: 0.12 };
 const COLOURS: Readonly<Record<Crop, readonly string[]>> = {
   wheat: ['#cfa866', '#c8a05e', '#d4b072', '#c69b5a', '#d1ab6a', '#c2a065', '#d8b67c'],
   cut: ['#ccb283', '#c6ab7c'],

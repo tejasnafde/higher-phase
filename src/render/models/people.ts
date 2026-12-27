@@ -31,17 +31,20 @@ function figure(pose: Pose, wear: Wear, detail: boolean): Solid {
   g.within(0, 0.88 + drop, 0, 0, (s) => {
     const own = { tint: 1 } as const;
     s.paint(wear.cloth, 'plain', { ...own, open: 0.9 });
-    s.lathe(0, 0, 0, [[0.145, 0], [0.155, 0.22], [0.2, 0.47], [0.15, 0.56], [0.06, 0.6]], n + 1);
+    s.lathe(0, 0, 0, [[0.14, 0], [0.15, 0.2], [0.185, 0.4], [0.182, 0.48], [0.13, 0.555], [0.055, 0.6]], n + 1);
     // A kurta or kameez falls to the knee; it stays with the hip when the body bends.
     s.within(0, 0, 0, 0, (k) => k.lathe(0, 0, 0, [[wear.long ? 0.26 : 0.19, wear.long && !seated ? -0.46 : -0.16], [0.15, 0.03]], n + 1), -lean * 0.85);
     s.paint(SKIN, 'plain', { open: 0.95 });
     s.lathe(0, 0.58, 0.01, [[0.05, 0], [0.055, 0.06], [0.09, 0.11], [0.098, 0.19], [0.07, 0.27], [0, 0.3]], n);
+    if (detail && wear.head === 'turban') s.paint('#2a211c', 'plain').lathe(0, 0.6, 0.028, [[0.03, 0], [0.075, 0.035], [0.088, 0.1]], n);
     if (wear.head === 'turban') {
       s.paint(wear.cloth, 'plain', { tint: 0.85 });
       s.lathe(0, 0.72, -0.005, [[0.1, 0], [0.142, 0.045], [0.135, 0.11], [0.08, 0.165], [0, 0.175]], n + 1);
     } else if (wear.head === 'scarf') {
       s.paint(wear.cloth, 'plain', { tint: 0.75 });
-      s.lathe(0, 0.6, -0.03, [[0.15, -0.09], [0.115, 0.06], [0.122, 0.19], [0.085, 0.29], [0, 0.32]], n + 1);
+      // One end hangs down the back.
+      s.box(-0.12, 0.12, -0.235, 0.1, 0.62, -0.17, '');
+      s.lathe(0, 0.6, -0.03, [[0.17, -0.1], [0.115, 0.06], [0.122, 0.19], [0.085, 0.29], [0, 0.32]], n + 1);
     } else {
       s.paint('#1c1613', 'plain');
       s.lathe(0, 0.74, -0.015, [[0.104, 0], [0.1, 0.09], [0.05, 0.15], [0, 0.155]], n);
@@ -50,18 +53,19 @@ function figure(pose: Pose, wear: Wear, detail: boolean): Solid {
       const x = side * 0.21;
       const limb = side === 1 ? 3 : 4;
       s.paint(wear.cloth, 'plain', { tint: 1, limb: pose === 'walk' || pose === 'work' || pose === 'bend' ? limb : 0 });
+      s.lathe(x * 0.93, 0.43, 0, [[0, -0.04], [0.062, 0.0], [0.066, 0.045], [0.04, 0.085], [0, 0.095]], n);
       if (pose === 'carry') {
         // Hands up and back, holding the mouth of the sack.
-        s.bar([x, 0.48, 0], [x * 1.25, 0.42, 0.24], 0.05, n, 0.045);
+        s.bar([x * 0.95, 0.47, 0], [x * 1.25, 0.42, 0.24], 0.058, n, 0.045);
         s.paint(SKIN, 'plain').bar([x * 1.25, 0.42, 0.24], [x * 0.75, 0.7, 0.1], 0.04, n, 0.032);
       } else if (pose === 'bend' || pose === 'work') {
-        s.bar([x, 0.48, 0], [x * 1.05, 0.3, 0.2], 0.05, n, 0.045);
+        s.bar([x * 0.95, 0.47, 0], [x * 1.05, 0.3, 0.2], 0.058, n, 0.045);
         s.paint(SKIN, 'plain', { limb }).bar([x * 1.05, 0.3, 0.2], [x * 0.5, 0.24, 0.45], 0.04, n, 0.03);
       } else if (seated) {
-        s.bar([x, 0.48, 0], [x * 1.1, 0.22, 0.1], 0.05, n, 0.045);
+        s.bar([x * 0.95, 0.47, 0], [x * 1.1, 0.22, 0.1], 0.058, n, 0.045);
         s.paint(SKIN, 'plain').bar([x * 1.1, 0.22, 0.1], [x * 0.6, 0.08, 0.32], 0.04, n, 0.03);
       } else {
-        s.bar([x, 0.48, 0], [x * 1.18, 0.22, 0], 0.05, n, 0.045);
+        s.bar([x * 0.95, 0.47, 0], [x * 1.18, 0.22, 0], 0.058, n, 0.045);
         s.paint(SKIN, 'plain', { limb }).bar([x * 1.18, 0.22, 0], [x * 1.18, -0.05, 0.06], 0.04, n, 0.03);
       }
     }

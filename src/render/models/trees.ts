@@ -65,7 +65,7 @@ function tree(s: Shape): Model {
       const right: P3 = [-Math.sin(yaw) * w, 0, Math.cos(yaw) * w];
       const up: P3 = [-Math.cos(yaw) * Math.sin(tip) * w, Math.cos(tip) * w, -Math.sin(yaw) * Math.sin(tip) * w];
       // Young leaves outside, old ones within: no two sprays are of one green.
-      g.paint(shades[Math.min(4, Math.floor(rnd.next() * 3 + shell * t * 2.4))] as string, s.leafSurface, { sway: 0.2 + t * 0.55, open: 0.42 + 0.58 * shell * (0.45 + 0.55 * t) });
+      g.paint(shades[Math.min(4, Math.floor(rnd.next() * 3 + shell * t * 2.4))] as string, s.leafSurface, { sway: 0.2 + t * 0.55, open: 0.56 + 0.44 * shell * (0.45 + 0.55 * t) });
       g.card(c, right, up, out);
     }
   };

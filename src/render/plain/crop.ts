@@ -15,13 +15,14 @@ const MOST = 9200;
 function tuft(): Solid {
   const g = new Solid();
   const rnd = chance(8);
-  g.paint('#e0ab58', 'stalks', { tint: 0.72, sway: 0.55, open: 0.95 });
+  g.paint('#c79a55', 'stalks', { tint: 0.8, sway: 0.5, open: 0.8 });
+  // Their light is that of the sheet they stand on, so every card looks straight up.
   // Three drills, two cards to each, and a few across so that it is full from every side.
   for (let r = 0; r < 3; r += 1) {
     const z = (r - 1) * (STEP / 3);
-    for (let k = 0; k < 2; k += 1) g.card([(k - 0.5) * STEP * 0.5 + rnd.span(-0.06, 0.06), 0.51, z + rnd.span(-0.05, 0.05)], [STEP * 0.29, 0, rnd.span(-0.1, 0.1)], [0, 0.53, 0], [0, 1, 0.35]);
+    for (let k = 0; k < 2; k += 1) g.card([(k - 0.5) * STEP * 0.5 + rnd.span(-0.06, 0.06), 0.51, z + rnd.span(-0.05, 0.05)], [STEP * 0.29, 0, rnd.span(-0.1, 0.1)], [0, 0.53, 0], [0, 1, 0]);
   }
-  for (let k = 0; k < 3; k += 1) g.card([(k - 1) * STEP * 0.33, 0.5, rnd.span(-0.2, 0.2)], [rnd.span(-0.12, 0.12), 0, STEP * 0.3], [0, 0.52, 0], [0.35, 1, 0]);
+  for (let k = 0; k < 3; k += 1) g.card([(k - 1) * STEP * 0.33, 0.5, rnd.span(-0.2, 0.2)], [rnd.span(-0.12, 0.12), 0, STEP * 0.3], [0, 0.52, 0], [0, 1, 0]);
   return g;
 }
 
@@ -69,7 +70,7 @@ export class NearCrop {
         const own = hash2(i, j, 5);
         // Towards the edge of the circle the tufts sink into the sheet.
         const sink = Math.min(1, (REACH - far) / 30);
-        const h = p.height * (0.98 + own * 0.2) * (0.72 + 0.28 * sink);
+        const h = p.height * (1.5 + own * 0.14) * (0.62 + 0.38 * sink);
         const along = p.drilled === 'x';
         const flip = own > 0.5 ? 1 : -1;
         if (along) this.m.set(flip, 0, 0, x, 0, h, 0, 0, 0, 0, flip, z, 0, 0, 0, 1);

@@ -56,8 +56,8 @@ export const scaleAt = (distance: number): CameraScale => (distance < DISTRICT ?
 /** Where the camera settles when it is asked for a scale. */
 export const RESTS: Readonly<Record<CameraScale, number>> = { district: 1500, region: 26000, globe: FURTHEST };
 
-/** Eases towards a value so that the same share is covered in the same time, whatever the frame rate. */
-export const ease = (from: number, to: number, dt: number, rate: number): number => to + (from - to) * Math.exp(-rate * dt);
+/** Eases towards a value so that the same share is covered in the same time, whatever the frame rate. A clock that runs back moves nothing. */
+export const ease = (from: number, to: number, dt: number, rate: number): number => to + (from - to) * Math.exp(-rate * Math.max(0, dt));
 /** The short way round from one heading to another. */
 export const turnBetween = (from: number, to: number): number => ((((to - from) % 360) + 540) % 360) - 180;
 

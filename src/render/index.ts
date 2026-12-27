@@ -97,7 +97,8 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     cost: stage.cost,
     stage,
     camera: report,
-    look(at, distance, heading, slant) {
+    look(at, asked, heading, slant) {
+      const distance = Math.min(FURTHEST, Math.max(NEAREST, asked));
       Object.assign(wish, { x: at.x, z: at.z, distance, heading });
       pose.at.x = at.x;
       pose.at.z = at.z;
@@ -106,7 +107,9 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       fixedSlant = slant ?? null;
       pose.slant = fixedSlant ?? slantAt(distance);
     },
-    update(frame, view, dt) {
+    update(frame, view, passed) {
+      // The stamp of a first frame can be older than the clock it is held against.
+      const dt = Math.max(0, passed);
       frameNow = frame;
       if (frame) map = frame.scenario.map;
       steer(view, dt);

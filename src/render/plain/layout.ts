@@ -77,7 +77,9 @@ export function layPlain(ground: GroundDef): Layout {
   const country: Rect[] = [];
   for (const [z0, z1] of [[-OUT, 200], [300, 912], [990, 1352], [1392, D + OUT]] as const) for (const [x0, x1] of [[-OUT, 0], [W, W + OUT]] as const) country.push(area(x0, z0, x1, z1));
   country.push(area(0, -OUT, W, 0), area(0, D, 1440, D + OUT), area(1460, D, W, D + OUT));
-  const parcels = parcelsOf(blocksOf(ground, 'field'), country, 47);
+  // A road or a line needs a tenth of its hundred metres; the rest of them is under crops like the land beside it.
+  const beside = [area(900, 304, 939, 906), area(961, 304, 998, 906), area(4, 1304, 900, 1354), area(1404, 1706, 1439, 1998), area(1461, 1706, 1498, 1998), area(0, 902, 900, 934), area(1000, 902, 2820, 934), area(2905, 1304, W, 1354)];
+  const parcels = parcelsOf([...blocksOf(ground, 'field'), ...beside], country, 47);
   // Three combines are out. Each has cut part of a large parcel of ripe wheat.
   const wanted: [number, number, number][] = [[1520, 640, 0.42], [640, 700, 0.3], [2380, 520, 0.6]];
   for (const [x, z, share] of wanted) {
@@ -457,14 +459,14 @@ export function layPlain(ground: GroundDef): Layout {
     map.rect(area(r.x0, r.z0, r.x1, r.z1), 'green', 0.5, 6);
     const many = ((r.x1 - r.x0) * (r.z1 - r.z0)) / 10000;
     const spot = (): [number, number] => [rnd.span(r.x0 + 6, r.x1 - 6), rnd.span(r.z0 + 6, r.z1 - 6)];
-    for (let i = 0; i < many * 2.6; i += 1) { const [x, z] = spot(); tree(rnd.of(['kikar', 'kikar', 'neem', 'shisham', 'bush', 'bush', 'bush']), x, z, 0.95, cellOf(x, z)); }
+    for (let i = 0; i < many * 3.3; i += 1) { const [x, z] = spot(); tree(rnd.of(['kikar', 'kikar', 'neem', 'shisham', 'bush', 'bush', 'bush']), x, z, 0.95, cellOf(x, z)); }
     for (let i = 0; i < many * 0.9; i += 1) {
       const [x, z] = spot();
       for (let k = 0; k < 4; k += 1) { const [px, pz] = [x + rnd.span(-9, 9), z + rnd.span(-7, 7)]; put(k < 3 ? 'yard.fuelStack' : 'yard.strawRick', { x: px, z: pz, turn: rnd.span(0, 360), size: rnd.span(0.75, 1.1), cell: cellOf(px, pz) }); map.shade(px + ox, pz + oz, 4, 4, 0.5); }
       map.disc(x + ox, z + oz, 9, 'green', 0.1, 9);
     }
     // Strips of green fodder for the animals, cut a little each day.
-    for (let i = 0; i < many * 0.85; i += 1) {
+    for (let i = 0; i < many * 1.5; i += 1) {
       const [x, z] = spot();
       const kind = rnd.of(['yard.fodderStrip', 'yard.fodderStrip', 'yard.wheatStrip'] as const);
       const run = 2 + Math.floor(rnd.next() * 3);
@@ -485,7 +487,14 @@ export function layPlain(ground: GroundDef): Layout {
       const [ax, az] = spot();
       const [bx, bz] = spot();
       const mid: readonly [number, number] = [(ax + bx) / 2 + rnd.span(-45, 45) + ox, (az + bz) / 2 + rnd.span(-45, 45) + oz];
-      map.path([[ax + ox, az + oz], mid, [bx + ox, bz + oz]], 2.2, 'trodden', 0.95, 0.7).path([[ax + ox, az + oz], mid, [bx + ox, bz + oz]], 2.4, 'green', 0.1, 0.7);
+      // Feet do not keep to a line: the path is bowed and wanders a little.
+      const way: [number, number][] = [];
+      for (let k = 0; k <= 14; k += 1) {
+        const t = k / 14;
+        const u = 1 - t;
+        way.push([u * u * (ax + ox) + 2 * u * t * mid[0] + t * t * (bx + ox) + rnd.span(-2.2, 2.2), u * u * (az + oz) + 2 * u * t * mid[1] + t * t * (bz + oz) + rnd.span(-2.2, 2.2)]);
+      }
+      map.path(way, 2, 'trodden', 0.9, 0.5).path(way, 2.2, 'green', 0.15, 0.5);
       if (rnd.odds(0.5)) walker(rnd.of(['womanBundle', 'manWalks', 'womanWalks']), ax, az, mid[0] - ox, mid[1] - oz);
     }
   }

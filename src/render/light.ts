@@ -112,7 +112,8 @@ vec3 throughAir(vec3 c, vec3 at) {
   float thin = h > 0.01 ? (1.0 - exp(-h)) / h : 1.0;
   float air = 1.0 - exp(-uHaze * far * thin);
   float s = max(dot(d, uSun), 0.0);
-  vec3 haze = uSkyEdge * 0.86 + uGlow * (pow(s, 4.0) * 0.26 + 0.02);
+  // Towards the sun the dust is gold; away from it the sky shows through, and it is blue.
+  vec3 haze = mix(uSkyEdge * 0.86, uSkyTop * 1.25, 0.34 * (0.5 - 0.5 * dot(d, uSun))) + uGlow * (pow(s, 4.0) * 0.26 + 0.02);
   return mix(c, haze, air);
 }
 float taps(sampler2DShadow map, vec3 p) {

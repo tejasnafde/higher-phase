@@ -87,7 +87,14 @@ void main() {
   paint = mix(paint, own, bend.z);
   #ifdef LEAVES
   // No two trees are quite one green.
+  #ifdef TUFT
+  // Of one piece with the field they stand in: ripe where it is ripe, pale where the wind goes over.
+  float w = texture2D(uClouds, world.xz / vec2(150.0, 210.0) - vec2(uWind * 0.055, uWind * 0.016)).g;
+  float ripe = (texture2D(uClouds, world.xz / 760.0).g - 0.5) * 0.3 + (texture2D(uClouds, world.xz / 118.0 + 0.37).g - 0.5) * 0.34;
+  paint *= (0.6 + 0.12 * iTint.a) * (1.0 + ripe + (w - 0.5) * 0.4);
+  #else
   paint *= mix(vec3(0.82, 0.86, 0.8), vec3(1.2, 1.12, 0.96), iTint.a);
+  #endif
   #else
   // Nor two walls of one age.
   paint *= mix(vec3(0.84, 0.82, 0.8), vec3(1.14, 1.15, 1.16), iTint.a);
@@ -217,6 +224,8 @@ void main() {
   vec4 near = texture2D(uClouds, vAt.xz / 73.0);
   vec4 close = texture2D(uClouds, vAt.xz / 11.0);
   map = mix(vec4(0.5, 1.0, 0.0, 0.0), map, on);
+  float even = 1.0 - smoothstep(350.0, 1300.0, far);
+  close = mix(vec4(0.5), close, even);
   vec4 fine = texture2D(uClouds, vAt.xz / 3.1);
   float green = smoothstep(0.22, 0.78, map.r + (near.g - 0.5) * 0.42 + (close.b - 0.5) * 0.5 + (fine.b - 0.5) * 0.4);
   vec4 grass = texture(uSurfaces, vec3(vAt.xz / 4.0, 14.0));
@@ -225,7 +234,7 @@ void main() {
   vec4 leanS = texture(uRelief, vec3(vAt.xz / 7.0, 11.0));
   // Seen from the air a tile would show as a net, so it gives way to larger, uneven fields.
   float seen = 1.0 - smoothstep(120.0, 700.0, far);
-  vec3 flatTone = vec3(0.43 + (near.b - 0.5) * 0.16 + (close.g - 0.5) * 0.2);
+  vec3 flatTone = vec3(0.43 + (near.b - 0.5) * 0.16 + (close.g - 0.5) * 0.2 * even);
   grass.rgb = mix(flatTone * vec3(1.06, 1.0, 0.9), grass.rgb, seen);
   soil.rgb = mix(flatTone * 1.12, soil.rgb, seen);
   vec3 grassy = mix(vec3(0.27, 0.215, 0.1), vec3(0.15, 0.155, 0.056), smoothstep(0.3, 0.75, wide.g * 0.5 + near.r * 0.5)) * grass.rgb * 2.0;
@@ -255,8 +264,13 @@ void main() {
   #ifdef LEAVES
   // Light comes through a leaf from behind.
   float through = pow(max(dot(-toEye, uSun), 0.0), 3.0);
-  lit = clamp(lit * 0.6 + 0.4, 0.0, 1.0) * mix(0.72, 1.0, open) + through * 0.36;
+  #ifdef TUFT
+  lit = (0.42 + lit * 0.72) * mix(0.55, 1.0, open) + through * 0.3;
+  body = mix(body, body * vec3(1.12, 1.04, 0.84), through * 0.6);
+  #else
+  lit = clamp(lit * 0.54 + 0.46, 0.0, 1.0) * mix(0.72, 1.0, open) + through * 0.36;
   body = mix(body, body * vec3(1.2, 1.1, 0.68), through * 0.7);
+  #endif
   #else
   lit = max(lit, 0.0);
   #ifdef CROP
@@ -320,7 +334,7 @@ void main() {
 export type Finish = 'solid' | 'leaves' | 'stalks' | 'crop' | 'standing' | 'land' | 'sign';
 
 const DEFINES: Record<Finish, Record<string, string>> = {
-  solid: { PLAIN: '' }, leaves: { LEAVES: '', CUT: '' }, stalks: { LEAVES: '', CUT: '' }, crop: { CROP: '' }, standing: { CROP: '', STANDING: '' }, land: { LAND: '' }, sign: { SIGN: '' },
+  solid: { PLAIN: '' }, leaves: { LEAVES: '', CUT: '' }, stalks: { LEAVES: '', CUT: '', TUFT: '' }, crop: { CROP: '' }, standing: { CROP: '', STANDING: '' }, land: { LAND: '' }, sign: { SIGN: '' },
 };
 
 /** A material for the picture. */
@@ -390,7 +404,7 @@ export function skyMaterial(light: Light): ShaderMaterial {
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
-        vec3 c = skyAlong(d);
+        vec3 c = skyAlong(d) * mix(vec3(1.0), vec3(0.8, 1.04, 1.22), smoothstep(0.04, 0.3, d.y));
         float up = max(d.y, 0.02);
         vec2 p = d.xz / up * 0.05;
         float veil = texture2D(uClouds, p * vec2(0.5, 1.7) + vec2(uWind * 0.0004, 0.2)).g * 0.6 + texture2D(uClouds, p * vec2(1.6, 5.0) + 0.3).b * 0.4;
@@ -398,7 +412,7 @@ export function skyMaterial(light: Light): ShaderMaterial {
         float s = max(dot(d, uSun), 0.0);
         c += uGlow * smoothstep(0.99985, 0.99995, s) * 16.0;
         // The dust that lies on the land lies on the foot of the sky as well.
-        vec3 haze = uSkyEdge * 0.86 + uGlow * (pow(s, 4.0) * 0.26 + 0.02);
+        vec3 haze = mix(uSkyEdge * 0.86, uSkyTop * 1.25, 0.34 * (0.5 - 0.5 * dot(d, uSun))) + uGlow * (pow(s, 4.0) * 0.26 + 0.02);
         // Long flat banks of cloud low over the land, lit along their lower edge.
         float bank = texture2D(uClouds, vec2(atan(d.x, d.z) * 0.55, d.y * 5.5 + 0.12)).g * 0.65 + texture2D(uClouds, vec2(atan(d.x, d.z) * 1.7, d.y * 17.0)).b * 0.35;
         c = mix(c, uSkyEdge * 1.08 + uGlow * (0.1 + 0.3 * pow(s, 3.0)), smoothstep(0.47, 0.72, bank) * smoothstep(0.02, 0.07, d.y) * (1.0 - smoothstep(0.2, 0.4, d.y)) * 0.75);

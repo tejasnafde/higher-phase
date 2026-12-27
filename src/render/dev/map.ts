@@ -9,11 +9,12 @@ import { createMap } from '..';
 
 /** Places by name: metres from the north-west corner of the Plain's ground, distance, heading, and slant. */
 const SHOTS: Record<string, [x: number, z: number, distance: number, heading: number, slant?: number]> = {
-  wide: [1010, 1230, 1500, 6, 14.5],
-  mandi: [1560, 1190, 150, -40],
+  wide: [1650, 1290, 1400, -50, 13],
+  mandi: [1428, 1290, 135, -35],
   village: [480, 1560, 230, 24],
   canal: [1010, 270, 300, 62],
-  field: [1290, 640, 60, 40],
+  field: [1520, 640, 55, 50],
+  people: [1420, 1200, 38, -20],
   whole: [1600, 1000, 3000, -20],
 };
 
@@ -64,7 +65,7 @@ let n = 0;
 let last = performance.now();
 const key = (a: string, b: string): number => (held.has(a) ? 1 : 0) - (held.has(b) ? 1 : 0);
 function step(now: number): void {
-  const dt = Math.min(0.1, (now - last) / 1000) || 0.016;
+  const dt = Math.min(0.1, Math.max(0, now - last) / 1000) || 0.016;
   times[n % 120] = now - last;
   last = now;
   const reach = (map.camera?.metresPerPixel ?? 1) / ((map.camera ? distance() : 1000) * dt * 0.62);

@@ -23,6 +23,9 @@ describe('one zoom', () => {
     for (let n = 1; n >= 0; n -= 0.01) seen.add(scaleAt(distanceAt(n)));
     expect([...seen]).toEqual(['district', 'region', 'globe']);
   });
+  it('stays where it is when the clock runs back', () => {
+    expect(ease(34, 38, -3, 5)).toBe(34);
+  });
   it('eases by time and not by frames', () => {
     let a = 0;
     for (let i = 0; i < 60; i += 1) a = ease(a, 10, 1 / 60, 5);
