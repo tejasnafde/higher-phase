@@ -148,6 +148,8 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       if (!recipe || !row) return 'notPossible';
       if (a.byRound.length !== s.length.roundsPerYear || !a.byRound.every((n) => isAmount(n) && n <= recipe.cap)) return 'badAmount';
       row.byRound = a.byRound.map((n) => F(n + 0));
+      // A reason goes with the choice it was given for.
+      delete row.why;
       return null;
     }
     case 'setRota': return setRota(c, seat, a);

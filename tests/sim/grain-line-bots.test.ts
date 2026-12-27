@@ -22,9 +22,7 @@ describe('four bots on the grain line', () => {
   });
 
   it('finish the game, with every command worked, and build at least two things each', () => {
-    // They feed everyone and shorten the weeks, and lose on the water table: no bot changes what is sown.
-    expect(sim.state.end?.round).toBe(15);
-    expect(s.win.conditions.filter((_, i) => !sim.state.verdict.win[i]!.holds).map((x) => x.kind)).toEqual(['insideLimits']);
+    expect(sim.state.end).toMatchObject({ outcome: 'won', round: 15 });
     expect(events.filter((e) => e.type === 'commandRefused')).toEqual([]);
     const by = new Map(events.flatMap((e) => (e.type === 'projectPlaced' ? [[e.project, e.seat] as const] : [])));
     const done = s.seats.map((x) => events.filter((e) => e.type === 'constructionCompleted' && by.get(e.project) === x.id).length);

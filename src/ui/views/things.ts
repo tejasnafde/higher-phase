@@ -8,7 +8,7 @@ import type { Target } from '../../shared/view';
 import type { BuildingEffect, ProjectState } from '../../shared/works';
 import { loadingAt } from '../alerts';
 import { placedBy } from '../desk';
-import { crewsAt, stagesOf } from '../ground';
+import { buildRows, crewsAt, firstStep, stagesOf } from '../ground';
 import { booked, deskOf, inStore, loadIn, localRegions, planned, roundsOfYear, routeOf, serviceOf, stalls, thisRound, waitsBehind } from '../look';
 import { closePanel, go, openPanel, type Game, type Model, type Result } from '../model';
 import { enterDemolish, enterLine, enterRoute, select, take } from '../modes';
@@ -88,7 +88,7 @@ function track(env: Game, m: Model, id: TrackId, on: string | null): VNode {
   if (!t) return h('div.panel.thing', { key: 'gone' }, caption('It has been lifted'), close(on));
   const def = env.scenario.map!.lineWorks[t.work]!;
   const own = localRegions(env).includes(env.scenario.map!.grounds[t.spot.ground]!.region);
-  return h('div.panel.thing', { key: `track:${id}` }, caption(def.name, `${plural(t.spot.length, 'cell')} long`), h('p', null, def.note), h('p', null, `${fig(def.loading)} more loads a round can be loaded here.`),
+  return h('div.panel.thing', { key: `track:${id}` }, caption(def.name, `${plural(t.spot.length, 'cell')} long`), h('p', null, def.note), def.loading > 0 ? h('p', null, `${fig(def.loading)} more loads a round can be loaded here.`) : null,
     own ? button('Lift it', { id: 'demolish', x: 0, y: 0, confirm: (mm) => enterDemolish(mm, env, { kind: 'track', track: id }) }, on) : null, close(on));
 }
 
@@ -287,14 +287,22 @@ export function loadingPanel(env: Game, m: Model, ground: GroundId, on: string |
   const more = (id: number): Fixed => sum(map.buildingTypes[id]!.uses[0]!.effects.map((e) => (e.kind === 'loading' ? e.slots : FIXED_ZERO)));
   const reserves = own ? env.scenario.sites.filter((s) => s.region === g.region).flatMap((s) => w.sites[s.id]!.reserves.filter((r) => r.amount > 0).map((r) => ({ site: s.id, ...r }))) : [];
   let y = 0;
-  const wants = map.buildingTypes.filter((t) => t.touches.some((x) => x.what === 'track'));
+  const rows = buildRows(env, m, null, null, ground);
   return h('div.panel.thing', { key: `loading:${ground}` }, caption(total > leaves ? `${cap(count(total))} loads are booked, ${count(leaves)} can be handled` : 'What is booked here can be handled', `${g.name}. ${fig(l.can)} loads a round.`),
     h('table.kind', null, h('thead', null, h('tr', null, h('th', null, ''), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))))),
       h('tbody', null, h('tr', null, h('th', null, 'Booked'), ...l.rounds.map((v) => h('td.n', { class: v > l.can ? 'over' : '' }, fig(v)))), h('tr', null, h('th', null, 'Can be handled'), ...l.rounds.map(() => h('td.n', null, fig(l.can)))))),
     own ? h('h4', null, 'What can be done') : foreign(env, w.regions[g.region]!.seat),
     ...(own ? [
-      ...sidings.map((x) => button([h('b', null, x.name), h('small', null, `${fig(x.loading)} more a round${wants.length > 0 ? `, and the ground a ${uncap(wants[0]!.name)} needs` : ''}`)], { id: `line:${x.id}`, x: 0, y: y++, hint: x.note, confirm: (mm) => take(mm, env, { kind: 'line', work: x.id }, env.cursor) }, on, 'remedy')),
-      ...types.map((t) => button([h('b', null, t.name), h('small', null, `${fig(more(t.id))} more a round`)], { id: `type:${t.id}`, x: 0, y: y++, hint: t.note, confirm: (mm) => take(mm, env, { kind: 'building', building: t.id }, env.cursor) }, on, 'remedy')),
+      ...sidings.map((x) => button([h('b', null, x.name), h('small', null, `${fig(x.loading)} more a round`)], { id: `line:${x.id}`, x: 0, y: y++, hint: x.note, confirm: (mm) => take(mm, env, { kind: 'line', work: x.id }, env.cursor) }, on, 'remedy')),
+      // What a building waits for is the step to take: choosing the remedy begins with it.
+      ...types.map((t) => {
+        const step = firstStep(env, m, t.id, ground);
+        const against = step?.words ?? rows.find((r) => r.id === `type:${t.id}`)?.against ?? null;
+        return button([h('b', null, t.name), h('small', null, `${fig(more(t.id))} more a round${against === null ? '' : `. ${against}`}`)], {
+          id: `type:${t.id}`, x: 0, y: y++, hint: t.note,
+          confirm: (mm) => (step?.project != null ? select(mm, { kind: 'project', project: step.project }) : take(mm, env, step?.take ?? { kind: 'building', building: t.id }, env.cursor)),
+        }, on, 'remedy');
+      }),
       ...orders.map((o) => button([h('b', null, o.title), h('small', null, o.giver === env.seat ? 'You may lower it, on your own word' : 'Open the order')], { id: `order:${o.id}`, x: 0, y: y++, target: { kind: 'order', order: o.id }, confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }) }, on, 'remedy')),
       ...reserves.map((r) => button([h('b', null, `Release ${goods(env, r.amount, r.good)} from ${siteName(env, r.site)}`), h('small', null, r.purpose === 'seed' ? 'Quick, but the next sowing is short of it. It does not load a wagon sooner' : 'It can be spent once')], { id: `reserve:${r.site}:${r.good}`, x: 0, y: y++, target: { kind: 'site', site: r.site }, confirm: (mm) => lay(mm, env, { type: 'setReserve', site: r.site, good: r.good, purpose: r.purpose, amount: FIXED_ZERO }, 'On the desk: the reserve is released.') }, on, 'remedy')),
     ] : []), close(on));

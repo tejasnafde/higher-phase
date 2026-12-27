@@ -1,10 +1,14 @@
-// Serves one dev page: a condition, a seat, and the real interface on top of a
-// stand-in for the simulation.
+// Serves one dev page: a condition, a seat, and the real interface on top of the
+// simulation, or of a stand-in where the condition has none.
 import { createUi } from '..';
 import type { LineId, SeatId } from '../../shared/ids';
+import type { SimEvent } from '../../shared/events';
 import type { Frame, Lobby, LobbySeat, NetApi, PeerId, Session } from '../../shared/net';
 import { findScenario, SCENARIOS } from '../../shared/scenarios';
+import { TURN_MS } from '../../shared/constants';
+import type { Command } from '../../shared/commands';
 import { fakeApply, fakeSim } from './fake';
+import { simApi } from './world';
 import type { Condition } from './conditions';
 import { createFlat } from './flat';
 import { devInput } from './input';
@@ -41,7 +45,22 @@ export function bench(conditions: Condition[], first: { screen: string }): void 
 
   const open = (key: string, seat: number): Session => {
     const c = conditions.find((x) => x.key === key) ?? conditions[0]!;
-    const { scenario, state } = c.make(seat as SeatId);
+    const { scenario, state, sim } = c.make(seat as SeatId);
+    if (sim) {
+      // As the session of src/net does it: turns on the clock, and commands with the next turn. ?still turns only for a command.
+      let queue: Command[] = []; let waited = 0;
+      return {
+        role: 'offline', localSeat: seat as SeatId, send(command) { queue.push(command); },
+        update(dt) {
+          waited += query.has('still') && queue.length === 0 ? 0 : dt * 1000;
+          const events: SimEvent[] = [];
+          while (waited >= TURN_MS || (query.has('still') && queue.length > 0)) { waited = Math.max(0, waited - TURN_MS); const now = queue; queue = []; events.push(...sim.step(now)); }
+          frame = { scenario, state: sim.state, events, sessionEvents: [], localSeat: seat as SeatId, alpha: Math.min(1, waited / TURN_MS) };
+          return frame;
+        },
+        replay: later, save: later, dispose() { frame = null; },
+      };
+    }
     const began: Frame = { scenario, state, events: state.end ? [{ type: 'gameEnded', end: state.end }] : [], sessionEvents: [], localSeat: seat as SeatId, alpha: 0 };
     let next: Frame | null = began;
     return {
@@ -53,7 +72,7 @@ export function bench(conditions: Condition[], first: { screen: string }): void 
   };
   const net: NetApi = { playOffline: (o) => open(conditions[0]!.key, o.seat), resumeOffline: later, hostLobby: async (name, key) => room(name, key, (seat) => open(conditions[0]!.key, seat)), joinLobby: async (_, name) => room(name, SCENARIOS[0]!.key, (seat) => open(conditions[0]!.key, seat)), joinDirect: async () => later() };
   const ui = createUi(document.getElementById('ui')!, {
-    net, sim: fakeSim, input, audio: { play() {}, setVolume() {} },
+    net, sim: conditions.some((c) => c.make(0 as SeatId).sim) ? simApi : fakeSim, input, audio: { play() {}, setVolume() {} },
     renderer: flat,
     findScenario, scenarioKeys: SCENARIOS.map((s) => s.key), onSession(s) { current = s; }, onQuit() { current = null; },
   });

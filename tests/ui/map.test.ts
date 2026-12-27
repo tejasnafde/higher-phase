@@ -10,15 +10,17 @@ import { alertsOf, MOST_ALERTS, pins } from '../../src/ui/alerts';
 import { withDesk } from '../../src/ui/desk';
 import { PLANNER } from '../../src/ui/dev/conditions';
 import { GROUNDS } from '../../src/ui/dev/grounds';
+import { firstStep } from '../../src/ui/ground';
 import { inGame, type Game } from '../../src/ui/model';
 import { overlaysOf } from '../../src/ui/views/legend';
-import { textOf } from '../../src/ui/vnode';
+import { textOf, type VNode } from '../../src/ui/vnode';
 import { wayTo } from './player';
 import { MapPlayer } from './map-player';
 
 const play = (key = 'opening', seat: SeatId = SEAT.plain): MapPlayer => new MapPlayer(key, seat);
 const game = (p: MapPlayer): Game => { const e = p.env; if (!inGame(e)) throw new Error('No game'); return e; };
-const railhead = { kind: 'project', project: 0 as ProjectId } as const;
+/** The Plain's second piece of work: the siding was the first. */
+const railhead = { kind: 'project', project: 1 as ProjectId } as const;
 
 describe('the open map', () => {
   it('is where the game opens, with nothing over it but the strip, the bar and the pins', () => {
@@ -144,7 +146,7 @@ describe('build', () => {
   it('shows what lies on the desk as marked out, and nothing may stand on it', () => {
     const p = play().ring('Stores').give({ type: 'confirm' }).press('lay').give({ type: 'back' });
     const w = withDesk(p.state!, p.scenario!, p.model.desks[0]);
-    expect(w.works!.projects).toMatchObject([{ status: 'surveyed' }]);
+    expect(w.works!.projects.filter((x) => x.seat === SEAT.plain)).toMatchObject([{ status: 'surveyed' }]);
     const c = p.model.desks[0].commands[0]!;
     if (c.type !== 'placeBuilding') throw new Error('No building');
     p.ring('Homes').move(p.cellAt(GROUND.plain, c.spot.x, c.spot.y));
@@ -156,6 +158,44 @@ describe('build', () => {
     p.give({ type: 'pointerDown', at: { x: 330, y: 780 }, button: 'primary' });
     expect(p.page.foci.map((f) => f.id)).toEqual(['line:0', 'line:1', 'line:2', 'type:0', 'close'].filter((x) => p.page.foci.some((f) => f.id === x)));
     expect(p.text).toMatch(/Railhead .*siding/);
+  });
+});
+
+describe('what must come first', () => {
+  const LAY = 'Lay a siding first';
+  it('is said in the same words by the card, the menu and the ghost, and the card begins with it', () => {
+    const p = play();
+    p.under = { cell: 'menu:rail', step: 0 };
+    p.give({ type: 'pointerDown', at: { x: 330, y: 780 }, button: 'primary' });
+    expect(p.text).toMatch(new RegExp(`Railhead [^R]*${LAY}`));
+    p.under = null;
+    const q = play().ring('Rail', 'Railhead');
+    expect(q.text).toContain(`${LAY}.`);
+    q.give({ type: 'confirm' });
+    expect(q.model.notice).toBe(`${LAY}.`);
+    const c = play();
+    c.model = { ...c.model, panels: [{ kind: 'loading', ground: GROUND.plain }] };
+    expect(c.text).toContain(`Railhead 3 more a round. ${LAY}`);
+    c.press(`type:${BUILDING.railhead}`);
+    expect(c.model.mode).toMatchObject({ kind: 'line', work: LINE_WORK.siding });
+  });
+  it('is under way once it is on the desk, and gone once it lies there', () => {
+    const p = play().ring('Rail', 'Siding').give({ type: 'confirm' }, { type: 'snapCursor', degrees: 270 }, { type: 'confirm' }).press('lay');
+    p.model = { ...p.model, panels: [{ kind: 'loading', ground: GROUND.plain }] };
+    expect(p.text).toContain('Railhead 3 more a round. The siding is not laid yet');
+    expect(p.press(`type:${BUILDING.railhead}`).model.selection).toMatchObject({ kind: 'project' });
+    const q = play('siding');
+    q.model = { ...q.model, panels: [{ kind: 'loading', ground: GROUND.plain }] };
+    expect(q.text).toMatch(/Railhead 3 more a round Covered store/);
+    expect(q.press(`type:${BUILDING.railhead}`).model.mode).toMatchObject({ kind: 'build', building: BUILDING.railhead, reasons: [] });
+  });
+  it('comes from the rule of the building and not from its name', () => {
+    const p = play();
+    const own = JSON.parse(JSON.stringify(p.scenario)) as NonNullable<typeof p.scenario>;
+    own.map!.buildingTypes[BUILDING.creche]!.touches = [{ what: 'building', type: BUILDING.canteen, within: 1, length: 0 }];
+    const g = { ...game(p), scenario: own };
+    expect(firstStep(g, p.model, BUILDING.creche, GROUND.plain)).toMatchObject({ take: { kind: 'building', building: BUILDING.canteen }, words: expect.stringMatching(/^Build a .* first$/) });
+    expect(firstStep(g, p.model, BUILDING.coveredStore, GROUND.plain)).toBeNull();
   });
 });
 
@@ -217,7 +257,7 @@ describe('kit and demolish', () => {
     p.press('putdown');
     expect(p.model.mode).toEqual({ kind: 'kit', order: ORDER.kitYear1, onto: railhead, allowed: true });
     p.give({ type: 'confirm' });
-    expect(p.adopt()).toMatchObject([{ type: 'setKit', order: ORDER.kitYear1, site: SITE.mandi, project: 0 }]);
+    expect(p.adopt()).toMatchObject([{ type: 'setKit', order: ORDER.kitYear1, site: SITE.mandi, project: 1 }]);
     const q = play('stalled', SEAT.works);
     q.model = { ...q.model, panels: [{ kind: 'order', order: ORDER.kitYear1 }] };
     expect(q.press('putdown').give({ type: 'back' }).model.mode.kind).toBe('inspect');
@@ -243,28 +283,28 @@ describe('kit and demolish', () => {
 describe('a project', () => {
   const open = (key = 'stalled'): MapPlayer => { const p = play(key); return p.click(p.at(railhead)); };
   it('is paused, begun again and given up', () => {
-    expect(open().press('pause').adopt()).toMatchObject([{ type: 'pauseProject', project: 0 }]);
+    expect(open().press('pause').adopt()).toMatchObject([{ type: 'pauseProject', project: 1 }]);
     const p = open();
-    p.state!.works!.projects[0]!.status = 'paused';
-    expect(p.changed(p.state!).press('go').adopt()).toMatchObject([{ type: 'startProject', project: 0 }]);
-    expect(open().press('cancel').adopt()).toMatchObject([{ type: 'cancelProject', project: 0 }]);
+    p.state!.works!.projects.find((x) => x.id === railhead.project)!.status = 'paused';
+    expect(p.changed(p.state!).press('go').adopt()).toMatchObject([{ type: 'startProject', project: 1 }]);
+    expect(open().press('cancel').adopt()).toMatchObject([{ type: 'cancelProject', project: 1 }]);
   });
   it('is given other crews, and shows what their week becomes', () => {
-    expect(open().turnBy(`crew:${GROUP.owners}:men`, 3).adopt()).toMatchObject([{ type: 'assignCrews', project: 0, group: GROUP.owners, sex: 'men', shifts: fx(3) }]);
+    expect(open().turnBy(`crew:${GROUP.owners}:men`, 3).adopt()).toMatchObject([{ type: 'assignCrews', project: 1, group: GROUP.owners, sex: 'men', shifts: fx(3) }]);
   });
   it('is served before or after the others', () => {
     const p = open();
-    p.state!.works!.projects.push({ ...p.state!.works!.projects[0]!, id: 1 as never, asks: [], what: { kind: 'building', type: BUILDING.housing, spot: { ground: GROUND.plain, x: 2, y: 11, turn: 0 } } });
-    expect(p.changed(p.state!).press('rank').adopt()).toMatchObject([{ type: 'rankProject', project: 0 }]);
+    p.state!.works!.projects.push({ ...p.state!.works!.projects.find((x) => x.id === railhead.project)!, id: 90 as never, asks: [], what: { kind: 'building', type: BUILDING.housing, spot: { ground: GROUND.plain, x: 2, y: 11, turn: 0 } } });
+    expect(p.changed(p.state!).press('rank').adopt()).toMatchObject([{ type: 'rankProject', project: 1 }]);
   });
   it('asks another council for what is short, which binds nobody and shows on its map', () => {
     const p = play('stalled');
-    p.state!.works!.projects[0]!.asks = [];
+    p.state!.works!.projects.find((x) => x.id === railhead.project)!.asks = [];
     p.changed(p.state!).click(p.at(railhead));
     const sent = p.press(`ask:${SEAT.works}:${GOOD.steelwork}`).adopt();
-    expect(sent).toMatchObject([{ type: 'askForGoods', project: 0, from: SEAT.works, good: GOOD.steelwork }]);
+    expect(sent).toMatchObject([{ type: 'askForGoods', project: 1, from: SEAT.works, good: GOOD.steelwork }]);
     const works = play('stalled', SEAT.works);
-    expect(alertsOf(game(works)).map((a) => a.words)).toContainEqual(expect.stringMatching(/The Plain asks you for 1 steelwork/));
+    expect(alertsOf(game(works)).map((a) => a.words)).toContainEqual(expect.stringMatching(/The Plain asks you for 0\.9 steelwork/));
   });
   it('that lies only on the desk is changed and taken off there', () => {
     const p = play().ring('Stores').give({ type: 'confirm' }).press('lay');
@@ -293,12 +333,12 @@ describe('alerts', () => {
       expect(alertsOf({ ...game(p), epoch: 'later' })).toEqual(all);
     }
   });
-  it('say one thing at the opening, and that is the first', () => {
-    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.']);
+  it('say one thing of one\'s own at the opening, and that is the first; then who goes hungry elsewhere', () => {
+    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.', 'The Harbour: meals short by 2 in round II']);
     expect(alertsOf(game(play()))[0]).toMatchObject({ kind: 'full', urgency: 'now', at: { kind: 'site', site: SITE.mandi } });
   });
   it('name the project that stands still, the train that is held, and the building without a crew', () => {
-    expect(alertsOf(game(play('stalled')))[0]).toMatchObject({ kind: 'projectStalled', key: 'projectStalled:0', at: railhead });
+    expect(alertsOf(game(play('stalled')))[0]).toMatchObject({ kind: 'projectStalled', key: 'projectStalled:1', at: railhead });
     expect(alertsOf(game(play('held'))).map((a) => a.kind)).toContain('trainHeld');
     expect(alertsOf(game(play('secondYear'))).map((a) => a.kind)).toContain('idle');
   });
@@ -316,12 +356,23 @@ describe('alerts', () => {
     expect(at().at.y).toBeGreaterThanOrEqual(50);
     expect(at().at.y).toBeLessThanOrEqual(726);
   });
+  it('stand above what they point at, so that its marks stay in sight', () => {
+    const p = play('stalled');
+    const pin = pins(p.env, alertsOf(game(p)))[0]!;
+    const top = p.cellAt(GROUND.plain, 12, 11).y;
+    expect(pin.at.y + 14 + pin.stem).toBeLessThanOrEqual(top);
+    expect(pin.stem).toBeGreaterThan(0);
+  });
+  it('bring forward the figures of the strip they are about, and no others', () => {
+    const loud = (p: MapPlayer): string[] => { const out: string[] = []; const walk = (v: VNode): void => { if (String(v.attrs['class']).split(' ').includes('loud')) out.push(textOf(v)); v.kids.forEach((k) => { if (typeof k !== 'string') walk(k); }); }; walk(p.page.root); return out; };
+    expect(loud(play())).toEqual([expect.stringMatching(/^Freight slots/)]);
+  });
   it('open their card and move the camera there when one is chosen', () => {
     const p = play('stalled');
-    p.under = { cell: 'alert:projectStalled:0', step: 0 };
+    p.under = { cell: 'alert:projectStalled:1', step: 0 };
     p.give({ type: 'pointerDown', at: { x: 560, y: 450 }, button: 'primary' });
     expect(p.look).toEqual({ target: railhead, scale: 'district' });
-    expect(p.model.panels).toEqual([{ kind: 'shortage', index: 0, of: 'stalls' }]);
+    expect(p.model.panels).toEqual([{ kind: 'shortage', index: 1, of: 'stalls' }]);
     expect(p.model.selection).toEqual(railhead);
   });
 });

@@ -102,9 +102,11 @@
 .pin.note .mark { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 3px var(--ink); }
 .pin span { display: none; padding: 0 10px; line-height: 28px; } .pin.says span, .pin.on span { display: block; }
 .pin.left { flex-direction: row-reverse; }
+.pin .mark::before { content: ''; position: absolute; left: 12px; top: 28px; width: 4px; height: var(--stem, 0); background: var(--ink); } .pin.now .mark::before { background: var(--red); }
 .pin.edge .mark::after { content: ''; position: absolute; left: 10px; top: 10px; border: 4px solid transparent; border-bottom: 9px solid var(--ink); border-top: 0; transform: rotate(var(--way)) translateY(-21px); }
 .pin.now.edge .mark::after { border-bottom-color: var(--red); }
-.ui .pin.on, .pin.chosen { background: var(--ink); color: var(--paper); z-index: 3; }
+.ui .pin.first { z-index: 3; }
+.ui .pin.on, .ui .pin.chosen { background: var(--ink); color: var(--paper); z-index: 4; }
 .sign { position: fixed; left: 0; top: 0; background: var(--ink); color: var(--chalk); padding: 3px 10px !important; font-weight: 700; }
 
 /* The card beside the ghost. */
@@ -112,6 +114,8 @@
 .ghost > b { display: block; font: 700 17px/1.15 var(--head); color: var(--sound); } .ghost ul { padding: 4px 0 2px; } .ghost > p { padding-top: 3px; font-size: 16px; }
 .ghost.bad { border-color: var(--red); } .ghost.bad > b { color: var(--red); }
 .lacks, .lacks b, .lacks span { color: var(--red); }
+.head .fig:not(.loud) .value, .head .fig:not(.loud) .value b { color: var(--dust); font-weight: 400; }
+.head .loud { box-shadow: inset 0 -4px 0 var(--chalk); } .head .loud .label { color: var(--chalk); }
 .head .lacks, .head .lacks b, .head .lacks .value { color: var(--chalk); } .head .lacks .label { color: var(--dust); }
 
 /* What the overlay says. */

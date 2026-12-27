@@ -6,9 +6,10 @@ import type { Scenario } from '../../shared/scenario';
 import { corridor, GOOD, GROUP, ORDER, PROCESS, REGION, SEAT, SERVICE, SITE, TECHNIQUE } from '../../shared/scenarios/corridor';
 import type { CongressStage, DraftTerms, WorldState } from '../../shared/state';
 import type { DeliveryTerms, KitTerms } from '../../shared/terms';
+import type { Sim } from '../../shared/sim';
 import { fakeApply, refresh } from './fake';
 
-export interface Condition { key: string; name: string; make(seat: SeatId): { scenario: Scenario; state: WorldState } }
+export interface Condition { key: string; name: string; make(seat: SeatId): { scenario: Scenario; state: WorldState; /** The real simulation, where the condition was played in it. */ sim?: Sim } }
 
 export const eight: DeliveryTerms = { kind: 'delivery', good: GOOD.grain, from: REGION.plain, to: REGION.harbour, service: SERVICE.grainTrain, byRound: [fx(3), fx(3), fx(2), fx(0)] };
 const kitTerms = (site: KitTerms['site'], technique: KitTerms['technique'], service: KitTerms['service'], custody: KitTerms['custody'] = 'commonPlan'): KitTerms => ({ kind: 'kit', kitType: corridor.kitTypes[0]!.id, site, technique, way: 'fitter', custody, service });

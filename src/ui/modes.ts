@@ -175,7 +175,7 @@ function builds(m: Model, env: Game, mode: Extract<MapMode, { kind: 'build' }>, 
     case 'confirm': case 'pointerDown': {
       if (!mode.spot) return refuse(m, 'There is no ground under the cursor.');
       const ghost = buildGhost(env, m, building, mode.turn, mode.spot);
-      if (ghost.reasons.length > 0) return refuse({ ...m, mode: ghost }, `${firstReason(env, mode.spot.ground, ghost.reasons)}.`);
+      if (ghost.reasons.length > 0) return refuse({ ...m, mode: ghost }, `${firstReason(env, m, mode.spot.ground, ghost.reasons)}.`);
       return openPanel(m, { kind: 'place', what: { kind: 'building', building, spot: mode.spot }, start: true, crews: [] });
     }
     default: return null;
@@ -189,7 +189,7 @@ function lays(m: Model, env: Game, mode: Extract<MapMode, { kind: 'line' }>, i: 
     const { place } = mode;
     if (!place) return refuse(m, def.kind === 'siding' ? 'There is no ground under the cursor.' : 'Point at a stretch of line.');
     const ghost = lineGhost(env, m, work, place);
-    if (ghost.reasons.length > 0) return refuse({ ...m, mode: ghost }, `${firstReason(env, place.kind === 'ground' ? place.spot.ground : null, ghost.reasons)}.`);
+    if (ghost.reasons.length > 0) return refuse({ ...m, mode: ghost }, `${firstReason(env, m, place.kind === 'ground' ? place.spot.ground : null, ghost.reasons)}.`);
     return openPanel(m, { kind: 'place', what: { kind: 'line', work, place }, start: true, crews: [] });
   };
   if (def.kind !== 'siding') {
