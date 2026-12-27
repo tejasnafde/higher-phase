@@ -1,23 +1,69 @@
 # Build plan
 
-Stage one is the corridor scenario, "The Last Compulsory Delivery". Six jobs
-run in parallel, one agent each, then an integrator merges, plays the result
-and rewrites anything that looks or feels generic. Read `AGENTS.md`,
-`docs/DESIGN.md` and `docs/ARCHITECTURE.md` first; this file adds the scope of
-each job. The types in `src/shared` are the contract and their comments are
-part of it.
+Stage two makes the game a map you play on. The first six jobs built the engine,
+the netcode, the input, the sound and an interface of sheets. The owner looked
+at it and asked whether it was a text game. DESIGN.md, "The map is where you
+play", is the answer, and three jobs now build it in parallel: the simulation of
+building (8), the map (5) and the interface over it (4b). Then the lead wires them
+together (9).
+
+Read `AGENTS.md`, `docs/DESIGN.md` and `docs/ARCHITECTURE.md` first; this file
+adds the scope of each job. The types in `src/shared` are the contract and their
+comments are part of it.
+
+| Job | What | State |
+|---|---|---|
+| 1 and 2 | Simulation, planner, Congress, bots | Done, merged |
+| 3 | Netcode and signalling | Done, merged |
+| 4 | Interface of sheets | Done, merged; reworked by 4b |
+| 6 | Input | Done, merged |
+| 7 | Audio | Done, merged |
+| **8** | **Building in the simulation; the grain line scenario** | **Next, in parallel** |
+| **5** | **The map** | **Next, in parallel** |
+| **4b** | **The interface over the map** | **Next, in parallel** |
+| 9 | Integration, by the lead | After 8, 5 and 4b |
+
+## Working side by side
+Jobs 8, 5 and 4b start from the same commit and need nothing from each other to
+finish. What stands in for the others:
+
+- **A real scenario with a ground** is there: `src/shared/scenarios/grain-line.ts`
+  with its ids and its map. It is a draft: complete, tested for consistency, not
+  tuned. `openingState(grainLine, 1, [seat])` gives a `WorldState` with `works`.
+- **Placement** is there: `src/shared/ground.ts` answers what may stand where.
+- Jobs 5 and 4b make other moments (a frame half up, a held train, a stalled
+  project) by editing a copy of that state in their own `dev/` folder. They do not
+  wait for the sim to produce them.
+
+Who may add to which shared file. Additions only, and only where named; anything
+else goes into the report for the lead.
+
+| File | Job 8 | Job 5 | Job 4b |
+|---|---|---|---|
+| `works.ts`, `state.ts`, `commands.ts`, `events.ts`, `sim.ts`, `scenario.ts`, `terms.ts`, `ids.ts`, `opening.ts` | adds | reads | reads |
+| `ground.ts` | adds functions; the answers of those there stay | reads | reads |
+| `scenarios/grain-line.ts`, `scenarios/index.ts` | owns | reads | reads |
+| `scenarios/grain-line-map.ts` | owns every number | may change letters of `rows` outside all plots, never `r`, `l`, `k` or a plot | reads |
+| `scenarios/grain-line-ids.ts` | adds at the end; no number changes | reads | reads |
+| `render.ts` | no | adds | reads |
+| `view.ts`, `ui.ts` | no | reads | adds |
+| `input.ts`, `net.ts`, `audio.ts`, `constants.ts`, `scenarios/corridor.ts` | no | no | no |
+
+If job 8 adds a command, it adds its row to the table in
+`src/net/check-command.ts` too: the one line outside its folder it may write.
 
 ## For every job
 - Work in your own git worktree and branch, never in the main checkout. Commit
   as you go. Do not push, do not merge, do not open a pull request.
 - You own only the paths listed for your job, plus additive edits to
   `src/shared`: a new optional field, a new variant, a new file. A rename, a
-  removal or a changed meaning goes into your report for the integrator.
+  removal or a changed meaning goes into your report for the lead, who integrates.
+  "Working side by side" says which files each job may add to now.
   `src/main.ts`, `package.json` and `src/shared/scenarios/corridor.ts` belong
-  to the integrator too; ask for changes in your report.
+  to the lead too; ask for changes in your report.
 - The other folders hold stubs that other agents are replacing at the same
   time. Import siblings only through `src/shared`. For a real `WorldState`
-  before the sim exists, call `openingState(corridor, 1, [seat])` from
+  without the sim, call `openingState(grainLine, 1, [seat])` from
   `src/shared/opening.ts` and change the copy.
 - Finish with `corepack pnpm typecheck`, `corepack pnpm test` and
   `corepack pnpm build` passing.
@@ -35,7 +81,7 @@ part of it.
 
 ## Owner review gates
 The owner signs off before a job counts as done. Each job delivers a page that
-shows its work alone. The integrator serves it with `corepack pnpm dev` and
+shows its work alone. The lead serves it with `corepack pnpm dev` and
 sends the link and screenshots.
 
 | What the owner reviews | Page | Job |
@@ -45,13 +91,260 @@ sends the link and screenshots.
 | Two tabs in one game: lobby, a lost peer, save and resume | `dev/net.html` | 3 |
 | Delegation sheet, timetable, shortage card | `dev/planner.html` | 4 |
 | Comparison, amendment and voting screens | `dev/congress.html` | 4 |
-| The corridor as a diorama, in each state of trouble | `dev/map.html` | 5 |
+| Build on the grain line in text: place, step, stall, finish; and four bots that build | `dev/build.html` | 8 |
+| The grain line as a living map, in each state, from street to globe | `dev/map.html` | 5 |
+| The first ten minutes: alerts, build menu, ghost, panels, by pad or mouse | `dev/play.html` | 4b |
 | Controller, keyboard and mouse: live intents, radial menu, snapping cursor | `dev/pad.html` | 6 |
 | Score and effects, with an intensity slider | `dev/score.html` | 7 |
 
 A page's own script lives beside its module (`src/ui/dev/`, for example).
 
-## Job 1 and 2: simulation, planner, Congress and bots
+## Job 8: building in the simulation, and the grain line
+Owns `src/sim/`, `tests/sim/`, `tests/fixtures/grain-line-worked-example.ts`,
+`dev/build.html`, `dev/sim.html`, `dev/bots.html`, and in `src/shared` what the
+table above gives it, with `tests/shared/grain-line.test.ts`.
+Reads `works.ts`, `ground.ts`, `state.ts`, `commands.ts` (`BuildAct`),
+`events.ts`, `sim.ts` (`PreviewWorks`), `scenarios/grain-line*.ts`; brief 09.
+
+Build in this order, each step tested before the next.
+1. **Commands.** Every `BuildAct` is worked or refused; none throws. Placing uses
+   `checkBuilding` and `checkLineWork`: a list that is not empty is `badGround`.
+   `placeBuilding` with `crews` does what `assignCrews` would do straight after. A
+   seat acts only on projects of regions it leads. `setRoute` needs paths that join
+   the service's two ends.
+2. **Projects in the ledger,** under the rules below. The planner's replay runs the
+   same code, or the two will drift apart.
+3. **What a finished building does:** each `BuildingEffect`; a card taken into use
+   by a building with `technique`; the uses of `setBuildingUse`; demolition.
+4. **Lines.** What a path carries is `tightestStretch(...)`, on every round. Loading
+   is `loadingOf(...)`, a new limit for loads put on or taken off in a district.
+5. **Trains in the open round,** under the rules below.
+6. **People who come for the season** (`GroupDef.comes`): they are here only in
+   their rounds, need a seat on their train, and count in needs and weeks while
+   they are here.
+7. **Cards.** A stalled project puts a card in `works.stalls` whose chain begins with
+   `{ kind: 'project' }` and goes on to why the good is not there: a process, a path, a
+   stretch, loading. New remedies: `build`, `lineWork`, `staffProject`. `previewWorks`
+   answers for projects that are only on the desk.
+8. **Bots that build,** with the same commands as people. A bot takes the first card
+   that touches its regions, tries the `build` and `lineWork` remedies on it at the
+   first few `validSpots` in order, asks `previewWorks`, and starts the one that is
+   best by the order of judgement in job 1 and 2. At most one new project a round
+   for each bot, and none it cannot staff. The Works bot puts its kit on a project
+   that waits for one. `botHolding` starts nothing.
+9. **The scenario.** Tune the draft by running it. Keep its places, ids and groups.
+   `groupWeekCut` in `src/sim/verdict.ts` is a stub that never holds: compare each
+   named group with its opening week in `scenario.groups`. Then list the scenario in
+   `scenarios/index.ts` and raise its version to 1.
+
+How a project is worked, inside the round of job 1 and 2:
+- A project draws after everything else in that round: by `rank`, then id. It draws
+  on what was in its region's stores when the round opened, never on a reserve.
+- Goods for the present stage are brought to the ground as they come (`delivered`),
+  in part if need be. A stage advances only when all its goods are there.
+- It advances by the smallest share of its shifts that was met, trade by trade, at
+  most one round of work a round. A stage that is done at the close lets the next
+  begin in the next round. Goods move from `delivered` to `used` then.
+- Shifts are those of rota lines that name it. They count in the week. Without a
+  line naming it, nobody comes.
+- The kit is drawn in the stage called `fitting`, in the round it arrives, as kits
+  are fitted today. Two projects may wait for one kit; the order's `project` decides.
+- Finished at the close of a round, it is in use when the next one opens.
+- `stalled` is the first reason that holds, in the order of `StallReason`. An event
+  is sent only when the reason changes.
+- `yields` of the cells under it stop from the round the work starts.
+
+How trains run inside a round:
+- A service leaves when its window opens (the round's progress cut into as many
+  parts as `rules.windows`). What it carries is decided at that moment by the
+  serving order of the ledger, on opening stocks, and kept in `TrainState.loads`.
+  A change after that is `trainGone` for this round and holds from the next.
+- It moves by whole steps of `clock.progress`. On a stretch with one track, two
+  trains the opposite way, or more loads than slots, hold the one without priority at
+  the stretch before. A loop lets one more by.
+- The books are written at the close, from `loads`. A held train that is not in by
+  then arrives in the next round, as the last wagon does today.
+- Without `scenario.map` none of this exists and nothing changes.
+
+Acceptance:
+- **The abstract corridor is untouched:** `tests/fixtures/corridor-worked-example.ts`
+  passes unchanged and the corridor's hashes after a full bot game are the same
+  before and after your work. Record them in a test first.
+- The same seed and commands give the same hash with building in play, across
+  `snapshot` and `restore` in the middle of a project and of a train's run.
+- Property tests with random build commands: goods delivered, built in and returned
+  add up; no cell is covered twice; no shift is worked twice; whole numbers only.
+- One test for each stall reason, each effect, each `BuildAct` and its refusals.
+- A loop on a stretch that is not the tightest changes no path. The second loop on
+  the tightest gains only up to the next one.
+- **The scenario works as the design says:** with no building, eight of ten loads
+  leave in a year. A railhead route and a kitchen route each end `won`, as command
+  lists. Drawing on the seed store loses. Four bots finish a game and build at
+  least two things each. No single building decides the game: report a table of
+  each building's gain in the four rows.
+- A new frozen example in `tests/fixtures/grain-line-worked-example.ts`: the first
+  two years by hand arithmetic, with the sum written out in comments.
+- Report the time of a round, a preview, `previewWorks` and one bot's turn. The
+  target is a preview under 50 ms on this Mac.
+- Check every starred figure of brief 09 you put in data, or leave it off the
+  screen. The Plain's pledges to other cities are invented and say so.
+
+Must not touch: `src/render`, `src/ui`, `src/input`, `src/audio`, and `src/net`
+apart from that one table.
+
+## Job 5: the map
+The largest job. It replaces a stub, and it is what the player looks at all the
+time.
+
+Owns `src/render/`, `tests/render/`, `dev/map.html`.
+Reads `render.ts`, `view.ts`, `works.ts`, `ground.ts`, `scenarios/grain-line*.ts`,
+`state.ts`, `events.ts`, `docs/assets/README.md`; briefs 07 and 09, section 2 and 6.
+
+Build in this order. Show the owner step 1 before step 4.
+1. **One district to the final standard.** The Malwa at Sangrur: wheat in the light
+   of April, the mandi with sacks on plinths, the line, the canal, villages of brick
+   with their water tank and pond. Own materials, own light, own air. If it could be
+   the first picture in a book about the place, go on.
+2. **The other three grounds.** Rewari: two lines meeting, signals, a goods yard, the
+   railway colony. Faridabad: sawtooth roofs, a yard with steel. Mumbai: docks and
+   cranes, the old mills with their chimneys, dense low housing with blue sheeting
+   and narrow lanes, the sea. No postcard and no misery: people work and live there.
+3. **The line between them.** Stretches from `StretchDef.at`, single and double
+   track you can tell apart, loops, stations by name, the folded country between.
+4. **Trains** by `works.trains`, between turns by `Frame.alpha`. A wagon is a load.
+   A held train stands at a red signal. Loads on the platform, on the plinth, on the
+   quay are the numbers in the stores.
+5. **Construction.** Each stage by its `key` (`ground`, `frame`, `fitting`, `track`),
+   progress inside a stage, goods lying beside it, gangs in the number of
+   `shiftsLast`, a stalled site with nobody on it. Buildings by `BuildingTypeDef.key`,
+   open, idle and shut.
+6. **Building with a ghost,** from `ViewState.mode`: the footprint on its cells, sound
+   or not by `reasons`, the cells at fault marked, what it must touch lit, the plot's
+   edge drawn, land it displaces shown. The renderer never works out validity.
+7. **Picking.** `pick`, `pickToward`, `project`, `projectCell`, `bearing`, for every
+   `Target` the scenario has, and the cell under the point. `PickFor` says what wins.
+8. **Overlays** by `MapOverlay`, from the state alone. Colour is never the only sign:
+   use hatching, height or marks as well.
+9. **One zoom** from street to globe with no cut: labels thin out, buildings gather
+   into the district's sign, trains become strokes, the folded line opens out to the
+   true places on the way up. `camera` reports the scale. `covered` keeps the focus
+   in the clear part. `still` stops drift and weather.
+10. The abstract corridor has no ground. It is drawn plainly by the `at` points of
+    its sites, so that it still opens.
+
+**Geometry in code, replaceable.** One registry from a key (`BuildingTypeDef.key`,
+`SiteKind`, terrain, wagon) to a maker of geometry. A Blender model comes in later by
+the same key, at the same footprint, front to the south, one unit to a metre. Nothing
+else may know which it was.
+
+**No default three.js look:** no `MeshStandardMaterial` left as it comes, no
+hemisphere light on grey boxes, no bloom to hide it, no purple. Printed colour,
+long shadows, dust, monsoon light, sodium lamps, enamel red for what is compulsory or
+broken.
+
+**Performance.** 60 frames a second at 1440 by 900 on the owner's 8 GB Mac with its
+integrated GPU, with all four grounds, twenty projects and every train.
+- Budgets: 95 of 100 frames under 16.7 ms; under 300 draw calls and 1.5 million
+  triangles at any zoom; no allocation for each frame in hot paths; first picture
+  within 3 seconds; under 400 MB of GPU memory.
+- `dev/map.html?measure` flies a fixed path for 60 seconds from the mandi to the globe
+  and into the lanes, and writes on the page: median and 95th of frame time, the
+  highest draw calls and triangles from `renderer.info`, and heap growth.
+- Measure in a real browser window. A headless browser draws in software and its
+  numbers mean nothing.
+
+Acceptance:
+- `dev/map.html` has a switch for each of these, made from copies of `openingState`: the
+  opening; a siding with a train on it; the railhead in each stage and stalled; the
+  kitchen hall waiting for a kit; a held train; an empty quay; each overlay; each
+  ghost, sound and not; region and globe. Screenshots of each have been looked at.
+- `tests/render/`: the pure parts without a GPU: cell and world to each other, camera
+  path, which target wins a pick, `pickToward`, where a train is.
+- Every `Target` and every `HighlightReason` has something to show.
+- The numbers of `?measure` are in the report, with what ran beside it.
+
+Must not touch: `src/ui`, `src/sim`. No panels, and no text but signs in the world and
+names of places.
+
+## Job 4b: the interface over the map
+Owns `src/ui/`, `tests/ui/`, `dev/play.html`, `dev/planner.html`, `dev/congress.html`.
+Reads `ui.ts`, `view.ts`, `works.ts`, `ground.ts`, `commands.ts`, `sim.ts`, `render.ts`,
+`input.ts`, `scenarios/grain-line*.ts`.
+
+1. **From tabs to layers.** The game opens on the map. Seven tabs go. The ui's element
+   lies over the canvas, lets the pointer through where nothing is drawn, and says in
+   `ViewState.covered` what it hides.
+2. **What is always there:** the clock with speeds and pause; the six rows as one
+   narrow strip; seed, groundwater and unpaid work; the seats, their control and who is
+   ready; the draft on the desk, with how many changes and "adopt".
+3. **Alerts.** Made from the state by a pure function into `ViewState.alerts`: ranked,
+   at most eight, stable by `key`. Drawn at `project(at)`, or at the edge by `bearing`.
+   Selecting one moves there and opens the card.
+4. **Build menu.** The seven entries of `BuildingTypeDef.menu`, then types; what fits
+   the plot under the cursor first, and what does not with its reason. A list by mouse,
+   a radial by pad. Costs in goods, shifts and rounds.
+5. **Modes** as DESIGN.md, "With a controller", has them: `inspect`, `build`, `line`,
+   `route`, `kit`, `demolish`. The ui keeps `ViewState.mode`, asks `checkBuilding` and
+   `checkLineWork` for reasons and puts them in words. Beside the ghost: what it needs
+   against what is in store, whose week it lengthens, whose land it takes, and, where
+   `previewWorks` exists, the round it would be ready. The snapping cursor in `build`
+   goes through `validSpots`.
+6. **Panels by selection.** The table in DESIGN.md. They reuse the plan table, the
+   timetable, the weeks, the kits and the shortage card, cut down to what is selected.
+   New: a project (stages, delivered, crews, stall, pause, give up, ask), a building
+   (use, crews, take down), a plot. The full tables open from the strip.
+7. **Overlays** with one legend at a time, in words and figures.
+8. **The desk.** Building acts go on it like others. `withDesk` leaves them out today:
+   show projects on the desk as surveyed ones. Placing can also be sent at once.
+9. **The Congress** stays full screen and as it is. New: a place named in it can be
+   shown on the map while the button is held. Lobby, saves, settings and end stay.
+10. The abstract corridor has no ground: the same layers, without the build menu.
+
+Every sentence is written for this game. The brief's care in writing about Punjab and
+Mumbai holds for every label. Contrast is WCAG AA over bright fields and over night
+water: panels have a ground of their own. At 1280 by 800 at least half of the window
+stays map with one panel open.
+
+Acceptance:
+- `handle(intents)` stays a pure step, with a test for each `BuildAct`, each mode and the
+  way out of it, from intents alone.
+- **By controller alone:** a test plays the first ten minutes of DESIGN.md from a fixed
+  list of intents: pin, card, siding, crews, railhead, ask for steel, speed.
+- Nobody needs a full table for that list. A draft sends nothing before it is adopted.
+- The tests of job 4 pass, or are changed where a tab became a panel; none is dropped
+  without its like. The report lists each.
+- `dev/play.html` runs on a flat drawing of the ground (letters of `rows` as colours,
+  in `src/ui/dev/`), since the real map is being built at the same time. The drawing
+  implements `GameRenderer`, the optional members too.
+- Screenshots of the opening, a ghost with reasons, a stalled project, each overlay's
+  legend and the radial menu have been looked at, at 1280 by 800 and 1920 by 1080.
+
+Must not touch: `src/input`, `src/render`, `src/sim`. Two things to know: `Intent` has
+all it needs, so no new intent; and the ui may ask the renderer only through `UiDeps`.
+
+## Job 9: integration, by the lead
+After 8, 5 and 4b are merged into `build`, in that order.
+1. `src/main.ts`: real sim, session, input, map, ui and audio. The canvas fills the
+   window with the ui's element over it. Each frame: input, `ui.handle`, session,
+   `renderer.update(frame, ui.view)`, `ui.update`, audio. `camera.scale` goes back
+   into the ui's view.
+2. **Bot seats:** `createSim` opens every seat as a player. The host sends `setControl`
+   for each empty seat in turn 0, so that it is in the log and in every save.
+3. `PROTOCOL_VERSION` rises by one: old peers would refuse the new commands.
+4. `previewWorks` goes into the `SimApi` that main gives the ui.
+5. The lobby lists the grain line first and the abstract corridor as the engine's test
+   scenario, or not at all.
+6. Audio: sounds for the new events (a stage reached, a train held, a building in
+   use). `src/audio` ignores them until then.
+7. Play the first ten minutes against DESIGN.md with a pad, alone and with a second
+   person. Fix the seams. Measure the frame time with the sim running; if a round or a
+   bot's turn drops a frame, the sim moves into a Web Worker behind the same `Session`.
+8. Send the owner the build and the pictures.
+
+# Finished jobs
+Kept as they were given, because their rules still hold.
+
+## Job 1 and 2: simulation, planner, Congress and bots (done)
 One job, not two. The Congress changes orders and pledges that the ledger
 works in the same step. The comparison of drafts and the bots' votes both run
 the planner. Two agents would collide in every file that matters.
@@ -124,7 +417,7 @@ Acceptance:
 Must not touch: anything outside its paths. No DOM, no timers, no
 `Math.random`, no `Date`, no float in state.
 
-## Job 3: netcode and signalling
+## Job 3: netcode and signalling (done)
 Owns `src/net/`, `signal/`, `tests/net/`, `dev/net.html`.
 Reads `net.ts`, `sim.ts`, `commands.ts`, `constants.ts`.
 1. An in-memory `Transport` that can add delay and drop peers, a WebRTC one in
@@ -155,7 +448,7 @@ throw.
 Must not touch: `src/sim`. It never looks inside `WorldState` except for the
 clock and seat control.
 
-## Job 4: interface
+## Job 4: interface (done; its tabs are replaced by job 4b)
 Owns `src/ui/`, `tests/ui/`, `dev/planner.html`, `dev/congress.html`.
 Reads `ui.ts`, `view.ts`, `input.ts`, `state.ts`, `commands.ts`, `sim.ts`.
 1. **Delegation sheet:** six rows, with seed and household labour always in
@@ -185,31 +478,7 @@ nothing before it is adopted; both dev pages work with a controller and with a
 keyboard.
 Must not touch: `src/input`, `src/render`. It asks for picks through `UiDeps`.
 
-## Job 5: the map
-Owns `src/render/`, `dev/map.html`.
-Reads `render.ts`, `view.ts`, `scenarios/corridor.ts`, `state.ts`, `events.ts`.
-1. The corridor as a district diorama in three.js, placed by the `at` points:
-   the Plain, the Junction, the Works and the Harbour on one line.
-2. Trains run by the timetable state: every wagon is a load, and a waiting
-   wagon stands in the siding. Shortage is physical: two empty places on the
-   quay, a dark kitchen, an idle crane, a figure left on the platform.
-3. Highlights by `HighlightReason`, one meaning to one colour. `pick`,
-   `pickToward` and `project` for every `Target` the corridor has.
-4. A camera that moves between district, region and globe on one path; the
-   globe may be a plain sphere at this stage.
-5. Mosaic, concrete, enamel red, deep blue-black, warm sodium light. No default
-   three.js look: own materials, own light, own fog. Geometry is made in code
-   now; Blender models come later and must be able to replace it by site kind.
-6. 60 frames a second at 1440 by 900 on an integrated GPU, no allocation per
-   frame in hot paths.
-
-Acceptance: `dev/map.html` switches between the opening, eight loads, a waiting
-wagon, a fitted kitchen and a repaired shed, from edited copies of
-`openingState`; screenshots of each have been looked at.
-Must not touch: `src/ui`. It draws no panels and no text beyond signs in the
-world.
-
-## Job 6: input
+## Job 6: input (done)
 Owns `src/input/`, `tests/input/`, `dev/pad.html`.
 Reads `input.ts`, `view.ts`.
 1. Keyboard, mouse and Gamepad API to one stream of `Intent`, with hot plug
@@ -228,7 +497,7 @@ can be reached from a controller alone and from a keyboard alone, and a test
 lists them.
 Must not touch: `src/ui`. The page draws its own test targets.
 
-## Job 7: audio
+## Job 7: audio (done)
 Owns `src/audio/`, `tests/audio/`, `dev/score.html`.
 Reads `audio.ts`, `events.ts`, `state.ts`.
 1. Score and effects generated in code with WebAudio. No samples at this stage
@@ -246,17 +515,15 @@ mapping from state and events to intensity and voices is a pure function with
 tests; the owner can hear every sound from `dev/score.html`.
 Must not touch: other modules. Ask before adding Tone.js.
 
-## After the six jobs
-1. The integrator merges, plays the first hour with four people, and fixes the
-   seams.
-2. Move the sim into a Web Worker behind the same `Session`, once a round has
-   been measured.
-3. Test with strangers against "Done when" in DESIGN.md.
+# After this stage
+Test with strangers against "Done when" in DESIGN.md: they can point at the place
+where a delivery failed.
 
 ## Later stages, listed so that nobody designs against them
 - `desktop/`: Electron shell, signed macOS and unsigned Windows installers.
 - Assets: Blender Python scripts in `assets/blender/`, see
   `docs/assets/README.md`.
+- Models by Blender for each `BuildingTypeDef.key`, into job 5's registry.
 - The second scenario, "The Upper Line": bands, causes, columns, rulings
   (brief 08). The types are in place; the corridor's lists are empty.
 - Technique cards in full: nine rows, five lamps, custody, mastery,
@@ -294,7 +561,42 @@ value.
 Values in `rules` for famine, bands and columns are from briefs 05 and 08, where
 they are tuning too. The corridor does not use them.
 
+### New for the grain line
+All in `src/shared/scenarios/grain-line.ts` and `grain-line-map.ts`. Untuned: job 8
+changes them and brings this table up to date.
+
+| Where | Value | Why |
+|---|---|---|
+| Cell and ground | 100 m; 32 by 20 cells | A block of buildings is one or two cells; a district fits the window at street scale |
+| The Plain's year on this line | 17.25 harvested, 2 seed, 5 eaten, 0.25 lost, 10 to send | The grain is there. Seed is brief 09's 1.9 loads |
+| On hand in April beside the seed | 3.25 at the mandi, 1.25 of it for the Plain's own round | Two can go; the third is the seed |
+| The Schedule over the year | 3, 3, 2, 2 | Never more than the single line carries |
+| Loading by hand at the mandi | 2 loads a round | Eight a year; 0.79 of planned trains left (brief 09) |
+| Loading elsewhere | Harbour 3, Works 2, Junction 2; an old siding at the first and last | They should not bind in year one |
+| A siding | 7 to 12 cells; 0.2 steel and 0.1 masonry a cell; 8 shifts, 1 round; 1 load a round | A full train of about 700 m |
+| Slots on the single line | 4, 3, 4, 5 by stretch; a loop adds 1; doubled 8 | No source gives a capacity (brief 09, section 13). One stretch must be the tightest |
+| Slots on the older line | 2, 2, 3 | A relief route, not a second trunk |
+| Slots on the double line | 10 | Easy south of Dadri |
+| Loop; second track | 2 steel, 1 masonry, 10 shifts, 2 rounds; 12 steel, 6 masonry, 20 shifts, 6 rounds | One is a year's choice, the other is out of reach |
+| Railhead | 2 masonry; 1 steel; kit. 8, 10 and 2 shifts. Loading 2 more | Fits one year with no round to spare |
+| Common kitchen | 2 masonry; 1 steel; kit. 6, 6 and 2 shifts. 10 shares at 0.2 grain and 0.3 shift | Three public shifts against fifteen at home. Brief 09 has a kitchen take over about half of home cooking: lower the runs if the route wins too easily |
+| Covered store | 1 masonry, 1 steel, 10 shifts, 2 rounds. Ends 5 shifts of covering and 0.25 load lost; loading 0.5 more | The loss is above the audit's figure, to be visible at all |
+| Canteen; creche | 1 masonry, 5 shifts, 1 round each. 2 shares at 0.8 shift; 5 shifts of care for 2 | Something to build in the first round |
+| Housing | 2 masonry, 1 steel, 16 shifts, 2 rounds. 2 crews; 2 shifts of housework | |
+| Recharge well; lined watercourse | 0.5 masonry, 4 shifts, -0.01 m a round; 2 masonry, 8 shifts, -0.03 | Slow on purpose |
+| School workshop; jig shop | 1 masonry or 1 steel, then the kit | The gains of the first corridor |
+| Fall of the water table | 0.49 m a year: paddy 0.35, wheat 0.14; another crop 0.1 in place of 0.35 | The sum is brief 09's, starred: check it. The split is ours |
+| Limit on it | 1.5 m in all | As things are it falls 1.96 in four years, so something must change |
+| Freight budget | 60 | Loose until tuned |
+| Weeks | Settlement women 14 shifts, labourers' women 12, migrants 11.6, dockers and engineers 10, train crews 9.3 | Brief 09, section 6, at 6 hours a shift |
+| Cooking at home | 1.5 shifts a week for each share | Near 18 hours a week for an average woman in a town (brief 09, section 5) |
+| Carrying sacks | 42 shifts a week | What the railhead ends |
+| Steel; masonry | 1.5 loads a round at the Works; 1 a round at the Plain and at the Harbour | Steel for one project at a time |
+| In store at the opening | Steel 1.5, 1, 1, 2 and masonry 2, 2, 1, 1 at Plain, Harbour, Works, Junction | Each can begin one thing at once |
+
 ## Decisions the documents did not settle
+Made in stage one, and still standing:
+
 1. **Quantities are thousandths.** `FIXED_ONE` is 1000, exact at any size
    through BigInt, rounded down with the remainder kept.
 2. **`step` is one lockstep turn, not one dispatch round.** The clock moves
@@ -330,3 +632,57 @@ they are tuning too. The corridor does not use them.
 15. **Opening lines:** the Plain repairs the rift, the Harbour puts politics in
     command, the Works puts productive forces first, the Junction plans by
     measurement. Any seat may pick another.
+
+Made for the map (2026-12-27):
+
+16. **Ground is a grid of cells inside plots.** Anchor points would be simpler and
+    make every district a puzzle with one answer. Free placing at any angle needs
+    fractions, which the sim may not hold, and gives a pad nothing to snap to. Cells
+    give free siting with whole numbers, one check for ghost, sim and bots, and a
+    short list of spots to jump through. Plots add who holds the land and whom it
+    serves, without which siting would have no politics.
+17. **A building works under its plot's site** and never makes a new site. The books,
+    rotas, stores and bots of the merged modules stay as they are.
+18. **One ground stands for its area.** Five districts of the Malwa share one ground,
+    with plots named after them. The layouts are drawn for play and are not surveyed.
+19. **The line is folded at region scale.** 1,951 km cannot be seen beside a mandi.
+    `at` is the folded picture, `globe` the true place, `km` the stated length.
+20. **The tightest stretch sets the path.** So a loop has one right place at a time,
+    and the place moves once it is built.
+21. **Loading is a limit of the district,** apart from slots on the line. Brief 09 says
+    what fails is despatch; without this limit a railhead would have nothing to fix.
+22. **What a train carries is fixed when it leaves; the books are written at the close.**
+    Trains can then run in continuous time without a change to the ledger's rounds.
+23. **Projects are served last,** by rank and then id. No one goes hungry for a
+    building unless a council moves the crews itself.
+24. **Two projects may wait for one kit.** The choice is then seen on the ground.
+25. **The kit is a stage of a building.** The railhead and the kitchen are placed and
+    begun before the kit is promised. A building with a card takes that card into use
+    at its site, so mastery, lamps and the nine rows are used as they are.
+26. **A railhead needs a finished siding.** Two steps, two rounds, and the first is of
+    use alone.
+27. **Building acts are part of a plan** (`PlanningAct`). A draft can hold them, and
+    bots and previews use the same ones.
+28. **Placing can name its crews,** because a project has no number until it exists and
+    two seats may place in the same turn.
+29. **The Junction's gangs do all work on the line,** the single line included. It has
+    the timetable, and it gives that seat something to build.
+30. **Asking binds nobody.** `askForGoods` shows on both maps; the answer is an order.
+31. **The win names two groups of women and either is enough.** Brief 09 asks for a
+    named group. With one, only one of the two kit routes could win.
+32. **Steelwork and masonry** are two new goods, off the six rows. With one good every
+    project would wait for the same train.
+33. **The langar cannot be placed or requisitioned,** and is said to be so. Brief 09 asks
+    for its own standing.
+34. **Another crop is a plan decision,** taken on the fields, not a building.
+35. **Placement has its own file of pure functions in `src/shared`,** like `opening.ts`. Three
+    modules must give the same answer.
+36. **The draft scenario is not in the lobby** until job 8 has tuned it.
+37. **Alerts are made by the ui, not the sim.** They are a reading of the state, and each
+    player's differ.
+38. **New members of `GameRenderer` and `SimApi` are optional,** so that stubs and test
+    doubles of the merged jobs still hold.
+39. **Migrants come for three rounds of the year** and need a seat to come. Brief 09's
+    figure is for the paddy season; the wheat round is ours.
+40. **The scenario keeps the name "The Last Compulsory Delivery",** as the abstract one
+    does. What ends in it is called the Schedule.
