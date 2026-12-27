@@ -122,3 +122,12 @@ export function slotsExpectedLost(c: Ctx, path: PathId): number {
 /** Whether nothing may enter a stretch at a moment of this round. Only what is known counts: a train does not wait for a forecast. */
 export const isClosed = (c: Ctx, stretch: StretchId, tick: number): boolean =>
   bearing(c).some(({ effect: e, share }) => e.kind === 'closes' && share === ONE && e.stretch === stretch && tick > e.from && tick <= e.until);
+
+/** What the worst step of any condition would add to a stock in one round, beyond an ordinary one, if all that draws on it ran in full. */
+export function badYear(c: Ctx, stock: number): number {
+  return (c.s.conditions ?? []).flatMap((d) => d.steps.flatMap((x) => x.effects)).reduce((most, e) => {
+    if (e.kind !== 'draw' || e.stock !== (stock as StockId)) return most;
+    const amount = at(c.s.processes, e.process).ecology.reduce((n, l) => n + (l.stock === e.stock ? l.amount : 0), 0);
+    return Math.max(most, Math.floor((amount * (e.times - ONE)) / ONE));
+  }, 0);
+}

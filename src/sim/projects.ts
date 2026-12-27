@@ -35,7 +35,8 @@ export function atFitting(c: Ctx, p: ProjectState): boolean {
   const stage = stagesOf(c, p.what)[p.stage];
   return stage?.key === 'fitting' && suits(c, stage.season) && (p.status === 'building' || p.status === 'stalled') && !held(c, p);
 }
-const isRepair = (c: Ctx, p: ProjectState): boolean => p.what.kind === 'line' && at(c.s.map?.lineWorks ?? [], p.what.work).kind === 'repair';
+/** Whether a piece of work puts back what was damaged. */
+export const isRepair = (c: Ctx, p: Pick<ProjectState, 'what'>): boolean => p.what.kind === 'line' && at(c.s.map?.lineWorks ?? [], p.what.work).kind === 'repair';
 /** After a Congress that agreed nothing, what has had no work and no goods may not begin. */
 const held = (c: Ctx, p: ProjectState): boolean => c.w.commonRules.startsSuspended && !isRepair(c, p) && p.stage === 0 && p.done === 0 && p.delivered.length === 0;
 

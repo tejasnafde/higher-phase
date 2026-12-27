@@ -6,7 +6,7 @@ import type { SeatId, SiteId } from '../shared/ids';
 import type { RotaLine } from '../shared/terms';
 import type { BuildingState, LinePlace, ProjectState, TrackSpot, Turn, WorksState, WorkWhat } from '../shared/works';
 import { addStock, at, F, leads, minute, ONE, routeOf, stopsAlong, stopsOf, type Ctx } from './base';
-import { begun, effectsOf, goesUp, placeOf, regionOf, stagesOf, typeOf } from './buildings';
+import { begun, effectsOf, goesUp, placeOf, railGangs, regionOf, stagesOf, typeOf } from './buildings';
 import { isAmount, isRound, known } from './check';
 import { planRuns, setWeek, takeUp, useTechnique } from './close';
 import { textOf } from './codec';
@@ -51,7 +51,7 @@ export function sendHome(c: Ctx, p: ProjectState): void {
 
 function assign(c: Ctx, seat: SeatId, p: ProjectState, crew: ProjectCrew): RefusalReason | null {
   if (!known(c.s.groups, crew.group)) return 'unknownId';
-  if (at(c.s.groups, crew.group).region !== regionOf(c, p.site)) return 'notPossible';
+  if (at(c.s.groups, crew.group).region !== regionOf(c, p.site) && !railGangs(c, crew.group, p)) return 'notPossible';
   if (!isAmount(crew.shifts)) return 'badAmount';
   const line: RotaLine = { sex: crew.sex, kind: 'assigned', site: p.site, process: null, shifts: crew.shifts, project: p.id };
   const week = at(c.w.groups, crew.group).week.filter((l) => l.project !== p.id || l.sex !== crew.sex);
@@ -193,7 +193,10 @@ export function applyBuild(c: Ctx, seat: SeatId, a: BuildAct): RefusalReason | n
     }
     case 'assignCrews': {
       const p = find();
-      return typeof p === 'string' ? p : assign(c, seat, p, a);
+      if (typeof p !== 'string') return assign(c, seat, p, a);
+      // The gangs of the line go where track is laid, in whosever district it is. Those who lead them send them.
+      const there = works.projects.find((x) => x.id === a.project);
+      return there && known(s.groups, a.group) && railGangs(c, a.group, there) ? assign(c, seat, there, a) : p;
     }
     case 'setBuildingUse': {
       const b = works.buildings.find((x) => x.id === a.building);
