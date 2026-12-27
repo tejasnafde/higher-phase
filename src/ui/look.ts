@@ -1,11 +1,11 @@
 // What the sheets read off the plan: the plan with the desk laid on it, the
 // planner's cards, and sums that need no planner. Costly answers are kept until
 // the world or the desk changes.
-import type { PlanDraft } from '../shared/commands';
+import type { PlanDraft, PlanningCommand } from '../shared/commands';
 import { roundAt, roundOfYear, yearOf } from '../shared/calendar';
 import { FIXED_ZERO, div, mul, sum, type Fixed } from '../shared/fixed';
 import type { GoodId, GroupId, OrderId, PathId, RegionId, ServiceId } from '../shared/ids';
-import type { KitValue } from '../shared/sim';
+import type { KitValue, WorksPreview } from '../shared/sim';
 import type { Comparison, DraftTerms, OrderState, ReceiptState, ShortageCard, WorldState } from '../shared/state';
 import type { Sex } from '../shared/terms';
 import { withDesk } from './desk';
@@ -47,6 +47,22 @@ export function cardsFor(env: Game, desk: PlanDraft): readonly ShortageCard[] {
   return memo.get(env, `cards:${memo.name(desk)}`, () => env.sim.previewPlan(env.state, env.scenario, desk));
 }
 export const cards = (env: Game, m: Model): readonly ShortageCard[] => cardsFor(env, deskOf(m));
+
+/** Cards of projects that stand still or will. With building acts on the desk, those of the preview. */
+export function stalls(env: Game, m: Model): readonly ShortageCard[] {
+  const { works } = env.state;
+  if (!works) return [];
+  return forecast(env, m)?.projects.flatMap((p) => (p.card ? [p.card] : [])) ?? works.stalls;
+}
+/** Every project with the desk adopted, by the sim's own preview; null while the desk is empty or the preview does not exist. */
+export function forecast(env: Game, m: Model, more: PlanningCommand | null = null): WorksPreview | null {
+  const desk = deskOf(m);
+  if (!env.sim.previewWorks || (desk.commands.length === 0 && more === null)) return null;
+  const draft = more === null ? desk : { ...desk, commands: [...desk.commands, more] };
+  return memo.get(env, `works:${memo.name(desk)}:${more === null ? '' : JSON.stringify(more)}`, () => env.sim.previewWorks!(env.state, env.scenario, draft));
+}
+/** An answer kept for as long as the world and the desk stay as they are. */
+export const kept = <T>(env: Game, m: Model, key: string, work: () => T): T => memo.get(env, `${key}|${memo.name(deskOf(m))}`, work);
 
 export function compare(env: Game, draft: DraftTerms | null): Comparison {
   return memo.get(env, `compare:${memo.name(draft)}`, () => env.sim.compareDraft(env.state, env.scenario, draft));
@@ -97,11 +113,14 @@ export function serviceOf(o: OrderState): ServiceId | null {
   return t.kind === 'delivery' || t.kind === 'travel' || t.kind === 'kit' ? t.service : null;
 }
 
+/** The paths a service runs now: those a council has sent it by, else the scenario's. */
+export const routeOf = (env: Game, state: WorldState, s: ServiceId): readonly PathId[] => state.services[s]?.route ?? env.scenario.services[s]?.route ?? [];
+
 /** What is booked on a path in a round, against what it can carry. */
 export function booked(env: Game, state: WorldState, path: PathId, start: number, i: number) {
   const on = state.orders.filter((o) => {
     const s = serviceOf(o);
-    return s !== null && state.services[s]?.runs && env.scenario.services[s]?.route.includes(path);
+    return s !== null && state.services[s]?.runs && routeOf(env, state, s).includes(path);
   }).map((o) => loadIn(env, o, start, i));
   const p = state.paths[path]!;
   return { slots: sum(on.map((l) => l.slots)), seats: sum(on.map((l) => l.seats)), openSlots: p.freightSlots, openSeats: p.passengerSeats };
@@ -117,9 +136,9 @@ export function waitsBehind(env: Game, state: WorldState, service: ServiceId, st
   const slots = sum(state.orders.filter((o) => serviceOf(o) === service).map((o) => loadIn(env, o, start, i).slots));
   const mine = state.services[service]!;
   if (slots === 0 || mine.priority || !mine.runs) return null;
-  for (const path of env.scenario.services[service]!.route) {
+  for (const path of routeOf(env, state, service)) {
     const other = state.services.find((s) => s.id !== service && s.runs && s.window === mine.window && s.priority
-      && env.scenario.services[s.id]!.route.includes(path) && busy(s.id));
+      && routeOf(env, state, s.id).includes(path) && busy(s.id));
     if (other) return { path, behind: other.id };
   }
   return null;
@@ -181,3 +200,7 @@ export function skilled(env: Game, state: WorldState, region: RegionId, good: Go
     .flatMap((r) => env.scenario.processes[r.process]!.shifts.filter((s) => s.skill === k.id).map((s) => mul(s.shifts, r.byRound[i] ?? FIXED_ZERO)))));
   return { asked, have };
 }
+
+/** Kits that can still be sent, this year's and later ones. */
+export const openKitsLeft = (env: Game, state: WorldState): number =>
+  state.orders.filter((o) => o.terms.kind === 'kit' && o.status !== 'ended' && (o.lastRound === null || o.lastRound >= env.state.clock.round)).length;

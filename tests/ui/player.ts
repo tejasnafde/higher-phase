@@ -7,8 +7,9 @@ import type { Direction4, Intent } from '../../src/shared/input';
 import type { Scenario } from '../../src/shared/scenario';
 import type { WorldState } from '../../src/shared/state';
 import { openingModel, type Effect, type Env, type Hit, type Model, type Screen } from '../../src/ui/model';
-import { buildPage } from '../../src/ui/page';
-import { step } from '../../src/ui/step';
+import { buildPage, radialItems } from '../../src/ui/page';
+import type { ScreenPoint } from '../../src/shared/view';
+import { step, type StepResult } from '../../src/ui/step';
 import { moveFocus, textOf, type Focus } from '../../src/ui/vnode';
 
 const WAYS: Direction4[] = ['up', 'down', 'left', 'right'];
@@ -37,6 +38,8 @@ export class Player {
   sent: Command[] = [];
   effects: Effect[] = [];
   under: Hit | null = null;
+  cursor: ScreenPoint = { x: 0, y: 0 };
+  look: StepResult['look'] = null;
   private turn = 0;
 
   constructor(readonly scenario: Scenario | null, public state: WorldState | null, readonly seat: SeatId | null, screen: Screen = 'plan', readonly more: Partial<Env> = {}) {
@@ -45,14 +48,17 @@ export class Player {
   get env(): Env {
     return {
       scenario: this.scenario, state: this.state, seat: this.seat, epoch: `${this.turn}`, sim: fakeSim, label: (i) => i, scenarioKeys: ['corridor'], findScenario: () => this.scenario,
-      lobby: null, saves: [], problem: null, waitingFor: [], hit: () => this.under, pick: (at) => ({ target: null, snap: at }), pickToward: (at) => ({ target: null, snap: at }), cursor: { x: 0, y: 0 }, ...this.more,
-    };
+      lobby: null, saves: [], problem: null, waitingFor: [], hit: () => this.under, pick: (at) => ({ target: null, snap: at }), pickToward: (at) => ({ target: null, snap: at }),
+      project: () => null, projectCell: () => null, bearing: () => null, ground: null, clear: { left: 0, top: 48, right: 1280, bottom: 716 }, cursor: this.cursor, ...this.more,
+    } as Env;
   }
   get page() { return buildPage(this.env, this.model); }
+  /** What the ring shows. */
+  get radial(): string[] { return radialItems(this.env, this.model).map((x) => x.word); }
   get text(): string { return textOf(this.page.root); }
   give(...intents: Intent[]): this {
     const r = step(this.model, intents, this.env);
-    this.model = r.model; this.sent.push(...r.commands); this.effects.push(...r.effects);
+    this.model = r.model; this.sent.push(...r.commands); this.effects.push(...r.effects); this.cursor = r.cursor; this.look = r.look;
     return this;
   }
   /** Walks to a cell. Fails when no way leads there. */
@@ -70,8 +76,10 @@ export class Player {
     for (let i = 0; i < Math.abs(steps); i++) this.give({ type: 'adjust', steps: Math.sign(steps), large });
     return this;
   }
-  /** Turns the sheets with the shoulder button. */
+  /** Opens a full table: from the menu on the map, and with the shoulder button from one table to the next. */
   sheet(name: Screen): this {
+    if (name === 'map') { while (this.model.screen !== 'map') this.give({ type: 'back' }); return this; }
+    if (this.model.screen === 'map') this.give({ type: 'menu' }).press(`table:${name}`);
     for (let i = 0; i < 8 && this.model.screen !== name; i++) this.give({ type: 'page', by: 1 });
     if (this.model.screen !== name) throw new Error(`No sheet ${name}`);
     return this;

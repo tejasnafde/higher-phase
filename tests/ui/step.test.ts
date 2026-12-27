@@ -128,7 +128,7 @@ describe('a wagon', () => {
 describe('the pointer and the radial menu', () => {
   it('a click presses a cell by pointerDown alone, and the steps beside a number change it', () => {
     const p = player(SEAT.harbour);
-    p.under = { cell: 'tab:weeks', step: 0 };
+    p.under = { cell: 'open:weeks', step: 0 };
     p.give({ type: 'pointerDown', at: point, button: 'primary' }, { type: 'pointerUp', at: point, button: 'primary' });
     expect(p.model.screen).toBe('weeks');
     p.sheet('plan').under = { cell: `reserve:${SITE.store}:${GOOD.grain}:emergency`, step: -1 };
@@ -137,7 +137,7 @@ describe('the pointer and the radial menu', () => {
   });
   it('a right click opens the menu and presses nothing under it', () => {
     const p = player(SEAT.harbour);
-    p.under = { cell: 'tab:weeks', step: 0 };
+    p.under = { cell: 'open:weeks', step: 0 };
     p.give({ type: 'pointerDown', at: point, button: 'secondary' }, { type: 'radialOpen' });
     expect(p.model.screen).toBe('plan');
     expect(p.model.radial).toEqual({ aim: null });
@@ -168,6 +168,25 @@ describe('Congress, promises and the clock', () => {
   });
   it('changes line in public, during a session', () => {
     expect(made(CONGRESS, 'dispute', SEAT.harbour, 'congress').press('line').turnBy('line', 1).press('take').taken()).toMatchObject([{ type: 'changeLine' }]);
+  });
+  it('puts the hall aside to look at a place, and any press brings it back', () => {
+    const p = made(CONGRESS, 'dispute', SEAT.harbour, 'congress').press('where');
+    expect(p.model.shown).not.toBeNull();
+    expect(p.look?.target).toEqual(p.model.shown);
+    p.give({ type: 'pan', x: 1, y: 0, zoom: 0, turn: 0 }, { type: 'pointerMove', at: point });
+    expect(p.model.shown).not.toBeNull();
+    expect(p.page.root.attrs['class']).toMatch(/peek/);
+    p.give({ type: 'confirm' });
+    expect(p.model).toMatchObject({ shown: null, screen: 'congress' });
+    expect(p.page.root.attrs['class']).not.toMatch(/peek/);
+    expect(p.sent).toEqual([]);
+  });
+  it('shows the place of the lit cell with the inspect button', () => {
+    const p = made(CONGRESS, 'compared', SEAT.harbour, 'congress').to('endorse:0').give({ type: 'inspect' });
+    expect(p.model.shown).not.toBeNull();
+    expect(p.give({ type: 'back' }).model).toMatchObject({ shown: null, screen: 'congress' });
+    expect(p.page.on?.id).toBe('endorse:0');
+    expect(p.sent).toEqual([]);
   });
   it('sends a work team to a missed receipt', () => {
     const p = made(PLANNER, 'waiting', SEAT.harbour, 'timetable');

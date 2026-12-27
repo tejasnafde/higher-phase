@@ -6,6 +6,7 @@ import type { Frame, Lobby, LobbySeat, NetApi, PeerId, Session } from '../../sha
 import { findScenario, SCENARIOS } from '../../shared/scenarios';
 import { fakeApply, fakeSim } from './fake';
 import type { Condition } from './conditions';
+import { createFlat } from './flat';
 import { devInput } from './input';
 
 const later = (): never => { throw new Error('The dev pages keep no saves and reach no network.'); };
@@ -28,6 +29,11 @@ function room(name: string, key: string, begin: (seat: SeatId) => Session): Lobb
 }
 
 export function bench(conditions: Condition[], first: { screen: string }): void {
+  const canvas = document.querySelector('canvas');
+  const flat = createFlat(canvas, { width: innerWidth, height: innerHeight });
+  const fit = (): void => flat.resize(innerWidth, innerHeight, devicePixelRatio);
+  fit();
+  addEventListener('resize', fit);
   const query = new URLSearchParams(location.search);
   const input = devInput();
   let frame: Frame | null = null;
@@ -48,7 +54,7 @@ export function bench(conditions: Condition[], first: { screen: string }): void 
   const net: NetApi = { playOffline: (o) => open(conditions[0]!.key, o.seat), resumeOffline: later, hostLobby: async (name, key) => room(name, key, (seat) => open(conditions[0]!.key, seat)), joinLobby: async (_, name) => room(name, SCENARIOS[0]!.key, (seat) => open(conditions[0]!.key, seat)), joinDirect: async () => later() };
   const ui = createUi(document.getElementById('ui')!, {
     net, sim: fakeSim, input, audio: { play() {}, setVolume() {} },
-    renderer: { pick: (at) => ({ target: null, snap: at }), pickToward: (at, d) => ({ target: null, snap: { x: at.x + Math.sin((d * Math.PI) / 180) * 60, y: at.y - Math.cos((d * Math.PI) / 180) * 60 } }), project: () => null },
+    renderer: flat,
     findScenario, scenarioKeys: SCENARIOS.map((s) => s.key), onSession(s) { current = s; }, onQuit() { current = null; },
   });
 
@@ -67,7 +73,7 @@ export function bench(conditions: Condition[], first: { screen: string }): void 
   const key = query.get('condition') ?? conditions[0]!.key;
   const seat = Number(query.get('seat') ?? 1);
   pick('condition', conditions.map((c) => [c.key, c.name]), key);
-  pick('seat', findScenario(SCENARIOS[0]!.key)!.seats.map((s) => [String(s.id), s.name]), String(seat));
+  pick('seat', (conditions.find((c) => c.key === key) ?? conditions[0]!).make(0 as SeatId).scenario.seats.map((s) => [String(s.id), s.name]), String(seat));
 
   if (!query.has('title')) {
     // The same way in as a player's: title, seat, begin.
@@ -75,15 +81,19 @@ export function bench(conditions: Condition[], first: { screen: string }): void 
     const press = (n: number, dir: 'up' | 'down' = 'down'): void => { for (let i = 0; i < n; i++) ui.handle([{ type: 'navigate', direction: dir }]); };
     ui.handle([{ type: 'confirm' }]); ui.update(null, 0); press(9); ui.handle([{ type: 'confirm' }]);
     current = open(key, seat);
+    // A full table opens from the ring of tables, which a scenario without ground shows in place of the build menu.
     const order = ['map', 'plan', 'timetable', 'weeks', 'kits', 'congress', 'minutes'];
     ui.update(current.update(0), 0);
-    if (!frame!.state.end) { const at = order.indexOf(query.get('sheet') ?? first.screen); for (let i = 1; i < at; i++) ui.handle([{ type: 'page', by: 1 }]); if (at === 0) ui.handle([{ type: 'page', by: -1 }]); }
+    const at = order.indexOf(query.get('sheet') ?? first.screen);
+    if (!frame!.state.end && at > 0) ui.handle([{ type: 'radialOpen' }, { type: 'radialAim', degrees: at * 45, reach: 1 }, { type: 'radialClose', choose: true }]);
   }
   let last = performance.now();
   const loop = (now: number): void => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     for (const c of ui.handle(input.poll(dt))) { console.info('sent', c); current?.send(c); }
-    ui.update(current?.update(dt) ?? null, dt);
+    const shown = current?.update(dt) ?? null;
+    ui.update(shown, dt);
+    flat.update(shown, ui.view, dt);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

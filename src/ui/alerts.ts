@@ -1,0 +1,169 @@
+// What needs the player, read off the state alone and pinned to where it is.
+// Nothing here is remembered: when the trouble goes, the alert goes.
+import { roundOfYear } from '../shared/calendar';
+import { fx, mul, sum, type Fixed } from '../shared/fixed';
+import { loadingOf, tightestStretch } from '../shared/ground';
+import type { GroundId, RegionId } from '../shared/ids';
+import type { MapAlert, ScreenPoint, Target } from '../shared/view';
+import { booked, gapOf, holds, loadIn, localRegions, serviceOf } from './look';
+import type { Env, Game, Panel } from './model';
+import { cap, count, fig, goodName, goods, plural, projectName, roman, seatName, serviceName, stallLine, standingName, stretchName } from './words';
+
+export const MOST_ALERTS = 8;
+export interface Alarm extends MapAlert {
+  /** What the pin says. */
+  words: string;
+  /** The card it opens; without one, the panel of its place. */
+  card: Panel | null;
+}
+
+/** Loads a district puts on trains and takes off them in each round of the year that begins at `start`, and what it can handle. */
+export function loadingAt(env: Game, region: RegionId, start: number, state = env.state): { ground: GroundId; can: Fixed; rounds: Fixed[]; out: boolean } | null {
+  const ground = env.scenario.map?.grounds.find((g) => g.region === region);
+  if (!ground || !state.works) return null;
+  const mine = state.orders.filter((o) => {
+    const s = serviceOf(o);
+    const def = s === null ? undefined : env.scenario.services[s];
+    return s !== null && state.services[s]?.runs && (def?.from === region || def?.to === region);
+  });
+  const rounds = Array.from({ length: env.scenario.length.roundsPerYear }, (_, i) => sum(mine.map((o) => loadIn(env, o, start, i).slots)));
+  return { ground: ground.id, can: loadingOf(env.scenario, state.works, ground.id), rounds, out: mine.filter((o) => rounds.some((_, i) => loadIn(env, o, start, i).slots > 0)).every((o) => env.scenario.services[serviceOf(o)!]!.from === region) };
+}
+
+/** Ranked, at most eight, each with a key that lasts as long as its trouble. */
+export function alertsOf(env: Game): Alarm[] {
+  const { state, scenario } = env;
+  if (state.clock.phase === 'ended') return [];
+  const own = localRegions(env);
+  const now = state.clock.round;
+  const inYear = roundOfYear(scenario.length, now) - 1;
+  const start = now - inYear;
+  const left = Array.from({ length: scenario.length.roundsPerYear - inYear }, (_, i) => inYear + i);
+  const out: (Alarm & { own: boolean })[] = [];
+  const add = (a: Omit<Alarm, 'key' | 'card'> & { card?: Panel; own: boolean; place: string | number }): void => {
+    const key = `${a.kind}:${a.place}`;
+    if (!out.some((x) => x.key === key)) out.push({ key, kind: a.kind, at: a.at, urgency: a.urgency, words: a.words, card: a.card ?? null, own: a.own });
+  };
+  const at = (round: number): string => (round === now ? 'now' : `in round ${roman(roundOfYear(scenario.length, round))}`);
+
+  for (const b of state.bands) if (b.status !== 'dissolved') {
+    add({ kind: 'band', place: b.id, at: { kind: 'band', band: b.id }, urgency: 'now', own: own.includes(b.region), words: b.holds === null ? `${b.name} are under arms` : `${b.name} hold the line shut` });
+  }
+  state.shortages.forEach((c, index) => {
+    const first = c.goesWithout[0];
+    add({
+      kind: 'needMissed', place: `${c.region}:${c.good}`, at: first ? { kind: 'group', group: first.group } : { kind: 'region', region: c.region }, urgency: c.round <= now ? 'now' : 'soon',
+      own: own.includes(c.region), words: `${cap(goodName(env, c.good))} short by ${fig(c.short)} ${at(c.round)}`, card: { kind: 'shortage', index },
+    });
+  });
+  const works = state.works;
+  if (works) {
+    const cardOf = (project: number): number => works.stalls.findIndex((c) => c.project === project || c.chain.some((l) => l.kind === 'project' && l.project === project));
+    for (const p of works.projects) {
+      const index = cardOf(p.id);
+      const mine = p.seat === env.seat;
+      const card: Panel | undefined = index < 0 ? undefined : { kind: 'shortage', index: p.id, of: 'stalls' };
+      const place = { kind: 'project', project: p.id } as const;
+      if (p.status === 'stalled' && p.stalled) add({ kind: 'projectStalled', place: p.id, at: place, urgency: 'now', own: mine, words: `${cap(projectName(env, p.id))} stands still: ${stallLine(env, p.stalled)}`, ...(card ? { card } : {}) });
+      else if (card && p.status !== 'paused' && p.status !== 'surveyed') {
+        const c = works.stalls[index]!;
+        const link = c.chain.find((l) => l.kind === 'project');
+        add({ kind: 'projectStalled', place: p.id, at: place, urgency: 'soon', own: mine, words: `${cap(projectName(env, p.id))} will stand still ${at(c.round)}: ${link?.kind === 'project' ? stallLine(env, link.reason) : `${goods(env, c.short, c.good)} short`}`, card });
+      }
+      for (const a of p.asks) if (a.seat === env.seat) add({ kind: 'asked', place: `project:${p.id}:${a.good}`, at: place, urgency: 'soon', own: true, words: `${seatName(env, p.seat)} asks you for ${goods(env, a.amount, a.good)}` });
+    }
+    for (const t of works.trains) if (t.status === 'held') {
+      const def = scenario.services[t.service]!;
+      add({
+        kind: 'trainHeld', place: `service:${t.service}`, at: { kind: 'service', service: t.service }, urgency: 'now', own: own.includes(def.from) || own.includes(def.to),
+        words: t.behind === null ? `${def.name} stands before a closed line` : `${def.name} waits behind ${serviceName(env, t.behind)}`,
+      });
+    }
+    for (const b of works.buildings) if (b.idle === 'noCrew' || b.idle === 'noInputs') {
+      add({ kind: 'idle', place: `building:${b.id}`, at: { kind: 'building', building: b.id }, urgency: 'soon', own: own.includes(scenario.sites[b.site]!.region), words: `${standingName(env, b.id)} stands idle: ${b.idle === 'noCrew' ? 'nobody works it' : 'nothing to work with'}` });
+    }
+    for (const region of scenario.regions) {
+      const l = loadingAt(env, region.id, start);
+      if (!l) continue;
+      const total = sum(left.map((i) => l.rounds[i]!));
+      const can = sum(left.map((i) => Math.min(l.can, l.rounds[i]!) as Fixed));
+      if (total <= can) continue;
+      const site = scenario.seats.find((s) => s.regions.includes(region.id))?.firstSite;
+      add({
+        kind: 'full', place: `ground:${l.ground}`, at: site !== undefined && scenario.sites[site]!.region === region.id ? { kind: 'site', site } : { kind: 'region', region: region.id },
+        urgency: 'now', own: own.includes(region.id), card: { kind: 'loading', ground: l.ground },
+        words: `${cap(count(total))} loads are scheduled. ${cap(count(can))} can ${l.out ? 'leave' : 'be handled'}.`,
+      });
+    }
+  }
+  for (const p of scenario.paths) {
+    if (state.paths[p.id]!.closedBy) {
+      add({ kind: 'band', place: `path:${p.id}`, at: { kind: 'path', path: p.id }, urgency: 'now', own: true, words: `${p.name} is closed` });
+      continue;
+    }
+    const over = left.map((i) => ({ i, b: booked(env, state, p.id, start, i) })).find(({ b }) => b.slots > b.openSlots || b.seats > b.openSeats);
+    if (!over) continue;
+    const { b, i } = over;
+    const tight = works ? tightestStretch(scenario, works.stretches, p.id) : null;
+    const freight = b.slots > b.openSlots;
+    add({
+      kind: 'full', place: `path:${p.id}`, at: tight ? { kind: 'stretch', stretch: tight.stretch } : { kind: 'path', path: p.id }, urgency: i === inYear ? 'now' : 'soon',
+      own: scenario.services.some((s) => (own.includes(s.from) || own.includes(s.to)) && (state.services[s.id]!.route ?? s.route).includes(p.id)),
+      words: `${fig(freight ? b.slots : b.seats)} ${freight ? 'loads' : 'seats'} booked ${at(start + i)}${tight && freight ? ` between ${stretchName(env, tight.stretch)}` : ` on ${p.name}`}. ${fig(freight ? b.openSlots : b.openSeats)} can pass.`,
+    });
+  }
+  for (const r of state.receipts) if (gapOf(r) > 0) {
+    add({
+      kind: 'trainHeld', place: `receipt:${r.id}`, at: { kind: 'wagon', receipt: r.id, index: Math.max(0, Math.ceil(r.sent / 1000) - 1) }, urgency: 'soon', own: own.includes(r.from) || own.includes(r.to),
+      words: `${goods(env, gapOf(r), r.good)} sent and not received`, card: { kind: 'receipt', receipt: r.id, group: 0 },
+    });
+  }
+  for (const o of state.orders) {
+    const party = o.giver === env.seat || o.recipient === env.seat;
+    if (!party || o.recipient === null || o.status === 'ended' || o.basis === 'compulsory' || o.basis === 'emergency' || o.signedBy.includes(env.seat!) || o.signedBy.length === 0 || !left.some((i) => holds(o, start + i))) continue;
+    add({ kind: 'asked', place: `order:${o.id}`, at: { kind: 'order', order: o.id }, urgency: 'soon', own: true, words: `"${o.title}" waits for your signature`, card: { kind: 'order', order: o.id } });
+  }
+  for (const s of scenario.stocks) {
+    const level = state.stocks[s.id]!.level;
+    const near = s.dangerIs === 'above' ? level >= mul(s.limit, fx(0.8)) : level <= mul(s.limit, fx(1.2));
+    if (!near) continue;
+    const home = scenario.sites.find((x) => x.kind === 'waterworks' && s.regions.includes(x.region));
+    add({
+      kind: 'limit', place: s.id, at: home ? { kind: 'site', site: home.id } : { kind: 'region', region: s.regions[0] ?? own[0] ?? scenario.regions[0]!.id }, urgency: state.stocks[s.id]!.insideLimit ? 'note' : 'now',
+      own: s.regions.length === 0 || s.regions.some((r) => own.includes(r)), words: `${s.name.split(',')[0]}: ${fig(level)} of ${fig(s.limit)} ${plural(2, s.unit).slice(2)}`,
+    });
+  }
+
+  const urgency = { now: 0, soon: 1, note: 2 };
+  const kinds: MapAlert['kind'][] = ['band', 'needMissed', 'projectStalled', 'trainHeld', 'full', 'asked', 'limit', 'idle'];
+  return out.map((a, n) => ({ a, n })).sort((x, y) => Number(y.a.own) - Number(x.a.own) || urgency[x.a.urgency] - urgency[y.a.urgency] || kinds.indexOf(x.a.kind) - kinds.indexOf(y.a.kind) || x.n - y.n)
+    .slice(0, MOST_ALERTS).map(({ a: { own: _, ...a } }) => a);
+}
+
+/** Where a pin hangs: at its place, or at the edge of the clear part with the way to go. */
+export function pinAt(env: Env, target: Target, n: number): { at: ScreenPoint; edge: number | null } {
+  const c = env.clear;
+  const p = env.project(target);
+  if (p && p.x >= c.left && p.x <= c.right && p.y >= c.top && p.y <= c.bottom) return { at: p, edge: null };
+  const mid = { x: (c.left + c.right) / 2, y: (c.top + c.bottom) / 2 };
+  const degrees = p ? (Math.atan2(p.x - mid.x, mid.y - p.y) * 180) / Math.PI : env.bearing(target);
+  // A map that cannot say where a thing is still gets its alerts: they stand in a column under the strip.
+  if (degrees === null) return { at: { x: c.left + 24, y: c.top + 28 + n * 38 }, edge: null };
+  const a = (degrees * Math.PI) / 180;
+  const [w, h] = [(c.right - c.left) / 2 - 24, (c.bottom - c.top) / 2 - 24];
+  const reach = Math.min(w / Math.max(1e-6, Math.abs(Math.sin(a))), h / Math.max(1e-6, Math.abs(Math.cos(a))));
+  return { at: { x: Math.round(mid.x + Math.sin(a) * reach), y: Math.round(mid.y - Math.cos(a) * reach) }, edge: Math.round((degrees + 360) % 360) };
+}
+/** Pins that would lie on one another are set one below the other. */
+export function pins(env: Env, all: readonly Alarm[]): { alarm: Alarm; at: ScreenPoint; edge: number | null }[] {
+  const out: { alarm: Alarm; at: ScreenPoint; edge: number | null }[] = [];
+  all.forEach((alarm, n) => {
+    const p = pinAt(env, alarm.at, n);
+    let { y } = p.at;
+    // Away from the nearer edge, so that a pile never runs under the strip or the bar.
+    const down = y > (env.clear.top + env.clear.bottom) / 2 ? -32 : 32;
+    while (out.some((o) => Math.abs(o.at.x - p.at.x) < 150 && Math.abs(o.at.y - y) < 32)) y += down;
+    out.push({ alarm, at: { x: p.at.x, y }, edge: p.edge });
+  });
+  return out;
+}

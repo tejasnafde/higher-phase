@@ -2,12 +2,15 @@
 // side, one block for one shift, against the week the game opened with.
 import { FIXED_ONE, div, fx, sub, sum, type Fixed } from '../../shared/fixed';
 import { weekPerCrew } from '../../shared/opening';
-import type { GroupId, SiteId } from '../../shared/ids';
+import type { GroupId, ProjectId, SiteId } from '../../shared/ids';
 import type { RotaLine, Sex, WorkKind } from '../../shared/terms';
+import type { ProjectCrew } from '../../shared/commands';
+import { placedBy } from '../desk';
 import { localRegions, longestWeek, planned } from '../look';
+import { select } from '../modes';
 import { openPanel, refuse, type Game, type Model, type Result } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, crewCount, fig, groupName, regionName, signed, siteName, WORK } from '../words';
+import { cap, crewCount, fig, groupName, projectName, regionName, signed, siteName, WORK } from '../words';
 import { button, caption, cell, lay, next, setting, stepped } from './parts';
 
 const KINDS: WorkKind[] = ['assigned', 'household', 'care'];
@@ -96,6 +99,12 @@ function setLine(m: Model, env: Game, group: GroupId, week: readonly RotaLine[],
   return lay(m, env, { type: 'setRota', group, week: after });
 }
 
+/** Shifts on a building site. What is only on the desk is changed where it was placed. */
+function crewOn(m: Model, env: Game, project: ProjectId, crew: ProjectCrew): Result {
+  if (placedBy(env.state, m.desks[m.desk], project) !== null) return select(m, { kind: 'project', project });
+  return lay(m, env, { type: 'assignCrews', project, ...crew });
+}
+
 export function rotaPanel(env: Game, m: Model, group: GroupId, on: string | null): VNode {
   const w = planned(env, m);
   const g = env.scenario.groups[group]!;
@@ -111,17 +120,17 @@ export function rotaPanel(env: Game, m: Model, group: GroupId, on: string | null
   let y = 0;
   const line = (l: RotaLine, i: number): VNode => {
     // Work given on this desk can still be sent somewhere else. Standing work changes by its shifts.
-    const fresh = own && l.kind === 'assigned' && !standing.some((x) => x.kind === 'assigned' && x.sex === l.sex && x.site === l.site);
+    const fresh = own && l.kind === 'assigned' && l.project === undefined && !standing.some((x) => x.kind === 'assigned' && x.sex === l.sex && x.site === l.site);
     const p = l.process === null ? undefined : env.scenario.processes[l.process];
-    const where = l.kind === 'assigned' ? siteName(env, l.site ?? -1) : p?.name ?? (l.kind === 'care' ? 'Children, the old, the sick' : 'The rest of the housework');
-    const was = standing[i]?.sex === l.sex && standing[i]?.site === l.site && standing[i]?.kind === l.kind && standing[i]?.process === l.process ? standing[i]!.shifts : (0 as Fixed);
+    const where = l.project !== undefined ? cap(projectName({ ...env, state: w }, l.project)) : l.kind === 'assigned' ? siteName(env, l.site ?? -1) : p?.name ?? (l.kind === 'care' ? 'Children, the old, the sick' : 'The rest of the housework');
+    const was = standing[i]?.sex === l.sex && standing[i]?.site === l.site && standing[i]?.kind === l.kind && standing[i]?.process === l.process && standing[i]?.project === l.project ? standing[i]!.shifts : (0 as Fixed);
     return setting(where, [fig(l.shifts), l.shifts !== was ? h('small.was', null, fig(was)) : null], {
       id: `line:${i}`, x: 0, y: y++, hint: l.kind === 'care' ? 'Care can pass between women and men. It cannot be cut.' : l.kind === 'household' ? 'Work in the home ends only when something else does it.' : fresh ? 'New on this rota. Confirm sends it to another place.' : 'Shifts on the public rota.',
       ...(fresh ? { confirm: (mm: Model): Result => {
         const open = free.map((s) => s.id).filter((s) => s === l.site || !now.week.some((x) => x.sex === l.sex && x.kind === 'assigned' && x.site === s));
         return lay(mm, env, { type: 'setRota', group, week: now.week.map((x, k) => (k === i ? { ...x, site: next(open, l.site as SiteId, 1) } : x)) });
       } } : {}),
-      adjust: (mm, n, large) => (own ? setLine(mm, env, group, now.week, i, stepped(l.shifts, n, large, l.kind === 'household' ? 0.2 : 1, l.kind === 'household' ? 1 : 5)) : refuse(mm, 'Another council settles this rota.')),
+      adjust: (mm, n, large) => (l.project !== undefined && own ? crewOn(mm, env, l.project, { group, sex: l.sex, shifts: stepped(l.shifts, n, large, 1, 5) }) : own ? setLine(mm, env, group, now.week, i, stepped(l.shifts, n, large, l.kind === 'household' ? 0.2 : 1, l.kind === 'household' ? 1 : 5)) : refuse(mm, 'Another council settles this rota.')),
     }, on, `.${l.kind}`);
   };
   const half = (sex: Sex): VNode | null => {

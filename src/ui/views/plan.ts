@@ -1,17 +1,18 @@
 // The delegation sheet: the goods in kind, with the orders and the work under
 // each one, changed where they stand.
 import { inSeason, roundOfYear, yearOf } from '../../shared/calendar';
-import { add, fx, sum, type Fixed } from '../../shared/fixed';
+import { fx, sum, type Fixed } from '../../shared/fixed';
 import { MAX_GOODS_ON_SHEET } from '../../shared/constants';
-import type { GoodId, RegionId } from '../../shared/ids';
+import type { GoodId, RegionId, SiteId } from '../../shared/ids';
 import type { GoodDef } from '../../shared/scenario';
 import type { OrderState, WorldState } from '../../shared/state';
 import {
-  booked, cards, deskOf, gapOf, holds, inStore, localRegions, planned, receiptIn, roundsOfYear, seed, skilled, sown, unpaid, yearStart,
+  booked, cards, deskOf, gapOf, holds, inStore, localRegions, planned, receiptIn, roundsOfYear, skilled, sown, yearStart,
 } from '../look';
 import { go, openPanel, refuse, send, type Game, type Model, type Result } from '../model';
-import { h, type Kid, type VNode } from '../vnode';
+import { h, type VNode } from '../vnode';
 import { cap, fig, goodName, linkLine, list, plural, regionName, remedyLine, roman, roundName, seatName, siteName } from '../words';
+import { enterBuild, enterLine, select } from '../modes';
 import { button, cell, lay, stepped } from './parts';
 
 /** New terms for the amounts of an order: anyone on it may ask for less, the giver alone for more. */
@@ -54,17 +55,7 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
       body.push(main); y += 1;
       for (const s of env.scenario.sites.filter((x) => x.region === region)) {
         for (const r of w.sites[s.id]!.reserves.filter((x) => x.good === g.id)) {
-          const was = env.state.sites[s.id]!.reserves.find((x) => x.good === g.id && x.purpose === r.purpose)?.amount ?? 0;
-          const opening = s.reserves.find((x) => x.good === g.id && x.purpose === r.purpose)?.amount ?? r.amount;
-          const purpose = { seed: 'Seed', emergency: 'Emergency reserve', working: 'Working stock' }[r.purpose];
-          body.push(h('tr.sub', null,
-            h('th', null, `${purpose}, ${siteName(env, s.id)}`), h('td', null),
-            cell('td.n.edit', { class: r.amount !== was ? 'changed' : '' }, {
-              id: `reserve:${s.id}:${g.id}:${r.purpose}`, x: 20, y,
-              hint: r.purpose === 'seed' ? 'Seed released now is missing from the next sowing.' : 'Zero opens the store. It can be spent once.',
-              adjust: (mm, n, large) => lay(mm, env, { type: 'setReserve', site: s.id, good: g.id, purpose: r.purpose, amount: stepped(r.amount, n, large, 1, 4, 0, Math.max(opening, was)) }),
-              target: { kind: 'site', site: s.id },
-            }, on, fig(r.amount)), h('td', { colspan: 2 + rows.length + 1 }), h('td.standing', null, r.amount >= opening ? 'Whole' : r.purpose === 'seed' && sown(env, w, region, g.id) > 0 ? 'Sown' : 'Opened')));
+          body.push(reserveRow(env, m, s.id, r, y, on));
           y += 1;
         }
       }
@@ -105,6 +96,23 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
       h('div.scroll', null, table),
       powers(env, m, on)),
     dock(env, m, on));
+}
+
+/** What a site holds back of a good, changed where it stands. */
+export function reserveRow(env: Game, m: Model, site: SiteId, r: WorldState['sites'][number]['reserves'][number], y: number, on: string | null): VNode {
+  const same = (x: { good: GoodId; purpose: string }): boolean => x.good === r.good && x.purpose === r.purpose;
+  const def = env.scenario.sites[site]!;
+  const was = env.state.sites[site]!.reserves.find(same)?.amount ?? 0;
+  const opening = def.reserves.find(same)?.amount ?? r.amount;
+  const purpose = { seed: 'Seed', emergency: 'Emergency reserve', working: 'Working stock' }[r.purpose];
+  return h('tr.sub', null,
+    h('th', null, `${purpose}, ${def.name}`), h('td', null),
+    cell('td.n.edit', { class: r.amount !== was ? 'changed' : '' }, {
+      id: `reserve:${site}:${r.good}:${r.purpose}`, x: 20, y,
+      hint: r.purpose === 'seed' ? 'Seed released now is missing from the next sowing.' : 'Zero opens the store. It can be spent once.',
+      adjust: (mm, n, large) => lay(mm, env, { type: 'setReserve', site, good: r.good, purpose: r.purpose, amount: stepped(r.amount, n, large, 1, 4, 0, Math.max(opening, was)) }),
+      target: { kind: 'site', site },
+    }, on, fig(r.amount)), h('td', { colspan: 2 + roundsOfYear(env).length + 1 }), h('td.standing', null, r.amount >= opening ? 'Whole' : r.purpose === 'seed' && sown(env, planned(env, m), def.region, r.good) > 0 ? 'Sown' : 'Opened'));
 }
 
 /** Orders that show under a good: what is carried, and the kits due this year. */
@@ -217,7 +225,7 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
     }, on, `Round ${roman(roundOfYear(env.scenario.length, o.firstRound))}. ${kit?.site == null ? 'No destination yet' : siteName(env, kit.site)}`), basis);
 }
 
-function runRow(env: Game, site: number, process: number, byRound: readonly Fixed[], y: number, on: string | null): VNode {
+export function runRow(env: Game, site: number, process: number, byRound: readonly Fixed[], y: number, on: string | null): VNode {
   const p = env.scenario.processes[process]!;
   const s = env.scenario.sites[site]!;
   const was = env.state.planned.runs.find((r) => r.site === site && r.process === process)?.byRound ?? [];
@@ -298,31 +306,18 @@ export function remedy(m: Model, env: Game, card: ReturnType<typeof cards>[numbe
     }
     case 'askSeat': {
       const order = w.orders.find((o) => o.giver === r.seat && o.recipient === env.seat && o.terms.kind === 'delivery' && o.terms.good === r.good);
+      const waits = card.chain.find((l) => l.kind === 'project');
+      const project = waits?.kind === 'project' ? w.works?.projects.find((p) => p.id === waits.project) : undefined;
+      if (project && project.id < env.state.works!.nextIds.project && project.seat === env.seat) return lay(m, env, { type: 'askForGoods', project: project.id, from: r.seat, good: r.good, amount: r.amount }, `On the desk: you ask ${seatName(env, r.seat)} for it.`);
       if (order) return openPanel({ ...m, notice: `Only ${seatName(env, r.seat)} can raise it. An appeal puts it before the Congress.` }, { kind: 'order', order: order.id });
       return refuse(m, `There is no order from ${seatName(env, r.seat)} to build on. Ask at the table.`);
     }
-    // Reached from the map only: job 4b of docs/BUILD_PLAN.md.
-    case 'build': case 'lineWork': case 'staffProject': return refuse(m, 'That is done on the map.');
-    case 'lengthenWeek': return openPanel(go(m, { screen: 'weeks', panels: [] }).model, { kind: 'rota', group: r.group });
+    case 'build': {
+      if (!own.includes(r.region)) return refuse(m, away);
+      return enterBuild(m, env, r.building, env.cursor);
+    }
+    case 'lineWork': return enterLine(m, env, r.work, env.cursor, r.stretch);
+    case 'staffProject': return select(m, { kind: 'project', project: r.project });
+    case 'lengthenWeek': return openPanel(m.screen === 'map' ? m : go(m, { screen: 'weeks', panels: [] }).model, { kind: 'rota', group: r.group });
   }
 }
-
-/** The strip that never leaves the screen: seed, and the work no rota shows. */
-export function alwaysInSight(env: Game, m: Model): VNode {
-  const w = planned(env, m);
-  const own = localRegions(env);
-  const mine = seed(env, w, own);
-  const all = mine.length > 0 ? mine : seed(env, w, env.scenario.regions.map((r) => r.id));
-  const now = { women: unpaid(env, 'now', w, own, 'women'), men: unpaid(env, 'now', w, own, 'men') };
-  const was = { women: unpaid(env, 'opening', w, own, 'women'), men: unpaid(env, 'opening', w, own, 'men') };
-  const change = now.women + now.men - was.women - was.men;
-  const kids: Kid[] = [
-    h('div.seed', { class: all.some((s) => s.held + s.sown < s.whole) ? 'broken' : '' }, h('span.label', null, 'Seed'),
-      ...all.map((s) => h('span', null, h('b', null, `${fig(add(s.held, s.sown))} of ${fig(s.whole)}`), ` ${siteName(env, s.site)}`, s.sown > 0 ? `, ${fig(s.sown)} in the ground` : null, s.held + s.sown < s.whole ? h('em', null, ' drawn on') : null))),
-    h('div.home', null, h('span.label', null, 'Unpaid work at home'),
-      h('span', null, 'women ', h('b', null, fig(now.women)), ', men ', h('b', null, fig(now.men)), ' shifts a week',
-        change === 0 ? null : h('em', null, `, ${fig(Math.abs(change) as Fixed)} ${change < 0 ? 'fewer' : 'more'} than at the opening`))),
-  ];
-  return h('div.sight', null, ...kids);
-}
-

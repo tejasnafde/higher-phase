@@ -2,20 +2,20 @@ import type { InputContext } from '../shared/input';
 import type { Frame, Lobby, SaveFile, Session, SessionProblem } from '../shared/net';
 import type { SeatId } from '../shared/ids';
 import type { CreateUi, GameUi } from '../shared/ui';
-import type { HighlightReason, ScreenPoint, Target, ViewState } from '../shared/view';
+import type { HighlightReason, Insets, ScreenPoint, Target, ViewState } from '../shared/view';
 import type { ShortageLink } from '../shared/state';
 import { patch } from './dom';
-import { cards } from './look';
-import { inGame, openingModel, type Effect, type Env, type Hit, type Model } from './model';
+import { cards, stalls } from './look';
+import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model } from './model';
+import { alertsOf, pins, type Alarm } from './alerts';
+import { ownStretches } from './ground';
+import { kitProjects, lookAgain } from './modes';
 import { buildPage, isSheet, radialItems, type Page } from './page';
 import { readSaves, rowOf, writeSaves } from './saves';
 import { step } from './step';
 import { PROBLEM, REFUSED } from './words';
 import type { VNode } from './vnode';
 import './ui.css';
-
-/** Members the input branch adds. They are used where they exist. */
-interface LaterInput { setContext(context: InputContext, radialItems?: number): void; setCursor?(at: ScreenPoint): void }
 
 /** Where a link of a shortage stands on the map, or null. */
 function placeOfLink(l: ShortageLink): Target | null {
@@ -31,9 +31,32 @@ function placeOfLink(l: ShortageLink): Target | null {
   }
 }
 
+/** What a thing in the hand lights: what it must stand beside, whose ground it takes, the way of a train. */
+function handLights(e: Game, m: Model): { target: Target; reason: HighlightReason }[] {
+  const { mode } = m;
+  const { map } = e.scenario;
+  if (!map || !e.state.works) return [];
+  const out: { target: Target; reason: HighlightReason }[] = [];
+  const takes = (ground: number, x: number, y: number): void => {
+    const p = map.plots.find((q) => q.ground === ground && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.d);
+    if (p && p.holder.kind !== 'public') out.push({ target: { kind: 'plot', plot: p.id }, reason: 'displaced' });
+  };
+  if (mode.kind === 'build') {
+    if (mode.spot) takes(mode.spot.ground, mode.spot.x, mode.spot.y);
+    for (const r of map.buildingTypes[mode.building]!.touches) for (const t of e.state.works.tracks) if (r.what === 'track' && t.spot.length >= r.length && t.spot.ground === mode.spot?.ground) out.push({ target: { kind: 'track', track: t.id }, reason: 'fits' });
+  }
+  if (mode.kind === 'line') {
+    if (mode.place?.kind === 'ground') takes(mode.place.spot.ground, mode.place.spot.x, mode.place.spot.y);
+    if (map.lineWorks[mode.work]!.kind !== 'siding') for (const stretch of ownStretches(e)) out.push({ target: { kind: 'stretch', stretch }, reason: 'fits' });
+  }
+  if (mode.kind === 'route') for (const path of mode.route) out.push({ target: { kind: 'path', path }, reason: 'route' });
+  if (mode.kind === 'kit') for (const project of kitProjects(e, m, mode.order)) out.push({ target: { kind: 'project', project }, reason: 'fits' });
+  return out;
+}
+
 export const createUi: CreateUi = (root, deps): GameUi => {
-  const input = deps.input as typeof deps.input & LaterInput;
-  const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 } };
+  const { input } = deps;
+  const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, mode: { kind: 'inspect' }, alerts: [], covered: { left: 0, top: 0, right: 0, bottom: 0 }, still: false };
   let model: Model = openingModel();
   let frame: Frame | null = null;
   let session: Session | null = null;
@@ -53,6 +76,10 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   let disposed = false;
   let toldContext = '';
   let toldLabels = '';
+  /** What the strip and the bar cover, and what they cover with a panel beside them. */
+  let alarms: Alarm[] = [];
+  let brought = '';
+  let strips: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
 
   const host = document.createElement('div');
   host.className = 'ui-host';
@@ -64,13 +91,16 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     const cell = el.closest('[data-f]')?.getAttribute('data-f');
     if (cell) return { cell, step: Number(el.closest('[data-step]')?.getAttribute('data-step') ?? 0) as -1 | 0 | 1 };
     if (el.closest('.leaf')) return { paper: 'panel' };
-    return el.closest('.sheet, .head, .foot') ? { paper: 'page' } : null;
+    return el.closest('.sheet, .head, .foot, .legend') ? { paper: 'page' } : null;
   };
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, sim: deps.sim,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
     saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, waitingFor, hit, cursor,
-    pick: (at) => deps.renderer.pick(at), pickToward: (at, d) => deps.renderer.pickToward(at, d),
+    pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
+    project: (t) => deps.renderer.project(t), projectCell: (g, x, y) => deps.renderer.projectCell?.(g, x, y) ?? null, bearing: (t) => deps.renderer.bearing?.(t) ?? null,
+    ground: deps.renderer.camera?.ground ?? null,
+    clear: { left: strips.left, top: strips.top, right: window.innerWidth - strips.right, bottom: window.innerHeight - strips.bottom },
   });
 
   const fail = (p: SessionProblem): void => { problem = PROBLEM[p]; dirty = true; };
@@ -84,7 +114,9 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     session = next;
     frame = null; turn = -1; plan = ''; changes += 1; problem = null; waitingFor = [];
     const { settings, setup } = model;
-    model = { ...openingModel(next.localSeat), settings, setup, screen: 'plan' };
+    model = { ...openingModel(next.localSeat), settings, setup, screen: 'map' };
+    view.focus = null;
+    view.scale = 'district';
     dirty = true;
     deps.onSession(next);
   }
@@ -145,11 +177,14 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     }
   }
 
+  /** With a mouse on the ground beside a panel, the wheel and the drag still belong to the map. */
+  const overMap = (): boolean => input.device === 'mouse' && hit(cursor) === null;
+
   /** Says to the input what the player is doing, once each time it changes. */
   function tellInput(): void {
     const top = model.panels[model.panels.length - 1];
     const e = env();
-    const context: InputContext = model.radial ? 'radial' : top?.kind === 'typing' ? 'text' : model.screen === 'map' && !top ? 'map' : 'sheet';
+    const context: InputContext = model.radial ? 'radial' : top?.kind === 'typing' ? 'text' : model.shown || (model.screen === 'map' && (!top || overMap())) ? 'map' : 'sheet';
     const items = context === 'radial' ? radialItems(e, model).length : undefined;
     const told = `${context}:${items ?? ''}`;
     if (told === toldContext) return;
@@ -163,22 +198,69 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     if (inGame(e)) {
       const all = cards(e, model);
       const top = model.panels[model.panels.length - 1];
-      const card = all[top?.kind === 'shortage' ? top.index : 0];
+      const card = top?.kind === 'shortage' && top.of === 'stalls' ? stalls(e, model).find((c) => c.project === top.index) : all[top?.kind === 'shortage' ? top.index : 0];
       card?.chain.forEach((l, n) => { const target = placeOfLink(l); if (target) out.push({ target, reason: n === card.chain.length - 1 ? 'bindingLimit' : 'shortageChain' }); });
       const d = e.state.congress?.dispute;
       if (d) out.push({ target: { kind: 'order', order: d.order }, reason: 'disputed' });
       const terms = top?.kind === 'draft' ? top.terms.changes : top?.kind === 'amend' && top.terms.change ? [top.terms.change] : [];
       for (const c of terms) if (c.terms?.kind === 'kit' && c.terms.site !== null) out.push({ target: { kind: 'site', site: c.terms.site }, reason: 'draftChange' });
       for (const r of e.state.receipts) if (r.sent > r.received + r.receivedLate) out.push({ target: { kind: 'wagon', receipt: r.id, index: Math.max(0, Math.ceil(r.sent / 1000) - 1) }, reason: 'mismatch' });
-      const cell = page?.on?.target ?? model.selection;
-      if (cell) out.push({ target: cell, reason: 'cursor' });
+      const under = page?.on?.target;
+      if (under) out.push({ target: under, reason: 'cursor' });
+      if (model.shown) out.push({ target: model.shown, reason: 'selected' });
+      if (model.selection) out.push({ target: model.selection, reason: 'selected' });
       if (pinned) out.push({ target: pinned, reason: 'pinned' });
-      view.overlay = model.screen === 'timetable' ? 'freight' : model.screen === 'weeks' ? 'weeks' : model.screen === 'kits' ? 'technique' : card ? 'needs' : 'none';
+      out.push(...handLights(e, model));
+      const table = { timetable: 'freight', weeks: 'weeks', kits: 'technique' } as const;
+      view.overlay = model.screen in table ? table[model.screen as keyof typeof table] : model.overlay;
       view.selection = model.selection;
-      view.focus = page?.on?.target ?? model.selection ?? view.focus;
-      if (view.focus === null && e.seat !== null) view.focus = { kind: 'site', site: e.scenario.seats[e.seat]!.firstSite };
-    } else { view.overlay = 'none'; view.selection = null; view.focus = null; }
+      view.mode = model.mode;
+      alarms = alertsOf(e);
+      view.alerts = alarms.map(({ key, kind, at, urgency }) => ({ key, kind, at, urgency }));
+      if (view.focus === null) view.focus = { kind: 'site', site: e.scenario.seats[e.seat ?? 0]!.firstSite };
+    } else { view.overlay = 'none'; view.selection = null; view.focus = null; view.mode = { kind: 'inspect' }; view.alerts = []; alarms = []; }
+    view.still = model.settings.stillness;
     view.highlights = out;
+  }
+
+  /** What the strips and the open panel hide of the map. */
+  function cover(): void {
+    const box = (name: string): DOMRect | null => host.querySelector(name)?.getBoundingClientRect() ?? null;
+    const framed = page !== null && host.querySelector('.ui.over') !== null;
+    const [head, foot, leaf] = [box('.head'), box('.foot'), box('.leaf:not(.low)')];
+    strips = framed && !model.shown ? { left: 0, right: 0, top: Math.round(head?.bottom ?? 0), bottom: Math.round(window.innerHeight - (foot?.top ?? window.innerHeight)) } : { left: 0, top: 0, right: 0, bottom: 0 };
+    view.covered = framed && leaf ? { ...strips, right: Math.round(window.innerWidth - leaf.left) } : strips;
+    // A thing that was clicked at the side would lie under its own panel. The camera brings it into the clear part.
+    const at = framed && leaf && model.selection && JSON.stringify(model.selection) !== brought ? deps.renderer.project(model.selection) : null;
+    if (at && leaf && at.x > leaf.left - 20) view.focus = model.selection;
+    brought = framed && leaf ? JSON.stringify(model.selection) : '';
+  }
+
+  /** Pins and the card of the ghost follow the camera on every frame, without a new page. */
+  function hang(): void {
+    if (model.screen !== 'map') return;
+    const e = env();
+    if (!inGame(e)) return;
+    const put = (el: HTMLElement | null, x: number, y: number): void => { if (el) { const to = `translate(${Math.round(x)}px,${Math.round(y)}px)`; if (el.style.transform !== to) el.style.transform = to; } };
+    const all = [...host.querySelectorAll<HTMLElement>('[data-pin]')];
+    for (const p of pins(e, alarms)) {
+      const el = all.find((x) => x.dataset['pin'] === p.alarm.key);
+      if (!el) continue;
+      // The words go to the side where there is room.
+      const left = p.at.x + el.offsetWidth > e.clear.right - 8;
+      el.classList.toggle('left', left);
+      if (p.edge !== null) el.style.setProperty('--way', `${p.edge}deg`);
+      put(el, left ? p.at.x - el.offsetWidth + 14 : p.at.x - 14, p.at.y - 14);
+    }
+    const beside = (el: HTMLElement | null, at: ScreenPoint, gap: number): void => {
+      if (!el) return;
+      const [w, ht] = [el.offsetWidth, el.offsetHeight];
+      put(el, at.x + gap + w > e.clear.right - 8 ? at.x - gap - w : at.x + gap, Math.max(e.clear.top + 8, Math.min(e.clear.bottom - ht - 8, at.y + 18)));
+    };
+    beside(host.querySelector('[data-ghost]'), cursor, 60);
+    const name = host.querySelector<HTMLElement>('[data-sign]');
+    if (name && model.selection) { const at = deps.renderer.project(model.selection) ?? cursor; beside(name, at, 18); }
+    put(host.querySelector('.cursor'), cursor.x, cursor.y);
   }
 
   function draw(): void {
@@ -194,6 +276,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     const typing = model.panels[model.panels.length - 1];
     if (field && typing?.kind === 'typing' && field.value !== typing.value) field.value = typing.value;
     light();
+    cover();
   }
 
   // Letters go straight into the field; everything else comes as intents.
@@ -224,7 +307,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       const before = model;
       const r = step(model, intents, env());
       model = r.model;
-      if (r.cursor.x !== cursor.x || r.cursor.y !== cursor.y) { cursor = r.cursor; dirty ||= model.screen === 'map'; input.setCursor?.(cursor); }
+      if (r.cursor.x !== cursor.x || r.cursor.y !== cursor.y) { cursor = r.cursor; dirty ||= model.screen === 'map' && input.device !== 'mouse'; input.setCursor?.(cursor); }
+      if (r.look) { view.focus = r.look.target; view.scale = r.look.scale; }
       view.nudge = r.nudge;
       if (r.scale !== 0) {
         const scales = ['globe', 'region', 'district'] as const;
@@ -262,13 +346,18 @@ export const createUi: CreateUi = (root, deps): GameUi => {
           dirty = true;
           // The state changes in place, so what a preview rests on is read once a turn and compared.
           const s = next.state;
-          const now = JSON.stringify([s.clock.round, s.clock.stage, s.planned, s.orders, s.services, s.sites, s.groups, s.goods, s.pledges, s.congress, s.kits, s.receipts.length, s.reported]);
-          if (now !== plan || was?.state !== next.state) { plan = now; changes += 1; }
+          const now = JSON.stringify([s.clock.round, s.clock.stage, s.planned, s.orders, s.services, s.sites, s.groups, s.goods, s.pledges, s.congress, s.kits, s.receipts.length, s.reported, s.works && { ...s.works, trains: null }, s.shortages, s.commonRules]);
+          if (now !== plan || was?.state !== next.state) {
+            plan = now; changes += 1;
+            const e = env();
+            if (inGame(e)) model = lookAgain(model, e);
+          }
         }
       }
       const labels = `${deps.input.device}:${deps.input.padFamily}`;
       if (labels !== toldLabels) { toldLabels = labels; dirty = true; host.dataset['device'] = deps.input.device; }
       if (dirty) draw();
+      hang();
       tellInput();
     },
     dispose() {
