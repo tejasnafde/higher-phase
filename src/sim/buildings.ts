@@ -203,16 +203,32 @@ export function homeOwed(c: Ctx, weekOf: (g: GroupId) => readonly RotaLine[], la
       ...[...new Set(g.week.flatMap((l) => (l.kind === 'household' && l.process !== null ? [l.process] : [])))].map((p): [Owed['work'], ProcessId | null] => ['household', p])];
     return keys.map(([work, process]) => ({ group: g.id, work, process, def: homeWork(g.week, work, process), now: homeWork(weekOf(g.id), work, process) }));
   });
-  // ponytail: first come, first served by group id. Buildings with overlapping neighbourhoods may need a fairer split one day.
+  const given = rows.map(() => all.map(() => 0));
+  /** Finds takers for a group's work; those served already make way where another building near them has room. */
+  const place = (i: number, want: number, seen: Set<number>): number => {
+    const x = at(rows, i);
+    let left = want;
+    all.forEach((r, k) => {
+      if (left <= 0 || seen.has(k) || r.work !== x.work || r.process !== x.process || !r.groups.includes(x.group)) return;
+      seen.add(k);
+      const free = Math.min(left, r.shifts);
+      r.shifts -= free;
+      let got = free;
+      given.forEach((row, j) => {
+        if (got >= left || j === i || at(row, k) === 0) return;
+        const moved = place(j, Math.min(left - got, at(row, k)), seen);
+        row[k] = at(row, k) - moved;
+        got += moved;
+      });
+      const mine = at(given, i);
+      mine[k] = at(mine, k) + got;
+      left -= got;
+    });
+    return want - left;
+  };
   const take = (x: (typeof rows)[number], want: number): number => {
     let left = want;
-    for (const r of all) {
-      if (left <= 0) break;
-      if (r.work !== x.work || r.process !== x.process || !r.groups.includes(x.group)) continue;
-      const give = Math.min(left, r.shifts);
-      r.shifts -= give;
-      left -= give;
-    }
+    for (let got = left; left > 0 && got > 0; left -= got) got = place(rows.indexOf(x), left, new Set());
     return left;
   };
   for (const x of rows) {

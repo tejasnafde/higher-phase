@@ -165,9 +165,9 @@ export const grainLine: Scenario = {
     site({ id: SITE.dockSchool, key: 'dockSchool', name: 'Dock school', region: REGION.harbour, kitSlots: 1, techniques: [TECHNIQUE.benchClass, TECHNIQUE.workshop], openingTechnique: TECHNIQUE.benchClass }, 'school', -4900, -12350),
     site({ id: SITE.workshops, key: 'workshops', name: 'Small workshops in the lanes', region: REGION.harbour }, 'works', -6300, -11500, [[PROCESS.workshops, 1]]),
     site({ id: SITE.harbourBuilders, key: 'harbourBuilders', name: 'Builders\' yard, Harbour', region: REGION.harbour }, 'works', -6000, -12800, [[PROCESS.masonry, 1]]),
-    site({ id: SITE.kitShop, key: 'kitShop', name: 'Kit shop, Faridabad', region: REGION.works, kitSlots: 1, techniques: [TECHNIQUE.kitByHand, TECHNIQUE.jig], openingTechnique: TECHNIQUE.kitByHand }, 'works', 4600, 2350, [[PROCESS.refit, 1], [PROCESS.steelwork, 1]], [q(GOOD.steelwork, 1), q(GOOD.masonry, 1)]),
+    site({ id: SITE.kitShop, key: 'kitShop', name: 'Kit shop, Faridabad', region: REGION.works, kitSlots: 1, techniques: [TECHNIQUE.kitByHand, TECHNIQUE.jig], openingTechnique: TECHNIQUE.kitByHand }, 'works', 4600, 2350, [[PROCESS.refit, 1], [PROCESS.steelwork, 1]], [q(GOOD.steelwork, 1), q(GOOD.masonry, 2)]),
     site({ id: SITE.worksCanteen, key: 'worksCanteen', name: 'Works canteen', region: REGION.works }, 'kitchen', 5600, 1900, [[PROCESS.localKitchen, 5]]),
-    site({ id: SITE.yard, key: 'yard', name: 'Rewari yard', region: REGION.junction }, 'yard', 0, -200, [[PROCESS.runYard, 1]], [q(GOOD.steelwork, 2), q(GOOD.masonry, 1)]),
+    site({ id: SITE.yard, key: 'yard', name: 'Rewari yard', region: REGION.junction }, 'yard', 0, -200, [[PROCESS.runYard, 1]], [q(GOOD.steelwork, 2), q(GOOD.masonry, 2)]),
     site({ id: SITE.colonyCanteen, key: 'colonyCanteen', name: 'Railway colony canteen', region: REGION.junction }, 'kitchen', -350, -600, [[PROCESS.localKitchen, 4]]),
   ],
 

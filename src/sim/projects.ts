@@ -16,7 +16,7 @@ import { available, crewAt, draw, type RoundWork } from './round';
 import { timetable } from './trains';
 
 /** Whether a round of the year suits a stage. */
-const suits = (c: Ctx, season: readonly number[]): boolean => season.length === 0 || season.includes(roundOfYear(c.s.length, c.w.clock.round));
+export const suits = (c: Ctx, season: readonly number[]): boolean => season.length === 0 || season.includes(roundOfYear(c.s.length, c.w.clock.round));
 /** The next round in which a stage can be worked. */
 function nextSuiting(c: Ctx, season: readonly number[]): number {
   let round = c.w.clock.round + 1;
