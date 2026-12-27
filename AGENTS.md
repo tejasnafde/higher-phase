@@ -33,6 +33,16 @@ Read `docs/DESIGN.md` and `docs/ARCHITECTURE.md` before you write anything.
 - No work or employer data in this repo. Commit only as the repo's configured
   git identity. Never use `--no-verify`. Merge, never rebase.
 
+## Commands
+pnpm is not installed globally here; corepack runs the version named in
+`package.json`.
+- `corepack pnpm install`: install into this worktree
+- `corepack pnpm typecheck`, `corepack pnpm test`, `corepack pnpm build`: the
+  three gates; all must pass before a commit is called done
+- `corepack pnpm dev`: dev server on port 5299. Stop it when you are done
+
+`docs/BUILD_PLAN.md` says who owns which folder and what each job delivers.
+
 ## This machine
 - 8 GB RAM, many agents at once, and the disk fills up (21 GB free on
   2026-12-27). The package manager is pnpm, so worktrees share one package

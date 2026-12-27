@@ -24,6 +24,8 @@ the same simulation and only **commands** travel:
    queued for a turn a little in the future (about 200 ms).
 2. Each peer sends its commands for turn N to the others.
 3. When a peer holds every seat's commands for turn N, it steps the sim.
+   A step is one turn. The clock of dispatch rounds moves inside the sim, so
+   speed, pause and ready are commands too.
 4. Every few turns peers compare a hash of the world state. A mismatch is a
    desync: the host sends a snapshot and the game resumes.
 
@@ -31,12 +33,11 @@ What this buys:
 - **Bandwidth is tiny** (a few hundred bytes a second), no matter how big the
   world is. Ten players is easy.
 - **A save file is a seed plus a command log.** Replays and bug reports come
-  for free.
+  for free. A save also holds a snapshot, so a long game resumes at once.
 - **Host migration is trivial.** Every peer already has the whole world. The
-  host only orders turns and runs the bots' seat; if it leaves, the next peer
-  in join order takes over.
+  host only orders turns; if it leaves, the next peer in join order takes over.
 - **Bots cost nothing extra.** They are part of the sim and produce the same
-  commands on every machine.
+  commands on every machine, inside the step, so those are never sent.
 
 The price: the sim must be exactly deterministic (see Sim rules).
 
@@ -60,7 +61,7 @@ down, LAN and direct connect still work.
 ## Modules (one owner each)
 | Folder | Job |
 |---|---|
-| `src/shared` | Contracts: world state, commands, events, constants, the goods and process tables |
+| `src/shared` | Contracts: world state, commands, events, module interfaces, fixed-point numbers, scenario data (goods, processes, groups, timetable) |
 | `src/sim` | The deterministic world: economy, planning solver, labour, ecology, contradictions, Congress, bots |
 | `src/net` | Lockstep sessions (offline, host, client), lobby, desync check, migration, transports |
 | `src/input` | Keyboard, mouse and gamepad to commands and menu navigation |
@@ -68,7 +69,7 @@ down, LAN and direct connect still work.
 | `src/ui` | Plan tables, flow maps, Congress, lobby, HUD |
 | `src/audio` | Procedural score and sound |
 | `src/main.ts` | Wiring and the frame loop only |
-| `signal/` | Reused from voidstrike |
+| `signal/` | Room codes and the relay; voidstrike's Worker is the model |
 | `desktop/` | Electron shell and installers |
 
 ## Sim rules
@@ -78,7 +79,9 @@ down, LAN and direct connect still work.
   between engines.
 - Iterate in a fixed order (arrays or sorted keys, never raw object or `Map`
   insertion order that depends on input timing).
-- The sim runs in a Web Worker so a heavy plan year never drops a frame.
+- The sim will run in a Web Worker so a heavy plan year never drops a frame.
+  Stage one calls it directly; the worker comes in behind `Session` once a
+  round has been measured.
 - `snapshot()`, `restore()` and `hash()` are part of the contract from day one.
 
 ## The planner and the three states (from brief 04 and review 05)
@@ -87,7 +90,9 @@ down, LAN and direct connect still work.
 - **Dispatch rounds.** A plan year is four rounds, the last for fitting and
   reconciliation. Each round reserves inputs from opening stocks, serves
   signed floors before other orders, and breaks equal ranks by rotating seat
-  and then order ID. Outputs post in the next round. Integer remainders carry.
+  and then order ID. Outputs post in the next round, except goods that last
+  only a round, such as meals and seats: those are used in it. Integer
+  remainders carry.
   No shipment is consumed twice.
 - **The planner** uses sparse lists, integer arithmetic, a fixed number of
   passes and fixed tie-breaking. "Until converged" always means a fixed cap.
