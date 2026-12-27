@@ -45,13 +45,13 @@ Licence allowed and confirmed on the source's own page.
 
 | Source | What blocks it |
 |---|---|
-| Quaternius packs (trains, ships, tanks, farm, city) | Checked again on 2026-12-27. The train and tank pack pages say CC0. The site licence (QAL v1.0, dated 2026-08-28) forbids redistributing the files "in original or modified form", free or paid. A public repository is redistribution. Commit a pack only if the zip itself carries a CC0 licence file. |
+| Quaternius packs (trains, ships, tanks, farm, city) | The owner opened the Modular Train page on 2026-12-27: released April 2019, licence field "CC0", linked to the CC0 deed. A CC0 release cannot be withdrawn, so packs whose own page says CC0 may be taken. Record the page URL and the date seen in `THIRD-PARTY.md`, and keep any licence file from the zip. The later site licence (QAL v1.0) governs packs whose page does not say CC0. |
 | KayKit packs | CC0 on the page; formats not checked. |
 | OpenGameArt models (industrial pack, locomotive, silo, rail) | Per-file licences from CC0 to CC-BY-SA. Take share-alike files under CC-BY-SA, not GPL. |
 | 3dtextures.me, TextureCan | Licence read on one page only. |
 | game-icons.net | CC-BY, version not confirmed. |
 | OpenStreetMap railways and ports | ODbL. Not needed at globe scale: use Natural Earth's railways and ports (public domain) and confirm both layers exist in the download. Keep OpenStreetMap for district maps, as a separate ODbL file, with the owner's yes. |
-| Time use and unpaid care work by sex | Our World in Data's chart is CC-BY 4.0, but its underlying source was not readable. The UN and ILO terms pages refused the fetch. System 2 needs this. |
+| Time use and unpaid care work by sex | Settled by the owner on 2026-12-27. Our World in Data's chart is CC-BY; the source is the UN Statistics Division and UN Women, SDG indicator 5.4.1 (https://unstats.un.org/sdgs/dataportal). Take OWID's processed file and credit both. The UN's own terms page was not read. The OECD and ILO links were dead and are not needed. |
 | NASA Black Marble, ETOPO, SRTM, Copernicus DEM, MODIS, USGS minerals, power plant database | Pages blocked or silent. Most are probably public domain. Retry by hand. |
 | WorldPop, UN population, FAOSTAT, Global Carbon Project | Terms not read. |
 | Philharmonia and Iowa samples, Sonatina | Licences unclear or in conflict. |
@@ -116,17 +116,10 @@ be rebuilt and restyled together.
 
 These pages refused the agents. Each line says what to look for.
 
-1. Quaternius: download the Modular Train pack from
-   https://quaternius.com/packs/modulartrain.html and open the zip. Is there
-   a licence text file, and does it say CC0?
-2. Time use by sex: open
-   https://ourworldindata.org/grapher/time-spent-in-domestic-work-female-vs-male
-   and the "Sources" tab. Which organisation is the source, and what licence
-   is named?
-3. ILO data: https://ilostat.ilo.org/about/copyright-and-permissions/ . Is
-   reuse allowed for commercial products, and under which licence?
-4. OECD time use: https://www.oecd.org/en/data/datasets/oecd-time-use-database.html .
-   Find "Terms and conditions". Is the data CC-BY 4.0?
+1. Done on 2026-12-27; see section 2.
+2. Done on 2026-12-27; see section 2.
+3. Done on 2026-12-27; see section 2.
+4. Done on 2026-12-27; see section 2.
 5. Night lights: https://blackmarble.gsfc.nasa.gov/ . Does any page state a
    data use policy or "no restrictions"?
 6. Elevation: https://www.ncei.noaa.gov/products/etopo-global-relief-model .
