@@ -26,6 +26,14 @@ const good = [
       burdens: [{ seat: 2, group: null, shifts: 0, goods: [{ good: 1, amount: 500 }] }],
     },
   },
+  { seat: 0, round: 1, type: 'placeBuilding', building: 0, spot: { ground: 0, x: 10, y: 11, turn: 3 }, start: true, crews: [{ group: 1, sex: 'men', shifts: 6000 }] },
+  { seat: 0, round: 1, type: 'placeLineWork', work: 0, place: { kind: 'ground', spot: { ground: 0, x: 10, y: 10, turn: 0, length: 7 } }, start: false, crews: [] },
+  { seat: 3, round: 1, type: 'placeLineWork', work: 1, place: { kind: 'stretch', stretch: 1 }, start: true, crews: [] },
+  { seat: 0, round: 1, type: 'demolish', what: { kind: 'track', track: 0 } },
+  { seat: 0, round: 1, type: 'assignCrews', project: 0, group: 1, sex: 'women', shifts: 2000 },
+  { seat: 0, round: 1, type: 'setBuildingUse', building: 0, use: null },
+  { seat: 3, round: 1, type: 'setRoute', service: 0, route: [1, 3] },
+  { seat: 0, round: 1, type: 'askForGoods', project: 0, from: 2, good: 7, amount: 1000 },
 ] as unknown as Command[];
 
 test('commands of every depth pass, and lose their pass with any field broken', () => {
@@ -50,6 +58,14 @@ test('commands of every depth pass, and lose their pass with any field broken', 
   for (const bad of [null, 1, 'ready', [], {}, { type: 'ready' }, { seat: 0, round: 0, type: 'toString' }, { seat: 0, round: 0, type: '__proto__' }]) {
     expect(isCommand(bad)).toBe(false);
   }
+});
+
+test('a kit and a rota line may name a project, and no other sort of thing', () => {
+  const kit = { seat: 2, round: 3, type: 'setKit', order: 2, site: 1, technique: 1, way: 'fitter', custody: 'commonPlan', service: 3 };
+  const rota = (project: unknown) => ({ seat: 0, round: 1, type: 'setRota', group: 0, week: [{ sex: 'men', kind: 'assigned', site: 1, process: null, shifts: 1000, project }] });
+  expect([kit, { ...kit, project: 4 }, rota(undefined), rota(0)].every(isCommand)).toBe(true);
+  for (const bad of [null, -1, 0.5, '4', {}]) expect(isCommand({ ...kit, project: bad }) || isCommand(rota(bad))).toBe(false);
+  expect(isCommand({ seat: 0, round: 1, type: 'placeBuilding', building: 0, spot: { ground: 0, x: 0, y: 0, turn: 4 }, start: true, crews: [] })).toBe(false);
 });
 
 test('junk of every sort is dropped without a throw', () => {
