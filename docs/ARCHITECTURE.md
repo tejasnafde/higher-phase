@@ -1,0 +1,98 @@
+# Architecture (v0)
+
+## Stack
+- TypeScript, Vite, three.js (WebGL2). Same stack as the owner's `voidstrike`
+  so tooling, the signaling Worker and the input lessons carry over.
+- Desktop shell: Electron, in `desktop/` as its own package so game work never
+  downloads it. One Chromium on both systems gives the same WebRTC, the same
+  Gamepad API (wired and Bluetooth) and the same JavaScript number behaviour.
+- The same build runs in a browser. That is the debug target: Playwright
+  screenshots, headless sim runs, two tabs as two players.
+- Tests: vitest for sim and net.
+
+## Multiplayer: peer-to-peer, no server we pay for
+
+### Deterministic lockstep
+A strategy game does not need a server that owns the world. Every peer runs
+the same simulation and only **commands** travel:
+
+1. A player's orders (place a complex, change a target, cast a vote) are
+   queued for a turn a little in the future (about 200 ms).
+2. Each peer sends its commands for turn N to the others.
+3. When a peer holds every seat's commands for turn N, it steps the sim.
+4. Every few turns peers compare a hash of the world state. A mismatch is a
+   desync: the host sends a snapshot and the game resumes.
+
+What this buys:
+- **Bandwidth is tiny** (a few hundred bytes a second), no matter how big the
+  world is. Ten players is easy.
+- **A save file is a seed plus a command log.** Replays and bug reports come
+  for free.
+- **Host migration is trivial.** Every peer already has the whole world. The
+  host only orders turns and runs the bots' seat; if it leaves, the next peer
+  in join order takes over.
+- **Bots cost nothing extra.** They are part of the sim and produce the same
+  commands on every machine.
+
+The price: the sim must be exactly deterministic (see Sim rules).
+
+### Finding each other and connecting
+- **Signaling:** a room code maps to one Durable Object on a Cloudflare Worker
+  on the free plan. It passes WebRTC offers, answers and ICE candidates.
+  `voidstrike/signal` already does this; this game reuses that Worker with its
+  own room namespace instead of deploying a second one.
+- **Transport:** WebRTC data channels, star topology through the host. Free
+  public STUN servers for NAT traversal.
+- **Fallback that still costs nothing:** when two peers cannot connect
+  directly (strict NAT), their commands go through the signaling WebSocket.
+  Lockstep traffic is small enough to stay inside the Worker free plan. A
+  twitch game cannot do this; a strategy game can.
+- **LAN:** direct connect by address for the same room or the same house.
+
+Limits to be honest about: the free plan has daily request caps, so the relay
+fallback is for the odd blocked peer, not for every match. If the Worker is
+down, LAN and direct connect still work.
+
+## Modules (one owner each)
+| Folder | Job |
+|---|---|
+| `src/shared` | Contracts: world state, commands, events, constants, the goods and process tables |
+| `src/sim` | The deterministic world: economy, planning solver, labour, ecology, contradictions, Congress, bots |
+| `src/net` | Lockstep sessions (offline, host, client), lobby, desync check, migration, transports |
+| `src/input` | Keyboard, mouse and gamepad to commands and menu navigation |
+| `src/render` | Globe, terrain, regions, complexes, traffic, weather, post-processing |
+| `src/ui` | Plan tables, flow maps, Congress, lobby, HUD |
+| `src/audio` | Procedural score and sound |
+| `src/main.ts` | Wiring and the frame loop only |
+| `signal/` | Reused from voidstrike |
+| `desktop/` | Electron shell and installers |
+
+## Sim rules
+- No `Math.random()`, no `Date`, no DOM, no timers. One seeded generator.
+- Whole numbers or fixed point for anything that feeds back into state. No
+  `Math.sin`, `Math.pow` or other functions whose last digit can differ
+  between engines.
+- Iterate in a fixed order (arrays or sorted keys, never raw object or `Map`
+  insertion order that depends on input timing).
+- The sim runs in a Web Worker so a heavy plan year never drops a frame.
+- `snapshot()`, `restore()` and `hash()` are part of the contract from day one.
+
+## World data
+The real Earth: coastlines, rivers and borders from Natural Earth, elevation
+from ETOPO (both public domain), baked at build time into a hex globe of a few
+thousand cells grouped into planning regions. Every source is listed in
+`THIRD-PARTY.md`.
+
+## Release
+GitHub Actions builds a signed and notarized macOS installer and an unsigned
+Windows installer, the same way as voidstrike.
+
+## Blood checkpoints
+Blood (github.com/anomalyco/blood) is pre-alpha; voidstrike already produced
+`bloodsim` in it. This game's candidates to give back, each small and useful
+on its own:
+1. A fixed-point number library with exact results on native and WebAssembly.
+2. A material-balance and linear-programming kernel (the plan solver), behind
+   the same interface as the TypeScript one, with a parity test.
+3. A lockstep command-log format and state hash.
+Each is a checkpoint only after the TypeScript version is fun and tuned.
