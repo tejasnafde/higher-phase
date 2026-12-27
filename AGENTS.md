@@ -13,10 +13,15 @@ Read `docs/DESIGN.md` and `docs/ARCHITECTURE.md` before you write anything.
   Marxist-Leninists. No parody, no gulag jokes, no "both sides" framing, no
   capitalist win path. Failure comes from real contradictions and honest
   errors. When you state what a text says, cite it (author, work, chapter).
-- **Assets are built here or are CC0 or public domain.** Sound, music and
-  effects are generated in code. Models may come from Blender Python scripts
-  in `assets/blender/`. Every outside file is listed in `THIRD-PARTY.md` with
-  its source and licence. A download link is not a licence.
+- **Assets are built here or come in under an allowed licence.** The table
+  in `THIRD-PARTY.md` says which licences are allowed, and `docs/assets/`
+  says what to take and what to make. Models made here come from Blender
+  Python scripts in `assets/blender/`. Every outside file is listed in
+  `THIRD-PARTY.md` with its source and licence in the same commit. A download
+  link is not a licence. Never add GPL or AGPL code written by others.
+- **Make it, do not trace it.** Work in the style of an artist still in
+  copyright is made from scratch: no tracing, no sampling, no redrawing of
+  one specific work.
 - **The corpus is read only.** `../radicalize-me-v2/data/corpus` may be read
   for research. Never edit it, and never copy its texts into this repo: quote
   short passages with a citation.

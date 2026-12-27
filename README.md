@@ -13,3 +13,5 @@ Status: design and research. No game code yet.
 - `docs/THEORY.md`: the literature behind each system
 - `docs/research/`: research briefs
 - `AGENTS.md`: rules for agents working here
+- `LICENSE.md`: GPL 3.0 or later for code, CC-BY-SA 4.0 for everything else
+- `THIRD-PARTY.md`: outside material and the licences we accept
