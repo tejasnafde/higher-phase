@@ -7,6 +7,7 @@ import { FIXED_ZERO, type Fixed } from '../shared/fixed';
 import type { BuildingTypeId, DraftId, GroundId, GroupId, LineId, LineWorkId, OrderId, PlotId, PowerId, ReceiptId, SeatId, SiteId, TechniqueId } from '../shared/ids';
 import type { IntentType } from '../shared/input';
 import type { FindScenario, Lobby } from '../shared/net';
+import type { RenderQuality } from '../shared/render';
 import type { Scenario } from '../shared/scenario';
 import type { SimApi } from '../shared/sim';
 import type { AmendmentTerms, DraftTerms, WorldState } from '../shared/state';
@@ -60,7 +61,7 @@ export interface Held {
   amount: Fixed;
 }
 
-export interface Settings { master: number; score: number; effects: number; largeText: boolean; stillness: boolean }
+export interface Settings { master: number; score: number; effects: number; largeText: boolean; stillness: boolean; /** Null where the map has no levels to choose from. */ quality: RenderQuality | null }
 
 export interface Model {
   screen: Screen;
@@ -168,7 +169,7 @@ export function openingModel(seat: SeatId | null = null): Model {
   return {
     screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, radial: null,
     notice: null, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', shown: null,
-    settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false },
+    settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null },
     setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '' },
   };
 }

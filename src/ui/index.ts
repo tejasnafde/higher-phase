@@ -59,6 +59,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const { input } = deps;
   const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, mode: { kind: 'inspect' }, alerts: [], covered: { left: 0, top: 0, right: 0, bottom: 0 }, still: false };
   let model: Model = openingModel();
+  if (deps.renderer.setQuality) model = { ...model, settings: { ...model.settings, quality: deps.renderer.quality ?? 'medium' } };
   let frame: Frame | null = null;
   let session: Session | null = null;
   let lobby: Lobby | null = null;
@@ -173,7 +174,9 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       case 'eraseSave': saves = saves.filter((_, n) => n !== e.save); writeSaves(saves); break;
       case 'lobby': if (lobby) e.act(lobby); break;
       case 'leaveLobby': lobby?.leave(); leaveLobby(); break;
-      case 'settings': for (const part of ['master', 'score', 'effects'] as const) deps.audio.setVolume(part, e.settings[part] / 10); break;
+      case 'settings': for (const part of ['master', 'score', 'effects'] as const) deps.audio.setVolume(part, e.settings[part] / 10);
+        if (e.settings.quality !== null) deps.renderer.setQuality?.(e.settings.quality);
+        break;
       case 'quit': session = null; frame = null; problem = null; waitingFor = []; deps.onQuit(); break;
     }
   }
