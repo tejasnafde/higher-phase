@@ -1,7 +1,7 @@
 // The plan on the desk. It is a list of unsent commands; adopting it sends them.
 // withDesk shows the world as those commands would leave the plan. It works out
 // no consequences: shortages come from the planner.
-import type { PlanDraft, PlanningAct, PlanningCommand } from '../shared/commands';
+import { isBuildAct, type PlanDraft, type PlanningAct, type PlanningCommand } from '../shared/commands';
 import { weekPerCrew } from '../shared/opening';
 import type { Scenario } from '../shared/scenario';
 import type { OrderState, WorldState } from '../shared/state';
@@ -20,6 +20,15 @@ function subject(c: PlanningAct): string {
     case 'setService': return `${c.type}:${c.service}`;
     case 'setTechnique': case 'setGovernance': return `${c.type}:${c.site}`;
     case 'setSocialProduct': return c.type;
+    case 'placeBuilding': return `place:${c.spot.ground}:${c.spot.x}:${c.spot.y}`;
+    case 'placeLineWork': return c.place.kind === 'stretch' ? `stretch:${c.place.stretch}` : `place:${c.place.spot.ground}:${c.place.spot.x}:${c.place.spot.y}`;
+    case 'startProject': case 'pauseProject': case 'cancelProject': return `project:${c.project}`;
+    case 'demolish': return c.what.kind === 'building' ? `demolish:building:${c.what.building}` : `demolish:track:${c.what.track}`;
+    case 'rankProject': return `${c.type}:${c.project}`;
+    case 'assignCrews': return `${c.type}:${c.project}:${c.group}:${c.sex}`;
+    case 'setBuildingUse': return `${c.type}:${c.building}`;
+    case 'setRoute': return `${c.type}:${c.service}`;
+    case 'askForGoods': return `${c.type}:${c.project}:${c.from}:${c.good}`;
   }
 }
 function limitSubject(l: Extract<PlanningAct, { type: 'setLimit' }>['limit']): string {
@@ -97,6 +106,7 @@ export function applyPlanning(state: WorldState, scenario: Scenario, c: Planning
       break;
     }
     case 'train': break; // Shown in the list of changes; the class itself is the sim's work.
+    default: break; // Building acts are listed too; showing them on the desk's copy is job 4b of docs/BUILD_PLAN.md.
   }
 }
 
@@ -110,7 +120,7 @@ export function withDesk(state: WorldState, scenario: Scenario, desk: PlanDraft)
 /** Lays a command on the desk. One that only restores what stands takes the change off again. */
 export function putOnDesk(state: WorldState, scenario: Scenario, desk: PlanDraft, c: PlanningCommand): PlanDraft {
   const others = desk.commands.filter((d) => subject(d) !== subject(c));
-  if (c.type !== 'train' && c.type !== 'offerOrder' && c.type !== 'signOrder') {
+  if (!isBuildAct(c) && c.type !== 'train' && c.type !== 'offerOrder' && c.type !== 'signOrder') {
     const before = withDesk(state, scenario, { ...desk, commands: others });
     const after = withDesk(state, scenario, { ...desk, commands: [...others, c] });
     if (sameEffect(before, after, c)) return { ...desk, commands: others };

@@ -6,6 +6,7 @@ import { FIXED_ONE, formatFixed, type Fixed } from '../shared/fixed';
 import type { SessionProblem } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
 import type { BotReason, CongressStage, Remedy, ShortageLink, WorldState } from '../shared/state';
+import type { StallReason, WorkWhat } from '../shared/works';
 import type { ComparisonRow, Fallback, Measure, OrderTerms, PledgeThing, WorkKind } from '../shared/terms';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -47,6 +48,7 @@ export const REFUSED: Record<RefusalReason, string> = {
   oldVersion: 'The draft has changed since you read it.', noVote: 'This seat has no vote.', limitReached: 'You have used what the rules give each seat.',
   needsCongress: 'Only a Congress can decide that.', notCreditor: 'Only the council it is owed to can release a promise.',
   startsSuspended: 'New starts are suspended until the next Congress agrees something.', slotTaken: 'The place on that train is taken.', notPossible: 'That cannot be done here.',
+  badGround: 'It cannot stand there.', trainGone: 'That train has left. The change holds from the next round.',
 };
 export const PROBLEM: Record<SessionProblem, string> = {
   roomNotFound: 'No room answers to that code.', roomFull: 'Every seat in that room is taken.', cannotConnect: 'The other side cannot be reached.',
@@ -63,6 +65,18 @@ export const groupName = (n: Names, id: number): string => n.scenario.groups[id]
 export const serviceName = (n: Names, id: number | null): string => (id === null ? 'no train' : n.scenario.services[id]?.name ?? '');
 export const techniqueName = (n: Names, id: number): string => n.scenario.techniques[id]?.name ?? '';
 export const orderTitle = (n: Names & { state: WorldState }, id: number | null): string => n.state.orders.find((o) => o.id === id)?.title ?? 'a new order';
+export const buildingName = (n: Names, id: number): string => n.scenario.map?.buildingTypes[id]?.name ?? '';
+export const standingName = (n: Names, id: number): string => { const b = n.state?.works?.buildings.find((x) => x.id === id); return b ? buildingName(n, b.type) : 'A building'; };
+/** What a project is for, in a few words. */
+export function workName(n: Names, w: WorkWhat): string {
+  switch (w.kind) {
+    case 'building': return uncap(buildingName(n, w.type));
+    case 'line': return uncap(n.scenario.map?.lineWorks[w.work]?.name ?? '') + (w.place.kind === 'stretch' ? `, ${n.scenario.map?.stretches[w.place.stretch]?.name ?? ''}` : '');
+    case 'demolish': return `taking down ${uncap(standingName(n, w.building))}`;
+    case 'lift': return 'lifting a siding';
+  }
+}
+export const projectName = (n: Names, id: number): string => { const p = n.state?.works?.projects.find((x) => x.id === id); return p ? workName(n, p.what) : 'a project'; };
 /** "2 of Grain (wagon load)" reads badly in every language; a figure, a name and no more reads in all of them. */
 export const goods = (n: Names, amount: Fixed, good: number): string => `${fig(amount)} ${goodName(n, good).toLocaleLowerCase()}`;
 
@@ -106,6 +120,20 @@ export function linkLine(n: Names, l: ShortageLink): { what: string; figure: str
     case 'path': return { what: `${l.what === 'freight' ? 'Wagon places' : 'Seats'} short on ${n.scenario.paths[l.path]?.name ?? ''}`, figure: fig(l.short) };
     case 'reserve': return { what: `${goodName(n, l.good)} held back at ${siteName(n, l.site)}`, figure: fig(l.held) };
     case 'ecology': return { what: `${n.scenario.stocks[l.stock]?.name ?? ''} over its limit`, figure: fig(l.over) };
+    case 'project': return { what: `${cap(projectName(n, l.project))} stands still: ${stallLine(n, l.reason)}`, figure: '' };
+    case 'stretch': return { what: `Freight slots short between ${n.scenario.map?.stretches[l.stretch]?.name ?? ''}`, figure: fig(l.short) };
+    case 'loading': return { what: `${regionName(n, l.region)} cannot load or unload it all`, figure: fig(l.short) };
+  }
+}
+
+/** Why a project stands still, to follow a colon. */
+export function stallLine(n: Names, r: StallReason): string {
+  switch (r.kind) {
+    case 'startsSuspended': return 'new starts are suspended';
+    case 'goods': return `${goods(n, r.short, r.good)} short`;
+    case 'kit': return 'its kit has not come';
+    case 'season': return `it waits for ${roundName(n.scenario.length, r.nextRound)}`;
+    case 'crew': return `${fig(r.short)} shifts short`;
   }
 }
 
@@ -121,6 +149,9 @@ export function remedyLine(n: Names, r: Remedy): { what: string; cost: string } 
     case 'askSeat': return { what: `Ask ${seatName(n, r.seat)} for ${goods(n, r.amount, r.good)}`, cost: 'Only the giver can raise an order' };
     case 'lengthenWeek': return { what: `${fig(r.shifts)} more shifts from ${groupName(n, r.group)}`, cost: 'Their week grows' };
     case 'fitKit': return { what: `${techniqueName(n, r.technique)}, with a kit`, cost: by(r.readyRound) };
+    case 'build': return { what: `Build ${uncap(buildingName(n, r.building))} at ${regionName(n, r.region)}`, cost: by(r.readyRound) };
+    case 'lineWork': return { what: `${n.scenario.map?.lineWorks[r.work]?.name ?? ''}, ${n.scenario.map?.stretches[r.stretch]?.name ?? ''}`, cost: by(r.readyRound) };
+    case 'staffProject': return { what: `${fig(r.shifts)} more shifts on ${projectName(n, r.project)}`, cost: 'Those crews leave other work, or their week grows' };
   }
 }
 

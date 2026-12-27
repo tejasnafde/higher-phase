@@ -7,7 +7,7 @@ import type { MinuteEntry, WorldState } from '../../shared/state';
 import type { Scenario, WinCondition } from '../../shared/scenario';
 import { go, openPanel, refuse, type Env, type Game, type Model, type Result, type Settings } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, fig, goodName, groupName, list, orderTitle, plural, regionName, roundName, seatName, siteName } from '../words';
+import { cap, fig, goodName, groupName, list, orderTitle, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
 import { button, caption, cell, choice, setting } from './parts';
 import { proposalLines } from './panels';
 
@@ -149,6 +149,10 @@ export function minuteLine(env: Game, e: MinuteEntry): string {
     case 'returned': return `${regionName(env, w.region)} came back to the common plan.`;
     case 'crisisOpened': case 'crisisClosed': { const c = env.state.crises.find((x) => x.id === w.crisis); return `${cap(c?.kind ?? 'A crisis')} ${w.kind === 'crisisOpened' ? 'opened' : 'closed'}${c ? ` at ${regionName(env, c.region)}` : ''}.`; }
     case 'deaths': return `${w.people} people died at ${regionName(env, w.region)}, of ${w.cause}.`;
+    case 'workBegun': case 'workFinished': case 'workGivenUp': {
+      const land = w.landOf === null ? '' : `, on land held by ${groupName(env, w.landOf)}`;
+      return `${{ workBegun: 'Begun', workFinished: 'Finished', workGivenUp: 'Given up' }[w.kind]} at ${siteName(env, w.site)}: ${workName(env, w.work)}${land}.`;
+    }
   }
 }
 
@@ -173,6 +177,7 @@ export function conditionLine(n: { scenario: Scenario; state?: WorldState }, c: 
     case 'reserveKept': return `${fig(c.amount)} ${goodName(n, c.good).toLocaleLowerCase()} kept whole at ${siteName(n, c.site)}`;
     case 'insideLimits': return `Inside its limit: ${list(c.stocks.map((s) => n.scenario.stocks[s]?.name.toLocaleLowerCase() ?? ''))}`;
     case 'longestWeekCut': return `The longest week is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and no one's is longer`;
+    case 'groupWeekCut': return `The week of ${c.groups.map((g) => `${uncap(groupName(n, g.group))} (${g.sex})`).join(' or ')} is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and no one's is longer`;
     case 'hoursPerDay': return `No more than ${fig(c.hours)} hours of work a day, paid and unpaid`;
     case 'deliveriesVoluntary': return 'Every delivery runs on its giver\'s word';
     case 'noEmergencyOrders': return 'No emergency order is used';

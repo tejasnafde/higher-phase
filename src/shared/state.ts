@@ -9,8 +9,9 @@
 import type { Fixed } from './fixed';
 import type {
   AccusedId, AmendmentId, AppealId, BandId, CauseId, ClaimId, ColumnId, CrisisId, DraftId, ForceId, GoodId,
-  GroupId, KitId, KitTypeId, LineId, OfficeId, OrderId, PathId, PledgeId, PowerId, ProcessId, ProposalId,
-  ReceiptId, RegionId, RunId, SeatId, ServiceId, SiteId, SkillId, StockId, TechniqueId, ThesisId,
+  GroupId, KitId, KitTypeId, LineId, OfficeId, OrderId, PathId, PledgeId, PowerId, ProcessId, ProjectId, ProposalId,
+  ReceiptId, RegionId, RunId, SeatId, ServiceId, SiteId, SkillId, StockId, StretchId, TechniqueId, ThesisId,
+  BuildingTypeId, LineWorkId,
 } from './ids';
 import type { CauseKind, OrderBasis, ReserveDef } from './scenario';
 import type {
@@ -18,6 +19,7 @@ import type {
   OrderTerms, PlanningAccess, PlanningReach, PledgeTerms, PowerFunction, Quantity, RotaLine, SettlementOffer,
   SkilledCrews, SocialProductCut, SupplyMode, ThesisTerms, VotingRule,
 } from './terms';
+import type { StallReason, WorksState, WorkWhat } from './works';
 
 /** Where the game stands. The clock runs only in dispatch; every other phase waits for ready commands. */
 export type Phase = 'revision' | 'dispatch' | 'congress' | 'ended';
@@ -97,6 +99,8 @@ export interface WorldState {
   accused: AccusedState[];
   /** Crises, running and past. */
   crises: CrisisState[];
+  /** Projects, buildings, sidings and trains. Present only when the scenario has a map. */
+  works?: WorksState;
   /** Progress towards winning and towards defeat. */
   verdict: VerdictState;
   /** The minutes: append only. */
@@ -426,6 +430,8 @@ export interface ServiceState {
   window: number;
   /** Whether it goes first in a shared window. */
   priority: boolean;
+  /** The paths it runs now, in order, when a council has sent it another way; left out while it keeps to the scenario's route. */
+  route?: PathId[];
 }
 
 /** An ecological stock in play. */
@@ -547,7 +553,13 @@ export type Remedy =
   /** Lengthen a week. */
   | { kind: 'lengthenWeek'; group: GroupId; shifts: Fixed }
   /** Build and wait. */
-  | { kind: 'fitKit'; site: SiteId; technique: TechniqueId; readyRound: number };
+  | { kind: 'fitKit'; site: SiteId; technique: TechniqueId; readyRound: number }
+  /** Put up a building. The player picks the spot on the map. */
+  | { kind: 'build'; building: BuildingTypeId; region: RegionId; readyRound: number }
+  /** Work on the line, at the stretch that binds. */
+  | { kind: 'lineWork'; work: LineWorkId; stretch: StretchId; readyRound: number }
+  /** Put more crews on a project. */
+  | { kind: 'staffProject'; project: ProjectId; shifts: Fixed };
 
 /** One link in the chain behind a shortage, from the need back to the limit. */
 export type ShortageLink =
@@ -566,7 +578,13 @@ export type ShortageLink =
   /** A reserve is protected. */
   | { kind: 'reserve'; site: SiteId; good: GoodId; held: Fixed }
   /** An ecological limit binds. */
-  | { kind: 'ecology'; stock: StockId; over: Fixed };
+  | { kind: 'ecology'; stock: StockId; over: Fixed }
+  /** A building project stands still, and why. */
+  | { kind: 'project'; project: ProjectId; reason: StallReason }
+  /** One stretch sets what the whole path can carry. */
+  | { kind: 'stretch'; stretch: StretchId; short: Fixed }
+  /** The district cannot load or unload fast enough. */
+  | { kind: 'loading'; region: RegionId; short: Fixed };
 
 /** Why the plan does not close. It never says 'infeasible'. */
 export interface ShortageCard {
@@ -588,6 +606,8 @@ export interface ShortageCard {
   goesWithout: { group: GroupId; short: Fixed }[];
   /** What can be done about it, in a fixed order. */
   remedies: Remedy[];
+  /** The project that stands still, on a card in WorksState.stalls. Then good and short are what it waits for. */
+  project?: ProjectId;
 }
 
 // Technique.
@@ -612,6 +632,8 @@ export interface KitState {
   custody: Custody;
   /** The five lamps of a transfer that equalises. */
   lamps: TransferLamps;
+  /** The building project it is for. Left out when it goes into a site as it is. */
+  project?: ProjectId;
 }
 
 /** The five lamps. An unlit lamp names the delegation that holds the dependency; null means lit. */
@@ -1059,7 +1081,9 @@ export interface MinuteEntry {
     | { kind: 'settlementOffered' | 'settlementBroken'; region: RegionId; offer: SettlementOffer }
     | { kind: 'withdrew' | 'returned'; region: RegionId }
     | { kind: 'crisisOpened' | 'crisisClosed'; crisis: CrisisId }
-    | { kind: 'deaths'; region: RegionId; people: number; cause: 'hunger' | 'fighting' | 'disease' | 'accident' };
+    | { kind: 'deaths'; region: RegionId; people: number; cause: 'hunger' | 'fighting' | 'disease' | 'accident' }
+    /** Something was begun, finished, given up or taken down. Building on land that somebody holds is entered with its holder. */
+    | { kind: 'workBegun' | 'workFinished' | 'workGivenUp'; site: SiteId; work: WorkWhat; landOf: GroupId | null };
 }
 
 /** How the game ended. */

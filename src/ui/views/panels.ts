@@ -8,7 +8,8 @@ import { cards, deskOf, gapOf, localRegions, planned } from '../look';
 import { changePanel, closePanel, go, openPanel, refuse, send, type Game, type Model, type Panel, type Result } from '../model';
 import { h, type VNode } from '../vnode';
 import {
-  crewCount, fig, goodName, goods, groupName, linkLine, plural, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, techniqueName, termsLine,
+  buildingName, crewCount, fig, goodName, goods, groupName, linkLine, plural, projectName, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, standingName, techniqueName, termsLine,
+  uncap,
 } from '../words';
 import { firstThesis } from './congress';
 import { button, caption, choice, lay, setting, stepped } from './parts';
@@ -164,6 +165,17 @@ export function actLine(env: Game, c: PlanningAct): string {
     case 'setGovernance': return `How ${siteName(env, c.site)} is run`;
     case 'setSocialProduct': return 'How the social product is cut';
     case 'freeGood': return `${goodName(env, c.good)} at ${regionName(env, c.region)}: ${c.free ? 'free to all' : 'by labour'}`;
+    case 'placeBuilding': return `${buildingName(env, c.building)}: ${c.start ? 'begin' : 'mark out'}`;
+    case 'placeLineWork': return `${env.scenario.map?.lineWorks[c.work]?.name ?? ''}: ${c.start ? 'begin' : 'mark out'}`;
+    case 'startProject': return `Go on with ${projectName(env, c.project)}`;
+    case 'pauseProject': return `Pause ${projectName(env, c.project)}`;
+    case 'cancelProject': return `Give up ${projectName(env, c.project)}`;
+    case 'demolish': return c.what.kind === 'track' ? 'Lift a siding' : `Take down ${uncap(standingName(env, c.what.building))}`;
+    case 'rankProject': return `Another place in the queue for ${projectName(env, c.project)}`;
+    case 'assignCrews': return `${groupName(env, c.group)}, ${c.sex}: ${fig(c.shifts)} shifts on ${projectName(env, c.project)}`;
+    case 'setBuildingUse': return `${standingName(env, c.building)}: ${c.use === null ? 'shut' : 'put to another use'}`;
+    case 'setRoute': return `${serviceName(env, c.service)}: another way`;
+    case 'askForGoods': return `Ask ${seatName(env, c.from)} for ${goods(env, c.amount, c.good)}`;
   }
 }
 

@@ -3,6 +3,7 @@
 // only copies and adds up what the scenario says; no rule is worked here.
 import { inSeason } from './calendar';
 import { div, FIXED_ONE, FIXED_ZERO, maxFixed, mul, sub, sum, type Fixed } from './fixed';
+import { openingWorks } from './ground';
 import type { GoodId, RegionId, SeatId } from './ids';
 import type { ProcessDef, Scenario, SiteDef } from './scenario';
 import type { DistrictState, GroupState, SiteReport, WorldState } from './state';
@@ -107,7 +108,7 @@ export function openingState(scenario: Scenario, seed: number, players: readonly
         passengerSeats: p.passengerSeats, reserved: [], closedBy: band ? { kind: 'band', band: band.id } : null,
       };
     }),
-    services: scenario.services.map((s) => ({ id: s.id, runs: true, window: s.window, priority: s.priority })),
+    services: scenario.services.map((s) => ({ id: s.id, runs: s.idleAtStart !== true, window: s.window, priority: s.priority })),
     stocks: scenario.stocks.map((s) => ({
       id: s.id, level: s.opening, byRegion: scenario.regions.map(() => FIXED_ZERO),
       insideLimit: s.dangerIs === 'above' ? s.opening <= s.limit : s.opening >= s.limit, crossed: false,
@@ -160,6 +161,8 @@ export function openingState(scenario: Scenario, seed: number, players: readonly
       reconveneOffered: false,
     },
     minutes: [], end: null,
+    // Left out, and so out of the bytes and the hash, in a scenario without a map.
+    ...(scenario.map ? { works: openingWorks(scenario) } : {}),
   };
   // A deep copy with nothing shared: a step changes the state in place, and must reach neither the
   // scenario nor, through a common array, the reported state. structuredClone would keep such sharing.

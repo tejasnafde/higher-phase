@@ -25,6 +25,9 @@ function placeOfLink(l: ShortageLink): Target | null {
     case 'process': case 'mastery': case 'shifts': case 'reserve': return { kind: 'site', site: l.site };
     case 'path': return { kind: 'path', path: l.path };
     case 'ecology': return null;
+    case 'project': return { kind: 'project', project: l.project };
+    case 'stretch': return { kind: 'stretch', stretch: l.stretch };
+    case 'loading': return { kind: 'region', region: l.region };
   }
 }
 

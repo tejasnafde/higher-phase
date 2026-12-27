@@ -12,6 +12,7 @@ import type {
   BySex, ComparisonRow, ForceInstrument, Governance, MandateTerms, Measure, OrderTerms,
   PlanningAccess, PlanningReach, PowerFunction, Quantity, RotaLine, Sex, SkilledCrews, SocialProductCut, VotingRule,
 } from './terms';
+import type { MapDef } from './works';
 
 /** A game, whole: the corridor, a later scenario or the campaign. */
 export interface Scenario {
@@ -81,6 +82,8 @@ export interface Scenario {
   defeat: DefeatCondition[];
   /** Numbers that govern the systems. */
   rules: RulesDef;
+  /** The ground, the lines in detail and what can be built. Left out in a scenario played without building. */
+  map?: MapDef;
 }
 
 /** A place on the maps, in whole numbers so that every peer agrees. */
@@ -347,6 +350,11 @@ export interface GroupDef {
   division: string | null;
   /** How far it can reach basic services: one is full access. */
   access: { good: GoodId; share: Fixed }[];
+  /**
+   * For people who come for the season: the rounds of the year (from 1) in which they are here, the home they come
+   * from, the service that brings them and the seats it takes. Crews without a seat stay away. Left out for residents.
+   */
+  comes?: { rounds: number[]; from: string; service: ServiceId; seats: Fixed };
 }
 
 /** A stretch of rail, road, river, sea or air. */
@@ -391,6 +399,8 @@ export interface ServiceDef {
   passengerSeats: Fixed;
   /** Goes first when two services share a path and a window. The other's last wagon waits a round. */
   priority: boolean;
+  /** Rolling stock that stands spare when the game opens. A council can put it on the line. */
+  idleAtStart?: boolean;
 }
 
 /** A sort of machine kit. */
@@ -712,6 +722,11 @@ export type WinCondition =
   | { kind: 'insideLimits'; stocks: StockId[] }
   /** The longest combined week of any crews is this many shifts shorter than at the start, and no one's is longer. */
   | { kind: 'longestWeekCut'; shifts: Fixed }
+  /**
+   * The combined week of at least one of these named crews is this many shifts shorter than at the opening, and
+   * no one's is longer. More than one is named so that a gain at either end of the line counts.
+   */
+  | { kind: 'groupWeekCut'; groups: { group: GroupId; sex: Sex }[]; shifts: Fixed }
   /** Paid and unpaid work per adult per day, at most, in every group. */
   | { kind: 'hoursPerDay'; hours: Fixed }
   /** Every delivery runs on its giver's word. */

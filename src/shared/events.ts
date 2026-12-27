@@ -4,13 +4,14 @@
 import type { CommandType, RefusalReason } from './commands';
 import type { Fixed } from './fixed';
 import type {
-  AccusedId, AmendmentId, AppealId, BandId, CauseId, ColumnId, CrisisId, DraftId, ForceId, GoodId, GroupId, KitId,
-  LineId, OrderId, PathId, PledgeId, PowerId, ProcessId, ProposalId, ReceiptId, RegionId, SeatId, ServiceId,
-  SiteId, StockId, TechniqueId, ThesisId,
+  AccusedId, AmendmentId, AppealId, BandId, BuildingId, CauseId, ColumnId, CrisisId, DraftId, ForceId, GoodId, GroupId, KitId,
+  LineId, OrderId, PathId, PledgeId, PowerId, ProcessId, ProjectId, ProposalId, ReceiptId, RegionId, SeatId, ServiceId,
+  SiteId, StockId, StretchId, TechniqueId, ThesisId, TrackId,
 } from './ids';
 import type { CongressStage, DistrictState, EndState, Phase, Ruling } from './state';
 import type { CauseKind } from './scenario';
 import type { SettlementOffer } from './terms';
+import type { StallReason, WorkWhat } from './works';
 
 /** One thing that happened. Events of a step come in the order they happened. */
 export type SimEvent =
@@ -31,8 +32,8 @@ export type SimEvent =
   // Work, freight and need.
   /** A process ran. */
   | { type: 'worked'; site: SiteId; process: ProcessId; runs: Fixed }
-  /** A site stood idle for want of something. */
-  | { type: 'stoodIdle'; site: SiteId; process: ProcessId; want: 'crew' | 'inputs' | 'slots' | 'mastery' }
+  /** A site stood idle for want of something: with 'inputs', of which good, and in which building when it was one that a player put up. */
+  | { type: 'stoodIdle'; site: SiteId; process: ProcessId; want: 'crew' | 'inputs' | 'slots' | 'mastery'; good?: GoodId; building?: BuildingId }
   /** A shipment left. */
   | { type: 'dispatched'; receipt: ReceiptId; good: GoodId; amount: Fixed; service: ServiceId }
   /** All that was ordered arrived. */
@@ -55,6 +56,44 @@ export type SimEvent =
   | { type: 'longestWeekChanged'; group: GroupId; sex: 'women' | 'men'; perCrew: Fixed; before: Fixed }
   /** An ecological stock left its limit or came back inside. */
   | { type: 'limitCrossed'; stock: StockId; inside: boolean }
+
+  // Building. Sent only in scenarios with a map.
+  /** A project was marked out on the ground or the line. */
+  | { type: 'projectPlaced'; project: ProjectId; site: SiteId; seat: SeatId; what: WorkWhat }
+  /** Work began, or went on after a pause. */
+  | { type: 'constructionStarted'; project: ProjectId; site: SiteId }
+  /** The next stage of a project was reached. */
+  | { type: 'constructionStage'; project: ProjectId; site: SiteId; stage: number }
+  /** Goods were brought to a project. */
+  | { type: 'goodsDelivered'; project: ProjectId; site: SiteId; good: GoodId; amount: Fixed }
+  /** A project came to a stand, or stands for a new reason. */
+  | { type: 'constructionStalled'; project: ProjectId; site: SiteId; reason: StallReason }
+  /** Its council paused it. */
+  | { type: 'constructionPaused'; project: ProjectId; site: SiteId }
+  /** A project was finished. What it made is named; all three are null for a demolition. */
+  | { type: 'constructionCompleted'; project: ProjectId; site: SiteId; building: BuildingId | null; track: TrackId | null; stretch: StretchId | null }
+  /** A project was given up. */
+  | { type: 'projectCancelled'; project: ProjectId; site: SiteId }
+  /** A building was opened for a use, or shut with null. */
+  | { type: 'buildingUse'; building: BuildingId; site: SiteId; use: number | null }
+  /** A delegation was asked for what a project needs. */
+  | { type: 'goodsAsked'; project: ProjectId; by: SeatId; seat: SeatId; good: GoodId; amount: Fixed }
+  /** Crews came to a place of work: to a project, or to a district for the season. */
+  | { type: 'crewArrived'; group: GroupId; crews: Fixed; site: SiteId; project: ProjectId | null }
+  /** A path can carry more or less than before, and this stretch sets it. */
+  | { type: 'pathCapacity'; path: PathId; slots: Fixed; tightest: StretchId }
+
+  // Trains, as the round runs. The books are still written when the round closes.
+  /** A train left with this much on it. */
+  | { type: 'trainDeparted'; service: ServiceId; region: RegionId; freight: Fixed; seats: Fixed }
+  /** A train stands at a signal: behind another, or because the path is closed when behind is null. */
+  | { type: 'trainHeld'; service: ServiceId; path: PathId; stretch: StretchId | null; behind: ServiceId | null }
+  /** A train that was held goes on. */
+  | { type: 'trainReleased'; service: ServiceId; path: PathId }
+  /** A train came in. */
+  | { type: 'trainArrived'; service: ServiceId; region: RegionId }
+  /** A council sent a service another way. */
+  | { type: 'trainRerouted'; service: ServiceId; route: PathId[] }
 
   // Orders and promises.
   /** Giver and recipient have both signed an order, or a Congress adopted it. */
