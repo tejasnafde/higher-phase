@@ -18,9 +18,13 @@ checkpoints. Work may be reused from `../voidstrike` (same stack; its
 ## State
 - Repo: one commit of docs on `main`, local only. Switchboard project
   "higher-phase" is added and the owner has allowed chats in it.
-- Four research briefs are being written into `docs/research/` (01 to 04) by
-  Opus agents of the first chat. They are not committed. When all four files
-  exist, read them and commit them. If one is missing after an hour, redo it.
+- Four research briefs are committed in `docs/research/` (01 to 04), written
+  by Opus agents that read their sources in excerpts, not whole books. Read
+  all four before you answer the owner: each ends with corrections to
+  `DESIGN.md` and a "Not found" list. Known cautions: the delegation profiles
+  in 03 are design judgement, not sourced; the corpus's main Great Leap
+  source denies mass starvation, so do not model famine on it alone; the
+  solver in 04 is not benchmarked and several comparables rest on memory.
 
 ## Owner's answers on 2026-12-27 (answer the two questions in your first reply)
 1. Question: are lines chosen in the lobby and fixed, or can players

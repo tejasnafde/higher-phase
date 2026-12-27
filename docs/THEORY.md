@@ -7,7 +7,7 @@ what is missing. The corpus is `radicalize-me-v2/data/corpus/*.jsonl`
 ## What the corpus holds (title counts, 2026-12-27)
 | Topic | In the corpus |
 |---|---|
-| Transition, the commune state | Lenin collected works (3,200+ documents: State and Revolution, Immediate Tasks, Tax in Kind, A Great Beginning), Critique of the Gotha Programme, Anti-Duhring |
+| Transition, the commune state | Lenin collected works (3,200+ documents: drafts of Immediate Tasks, Tax in Kind, A Great Beginning), parts of Anti-Duhring. Not held, despite title matches: Critique of the Gotha Programme, State and Revolution, On Cooperation (found by brief 01) |
 | Accumulation debate | Preobrazhensky (35), Bukharin (92), Trotsky (240), Stalin (47) |
 | Mass line, contradictions | Mao Selected Works (177), On the Ten Major Relationships, Peking Review (134) |
 | Restoration | Szymanski, Is the Red Flag Flying? (19 parts); Park, The Political Economy of Counterrevolution in China (12 parts); Deng (148) as the primary source for the other side |
@@ -19,6 +19,7 @@ what is missing. The corpus is `radicalize-me-v2/data/corpus/*.jsonl`
 ## What is missing and worth finding
 | Gap | Why the game needs it |
 |---|---|
+| Marx, Critique of the Gotha Programme; Lenin, State and Revolution and On Cooperation | The basis of the win conditions; the briefs list more gaps under "Not found" |
 | Stalin, Economic Problems of Socialism in the USSR | The law of value under socialism, commodity production between sectors |
 | Mao, A Critique of Soviet Economics; the Shanghai Textbook | The critique of the above, politics in command |
 | Guevara, the budgetary finance system debate (1963 to 1964) | Moral against material incentives as a mechanic |
