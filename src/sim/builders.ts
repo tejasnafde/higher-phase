@@ -4,18 +4,20 @@
 // When no card asks for anything it looks to its own people's weeks and water.
 import type { BuildAct, PlanningAct, ProjectCrew } from '../shared/commands';
 import { checkLineWork, loadingOf, plotAt, tightestStretch, validSpots } from '../shared/ground';
-import type { BuildingTypeId, DraftId, GoodId, LineWorkId, RegionId, StretchId } from '../shared/ids';
+import type { BuildingTypeId, DraftId, GoodId, LineWorkId, RegionId, StockId, StretchId } from '../shared/ids';
 import type { ShiftNeed } from '../shared/scenario';
-import type { ShortageCard } from '../shared/state';
+import type { ShortageCard, SowingReason } from '../shared/state';
 import type { KitValue } from '../shared/sim';
 import type { DeliveryTerms, Sex } from '../shared/terms';
 import type { ProjectState, StageDef, TrackSpot } from '../shared/works';
-import { addStock, at, depotOf, F, legsOf, longestWeek, ONE, routeOf, stockIn, type Ctx } from './base';
+import { addStock, at, depotOf, F, legsOf, longestWeek, ONE, recipesAt, routeOf, stockIn, type Ctx } from './base';
 import { buildsFor, crewOf, goesUp, groundIn, mapOf, regionOf, stagesOf, waitingFor } from './buildings';
 import { suits } from './projects';
+import { setWeek } from './close';
 import { firstDifference, roomOn, trainFor, type Desk, type Judged } from './desk';
 import { comparisonOf, missedIn, replay, type Replay } from './planner';
 import { applyPlanning } from './planning';
+import { balanceRota, siteNeeds } from './rota';
 
 type Place = Extract<BuildAct, { type: 'placeBuilding' | 'placeLineWork' }>;
 /** Something to begin: what is done now, and for a siding the building that it is laid for. */
@@ -230,17 +232,21 @@ function plansFor(d: Desk, building: BuildingTypeId, region: RegionId): Plan[] {
   return [];
 }
 
+/** Where a stock would stand at the end of the game, at the pace of the rounds played ahead. */
+function forecast(d: Desk, run: Replay, stock: StockId): number {
+  const left = (d.s.length.years ?? 0) * d.s.length.roundsPerYear - run.from;
+  const level = at(run.c.w.stocks, stock).level;
+  return level + Math.trunc(((level - at(d.w.stocks, stock).level) * Math.max(0, left - run.rounds)) / Math.max(1, run.rounds));
+}
+const watched = (d: Desk) => d.s.stocks.filter((x) => x.counts === 'level' && x.regions.some((r) => d.regions.includes(r)));
+
 /** What a future is worth to those who would build it, after everything the whole line judges by: less is better. */
 interface Weighed extends Judged { home: number[]; undone: number }
 function weigh(d: Desk, id: number | null, run: Replay): Weighed {
   const { c } = run;
   const groups = d.regions.flatMap((r) => at(c.ix.groupsOf, r)).map((g) => at(c.w.groups, g));
   // Water comes first while the stock would pass its limit before the game is over, at the pace of the rounds played ahead.
-  const left = (d.s.length.years ?? 0) * d.s.length.roundsPerYear - run.from;
-  const water = d.s.stocks.filter((x) => x.counts === 'level' && x.regions.some((r) => d.regions.includes(r))).reduce((n, x) => {
-    const level = at(c.w.stocks, x.id).level;
-    return n + Math.max(0, level + Math.trunc(((level - at(d.w.stocks, x.id).level) * Math.max(0, left - run.rounds)) / Math.max(1, run.rounds)) - x.limit);
-  }, 0);
+  const water = watched(d).reduce((n, x) => n + Math.max(0, forecast(d, run, x.id) - x.limit), 0);
   // A path is full when a round of the year asks as much of it as its tightest stretch lets by.
   const full = d.s.paths.reduce((n, p) => {
     const asked = Array.from({ length: d.s.length.roundsPerYear }, (_, i) => c.w.orders.reduce((m, o) => m
@@ -262,6 +268,44 @@ function better(d: Desk, a: Weighed, b: Weighed): boolean {
   if (reason.decidedBy !== 'draftOrder') return by > 0;
   const i = a.home.findIndex((n, k) => n !== at(b.home, k));
   return i >= 0 && at(a.home, i) < at(b.home, i);
+}
+
+/**
+ * Weighs one way of doing what is owed against another that asks more or less of the water: played ahead with the
+ * weeks each would need, and judged in the order of everything else. It goes back when the forecast has room for it.
+ */
+export function sow(d: Desk): void {
+  const { c, s } = d;
+  for (const region of d.regions) for (const site of at(c.ix.sitesOf, region)) {
+    const planned = (process: number) => d.w.planned.runs.find((r) => r.site === site && r.process === process)?.byRound ?? [];
+    const ways = recipesAt(c, site).filter((r) => r.def.kind === 'work' && r.def.owed !== undefined);
+    const from = ways.find((r) => planned(r.process).some((n) => n > 0));
+    if (!from) continue;
+    const draw = (r: typeof from, stock: StockId) => r.def.ecology.reduce((n, l) => n + (l.stock === stock ? l.amount : 0), 0);
+    const total = planned(from.process).reduce<number>((n, x) => n + x, 0);
+    for (const to of ways) {
+      const stock = watched(d).find((x) => draw(from, x.id) !== draw(to, x.id))?.id;
+      if (to.process === from.process || to.def.owed !== from.def.owed || stock === undefined || planned(to.process).some((n) => n > 0)) continue;
+      const open = (i: number) => to.def.season.length === 0 || to.def.season.includes(i + 1);
+      const acts: PlanningAct[] = [
+        { type: 'setRuns', site, process: from.process, byRound: planned(from.process).map(() => F(0)) },
+        // ponytail: as many runs in every round of its season; enough while such work has one round a year.
+        { type: 'setRuns', site, process: to.process, byRound: planned(from.process).map((_, i) => F(open(i) ? Math.min(to.cap, total) : 0)) },
+      ];
+      let shifts = 0;
+      const play = (list: readonly PlanningAct[]) => replay(d.w, s, (x) => {
+        for (const act of list) applyPlanning(x, d.seat, act);
+        shifts = siteNeeds(x, site).assigned - shifts;
+        for (const m of balanceRota(x, region)) setWeek(x, m.group, m.week);
+      });
+      const [now, then] = [play([]), play(acts)];
+      const [a, b] = [weigh(d, 0, then), weigh(d, null, now)];
+      if (a.undone > b.undone || !better(d, a, b)) continue;
+      const why: SowingReason = { decidedBy: 'ecology', stock, process: to.process, instead: from.process, before: F(forecast(d, now, stock)), after: F(forecast(d, then, stock)), shifts: F(shifts) };
+      for (const act of acts) d.plan(act, act === acts[1] ? why : undefined);
+      break;
+    }
+  }
 }
 
 /** Plays a plan ahead: goods another delegation can send are taken to come, and the next kit nobody has a claim on. */

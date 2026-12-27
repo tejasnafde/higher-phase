@@ -2,7 +2,7 @@
 import type { SimEvent } from '../../shared/events';
 import { formatFixed, type Fixed } from '../../shared/fixed';
 import type { Scenario } from '../../shared/scenario';
-import type { BotReason, DraftState, DraftTerms, OrderState, Remedy, ShortageLink, WorldState } from '../../shared/state';
+import type { BotReason, SowingReason, DraftState, DraftTerms, OrderState, Remedy, ShortageLink, WorldState } from '../../shared/state';
 import type { OrderTerms, PledgeTerms, Quantity } from '../../shared/terms';
 import type { StallReason, WorkWhat } from '../../shared/works';
 import { at } from '../base';
@@ -109,8 +109,14 @@ export function words(s: Scenario) {
   }
 
   const ROWS = { needsMissed: 'needs missed', longestWeek: 'the longest week', reserves: 'reserves', carbon: 'the freight budget' } as const;
-  function reason(r: BotReason | null | undefined): string {
+  function reason(r: BotReason | SowingReason | null | undefined): string {
     if (!r) return 'a player\'s vote';
+    if (r.decidedBy === 'ecology') {
+      const x = s.stocks[r.stock]!;
+      const [is, was] = [s.processes[r.process]!, s.processes[r.instead]!];
+      const price = r.shifts === 0 ? 'The week stays as long' : `It takes ${num(Math.abs(r.shifts))} shifts a week ${r.shifts > 0 ? 'more' : 'less'}`;
+      return `${x.name}, at the end: ${num(r.before)} with "${was.name}", ${num(r.after)} with "${is.name}", and the limit is ${num(x.limit)}. ${price}. ${is.name}: ${is.note} ${was.name}: ${was.note}`;
+    }
     const by = `a difference of ${num(r.difference)}`;
     switch (r.decidedBy) {
       case 'unmetNeeds': return `fewer needs missed: ${by}`;

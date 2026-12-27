@@ -109,7 +109,7 @@ function draw(): void {
 
 const DOES: Record<string, string> = {
   setOrder: 'sets an order to what it can carry', signOrder: 'signs an order', setKit: 'settles where a kit goes', setRota: 'shares out the week again', setTechnique: 'changes how a site works',
-  setReserve: 'opens a reserve', train: 'sends crews to a class', answerProposal: 'answers a proposal', tableDraft: 'tables a draft', endorseDraft: 'supports a draft', amend: 'offers an amendment',
+  setReserve: 'opens a reserve', setRuns: 'changes what is sown', train: 'sends crews to a class', answerProposal: 'answers a proposal', tableDraft: 'tables a draft', endorseDraft: 'supports a draft', amend: 'offers an amendment',
   answerAmendment: 'answers an amendment', signBurden: 'signs what a draft asks of it',
 };
 draw();
