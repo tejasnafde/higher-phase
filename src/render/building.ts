@@ -31,6 +31,13 @@ export function phaseOf(stages: readonly Pick<StageDef, 'key'>[], stage: number,
   return part < 0.35 ? { phase: 'ground', part: part / 0.35 } : { phase: 'frame', part: (part - 0.35) / 0.65 };
 }
 
+/** Middle of a building's footprint in the scene, and its turn in degrees clockwise. */
+export function footOf(ground: GroundDef, type: Pick<BuildingTypeDef, 'size'>, spot: BuildingSpot): Flat & { turn: number; w: number; d: number } {
+  const odd = spot.turn % 2 === 1;
+  const [cw, cd] = [odd ? type.size.d : type.size.w, odd ? type.size.w : type.size.d];
+  return { x: ground.at.x + (spot.x + cw / 2) * ground.cell, z: -ground.at.y + (spot.y + cd / 2) * ground.cell, turn: spot.turn * 90, w: type.size.w * ground.cell, d: type.size.d * ground.cell };
+}
+
 /** Works in the frame of a footprint: its middle, turned with it. */
 interface Place { w: number; d: number; turn: number; at(x: number, z: number): { x: number; z: number; turn: number; cell: number } }
 function placeOn(kit: Kit, ground: GroundDef, type: Pick<BuildingTypeDef, 'size'>, spot: BuildingSpot): Place {
