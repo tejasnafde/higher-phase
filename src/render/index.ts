@@ -1,11 +1,154 @@
-import type { CreateRenderer } from '../shared/render';
+import { Mesh, SphereGeometry } from 'three';
+import { plotAt } from '../shared/ground';
+import type { Frame } from '../shared/net';
+import type { CameraReport, CreateRenderer, GameRenderer } from '../shared/render';
+import type { MapDef } from '../shared/works';
+import type { PickResult, ScreenPoint, Target, ViewState } from '../shared/view';
+import { grainLineMap } from '../shared/scenarios/grain-line-map';
+import { distanceAt, ease, FURTHEST, LENS, NEAREST, nearnessAt, pushed, RESTS, scaleAt, slantAt, turnBetween, type Pose } from './camera';
+import { skyMaterial } from './material';
+import { groundRect, middle, type Flat } from './place';
+import { placeOf } from './places';
+import { createPlain } from './plain';
+import { cellUnder, landUnder, screenOf, wayTo } from './sight';
+import { Stage, type Cost } from './stage';
 
-/** Stub: draws nothing. Job 5 of docs/BUILD_PLAN.md builds the diorama. */
-export const createRenderer: CreateRenderer = () => ({
-  update() {},
-  pick: (at) => ({ target: null, snap: at }),
-  pickToward: (at) => ({ target: null, snap: at }),
-  project: () => null,
-  resize() {},
-  dispose() {},
-});
+/** The renderer with what the bench on dev/map.html needs besides. */
+export interface MapRenderer extends GameRenderer {
+  /** Puts the camera somewhere at once. A slant left out follows from the distance. */
+  look(at: Flat, distance: number, heading: number, slant?: number): void;
+  /** What the last frame cost. */
+  readonly cost: Cost;
+  /** For the bench alone, to see what is drawn. */
+  readonly stage: Stage;
+}
+
+/** Where the game opens: over the mandi, looking north-west with the sun on the right hand. */
+const HOME: Flat = { x: -5100 + 1500, z: -10000 + 1180 };
+const HOME_HEADING = -24;
+
+/** Builds the map on a canvas. */
+export function createMap(canvas: HTMLCanvasElement): MapRenderer {
+  const stage = new Stage(canvas);
+  const sky = new Mesh(new SphereGeometry(1, 32, 24), skyMaterial(stage.light));
+  sky.frustumCulled = false;
+  sky.renderOrder = 10;
+  stage.scene.add(sky);
+  const plainDef = grainLineMap.grounds[0];
+  if (!plainDef) throw new Error('the grain line has no ground');
+  const plain = createPlain(stage, plainDef);
+
+  const pose: Pose = { at: { ...HOME }, distance: RESTS.district, heading: HOME_HEADING, slant: slantAt(RESTS.district) };
+  const wish = { x: pose.at.x, z: pose.at.z, distance: pose.distance, heading: pose.heading };
+  let fixedSlant: number | null = null;
+  let lastFocus: Target | null = null;
+  let lastScale: ViewState['scale'] | null = null;
+  let map: MapDef | undefined = grainLineMap;
+  let frameNow: Frame | null = null;
+  let moving = false;
+  const shift = { x: 0, y: 0 };
+  let time = 40;
+  const report: CameraReport = { scale: 'district', nearness: nearnessAt(pose.distance), ground: plainDef.id, metresPerPixel: 1, moving: false };
+  const uniforms = stage.light.uniforms;
+
+  const same = (a: Target | null, b: Target | null): boolean => a === b || (a !== null && b !== null && JSON.stringify(a) === JSON.stringify(b));
+
+  function steer(view: ViewState, dt: number): void {
+    if (!same(view.focus, lastFocus)) {
+      lastFocus = view.focus;
+      const at = view.focus && frameNow ? placeOf(view.focus, frameNow) : null;
+      if (at) { wish.x = at.x; wish.z = at.z; if (at.distance) wish.distance = Math.min(wish.distance, at.distance); fixedSlant = null; }
+    }
+    // The ui takes the scale over from the camera, so only a scale the camera is not in is a request.
+    if (lastScale !== null && view.scale !== lastScale && view.scale !== scaleAt(wish.distance)) { wish.distance = RESTS[view.scale]; fixedSlant = null; }
+    lastScale = view.scale;
+    const { nudge } = view;
+    if (nudge.zoom !== 0) wish.distance = distanceAt(nearnessAt(wish.distance) + nudge.zoom * dt * 0.42);
+    if (nudge.turn !== 0) wish.heading += nudge.turn * dt * 70;
+    if (nudge.x !== 0 || nudge.y !== 0) {
+      const step = wish.distance * dt * 0.62;
+      const to = pushed(wish, wish.heading, nudge.x * step, nudge.y * step);
+      wish.x = to.x;
+      wish.z = to.z;
+      fixedSlant = null;
+    }
+    wish.distance = Math.min(FURTHEST, Math.max(NEAREST, wish.distance));
+    pose.at.x = ease(pose.at.x, wish.x, dt, 5);
+    pose.at.z = ease(pose.at.z, wish.z, dt, 5);
+    pose.distance = Math.exp(ease(Math.log(pose.distance), Math.log(wish.distance), dt, 4.2));
+    pose.heading += turnBetween(pose.heading, wish.heading) * (1 - Math.exp(-5 * dt));
+    pose.slant = fixedSlant ?? slantAt(pose.distance);
+    moving = Math.hypot(pose.at.x - wish.x, pose.at.z - wish.z) > pose.distance * 0.002 || Math.abs(Math.log(pose.distance / wish.distance)) > 0.004 || Math.abs(turnBetween(pose.heading, wish.heading)) > 0.1;
+  }
+
+  const project = (target: Target): ScreenPoint | null => {
+    const at = frameNow ? placeOf(target, frameNow) : null;
+    return at ? screenOf(stage, at.x, at.y ?? 0, at.z) : null;
+  };
+  const pick = (at: ScreenPoint): PickResult => {
+    const land = landUnder(stage, at);
+    const cell = land && map ? cellUnder(map, land) : null;
+    if (!cell || !frameNow || !map) return { target: null, snap: at, cell };
+    const plot = plotAt(frameNow.scenario, cell.ground, cell.x, cell.y);
+    return { target: plot ? { kind: 'plot', plot: plot.id } : null, snap: at, cell };
+  };
+
+  return {
+    cost: stage.cost,
+    stage,
+    camera: report,
+    look(at, distance, heading, slant) {
+      Object.assign(wish, { x: at.x, z: at.z, distance, heading });
+      pose.at.x = at.x;
+      pose.at.z = at.z;
+      pose.distance = distance;
+      pose.heading = heading;
+      fixedSlant = slant ?? null;
+      pose.slant = fixedSlant ?? slantAt(distance);
+    },
+    update(frame, view, dt) {
+      frameNow = frame;
+      if (frame) map = frame.scenario.map;
+      steer(view, dt);
+      time += dt;
+      (uniforms.uTime as { value: number }).value = time;
+      if (!view.still) (uniforms.uWind as { value: number }).value += dt;
+      const c = view.covered;
+      shift.x = ease(shift.x, c ? (c.left - c.right) / 2 : 0, dt, 6);
+      shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
+      stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
+      plain.see(pose.heading);
+      stage.draw();
+      report.scale = scaleAt(pose.distance);
+      report.nearness = nearnessAt(pose.distance);
+      report.metresPerPixel = pose.distance * 2 * Math.tan((LENS * Math.PI) / 360) / stage.height;
+      report.moving = moving;
+      report.ground = null;
+      if (report.scale === 'district' && map) {
+        let best = Infinity;
+        for (const g of map.grounds) { const m = middle(groundRect(g)); const d = Math.hypot(m.x - pose.at.x, m.z - pose.at.z); if (d < best) { best = d; report.ground = g.id; } }
+      }
+    },
+    pick,
+    pickToward: (at) => pick(at),
+    project,
+    projectCell(ground, x, y) {
+      const def = map?.grounds[ground];
+      return def ? screenOf(stage, def.at.x + (x + 0.5) * def.cell, 0, -def.at.y + (y + 0.5) * def.cell) : null;
+    },
+    bearing(target) {
+      const at = frameNow ? placeOf(target, frameNow) : null;
+      return at ? wayTo(stage, at.x, at.y ?? 0, at.z) : null;
+    },
+    resize: (w, h, r) => stage.resize(w, h, r),
+    dispose() {
+      plain.dispose();
+      sky.geometry.dispose();
+      sky.material.dispose();
+      stage.dispose();
+    },
+  };
+}
+
+/** What src/main.ts calls. */
+export const createRenderer: CreateRenderer = (canvas) => createMap(canvas);

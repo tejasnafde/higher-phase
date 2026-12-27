@@ -1,0 +1,93 @@
+// The bench for the map: a real scenario, a mouse, and a row of places to jump
+// to. ?shot=wide draws one still place without the controls, for a picture.
+import { openingState } from '../../shared/opening';
+import type { Frame } from '../../shared/net';
+import { grainLine } from '../../shared/scenarios/grain-line';
+import { SEAT } from '../../shared/scenarios/grain-line-ids';
+import type { ViewState } from '../../shared/view';
+import { createMap } from '..';
+
+/** Places by name: metres from the north-west corner of the Plain's ground, distance, heading, and slant. */
+const SHOTS: Record<string, [x: number, z: number, distance: number, heading: number, slant?: number]> = {
+  wide: [1010, 1230, 1500, 6, 14.5],
+  mandi: [1560, 1190, 150, -40],
+  village: [480, 1560, 230, 24],
+  canal: [1010, 270, 300, 62],
+  field: [1290, 640, 60, 40],
+  whole: [1600, 1000, 3000, -20],
+};
+
+const canvas = document.getElementById('map') as HTMLCanvasElement;
+const query = new URLSearchParams(location.search);
+const started = performance.now();
+const map = createMap(canvas);
+Object.assign(window, { bench: map });
+const state = openingState(grainLine, 1, [SEAT.plain]);
+const frame: Frame = { scenario: grainLine, state, events: [], sessionEvents: [], localSeat: SEAT.plain, alpha: 0 };
+const nudge = { x: 0, y: 0, zoom: 0, turn: 0 };
+const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge };
+
+function jump(name: string): void {
+  const s = SHOTS[name];
+  if (!s) return;
+  const [x, z, distance, heading, slant] = s;
+  map.look({ x: -5100 + x, z: -10000 + z }, distance, heading, slant);
+}
+const custom = query.get('at');
+if (custom) { const [x = 0, z = 0, d = 1000, h = 0, s] = custom.split(',').map(Number); map.look({ x: -5100 + x, z: -10000 + z }, d, h, s); } else jump(query.get('shot') ?? 'wide');
+
+const resize = (): void => map.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 2));
+addEventListener('resize', resize);
+resize();
+
+const places = document.getElementById('places') as HTMLElement;
+for (const name of Object.keys(SHOTS)) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => jump(name);
+  places.append(b);
+}
+const held = new Set<string>();
+addEventListener('keydown', (e) => held.add(e.key.toLowerCase()));
+addEventListener('keyup', (e) => held.delete(e.key.toLowerCase()));
+const drag = { x: 0, y: 0, turn: 0, zoom: 0 };
+canvas.addEventListener('pointermove', (e) => {
+  if (e.buttons === 1) { drag.x -= e.movementX; drag.y += e.movementY; }
+  if (e.buttons === 2) drag.turn += e.movementX;
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('wheel', (e) => { drag.zoom -= e.deltaY; e.preventDefault(); }, { passive: false });
+
+const cost = document.getElementById('cost') as HTMLElement;
+const times = new Float32Array(120);
+let n = 0;
+let last = performance.now();
+const key = (a: string, b: string): number => (held.has(a) ? 1 : 0) - (held.has(b) ? 1 : 0);
+function step(now: number): void {
+  const dt = Math.min(0.1, (now - last) / 1000) || 0.016;
+  times[n % 120] = now - last;
+  last = now;
+  const reach = (map.camera?.metresPerPixel ?? 1) / ((map.camera ? distance() : 1000) * dt * 0.62);
+  nudge.x = key('d', 'a') + drag.x * reach;
+  nudge.y = key('w', 's') + drag.y * reach * 1.8;
+  nudge.zoom = key('r', 'f') + (drag.zoom * 0.0011) / dt;
+  nudge.turn = key('q', 'e') + (drag.turn * 0.0045) / dt;
+  drag.x = 0;
+  drag.y = 0;
+  drag.turn = 0;
+  drag.zoom = 0;
+  map.update(frame, view, dt);
+  if (map.camera) view.scale = map.camera.scale;
+  if (n === 0) document.title = `first picture after ${Math.round(performance.now() - started)} ms`;
+  n += 1;
+  if (n % 30 === 0) {
+    const sorted = Array.from(times.slice(0, Math.min(n, 120))).sort((a, b) => a - b);
+    cost.textContent = `${sorted[sorted.length >> 1]?.toFixed(1)} ms   ${map.cost.calls} calls   ${Math.round(map.cost.triangles / 1000)}k triangles`;
+  }
+  document.body.dataset.frames = String(n);
+  document.body.dataset.cost = `${map.cost.calls} calls, ${map.cost.triangles} triangles`;
+  requestAnimationFrame(step);
+}
+function distance(): number { return ((map.camera?.metresPerPixel ?? 1) * innerHeight) / (2 * Math.tan((27 * Math.PI) / 360)); }
+if (query.has('shot') || query.has('at')) document.body.classList.add('bare');
+requestAnimationFrame(step);
