@@ -56,3 +56,11 @@ checkpoints. Work may be reused from `../voidstrike` (same stack; its
 4. Fold the research briefs and Astra's review into `docs/DESIGN.md` v1.
 5. Write shared contracts, stubs and `docs/BUILD_PLAN.md` (voidstrike's is
    the model), show the owner the map, then start the parallel build jobs.
+
+## Corpus intake in progress
+The owner is adding the texts in `docs/research/MISSING-FROM-CORPUS.md` to the
+corpus. Do not wait for it: start now. Before you finalise `DESIGN.md` v1,
+check which have arrived and have an Opus agent read the ones that matter
+(first: Gotha, State and Revolution, Stalin's Economic Problems, Mao's
+critique, Cockshott and Cottrell), then correct the design where they differ
+from the briefs.
