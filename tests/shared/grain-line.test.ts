@@ -1,9 +1,10 @@
-// The draft of the real scenario holds together: ids, ground, lines, catalogue.
-// Whether it plays well is job 8 of docs/BUILD_PLAN.md.
+// The real scenario holds together: ids, ground, lines, catalogue. How it plays
+// is tested in tests/sim/grain-line-routes.test.ts.
 import { describe, expect, it } from 'vitest';
 import { div, fx, sum, type Fixed } from '../../src/shared/fixed';
 import { buildingCells, checkBuilding, occupantsOf, plotAt, terrainAt, tightestStretch, trackCells, validSpots } from '../../src/shared/ground';
 import type { TrackId } from '../../src/shared/ids';
+import { findScenario } from '../../src/shared/scenarios';
 import { openingState } from '../../src/shared/opening';
 import { grainLine as s } from '../../src/shared/scenarios/grain-line';
 import { BUILDING, GOOD, GROUND, GROUP, LINE_WORK, SEAT } from '../../src/shared/scenarios/grain-line-ids';
@@ -18,7 +19,7 @@ function walk(value: unknown, visit: (key: string, value: unknown) => void): voi
   for (const [key, inner] of Object.entries(value)) { visit(key, inner); walk(inner, visit); }
 }
 
-describe('the grain line, in draft', () => {
+describe('the grain line', () => {
   it('is plain data with whole numbers, and opens to plain data', () => {
     for (const data of [s, state]) {
       expect(JSON.parse(JSON.stringify(data))).toEqual(data);
@@ -115,6 +116,11 @@ describe('the grain line, in draft', () => {
     const week = (g: number, sex: 'women' | 'men') => div(sum(s.groups[g]!.week.filter((l) => l.sex === sex).map((l) => l.shifts)), s.groups[g]!.crews[sex]);
     const all = s.groups.flatMap((g) => (['women', 'men'] as const).map((sex) => ({ g: g.id, sex, week: week(g.id, sex) }))).sort((a, b) => b.week - a.week);
     expect(all.slice(0, 2)).toEqual([{ g: GROUP.settlement, sex: 'women', week: fx(14) }, { g: GROUP.labourers, sex: 'women', week: fx(12) }]);
+  });
+
+  it('is on the menu, in its first version', () => {
+    expect(findScenario('grainLine')).toBe(s);
+    expect(s.version).toBe(1);
   });
 
   it('can be opened and stepped by the sim as it is', () => {

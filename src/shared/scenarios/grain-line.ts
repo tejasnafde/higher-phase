@@ -2,10 +2,10 @@
 // of Punjab to Mumbai, 2030 to 2034 (docs/DESIGN.md, "The first playable";
 // docs/research/09).
 //
-// A DRAFT. It is complete and can be opened, so that the map and the interface
-// can be built on it, but it has not been played or tuned, and the sim does not
-// work its buildings, its loading limit or its seasonal crews yet. Job 8 of
-// docs/BUILD_PLAN.md owns it, tunes it, and then lists it in ./index.ts.
+// Tuned by playing it: by hand eight loads leave in a year and the game is lost;
+// a railhead or a common kitchen, with what each needs beside it, wins
+// (tests/sim/grain-routes.ts). Its first two years are worked by hand in
+// tests/fixtures/grain-line-worked-example.ts.
 //
 // The books count only this line's share of the Plain's grain. The rest is
 // pledged to other cities; that pledge is invented, and the interface must say
@@ -17,8 +17,8 @@
 //   round 3  paddy comes in, wheat is sown          October to December
 //   round 4  the wheat stands; kits are fitted      January to March
 //
-// The Plain's year on this line, in loads: 17.25 harvested, 2 sown, 5 eaten at
-// home, 0.25 lost on the plinths, 10 to send. The grain is there. By hand the
+// The Plain's year on this line, in loads: 17.25 harvested, 2 sown, 4.6 eaten at
+// home, 0.25 lost on the plinths, 10.4 to send. The grain is there. By hand the
 // mandi loads 2 a round, so 8 leave (in 2021-22, 0.79 of Punjab's planned trains
 // did). In the first round only 2 are on hand beside the seed.
 //
@@ -101,10 +101,10 @@ function train(s: Pick<ServiceDef, 'id' | 'key' | 'name' | 'route' | 'from' | 't
 const slotCost = [{ stock: STOCK.freightBudget, amount: FIXED_ONE }];
 const publicLand: Scenario['regions'][number]['tenure'] = [{ form: 'public', share: FIXED_ONE }];
 
-/** Punjab to Mumbai, in draft. */
+/** Punjab to Mumbai. */
 export const grainLine: Scenario = {
   key: 'grainLine',
-  version: 0,
+  version: 1,
   title: 'The Last Compulsory Delivery',
   premise:
     'April 2030. The Schedule still draws ten loads of grain a year from the Malwa plain for Mumbai, whatever the harvest, the water or the trains. '

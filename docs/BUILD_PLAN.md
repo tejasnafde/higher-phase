@@ -574,8 +574,8 @@ them by playing both winning routes and four bots.
 | Where | Value | Why |
 |---|---|---|
 | Cell and ground | 100 m; 32 by 20 cells | A block of buildings is one or two cells; a district fits the window at street scale |
-| The Plain's year on this line | 17.25 harvested, 2 seed, 5 eaten, 0.25 lost, 10 to send | The grain is there. Seed is brief 09's 1.9 loads |
-| On hand in April beside the seed | 3.25 at the mandi, 1.25 of it for the Plain's own round | Two can go; the third is the seed |
+| The Plain's year on this line | 17.25 harvested, 2 seed, 4.6 eaten, 0.25 lost, 10.4 to send | The grain is there. Seed is brief 09's 1.9 loads |
+| On hand in April beside the seed | 3.25 at the mandi, 1.2 of it for the Plain's own round | Two can go; the third is the seed |
 | The Schedule over the year | 3, 3, 2, 2 | Never more than the single line carries |
 | Loading by hand at the mandi | 2 loads a round | Eight a year; 0.79 of planned trains left (brief 09) |
 | Loading elsewhere | Harbour 4, Works 2, Junction 3; an old siding at the first and last | They should not bind in year one |
