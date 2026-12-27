@@ -37,7 +37,10 @@ does not ship with the game. The owner's yes is still to be recorded.
 
 ## Assets and data
 
-None yet. Candidates are in `docs/assets/`.
+More candidates are in `docs/assets/`. The interface fonts were downloaded on
+2026-12-27 and the licence text beside each was read.
 
 | File or folder | What it is | Author | Source URL | Licence | Changes made |
 |---|---|---|---|---|---|
+| `src/ui/fonts/PTSansNarrow-Regular.ttf`, `PTSansNarrow-Bold.ttf` | Condensed face for tables and timetables, with Cyrillic | ParaType Ltd | https://github.com/google/fonts/tree/main/ofl/ptsansnarrow | SIL OFL 1.1, text in `src/ui/fonts/OFL-PTSansNarrow.txt` | Files renamed only |
+| `src/ui/fonts/GolosText-Variable.ttf` | Headings and running text, with Cyrillic | The Golos Text Project Authors | https://github.com/google/fonts/tree/main/ofl/golostext | SIL OFL 1.1, text in `src/ui/fonts/OFL-GolosText.txt` | File renamed only |
