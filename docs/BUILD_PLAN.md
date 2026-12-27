@@ -621,6 +621,25 @@ Nothing alone wins.
 | Lined watercourse | 22 | 14 | 17.1 | 24 | Water table 1.96 to 1.83 m |
 | Passing loop, school workshop, jig shop | 22 | 14 | 17 | 24 | Nothing in the rows alone. A loop adds a slot, a workshop a trained crew, a jig four shifts |
 
+**Who can win.** Four bots win, and so does one person with three bots from any seat
+(ten seeds). The seed changes nothing: no code in the sim draws on it, so four bots
+play one game, and win it always. The bot at the Plain gives up the paddy when the
+forecast passes the water's limit, and goes back to it in year three when there is room.
+
+**Open.** For the owner or the lead to settle:
+- *The week that nobody else pays for.* `groupWeekCut` now holds when one named group
+  has its shift less, as its contract says. The contract also says that no one's week is
+  longer than at the opening, and the interface tells the player so. That is not checked:
+  the other crop alone takes the owners' men from 7 shifts to 8, so both routes would lose.
+- *The price of the other crop.* Only the two shifts are charged. The promise that the
+  common plan takes the crop, and the pledges to other cities, are words: no command and
+  no row carries them.
+- *The school workshop and the jig shop* change none of the four rows, alone or beside
+  either winning route. Trained shifts are never what is short, and the jig's four shifts
+  come off a week that is not the longest. `tests/sim/grain-line-seats.test.ts` says so.
+- *The passing loop* saves a plan in which steel goes up while three loads of grain come
+  down. The relief train by Bathinda saves the same plan, for no steel.
+
 ## Decisions the documents did not settle
 Made in stage one, and still standing:
 

@@ -290,7 +290,11 @@ export interface PlannedState {
   /** Limits the plan keeps to. */
   limits: PlanLimit[];
   /** Runs planned at each site for each round of the year. */
-  runs: { site: SiteId; process: ProcessId; byRound: Fixed[] }[];
+  runs: {
+    site: SiteId; process: ProcessId; byRound: Fixed[];
+    /** Why a bot chose it in place of another way of doing the same work; left out otherwise. */
+    why?: SowingReason;
+  }[];
   /** How the social product is cut, or null while no one has set it. */
   socialProduct: SocialProductCut | null;
 }
@@ -842,6 +846,24 @@ export interface BotReason {
   row: ComparisonRow | null;
   /** The difference in that row between the choice and the next best. */
   difference: Fixed;
+}
+
+/** What decided a bot to sow one thing in place of another: where the water, or another ecological stock, would stand when the game ends. */
+export interface SowingReason {
+  /** Tells it from the reasons for a vote. */
+  decidedBy: 'ecology';
+  /** The stock that was looked at. Its limit is in the scenario. */
+  stock: StockId;
+  /** What is sown now. */
+  process: ProcessId;
+  /** What is given up. */
+  instead: ProcessId;
+  /** The level forecast for the end of the game as things were sown before. */
+  before: Fixed;
+  /** The level forecast with the new choice. */
+  after: Fixed;
+  /** Shifts a week it takes more in the busiest round, below zero for fewer. */
+  shifts: Fixed;
 }
 
 /** The four rows every draft is compared on, against carrying on as now. */
