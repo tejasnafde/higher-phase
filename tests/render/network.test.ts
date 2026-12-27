@@ -6,7 +6,7 @@ import { grainLineMap } from '../../src/shared/scenarios/grain-line-map';
 import { SEAT } from '../../src/shared/scenarios/grain-line-ids';
 import type { GroundDef, StretchState } from '../../src/shared/works';
 import { groundRect } from '../../src/render/place';
-import { headOf, Network, Way, type Journey } from '../../src/render/network';
+import { eased, headOf, Network, Way, type Journey } from '../../src/render/network';
 
 const net = new Network(grainLineMap);
 const works = openingState(grainLine, 1, [SEAT.plain]).works;
@@ -91,5 +91,24 @@ describe('a journey', () => {
       const [p, q] = [a.way.at(a.marks.at(k) as number, { x: 0, z: 0 }), b.way.at(b.marks.at(k) as number, { x: 0, z: 0 })];
       expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(4.5);
     }
+  });
+});
+
+describe('the pace of a drawn train', () => {
+  it('is where the round has it at both ends of a stretch, and never goes back', () => {
+    for (const [a, b] of [[true, true], [true, false], [false, true], [false, false]] as const) {
+      expect(eased(0, a, b)).toBeCloseTo(0, 12);
+      expect(eased(1, a, b)).toBeCloseTo(1, 12);
+      let last = 0;
+      for (let i = 1; i <= 200; i += 1) { const now = eased(i / 200, a, b); expect(now).toBeGreaterThan(last); last = now; }
+    }
+  });
+  it('draws out and in slowly, and only there', () => {
+    expect(eased(0.1, true, true)).toBeLessThan(0.01);
+    expect(eased(0.9, true, true)).toBeGreaterThan(0.99);
+    expect(1 - eased(0.95, true, false)).toBeGreaterThan(0.08);
+  });
+  it('knows which ends lie in a ground', () => {
+    for (const s of grainLine.services) { const j = journeyOf(s.key); expect(j.slow).toHaveLength(j.marks.length); expect(j.slow[0] && j.slow.at(-1)).toBe(true); }
   });
 });

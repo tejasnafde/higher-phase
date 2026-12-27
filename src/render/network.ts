@@ -144,6 +144,8 @@ export interface Journey {
   way: Way;
   /** Metres to the head of the train as it stands, at the end of each leg, and where it stops. */
   marks: number[];
+  /** Which of those marks lie in a ground, where a train goes slowly. */
+  slow: boolean[];
   legs: { path: PathId; stretch: StretchId | null }[];
 }
 
@@ -256,6 +258,7 @@ export class Network {
     if (!firstLeg || !lastLeg) return null;
     const out: Flat[] = [];
     const marks: number[] = [];
+    const slow: boolean[] = [];
     const add = (points: readonly Flat[]): void => { for (const p of points) { const l = out[out.length - 1]; if (!l || Math.hypot(l.x - p.x, l.z - p.z) > 0.5) out.push(p); } };
     const mark = (): void => { marks.push(lengthOf(out)); };
     /** A run through the station of a ground between its gate and the far end of the train. */
@@ -284,8 +287,9 @@ export class Network {
       const next = legs[i + 1];
       if (!next) return;
       const [a, b] = [leg.points[leg.points.length - 1] as Flat, next.points[0] as Flat];
-      if (Math.hypot(a.x - b.x, a.z - b.z) < 1) { mark(); return; }
       const g = this.gate(a);
+      slow.push(g !== null && g !== undefined);
+      if (Math.hypot(a.x - b.x, a.z - b.z) < 1) { mark(); return; }
       const cross = g ? this.crossing(g.ground, a, b) : [a, b];
       const main = g && YARDS[g.ground.key]?.single ? 0 : HALF;
       const run = shifted(cross, () => -main);
@@ -296,7 +300,7 @@ export class Network {
     add(station(end, lastLeg.points[lastLeg.points.length - 1] as Flat, false, berths[1]));
     mark();
     marks.unshift(trainLength);
-    return { way: new Way(out), marks, legs: legs.map(({ path, stretch }) => ({ path, stretch })) };
+    return { way: new Way(out), marks, slow: [true, ...slow, true], legs: legs.map(({ path, stretch }) => ({ path, stretch })) };
   }
 }
 
@@ -307,5 +311,18 @@ export function headOf(j: Journey, t: Pick<TrainState, 'status' | 'path' | 'stre
   const i = j.legs.findIndex((l) => l.path === t.path && l.stretch === t.stretch);
   if (i < 0) return j.marks[0] as number;
   const [a, b] = [j.marks[i] as number, j.marks[i + 1] as number];
-  return a + ((b - a) * t.along) / FIXED_ONE;
+  return a + (b - a) * eased(t.along / FIXED_ONE, j.slow[i] === true, j.slow[i + 1] === true);
+}
+
+/** Share of the pace that is left where a train enters or leaves a ground. */
+const CRAWL = 0.03;
+/**
+ * How far along a stretch a train is drawn when the round has it `u` along, both 0 to 1. The line between two grounds
+ * is folded, and a pace that suits it would throw a train through a yard. So it draws out and in slowly and makes
+ * that up in the open country, and at both ends of the stretch it is just where the round has it.
+ */
+export function eased(u: number, slowStart: boolean, slowEnd: boolean): number {
+  const smooth = (t: number): number => t ** 4 * (35 - 84 * t + 70 * t * t - 20 * t ** 3);
+  const bent = slowStart && slowEnd ? smooth(u) : slowStart ? 2 * smooth(u / 2) : slowEnd ? 1 - 2 * smooth((1 - u) / 2) : u;
+  return bent * (1 - CRAWL) + u * CRAWL;
 }
