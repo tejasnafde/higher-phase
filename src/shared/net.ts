@@ -110,12 +110,25 @@ export interface SaveFile {
   hash: number;
   /** What the player called it. */
   name: string;
+  /** Who held which seat when it was saved, so that a player who comes back by name finds the seat again. */
+  players?: { seat: SeatId; name: string }[];
 }
 
 /** What can go wrong with a room or a session. The ui has the words. */
 export type SessionProblem =
   | 'roomNotFound' | 'roomFull' | 'cannotConnect' | 'signallingDown' | 'versionDiffers' | 'saveUnreadable'
   | 'hostLost' | 'removed';
+
+/** What the calls of NetApi throw or reject with, so that the ui can find the words. */
+export class NetError extends Error {
+  constructor(
+    /** What went wrong. */
+    readonly problem: SessionProblem,
+  ) {
+    super(problem);
+    this.name = 'NetError';
+  }
+}
 
 /** Things a session reports beside the sim's own events. */
 export type SessionEvent =
