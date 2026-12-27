@@ -30,6 +30,7 @@ export const PROCESS = {
   workDocks: id<ProcessId>(12), unloadByHand: id<ProcessId>(13), workshops: id<ProcessId>(14), masonry: id<ProcessId>(15),
   benchClass: id<ProcessId>(16), workshopClass: id<ProcessId>(17), kitByHand: id<ProcessId>(18), kitWithJig: id<ProcessId>(19),
   refit: id<ProcessId>(20), steelwork: id<ProcessId>(21), localKitchen: id<ProcessId>(22), runYard: id<ProcessId>(23),
+  stackHarvest: id<ProcessId>(24),
 } as const;
 /** The one trade. */
 export const SKILL = { trained: id<SkillId>(0) } as const;

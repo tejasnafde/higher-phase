@@ -8,7 +8,8 @@ import type { AmendmentTerms, DraftTerms } from '../shared/state';
 import type {
   Burden, Fallback, KitTerms, MandateTerms, Measure, OrderChange, OrderTerms, PledgeTerms, PledgeThing, Quantity, SocialProductCut, ThesisTerms,
 } from '../shared/terms';
-import { at, F, leads, legsOf, ONE, type Ctx } from './base';
+import { at, F, leads, legsOf, ONE, routeOf, type Ctx } from './base';
+import { needsBuilding, waitingFor } from './buildings';
 
 export type Checked<T> = T | RefusalReason;
 /** Whether a check ended in a refusal. */
@@ -56,7 +57,15 @@ export function checkKit(c: Ctx, giver: SeatId, t: KitTerms, order: number | nul
       && !w.kits.some((k) => k.site === site.id && k.technique !== null)).length;
   if (there >= site.kitSlots) return 'slotTaken';
   const home = at(s.seats, giver).regions;
-  const base = { kind: 'kit' as const, kitType: t.kitType, site: site.id, technique: technique.id, way: t.way, custody: t.custody };
+  const base: Omit<KitTerms, 'service'> = { kind: 'kit', kitType: t.kitType, site: site.id, technique: technique.id, way: t.way, custody: t.custody };
+  if (needsBuilding(c, technique.id)) {
+    // The card comes with a building, so the kit goes to a building project: the one named, or the first that nobody has sent one to.
+    const waiting = waitingFor(c, site.id, technique.id);
+    const taken = (id: number) => w.orders.some((o) => o.id !== order && o.status === 'running' && o.terms.kind === 'kit' && o.terms.project === id);
+    const project = t.project === undefined ? waiting.find((p) => !taken(p.id)) ?? waiting[0] : waiting.find((p) => p.id === t.project);
+    if (!project) return 'notPossible';
+    base.project = project.id;
+  } else if (t.project !== undefined) return 'notPossible';
   if (t.service === null) return home.includes(site.region) ? { ...base, service: null } : 'notPossible';
   if (!known(s.services, t.service)) return 'unknownId';
   const service = t.service;
@@ -183,7 +192,7 @@ function checkFallback(c: Ctx, giver: SeatId, f: Fallback): Checked<Fallback> {
 export function pledgeRoom(c: Ctx, p: PledgeTerms): { service: ServiceId; legs: readonly number[]; slots: number; seats: number } | null {
   const t = p.thing;
   if (t.kind === 'goods') return { service: t.service, legs: legsOf(c, t.service, t.from, t.to) ?? [], slots: t.amount, seats: 0 };
-  if (t.kind === 'seats') return { service: t.service, legs: at(c.s.services, t.service).route, slots: 0, seats: t.seats };
+  if (t.kind === 'seats') return { service: t.service, legs: routeOf(c, t.service), slots: 0, seats: t.seats };
   return null;
 }
 
@@ -206,7 +215,7 @@ export function checkPledge(c: Ctx, p: PledgeTerms): Checked<PledgeTerms> {
       const slots = held.reduce((n, r) => n + r.slots, 0) + wants.slots;
       const seats = held.reduce((n, r) => n + r.seats, 0) + wants.seats;
       const def = at(s.paths, path);
-      if (slots > def.freightSlots || seats > def.passengerSeats || wants.slots > service.freightSlots || wants.seats > service.passengerSeats) return 'slotTaken';
+      if (slots > (w.works ? at(w.paths, path).freightSlots : def.freightSlots) || seats > def.passengerSeats || wants.slots > service.freightSlots || wants.seats > service.passengerSeats) return 'slotTaken';
     }
   }
   return clean;

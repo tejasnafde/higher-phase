@@ -3,7 +3,9 @@
 // Bots send the result as commands; forecasts use it when a kit comes into use.
 import type { GroupId, ProcessId, RegionId, SiteId } from '../shared/ids';
 import type { RotaLine, Sex } from '../shared/terms';
+import { roundOfYear } from '../shared/calendar';
 import { at, F, ONE, rateOf, recipesAt, shiftsOf, wantedRuns, zeros, type Ctx } from './base';
+import { homeOwed, sheltered } from './buildings';
 import { textOf } from './codec';
 import { demandFor } from './round';
 
@@ -13,8 +15,8 @@ const STEP = 500;
 interface Row { group: GroupId; line: RotaLine }
 
 /** Shifts a site needs in its busiest round of the year ahead, and the trained part of them. */
-export function siteNeeds(c: Ctx, site: SiteId): { assigned: number; trained: number[] } {
-  const most = { assigned: 0, trained: zeros(c.s.skills.length) };
+export function siteNeeds(c: Ctx, site: SiteId): { assigned: number; trained: number[]; byRound: number[] } {
+  const most = { assigned: 0, trained: zeros(c.s.skills.length), byRound: zeros(c.s.length.roundsPerYear) };
   const { roundsPerYear } = c.s.length;
   for (let k = 0; k < roundsPerYear; k += 1) {
     let assigned = 0;
@@ -30,6 +32,7 @@ export function siteNeeds(c: Ctx, site: SiteId): { assigned: number; trained: nu
       }
     }
     most.assigned = Math.max(most.assigned, assigned);
+    most.byRound[k] = assigned;
     trained.forEach((n, skill) => { most.trained[skill] = Math.max(at(most.trained, skill), n); });
   }
   return most;
@@ -68,7 +71,7 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
   const people = groups.flatMap((g) => (['women', 'men'] as const).filter((x) => crews(g, x) > 0).map((sex) => ({ group: g, sex })));
 
   const put = (g: GroupId, proto: Omit<RotaLine, 'shifts' | 'sex'>, sex: Sex, shifts: number) => {
-    const same = rows.find((r) => r.group === g && r.line.sex === sex && r.line.kind === proto.kind && r.line.site === proto.site && r.line.process === proto.process);
+    const same = rows.find((r) => r.group === g && r.line.sex === sex && r.line.kind === proto.kind && r.line.site === proto.site && r.line.process === proto.process && r.line.project === undefined);
     if (same) same.line.shifts = F(same.line.shifts + shifts);
     else rows.push({ group: g, line: { ...proto, sex, shifts: F(shifts) } });
   };
@@ -87,16 +90,18 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
       left -= step;
     }
   };
+  /** Work at a post of a site. A project keeps the crews it was given. */
+  const post = (r: Row, site?: SiteId) => r.line.kind === 'assigned' && r.line.project === undefined && (site === undefined || r.line.site === site);
   /** Gives shifts to the shortest weeks, and lengthens no one's past the opening while it can be helped. */
-  const giveOut = (proto: Omit<RotaLine, 'shifts' | 'sex'>, amount: number) => {
+  const giveOut = (proto: Omit<RotaLine, 'shifts' | 'sex'>, amount: number, among = people) => {
     let left = amount;
-    while (left > 0 && people.length > 0) {
+    while (left > 0 && among.length > 0) {
       const step = Math.min(STEP, left);
       const rank = (p: { group: GroupId; sex: Sex }) => {
         const after = now(p.group, p.sex) + step;
         return { over: after > (opening.get(`${p.group}${p.sex}`) ?? 0) ? 1 : 0, week: perCrew(p.group, p.sex, after) };
       };
-      const best = people.reduce((a, b) => {
+      const best = among.reduce((a, b) => {
         const x = rank(a);
         const y = rank(b);
         return y.over < x.over || (y.over === x.over && y.week < x.week) ? b : a;
@@ -110,7 +115,7 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
   const skilled = (g: GroupId, skill: number) => at(w.groups, g).skills.some((k) => k.skill === skill && k.crews > 0);
   // Trained crews first: a site that lacks them gets them from one that has them to spare.
   for (const skill of s.skills) {
-    const give = (site: SiteId): number => rows.reduce((n, r) => n + (r.line.kind === 'assigned' && r.line.site === site && skilled(r.group, skill.id) ? r.line.shifts : 0), 0);
+    const give = (site: SiteId): number => rows.reduce((n, r) => n + (post(r, site) && skilled(r.group, skill.id) ? r.line.shifts : 0), 0);
     const pool = new Map(groups.map((g) => [g, Math.floor(at(w.groups, g).skills.reduce((n, k) => n + (k.skill === skill.id ? k.crews : 0), 0) * skill.shiftsPerCrew / ONE)] as const));
     const wants = (site: SiteId) => at(needs.get(site)?.trained ?? [], skill.id);
     for (const site of sites) {
@@ -118,7 +123,7 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
       for (const r of [...rows]) {
         if (short <= 0) break;
         const other = r.line.site;
-        if (r.line.kind !== 'assigned' || other === null || other === site || !skilled(r.group, skill.id)) continue;
+        if (!post(r) || other === null || other === site || !skilled(r.group, skill.id)) continue;
         const spare = Math.min(r.line.shifts, give(other) - wants(other), (pool.get(r.group) ?? 0));
         if (spare <= 0) continue;
         const move = Math.min(short, spare);
@@ -130,21 +135,44 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
   }
   /** Those who hold a post that takes training stay in it. */
   const bound = (r: Row) => r.line.site !== null && (needs.get(r.line.site)?.trained ?? []).some((n, skill) => n > 0 && skilled(r.group, skill));
+  const seasonal = (g: GroupId) => w.works !== undefined && at(s.groups, g).comes !== undefined;
+  /** The part of a group that is here in a round of the year ahead. */
+  const share = (g: GroupId, k: number): number => {
+    const { comes } = at(s.groups, g);
+    if (!comes || !w.works) return ONE;
+    return comes.rounds.includes(roundOfYear(s.length, w.clock.round + k)) ? Math.floor((sheltered(c, g) * ONE) / (crews(g, 'women') + crews(g, 'men'))) : 0;
+  };
+  /** Shifts a site has over what it needs, by round; below zero where it is short. */
+  const over = (site: SiteId): number[] => (needs.get(site)?.byRound ?? []).map((need, k) => rows
+    .reduce((n, r) => n + (post(r, site) ? Math.floor((r.line.shifts * share(r.group, k)) / ONE) : 0), 0) - need);
+  const least = (list: readonly number[]) => list.reduce((a, b) => Math.min(a, b), Number.MAX_SAFE_INTEGER);
   for (const site of sites) {
-    const staff = rows.reduce((n, r) => n + (r.line.kind === 'assigned' && r.line.site === site ? r.line.shifts : 0), 0);
-    const need = needs.get(site)?.assigned ?? 0;
-    if (staff > need) takeOff((r) => r.line.kind === 'assigned' && r.line.site === site && !bound(r), staff - need);
+    // Those who come for the season are let go first where they are not needed in any round they are here for.
+    for (const g of groups.filter(seasonal)) {
+      const spare = least(over(site).filter((_, k) => share(g, k) > 0));
+      if (spare > 0) takeOff((r) => post(r, site) && r.group === g && !bound(r), spare);
+    }
+    const spare = least(over(site));
+    if (spare > 0) takeOff((r) => post(r, site) && !seasonal(r.group) && !bound(r), spare);
+  }
+  // What a creche, a kitchen or better housing takes over leaves the weeks of those who live near, the longest first.
+  if (w.works) {
+    const weekOf = (g: GroupId) => rows.filter((r) => r.group === g).map((r) => r.line);
+    for (const x of homeOwed(c, weekOf, null, true)) if (groups.includes(x.group)) takeOff((r) => r.group === x.group && r.line.kind === x.work && r.line.process === x.process, x.shifts);
   }
   const home = homeNeeds(c, region);
   for (const [process, need] of home) {
     const done = rows.reduce((n, r) => n + (r.line.kind === 'household' && r.line.process === process ? r.line.shifts : 0), 0);
-    if (done > need) takeOff((r) => r.line.kind === 'household' && r.line.process === process, done - need);
+    if (done > need && !w.works) takeOff((r) => r.line.kind === 'household' && r.line.process === process, done - need);
     if (done < need) giveOut({ kind: 'household', site: null, process }, need - done);
   }
   for (const site of sites) {
-    const staff = rows.reduce((n, r) => n + (r.line.kind === 'assigned' && r.line.site === site ? r.line.shifts : 0), 0);
-    const need = needs.get(site)?.assigned ?? 0;
-    if (staff < need) giveOut({ kind: 'assigned', site, process: null }, need - staff);
+    for (let list = over(site); least(list) < 0; list = over(site)) {
+      const k = list.indexOf(least(list));
+      const here = people.filter((p) => share(p.group, k) > 0);
+      if (here.length === 0) break;
+      giveOut({ kind: 'assigned', site, process: null }, Math.min(STEP, -at(list, k)), here);
+    }
   }
 
   // Then the longest week hands work on, housework that a process covers before paid work.
@@ -152,12 +180,14 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
     const longest = people.reduce((a, b) => (perCrew(b.group, b.sex, now(b.group, b.sex)) > perCrew(a.group, a.sex, now(a.group, a.sex)) ? b : a));
     const before = perCrew(longest.group, longest.sex, now(longest.group, longest.sex));
     const movable = rows.filter((r) => r.group === longest.group && r.line.sex === longest.sex && r.line.shifts > 0
-      && ((r.line.kind === 'household' && r.line.process !== null) || (r.line.kind === 'assigned' && r.line.site !== null && !bound(r))))
+      && ((r.line.kind === 'household' && r.line.process !== null) || (post(r) && r.line.site !== null && !bound(r))))
       .sort((a, b) => (a.line.kind === 'household' ? 0 : 1) - (b.line.kind === 'household' ? 0 : 1));
     const line = movable[0];
     if (!line) break;
     const step = Math.min(STEP, line.line.shifts);
-    const to = people.filter((p) => (p.group !== longest.group || p.sex !== longest.sex)
+    // On a map nobody comes to cook in another's home, and those who are here for a season cannot take over a post for the year.
+    const near = (g: GroupId) => !w.works || g === longest.group || (line.line.kind === 'assigned' && !seasonal(g));
+    const to = people.filter((p) => (p.group !== longest.group || p.sex !== longest.sex) && near(p.group)
       && now(p.group, p.sex) + step <= (opening.get(`${p.group}${p.sex}`) ?? 0) && perCrew(p.group, p.sex, now(p.group, p.sex) + step) < before)
       .reduce<{ group: GroupId; sex: Sex } | null>((a, b) => (!a || perCrew(b.group, b.sex, now(b.group, b.sex)) < perCrew(a.group, a.sex, now(a.group, a.sex)) ? b : a), null);
     if (!to) break;

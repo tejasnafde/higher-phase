@@ -2,14 +2,20 @@
 // cooking, floors and signed orders, other work, services. Everything draws on
 // what was in store when the round opened. The ledger and the planner both run
 // this file, so a preview cannot differ from the round it foretells.
-import type { GoodId, KitId, OrderId, PathId, PledgeId, ProcessId, RegionId, SeatId, ServiceId, SiteId } from '../shared/ids';
+import type { GoodId, KitId, OrderId, PathId, PledgeId, ProcessId, ProjectId, RegionId, SeatId, ServiceId, SiteId } from '../shared/ids';
 import { id, type ProposalId, type ReceiptId, type RunId } from '../shared/ids';
+import { loadingOf } from '../shared/ground';
 import type { KitState, OrderState, ReceiptState } from '../shared/state';
 import type { KitTerms } from '../shared/terms';
+import type { TrainState } from '../shared/works';
 import {
-  addStock, at, behindOn, carry, depotOf, F, holds, homeShare, legsOf, nextYear, ONE, rateOf, recipesAt, remainder, seatOf, seedHeld,
+  addStock, at, behindOn, carry, depotOf, F, holds, homeShare, legsOf, nextYear, ONE, rateOf, recipesAt, remainder, routeOf, seatOf, seedHeld,
   shiftsOf, table, wantedRuns, zeros, type Cause, type Ctx, type Recipe,
 } from './base';
+import { effectsOf, expectedCrews, groundIn, needsBuilding, projectOf, stagesOf, waitingFor } from './buildings';
+import { hereOf } from './close';
+import { atFitting, workProjects } from './projects';
+import { gone, lateTrains } from './trains';
 
 /** One shipment that left this round. */
 interface Load {
@@ -60,6 +66,18 @@ export interface RoundWork {
   levy: number[];
   /** Crews trained this round, by site. */
   classes: { site: SiteId; skill: number; crews: number }[];
+  /** What each train carries: only where there is a map. */
+  manifest: (TrainState['loads'][number] & { service: ServiceId })[];
+  /** Services that will not be in before the round closes. */
+  late: ServiceId[];
+  /** Wagon loads each region can still put on trains or take off them. */
+  handling: number[];
+  /** Shifts that came to each project. */
+  crews: Map<ProjectId, { any: number; trained: number[] }>;
+  /** Work that stood still for want of crews or goods, by site and process. */
+  still: Map<string, 'noCrew' | 'noInputs'>;
+  /** Runs worked, by site and process. */
+  runs: Map<string, number>;
 }
 
 const LARGE = Number.MAX_SAFE_INTEGER;
@@ -75,16 +93,17 @@ function open(c: Ctx): RoundWork {
     staff: zeros(s.sites.length), trained: table(s.sites.length, s.skills.length),
     loan: s.regions.map(() => ({ any: 0, trained: zeros(s.skills.length) })), home: table(s.regions.length, s.processes.length),
     slots: w.paths.map((p) => p.freightSlots), seats: w.paths.map((p) => p.passengerSeats),
-    serviceSlots: s.services.map((v) => v.route.map(() => v.freightSlots)),
-    serviceSeats: s.services.map((v) => v.route.map(() => v.passengerSeats)),
+    serviceSlots: s.services.map((v) => routeOf(c, v.id).map(() => v.freightSlots)),
+    serviceSeats: s.services.map((v) => routeOf(c, v.id).map(() => v.passengerSeats)),
     loads: [], fitters: [], cleared: [], worked: [], levy: zeros(s.regions.length), classes: [],
+    manifest: [], late: lateTrains(c), handling: s.regions.map(() => LARGE), crews: new Map(), still: new Map(), runs: new Map(),
   };
   for (const site of w.sites) {
     const region = at(s.sites, site.id).region;
     for (const q of at(w.actual.stock, site.id)) at(rw.free, site.id)[q.good] = q.amount;
     for (const r of site.reserves) {
       const isSeed = r.purpose === 'seed';
-      if (isSeed && !seedHeld(c, region, r.good, round)) continue;
+      if (isSeed && !seedHeld(c, region, r.good, round) && !recipesAtRegion(c, region).some((x) => x.def.seedOnly)) continue;
       const held = Math.min(r.amount, at(at(rw.free, site.id), r.good));
       if (held <= 0) continue;
       const free = at(rw.free, site.id);
@@ -102,12 +121,63 @@ function open(c: Ctx): RoundWork {
   if (c.bump?.kind === 'path') {
     const { path } = c.bump;
     rw.slots[path] = at(rw.slots, path) + ONE;
-    s.services.forEach((v, i) => v.route.forEach((p, leg) => {
+    s.services.forEach((v, i) => routeOf(c, v.id).forEach((p, leg) => {
       if (p === path) at(rw.serviceSlots, i)[leg] = at(at(rw.serviceSlots, i), leg) + ONE;
     }));
   }
+  if (w.works) {
+    for (const r of s.regions) {
+      const ground = groundIn(c, r.id);
+      if (ground !== null) rw.handling[r.id] = loadingOf(s, w.works, ground);
+    }
+    departed(c, rw);
+    seasonal(c, rw);
+  }
   staffSites(c, rw);
   return rw;
+}
+
+const recipesAtRegion = (c: Ctx, region: RegionId): Recipe[] => at(c.ix.sitesOf, region).flatMap((x) => recipesAt(c, x));
+
+/** What left before now is on its way whatever the plan says since: it comes off the stores before anyone is served. */
+function departed(c: Ctx, rw: RoundWork): void {
+  for (const t of c.w.works?.trains ?? []) {
+    if (!gone(c, t.service)) continue;
+    for (const l of t.loads) {
+      const order = c.w.orders.find((o) => o.id === l.order);
+      // A kit and its fitter go with their order, below.
+      if (order?.terms.kind === 'kit' || l.from === undefined || l.to === undefined) continue;
+      const giver = order?.giver ?? c.w.pledges.find((p) => p.id === l.pledge)?.terms.giver ?? seatOf(c.w, l.from);
+      ship(c, rw, {
+        good: l.good, from: l.from, to: l.to, service: t.service, ordered: l.ordered ?? l.amount, order: l.order, pledge: l.pledge ?? null, giver,
+        slotsPerUnit: ONE, kit: null, opens: null, loaded: l.amount,
+      });
+    }
+  }
+}
+
+/** People who come for the season are here if their train brought them. It runs before the week begins. */
+function seasonal(c: Ctx, rw: RoundWork): void {
+  const { s, w } = c;
+  for (const g of s.groups) {
+    if (!g.comes) continue;
+    const { service, seats } = g.comes;
+    const row = at(w.groups, g.id);
+    const expected = expectedCrews(c, g.id, rw.round);
+    if (!gone(c, service)) for (const o of w.orders) if (o.terms.kind === 'travel' && o.terms.service === service && o.terms.to === g.region) travel(c, rw, o);
+    const came = rw.manifest.reduce((n, l) => n + (l.service === service && l.good === c.ix.seats && l.to === g.region ? l.amount : 0), 0);
+    const before = row.here ?? 0;
+    row.here = F(came >= seats && !rw.late.includes(service) ? expected : 0);
+    if (row.here > before) c.ev.push({ type: 'crewArrived', group: g.id, crews: row.here, site: g.week.find((l) => l.site !== null)?.site ?? at(at(c.ix.sitesOf, g.region), 0), project: null });
+  }
+}
+/** Seats an order asks for this round. */
+function travel(c: Ctx, rw: RoundWork, o: OrderState): void {
+  const t = o.terms;
+  if (t.kind !== 'travel' || c.ix.seats === null || !holds(o, rw.round)) return;
+  const ordered = t.byRound[rw.round % c.s.length.roundsPerYear] ?? 0;
+  if (ordered <= 0 || rw.manifest.some((l) => l.order === o.id)) return;
+  ship(c, rw, { good: c.ix.seats, from: t.from, to: t.to, service: t.service, ordered, order: o.id, pledge: null, giver: o.giver, slotsPerUnit: ONE, kit: null, opens: null });
 }
 
 /** Puts every group's week to its sites and homes. */
@@ -118,7 +188,7 @@ function staffSites(c: Ctx, rw: RoundWork): void {
     const { here, all } = homeShare(c, g.id);
     if (all === 0) continue;
     const limit = w.planned.limits.find((l) => l.kind === 'week' && l.group === g.id);
-    const lines: { site: SiteId; shifts: number }[] = [];
+    const lines: { site: SiteId; shifts: number; project?: ProjectId }[] = [];
     for (const sex of ['women', 'men'] as const) {
       const own = g.week.filter((l) => l.sex === sex);
       const asked = own.reduce((n, l) => n + (l.kind === 'assigned' ? l.shifts : 0), 0);
@@ -127,22 +197,28 @@ function staffSites(c: Ctx, rw: RoundWork): void {
         if (l.kind === 'assigned' && l.site !== null) {
           let shifts = Math.floor((l.shifts * here) / all);
           if (most < asked) shifts = Math.floor((shifts * most) / asked);
-          lines.push({ site: l.site, shifts });
+          lines.push(l.project === undefined ? { site: l.site, shifts } : { site: l.site, shifts, project: l.project });
         } else if (l.kind === 'household' && l.process !== null) {
           const row = at(rw.home, def.region);
-          row[l.process] = at(row, l.process) + l.shifts;
+          row[l.process] = at(row, l.process) + hereOf(c, def, l.shifts);
         }
       }
     }
     lines.sort((a, b) => a.site - b.site);
-    for (const l of lines) rw.staff[l.site] = at(rw.staff, l.site) + l.shifts;
+    const wants = (l: (typeof lines)[number], skill: number) => tradeOf(c, l.project, skill);
+    for (const l of lines) {
+      if (l.project === undefined) rw.staff[l.site] = at(rw.staff, l.site) + l.shifts;
+      else crewAt(c, rw, l.project).any += l.shifts;
+    }
     for (const k of g.skills) {
       const lent = w.orders.reduce((n, o) => n + (o.terms.kind === 'crewLoan' && o.terms.group === g.id && o.terms.skill === k.skill
         && holds(o, rw.round) ? o.terms.crews : 0), 0);
       let left = Math.floor((Math.max(0, k.crews - lent) * at(s.skills, k.skill).shiftsPerCrew) / ONE);
-      for (const l of lines) {
+      // Those with a trade go to the building site that waits for it, then to their posts.
+      const inTurn = lines.some((l) => l.project !== undefined) ? [...lines.filter((l) => wants(l, k.skill) > 0), ...lines.filter((l) => l.project === undefined)] : lines;
+      for (const l of inTurn) {
         const give = Math.min(left, l.shifts);
-        const row = at(rw.trained, l.site);
+        const row = l.project === undefined ? at(rw.trained, l.site) : crewAt(c, rw, l.project).trained;
         row[k.skill] = at(row, k.skill) + give;
         left -= give;
       }
@@ -162,20 +238,32 @@ function staffSites(c: Ctx, rw: RoundWork): void {
   if (c.bump?.kind === 'shifts') rw.staff[c.bump.site] = at(rw.staff, c.bump.site) + ONE;
 }
 
+/** The shifts that came to a project so far. */
+export function crewAt(c: Ctx, rw: RoundWork, project: ProjectId): { any: number; trained: number[] } {
+  const row = rw.crews.get(project) ?? { any: 0, trained: zeros(c.s.skills.length) };
+  rw.crews.set(project, row);
+  return row;
+}
+/** Shifts of a trade the present stage of a project takes. */
+function tradeOf(c: Ctx, project: ProjectId | undefined, skill: number): number {
+  const p = projectOf(c, project);
+  return p ? (stagesOf(c, p.what)[p.stage]?.shifts ?? []).reduce((n, x) => n + (x.skill === skill ? x.shifts : 0), 0) : 0;
+}
+
 /** What a region can still draw of a stored good. */
-function available(c: Ctx, rw: RoundWork, region: RegionId, good: GoodId, sowing: boolean): number {
+export function available(c: Ctx, rw: RoundWork, region: RegionId, good: GoodId, sowing: boolean | 'seedOnly'): number {
   let sum = 0;
   for (const site of at(c.ix.sitesOf, region)) {
-    sum += at(at(rw.free, site), good);
+    if (sowing !== 'seedOnly') sum += at(at(rw.free, site), good);
     if (sowing) sum += at(at(rw.seed, site), good);
   }
   return sum;
 }
 
 /** Draws a stored good in the region, by lowest site id. Sowing empties the seed reserve first. */
-function draw(c: Ctx, rw: RoundWork, region: RegionId, good: GoodId, amount: number, from: 'free' | 'sowing' | 'levy'): void {
+export function draw(c: Ctx, rw: RoundWork, region: RegionId, good: GoodId, amount: number, from: 'free' | 'sowing' | 'seedOnly' | 'levy'): void {
   let left = amount;
-  const tables = from === 'sowing' ? [rw.seed, rw.free] : from === 'levy' ? [rw.free, rw.kept, rw.seed] : [rw.free];
+  const tables = from === 'seedOnly' ? [rw.seed] : from === 'sowing' ? [rw.seed, rw.free] : from === 'levy' ? [rw.free, rw.kept, rw.seed] : [rw.free];
   for (const t of tables) {
     for (const site of at(c.ix.sitesOf, region)) {
       if (left === 0) return;
@@ -185,7 +273,7 @@ function draw(c: Ctx, rw: RoundWork, region: RegionId, good: GoodId, amount: num
       row[good] = at(row, good) - take;
       left -= take;
       addStock(c.w, site, good, -take);
-      if (from === 'sowing') at(rw.sown, site)[good] = at(at(rw.sown, site), good) + take;
+      if (from === 'sowing' || from === 'seedOnly') at(rw.sown, site)[good] = at(at(rw.sown, site), good) + take;
       if (t !== rw.free) c.ev.push({ type: 'reserveOpened', site, good, amount: F(take), purpose: t === rw.seed ? 'seed' : 'emergency' });
     }
   }
@@ -243,7 +331,7 @@ function work(c: Ctx, rw: RoundWork, r: Recipe, wanted: number): number {
   for (const line of r.inputs) {
     if (line.amount <= 0) continue;
     const stored = at(s.goods, line.key).lasts === 'stored';
-    let there = stored ? available(c, rw, r.region, line.key, sows.includes(line.key)) : at(at(rw.pool, r.region), line.key);
+    let there = stored ? available(c, rw, r.region, line.key, sows.includes(line.key) && (r.def.seedOnly ? 'seedOnly' : true)) : at(at(rw.pool, r.region), line.key);
     for (const l of w.planned.limits) {
       if (l.kind === 'good' && l.region === r.region && l.good === line.key) there = Math.min(there, Math.max(0, l.perRound - at(at(rw.used, r.region), line.key)));
     }
@@ -270,17 +358,19 @@ function work(c: Ctx, rw: RoundWork, r: Recipe, wanted: number): number {
     }
   }
   if (runs < wanted && cause) {
-    c.ev.push({ type: 'stoodIdle', site: r.site, process: r.process, want: cause.kind === 'shifts' ? 'crew' : 'inputs' });
+    if (runs === 0) rw.still.set(`${r.site}:${r.process}`, cause.kind === 'shifts' ? 'noCrew' : 'noInputs');
+    c.ev.push({ type: 'stoodIdle', site: r.site, process: r.process, want: cause.kind === 'shifts' ? 'crew' : 'inputs', ...(w.works && cause.kind === 'good' ? { good: cause.good } : {}) });
     at(w.sites, r.site).trouble = cause.kind === 'shifts' ? 'noCrew' : 'noInputs';
     c.trace?.idle.push({ round: rw.round, site: r.site, region: r.region, process: r.process, short: wanted - runs, cause });
   }
+  rw.runs.set(`${r.site}:${r.process}`, runs);
   if (runs === 0) return 0;
 
   useShifts(c, rw, r, runs);
   for (const line of r.inputs) {
     const amount = carry(w, inputKey(r, line.key), runs * line.amount, line.per);
     at(rw.used, r.region)[line.key] = at(at(rw.used, r.region), line.key) + amount;
-    if (at(s.goods, line.key).lasts === 'stored') draw(c, rw, r.region, line.key, amount, sows.includes(line.key) ? 'sowing' : 'free');
+    if (at(s.goods, line.key).lasts === 'stored') draw(c, rw, r.region, line.key, amount, sows.includes(line.key) ? (r.def.seedOnly ? 'seedOnly' : 'sowing') : 'free');
     else at(rw.pool, r.region)[line.key] = at(at(rw.pool, r.region), line.key) - amount;
   }
   for (const line of r.ecology) affect(c, line.key, `eco:${r.site}:${r.process}:${line.key}`, runs * line.amount, line.per, r.region);
@@ -331,7 +421,7 @@ export function affect(c: Ctx, stock: number, key: string, product: number, per:
 /** Slots or seats still free on every leg, less what pledges have reserved for this round. */
 function room(c: Ctx, rw: RoundWork, service: ServiceId, legs: PathId[], what: 'slots' | 'seats', own: PledgeId | null): { free: number; tightest: PathId | null } {
   if (!at(c.w.services, service).runs) return { free: 0, tightest: legs[0] ?? null };
-  const route = at(c.s.services, service).route;
+  const route = routeOf(c, service);
   const onPath = what === 'slots' ? rw.slots : rw.seats;
   const onService = at(what === 'slots' ? rw.serviceSlots : rw.serviceSeats, service);
   let free = LARGE;
@@ -351,7 +441,7 @@ function room(c: Ctx, rw: RoundWork, service: ServiceId, legs: PathId[], what: '
   return { free, tightest };
 }
 function occupy(c: Ctx, rw: RoundWork, service: ServiceId, legs: PathId[], what: 'slots' | 'seats', amount: number): void {
-  const route = at(c.s.services, service).route;
+  const route = routeOf(c, service);
   const onPath = what === 'slots' ? rw.slots : rw.seats;
   const onService = at(what === 'slots' ? rw.serviceSlots : rw.serviceSeats, service);
   for (const path of legs) {
@@ -362,7 +452,8 @@ function occupy(c: Ctx, rw: RoundWork, service: ServiceId, legs: PathId[], what:
 }
 
 /** The late party: passengers whose train has no wagon to leave behind. */
-function passengersLate(c: Ctx, service: ServiceId, legs: PathId[]): boolean {
+function passengersLate(c: Ctx, rw: RoundWork, service: ServiceId, legs: PathId[]): boolean {
+  if (c.w.works) return rw.late.includes(service);
   return at(c.s.services, service).freightSlots === 0 && behindOn(c, service).some((p) => legs.includes(p));
 }
 
@@ -374,17 +465,22 @@ interface Shipment {
   kit: KitState | null;
   /** A reserve this shipment may open, and how far. */
   opens: { site: SiteId; amount: number } | null;
+  /** What a train that has left took with it. */
+  loaded?: number;
 }
 
 /** Loads one shipment and enters it in the sender's book. Returns what left. */
 function ship(c: Ctx, rw: RoundWork, m: Shipment): number {
   const { s, w } = c;
-  const legs = legsOf(c, m.service, m.from, m.to);
+  const legs = legsOf(c, m.service, m.from, m.to) ?? (w.works ? [] : null);
   if (!legs) return 0;
   const people = m.good === c.ix.seats;
   const what = people ? 'seats' : 'slots';
   const { free, tightest } = room(c, rw, m.service, legs, what, m.pledge);
-  const fits = Math.floor((free * ONE) / m.slotsPerUnit);
+  const slots = Math.floor((free * ONE) / m.slotsPerUnit);
+  // Each load is put on by hand or machine at one end and taken off at the other.
+  const hands = people || !w.works ? LARGE : Math.min(at(rw.handling, m.from), at(rw.handling, m.to));
+  const fits = legs.length === 0 ? 0 : Math.min(slots, Math.floor((hands * ONE) / m.slotsPerUnit));
   const stored = at(s.goods, m.good).lasts === 'stored';
   const levy = at(rw.levy, m.from);
   if (m.opens && stored) {
@@ -412,9 +508,18 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment): number {
     left += taken;
   }
   if (m.kit && left < ONE) left = 0;
+  if (m.loaded !== undefined) {
+    let there = 0;
+    for (const site of at(c.ix.sitesOf, m.from)) there += at(at(rw.free, site), m.good) + at(at(rw.kept, site), m.good) + at(at(rw.seed, site), m.good);
+    left = stored ? Math.min(m.loaded, there) : m.loaded;
+  }
+  if (w.works) {
+    rw.manifest.push({ service: m.service, order: m.order, good: m.good, amount: F(left), ordered: F(m.ordered), from: m.from, to: m.to, ...(m.pledge === null ? {} : { pledge: m.pledge }) });
+    if (!people) for (const end of [m.from, m.to]) rw.handling[end] = Math.max(0, at(rw.handling, end) - Math.floor((left * m.slotsPerUnit) / ONE));
+  }
   if (left > 0) {
     occupy(c, rw, m.service, legs, what, Math.floor((left * m.slotsPerUnit) / ONE));
-    if (!m.kit && stored) draw(c, rw, m.from, m.good, left, left > there ? 'levy' : 'free');
+    if (!m.kit && stored) draw(c, rw, m.from, m.good, left, m.loaded !== undefined || left > there ? 'levy' : 'free');
     else if (!m.kit && !people) at(rw.pool, m.from)[m.good] = at(at(rw.pool, m.from), m.good) - left;
     if (!people) {
       for (const path of legs) for (const e of at(s.paths, path).ecologyPerSlot) {
@@ -423,7 +528,8 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment): number {
     }
   }
   if (left < m.ordered) {
-    c.trace?.loads.push({ round: rw.round, from: m.from, to: m.to, good: m.good, short: m.ordered - left, path: fits < Math.min(m.ordered, there) ? tightest : null });
+    c.trace?.loads.push({ round: rw.round, from: m.from, to: m.to, good: m.good, short: m.ordered - left, path: fits < Math.min(m.ordered, there) && slots <= hands ? tightest : null,
+      ...(fits < Math.min(m.ordered, there) && hands < slots ? { loading: at(rw.handling, m.from) <= at(rw.handling, m.to) ? m.from : m.to } : {}) });
     if (m.pledge !== null || w.orders.some((o) => o.id === m.order && o.signedBy.includes(m.giver))) c.trace?.broken.push({ seat: m.giver });
   }
   // A report leans towards what the centre asked for.
@@ -437,7 +543,7 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment): number {
   if (left > 0) c.ev.push({ type: 'dispatched', receipt: receipt.id, good: m.good, amount: F(left), service: m.service });
   if (people) {
     // Passengers are there in the round or not at all.
-    const late = passengersLate(c, m.service, legs) ? Math.min(ONE, left) : 0;
+    const late = passengersLate(c, rw, m.service, legs) ? (w.works ? left : Math.min(ONE, left)) : 0;
     receipt.received = F(left - late);
     at(rw.pool, m.to)[m.good] = at(at(rw.pool, m.to), m.good) + left - late;
     entered(c, receipt);
@@ -487,6 +593,8 @@ function moveKit(c: Ctx, rw: RoundWork, o: OrderState, t: KitTerms, taken: KitId
   const { s, w } = c;
   const kit = kitFor(c, o, t, taken);
   if (!kit) return;
+  // Once its train has left without it, it waits for the next.
+  if (kit.status === 'inStore' && t.service !== null && gone(c, t.service) && !carried(c, t.service, o.id, false)) return;
   taken.push(kit.id);
   const target = at(s.sites, t.site);
   const type = at(s.kitTypes, t.kitType);
@@ -508,9 +616,18 @@ function moveKit(c: Ctx, rw: RoundWork, o: OrderState, t: KitTerms, taken: KitId
     kit.way = t.way;
     kit.custody = t.custody;
     kit.lamps = lampsOf(c, o, t);
+    if (t.project !== undefined) kit.project = t.project;
     c.ev.push({ type: 'kitMoved', kit: kit.id, site: kit.site, status: 'moving' });
   }
   const fitting = at(s.techniques, t.technique).fitting;
+  if (needsBuilding(c, t.technique)) {
+    // The fitter comes when the building is ready for the kit, to the project named or, if that is gone, to the next that waits.
+    const waiting = waitingFor(c, target.id, t.technique);
+    const project = waiting.find((p) => p.id === kit.project) ?? waiting[0];
+    if (!project) return;
+    kit.project = project.id;
+    if (!atFitting(c, project)) return;
+  }
   const home = at(s.seats, o.giver).regions;
   const from = home.find((r) => r === target.region) ?? home[0];
   if (from === undefined) return;
@@ -518,15 +635,20 @@ function moveKit(c: Ctx, rw: RoundWork, o: OrderState, t: KitTerms, taken: KitId
     // The kit's own train first, then any other that has a seat for the fitter.
     const trains = [...(t.service === null ? [] : [t.service]), ...s.services.map((v) => v.id).filter((v) => v !== t.service)];
     const ride = trains.map((v) => ({ v, legs: legsOf(c, v, from, target.region) }))
-      .find((x) => x.legs !== null && room(c, rw, x.v, x.legs, 'seats', null).free >= fitting.seats && !passengersLate(c, x.v, x.legs));
+      .find((x) => x.legs !== null && room(c, rw, x.v, x.legs, 'seats', null).free >= fitting.seats && !passengersLate(c, rw, x.v, x.legs)
+        && (!gone(c, x.v) || carried(c, x.v, o.id, true)));
     if (!ride?.legs) {
       c.ev.push({ type: 'stoodIdle', site: target.id, process: firstProcess(c, t.technique), want: 'slots' });
       return;
     }
     occupy(c, rw, ride.v, ride.legs, 'seats', fitting.seats);
+    if (w.works && c.ix.seats !== null) rw.manifest.push({ service: ride.v, order: o.id, good: c.ix.seats, amount: fitting.seats, ordered: fitting.seats, from, to: target.region });
   }
   rw.fitters.push({ kit: kit.id, from, order: o.id });
 }
+/** Whether a train that has left took the kit of an order, or its fitter. */
+const carried = (c: Ctx, service: ServiceId, order: OrderId, fitter: boolean): boolean => (c.w.works?.trains ?? [])
+  .some((x) => x.service === service && x.loads.some((l) => l.order === order && l.amount > 0 && (l.good === c.ix.seats) === fitter));
 const firstProcess = (c: Ctx, technique: number): ProcessId => at(at(c.s.techniques, technique).processes, 0).process;
 
 /** Signed orders and pledges, equal ranks by rotating seat and then by id. */
@@ -540,6 +662,7 @@ function shipments(c: Ctx, rw: RoundWork): void {
   for (const o of w.orders) {
     if (!holds(o, rw.round)) continue;
     const t = o.terms;
+    if ((t.kind === 'delivery' || t.kind === 'travel') && w.works && (gone(c, t.service) || rw.manifest.some((l) => l.order === o.id))) continue;
     const base = { order: o.id, pledge: null, giver: o.giver, slotsPerUnit: ONE, kit: null, opens: null };
     if (t.kind === 'delivery' && amount(t.byRound) > 0) {
       due.push({ seat: o.giver, rank: 0, id: o.id, send: () => ship(c, rw, { ...base, good: t.good, from: t.from, to: t.to, service: t.service, ordered: amount(t.byRound) }) });
@@ -550,7 +673,7 @@ function shipments(c: Ctx, rw: RoundWork): void {
   }
   for (const p of w.pledges) {
     const t = p.terms.thing;
-    if (t.kind !== 'goods') continue;
+    if (t.kind !== 'goods' || (w.works && gone(c, t.service))) continue;
     const late = p.status === 'missed' && p.terms.fallback.kind === 'openReserve';
     if (!(p.status === 'open' && p.terms.dueRound === rw.round) && !late) continue;
     const f = p.terms.fallback;
@@ -583,7 +706,15 @@ function drawNeeds(c: Ctx, rw: RoundWork, upTo: 'floors' | 'finalUses'): void {
 
 /** What the plan wants served of a good in a region. */
 export function demandFor(c: Ctx, region: RegionId, good: GoodId): number {
-  return c.w.planned.finalUses.find((f) => f.region === region && f.good === good)?.perRound ?? 0;
+  const planned = c.w.planned.finalUses.find((f) => f.region === region && f.good === good)?.perRound ?? 0;
+  if (!c.w.works) return planned;
+  // Nobody cooks for people who are not here.
+  const absent = at(c.ix.groupsOf, region).reduce((n, id) => {
+    const g = at(c.s.groups, id);
+    const need = g.needs.reduce((m, x) => m + (x.good === good ? x.perRound : 0), 0);
+    return n + need - hereOf(c, g, need);
+  }, 0);
+  return Math.max(0, planned - absent);
 }
 
 /** Runs that would cover what is still wanted of the goods a process feeds people with; null when it feeds nobody. */
@@ -655,9 +786,10 @@ function services(c: Ctx, rw: RoundWork): void {
   for (const service of s.services) {
     const own = rw.loads.filter((l) => l.receipt.service === service.id);
     const behind = rw.cleared.includes(service.id) ? [] : behindOn(c, service.id);
-    const last = [...own].reverse().find((l) => l.left > 0 && l.legs.some((p) => behind.includes(p)));
+    const wholeTrain = rw.late.includes(service.id) && !rw.cleared.includes(service.id);
+    const last = c.w.works ? undefined : [...own].reverse().find((l) => l.left > 0 && l.legs.some((p) => behind.includes(p)));
     for (const l of own) {
-      const waits = l === last ? Math.min(ONE, l.left) : 0;
+      const waits = wholeTrain ? l.left : l === last ? Math.min(ONE, l.left) : 0;
       l.receipt.received = F(l.left - waits);
       if (l.left > waits) arrive(c, rw, l.receipt, l.left - waits, l.kit);
       if (waits > 0) {
@@ -711,6 +843,8 @@ function fitKits(c: Ctx, rw: RoundWork): void {
     const kit = w.kits.find((k) => k.id === f.kit);
     if (!kit || kit.status !== 'waitingForCrew' || kit.technique === null) continue;
     const card = at(s.techniques, kit.technique);
+    const project = projectOf(c, kit.project);
+    if (needsBuilding(c, kit.technique) && (!project || !atFitting(c, project))) continue;
     if (kit.way === 'fitter' && card.fitting) {
       const sites = at(c.ix.sitesOf, f.from);
       const short = card.fitting.shifts.some((n) => {
@@ -729,8 +863,13 @@ function fitKits(c: Ctx, rw: RoundWork): void {
           if (n.skill !== null) at(rw.trained, x)[n.skill] = at(at(rw.trained, x), n.skill) - use;
           left -= use;
         }
+        if (!project) continue;
+        const crew = crewAt(c, rw, project.id);
+        crew.any += n.shifts;
+        if (n.skill !== null) crew.trained[n.skill] = at(crew.trained, n.skill) + n.shifts;
       }
     }
+    if (project) project.kit = kit.id;
     kit.status = 'fitting';
     kit.readyRound = nextYear(s, rw.round) + (kit.way === 'drawings' ? card.fitting?.drawingsDelay ?? 0 : 0);
     c.ev.push({ type: 'kitMoved', kit: kit.id, site: kit.site, status: 'fitting' });
@@ -753,7 +892,7 @@ export function workRound(c: Ctx): RoundWork {
   for (const p of w.proposals) {
     const def = s.proposals.find((d) => d.key === p.key);
     if (p.status !== 'accepted' || def?.effect.kind !== 'clearsWaitingWagon') continue;
-    if (behindOn(c, def.effect.service).length === 0 || at(rw.staff, p.site) < def.shifts) continue;
+    if ((w.works ? !rw.late.includes(def.effect.service) : behindOn(c, def.effect.service).length === 0) || at(rw.staff, p.site) < def.shifts) continue;
     rw.staff[p.site] = at(rw.staff, p.site) - def.shifts;
     rw.cleared.push(def.effect.service);
   }
@@ -775,13 +914,32 @@ export function workRound(c: Ctx): RoundWork {
     work(c, rw, r, need === null ? planned : Math.min(planned, need));
   }
   drawNeeds(c, rw, 'floors');
+  // Where loading is somebody's work, no more leaves or lands than those hands can move.
+  const loaders = w.works ? all.filter((r) => r.def.kind === 'work' && r.def.loads && r.cap > 0) : [];
+  if (loaders.length > 0) {
+    const moved = new Map<RegionId, number>();
+    for (const r of loaders) {
+      const runs = work(c, rw, r, wantedRuns(c, r, rw.round));
+      moved.set(r.region, (moved.get(r.region) ?? 0) + Math.floor((Math.floor((runs * rateOf(c, r)) / ONE) * (r.def.loads ?? 0)) / ONE));
+    }
+    for (const [region, most] of moved) {
+      const used = rw.manifest.reduce((n, l) => n + (l.good !== c.ix.seats && (l.from === region || l.to === region) ? l.amount : 0), 0);
+      rw.handling[region] = Math.min(at(rw.handling, region), Math.max(0, most - used));
+    }
+  }
+  if (c.bump?.kind === 'loading') rw.handling[c.bump.region] = at(rw.handling, c.bump.region) + ONE;
   shipments(c, rw);
   drawNeeds(c, rw, 'finalUses');
   carryOn(c, rw);
-  const rest = all.filter((r) => r.def.kind !== 'loss' && !c.ix.cooks[r.process]);
+  const rest = all.filter((r) => r.def.kind !== 'loss' && !c.ix.cooks[r.process] && !loaders.includes(r));
   for (const r of rest.sort(inOrder((x) => [at(c.ix.depth, x.process), x.site, x.process]))) work(c, rw, r, wantedRuns(c, r, rw.round));
   services(c, rw);
   fitKits(c, rw);
+  // A well or a watercourse does its work by standing there.
+  for (const b of w.works?.buildings ?? []) {
+    for (const e of effectsOf(c, b)) if (e.kind === 'ecology') affect(c, e.stock, `built:${b.id}:${e.stock}`, e.amount, 1, at(s.sites, b.site).region);
+  }
+  workProjects(c, rw);
   if (c.trace) {
     for (const region of s.regions) for (const g of s.goods) {
       if (g.lasts === 'stored') c.trace.spare.push({ round: rw.round, region: region.id, good: g.id, amount: available(c, rw, region.id, g.id, false) });

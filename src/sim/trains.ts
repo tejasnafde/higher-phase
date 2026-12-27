@@ -1,0 +1,176 @@
+// The trains of the open round. One drawn train stands for all the trains of
+// its service. It moves by whole ticks of clock.progress, and every tick is
+// worked, so the speed of the clock changes nothing. Whether a train is in
+// before the round closes follows from the timetable alone; the ledger asks
+// lateTrains and gets the answer the map will show.
+//
+// A stretch cannot hold more loads than it has slots: the ledger gives out the
+// slots of a path by its tightest stretch before anything is loaded, so there
+// is nothing to check for here.
+import { TURNS_PER_ROUND } from '../shared/constants';
+import type { OrderId, PathId, ServiceId, StretchId } from '../shared/ids';
+import type { TrainState } from '../shared/works';
+import { at, copy, F, ONE, routeOf, stopsOf, type Ctx } from './base';
+import { mapOf } from './buildings';
+import { workRound } from './round';
+
+/** Map distance a train covers in a tick: the grain train's whole way takes a little under one window. */
+const PACE = 150; // tuning
+/** Ticks a train is drawn loading before it leaves, and unloading once it is in. */
+const AT_PLATFORM = 40; // tuning
+
+/** One stretch of a journey. */
+interface Leg { path: PathId; stretch: StretchId | null; east: boolean; ticks: number }
+
+function journey(c: Ctx, service: ServiceId): Leg[] {
+  const stops = stopsOf(c, service);
+  const { stretches } = mapOf(c);
+  return routeOf(c, service).flatMap((path, i): Leg[] => {
+    const forward = at(c.s.paths, path).ends[0] === stops[i];
+    const along = stretches.filter((x) => x.path === path).map((x): Leg => {
+      const w = Math.abs(x.at[0].x - x.at[1].x);
+      const h = Math.abs(x.at[0].y - x.at[1].y);
+      // Whole numbers only: the longer side and half the shorter one is near enough to the length.
+      return { path, stretch: x.id, east: forward, ticks: Math.max(5, Math.floor((Math.max(w, h) + Math.floor(Math.min(w, h) / 2)) / PACE)) };
+    });
+    if (along.length === 0) return [{ path, stretch: null, east: forward, ticks: 20 }];
+    return forward ? along : along.reverse();
+  });
+}
+const windowOpens = (c: Ctx, service: ServiceId): number => Math.floor((TURNS_PER_ROUND * at(c.w.services, service).window) / c.s.rules.windows.length);
+
+/** Whether a service has left this round, so that what it carries is fixed. */
+export function gone(c: Ctx, service: ServiceId): boolean {
+  const t = c.w.works?.trains.find((x) => x.service === service);
+  return t !== undefined && t.status !== 'standing' && t.status !== 'loading';
+}
+/** Whether a service that stands idle has missed its window. */
+export const hasWindowPassed = (c: Ctx, service: ServiceId): boolean =>
+  c.w.works !== undefined && c.w.clock.phase === 'dispatch' && c.w.clock.progress > windowOpens(c, service);
+/** Whether something an order sends has left this round. */
+export const loadedOn = (c: Ctx, order: OrderId): boolean =>
+  (c.w.works?.trains ?? []).some((t) => gone(c, t.service) && t.loads.some((l) => l.order === order && l.amount > 0));
+
+/** Writes up the trains that have not left yet from the timetable as it stands. */
+export function timetable(c: Ctx): void {
+  const { works } = c.w;
+  if (!works) return;
+  works.trains = c.w.services.flatMap((v): TrainState[] => {
+    const own = works.trains.find((t) => t.service === v.id);
+    if (own && gone(c, v.id)) return [own];
+    if (!v.runs) return [];
+    const leavesAt = windowOpens(c, v.id);
+    const arrivesAt = leavesAt + journey(c, v.id).reduce((n, l) => n + l.ticks, 0);
+    const loading = c.w.clock.phase === 'dispatch' && c.w.clock.progress >= leavesAt - AT_PLATFORM;
+    return [{ service: v.id, status: loading ? 'loading' : 'standing', leavesAt, arrivesAt, path: null, stretch: null, along: F(0), behind: null, loads: [], seats: F(0) }];
+  });
+}
+
+/** What keeps a train from going on to a stretch, or null when the way is clear. */
+function blockedBy(c: Ctx, trains: readonly TrainState[], legs: ReadonlyMap<ServiceId, Leg[]>, t: TrainState, next: Leg): ServiceId | null {
+  if (next.stretch === null) return null;
+  const now = at(c.w.works?.stretches ?? [], next.stretch);
+  if (now.tracks === 2) return null;
+  const legNow = (o: TrainState) => legs.get(o.service)?.findIndex((l) => l.stretch === o.stretch && l.path === o.path) ?? -1;
+  const meets = trains.filter((o) => {
+    if (o === t || o.status !== 'running') return false;
+    const own = legs.get(o.service) ?? [];
+    const i = legNow(o);
+    const on = own[i];
+    if (on?.stretch === next.stretch) return on.east !== next.east;
+    // A train that goes first is let through: the other one waits for it at the stretch before.
+    const then = own[i + 1];
+    return !at(c.w.services, t.service).priority && at(c.w.services, o.service).priority && then?.stretch === next.stretch && then.east !== next.east;
+  });
+  return meets.length > now.loops ? at(meets, 0).service : null;
+}
+
+/** One tick for every train. `leave` is asked what a train carries at the moment it goes. */
+function tick(c: Ctx, tickNow: number, legs: ReadonlyMap<ServiceId, Leg[]>, leave: (t: TrainState) => void): void {
+  const { w } = c;
+  const trains = w.works?.trains ?? [];
+  const order = [...trains].sort((a, b) => Number(at(w.services, b.service).priority) - Number(at(w.services, a.service).priority) || a.service - b.service);
+  for (const t of order) {
+    const own = legs.get(t.service) ?? [];
+    const here = own.findIndex((l) => l.stretch === t.stretch && l.path === t.path);
+    let next: Leg | undefined;
+    if (t.status === 'standing' || t.status === 'loading') {
+      if (tickNow <= t.leavesAt) {
+        if (tickNow > t.leavesAt - AT_PLATFORM) t.status = 'loading';
+        continue;
+      }
+      leave(t);
+      next = own[0];
+    } else if (t.status === 'running') {
+      const leg = at(own, here);
+      const ticks = Math.ceil((t.along * leg.ticks) / ONE) + 1;
+      t.along = F(Math.min(ONE, Math.floor((ticks * ONE) / leg.ticks)));
+      if (t.along < ONE) continue;
+      next = own[here + 1];
+      if (!next) {
+        t.status = 'unloading';
+        t.arrivesAt = tickNow;
+        t.path = null;
+        t.stretch = null;
+        c.ev.push({ type: 'trainArrived', service: t.service, region: at(c.s.services, t.service).to });
+        continue;
+      }
+    } else if (t.status === 'held') next = own[here + 1];
+    else {
+      if (t.status === 'unloading' && tickNow >= t.arrivesAt + AT_PLATFORM) t.status = 'arrived';
+      continue;
+    }
+    if (!next) continue;
+    const blocker = blockedBy(c, trains, legs, t, next);
+    if (blocker !== null) {
+      // It stands at the end of the stretch it came by, off the line that others need.
+      if (t.status !== 'held') c.ev.push({ type: 'trainHeld', service: t.service, path: next.path, stretch: next.stretch, behind: blocker });
+      t.status = 'held';
+      t.behind = blocker;
+      continue;
+    }
+    if (t.status === 'held') c.ev.push({ type: 'trainReleased', service: t.service, path: next.path });
+    t.status = 'running';
+    t.behind = null;
+    t.path = next.path;
+    t.stretch = next.stretch;
+    t.along = F(0);
+  }
+}
+const journeys = (c: Ctx): Map<ServiceId, Leg[]> => new Map((c.w.works?.trains ?? []).map((t) => [t.service, journey(c, t.service)]));
+const running = (t: TrainState): boolean => t.status !== 'arrived' && t.status !== 'unloading';
+
+/** Services that will not be in when the round closes, as the timetable stands. */
+export function lateTrains(c: Ctx): ServiceId[] {
+  const { works, services, clock } = c.w;
+  if (!works) return [];
+  const w = { ...c.w, works: { ...works, trains: copy(works.trains) }, services, clock };
+  const d: Ctx = { ...c, w, ev: [] };
+  timetable(d);
+  const legs = journeys(d);
+  for (let t = clock.progress + 1; t <= TURNS_PER_ROUND && w.works.trains.some(running); t += 1) tick(d, t, legs, () => {});
+  return w.works.trains.filter(running).map((t) => t.service);
+}
+
+/** Moves the clock of an open round from one progress to the next, and the trains with it. */
+export function runTrains(c: Ctx, from: number, to: number): void {
+  const { works } = c.w;
+  if (!works || to <= from) return;
+  const legs = journeys(c);
+  for (let t = from + 1; t <= to; t += 1) {
+    const leaving: TrainState[] = [];
+    tick(c, t, legs, (train) => leaving.push(train));
+    if (leaving.length === 0) continue;
+    // What it carries is what the ledger would load now: the round is worked on a copy and the copy thrown away.
+    const w = copy({ ...c.w, minutes: [], shortages: [] });
+    for (const x of w.works?.trains ?? []) if (leaving.some((l) => l.service === x.service)) x.status = 'loading';
+    w.clock.progress = t - 1;
+    const books = workRound({ s: c.s, ix: c.ix, w, ev: [], trace: null, bump: null });
+    for (const train of leaving) {
+      train.loads = books.manifest.filter((x) => x.service === train.service).map(({ service: _, ...x }) => x);
+      const sum = (people: boolean) => F(train.loads.reduce((n, l) => n + ((l.good === c.ix.seats) === people ? l.amount : 0), 0));
+      train.seats = sum(true);
+      c.ev.push({ type: 'trainDeparted', service: train.service, region: at(c.s.services, train.service).from, freight: sum(false), seats: train.seats });
+    }
+  }
+}

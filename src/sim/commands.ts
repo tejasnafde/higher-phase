@@ -1,7 +1,7 @@
 // Every command enters here. It is worked or refused with a reason, and a
 // refusal leaves the world as it was: anything that throws halfway is undone.
 import { SPEEDS } from '../shared/constants';
-import type { Command, DefenceAct, PlanningAct, RefusalReason, WordAct } from '../shared/commands';
+import { isBuildAct, type Command, type DefenceAct, type PlanningAct, type RefusalReason, type WordAct } from '../shared/commands';
 import type { SeatId } from '../shared/ids';
 import { id, type ThesisId } from '../shared/ids';
 import type { BotReason } from '../shared/state';
@@ -179,7 +179,7 @@ function apply(c: Ctx, m: Command, bot: BotReason | true | null): RefusalReason 
   if (!isRound(m.round)) return 'badAmount';
   if (m.round < w.clock.round) return 'roundGone';
   if (m.round > w.clock.round) return 'wrongPhase';
-  if (PLANNING.has(m.type)) return applyPlanning(c, seat, m as PlanningAct);
+  if (PLANNING.has(m.type) || isBuildAct(m)) return applyPlanning(c, seat, m as PlanningAct);
   if (CONGRESS.has(m.type)) return applyCongress(c, seat, m as Extract<Command, { type: 'vote' }>, bot === true ? null : bot);
   const word = applyWord(c, seat, m as WordAct);
   return word === 'notPossible' && !isWord(m.type) ? applyDefence(c, seat, m as DefenceAct) : word;

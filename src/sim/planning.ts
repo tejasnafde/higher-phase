@@ -1,14 +1,17 @@
 // Practice: the acts a plan is made of. A draft on the desk and an adopted plan
 // run through the same function, so a preview and an adoption cannot differ.
-import type { PlanningAct, RefusalReason } from '../shared/commands';
+import { isBuildAct, type PlanningAct, type RefusalReason } from '../shared/commands';
 import type { SeatId } from '../shared/ids';
 import { id, type OrderId } from '../shared/ids';
 import type { OrderState } from '../shared/state';
 import type { OrderTerms, RotaLine } from '../shared/terms';
-import { at, F, leads, longestWeek, minute, ONE, recipesAt, type Ctx } from './base';
+import { at, F, leads, longestWeek, minute, ONE, recipesAt, stopsOf, type Ctx } from './base';
+import { applyBuild } from './build';
+import { homeOwed, isOpenBuilding, needsBuilding, projectOf, typeOf } from './buildings';
 import { textOf } from './codec';
 import { bindsAll, checkCut, checkKit, checkTerms, isAmount, isRound, isText, known, oneOf, refused } from './check';
 import { setWeek, useTechnique } from './close';
+import { gone, hasWindowPassed, loadedOn } from './trains';
 
 /** Whether new terms ask more of the giver than the old. */
 export function raises(old: OrderTerms | null, next: OrderTerms): boolean {
@@ -40,7 +43,7 @@ function changed(c: Ctx, o: OrderState, seat: SeatId): void {
 }
 
 /** Writes a new week, if it keeps to the working day and does not make housework or care vanish. */
-function setRota(c: Ctx, seat: SeatId, a: Extract<PlanningAct, { type: 'setRota' }>): RefusalReason | null {
+export function setRota(c: Ctx, seat: SeatId, a: Extract<PlanningAct, { type: 'setRota' }>): RefusalReason | null {
   const { s, w } = c;
   if (!known(s.groups, a.group)) return 'unknownId';
   const def = at(s.groups, a.group);
@@ -53,13 +56,19 @@ function setRota(c: Ctx, seat: SeatId, a: Extract<PlanningAct, { type: 'setRota'
     if (l.kind === 'assigned') {
       if (!known(s.sites, l.site)) return 'unknownId';
       if (at(s.sites, l.site as number).region !== def.region || l.process !== null) return 'notPossible';
-    } else if (l.site !== null) return 'notPossible';
+      if (l.project !== undefined && projectOf(c, l.project)?.site !== l.site) return 'unknownId';
+    } else if (l.site !== null || l.project !== undefined) return 'notPossible';
     if (l.process !== null && (!known(s.processes, l.process) || at(s.processes, l.process).kind !== 'household' || l.kind !== 'household')) return 'notPossible';
-    if (l.shifts > 0) week.push({ sex: l.sex, kind: l.kind, site: l.site, process: l.process, shifts: F(l.shifts + 0) });
+    if (l.shifts > 0) {
+      week.push({ sex: l.sex, kind: l.kind, site: l.site, process: l.process, shifts: F(l.shifts + 0), ...(l.project === undefined ? {} : { project: l.project }) });
+    }
   }
   const total = (list: readonly RotaLine[], kind: RotaLine['kind']) => list.reduce((n, l) => n + (l.kind === kind && l.process === null ? l.shifts : 0), 0);
   // Cooking can move into a common kitchen. The rest of the housework, and care, only change hands.
-  if (total(week, 'household') < total(def.week, 'household') || total(week, 'care') < total(def.week, 'care')) return 'badAmount';
+  if (w.works) {
+    // On a map a building nearby takes some of it over, and only that much may leave the week.
+    if (homeOwed(c, (g) => (g === a.group ? week : at(w.groups, g).week), a.group).some((x) => x.group === a.group)) return 'badAmount';
+  } else if (total(week, 'household') < total(def.week, 'household') || total(week, 'care') < total(def.week, 'care')) return 'badAmount';
   for (const sex of ['women', 'men'] as const) {
     const all = week.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0);
     const paid = week.reduce((n, l) => n + (l.sex === sex && l.kind === 'assigned' ? l.shifts : 0), 0);
@@ -149,7 +158,7 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       const site = at(s.sites, a.site);
       if (!recipesAt(c, a.site).some((r) => r.def.trains.some((t) => t.skill === a.skill))) return 'notPossible';
       if (site.region !== def.region && !s.services.some((v) => {
-        const stops = at(c.ix.stops, v.id);
+        const stops = stopsOf(c, v.id);
         return at(w.services, v.id).runs && v.passengerSeats > 0 && stops.includes(def.region) && stops.includes(site.region);
       })) return 'notPossible';
       const group = at(w.groups, a.group);
@@ -203,8 +212,9 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
     }
     case 'setService': {
       if (!known(s.services, a.service)) return 'unknownId';
-      if (!at(c.ix.stops, a.service).some((r) => own(r))) return 'notYourSeat';
+      if (!stopsOf(c, a.service).some((r) => own(r))) return 'notYourSeat';
       if (!known(s.rules.windows, a.window)) return 'unknownId';
+      if (gone(c, a.service) || hasWindowPassed(c, a.service)) return 'trainGone';
       const row = at(w.services, a.service);
       row.runs = a.runs === true;
       row.window = a.window;
@@ -218,6 +228,7 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       if (o.terms.kind !== 'kit' || o.status === 'ended') return 'notPossible';
       return setKit(c, seat, o, {
         kind: 'kit', kitType: o.terms.kitType, site: a.site, technique: a.technique, way: a.way, custody: a.custody, service: a.service,
+        ...(a.project === undefined ? {} : { project: a.project }),
       });
     }
     case 'setTechnique': {
@@ -226,6 +237,7 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       if (!own(site.region)) return 'notYourSeat';
       const card = at(s.techniques, a.technique);
       if (!site.techniques.includes(a.technique) || !card.open || at(w.sites, a.site).technique === a.technique) return 'notPossible';
+      if (needsBuilding(c, a.technique) && !w.works?.buildings.some((b) => b.site === a.site && isOpenBuilding(b) && typeOf(c, b).technique === a.technique)) return 'notPossible';
       const kits = w.kits.filter((k) => k.site === a.site && k.technique === a.technique && k.status === 'inUse').length;
       if (card.kits.kitType !== null && kits < card.kits.count) return 'notPossible';
       useTechnique(c, a.site, a.technique);
@@ -257,7 +269,7 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       setFree(c, a.good, a.region, a.free === true);
       return null;
     }
-    default: return 'notPossible';
+    default: return isBuildAct(a) ? applyBuild(c, seat, a) : 'notPossible';
   }
 }
 
@@ -279,6 +291,7 @@ function setKit(c: Ctx, seat: SeatId, o: OrderState, asked: Extract<OrderTerms, 
   if (o.basis === 'adopted') return 'needsCongress';
   const old = o.terms;
   if (old.kind !== 'kit' || w.kits.some((k) => (k.status === 'moving' || k.status === 'waitingForCrew') && k.site === old.site && k.technique === old.technique)) return 'notPossible';
+  if (loadedOn(c, o.id)) return 'trainGone';
   const terms = checkKit(c, seat, { ...asked, kitType: old.kitType }, o.id);
   if (refused(terms)) return terms;
   o.terms = terms;

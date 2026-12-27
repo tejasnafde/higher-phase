@@ -210,7 +210,11 @@ export interface SiteDef {
   /** What it is. */
   kind: SiteKind;
   /** Work it can do whatever its technique, and how many runs a round. */
-  capacity: { process: ProcessId; runs: Fixed }[];
+  capacity: {
+    process: ProcessId; runs: Fixed;
+    /** It can be done here and is not in the opening plan. */
+    idleAtStart?: boolean;
+  }[];
   /** Machine kits it has room for. */
   kitSlots: number;
   /** Techniques that can be in use here; empty when there is no choice. */
@@ -310,6 +314,15 @@ export interface ProcessDef {
    * out: a process sows when what it makes leads, through stores, back to its input.
    */
   sows?: boolean;
+  /** Whether it sows from the seed reserve and nothing else. Seed drawn for something else is then not sown. */
+  seedOnly?: boolean;
+  /** Wagon loads one run puts on trains or takes off them. Where a region has such work, its trains wait for these hands. */
+  loads?: Fixed;
+  /**
+   * Work that others count on, by a name that goes for all ways of doing it. A week that is short because this
+   * was left undone is not a week cut: see 'groupWeekCut'.
+   */
+  owed?: string;
 }
 
 /** A trade that takes training. */
@@ -354,7 +367,11 @@ export interface GroupDef {
    * For people who come for the season: the rounds of the year (from 1) in which they are here, the home they come
    * from, the service that brings them and the seats it takes. Crews without a seat stay away. Left out for residents.
    */
-  comes?: { rounds: number[]; from: string; service: ServiceId; seats: Fixed };
+  comes?: {
+    rounds: number[]; from: string; service: ServiceId; seats: Fixed;
+    /** Crews there is a roof for at the opening. Housing makes room for more; the rest stay at home. Left out when there is room for all. */
+    sheltered?: Fixed;
+  };
 }
 
 /** A stretch of rail, road, river, sea or air. */
