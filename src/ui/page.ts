@@ -71,7 +71,7 @@ function onMap(env: Game, m: Model, on: string | null): VNode {
   const name = top === null || m.alert !== null ? '' : targetName(env, m, top);
   // The most urgent says what it is about; the others say it when the cursor is on them.
   return h('section.onmap', { key: 'map' }, legend(env, m),
-    ...all.map((p, n) => cell('div.pin', { key: p.alarm.key, 'data-pin': p.alarm.key, class: `${p.alarm.urgency}${p.edge === null ? '' : ' edge'}${(n === 0 && m.mode.kind === 'inspect') || m.alert === p.alarm.key || on === `alert:${p.alarm.key}` ? ' says' : ''}${m.alert === p.alarm.key ? ' chosen' : ''}` },
+    ...all.map((p, n) => cell('div.pin', { key: p.alarm.key, 'data-pin': p.alarm.key, class: `${p.alarm.urgency}${p.edge === null ? '' : ' edge'}${(n === 0 && m.mode.kind === 'inspect') || m.alert === p.alarm.key || on === `alert:${p.alarm.key}` ? ' says' : ''}${m.alert === p.alarm.key ? ' chosen' : ''}${n === 0 ? ' first' : ''}` },
       { id: `alert:${p.alarm.key}`, x: 10 + n * 5, y: 50, hint: p.alarm.words, confirm: (mm) => openAlarm(mm, p.alarm) }, on,
       h('i.mark', null, KIND_LETTER[p.alarm.kind]), h('span', null, p.alarm.words))),
     name ? h('p.sign', { 'data-sign': 'true' }, name) : null, ghostCard(env, m),

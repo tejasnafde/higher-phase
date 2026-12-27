@@ -1,8 +1,9 @@
 // A stand-in for the planner and the Congress, for the dev pages and the tests
-// of the interface. It replays stocks roughly and returns answers of the
+// of the interface over the corridor, which has no ground. The map's page runs on src/sim: see world.ts.
+// It replays stocks roughly and returns answers of the
 // contract's shape. It is NOT the simulation: src/sim is, and nothing outside
 // src/ui/dev and tests/ui may import this file.
-import { isBuildAct, type Command, type PlanningCommand } from '../../shared/commands';
+import type { Command } from '../../shared/commands';
 import { inSeason, roundOfYear } from '../../shared/calendar';
 import { FIXED_ONE, FIXED_ZERO, sum, type Fixed } from '../../shared/fixed';
 import { id, type AmendmentId, type AppealId, type DraftId, type ReceiptId, type TechniqueId } from '../../shared/ids';
@@ -10,7 +11,6 @@ import type { ProcessDef, Scenario } from '../../shared/scenario';
 import type { SimApi } from '../../shared/sim';
 import type { BotReason, Comparison, CongressStage, DraftTerms, Remedy, ShortageCard, ShortageLink, WorldState } from '../../shared/state';
 import { applyPlanning, withDesk } from '../desk';
-import { forecastWorks, readWorks, workRound } from './building';
 
 const f = (n: number): Fixed => Math.round(n) as Fixed;
 
@@ -179,12 +179,6 @@ const previewVote: SimApi['previewVote'] = (state, s, seat, ballot): { choice: D
 export const fakeSim: Omit<SimApi, 'createSim'> = {
   previewPlan: (state, s, draft) => replay(withDesk(state, s, draft), s).cards,
   compareDraft, previewVote, botCommands: () => [],
-  previewWorks: (state, s, draft) => {
-    const w = JSON.parse(JSON.stringify(withDesk(state, s, draft))) as WorldState;
-    let next = state.works?.nextIds.project ?? 0;
-    for (const c of draft.commands) if (c.type === 'placeBuilding' || c.type === 'placeLineWork' || c.type === 'demolish') begin(w, next++, c);
-    return { projects: forecastWorks(w, s), withDraft: compareDraft(w, s, null), asNow: compareDraft(state, s, null) };
-  },
   valueKits: (state, s) => {
     const now = replay(state, s).missed;
     const order = state.orders.find((o) => o.terms.kind === 'kit' && (o.lastRound ?? 0) >= state.clock.round);
@@ -197,12 +191,6 @@ export const fakeSim: Omit<SimApi, 'createSim'> = {
     }));
   },
 };
-
-/** Work that was sent to start at once is under way as soon as it is placed. */
-function begin(w: WorldState, id: number, c: PlanningCommand): void {
-  const p = w.works?.projects.find((x) => x.id === id);
-  if (p && !('start' in c && !c.start)) p.status = 'building';
-}
 
 const STAGES: CongressStage[] = ['readback', 'dispute', 'drafts', 'amendments', 'draftVote', 'finalVote'];
 
@@ -243,12 +231,7 @@ export function fakeApply(state: WorldState, s: Scenario, c: Command): void {
     case 'invokePower': { const p = state.powers[c.power]!; p.status = 'inForce'; p.mandate = c.mandate; p.invokedBy = c.seat; p.since = state.clock.round; return; }
     case 'retirePower': state.powers[c.power]!.status = 'retired'; return;
     default:
-      if (isBuildAct(c)) {
-        const id = state.works?.nextIds.project ?? 0;
-        applyPlanning(state, s, c);
-        begin(state, id, c);
-        refresh(state, s);
-      } else if (['setFinalUse', 'setFloor', 'setLimit', 'setReserve', 'setRuns', 'setRota', 'train', 'setOrder', 'offerOrder', 'signOrder', 'setService', 'setKit', 'setTechnique', 'freeGood'].includes(c.type)) {
+      if (['setFinalUse', 'setFloor', 'setLimit', 'setReserve', 'setRuns', 'setRota', 'train', 'setOrder', 'offerOrder', 'signOrder', 'setService', 'setKit', 'setTechnique', 'freeGood'].includes(c.type)) {
         applyPlanning(state, s, c as Parameters<typeof applyPlanning>[2]);
         // The bots sign what is put to them, so that the page answers at once.
         if ('order' in c) { const o = state.orders.find((x) => x.id === c.order); for (const b of [o?.giver, o?.recipient]) if (o && b !== undefined && b !== null && state.seats[b]!.control === 'bot' && b !== o.giver && !o.signedBy.includes(b)) o.signedBy.push(b); }
@@ -267,7 +250,6 @@ function advance(state: WorldState, s: Scenario): void {
   }
   if (state.clock.phase === 'revision') { state.clock.phase = 'dispatch'; return; }
   const r = state.clock.round; const i = roundOfYear(s.length, r) - 1;
-  if (state.works) { workRound(state, s, r); stores(state, s, i); }
   for (const o of state.orders) if (o.terms.kind === 'delivery' && (o.terms.byRound[i] ?? 0) > 0) {
     const n = o.terms.byRound[i]!;
     state.receipts.push({ id: id<ReceiptId>(state.nextIds.receipt++), order: o.id, pledge: null, good: o.terms.good, from: o.terms.from, to: o.terms.to, service: o.terms.service, round: r, ordered: n, sent: n, received: n, receivedLate: FIXED_ZERO, teamSent: false, finding: null });
@@ -277,26 +259,4 @@ function advance(state: WorldState, s: Scenario): void {
   refresh(state, s);
 }
 
-/** Moves the stores by one round: what is eaten, sent, reaped and made. Roughly, and reported stock alone. */
-function stores(state: WorldState, s: Scenario, i: number): void {
-  const add = (region: number, good: number, amount: number): void => {
-    const here = s.sites.filter((x) => x.region === region);
-    const rows = here.flatMap((x) => state.reported.stock[x.id]!.filter((q) => q.good === good));
-    if (amount < 0) { let left = -amount; for (const q of rows) { const n = Math.min(left, q.amount); q.amount = f(q.amount - n); left -= n; } } else if (rows[0]) rows[0].amount = f(rows[0].amount + amount);
-    else state.reported.stock[s.regions[region]!.key === 'plain' ? here[1]!.id : here[0]!.id]!.push({ good: s.goods[good]!.id, amount: f(amount) });
-  };
-  for (const u of state.planned.finalUses) {
-    const p = s.processes.find((x) => x.kind === 'household' && x.outputs.some((o) => o.good === u.good));
-    const home = p && s.sites.some((x) => x.region === u.region && x.capacity.some((c) => c.process === p.id));
-    if (p && home) for (const q of p.inputs) add(u.region, q.good, -(q.amount * u.perRound) / 1000);
-  }
-  for (const o of state.orders) if (o.terms.kind === 'delivery') { const n = o.terms.byRound[i] ?? 0; add(o.terms.from, o.terms.good, -n); add(o.terms.to, o.terms.good, n); }
-  for (const run of state.planned.runs) {
-    const p = s.processes[run.process]!; const n = run.byRound[i] ?? 0;
-    if (n === 0 || p.kind === 'household') continue;
-    for (const q of p.inputs) if (s.goods[q.good]!.lasts === 'stored') add(s.sites[run.site]!.region, q.good, -(q.amount * n) / 1000);
-    for (const q of p.outputs) if (s.goods[q.good]!.lasts === 'stored') add(s.sites[run.site]!.region, q.good, (q.amount * n) / 1000);
-  }
-}
-
-export const refresh = (state: WorldState, s: Scenario): void => { state.shortages = replay(state, s).cards; readWorks(state, s); };
+export const refresh = (state: WorldState, s: Scenario): void => { state.shortages = replay(state, s).cards; };

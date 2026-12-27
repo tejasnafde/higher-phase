@@ -18,9 +18,9 @@ const aim = (degrees: number): Intent[] => [{ type: 'radialAim', degrees, reach:
 const ADOPT: Intent[] = [B, Y, ...aim(315)];
 
 const MINUTES: { name: string; intents: Intent[]; sent: object[]; says: RegExp }[] = [
-  { name: 'the pin and its card', intents: [stick(180), A], sent: [], says: /Ten loads are booked, eight can be handled.*What can be done.*Siding/ },
+  { name: 'the pin and its card', intents: [stick(0), A], sent: [], says: /Ten loads are booked, eight can be handled.*What can be done Railhead 3 more a round\. Lay a siding first/ },
   { name: 'the freight overlay, turned to behind the open card', intents: [{ type: 'page', by: 1 }, { type: 'page', by: 1 }, { type: 'page', by: 1 }, { type: 'page', by: 1 }], sent: [], says: /Freight Loads this round/ },
-  { name: 'the siding from the card, and its start', intents: [A, A], sent: [], says: /Siding/ },
+  { name: 'the railhead from the card, which begins with its siding', intents: [A, A], sent: [], says: /Siding/ },
   { name: 'seven cells: a whole train', intents: [stick(270)], sent: [], says: /1\.4 steelwork of 1\.5 in store/ },
   { name: 'who builds it', intents: [A, down, down, A], sent: [], says: /week of 10 becomes 14/ },
   { name: 'on the desk, and nothing is sent', intents: [down, down, down, down, down, A], sent: [], says: /Adopt 1 change/ },
@@ -31,7 +31,7 @@ const MINUTES: { name: string; intents: Intent[]; sent: object[]; says: RegExp }
   { name: 'the railhead beside it', intents: [Y, ...aim(0), ...aim(0)], sent: [], says: /2 masonry of/ },
   { name: 'who builds that', intents: [A, down, down, A, down, down, down, down, down, A], sent: [], says: /Adopt 1 change/ },
   { name: 'adopted', intents: ADOPT, sent: [{ type: 'placeBuilding', building: BUILDING.railhead, start: true }], says: /Adopted/ },
-  { name: 'the pin on its forecast, and the card', intents: [stick(90), A], sent: [], says: /0\.9 steelwork short.*Ask The Works for 0\.9 steelwork/ },
+  { name: 'the pin above it, and the card', intents: [stick(0), A], sent: [], says: /0\.9 steelwork short.*Ask The Works for 0\.9 steelwork/ },
   { name: 'the Works asked for steel', intents: [A, ...ADOPT], sent: [{ type: 'askForGoods', from: SEAT.works, good: GOOD.steelwork }], says: /Adopted/ },
 ];
 it('plays from the pin to the ask without a table and without a pointer', () => {
@@ -46,10 +46,11 @@ it('plays from the pin to the ask without a table and without a pointer', () => 
     expect(sent.length, `${m.name}: ${JSON.stringify(sent)}`).toBe(m.sent.length);
     if (m.sent.length > 0) expect(sent, m.name).toMatchObject(m.sent);
     said.push(...sent);
-    p.play();
+    const refused = p.play();
+    expect(refused, m.name).toEqual([]);
     expect(p.text, m.name).toMatch(m.says);
   }
   expect(p.state!.works!.tracks.some((t) => t.spot.ground === GROUND.plain && t.spot.length === 7)).toBe(true);
-  expect(p.state!.works!.projects).toMatchObject([{ what: { kind: 'building', type: BUILDING.railhead }, asks: [{ seat: SEAT.works, good: GOOD.steelwork }] }]);
+  expect(p.state!.works!.projects.filter((x) => x.seat === SEAT.plain)).toMatchObject([{ what: { kind: 'building', type: BUILDING.railhead }, asks: [{ seat: SEAT.works, good: GOOD.steelwork }] }]);
   expect(said.map((c) => c.type)).toEqual(['placeLineWork', 'ready', 'setSpeed', 'setSpeed', 'setSpeed', 'ready', 'placeBuilding', 'askForGoods']);
 });

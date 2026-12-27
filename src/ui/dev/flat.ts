@@ -179,7 +179,7 @@ export function createFlat(canvas: HTMLCanvasElement | null, size = { width: 128
       const d = m.grounds[ground]!; const p = toScreen({ x: d.at.x + c.x * d.cell, y: d.at.y - c.y * d.cell }); const s = d.cell / mpp;
       return [p.x + inset, p.y + inset, s - inset * 2, s - inset * 2];
     };
-    const label = (text: string, p: ScreenPoint, ink = '#11161c'): void => { g.fillStyle = ink; g.font = '700 13px "PT Sans Narrow", sans-serif'; g.textAlign = 'center'; g.fillText(text, p.x, p.y); };
+    const label = (text: string, p: ScreenPoint, ink = '#11161c', align: CanvasTextAlign = 'center'): void => { g.fillStyle = ink; g.font = '700 13px "PT Sans Narrow", sans-serif'; g.textAlign = align; g.fillText(text, p.x, p.y); };
     for (const d of m.grounds) {
       for (let y = 0; y < d.rows.length; y++) for (let x = 0; x < d.rows[0]!.length; x++) {
         const t = terrainAt(d, x, y)!;
@@ -217,6 +217,8 @@ export function createFlat(canvas: HTMLCanvasElement | null, size = { width: 128
       const ink = LIT[h.reason]; if (!ink) continue;
       g.strokeStyle = ink; g.lineWidth = h.reason === 'selected' ? 4 : 2.5;
       const t = h.target;
+      // An order or a group has no cells of its own here, and its pin says enough.
+      if ((t.kind === 'order' || t.kind === 'group') && h.reason !== 'selected') continue;
       if (t.kind === 'plot' && near()) { const p = m.plots[t.plot]!; const [x, y] = box(p.ground, { x: p.x, y: p.y }); const s = m.grounds[p.ground]!.cell / mpp; g.strokeRect(x, y, p.w * s, p.d * s); continue; }
       if (t.kind === 'stretch' || t.kind === 'path') { for (const s of m.stretches) if (!near() && (t.kind === 'stretch' ? s.id === t.stretch : s.path === t.path)) { const [a, b] = [toScreen(s.at[0]), toScreen(s.at[1])]; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); } continue; }
       const p = near() || t.kind === 'service' || t.kind === 'region' ? project(t) : null;
@@ -230,7 +232,7 @@ export function createFlat(canvas: HTMLCanvasElement | null, size = { width: 128
       for (const c of cells) { const b = box(ground, c, 1); g!.fillRect(...b); g!.strokeRect(...b); }
     }
     // Names of plots lie above whatever stands on them.
-    if (near()) for (const p of m.plots) { const [x, y] = box(p.ground, { x: p.x, y: p.y }); const s = m.grounds[p.ground]!.cell / mpp; label(p.name, { x: x + (p.w * s) / 2, y: y - 5 }, scenario.regions[m.grounds[p.ground]!.region]!.seat === state.seats[frame.localSeat ?? 0]?.id ? '#11161c' : '#43484c'); }
+    if (near()) for (const p of m.plots) { const [x, y] = box(p.ground, { x: p.x, y: p.y }); label(p.name, { x: x + 2, y: y - 5 }, scenario.regions[m.grounds[p.ground]!.region]!.seat === state.seats[frame.localSeat ?? 0]?.id ? '#11161c' : '#43484c', 'left'); }
   }
 
   return {

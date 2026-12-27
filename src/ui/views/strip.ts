@@ -8,6 +8,7 @@ import { booked, cards, cardsFor, deskOf, inStore, localRegions, openKitsLeft, p
 import { command, go, looking, MENUS, openPanel, refuse, type Game, type Menu, type Model, type Result, type Screen } from '../model';
 import { h, type Focus, type Kid, type VNode } from '../vnode';
 import { fig, plural, roman, seatName, serviceName, siteName } from '../words';
+import { alertsOf } from '../alerts';
 import { firstReason, plotUnder } from '../ground';
 import { enterDemolish } from '../modes';
 import { adopt } from './panels';
@@ -65,18 +66,21 @@ export function strip(env: Game, m: Model, on: string | null): VNode {
   const change = now.women + now.men - was.women - was.men;
   let x = 0;
   const box = (id: string, table: Screen, label: Kid, value: Kid, hint: string, kind = ''): VNode => cell(`div.fig${kind}`, { class: m.screen === table ? 'here' : '' }, { id, x: (x += 5), y: 0, hint, confirm: (mm) => open(mm, table) }, on, h('span.label', null, label), h('span.value', null, value));
+  // What an alert is about stands forward; the other figures are there to be looked up.
+  const alarms = alertsOf(env);
+  const loud = (yes: boolean): string => (yes ? '.loud' : '');
   const water = env.scenario.stocks.filter((s) => s.counts === 'level');
   return h('header.head', null,
     box('open:minutes', 'minutes', env.seat === null ? 'Watching' : seatName(env, env.seat), `Year ${yearOf(l, clock.round)}, round ${roman(roundOfYear(l, clock.round))}`, 'Open the minutes: what was decided, and by whom.', '.who'),
     ...env.scenario.goods.filter((g) => g.onSheet).slice(0, 12).map((g) => {
       const f = figure(env, m, g);
-      return box(`row:${g.id}`, f.table, g.name, [h('b', null, f.value), f.short ? h('em.short', null, f.later ? ', short later' : ' short') : null], `${g.name}: ${g.unit}. Open the whole table.`, f.short ? '.lacks' : '');
+      return box(`row:${g.id}`, f.table, g.name, [h('b', null, f.value), f.short ? h('em.short', null, f.later ? ', short later' : ' short') : null], `${g.name}: ${g.unit}. Open the whole table.`, `${f.short ? '.lacks' : ''}${loud(f.short || alarms.some((a) => a.about.goods.includes(g.id)))}`);
     }),
     box('open:plan', 'plan', 'Seed', all.map((s) => h('span', null, h('b', null, `${fig(Math.min(s.whole, add(s.held, s.sown)) as Fixed)} of ${fig(s.whole)}`), h('small', null, ` ${siteName(env, s.site)}`, s.sown > 0 ? `, ${fig(s.sown)} in the ground` : null), s.held + s.sown < s.whole ? h('em.short', null, ' drawn on') : null)),
-      'What the next sowing needs. Open the whole plan.', '.seed'),
+      'What the next sowing needs. Open the whole plan.', `.seed${loud(all.some((s) => s.held + s.sown < s.whole))}`),
     ...water.map((s) => {
       const level = env.state.stocks[s.id]!;
-      return cell('div.fig', { class: m.overlay === 'water' && m.screen === 'map' ? 'here' : '' }, { id: `water:${s.id}`, x: (x += 5), y: 0, hint: `${s.name}. The limit is ${fig(s.limit)}.`, confirm: (mm) => go({ ...mm, panels: [] }, { screen: 'map', overlay: mm.overlay === 'water' ? 'none' : 'water' }, 'paper') }, on,
+      return cell(`div.fig${loud(alarms.some((a) => a.about.stock === s.id))}`, { class: m.overlay === 'water' && m.screen === 'map' ? 'here' : '' }, { id: `water:${s.id}`, x: (x += 5), y: 0, hint: `${s.name}. The limit is ${fig(s.limit)}.`, confirm: (mm) => go({ ...mm, panels: [] }, { screen: 'map', overlay: mm.overlay === 'water' ? 'none' : 'water' }, 'paper') }, on,
         h('span.label', null, 'Groundwater'), h('span.value', null, h('b', null, `${fig(level.level)} of ${fig(s.limit)}`), level.insideLimit ? null : h('em.short', null, ' over')));
     }),
     box('open:weeks', 'weeks', 'Unpaid work at home', ['women ', h('b', null, fig(now.women)), ', men ', h('b', null, fig(now.men)), change === 0 ? null : h('small', null, `, ${fig(Math.abs(change) as Fixed)} ${change < 0 ? 'fewer' : 'more'} than at the opening`)], 'Shifts a week that no rota shows. Open the weeks.', '.home'),
@@ -103,11 +107,11 @@ function guidance(env: Game, m: Model): string {
   const mode = m.mode;
   if (m.screen !== 'map') return '';
   switch (mode.kind) {
-    case 'build': return mode.spot === null ? 'Move over the ground.' : mode.reasons.length === 0 ? 'It fits here.' : `${firstReason(env, mode.spot.ground, mode.reasons)}.`;
+    case 'build': return mode.spot === null ? 'Move over the ground.' : mode.reasons.length === 0 ? 'It fits here.' : `${firstReason(env, m, mode.spot.ground, mode.reasons)}.`;
     case 'line': {
       const siding = env.scenario.map!.lineWorks[mode.work]!.kind === 'siding';
       if (siding && !m.laid) return 'Choose where it starts, beside the line.';
-      return mode.reasons.length === 0 ? siding ? 'A whole train fits.' : 'It fits on this stretch.' : `${firstReason(env, mode.place?.kind === 'ground' ? mode.place.spot.ground : null, mode.reasons)}.`;
+      return mode.reasons.length === 0 ? siding ? 'A whole train fits.' : 'It fits on this stretch.' : `${firstReason(env, m, mode.place?.kind === 'ground' ? mode.place.spot.ground : null, mode.reasons)}.`;
     }
     case 'route': return mode.joins ? 'It arrives. Confirm to send it this way.' : `Choose the lines ${serviceName(env, mode.service)} takes, one after the other.`;
     case 'kit': return mode.allowed ? 'The kit can go here.' : 'Choose a building site that waits for a kit.';

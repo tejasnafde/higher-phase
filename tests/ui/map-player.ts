@@ -2,22 +2,26 @@
 // where, and the camera goes where the interface asks.
 import type { SeatId } from '../../src/shared/ids';
 import type { Intent } from '../../src/shared/input';
+import type { Sim } from '../../src/shared/sim';
 import type { Frame } from '../../src/shared/net';
 import type { ScreenPoint, Target, ViewState } from '../../src/shared/view';
 import type { Condition } from '../../src/ui/dev/conditions';
-import { fakeApply } from '../../src/ui/dev/fake';
 import { createFlat } from '../../src/ui/dev/flat';
 import { GROUNDS } from '../../src/ui/dev/grounds';
+import { simApi } from '../../src/ui/dev/world';
 import type { Env } from '../../src/ui/model';
 import { Player } from './player';
 
 export class MapPlayer extends Player {
   readonly flat = createFlat(null);
+  /** The running game, where the condition was played in the simulation. */
+  readonly sim: Sim | undefined;
   readonly view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, covered: { left: 0, top: 50, right: 0, bottom: 74 }, still: true };
 
   constructor(key: string, seat: SeatId, all: readonly Condition[] = GROUNDS, more: Partial<Env> = {}) {
-    const { scenario, state } = all.find((c) => c.key === key)!.make(seat);
-    super(scenario, state, seat, 'map', more);
+    const { scenario, state, sim } = all.find((c) => c.key === key)!.make(seat);
+    super(scenario, state, seat, 'map', { ...(sim ? { sim: simApi } : {}), ...more });
+    this.sim = sim;
     this.view.focus = { kind: 'site', site: scenario.seats[seat]!.firstSite };
     this.cursor = { x: 640, y: 388 };
     this.settle();
@@ -59,6 +63,10 @@ export class MapPlayer extends Player {
   at(t: Target): ScreenPoint { return this.flat.project(t)!; }
   move(at: ScreenPoint): this { return this.give({ type: 'pointerMove', at }); }
   click(at: ScreenPoint): this { return this.give({ type: 'pointerDown', at, button: 'primary' }, { type: 'pointerUp', at, button: 'primary' }); }
-  /** Hands what was sent to the stand-in for the simulation, as the session would. */
-  play(): this { for (const c of this.taken()) fakeApply(this.state!, this.scenario!, c); this.changed(this.state!); this.settle(); return this; }
+  /** Plays what was sent as one turn, as the session would, and says what the simulation refused. */
+  play(): string[] {
+    const refused = this.sim!.step(this.taken()).flatMap((e) => (e.type === 'commandRefused' && e.seat === this.seat ? [e.reason] : []));
+    this.changed(this.sim!.state); this.settle();
+    return refused;
+  }
 }

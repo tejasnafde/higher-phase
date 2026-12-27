@@ -249,6 +249,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       // The words go to the side where there is room.
       const left = p.at.x + el.offsetWidth > e.clear.right - 8;
       el.classList.toggle('left', left);
+      el.classList.toggle('edge', p.edge !== null);
+      el.style.setProperty('--stem', `${p.stem}px`);
       if (p.edge !== null) el.style.setProperty('--way', `${p.edge}deg`);
       put(el, left ? p.at.x - el.offsetWidth + 14 : p.at.x - 14, p.at.y - 14);
     }
