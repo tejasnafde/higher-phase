@@ -9,9 +9,9 @@ import type { BuildingEffect, ProjectState } from '../../shared/works';
 import { loadingAt } from '../alerts';
 import { placedBy } from '../desk';
 import { buildRows, crewsAt, firstStep, stagesOf, trialOf } from '../ground';
-import { booked, deskOf, inStore, keeper, loadIn, localRegions, planned, setsTrains, roundsOfYear, routeOf, serviceOf, stalls, thisRound, waitsBehind } from '../look';
+import { booked, deskOf, inStore, keeper, loadIn, localRegions, planned, roundsOfYear, routeOf, serviceOf, stalls, thisRound, waitsBehind } from '../look';
 import { closePanel, go, openPanel, type Game, type Model, type Result } from '../model';
-import { enterDemolish, enterLine, enterRoute, select, take } from '../modes';
+import { enterDemolish, enterLine, select, take } from '../modes';
 import { h, type Kid, type VNode } from '../vnode';
 import {
   cap, count, crewCount, fig, goodName, goods, groupName, holderLine, linkLine, list, pathName, plotName, plural, projectName, regionName, roman, seatName, serviceName, siteName, stallLine, standingName, techniqueName, uncap,
@@ -23,7 +23,9 @@ import { orderPanel, receiptPanel } from './panels';
 import { button, caption, choice, lay, setting, stepped, swap } from './parts';
 import { reserveRow, runRow } from './plan';
 import { rotaPanel, tooLong } from './weeks';
-import { shutBy, shutFor } from '../outlook';
+import { outlooks, shutBy, shutFor } from '../outlook';
+import { stretchesOf } from '../asks';
+import { roundIt, trainAsks, trainControls } from './asks';
 
 const close = (on: string | null): VNode => button('Close', { id: 'close', x: 0, y: 95, confirm: closePanel }, on);
 const goTo = (word: Kid, id: string, y: number, t: Target, on: string | null, small?: Kid): VNode => button([h('span', null, word), small ? h('small', null, small) : null], { id, x: 0, y, target: t, confirm: (m) => select(m, t) }, on, 'line');
@@ -205,31 +207,24 @@ function offerFor(m: Model, env: Game, p: ProjectState): Result {
 function train(env: Game, m: Model, id: ServiceId, on: string | null): VNode {
   const w = planned(env, m);
   const s = env.scenario.services[id]!;
-  const now = w.services[id]!;
   const live = env.state.works?.trains.find((t) => t.service === id);
   const start = env.state.clock.round - thisRound(env);
   const i = thisRound(env);
   // A train held behind nobody waits for a closed line to open.
   const behind = live?.status === 'held' ? live.behind : waitsBehind(env, w, id, start, i)?.behind ?? null;
   const orders = w.orders.filter((o) => serviceOf(o) === id && roundsOfYear(env).some((n) => { const l = loadIn(env, o, start, n); return l.slots > 0 || l.seats > 0; }));
-  const set = (mm: Model, to: Partial<typeof now>): Result => lay(mm, env, { type: 'setService', service: id, runs: now.runs, window: now.window, priority: now.priority, ...to });
   const held = live?.status === 'held' && live.behind === null;
   const shut = held ? shutFor(env, id) : null;
   const status = live ? { standing: 'It waits for its window.', loading: 'It is being loaded.', running: 'It is on its way.', held: 'It is held at a signal.', unloading: 'It is being unloaded.', arrived: 'It has come in.' }[live.status] : null;
-  const windows = env.scenario.rules.windows;
   return h('div.panel.thing', { key: `service:${id}` }, caption(s.name, `${regionName(env, s.from)} to ${regionName(env, s.to)}. ${status ?? ''}`),
     held ? h('p.warn', null, `It waits for the line to open${shut === null ? '' : ` between ${env.scenario.map!.stretches[shut.stretch]!.name}. ${shut.by}`}.`) : null,
     behind !== null ? h('p.warn', null, live?.status === 'held' ? `It stands behind ${serviceName(env, behind)}.` : `This round it would wait behind ${serviceName(env, behind)}.`) : null,
+    ...trainAsks(env, m, id, on),
     live && live.loads.length > 0 ? h('p', null, `On board: ${list(live.loads.map((l) => goods(env, l.amount, l.good)))}.`) : null,
     ...orders.map((o, n) => { const l = loadIn(env, o, start, i); return button([h('span', null, o.title), h('b', null, l.slots > 0 ? `${fig(l.slots)} loads now` : l.seats > 0 ? `${fig(l.seats)} seats now` : 'nothing now')], { id: `order:${o.id}`, x: 0, y: n, target: { kind: 'order', order: o.id }, confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }) }, on, 'line'); }),
     orders.length === 0 ? h('p', null, 'No order uses it this year.') : null,
     h('p', null, `Room for ${s.freightSlots > 0 ? plural(s.freightSlots / 1000, 'load') : ''}${s.freightSlots > 0 && s.passengerSeats > 0 ? ' and ' : ''}${s.passengerSeats > 0 ? plural(s.passengerSeats / 1000, 'party', 'parties') : ''}.`),
-    ...(setsTrains(env) ? [setting('Window', windows[now.window] ?? '', { id: 'window', x: 0, y: 20, hint: 'Trains that share a line and a window get in each other\'s way.', ...choice(windows.map((_, k) => k), now.window, (mm, window) => set(mm, { window })) }, on),
-    setting('On a shared line', now.priority ? 'Goes first' : 'Gives way', { id: 'first', x: 0, y: 21, ...choice([true, false], now.priority, (mm, priority) => set(mm, { priority })) }, on),
-    setting('This year', now.runs ? 'Runs' : 'Stands', { id: 'runs', x: 0, y: 22, ...choice([true, false], now.runs, (mm, runs) => set(mm, { runs })) }, on)]
-      : [h('p.foreign', null, `${seatName(env, keeper(env))} sets when it runs.`), h('p', null, now.runs ? `${windows[now.window] ?? ''}. It ${now.priority ? 'goes first' : 'gives way'} on a shared line.` : 'It stands this year.')]),
-    h('p', null, `By ${list(routeOf(env, w, id).map((p) => pathName(env, p)))}.`),
-    setsTrains(env) ? button('Send it another way', { id: 'route', x: 0, y: 23, hint: 'Choose its lines on the map.', confirm: (mm) => enterRoute(mm, env, id) }, on) : null, close(on));
+    ...trainControls(env, m, id, on), close(on));
 }
 
 /** Trains of a path in a line each: what they carry over it, round by round. */
@@ -257,6 +252,8 @@ function stretch(env: Game, m: Model, id: StretchId, on: string | null): VNode {
   const mending = here.find(isMend);
   const busy = here.find((p) => !isMend(p));
   const shut = shutBy(env, id);
+  const start = env.state.clock.round - thisRound(env);
+  const atRisk = now.damage || shut !== null || outlooks(env).some((o) => o.now.step === null && stretchesOf(o.worst.effects).includes(id)) || roundsOfYear(env).some((i) => { const b = booked(env, w, def.path, start, i); return i >= thisRound(env) && b.slots > b.openSlots; });
   return h('div.panel.thing', { key: `stretch:${id}` }, caption(def.name, `${pathName(env, def.path)}${def.km === null ? '' : `, ${def.km} km`}`),
     now.damage ? h('p.warn', null, `It is damaged. ${fig(now.damage)} loads a round are lost until gangs repair it.`) : null,
     shut === null ? null : h('p.warn', null, `Nothing passes now. ${shut}.`),
@@ -264,7 +261,7 @@ function stretch(env: Game, m: Model, id: StretchId, on: string | null): VNode {
     mending ? goTo('The gangs are on it', 'mending', -1, { kind: 'project', project: mending.id }, on, statusLine(env, mending)) : null,
     h('p', null, `${now.tracks === 2 ? 'Two tracks' : now.loops === 0 ? 'One track, and no place to pass' : `One track, ${plural(now.loops, 'passing loop')}`}. ${fig(slots)} ${slots === 1000 ? 'load' : 'loads'} a round.`),
     h('p', { class: tight?.stretch === id ? 'warn' : '' }, tight?.stretch === id ? 'This is the tightest stretch. It sets what the whole line can carry.' : `The line is tighter between ${env.scenario.map!.stretches[tight!.stretch]!.name}. More room here helps nobody yet.`),
-    pathRows(env, m, def.path),
+    pathRows(env, m, def.path), ...(atRisk ? roundIt(env, m, [id], 10, on) : []),
     busy ? goTo(cap(projectName({ ...env, state: w }, busy.id)), 'project', 0, { kind: 'project', project: busy.id }, on, statusLine(env, busy)) : null,
     ...(own && !busy && now.tracks === 1 ? works.map((x, n) => button([h('b', null, x.name), h('small', null, x.note)], { id: `line:${x.id}`, x: 0, y: 1 + n, confirm: (mm) => enterLine(mm, env, x.id, env.cursor, id) }, on, 'remedy')) : []),
     own ? null : foreign(env, w.regions[env.scenario.sites[def.site]!.region]!.seat), close(on));

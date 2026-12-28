@@ -99,12 +99,15 @@ export function applyPlanning(state: WorldState, scenario: Scenario, c: Planning
     }
     case 'askForTrain': {
       const s = state.services[c.service];
-      if (s) s.asks = [...(s.asks ?? []).filter((x) => x.seat !== c.seat), ...(c.wish ? [{ seat: c.seat, wish: c.wish, round: c.round }] : [])];
+      if (!s) break;
+      // An answer that was given can still be read. Only an open ask is taken back.
+      const asks = [...(s.asks ?? []).filter((x) => x.seat !== c.seat || (c.wish === null && x.answer !== undefined)), ...(c.wish ? [{ seat: c.seat, wish: c.wish, round: c.round }] : [])];
+      if (asks.length > 0) s.asks = asks.sort((a, b) => a.seat - b.seat); else delete s.asks;
       break;
     }
     case 'answerTrain': {
       const s = state.services[c.service];
-      const ask = s?.asks?.find((x) => x.seat === c.from);
+      const ask = s?.asks?.find((x) => x.seat === c.from && x.answer === undefined);
       if (!s || !ask) break;
       ask.answer = c.agree ? 'agreed' : 'refused';
       if (c.agree) { s.runs = ask.wish.runs; s.window = ask.wish.window; s.priority = ask.wish.priority; if (ask.wish.route) s.route = [...ask.wish.route]; }

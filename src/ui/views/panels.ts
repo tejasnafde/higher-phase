@@ -4,18 +4,19 @@ import type { PlanningAct, PlanningCommand } from '../../shared/commands';
 import { FIXED_ONE, FIXED_ZERO, sum } from '../../shared/fixed';
 import type { OrderId, ReceiptId, SeatId } from '../../shared/ids';
 import type { ShortageCard } from '../../shared/state';
-import { cards, deskOf, gapOf, localRegions, planned, stalls, thisRound } from '../look';
+import { cards, deskOf, gapOf, keeper, localRegions, planned, stalls, thisRound } from '../look';
 import { changePanel, closePanel, go, openPanel, refuse, send, type Game, type Model, type Panel, type Result } from '../model';
 import { h, type VNode } from '../vnode';
 import {
-  buildingName, cap, crewCount, fig, goodName, goods, groupName, linkLine, list, pathName, plural, projectName, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, standingName, stretchName, techniqueName, termsLine,
+  buildingName, cap, crewCount, fig, goodName, goods, groupName, linkLine, list, pathName, plural, projectName, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, standingName, stretchName, techniqueName, termsLine, theSeat,
   uncap,
 } from '../words';
 import { firstThesis } from './congress';
 import { button, caption, choice, lay, setting, stepped } from './parts';
+import { asksTrains, rememberAsks, theTrain, waitsFor, wishWords } from '../asks';
 import { restsLines } from './forecast';
 import { tooLong } from './weeks';
-import { enterKit } from '../modes';
+import { enterKit, select } from '../modes';
 import { basisWord, forced, remedy, setAmount } from './plan';
 
 const close = (y: number, on: string | null, word = 'Close'): VNode => button(word, { id: 'close', x: 0, y, confirm: closePanel }, on);
@@ -134,6 +135,7 @@ export function receiptPanel(env: Game, m: Model, id: ReceiptId, group: number, 
       setting('Who goes', team.name, { id: 'who', x: 0, y: 0, ...choice(own.map((_, k) => k), group % own.length, (mm, k) => changePanel(mm, { kind: 'receipt', receipt: id, group: k })) }, on),
       button('Send a work team', { id: 'team', x: 0, y: 1, confirm: (mm) => send(mm, env, [{ type: 'sendWorkTeam', receipt: id, group: team.id }], { close: true, notice: `${team.name} send a team.` }) }, on, 'strong'),
     ] : null,
+    gap > 0 && r.service !== null ? button('Open the train', { id: 'train', x: 0, y: 1.5, target: { kind: 'service', service: r.service }, hint: `Its hours and its way${asksTrains(env) ? `, and what you can ask ${theSeat(env, keeper(env))} for` : ''}.`, confirm: (mm) => ({ ...select({ ...mm, screen: 'map' }, { kind: 'service', service: r.service! }), look: { target: { kind: 'service', service: r.service! }, scale: 'region' } }) }, on) : null,
     ...open.flatMap((p, n) => proposalLines(env, p.id, 2 + n, on)), close(30, on));
 }
 
@@ -176,8 +178,8 @@ export function actLine(env: Game, c: PlanningAct): string {
     case 'offerOrder': return `An offer: ${termsLine(env, c.terms)}`;
     case 'signOrder': return `Your signature on "${env.state.orders.find((o) => o.id === c.order)?.title}"`;
     case 'setService': return `${serviceName(env, c.service)}: ${c.runs ? `${env.scenario.rules.windows[c.window]}, ${c.priority ? 'goes first' : 'gives way'}` : 'does not run'}`;
-    case 'askForTrain': return c.wish ? `Ask for a change to ${serviceName(env, c.service)}` : `Take back what you asked for ${serviceName(env, c.service)}`;
-    case 'answerTrain': return `${c.agree ? 'Agree to' : 'Refuse'} what ${seatName(env, c.from)} asks for ${serviceName(env, c.service)}`;
+    case 'askForTrain': return c.wish ? `Ask ${theSeat(env, keeper(env))} to ${wishWords(env, env.state, c.service, c.wish) ?? `keep ${theTrain(env, c.service)} as it is`}` : `Take back what you asked for ${theTrain(env, c.service)}`;
+    case 'answerTrain': return `${c.agree ? 'Agree to' : 'Refuse'} what ${theSeat(env, c.from)} asks for ${theTrain(env, c.service)}`;
     case 'setKit': return `${env.state.orders.find((o) => o.id === c.order)?.title}: ${siteName(env, c.site)}`;
     case 'setTechnique': return `${siteName(env, c.site)}: ${techniqueName(env, c.technique)}`;
     case 'setGovernance': return `How ${siteName(env, c.site)} is run`;
@@ -208,10 +210,15 @@ export function adopt(m: Model, env: Game): Result {
   const desk = deskOf(m);
   if (desk.commands.length === 0) return refuse(m, 'The desk is empty. The plan stands as it is.');
   if (env.seat === null) return refuse(m, 'You are watching. A seat acts for itself.');
-  const empty = { ...desk, commands: [] };
+  // A train that has left cannot be changed any more this round, nor can anybody be asked to. That stays on the desk.
+  const stay = desk.commands.filter((c) => waitsFor(env, c) !== null);
+  const sent = desk.commands.filter((c) => !stay.includes(c));
+  const why = stay.length === 0 ? '' : `${cap(theTrain(env, waitsFor(env, stay[0]!)!))} has left. ${stay.length === 1 ? 'That change stays' : `${plural(stay.length, 'change')} stay`} on the desk until the next round opens.`;
+  if (sent.length === 0) return refuse(m, why);
+  const empty = { ...desk, commands: stay };
   return {
-    model: { ...m, desks: m.desk === 0 ? [empty, m.desks[1]] : [m.desks[0], empty], panels: [], held: null, warnedStage: null, notice: `Adopted: ${plural(desk.commands.length, 'change')}.` },
-    commands: inOrder(desk.commands).map((c) => ({ ...tidy(c, env.state.works?.nextIds.project ?? 0), seat: env.seat!, round: env.state.clock.round })), sound: 'stamp',
+    model: { ...m, desks: m.desk === 0 ? [empty, m.desks[1]] : [m.desks[0], empty], panels: [], held: null, warnedStage: null, asked: rememberAsks(m, env, sent), notice: `Adopted: ${plural(sent.length, 'change')}.${why ? ` ${why}` : ''}` },
+    commands: inOrder(sent).map((c) => ({ ...tidy(c, env.state.works?.nextIds.project ?? 0), seat: env.seat!, round: env.state.clock.round })), sound: 'stamp',
   };
 }
 

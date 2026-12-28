@@ -3,7 +3,7 @@ import type { Act } from '../../shared/commands';
 import { fx } from '../../shared/fixed';
 import type { SeatId, ServiceId, SiteId, TechniqueId } from '../../shared/ids';
 import { grainLine } from '../../shared/scenarios/grain-line';
-import { BUILDING, GOOD, GROUND, GROUP, LINE_WORK, ORDER, REGION, SEAT, SERVICE, SITE, TECHNIQUE } from '../../shared/scenarios/grain-line-ids';
+import { BUILDING, GOOD, GROUND, GROUP, LINE_WORK, ORDER, PATH, REGION, SEAT, SERVICE, SITE, TECHNIQUE } from '../../shared/scenarios/grain-line-ids';
 import type { WorldState } from '../../shared/state';
 import type { Condition } from './conditions';
 import { playTo, resumed, type Play, type Said } from './world';
@@ -28,6 +28,12 @@ const nobody = (s: WorldState): Said[] => s.groups.filter((g) => g.week.some((l)
 /** The Junction sends the train of the Works up the single line in the window in which the grain comes down. */
 const meeting = [by(SEAT.junction, { type: 'setService', service: SERVICE.grainTrain, runs: true, window: 1, priority: true }), by(SEAT.junction, { type: 'setService', service: SERVICE.worksNorth, runs: true, window: 1, priority: false })];
 
+/** Two councils want the grain train to run otherwise: round the single line, and in another window. */
+const asks = (): Said[] => [
+  by(SEAT.harbour, { type: 'askForTrain', service: SERVICE.grainTrain, wish: { runs: true, window: 1, priority: true, route: [PATH.oldLine, PATH.trunkSouth] } }),
+  by(SEAT.plain, { type: 'askForTrain', service: SERVICE.worksNorth, wish: { runs: true, window: 1, priority: true, route: null } }),
+];
+
 const nothing = (): Said[] => [];
 const cut = (): Said[] => [siding, steel, ...grain(2, 1, 2, 1)];
 
@@ -51,4 +57,5 @@ export const GROUNDS: Condition[] = [
   { key: 'secondYear', name: 'Year two: a railhead without a crew, a kitchen going up', make: played([cut, () => [railhead], nothing, () => [kit], nothing, (s) => [kitchen, ...nobody(s)], nothing], undefined, SEED.dry) },
   { key: 'washout', name: 'Round II: a bank has washed out on the single line', make: played([nothing, nothing]) },
   { key: 'water', name: 'Round II: water over the rails, and the grain train waits', make: played([nothing, nothing], (s) => s.works!.trains.some((t) => t.status === 'held' && t.behind === null), SEED.water) },
+  { key: 'asked', name: 'The Harbour and the Plain have asked the Junction for a train change', make: played([asks]) },
 ];

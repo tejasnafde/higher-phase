@@ -14,7 +14,8 @@ import {
 } from './ground';
 import { keeper, planned, setsTrains } from './look';
 import { go, looking, openPanel, refuse, type Game, type Model, type Result } from './model';
-import { serviceName, seatName } from './words';
+import { asksTrains, sendBy } from './asks';
+import { seatName } from './words';
 import { trainsFor } from './views/kits';
 import { lay } from './views/parts';
 
@@ -55,7 +56,7 @@ export const take = (m: Model, env: Game, what: BuildRow['what'], at: ScreenPoin
   (what.kind === 'building' ? enterBuild(m, env, what.building, at, plot) : enterLine(m, env, what.work, at));
 
 export function enterRoute(m: Model, env: Game, service: ServiceId): Result {
-  if (!setsTrains(env)) return refuse(m, `${seatName(env, keeper(env))} sets which way a train goes.`);
+  if (!setsTrains(env) && !asksTrains(env)) return refuse(m, `${seatName(env, keeper(env))} sets which way a train goes.`);
   return { model: { ...m, ...HELD, mode: { kind: 'route', service, route: [], joins: false }, selection: { kind: 'service', service } }, sound: 'paper', look: { target: { kind: 'service', service }, scale: 'region' } };
 }
 export function enterDemolish(m: Model, env: Game, onto: Target | null = null): Result {
@@ -283,8 +284,9 @@ function routes(m: Model, env: Game, mode: Extract<MapMode, { kind: 'route' }>, 
       const t = i.type === 'pointerDown' ? env.pick(i.at, 'railway').target : m.selection;
       const path = pathOf(t);
       if (mode.joins && (path === null || mode.route.includes(path))) {
-        const r = lay(m, env, { type: 'setRoute', service: mode.service, route: [...mode.route] }, `On the desk: ${serviceName(env, mode.service)} goes another way.`);
-        return r.sound === 'refuse' ? r : { ...r, model: { ...looking(r.model), selection: { kind: 'service', service: mode.service } } };
+        const r = sendBy(m, env, mode.service, mode.route);
+        // An ask shows at once what it would do to others.
+        return r.sound === 'refuse' ? r : { ...r, model: { ...looking(r.model), selection: { kind: 'service', service: mode.service }, panels: setsTrains(env) ? [] : [{ kind: 'thing' }] } };
       }
       if (path === null) return refuse(m, 'Point at a line.');
       if (mode.route.includes(path)) return refuse(m, 'It runs there already.');

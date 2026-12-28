@@ -17,7 +17,7 @@ import { adopt, deskPanel, offerPanel, orderPanel, powerPanel, receiptPanel, sho
 import { cell } from './views/parts';
 import { planSheet } from './views/plan';
 import { forecastPanel } from './views/forecast';
-import { bar, MENU_NAMES, open, strip } from './views/strip';
+import { bar, MENU_NAMES, open, slip, strip } from './views/strip';
 import { loadingPanel, thingPanel } from './views/things';
 import { timetableSheet } from './views/timetable';
 import { rotaPanel, weeksSheet } from './views/weeks';
@@ -74,7 +74,7 @@ function onMap(env: Game, m: Model, on: string | null): VNode {
   return h('section.onmap', { key: 'map' }, legend(env, m),
     ...all.map((p, n) => cell('div.pin', { key: p.alarm.key, 'data-pin': p.alarm.key, class: `${p.alarm.urgency}${p.edge === null ? '' : ' edge'}${(n === 0 && m.mode.kind === 'inspect') || m.alert === p.alarm.key || on === `alert:${p.alarm.key}` ? ' says' : ''}${m.alert === p.alarm.key ? ' chosen' : ''}${n === 0 ? ' first' : ''}` },
       { id: `alert:${p.alarm.key}`, x: 10 + n * 5, y: 50, hint: p.alarm.words, confirm: (mm) => openAlarm(mm, p.alarm) }, on,
-      h('i.mark', null, p.alarm.letter ?? KIND_LETTER[p.alarm.kind]), h('span.what', null, p.alarm.words, p.alarm.under ? h('small', null, p.alarm.under) : null), p.edge !== null && p.alarm.where ? h('span.where', null, p.alarm.where) : null)),
+      h('i.mark', null, p.alarm.letter ?? KIND_LETTER[p.alarm.kind]), h('span.what', null, p.alarm.words, p.alarm.under ? h('small', null, p.alarm.under) : null), p.alarm.where ? h('span.where', null, p.alarm.where) : null)),
     name ? h('p.sign', { 'data-sign': 'true' }, name) : null, ghostCard(env, m),
     h('i.cursor', null));
 }
@@ -179,14 +179,16 @@ export function buildPage(env: Env, m: Model): Page {
     const framed = inGame(env) && (isSheet(m.screen) || m.screen === 'map');
     const parts = (focus: Focus | null): VNode[] => (framed ? [strip(env as Game, m, under), main, bar(env as Game, m, under, focus)] : [main]);
     const first = parts(null);
-    const below = first.flatMap((p) => fociOf(p)).sort((a, b) => a.y - b.y || a.x - b.x);
+    // Last on the page, so that its coming and going leaves the paper beside it alone.
+    const note = framed ? slip(env as Game, m, top ? wanted : under) : null;
+    const below = [...first, ...note ? [note] : []].flatMap((p) => fociOf(p)).sort((a, b) => a.y - b.y || a.x - b.x);
     const foci = top ? fociOf(top) : below;
     const focus = foci.find((f) => f.id === on) ?? null;
     const say = framed ? null : m.notice ?? env.problem ?? focus?.hint ?? null;
     const list = m.panels[m.panels.length - 1]?.kind === 'build';
     const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${m.shown ? 'peek' : ''}` },
-      ...(framed ? parts(focus) : first), top ? h(list ? 'div.leaf.low' : 'div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m));
-    return { root, foci, all: top && map ? [...foci, ...below.filter((f) => !foci.some((x) => x.id === f.id))] : foci };
+      ...(framed ? parts(focus) : first), top ? h(list ? 'div.leaf.low' : 'div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m), note);
+    return { root, foci, all: top && map ? [...foci, ...below.filter((f) => !foci.some((x) => x.id === f.id))] : top && note ? [...foci, ...fociOf(note)] : foci };
   };
   let made = make(wanted);
   let on = made.foci.find((f) => f.id === wanted) ?? null;

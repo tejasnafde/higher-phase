@@ -4,13 +4,15 @@ import { SPEEDS } from '../../shared/constants';
 import { roundOfYear, yearOf } from '../../shared/calendar';
 import { add, sum, type Fixed } from '../../shared/fixed';
 import type { GoodDef } from '../../shared/scenario';
-import { booked, cards, cardsFor, deskOf, inStore, localRegions, openKitsLeft, planned, seed, skilled, thisRound, unpaid } from '../look';
+import { booked, cards, cardsFor, deskOf, inStore, keeper, localRegions, openKitsLeft, planned, seed, skilled, thisRound, unpaid } from '../look';
 import { command, go, looking, MENUS, openPanel, refuse, type Game, type Menu, type Model, type Result, type Screen } from '../model';
 import { h, type Focus, type Kid, type VNode } from '../vnode';
-import { fig, plural, roman, seatName, serviceName, siteName } from '../words';
+import { fig, plural, roman, seatName, serviceName, siteName, theSeat } from '../words';
 import { alertsOf } from '../alerts';
+import { asksTrains, theTrain, waitsFor } from '../asks';
 import { firstReason, plotUnder } from '../ground';
 import { enterDemolish, openNews } from '../modes';
+import { slipHasKeys, slipOf } from '../news';
 import { outlook, rounds } from './forecast';
 import { adopt } from './panels';
 import { button, cell } from './parts';
@@ -25,7 +27,8 @@ export function ready(m: Model, env: Game): Result {
   if (env.state.clock.phase === 'ended') return { model: m };
   const stage = env.state.clock.stage;
   if (env.state.seats[env.seat]!.readyStage === stage) return { model: { ...m, notice: 'Not ready after all.' }, commands: [command(env, { type: 'notReady', stage })], sound: 'back' };
-  const left = deskOf(m).commands.length;
+  // What can only be sent when the next round opens is not forgotten: it stays there.
+  const left = deskOf(m).commands.filter((c) => waitsFor(env, c) === null).length;
   if (left > 0 && m.warnedStage !== stage) return refuse({ ...m, warnedStage: stage }, `${plural(left, 'change')} on the desk ${left === 1 ? 'has' : 'have'} not been adopted. Press again to go without.`);
   return { model: { ...m, notice: null, warnedStage: null }, commands: [command(env, { type: 'ready', stage })], sound: 'ready' };
 }
@@ -113,7 +116,7 @@ function guidance(env: Game, m: Model): string {
       if (mode.place === null) return siding ? 'Move over the ground.' : 'Point at a stretch of line.';
       return mode.reasons.length === 0 ? siding ? 'A whole train fits.' : 'It fits on this stretch.' : `${firstReason(env, m, mode.place?.kind === 'ground' ? mode.place.spot.ground : null, mode.reasons)}.`;
     }
-    case 'route': return mode.joins ? 'It arrives. Confirm to send it this way.' : `Choose the lines ${serviceName(env, mode.service)} takes, one after the other.`;
+    case 'route': return mode.joins ? asksTrains(env) ? `It arrives. Confirm to ask ${theSeat(env, keeper(env))} for it.` : 'It arrives. Confirm to send it this way.' : `Choose the lines ${theTrain(env, mode.service)} ${asksTrains(env) ? 'should take' : 'takes'}, one after the other.`;
     case 'kit': return mode.allowed ? 'The kit can go here.' : 'Choose a building site that waits for a kit.';
     case 'demolish': return mode.allowed ? 'It can be taken down.' : 'Choose what is to come down.';
     case 'inspect': return env.seat !== null && env.state.clock.phase === 'revision' && env.state.seats[env.seat]!.readyStage !== env.state.clock.stage ? env.scenario.seats[env.seat]!.earlySuccess : '';
@@ -128,6 +131,18 @@ function modeBar(env: Game, m: Model, on: string | null): VNode {
   return h('div.builds.held', null, h('b.what', null, name),
     mode.kind === 'build' ? button('Turn it', { id: 'turn', x: 20, y: 900, hint: 'A quarter turn.', confirm: (mm) => ({ model: { ...mm, mode: { ...mode, turn: ((mode.turn + 1) % 4) as 0 | 1 | 2 | 3, spot: null, reasons: [] } }, sound: 'move' }) }, on) : null,
     button('Put it away', { id: 'leave', x: 26, y: 900, hint: 'Nothing has been sent.', confirm: (mm) => ({ model: { ...looking(mm), notice: null }, sound: 'back' }) }, on));
+}
+
+/** An ask or an answer, on a slip under the strip. It lies over map and tables alike until it is opened or put away. */
+export function slip(env: Game, m: Model, on: string | null): VNode | null {
+  const n = m.shown ? undefined : slipOf(env, m);
+  if (!n) return null;
+  const keys = slipHasKeys(m);
+  const key = (i: Parameters<Game['label']>[0]): VNode | null => (keys && env.label(i) ? h('kbd', null, env.label(i)) : null);
+  const ask = env.state.services[n.slip!.service]?.asks?.find((a) => a.seat === n.slip!.seat);
+  return h('aside.slip', { key: 'slip', role: 'alert', class: ask?.answer ?? '' }, h('p', null, n.words),
+    h('div.row', null, button([key('confirm'), n.slip!.answered ? 'Show the train' : 'Answer it'], { id: 'slip', x: 0, y: 2, target: n.at ?? undefined, confirm: (mm) => openNews(mm, n) }, on, 'strong'),
+      button([key('back'), 'Put it away'], { id: 'slip:away', x: 5, y: 2, confirm: (mm) => go(mm, { news: mm.news.filter((x) => x !== n) }, 'back') }, on)));
 }
 
 export function bar(env: Game, m: Model, on: string | null, focus: Focus | null): VNode {
@@ -145,7 +160,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
           : hold === 'inspect' ? [key('confirm', 'open'), key('radialOpen', env.scenario.map ? 'build' : 'tables'), key('page', 'overlay'), key('ready', 'ready')]
             : [key('confirm', 'choose'), focus?.adjust ? key('adjust', 'change') : null, focus?.inspect ? key('inspect', 'open') : null, map ? null : key('page', 'tables'), key('back', m.panels.length > 0 ? 'close' : 'map')];
   const say = m.shown ? 'Any press goes back to the hall.' : m.notice ?? env.problem ?? (hold !== null && hold !== 'inspect' ? null : focus?.hint) ?? guidance(env, m);
-  const first = m.shown || m.notice !== null || env.problem !== null || (hold !== null && hold !== 'inspect') || (focus?.hint && focus.id !== 'news') ? undefined : m.news[0];
+  const first = m.shown || m.notice !== null || env.problem !== null || (hold !== null && hold !== 'inspect') || (focus?.hint && focus.id !== 'news') ? undefined : m.news.find((n) => !n.slip);
   const draft = (d: 0 | 1, x: number): VNode => cell('span.draft', { class: m.desk === d ? 'here' : '' }, { id: `desk:${d}`, x, y: 900, hint: 'Two plans can lie on the desk. Neither is sent before you adopt it.', confirm: (mm) => go(mm, { desk: d }, 'paper') }, on,
     `Draft ${m.desks[d].name}`, h('small', null, plural(m.desks[d].commands.length, 'change'), map ? null : `, ${missed(d)}`));
   return h('footer.foot', null,

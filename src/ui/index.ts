@@ -6,14 +6,14 @@ import type { HighlightReason, Insets, ScreenPoint, Target, ViewState } from '..
 import type { ShortageLink } from '../shared/state';
 import { patch } from './dom';
 import { cards, stalls } from './look';
-import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model } from './model';
+import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model, type Settings } from './model';
 import { alertsOf, pins, type Alarm } from './alerts';
 import { boxOf, cardAt } from './aside';
 import { cellsOf, ownStretches, whatOf } from './ground';
 import { kitProjects, lookAgain } from './modes';
 import { buildPage, isSheet, radialItems, type Page } from './page';
-import { readSaves, rowOf, writeSaves } from './saves';
-import { MOST_NEWS, newsOf } from './news';
+import { readSaves, readSettings, rowOf, writeSaves, writeSettings } from './saves';
+import { addNews, newsOf } from './news';
 import { step } from './step';
 import { PROBLEM, REFUSED } from './words';
 import type { VNode } from './vnode';
@@ -63,7 +63,15 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const { input } = deps;
   const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, mode: { kind: 'inspect' }, alerts: [], covered: { left: 0, top: 0, right: 0, bottom: 0 }, still: false };
   let model: Model = openingModel();
-  if (deps.renderer.setQuality) model = { ...model, settings: { ...model.settings, quality: deps.renderer.quality ?? 'medium' } };
+  // What was set in an earlier game holds from the first frame. A map without levels offers none.
+  const kept = readSettings();
+  model = { ...model, settings: { ...model.settings, ...kept.settings, quality: deps.renderer.setQuality ? kept.settings.quality ?? deps.renderer.quality ?? 'medium' : null }, setup: { ...model.setup, name: kept.name ?? model.setup.name } };
+  const applySettings = (s: Settings): void => {
+    for (const part of ['master', 'score', 'effects'] as const) deps.audio.setVolume(part, s[part] / 10);
+    if (s.quality !== null) deps.renderer.setQuality?.(s.quality);
+  };
+  applySettings(model.settings);
+  let written = { settings: model.settings, name: model.setup.name };
   let frame: Frame | null = null;
   let session: Session | null = null;
   let lobby: Lobby | null = null;
@@ -99,7 +107,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     const cell = el.closest('[data-f]')?.getAttribute('data-f');
     if (cell) return { cell, step: Number(el.closest('[data-step]')?.getAttribute('data-step') ?? 0) as -1 | 0 | 1 };
     if (el.closest('.leaf')) return { paper: 'panel' };
-    return el.closest('.sheet, .head, .foot, .legend') ? { paper: 'page' } : null;
+    return el.closest('.sheet, .head, .foot, .legend, .slip') ? { paper: 'page' } : null;
   };
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim,
@@ -180,9 +188,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       case 'eraseSave': saves = saves.filter((_, n) => n !== e.save); writeSaves(saves); break;
       case 'lobby': if (lobby) e.act(lobby); break;
       case 'leaveLobby': lobby?.leave(); leaveLobby(); break;
-      case 'settings': for (const part of ['master', 'score', 'effects'] as const) deps.audio.setVolume(part, e.settings[part] / 10);
-        if (e.settings.quality !== null) deps.renderer.setQuality?.(e.settings.quality);
-        break;
+      case 'settings': applySettings(e.settings); break;
       case 'quit': session = null; frame = null; problem = null; waitingFor = []; deps.onQuit(); break;
     }
   }
@@ -251,6 +257,9 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     if (model.screen !== 'map') return;
     const e = env();
     if (!inGame(e)) return;
+    // From the globe a district is a few points wide, and words beside a pin would lie over the names of places.
+    const far = deps.renderer.camera?.scale === 'globe';
+    host.classList.toggle('far', far);
     const put = (el: HTMLElement | null, x: number, y: number): void => { if (el) { const to = `translate(${Math.round(x)}px,${Math.round(y)}px)`; if (el.style.transform !== to) el.style.transform = to; } };
     const all = [...host.querySelectorAll<HTMLElement>('[data-pin]')];
     for (const p of pins(e, alarms)) {
@@ -283,7 +292,11 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       put(card, to.x, to.y);
     }
     const name = host.querySelector<HTMLElement>('[data-sign]');
-    if (name && model.selection) { const at = deps.renderer.project(model.selection) ?? cursor; beside(name, at, 18); }
+    if (name && model.selection) {
+      // From the globe the name of what is chosen stands at the foot, clear of the names of places.
+      if (far) put(name, (e.clear.left + e.clear.right - name.offsetWidth) / 2, e.clear.bottom - name.offsetHeight - 14);
+      else beside(name, deps.renderer.project(model.selection) ?? cursor, 18);
+    }
     put(host.querySelector('.cursor'), cursor.x, cursor.y);
   }
 
@@ -292,6 +305,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     patch(host, 0, shown, page.root);
     shown = page.root;
     dirty = false;
+    if (model.settings !== written.settings || model.setup.name !== written.name) { written = { settings: model.settings, name: model.setup.name }; writeSettings(written.settings, written.name); }
     // A place remembers the cell it opened on, so that the first move starts from what is lit.
     if (page.on && model.focus[page.place] !== page.on.id) model = { ...model, focus: { ...model.focus, [page.place]: page.on.id } };
     host.querySelector('.cell.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -381,8 +395,9 @@ export const createUi: CreateUi = (root, deps): GameUi => {
             if (inGame(e)) model = lookAgain(model, e);
           }
           const e = env();
-          const fresh = inGame(e) && next.events.length > 0 ? newsOf(e, next.events) : [];
-          if (fresh.length > 0) model = { ...model, news: [...fresh, ...model.news].slice(0, MOST_NEWS) };
+          const fresh = inGame(e) && next.events.length > 0 ? newsOf(e, model, next.events) : [];
+          if (fresh.length > 0) model = { ...model, news: addNews(model.news, fresh) };
+          if (fresh.some((n) => n.slip)) deps.audio.play('paper');
         }
       }
       const labels = `${deps.input.device}:${deps.input.padFamily}`;
