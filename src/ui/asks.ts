@@ -11,7 +11,7 @@ import { refuse, type Game, type Model, type Result } from './model';
 import { headline, outlooks, sayOf } from './outlook';
 import { otherEnd } from './route';
 import { lay } from './views/parts';
-import { cap, fig, goodName, list, pathName, plural, regionName, roman, serviceName, theSeat, uncap } from './words';
+import { cap, fig, goodName, list, pathName, plural, regionName, roman, seatName, serviceName, theSeat, uncap } from './words';
 
 /** Whether this seat has somebody to ask: another council keeps the timetable. */
 export const asksTrains = (env: Game): boolean => keeper(env) !== null && env.seat !== null && env.seat !== keeper(env);
@@ -61,6 +61,41 @@ export function wishWords(env: Game, w: WorldState, service: ServiceId, wish: Tr
     if (wish.priority !== now.priority) parts.push((x) => `let ${x} ${wish.priority ? 'go first' : 'give way'} on a shared line`);
   }
   return parts.length === 0 ? null : list(parts.map((p, i) => p(i === 0 ? theTrain(env, service) : 'it')));
+}
+
+/** The same change as something that is so: the grain train goes by the older line. Null when there is none. */
+function thenWords(env: Game, now: Omit<TrainWish, 'route'>, way: readonly PathId[], service: ServiceId, wish: TrainWish): string | null {
+  const parts: string[] = [];
+  if (!wish.runs) { if (now.runs) parts.push('stands this year'); } else {
+    if (!now.runs) parts.push('runs this year');
+    if (wish.route && !same(wish.route, way)) parts.push(`goes by ${wayName(env, wish.route, way)}`);
+    if (wish.window !== now.window) parts.push(`leaves in the ${uncap(env.scenario.rules.windows[wish.window] ?? '')}`);
+    if (wish.priority !== now.priority) parts.push(`${wish.priority ? 'goes first' : 'gives way'} on a shared line`);
+  }
+  return parts.length === 0 ? null : `${theTrain(env, service)} ${list(parts)}`;
+}
+/** What the asks among some acts would change, told while the trains still run as before. An answer is told in these words. */
+export function rememberAsks(m: Model, env: Game, acts: readonly PlanningAct[]): Model['asked'] {
+  const out = { ...m.asked };
+  for (const c of acts) if (c.type === 'askForTrain' && c.wish) {
+    const now = env.state.services[c.service]!;
+    out[c.service] = { wish: JSON.stringify(c.wish), words: thenWords(env, now, routeOf(env, env.state, c.service), c.service, c.wish) ?? '' };
+  }
+  return out;
+}
+/** The keeper's answer to this seat in one sentence, or null while there is none. */
+export function answerWords(env: Game, m: Model, service: ServiceId): string | null {
+  const ask = env.state.services[service]?.asks?.find((a) => a.seat === env.seat);
+  if (!ask?.answer) return null;
+  const who = seatName(env, keeper(env));
+  if (ask.answer === 'refused') return `${who} refuses to ${wishWords(env, env.state, service, ask.wish) ?? `change ${theTrain(env, service)}`}.`;
+  const known = m.asked[service];
+  if (known && known.words !== '' && known.wish === JSON.stringify(ask.wish)) return `${who} agrees: ${known.words}.`;
+  // Asked before the game was opened again: what was new in it is not known any more, so how the train runs now is told whole.
+  const { route } = ask.wish;
+  const now = env.state.services[service]!;
+  const way = route && waysOf(env, service).find((x) => !same(x, route));
+  return `${who} agrees: ${way ? thenWords(env, now, way, service, { ...ask.wish, runs: now.runs, window: now.window, priority: now.priority }) : `${theTrain(env, service)} ${now.runs ? `leaves in the ${uncap(env.scenario.rules.windows[now.window] ?? '')} and ${now.priority ? 'goes first' : 'gives way'} on a shared line` : 'stands this year'}`}.`;
 }
 
 /** Every way a train could take from where it starts to where it goes, the shortest first. */

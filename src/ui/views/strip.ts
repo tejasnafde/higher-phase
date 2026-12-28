@@ -12,6 +12,7 @@ import { alertsOf } from '../alerts';
 import { asksTrains, theTrain, waitsFor } from '../asks';
 import { firstReason, plotUnder } from '../ground';
 import { enterDemolish, openNews } from '../modes';
+import { slipHasKeys, slipOf } from '../news';
 import { outlook, rounds } from './forecast';
 import { adopt } from './panels';
 import { button, cell } from './parts';
@@ -132,6 +133,18 @@ function modeBar(env: Game, m: Model, on: string | null): VNode {
     button('Put it away', { id: 'leave', x: 26, y: 900, hint: 'Nothing has been sent.', confirm: (mm) => ({ model: { ...looking(mm), notice: null }, sound: 'back' }) }, on));
 }
 
+/** An ask or an answer, on a slip under the strip. It lies over map and tables alike until it is opened or put away. */
+export function slip(env: Game, m: Model, on: string | null): VNode | null {
+  const n = m.shown ? undefined : slipOf(env, m);
+  if (!n) return null;
+  const keys = slipHasKeys(m);
+  const key = (i: Parameters<Game['label']>[0]): VNode | null => (keys && env.label(i) ? h('kbd', null, env.label(i)) : null);
+  const ask = env.state.services[n.slip!.service]?.asks?.find((a) => a.seat === n.slip!.seat);
+  return h('aside.slip', { key: 'slip', role: 'alert', class: ask?.answer ?? '' }, h('p', null, n.words),
+    h('div.row', null, button([key('confirm'), n.slip!.answered ? 'Show the train' : 'Answer it'], { id: 'slip', x: 0, y: 2, target: n.at ?? undefined, confirm: (mm) => openNews(mm, n) }, on, 'strong'),
+      button([key('back'), 'Put it away'], { id: 'slip:away', x: 5, y: 2, confirm: (mm) => go(mm, { news: mm.news.filter((x) => x !== n) }, 'back') }, on)));
+}
+
 export function bar(env: Game, m: Model, on: string | null, focus: Focus | null): VNode {
   const desk = deskOf(m);
   const mine = env.seat !== null && env.state.seats[env.seat]!.readyStage === env.state.clock.stage;
@@ -147,7 +160,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
           : hold === 'inspect' ? [key('confirm', 'open'), key('radialOpen', env.scenario.map ? 'build' : 'tables'), key('page', 'overlay'), key('ready', 'ready')]
             : [key('confirm', 'choose'), focus?.adjust ? key('adjust', 'change') : null, focus?.inspect ? key('inspect', 'open') : null, map ? null : key('page', 'tables'), key('back', m.panels.length > 0 ? 'close' : 'map')];
   const say = m.shown ? 'Any press goes back to the hall.' : m.notice ?? env.problem ?? (hold !== null && hold !== 'inspect' ? null : focus?.hint) ?? guidance(env, m);
-  const first = m.shown || m.notice !== null || env.problem !== null || (hold !== null && hold !== 'inspect') || (focus?.hint && focus.id !== 'news') ? undefined : m.news[0];
+  const first = m.shown || m.notice !== null || env.problem !== null || (hold !== null && hold !== 'inspect') || (focus?.hint && focus.id !== 'news') ? undefined : m.news.find((n) => !n.slip);
   const draft = (d: 0 | 1, x: number): VNode => cell('span.draft', { class: m.desk === d ? 'here' : '' }, { id: `desk:${d}`, x, y: 900, hint: 'Two plans can lie on the desk. Neither is sent before you adopt it.', confirm: (mm) => go(mm, { desk: d }, 'paper') }, on,
     `Draft ${m.desks[d].name}`, h('small', null, plural(m.desks[d].commands.length, 'change'), map ? null : `, ${missed(d)}`));
   return h('footer.foot', null,

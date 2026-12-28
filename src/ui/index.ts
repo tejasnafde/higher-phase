@@ -13,7 +13,7 @@ import { cellsOf, ownStretches, whatOf } from './ground';
 import { kitProjects, lookAgain } from './modes';
 import { buildPage, isSheet, radialItems, type Page } from './page';
 import { readSaves, readSettings, rowOf, writeSaves, writeSettings } from './saves';
-import { MOST_NEWS, newsOf } from './news';
+import { addNews, newsOf } from './news';
 import { step } from './step';
 import { PROBLEM, REFUSED } from './words';
 import type { VNode } from './vnode';
@@ -107,7 +107,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     const cell = el.closest('[data-f]')?.getAttribute('data-f');
     if (cell) return { cell, step: Number(el.closest('[data-step]')?.getAttribute('data-step') ?? 0) as -1 | 0 | 1 };
     if (el.closest('.leaf')) return { paper: 'panel' };
-    return el.closest('.sheet, .head, .foot, .legend') ? { paper: 'page' } : null;
+    return el.closest('.sheet, .head, .foot, .legend, .slip') ? { paper: 'page' } : null;
   };
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim,
@@ -395,8 +395,9 @@ export const createUi: CreateUi = (root, deps): GameUi => {
             if (inGame(e)) model = lookAgain(model, e);
           }
           const e = env();
-          const fresh = inGame(e) && next.events.length > 0 ? newsOf(e, next.events) : [];
-          if (fresh.length > 0) model = { ...model, news: [...fresh, ...model.news].slice(0, MOST_NEWS) };
+          const fresh = inGame(e) && next.events.length > 0 ? newsOf(e, model, next.events) : [];
+          if (fresh.length > 0) model = { ...model, news: addNews(model.news, fresh) };
+          if (fresh.some((n) => n.slip)) deps.audio.play('paper');
         }
       }
       const labels = `${deps.input.device}:${deps.input.padFamily}`;

@@ -126,6 +126,13 @@
 .ui .pin.on, .ui .pin.chosen { background: var(--ink); color: var(--paper); z-index: 4; }
 .sign { position: fixed; left: 0; top: 0; background: var(--ink); color: var(--chalk); padding: 3px 10px !important; font-weight: 700; }
 
+/* An ask or an answer: over everything but the papers at the side, in the middle of what is left free. */
+.slip { position: absolute; z-index: 4; top: 64px; left: 50%; width: 500px; margin-left: -250px; padding: 13px 18px 14px; background: var(--night); color: var(--chalk); border-left: 10px solid var(--lamp); pointer-events: auto; }
+.slip.agreed { border-color: #5f9c76; } .slip.refused { border-color: #d0444a; }
+.slip p { font: 700 20px/1.25 var(--head); } .slip .row { padding: 12px 0 0; } .slip .button { border-color: var(--dust); } .slip .button.strong { outline: 0; background: var(--chalk); color: var(--night); }
+.ui .slip .button.on { background: var(--lamp); color: var(--night); } .slip kbd { font: 700 14px/1 var(--table); margin-right: 8px; padding: 1px 6px; border: 1px solid currentColor; } .ui-host[data-device='mouse'] .slip kbd { display: none; }
+.ui:has(.leaf:not(.low)) .slip { left: calc((100% - 430px) / 2); width: min(500px, calc(100% - 480px)); margin-left: max(-250px, calc((480px - 100%) / 2)); }
+
 /* The card beside the ghost. */
 .ghost { position: fixed; left: 0; top: 0; z-index: 4; width: 290px; padding: 9px 12px 10px 14px; background: var(--paper); border-left: 7px solid var(--sound); line-height: 1.2; }
 .ghost > b { display: block; font: 700 17px/1.15 var(--head); color: var(--sound); } .ghost ul { padding: 4px 0 2px; } .ghost > p { padding-top: 3px; font-size: 16px; }
@@ -158,7 +165,7 @@
 
 /* What is asked of the keeper of the timetable. */
 .ask { margin: 8px 0 10px; padding: 8px 12px 10px; border: var(--hair); border-top-width: 4px; } .ask h4 { padding-top: 0; font: 700 18px/1.2 var(--head); } .ask h4 + p { font-weight: 700; padding-bottom: 6px; } .ask .row { padding: 10px 0 0; } .ask > .button { margin-top: 8px; } .ask table { margin-top: 4px; }
-.answered { font-weight: 700; padding: 6px 0 6px 12px; border-left: 4px solid var(--sound); margin: 6px 0; } .answered.refused { border-color: var(--red); }
+.ui p.answered { font-weight: 700; padding: 6px 0 6px 12px; border-left: 4px solid var(--sound); margin: 6px 0; } .ui p.answered.refused { border-color: var(--red); }
 .asked { margin-left: 8px; font-weight: 400; }
 
 /* Sheets */

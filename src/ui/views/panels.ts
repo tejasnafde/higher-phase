@@ -13,7 +13,7 @@ import {
 } from '../words';
 import { firstThesis } from './congress';
 import { button, caption, choice, lay, setting, stepped } from './parts';
-import { asksTrains, theTrain, waitsFor, wishWords } from '../asks';
+import { asksTrains, rememberAsks, theTrain, waitsFor, wishWords } from '../asks';
 import { restsLines } from './forecast';
 import { tooLong } from './weeks';
 import { enterKit, select } from '../modes';
@@ -217,7 +217,7 @@ export function adopt(m: Model, env: Game): Result {
   if (sent.length === 0) return refuse(m, why);
   const empty = { ...desk, commands: stay };
   return {
-    model: { ...m, desks: m.desk === 0 ? [empty, m.desks[1]] : [m.desks[0], empty], panels: [], held: null, warnedStage: null, notice: `Adopted: ${plural(sent.length, 'change')}.${why ? ` ${why}` : ''}` },
+    model: { ...m, desks: m.desk === 0 ? [empty, m.desks[1]] : [m.desks[0], empty], panels: [], held: null, warnedStage: null, asked: rememberAsks(m, env, sent), notice: `Adopted: ${plural(sent.length, 'change')}.${why ? ` ${why}` : ''}` },
     commands: inOrder(sent).map((c) => ({ ...tidy(c, env.state.works?.nextIds.project ?? 0), seat: env.seat!, round: env.state.clock.round })), sound: 'stamp',
   };
 }

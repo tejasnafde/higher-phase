@@ -17,7 +17,7 @@ import { adopt, deskPanel, offerPanel, orderPanel, powerPanel, receiptPanel, sho
 import { cell } from './views/parts';
 import { planSheet } from './views/plan';
 import { forecastPanel } from './views/forecast';
-import { bar, MENU_NAMES, open, strip } from './views/strip';
+import { bar, MENU_NAMES, open, slip, strip } from './views/strip';
 import { loadingPanel, thingPanel } from './views/things';
 import { timetableSheet } from './views/timetable';
 import { rotaPanel, weeksSheet } from './views/weeks';
@@ -179,14 +179,16 @@ export function buildPage(env: Env, m: Model): Page {
     const framed = inGame(env) && (isSheet(m.screen) || m.screen === 'map');
     const parts = (focus: Focus | null): VNode[] => (framed ? [strip(env as Game, m, under), main, bar(env as Game, m, under, focus)] : [main]);
     const first = parts(null);
-    const below = first.flatMap((p) => fociOf(p)).sort((a, b) => a.y - b.y || a.x - b.x);
+    // Last on the page, so that its coming and going leaves the paper beside it alone.
+    const note = framed ? slip(env as Game, m, top ? wanted : under) : null;
+    const below = [...first, ...note ? [note] : []].flatMap((p) => fociOf(p)).sort((a, b) => a.y - b.y || a.x - b.x);
     const foci = top ? fociOf(top) : below;
     const focus = foci.find((f) => f.id === on) ?? null;
     const say = framed ? null : m.notice ?? env.problem ?? focus?.hint ?? null;
     const list = m.panels[m.panels.length - 1]?.kind === 'build';
     const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${m.shown ? 'peek' : ''}` },
-      ...(framed ? parts(focus) : first), top ? h(list ? 'div.leaf.low' : 'div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m));
-    return { root, foci, all: top && map ? [...foci, ...below.filter((f) => !foci.some((x) => x.id === f.id))] : foci };
+      ...(framed ? parts(focus) : first), top ? h(list ? 'div.leaf.low' : 'div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m), note);
+    return { root, foci, all: top && map ? [...foci, ...below.filter((f) => !foci.some((x) => x.id === f.id))] : top && note ? [...foci, ...fociOf(note)] : foci };
   };
   let made = make(wanted);
   let on = made.foci.find((f) => f.id === wanted) ?? null;

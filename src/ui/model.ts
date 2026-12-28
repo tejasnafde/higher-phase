@@ -79,6 +79,8 @@ export interface Model {
   notice: string | null;
   /** What happened and has not been read yet: one sentence at a time, the next when it was opened or put away. */
   news: readonly News[];
+  /** What this seat last asked for each train, and in what words an agreement to it is told. */
+  asked: Readonly<Record<number, { wish: string; words: string }>>;
   /** The stage for which a first press of ready has already been answered with a warning. */
   warnedStage: number | null;
   /** Plan years ahead of the present one on the delegation sheet. */
@@ -175,7 +177,7 @@ export function openingModel(seat: SeatId | null = null): Model {
   const s = seat ?? (0 as SeatId);
   return {
     screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, radial: null,
-    notice: null, news: [], warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', shown: null,
+    notice: null, news: [], asked: {}, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', shown: null,
     settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null },
     setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '' },
   };

@@ -3,7 +3,7 @@
 // have the same controls, and what they set is what they ask for.
 import type { ServiceId, StretchId } from '../../shared/ids';
 import type { TrainAsk, TrainWish } from '../../shared/state';
-import { answer, askFor, asksTrains, effectsOf, hasLeft, openAsk, sendBy, theTrain, waysOf, waysRound, wayName, wishOf, wishWords, without } from '../asks';
+import { answer, answerWords, askFor, asksTrains, effectsOf, hasLeft, openAsk, sendBy, theTrain, waysOf, waysRound, wayName, wishOf, wishWords, without } from '../asks';
 import { deskOf, keeper, planned, routeOf, setsTrains } from '../look';
 import type { Game, Model, Result } from '../model';
 import { enterRoute, select } from '../modes';
@@ -61,13 +61,12 @@ export function trainAsks(env: Game, m: Model, id: ServiceId, on: string | null)
   if (mine) return all.filter((a) => a.answer === undefined).map((a, n) => toAnswer(env, m, id, a, n, on));
   const own = all.find((a) => a.seat === env.seat);
   const laid = deskOf(m).commands.find((c) => c.type === 'askForTrain' && c.service === id);
-  const who = seatName(env, keeper(env));
   const the = theSeat(env, keeper(env));
   /** What it would do to others stands under the ask, so that the answer can be guessed at. */
   const then = (wish: TrainWish): Kid[] => (wishWords(env, env.state, id, wish) === null ? [] : [h('h4', null, `If ${the} agrees`), effects(env, m, id, wish)]);
   const words = (a: TrainAsk): string => wishWords(env, env.state, id, a.wish) ?? `keep ${theTrain(env, id)} as it runs now`;
   const out: Kid[] = [];
-  if (own?.answer) out.push(h('p.answered', { class: own.answer }, own.answer === 'agreed' ? `${who} has agreed to what you asked.` : `${who} has refused to ${words(own)}.`));
+  if (own?.answer) out.push(h('p.answered', { class: own.answer }, answerWords(env, m, id)));
   if (laid?.type === 'askForTrain') {
     const said = laid.wish && wishWords(env, env.state, id, laid.wish);
     out.push(h('div.ask', null, h('p', null, said ? `On your desk: ask ${the} to ${said}.` : 'On your desk: what you asked is taken back.'), h('p.note', null, 'It goes out when you adopt the plan.'), said ? left(env, id) : null, laid.wish ? then(laid.wish) : null,

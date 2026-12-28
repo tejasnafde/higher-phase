@@ -7,7 +7,7 @@ import { alertsOf } from '../../src/ui/alerts';
 import { effectsOf, hasLeft, theTrain, waysOf } from '../../src/ui/asks';
 import { GROUNDS } from '../../src/ui/dev/grounds';
 import { inGame, type Game } from '../../src/ui/model';
-import { newsOf } from '../../src/ui/news';
+import { addNews, newsOf, slipOf } from '../../src/ui/news';
 import { outlooks } from '../../src/ui/outlook';
 import { readSettings, writeSettings } from '../../src/ui/saves';
 import { ready } from '../../src/ui/views/strip';
@@ -18,13 +18,16 @@ const round = [PATH.oldLine, PATH.trunkSouth];
 const game = (p: MapPlayer): Game => { const e = p.env; if (!inGame(e)) throw new Error('No game'); return e; };
 const seen = (p: MapPlayer, selection: MapPlayer['model']['selection']): MapPlayer => { p.model = { ...p.model, selection, panels: [{ kind: 'thing' }], focus: {} }; return p; };
 const train = (seat: SeatId = SEAT.plain, key = 'opening', service: ServiceId = grain): MapPlayer => seen(new MapPlayer(key, seat), { kind: 'service', service });
+const led = (p: MapPlayer, seat: SeatId): void => { p.sim!.step([{ seat, round: p.state!.clock.round, type: 'setControl', target: seat, control: 'player' }]); };
 /** One act of another council, which a player leads from then on. */
-const say = (p: MapPlayer, seat: SeatId, act: object) => { p.sim!.step([{ seat, round: p.state!.clock.round, type: 'setControl', target: seat, control: 'player' }]); const e = p.sim!.step([{ seat, round: p.state!.clock.round, ...act } as never]); p.changed(p.sim!.state); return e; };
+const say = (p: MapPlayer, seat: SeatId, act: object) => { led(p, seat); const e = p.sim!.step([{ seat, round: p.state!.clock.round, ...act } as never]); p.changed(p.sim!.state); return e; };
 const wish = { runs: true, window: 1, priority: true, route: round };
 
 describe('asking the Junction', () => {
   it('goes by the desk, in words, with what it would do, and can be taken back before and after it is sent', () => {
-    const p = train().turnBy('way', 1);
+    const p = train();
+    led(p, SEAT.junction);
+    p.turnBy('way', 1);
     expect(p.model.desks[0].commands).toMatchObject([{ type: 'askForTrain', service: grain, wish }]);
     expect(p.text).toMatch(/On your desk: ask the Junction to send the grain train by the older line, Bathinda to Rewari\./);
     expect(p.text).toMatch(/If the Junction agrees/);
@@ -136,10 +139,11 @@ describe('the Junction answers', () => {
   });
   it('is news for the one who asked, and stands in the timetable', () => {
     const p = new MapPlayer('opening', SEAT.harbour);
+    led(p, SEAT.junction);
     say(p, SEAT.harbour, { type: 'askForTrain', service: grain, wish });
     const events = say(p, SEAT.junction, { type: 'answerTrain', service: grain, from: SEAT.harbour, agree: false });
-    expect(newsOf(game(p), events)).toMatchObject([{ words: 'The Junction refuses what you asked for the grain train.', at: { kind: 'service', service: grain } }]);
-    expect(seen(p, { kind: 'service', service: grain }).text).toMatch(/The Junction has refused to send the grain train by the older line/);
+    expect(newsOf(game(p), p.model, events)).toMatchObject([{ words: 'The Junction refuses to send the grain train by the older line, Bathinda to Rewari.', at: { kind: 'service', service: grain } }]);
+    expect(seen(p, { kind: 'service', service: grain }).text).toMatch(/The Junction refuses to send the grain train by the older line/);
     p.model = { ...p.model, panels: [] };
     expect(p.sheet('timetable').text).toMatch(/Grain train refused/);
   });
@@ -161,6 +165,66 @@ it('opens every forecast from the cell beside them, whatever fits', () => {
   p.under = { cell: 'forecasts', step: 0 };
   p.give({ type: 'pointerDown', at: { x: 9, y: 9 }, button: 'primary' });
   expect(p.page.foci.filter((f) => f.id.startsWith('other:')).length).toBe(all.length - 1);
+});
+
+describe('an answer', () => {
+  /** What the page does with the events of a turn. */
+  const hear = (p: MapPlayer, events: ReturnType<typeof say>): MapPlayer => { p.model = { ...p.model, news: addNews(p.model.news, newsOf(game(p), p.model, events)) }; return p; };
+  const slip = (p: MapPlayer): string | undefined => slipOf(game(p), p.model)?.words;
+  /** The Plain asks by the desk, and the Junction answers. */
+  const answered = (agree: boolean): MapPlayer => {
+    const p = train();
+    led(p, SEAT.junction);
+    p.turnBy('way', 1);
+    p.model = { ...p.model, panels: [] };
+    p.adopt().forEach((c) => p.sent.push(c));
+    expect(p.play()).toEqual([]);
+    return hear(p, say(p, SEAT.junction, { type: 'answerTrain', service: grain, from: SEAT.plain, agree }));
+  };
+  const agrees = 'The Junction agrees: the grain train goes by the older line, Bathinda to Rewari.';
+  it('lies on the page beside the line that says what was adopted, and stays in the panel', () => {
+    for (const [agree, words] of [[true, agrees], [false, 'The Junction refuses to send the grain train by the older line, Bathinda to Rewari.']] as const) {
+      const p = answered(agree);
+      expect(p.model.notice).toBe('Adopted: 1 change.');
+      expect(p.text).toContain('Adopted: 1 change.');
+      expect(p.text).toContain(words);
+      p.give({ type: 'confirm' });
+      expect(p.model).toMatchObject({ selection: { kind: 'service', service: grain }, panels: [{ kind: 'thing' }], news: [] });
+      expect(p.text).toContain(words);
+      p.sim!.step([]); p.changed(p.sim!.state);
+      expect(p.text).toContain(words);
+    }
+  });
+  it('is put away with back, or with a click beside an open paper, and is still told when the words of the ask are lost', () => {
+    const p = answered(true);
+    expect(p.give({ type: 'back' }).model.news).toEqual([]);
+    const q = answered(true);
+    seen(q, { kind: 'service', service: SERVICE.worksNorth });
+    q.under = { cell: 'slip:away', step: 0 };
+    q.give({ type: 'pointerDown', at: { x: 9, y: 9 }, button: 'primary' });
+    expect(q.model).toMatchObject({ news: [], panels: [{ kind: 'thing' }] });
+    q.model = { ...q.model, asked: {}, selection: { kind: 'service', service: grain } };
+    expect(q.text).toContain(agrees);
+  });
+  it('of the Junction is awaited: a new ask shows by itself, and goes when it is answered or taken back', () => {
+    const p = new MapPlayer('opening', SEAT.junction);
+    hear(p, say(p, SEAT.harbour, { type: 'askForTrain', service: grain, wish }));
+    hear(p, say(p, SEAT.plain, { type: 'askForTrain', service: SERVICE.worksNorth, wish: { runs: true, window: 1, priority: false, route: null } }));
+    expect(slip(p)).toBe('The Plain asks you to move the Works freight to the Plain to the morning.');
+    expect(p.text).toContain('Answer it');
+    say(p, SEAT.plain, { type: 'askForTrain', service: SERVICE.worksNorth, wish: null });
+    expect(slip(p)).toBe('The Harbour asks you to send the grain train by the older line, Bathinda to Rewari.');
+    p.give({ type: 'confirm' }).press(`agree:${SEAT.harbour}`);
+    p.model = { ...p.model, panels: [] };
+    p.adopt().forEach((c) => p.sent.push(c));
+    p.play();
+    expect(slip(p)).toBeUndefined();
+  });
+  it('is not dropped for the weather', () => {
+    const p = answered(false);
+    const news = addNews(p.model.news, ['a', 'b', 'c', 'd'].map((words) => ({ words, at: null, panel: null })));
+    expect(news.map((n) => n.words.slice(0, 12))).toEqual(['The Junction', 'a', 'b', 'c']);
+  });
 });
 
 describe('settings on this machine', () => {

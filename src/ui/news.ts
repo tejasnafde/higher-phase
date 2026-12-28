@@ -1,17 +1,24 @@
 // What happened, one sentence each and once: a forecast that got clearer, the
 // weather that came, a line that broke or was mended, an answer about a train. Each leads to its place.
 import type { SimEvent } from '../shared/events';
+import type { SeatId, ServiceId } from '../shared/ids';
 import type { Target } from '../shared/view';
-import type { Game, Panel } from './model';
+import type { Game, Model, Panel } from './model';
 import { crosses, hurts, outlooks, sayOf, strikes, whenOf } from './outlook';
-import { theTrain } from './asks';
+import { answerWords, theTrain, wishWords } from './asks';
 import { cap, fig, seatName, stretchName, uncap } from './words';
 
-export interface News { words: string; at: Target | null; panel: Panel | null }
+export interface News {
+  words: string;
+  at: Target | null;
+  panel: Panel | null;
+  /** Set for what somebody waits to hear: an ask, or the answer to one. It lies on a slip of its own, which nothing else at the foot can hide. */
+  slip?: { service: ServiceId; seat: SeatId; answered: boolean };
+}
 export const MOST_NEWS = 3;
 
 /** The news of a turn for this seat, what is broken first. */
-export function newsOf(env: Game, events: readonly SimEvent[]): News[] {
+export function newsOf(env: Game, m: Model, events: readonly SimEvent[]): News[] {
   const { scenario, state } = env;
   const broken: News[] = [];
   const came: News[] = [];
@@ -35,7 +42,12 @@ export function newsOf(env: Game, events: readonly SimEvent[]): News[] {
       came.push({ words: `${def.name}: ${uncap(step.name)}.`, at: strikes(env, def, e.round)?.at ?? null, panel: open ? { kind: 'forecast', condition: e.condition, round: e.round } : { kind: 'thing' } });
     }
     if (e.type === 'trainAsk' && e.seat === env.seat && (e.what === 'agreed' || e.what === 'refused')) {
-      answers.push({ words: `${seatName(env, scenario.timetable ?? null)} ${e.what === 'agreed' ? 'agrees to' : 'refuses'} what you asked for ${theTrain(env, e.service)}.`, at: { kind: 'service', service: e.service }, panel: { kind: 'thing' } });
+      answers.push({ words: answerWords(env, m, e.service) ?? `${seatName(env, scenario.timetable ?? null)} ${e.what === 'agreed' ? 'agrees to' : 'refuses'} what you asked for ${theTrain(env, e.service)}.`, at: { kind: 'service', service: e.service }, panel: { kind: 'thing' }, slip: { service: e.service, seat: e.seat, answered: true } });
+    }
+    if (e.type === 'trainAsk' && e.what === 'asked' && env.seat !== null && env.seat === scenario.timetable) {
+      const ask = state.services[e.service]?.asks?.find((x) => x.seat === e.seat);
+      const words = ask && wishWords(env, state, e.service, ask.wish);
+      answers.push({ words: `${seatName(env, e.seat)} asks you to ${words ?? `keep ${theTrain(env, e.service)} as it runs now`}.`, at: { kind: 'service', service: e.service }, panel: { kind: 'thing' }, slip: { service: e.service, seat: e.seat, answered: false } });
     }
     // The opening has its own first sentence, and the round strip shows the forecast from the start.
     if (e.type === 'forecastNarrowed' && state.clock.round > 0) {
@@ -44,5 +56,20 @@ export function newsOf(env: Game, events: readonly SimEvent[]): News[] {
     }
   }
   const mine = (n: News): boolean => n.at?.kind === 'stretch' && crosses(env, n.at.stretch, state.clock.round);
-  return [...broken.sort((a, b) => Number(mine(b)) - Number(mine(a))), ...answers, ...came, ...clearer].slice(0, MOST_NEWS);
+  return [...answers, ...[...broken.sort((a, b) => Number(mine(b)) - Number(mine(a))), ...came, ...clearer].slice(0, MOST_NEWS)];
 }
+/** Puts what is new before what has not been read yet. Of asks and answers none is dropped, and a later one about the same ask takes the place of the earlier. */
+export function addNews(old: readonly News[], fresh: readonly News[]): News[] {
+  const key = (n: News): string => (n.slip ? `${n.slip.service}:${n.slip.seat}` : '');
+  const slips = [...fresh, ...old].filter((n) => n.slip).filter((n, i, all) => all.findIndex((x) => key(x) === key(n)) === i);
+  return [...slips, ...[...fresh, ...old].filter((n) => !n.slip).slice(0, MOST_NEWS)];
+}
+/** The ask or the answer to show now. One that was settled meanwhile is not shown any more. */
+export const slipOf = (env: Game, m: Model): News | undefined => m.news.find((n) => {
+  if (!n.slip) return false;
+  const { service, seat, answered } = n.slip;
+  const ask = env.state.services[service]?.asks?.find((x) => x.seat === seat);
+  return answered ? !ask || ask.answer !== undefined : ask !== undefined && ask.answer === undefined;
+});
+/** With nothing in the hand and no paper open, the confirm and back keys belong to the slip. */
+export const slipHasKeys = (m: Model): boolean => m.screen === 'map' && m.panels.length === 0 && m.mode.kind === 'inspect' && !m.held && !m.radial && !m.shown;

@@ -9,7 +9,8 @@ import type { BuildingSpot } from '../shared/works';
 import { plotAt } from '../shared/ground';
 import { plotUnder } from './ground';
 import { command, go, inGame, looking, openPanel, SHEETS, type Effect, type Env, type Game, type Model, type Result } from './model';
-import { onMap, select, showOnMap } from './modes';
+import { onMap, openNews, select, showOnMap } from './modes';
+import { slipHasKeys, slipOf } from './news';
 import { aimedAt, buildPage, isSheet, radialItems } from './page';
 import { moveFocus } from './vnode';
 import { overlaysOf } from './views/legend';
@@ -82,6 +83,8 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
   }
 
   if (map && inGame(env)) {
+    const slip = i.type === 'confirm' && slipHasKeys(m) ? slipOf(env, m) : undefined;
+    if (slip) return openNews(m, slip);
     // A cell of the strip or a pin wins over the ground under it; everything else is the map's.
     const overCell = (i.type === 'pointerMove' || i.type === 'pointerDown') && (env.hit(i.at) !== null || (i.type === 'pointerDown' && i.button === 'secondary'));
     if (!overCell) {
@@ -207,7 +210,10 @@ export function step(model: Model, intents: readonly Intent[], env: Env): StepRe
     const quiet = out.model.panels.length === 0 && out.model.mode.kind === 'inspect' && !out.model.held && !out.model.radial;
     out.model = afresh(out.model, r.model);
     // A piece of news stands until it is opened, put away with back, or its round is over.
-    if (i.type === 'back' && before.length > 0 && quiet && out.model.news === before) out.model = { ...out.model, news: before.slice(1) };
+    if (i.type === 'back' && before.length > 0 && quiet && out.model.news === before) {
+      const first = (inGame(env) ? slipOf(env, out.model) : undefined) ?? before.find((n) => !n.slip);
+      out.model = { ...out.model, news: before.filter((n) => n !== first) };
+    }
     if (r.commands) out.commands.push(...r.commands);
     if (r.effects) out.effects.push(...r.effects);
     if (r.sound) out.sounds.push(r.sound);

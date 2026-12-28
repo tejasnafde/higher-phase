@@ -9,7 +9,7 @@ import { GROUP, LINE_WORK, SEAT, SERVICE, STRETCH } from '../../src/shared/scena
 import { alertsOf } from '../../src/ui/alerts';
 import { GROUNDS } from '../../src/ui/dev/grounds';
 import { simApi } from '../../src/ui/dev/world';
-import { inGame, type Game } from '../../src/ui/model';
+import { inGame, openingModel, type Game } from '../../src/ui/model';
 import { newsOf } from '../../src/ui/news';
 import { hurts, outlooks } from '../../src/ui/outlook';
 import { fig } from '../../src/ui/words';
@@ -160,19 +160,19 @@ describe('news', () => {
   const came = (condition: number, step: number): SimEvent => ({ type: 'conditionCame', condition, round: 1, step });
   const broke: SimEvent = { type: 'stretchDamaged', stretch: STRETCH.ambalaSaharanpur, slots: fx(2) };
   it('tells a broken line once, with what broke it, and before anything else', () => {
-    const all = newsOf(env(), [came(1, 0), came(WATER, 2), broke]);
+    const all = newsOf(env(), openingModel(), [came(1, 0), came(WATER, 2), broke]);
     expect(all.map((n) => n.words)).toEqual(['A bank washed out between Ambala and Saharanpur: 2 loads a round fewer until gangs repair it.', 'The monsoon: good rains.']);
     expect(all[0]!.at).toEqual(broken);
-    expect(newsOf(env(), [{ type: 'stretchRepaired', stretch: STRETCH.ambalaSaharanpur }])[0]!.words).toBe('The line between Ambala and Saharanpur is whole again.');
+    expect(newsOf(env(), openingModel(), [{ type: 'stretchRepaired', stretch: STRETCH.ambalaSaharanpur }])[0]!.words).toBe('The line between Ambala and Saharanpur is whole again.');
   });
   it('tells a clearer forecast only where it can hurt, and as open as it is', () => {
     const p = play('secondYear');
     const e = game(p);
-    for (const x of p.state!.conditions!) for (const n of newsOf(e, [{ type: 'forecastNarrowed', condition: x.condition, round: x.round }])) expect(n.words).toMatch(/, (unlikely|possible|likely|certain)\.$/);
+    for (const x of p.state!.conditions!) for (const n of newsOf(e, openingModel(), [{ type: 'forecastNarrowed', condition: x.condition, round: x.round }])) expect(n.words).toMatch(/, (unlikely|possible|likely|certain)\.$/);
   });
   it('leads to its place, and is put away with back', () => {
     const p = play('washout');
-    const news = newsOf(game(p), [came(WATER, 2), broke, came(1, 0)]);
+    const news = newsOf(game(p), openingModel(), [came(WATER, 2), broke, came(1, 0)]);
     p.model = { ...p.model, news };
     expect(p.text).toContain(news[0]!.words);
     click(p, 'news');
