@@ -8,14 +8,16 @@ import type { AmendmentTerms, BotReason, CongressState, DraftTerms, OrderState, 
 import type { Scenario } from '../shared/scenario';
 import type { KitValue } from '../shared/sim';
 import type { DeliveryTerms, KitTerms } from '../shared/terms';
+import type { ProjectState } from '../shared/works';
 import { at, copy, F, holds, ONE, seatOf } from './base';
 import { checkDraft, refused } from './check';
 import { textOf } from './codec';
 import { amended, mustSign, qualifies, sessionAt } from './congress';
-import { comparisonOf, missedIn, openings, replay, replayDraft, valueKits, type Replay } from './planner';
-import { build, sow, willBeReady } from './builders';
-import { Desk, firstDifference, judged, trainFor, type BotAct, type Judged } from './desk';
-import { applyPlanning } from './planning';
+import { comparisonOf, openings, replay, replayDraft, valueKits, type Replay } from './planner';
+import { backingOf, backingOfDraft, proposedBy } from './backing';
+import { answerTrains, askTrains, refuseTrains } from './dispatch';
+import { answerAsks, build, sow, willBeReady } from './builders';
+import { Desk, firstDifference, judged, shareSpare, trainFor, type BotAct, type Judged } from './desk';
 import { balanceRota, siteNeeds } from './rota';
 
 /** The best of some drafts, and what set it apart from the next best. */
@@ -31,12 +33,21 @@ export function previewVote(state: WorldState, s: Scenario, seat: SeatId, ballot
   const sitting = state.congress;
   const { line } = at(state.seats, seat);
   const drafts = (sitting?.drafts ?? []).filter((d) => qualifies({ w: state }, d));
+  // A draft that gives a kit to a railhead somebody has proposed is judged with what the railhead will bring, which no draft writes down.
+  const backed = (list: typeof drafts) => {
+    const d = new Desk(state, s, seat);
+    return list.flatMap((x) => { const view = backingOfDraft(d, x.terms); return view?.backs ? [{ choice: x.id, reason: view.reason }] : []; })[0];
+  };
   if (ballot === 'finalVote') {
     const last = drafts.find((d) => d.id === sitting?.surviving) ?? (drafts.length === 1 ? drafts[0] : undefined);
     if (!last) return { choice: null, reason: { decidedBy: 'draftOrder', row: null, difference: F(0) } };
+    const railhead = backed([last]);
+    if (railhead) return railhead;
     const { choice, reason } = best(s, line, [judged(state, s, last.id, last.terms), judged(state, s, null, null)]);
     return { choice: choice?.id ?? null, reason };
   }
+  const railhead = backed(drafts);
+  if (railhead) return railhead;
   const { choice, reason } = best(s, line, drafts.map((d) => judged(state, s, d.id, d.terms)));
   return { choice: choice?.id ?? null, reason };
 }
@@ -85,31 +96,6 @@ function protectFloors(d: Desk): void {
   }
 }
 
-/** Raises a delivery when others go without and there is grain to spare. */
-function shareSpare(d: Desk): void {
-  const { s } = d;
-  for (const o of [...d.w.orders]) {
-    if (o.giver !== d.seat || o.terms.kind !== 'delivery' || o.status !== 'running') continue;
-    const t = o.terms;
-    const before = d.replay();
-    const need = before.trace.idle.filter((x) => x.region === t.to && x.cause.kind === 'good' && x.cause.good === t.good)
-      .reduce((n, x) => n + (x.cause.kind === 'good' ? x.cause.short : 0), 0);
-    if (need === 0) continue;
-    const spare = before.trace.spare.filter((x) => x.region === t.from && x.good === t.good).reduce((n, x) => Math.min(n, x.amount), Infinity);
-    const slots = at(s.services, t.service).freightSlots;
-    for (let place = t.byRound.length - 1; place >= 0; place -= 1) {
-      const more = Math.min(need, spare, slots - at(t.byRound, place));
-      if (!Number.isFinite(more) || more < ONE) continue;
-      const terms = { ...t, byRound: t.byRound.map((n, i) => (i === place ? F(n + more) : n)) };
-      const after = replay(d.w, s, (c) => { applyPlanning(c, d.seat, { type: 'setOrder', order: o.id, terms }); });
-      if (missedIn(after.trace) < missedIn(before.trace) && d.own(after) <= d.own(before)) {
-        d.plan({ type: 'setOrder', order: o.id, terms });
-        break;
-      }
-    }
-  }
-}
-
 /** Signs what it carries and what it receives. */
 function signOrders(d: Desk): void {
   for (const o of [...d.w.orders]) {
@@ -147,6 +133,15 @@ function clearSeat(d: Desk, o: OrderState): void {
   }
 }
 
+/** The railheads that wait for a kit and that this delegation backs, with what decided it. */
+function proposals(d: Desk): { project: ProjectState; technique: number; reason: BotReason }[] {
+  return (d.w.works?.projects ?? []).flatMap((project) => {
+    const technique = project.what.kind === 'building' && project.kit === null ? proposedBy(d.c, project)?.technique ?? null : null;
+    const view = technique === null ? null : backingOf(d, project);
+    return technique !== null && view?.backs ? [{ project, technique, reason: view.reason }] : [];
+  });
+}
+
 /** Settles a kit, unless a Congress will: to a site it was promised to, or where it meets most need. */
 function settleKits(d: Desk): void {
   const { s, w } = d;
@@ -162,11 +157,14 @@ function settleKits(d: Desk): void {
     // A building that has its walls and its goods by then goes before one that will not be ready to take the machine.
     const late = (v: KitValue) => (willBeReady(d.c, v, o.firstRound) ? 0 : 1);
     const values = valueKits(w, s).sort((a, b) => late(a) - late(b) || b.needsMet - a.needsMet || b.shifts - a.shifts || a.site - b.site);
-    const pick = (promised?.kind === 'kit' ? values.find((v) => v.site === promised.site) : undefined) ?? values[0];
+    // A promise is kept first. Then a railhead that somebody has proposed, if it stands up to being played ahead.
+    const kept = promised?.kind === 'kit' ? values.find((v) => v.site === promised.site) : undefined;
+    const railhead = kept ? null : proposals(d)[0];
+    const pick = kept ?? values.find((v) => v.site === railhead?.project.site && v.technique === railhead.technique) ?? values[0];
     if (!pick) continue;
     const train = trainFor(d.c, d.seat, pick.site, o.firstRound);
     if (!train) continue;
-    if (d.plan({ type: 'setKit', order: o.id, site: pick.site, technique: pick.technique, way: 'fitter', custody: w.commonRules.custody, service: train.service })) {
+    if (d.plan({ type: 'setKit', order: o.id, site: pick.site, technique: pick.technique, way: 'fitter', custody: w.commonRules.custody, service: train.service }, pick.site === railhead?.project.site ? railhead.reason : undefined)) {
       const settled = d.w.orders.find((x) => x.id === o.id);
       if (settled) clearSeat(d, settled);
     }
@@ -215,7 +213,16 @@ function fillClasses(d: Desk): void {
 function practice(d: Desk): void {
   const { clock } = d.w;
   const ready = at(d.w.seats, d.seat).readyStage === clock.stage;
-  if (ready) { signOrders(d); return; }
+  if (ready) {
+    signOrders(d);
+    // What is asked for once the plan is made is still answered in the round.
+    answerAsks(d, true);
+    answerTrains(d);
+    askTrains(d);
+    return;
+  }
+  // Before its own timetable, so that it judges the trains as those who asked saw them.
+  answerTrains(d);
   protectFloors(d);
   shareSpare(d);
   signOrders(d);
@@ -227,6 +234,7 @@ function practice(d: Desk): void {
   if (build(d)) fitWork(d);
   openStores(d);
   fillClasses(d);
+  askTrains(d);
   for (const p of d.w.proposals) {
     if (p.status === 'open' && d.regions.includes(at(d.s.sites, p.site).region)) d.send({ type: 'answerProposal', proposal: p.id, accept: true });
   }
@@ -251,9 +259,17 @@ function answers(d: Desk, sitting: CongressState): DraftTerms[] {
       const shifts = (card.fitting?.shifts ?? []).reduce((n, x) => n + x.shifts, 0);
       const skill = card.fitting?.shifts.find((x) => x.skill !== null)?.skill ?? null;
       const group = s.groups.find((g) => seatOf(w, g.region) === o.giver && (skill === null || at(w.groups, g.id).skills.some((k) => k.skill === skill)))?.id ?? null;
+      const round = Math.max(o.firstRound, w.clock.round);
+      const place = round % s.length.roundsPerYear;
+      // The fitter needs a seat. A traveller of the giver's own on the same way stays at home in that round, and the draft says so.
+      const seats = w.orders.filter((x) => x.giver === o.giver && x.status === 'running' && x.terms.kind === 'travel' && at(x.terms.byRound, place) > 0 && x.terms.to === at(s.sites, site).region);
       return [{
         title: `${o.title}: ${card.name}`,
-        changes: [{ order: o.id, terms, giver: o.giver, recipient: seatOf(w, at(s.sites, site).region), firstRound: Math.max(o.firstRound, w.clock.round), lastRound: until === null ? null : Math.max(until, w.clock.round) }],
+        changes: [{ order: o.id, terms, giver: o.giver, recipient: seatOf(w, at(s.sites, site).region), firstRound: Math.max(o.firstRound, w.clock.round), lastRound: until === null ? null : Math.max(until, w.clock.round) },
+          ...seats.map((x) => ({
+            order: x.id, giver: x.giver, recipient: x.recipient, firstRound: x.firstRound, lastRound: x.lastRound,
+            terms: x.terms.kind === 'travel' ? { ...x.terms, byRound: x.terms.byRound.map((n, i) => (i === place ? F(0) : n)) } : x.terms,
+          }))],
         burdens: shifts > 0 ? [{ seat: o.giver, group, shifts: F(shifts), goods: [] }] : [],
         pledges: [],
       }];
@@ -275,7 +291,8 @@ function canCarry(d: Desk, terms: DraftTerms): boolean {
   // One kit cannot be promised twice.
   const promised = kits(terms.pledges) + kits(d.w.pledges.filter((p) => p.status === 'open').map((p) => p.terms));
   const coming = d.w.orders.filter((o) => o.giver === d.seat && o.status === 'unsettled' && o.terms.kind === 'kit' && !terms.changes.some((x) => x.order === o.id)).length;
-  return d.own(then) <= d.own(now) && broken(then) <= broken(now) && promised <= coming;
+  if (promised > coming) return false;
+  return (d.own(then) <= d.own(now) && broken(then) <= broken(now)) || backingOfDraft(d, terms)?.backs === true;
 }
 
 /** The one amendment on a bot's menu: if this kit goes elsewhere, the next one is promised here. */
@@ -331,7 +348,7 @@ function inSession(d: Desk): void {
       // As they would be written down, so that two that say the same are seen to be one.
       const list = answers(d, sitting).flatMap((x) => { const said = checkDraft(d.c, x); return refused(said) ? [] : [said]; });
       const { choice } = best(s, me.line, list.map((terms, i) => judged(w, s, i as DraftId, terms)));
-      const wish = choice === null ? undefined : list[choice.id ?? 0];
+      const wish = list.find((x) => backingOfDraft(d, x)?.backs) ?? (choice === null ? undefined : list[choice.id ?? 0]);
       const same = wish && sitting.drafts.find((x) => textOf(x.terms.changes) === textOf(wish.changes));
       if (wish && !same) {
         // Tabling reopens the floor, so readiness waits for the next turn.
@@ -378,6 +395,7 @@ export function botActs(state: WorldState, s: Scenario, seat: SeatId): BotAct[] 
     for (const a of state.congress?.amendments ?? []) {
       if (state.congress?.stage === 'amendments' && a.answer === 'open' && state.congress.drafts.some((x) => x.id === a.draft && x.sponsor === seat)) d.send({ type: 'answerAmendment', amendment: a.id, accept: false });
     }
+    if (phase !== 'congress') refuseTrains(d);
     if (me.readyStage !== stage) {
       if ((voting === 'draftVote' || voting === 'finalVote') && me.votes) d.send({ type: 'vote', ballot: voting, choice: null });
       else d.send({ type: 'ready', stage });

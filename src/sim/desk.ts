@@ -5,10 +5,10 @@ import type { DraftId, PathId, RegionId, SeatId, ServiceId, SiteId } from '../sh
 import type { Scenario } from '../shared/scenario';
 import type { BotReason, Comparison, DraftTerms, SowingReason, WorldState } from '../shared/state';
 import { at, copy, F, indexOf, legsOf, ONE, type Ctx } from './base';
-import { comparisonOf, replay, replayDraft, type Replay } from './planner';
+import { comparisonOf, missedIn, replay, replayDraft, type Replay } from './planner';
 import { applyPlanning } from './planning';
 
-/** A command, and for a vote or a change of crop what decided it. */
+/** A command, and for a vote, a change of crop or help with a railhead what decided it. */
 export interface BotAct { command: Command; reason?: BotReason | SowingReason }
 
 // Judging.
@@ -46,7 +46,7 @@ export class Desk {
   get w(): WorldState { return this.c.w; }
   get regions(): readonly RegionId[] { return this.w.regions.filter((r) => r.seat === this.seat).map((r) => r.id); }
   /** Tries a planning act, and keeps it if it would be worked. */
-  plan(act: PlanningAct, reason?: SowingReason): boolean {
+  plan(act: PlanningAct, reason?: BotReason | SowingReason): boolean {
     if (applyPlanning(this.c, this.seat, act) !== null) return false;
     this.send(act, reason);
     return true;
@@ -56,6 +56,8 @@ export class Desk {
     this.acts.push(reason ? { command, reason } : { command });
   }
   replay(): Replay { return replay(this.w, this.s); }
+  /** The plan replayed with something changed first. */
+  play(prepare: (c: Ctx) => void): Replay { return replay(this.w, this.s, prepare); }
   /** What people in the seat's own regions go without in a replay. */
   own(run: Replay): number { return run.trace.missed.reduce((n, m) => n + (this.regions.includes(m.region) ? m.short : 0), 0); }
 }
@@ -83,4 +85,29 @@ export function trainFor(c: Ctx, giver: SeatId, site: SiteId, round = c.w.clock.
     }
   }
   return full;
+}
+
+/** Raises a delivery when others go without and there is grain to spare. */
+export function shareSpare(d: Desk): void {
+  const { s } = d;
+  for (const o of [...d.w.orders]) {
+    if (o.giver !== d.seat || o.terms.kind !== 'delivery' || o.status !== 'running') continue;
+    const t = o.terms;
+    const before = d.replay();
+    const need = before.trace.idle.filter((x) => x.region === t.to && x.cause.kind === 'good' && x.cause.good === t.good)
+      .reduce((n, x) => n + (x.cause.kind === 'good' ? x.cause.short : 0), 0);
+    if (need === 0) continue;
+    const spare = before.trace.spare.filter((x) => x.region === t.from && x.good === t.good).reduce((n, x) => Math.min(n, x.amount), Infinity);
+    const slots = at(s.services, t.service).freightSlots;
+    for (let place = t.byRound.length - 1; place >= 0; place -= 1) {
+      const more = Math.min(need, spare, slots - at(t.byRound, place));
+      if (!Number.isFinite(more) || more < ONE) continue;
+      const terms = { ...t, byRound: t.byRound.map((n, i) => (i === place ? F(n + more) : n)) };
+      const after = replay(d.w, s, (c) => { applyPlanning(c, d.seat, { type: 'setOrder', order: o.id, terms }); });
+      if (missedIn(after.trace) < missedIn(before.trace) && d.own(after) <= d.own(before)) {
+        d.plan({ type: 'setOrder', order: o.id, terms });
+        break;
+      }
+    }
+  }
 }

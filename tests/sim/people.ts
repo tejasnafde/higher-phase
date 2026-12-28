@@ -8,10 +8,12 @@ import type { BuildingTypeId, GroundId, GroupId, RegionId, SeatId, SiteId } from
 import { PATH, PROCESS, REGION, SERVICE } from '../../src/shared/scenarios/grain-line-ids';
 import type { Sim } from '../../src/shared/sim';
 import { botCommands } from '../../src/sim/bots';
+import { contextOf } from '../../src/sim/base';
 import { createSim } from '../../src/sim/clock';
+import { lateTrains } from '../../src/sim/trains';
 import { grain, otherCrop, type Route, type Step } from '../fixtures/grain-line-worked-example';
 import { kitchenRoute, railheadRoute } from './grain-routes';
-import { BUILDING, GOOD, GROUND, GROUP, grainLine as s, SEAT, SITE } from './ground';
+import { BUILDING, GOOD, GROUND, GROUP, grainLine as s, LINE_WORK, SEAT, SITE } from './ground';
 
 /** What a person sends before saying ready, asked at every stage. Several in a row see each what the one before has done. */
 export type Person = (sim: Sim) => Step[];
@@ -82,6 +84,32 @@ const makesWay: Person = (sim) => {
 /** The second kitchen is begun in good time for the second kit. */
 const secondKitchen = (sim: Sim): Step[] => (sim.state.works!.projects.some((p) => p.site === SITE.harbourHomes && p.what.kind === 'building' && p.what.type === BUILDING.commonKitchen)
   ? [] : put(sim, SEAT.harbour, BUILDING.commonKitchen, GROUND.harbour, GROUP.settlement, 6, SITE.harbourHomes));
+
+/** Whether the train that brings steel to the Plain will not be in by the close, or finds its line cut. */
+const steelIsLate = (sim: Sim): boolean => lateTrains(contextOf(s, sim.state, [])).includes(SERVICE.worksNorth) || sim.state.works!.stretches.some((x) => x.damage !== undefined);
+/**
+ * The Plain proposes a railhead by beginning it: the siding in the first round, with an ask for the frame's steel, and
+ * the building beside it in the next. When water shuts the single line it asks the Junction to send the steel by Rewari.
+ */
+const proposesRailhead: Person[] = [
+  inRound({
+    0: () => [{ seat: SEAT.plain, act: { type: 'placeLineWork', work: LINE_WORK.siding, place: { kind: 'ground', spot: { ground: GROUND.plain, x: 10, y: 10, turn: 0, length: 7 } }, start: true, crews: [{ group: GROUP.owners, sex: 'men', shifts: fx(8) }] } }],
+    1: () => [{ seat: SEAT.plain, act: { type: 'placeBuilding', building: BUILDING.railhead, spot: { ground: GROUND.plain, x: 10, y: 11, turn: 0 }, start: true, crews: [{ group: GROUP.owners, sex: 'men', shifts: fx(8) }] } }],
+  }),
+  (sim) => {
+    const siding = sim.state.works!.projects.find((p) => p.what.kind === 'line' && p.what.place.kind === 'ground');
+    return sim.state.clock.round === 0 && siding?.asks.length === 0 ? [{ seat: SEAT.plain, act: { type: 'askForGoods', project: siding.id, from: SEAT.works, good: GOOD.steelwork, amount: fx(1) } }] : [];
+  },
+  (sim) => {
+    const { runs, window, priority, route, asks } = sim.state.services[SERVICE.worksNorth]!;
+    return sim.state.clock.round === 1 && !route && !asks && steelIsLate(sim)
+      ? [{ seat: SEAT.plain, act: { type: 'askForTrain', service: SERVICE.worksNorth, wish: { runs, window, priority, route: [PATH.trunkNorth, PATH.oldLine] } } }] : [];
+  },
+];
+/** A careful Plain that goes by the railhead and not by the kitchens. */
+export const byRailhead = (): Person[] => [...proposesRailhead, chores(SEAT.plain), maize];
+/** The round in which the railhead was in use, or null. */
+export const railheadRound = (sim: Sim): number | null => sim.state.works!.buildings.find((b) => b.type === BUILDING.railhead)?.builtRound ?? null;
 
 /** A careful person in each seat, playing with three bots. What each adds to the daily work is what a bot does not settle with the others. */
 export const careful: [name: string, seat: SeatId, people: () => Person[]][] = [

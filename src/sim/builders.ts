@@ -4,18 +4,19 @@
 // When no card asks for anything it looks to its own people's weeks and water.
 import type { BuildAct, PlanningAct, ProjectCrew } from '../shared/commands';
 import { checkLineWork, loadingOf, plotAt, tightestStretch, validSpots } from '../shared/ground';
-import type { BuildingTypeId, DraftId, GoodId, LineWorkId, PathId, RegionId, StockId, StretchId } from '../shared/ids';
-import type { Scenario, ShiftNeed } from '../shared/scenario';
+import type { BuildingTypeId, DraftId, GoodId, LineWorkId, RegionId, StockId, StretchId } from '../shared/ids';
+import type { ShiftNeed } from '../shared/scenario';
 import type { ShortageCard, SowingReason } from '../shared/state';
 import type { KitValue } from '../shared/sim';
 import type { DeliveryTerms, Sex } from '../shared/terms';
 import type { ProjectState, StageDef, TrackSpot } from '../shared/works';
 import { addStock, at, depotOf, F, legsOf, longestWeek, ONE, recipesAt, routeOf, stockIn, type Ctx } from './base';
-import { buildsFor, crewOf, goesUp, groundIn, mapOf, regionOf, stagesOf, waitingFor } from './buildings';
+import { buildsFor, crewOf, goesUp, groundIn, mapOf, railGangs, regionOf, stagesOf, waitingFor } from './buildings';
 import { averageOpeningWeek } from '../shared/opening';
+import { asIfSent, backingOf, proposedBy, stagesAhead } from './backing';
 import { badYear } from './conditions';
 import { isRepair, suits } from './projects';
-import { lateTrains } from './trains';
+import { dispatch } from './dispatch';
 import { setWeek } from './close';
 import { Desk, firstDifference, roomOn, trainFor, type Judged } from './desk';
 import { comparisonOf, missedIn, replay, type Replay } from './planner';
@@ -36,6 +37,7 @@ export function build(d: Desk): boolean {
   const before = d.acts.length;
   mend(d);
   staff(d);
+  lend(d);
   dispatch(d);
   makeRoom(d);
   ask(d);
@@ -57,39 +59,10 @@ function mend(d: Desk): void {
   }
 }
 
-/** Every way between two regions that passes no place twice. */
-function waysBetween(s: Scenario, from: RegionId, to: RegionId, been: readonly RegionId[] = [from]): PathId[][] {
-  if (from === to) return [[]];
-  return s.paths.flatMap((p) => {
-    const next = p.ends[0] === from ? p.ends[1] : p.ends[1] === from ? p.ends[0] : null;
-    return next === null || been.includes(next) ? [] : waysBetween(s, next, to, [...been, next]).map((rest) => [p.id, ...rest]);
-  });
-}
-
-/** Keeps the timetable: a train that would be late, or finds its line cut, goes another way, and comes back when it can. */
-function dispatch(d: Desk): void {
-  const { s } = d;
-  if (s.timetable !== d.seat) return;
-  for (const v of s.services) {
-    const now = at(d.w.services, v.id);
-    const cut = routeOf(d.c, v.id).some((p) => (d.w.works?.stretches ?? []).some((x) => x.damage && at(mapOf(d.c).stretches, x.id).path === p));
-    if (!now.runs || v.freightSlots === 0 || (now.route === undefined && !cut && !lateTrains(d.c).includes(v.id))) continue;
-    const seen = [null, ...waysBetween(s, v.from, v.to)].flatMap((route) => {
-      const trial = new Desk(d.w, s, d.seat);
-      if (route && !trial.plan({ type: 'setRoute', service: v.id, route })) return [];
-      // ponytail: what people miss over the rounds ahead, then trains late today, then the usual way; no windows are tried.
-      return [{ route, cost: [missedIn(trial.replay().trace), lateTrains(trial.c).length, trial.w.services[v.id]?.route === undefined ? 0 : 1] }];
-    });
-    const by = (a: number[], b: number[]) => a.map((n, i) => n - at(b, i)).find((n) => n !== 0) ?? 0;
-    const best = [...seen].sort((a, b) => by(a.cost, b.cost))[0];
-    if (best?.route && by(best.cost, at(seen, 0).cost) < 0) d.plan({ type: 'setRoute', service: v.id, route: best.route });
-  }
-}
-
 // Keeping what is begun moving.
 
 /** Crews for a stage from the shortest week that can take them: nobody's gets longer than the longest on the line, except for the one round of a repair. */
-function crewFor(d: Desk, region: RegionId, shifts: readonly ShiftNeed[], repair = false): ProjectCrew[] | null {
+export function crewFor(d: Pick<Desk, 'c' | 's' | 'w'>, region: RegionId, shifts: readonly ShiftNeed[], repair = false): ProjectCrew[] | null {
   const { c, s, w } = d;
   const need = crewOf(c, shifts).any;
   if (need === 0) return [];
@@ -119,6 +92,24 @@ function staff(d: Desk): void {
     for (const l of lines) d.plan({ type: 'assignCrews', project: p.id, group: l.group, sex: l.sex, shifts: F(0) });
     const crew = need > 0 ? crewFor(d, regionOf(d.c, p.site), [{ kind: 'assigned', skill: null, shifts: F(need) }], isRepair(d.c, p)) : null;
     for (const x of crew ?? []) d.plan({ type: 'assignCrews', project: p.id, ...x });
+  }
+}
+
+/** Lends gangs of the line to a siding in another district that has not the hands for it, when the railhead it is for is worth backing. */
+function lend(d: Desk): void {
+  for (const p of d.w.works?.projects ?? []) {
+    if (p.what.kind !== 'line' || d.regions.includes(regionOf(d.c, p.site)) || (p.status !== 'building' && p.status !== 'stalled') || !proposedBy(d.c, p)) continue;
+    const sent = d.w.groups.reduce((n, g) => n + g.week.reduce((m, l) => m + (l.project === p.id ? l.shifts : 0), 0), 0);
+    const short = crewOf(d.c, at(stagesOf(d.c, p.what), p.stage).shifts).any - sent;
+    if (short <= 0) continue;
+    for (const region of d.regions) {
+      const [crew] = crewFor(d, region, [{ kind: 'assigned', skill: null, shifts: F(short) }]) ?? [];
+      if (!crew || !railGangs(d.c, crew.group, p)) continue;
+      const act: PlanningAct = { type: 'assignCrews', project: p.id, ...crew };
+      const view = backingOf(d, p, (c) => { applyPlanning(c, d.seat, act); asIfSent(p)(c); });
+      if (view.backs) d.plan(act, view.reason);
+      break;
+    }
   }
 }
 
@@ -161,15 +152,15 @@ function makeRoom(d: Desk): void {
 }
 
 /** Goods the stages still to come want and the region has not got. */
-function lacking(c: Ctx, region: RegionId, stages: readonly StageDef[], delivered: ProjectState['delivered'] = []): { good: GoodId; amount: number }[] {
+export function lacking(c: Ctx, region: RegionId, stages: readonly StageDef[], delivered: ProjectState['delivered'] = []): { good: GoodId; amount: number }[] {
   const wants = new Map<GoodId, number>();
   for (const q of stages.flatMap((x) => x.goods)) wants.set(q.good, (wants.get(q.good) ?? 0) + q.amount);
   return [...wants].map(([good, n]) => ({ good, amount: n - (delivered.find((q) => q.good === good)?.amount ?? 0) - stockIn(c, region, good) }))
     .filter((x) => x.amount > 0 && !makes(c, region, x.good)).sort((a, b) => a.good - b.good);
 }
-const makes = (c: Ctx, region: RegionId, good: GoodId): boolean => at(c.ix.sitesOf, region).some((x) => at(c.s.sites, x).capacity.some((r) => at(c.s.processes, r.process).outputs.some((o) => o.good === good)));
+export const makes = (c: Ctx, region: RegionId, good: GoodId): boolean => at(c.ix.sitesOf, region).some((x) => at(c.s.sites, x).capacity.some((r) => at(c.s.processes, r.process).outputs.some((o) => o.good === good)));
 /** The first other region that has a good or makes it, and a train from there. */
-function sender(c: Ctx, to: RegionId, good: GoodId, amount: number): { region: RegionId; service: DeliveryTerms['service'] } | null {
+export function sender(c: Ctx, to: RegionId, good: GoodId, amount: number): { region: RegionId; service: DeliveryTerms['service'] } | null {
   for (const r of c.s.regions) {
     if (r.id === to || (!makes(c, r.id, good) && stockIn(c, r.id, good) < amount)) continue;
     const service = c.s.services.find((v) => v.freightSlots > 0 && at(c.w.services, v.id).runs && legsOf(c, v.id, r.id, to) !== null);
@@ -190,15 +181,16 @@ function ask(d: Desk): void {
 }
 
 /** Sends what others have asked for by the next round's train, if there is some and nobody goes without for it. */
-function answerAsks(d: Desk): void {
+export function answerAsks(d: Desk, justAsked = false): void {
   const { c, s } = d;
   const round = d.w.clock.round + 1;
   // What comes in the last round builds nothing.
   if (s.length.years !== null && round >= s.length.years * s.length.roundsPerYear) return;
   for (const p of d.w.works?.projects ?? []) {
     for (const a of p.asks) {
+      if (justAsked && a.round !== d.w.clock.round) continue;
       const to = regionOf(c, p.site);
-      const short = a.seat === d.seat ? lacking(c, to, stagesOf(c, p.what).slice(p.stage), p.delivered).find((x) => x.good === a.good)?.amount ?? 0 : 0;
+      const short = a.seat === d.seat ? lacking(c, to, stagesAhead(c, p), p.delivered).find((x) => x.good === a.good)?.amount ?? 0 : 0;
       const recipient = at(d.w.regions, to).seat;
       if (short === 0 || recipient === null || d.w.orders.some((o) => o.giver === d.seat && o.status === 'running' && o.terms.kind === 'delivery' && o.terms.good === a.good && o.terms.to === to && o.firstRound === round)) continue;
       const from = d.regions.find((r) => stockIn(c, r, a.good) > 0);
@@ -210,7 +202,10 @@ function answerAsks(d: Desk): void {
         type: 'offerOrder', title: `${at(s.goods, a.good).name} for the building at ${at(s.sites, p.site).name}`, recipient, firstRound: round, lastRound: round,
         terms: { kind: 'delivery', good: a.good, from, to, service: service.id, byRound: Array.from({ length: s.length.roundsPerYear }, (_, i) => F(i === place ? amount : 0)) },
       };
-      if (cost(d, offer) <= 0) d.plan(offer);
+      if (cost(d, offer) <= 0) { d.plan(offer); continue; }
+      // A load of steel takes the place of a load of grain. For a railhead that is weighed with what the railhead will bring.
+      const view = proposedBy(c, p) && backingOf(d, p, (x) => { applyPlanning(x, d.seat, offer); });
+      if (view?.backs) d.plan(offer, view.reason);
     }
   }
 }
@@ -383,14 +378,14 @@ function ahead(d: Desk, plan: Plan): Replay | null {
   const { id } = placed;
   return run.trace.finished.some((f) => f.project === id) ? run : null;
 }
-/** Takes the first kit that no other building waits for to be sent to this one, with the fitter's seat kept free. */
-function promise(c: Ctx, p: ProjectState): void {
+/** Takes the first kit that no other building waits for, or the very first, to be sent to this one, with the fitter's seat kept free. Says in which round it comes. */
+export function promise(c: Ctx, p: ProjectState, first = false): number | null {
   const technique = goesUp(c, p)?.technique ?? null;
-  const waiting = (c.w.works?.projects ?? []).filter((x) => x.id !== p.id && x.kit === null && goesUp(c, x)?.kit
+  const waiting = first ? 0 : (c.w.works?.projects ?? []).filter((x) => x.id !== p.id && x.kit === null && goesUp(c, x)?.kit
     && !c.w.orders.some((o) => o.status === 'running' && o.terms.kind === 'kit' && o.terms.site === x.site)).length;
   const order = c.w.orders.filter((o) => o.terms.kind === 'kit' && o.status === 'unsettled').sort((a, b) => a.firstRound - b.firstRound || a.id - b.id)[waiting];
   const train = order && trainFor(c, order.giver, p.site, order.firstRound);
-  if (!order || !train || technique === null) return;
+  if (!order || !train || technique === null) return null;
   applyPlanning(c, order.giver, { type: 'setKit', order: order.id, site: p.site, technique, way: 'fitter', custody: c.w.commonRules.custody, service: train.service });
   const place = Math.max(order.firstRound, c.w.clock.round) % c.s.length.roundsPerYear;
   const less = heldBack(c, regionOf(c, p.site), place, ONE);
@@ -398,6 +393,7 @@ function promise(c: Ctx, p: ProjectState): void {
   for (const o of c.w.orders) {
     if (o.giver === order.giver && o.terms.kind === 'travel') o.terms = { ...o.terms, byRound: o.terms.byRound.map((n, i) => (i === place ? F(0) : n)) };
   }
+  return Math.max(order.firstRound, c.w.clock.round);
 }
 
 /** Begins the best of what could be begun, if it is better than leaving it. */
