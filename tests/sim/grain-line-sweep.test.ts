@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { grainLine as s, SEAT } from './ground';
 import { follow } from './grain-routes';
 import { play } from './helpers';
-import { careful, chores, game, teams } from './people';
+import { byRailhead, careful, chores, game, railheadRound, teams } from './people';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 const seeds = Array.from({ length: Number(env['SWEEP'] ?? 0) }, (_, i) => i + Number(env['SWEEP_FROM'] ?? 1));
@@ -30,6 +30,12 @@ describe.runIf(seeds.length > 0)('the grain line over many seeds', () => {
   }, hour);
   it.each(careful)('from %s a careful person wins three quarters at least', (name, seat, people) => {
     expect(share(`careful, ${name}`, (seed) => wins(game(seed, seat, ...people())))).toBeGreaterThanOrEqual(0.75);
+  }, hour);
+  it('a careful Plain with three bots wins by the railhead more than half the time', () => {
+    expect(share('careful, the Plain by the railhead', (seed) => {
+      const x = game(seed, SEAT.plain, ...byRailhead());
+      return wins(x) && railheadRound(x.sim) === 4;
+    })).toBeGreaterThan(0.5);
   }, hour);
   it.each(teams)('four people win more than half by %s', (name, route) => {
     const care = () => { let done = -1; return (sim: Parameters<ReturnType<typeof chores>>[0]) => { const { stage } = sim.state.clock; if (stage === done) return []; done = stage; return chores(SEAT.junction)(sim); }; };
