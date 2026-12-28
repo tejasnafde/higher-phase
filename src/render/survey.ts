@@ -88,11 +88,12 @@ void main() {
   vec4 plan = vec4(0.0);
   float inset = 0.0;
   vec3 share_ = vec3(0.0);
-  for (int i = 0; i < 4; i++) {
-    vec2 k = (p - uInsets[i].xy) / uInsets[i].zw;
-    if (min(k.x, k.y) < 0.0 || max(k.x, k.y) > 1.0) continue;
-    vec4 r = uGroundRect[i];
-    plan = textureGrad(uGroundMap, vec3((p - r.xy) / r.zw, float(i)), gx / r.zw, gy / r.zw);
+  int at_ = -1;
+  for (int i = 0; i < 4; i++) { vec2 k = (p - uInsets[i].xy) / uInsets[i].zw; if (min(k.x, k.y) >= 0.0 && max(k.x, k.y) <= 1.0) at_ = i; }
+  // Read once and after the loop: a read inside it is paid for four times by every pixel of the sheet.
+  if (at_ >= 0) {
+    vec4 r = uGroundRect[at_];
+    plan = textureGrad(uGroundMap, vec3((p - r.xy) / r.zw, float(at_)), gx / r.zw, gy / r.zw);
     inset = 1.0;
     share_ = sharesAt(r.xy + r.zw * 0.5);
   }

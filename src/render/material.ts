@@ -351,11 +351,10 @@ void main() {
   #endif
   vec4 map = vec4(0.5, 1.0, 0.0, 0.0);
   float beyond = 1e9;
-  for (int i = 0; i < 4; i++) {
-    vec4 r = uGroundRect[i];
-    vec2 g = (vAt.xz - r.xy) / r.zw;
-    if (min(g.x, g.y) > 0.0 && max(g.x, g.y) < 1.0) map = textureGrad(uGroundMap, vec3(g, float(i)), gx / r.zw, gy / r.zw);
-  }
+  // Which ground it is comes first and the read after it: a read inside the loop is paid for four times by every pixel of the land.
+  int at_ = -1;
+  for (int i = 0; i < 4; i++) { vec2 g = (vAt.xz - uGroundRect[i].xy) / uGroundRect[i].zw; if (min(g.x, g.y) > 0.0 && max(g.x, g.y) < 1.0) at_ = i; }
+  if (at_ >= 0) { vec4 r = uGroundRect[at_]; map = textureGrad(uGroundMap, vec3((vAt.xz - r.xy) / r.zw, float(at_)), gx / r.zw, gy / r.zw); }
   for (int i = 0; i < 5; i++) {
     vec4 r = uCountry[i];
     vec2 off = max(r.xy - vAt.xz, vAt.xz - r.xy - r.zw);
