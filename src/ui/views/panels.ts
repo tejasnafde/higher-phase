@@ -176,6 +176,8 @@ export function actLine(env: Game, c: PlanningAct): string {
     case 'offerOrder': return `An offer: ${termsLine(env, c.terms)}`;
     case 'signOrder': return `Your signature on "${env.state.orders.find((o) => o.id === c.order)?.title}"`;
     case 'setService': return `${serviceName(env, c.service)}: ${c.runs ? `${env.scenario.rules.windows[c.window]}, ${c.priority ? 'goes first' : 'gives way'}` : 'does not run'}`;
+    case 'askForTrain': return c.wish ? `Ask for a change to ${serviceName(env, c.service)}` : `Take back what you asked for ${serviceName(env, c.service)}`;
+    case 'answerTrain': return `${c.agree ? 'Agree to' : 'Refuse'} what ${seatName(env, c.from)} asks for ${serviceName(env, c.service)}`;
     case 'setKit': return `${env.state.orders.find((o) => o.id === c.order)?.title}: ${siteName(env, c.site)}`;
     case 'setTechnique': return `${siteName(env, c.site)}: ${techniqueName(env, c.technique)}`;
     case 'setGovernance': return `How ${siteName(env, c.site)} is run`;

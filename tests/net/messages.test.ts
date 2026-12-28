@@ -33,6 +33,8 @@ const good = [
   { seat: 0, round: 1, type: 'assignCrews', project: 0, group: 1, sex: 'women', shifts: 2000 },
   { seat: 0, round: 1, type: 'setBuildingUse', building: 0, use: null },
   { seat: 3, round: 1, type: 'setRoute', service: 0, route: [1, 3] },
+  { seat: 1, round: 1, type: 'askForTrain', service: 0, wish: { runs: true, window: 1, priority: true, route: [1, 3] } },
+  { seat: 3, round: 1, type: 'answerTrain', service: 0, from: 1, agree: true },
   { seat: 0, round: 1, type: 'askForGoods', project: 0, from: 2, good: 7, amount: 1000 },
 ] as unknown as Command[];
 

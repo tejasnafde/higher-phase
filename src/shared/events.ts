@@ -102,6 +102,8 @@ export type SimEvent =
   | { type: 'trainArrived'; service: ServiceId; region: RegionId }
   /** A council sent a service another way. */
   | { type: 'trainRerouted'; service: ServiceId; route: PathId[] }
+  /** A delegation asked for a change to a service or took that back, or the keeper of the timetable answered. */
+  | { type: 'trainAsk'; service: ServiceId; seat: SeatId; what: 'asked' | 'withdrawn' | 'agreed' | 'refused' }
 
   // Orders and promises.
   /** Giver and recipient have both signed an order, or a Congress adopted it. */

@@ -46,6 +46,46 @@ describe('the timetable', () => {
   });
 });
 
+describe('asking for a train', () => {
+  const service = SERVICE.grainTrain;
+  const wish = { runs: true, window: 2, priority: false, route: [PATH.oldLine, PATH.trunkSouth] };
+  const ask: Act = { type: 'askForTrain', service, wish };
+  const answer = (agree: boolean): Act => ({ type: 'answerTrain', service, from: SEAT.harbour, agree });
+  const row = (g: Ground) => g.w.services[service]!;
+  it('changes nothing until the Junction agrees, and then everything asked for', () => {
+    const g = new Ground();
+    const before = structuredClone(row(g));
+    expect(g.act(SEAT.harbour, ask)).toBeNull();
+    expect({ ...row(g), asks: undefined }).toEqual({ ...before, asks: undefined });
+    expect(g.act(SEAT.plain, answer(true))).toBe('notYourSeat');
+    expect(g.act(J, answer(true))).toBeNull();
+    expect(row(g)).toMatchObject(wish);
+    expect(g.act(J, answer(false))).toBe('notPossible');
+  });
+  it('a refusal can be read until the round closes; an open ask stays, a new one takes its place, and it can be taken back', () => {
+    const g = new Ground();
+    expect(g.act(SEAT.harbour, ask)).toBeNull();
+    expect(g.act(SEAT.plain, ask)).toBeNull();
+    expect(g.act(SEAT.plain, { type: 'askForTrain', service, wish: { ...wish, route: null } })).toBeNull();
+    expect(row(g).asks?.map((x) => [x.seat, x.wish.route === null])).toEqual([[SEAT.plain, true], [SEAT.harbour, false]]);
+    expect(g.act(J, answer(false))).toBeNull();
+    expect(row(g).route).toBeUndefined();
+    expect(row(g).asks?.find((x) => x.seat === SEAT.harbour)?.answer).toBe('refused');
+    g.round();
+    expect(row(g).asks?.map((x) => x.seat)).toEqual([SEAT.plain]);
+    expect(g.act(SEAT.plain, { type: 'askForTrain', service, wish: null })).toBeNull();
+    expect(g.act(SEAT.plain, { type: 'askForTrain', service, wish: null })).toBe('notPossible');
+  });
+  it('is refused for what could not be done, for what is so already, and from the Junction itself', () => {
+    const g = new Ground();
+    const now = row(g);
+    expect(g.act(J, ask)).toBe('notPossible');
+    expect(g.act(SEAT.harbour, { type: 'askForTrain', service, wish: { ...wish, route: [PATH.oldLine] } })).toBe('notPossible');
+    expect(g.act(SEAT.harbour, { type: 'askForTrain', service, wish: { ...wish, window: 99 } })).toBe('unknownId');
+    expect(g.act(SEAT.harbour, { type: 'askForTrain', service, wish: { runs: now.runs, window: now.window, priority: now.priority, route: null } })).toBe('notPossible');
+  });
+});
+
 describe('the gangs of the line', () => {
   it('may lay a siding for another council, but not its buildings', () => {
     const g = new Ground();

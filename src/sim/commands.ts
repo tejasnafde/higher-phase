@@ -15,7 +15,7 @@ import { applyPlanning } from './planning';
 import { retirePower } from './verdict';
 
 const PLANNING: ReadonlySet<string> = new Set<PlanningAct['type']>([
-  'setFinalUse', 'setFloor', 'setLimit', 'setReserve', 'setRuns', 'setRota', 'train', 'setOrder', 'offerOrder', 'signOrder', 'setService', 'setKit',
+  'setFinalUse', 'setFloor', 'setLimit', 'setReserve', 'setRuns', 'setRota', 'train', 'setOrder', 'offerOrder', 'signOrder', 'setService', 'askForTrain', 'answerTrain', 'setKit',
   'setTechnique', 'setGovernance', 'setSocialProduct', 'freeGood',
 ]);
 const CONGRESS: ReadonlySet<string> = new Set(['appeal', 'tableDraft', 'endorseDraft', 'amend', 'answerAmendment', 'signBurden', 'vote']);

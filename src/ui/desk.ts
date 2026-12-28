@@ -22,6 +22,8 @@ function subject(c: PlanningAct, scenario: Scenario): string {
     case 'setOrder': case 'signOrder': case 'setKit': return `order:${c.order}`;
     case 'offerOrder': return `${c.type}:${c.title}:${c.recipient}`;
     case 'setService': return `${c.type}:${c.service}`;
+    case 'askForTrain': return `${c.type}:${c.service}`;
+    case 'answerTrain': return `${c.type}:${c.service}:${c.from}`;
     case 'setTechnique': case 'setGovernance': return `${c.type}:${c.site}`;
     case 'setSocialProduct': return c.type;
     case 'placeBuilding': return `place:${c.spot.ground}:${c.spot.x}:${c.spot.y}`;
@@ -93,6 +95,19 @@ export function applyPlanning(state: WorldState, scenario: Scenario, c: Planning
     case 'setService': {
       const s = state.services[c.service];
       if (s) { s.runs = c.runs; s.window = c.window; s.priority = c.priority; }
+      break;
+    }
+    case 'askForTrain': {
+      const s = state.services[c.service];
+      if (s) s.asks = [...(s.asks ?? []).filter((x) => x.seat !== c.seat), ...(c.wish ? [{ seat: c.seat, wish: c.wish, round: c.round }] : [])];
+      break;
+    }
+    case 'answerTrain': {
+      const s = state.services[c.service];
+      const ask = s?.asks?.find((x) => x.seat === c.from);
+      if (!s || !ask) break;
+      ask.answer = c.agree ? 'agreed' : 'refused';
+      if (c.agree) { s.runs = ask.wish.runs; s.window = ask.wish.window; s.priority = ask.wish.priority; if (ask.wish.route) s.route = [...ask.wish.route]; }
       break;
     }
     case 'setKit':

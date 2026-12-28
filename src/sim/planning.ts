@@ -1,12 +1,12 @@
 // Practice: the acts a plan is made of. A draft on the desk and an adopted plan
 // run through the same function, so a preview and an adoption cannot differ.
 import { isBuildAct, type PlanningAct, type RefusalReason } from '../shared/commands';
-import type { SeatId } from '../shared/ids';
+import type { SeatId, ServiceId } from '../shared/ids';
 import { id, type OrderId } from '../shared/ids';
-import type { OrderState } from '../shared/state';
+import type { OrderState, ServiceState, TrainAsk, TrainWish } from '../shared/state';
 import type { OrderTerms, RotaLine } from '../shared/terms';
-import { at, F, leads, longestWeek, minute, ONE, recipesAt, stopsOf, type Ctx } from './base';
-import { applyBuild } from './build';
+import { at, F, leads, longestWeek, minute, ONE, recipesAt, routeOf, stopsOf, type Ctx } from './base';
+import { applyBuild, badRoute } from './build';
 import { homeOwed, isOpenBuilding, needsBuilding, projectOf, railGangs, typeOf } from './buildings';
 import { textOf } from './codec';
 import { bindsAll, checkCut, checkKit, checkTerms, isAmount, isRound, isText, known, oneOf, refused } from './check';
@@ -23,6 +23,15 @@ export function raises(old: OrderTerms | null, next: OrderTerms): boolean {
   }
   if (old.kind === 'crewLoan' && next.kind === 'crewLoan') return old.group !== next.group || old.to !== next.to || old.skill !== next.skill || next.crews > old.crews;
   return textOf(old) !== textOf(next);
+}
+
+const putAsks = (row: ServiceState, asks: TrainAsk[]): void => {
+  if (asks.length > 0) row.asks = asks.sort((a, b) => a.seat - b.seat); else delete row.asks;
+};
+/** Whether a service already runs as wished. */
+function grants(c: Ctx, service: ServiceId, wish: TrainWish): boolean {
+  const now = at(c.w.services, service);
+  return now.runs === wish.runs && now.window === wish.window && now.priority === wish.priority && (wish.route === null || textOf(wish.route) === textOf(routeOf(c, service)));
 }
 
 /** Enters a signature. The giver's ends compulsion; both make the order adopted between them. */
@@ -222,6 +231,44 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       row.runs = a.runs === true;
       row.window = a.window;
       row.priority = a.priority === true;
+      return null;
+    }
+    case 'askForTrain': {
+      if (!known(s.services, a.service)) return 'unknownId';
+      // Where every council on the way may set a service, there is nobody to ask; the keeper need not ask itself.
+      if (s.timetable === undefined || seat === s.timetable) return 'notPossible';
+      const row = at(w.services, a.service);
+      const others = (row.asks ?? []).filter((x) => x.seat !== seat);
+      if (a.wish === null) {
+        if (others.length === (row.asks ?? []).length) return 'notPossible';
+        putAsks(row, others);
+      } else {
+        const wish: TrainWish = { runs: a.wish.runs === true, window: a.wish.window, priority: a.wish.priority === true, route: a.wish.route && [...a.wish.route] };
+        if (!known(s.rules.windows, wish.window)) return 'unknownId';
+        const wrong = wish.route && badRoute(c, a.service, wish.route);
+        if (wrong) return wrong;
+        if (gone(c, a.service) || hasWindowPassed(c, a.service)) return 'trainGone';
+        if (grants(c, a.service, wish)) return 'notPossible';
+        putAsks(row, [...others, { seat, wish, round: w.clock.round }]);
+      }
+      c.ev.push({ type: 'trainAsk', service: a.service, seat, what: a.wish === null ? 'withdrawn' : 'asked' });
+      return null;
+    }
+    case 'answerTrain': {
+      if (!known(s.services, a.service)) return 'unknownId';
+      if (seat !== s.timetable) return 'notYourSeat';
+      const row = at(w.services, a.service);
+      const asked = row.asks?.find((x) => x.seat === a.from && x.answer === undefined);
+      if (!asked) return 'notPossible';
+      if (a.agree === true) {
+        if (gone(c, a.service) || hasWindowPassed(c, a.service)) return 'trainGone';
+        const { route, ...times } = asked.wish;
+        Object.assign(row, times);
+        // The way was looked at when it was asked for, and the only thing it can be now is the one the train already takes.
+        if (route) applyBuild(c, seat, { type: 'setRoute', service: a.service, route });
+      }
+      asked.answer = a.agree === true ? 'agreed' : 'refused';
+      c.ev.push({ type: 'trainAsk', service: a.service, seat: a.from, what: asked.answer });
       return null;
     }
     case 'setKit': {

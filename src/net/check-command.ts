@@ -2,8 +2,8 @@
 // Only the shape: whether an id exists or an act is allowed now is for the sim
 // to say.
 import type { Act, Command, CommandHeader, HostAct, ProjectCrew } from '../shared/commands';
-import type { ProjectId } from '../shared/ids';
-import type { AppealState, AmendmentTerms, DraftTerms, PlanLimit, Ruling } from '../shared/state';
+import type { PathId, ProjectId } from '../shared/ids';
+import type { AppealState, AmendmentTerms, DraftTerms, PlanLimit, Ruling, TrainWish } from '../shared/state';
 import type {
   Burden, Custody, Direction, Fallback, FittingWay, ForceInstrument, Governance, MandateTerms, Measure, OrderChange,
   OrderTerms, PlanningAccess, PlanningReach, PledgeTerms, PledgeThing, PowerFunction, Quantity, RotaLine, SettlementOffer, Sex,
@@ -129,6 +129,8 @@ const act = tagged<Act, 'type'>('type', {
   offerOrder: { title: text, recipient: countOrNull, terms: orderTerms, firstRound: count, lastRound: countOrNull },
   signOrder: { order: count },
   setService: { service: count, runs: flag, window: count, priority: flag },
+  askForTrain: { service: count, wish: orNull(obj<TrainWish>({ runs: flag, window: count, priority: flag, route: orNull<PathId[]>(counts) })) },
+  answerTrain: { service: count, from: count, agree: flag },
   setKit: { order: count, site: count, technique: count, way, custody, service: countOrNull, project: optional<ProjectId>(count) },
   setTechnique: { site: count, technique: count },
   setGovernance: { site: count, governance },

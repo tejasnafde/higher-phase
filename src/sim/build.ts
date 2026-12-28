@@ -2,7 +2,7 @@
 // draft on the desk and the world itself run through the same function.
 import type { BuildAct, ProjectCrew, RefusalReason } from '../shared/commands';
 import { checkBuilding, checkLineWork, needsTrack } from '../shared/ground';
-import type { SeatId, SiteId } from '../shared/ids';
+import type { PathId, SeatId, ServiceId, SiteId } from '../shared/ids';
 import type { RotaLine } from '../shared/terms';
 import type { BuildingState, LinePlace, ProjectState, TrackSpot, Turn, WorksState, WorkWhat } from '../shared/works';
 import { addStock, at, F, leads, minute, ONE, routeOf, stopsAlong, stopsOf, type Ctx } from './base';
@@ -87,6 +87,15 @@ function place(c: Ctx, works: WorksState, seat: SeatId, what: WorkWhat, begin: b
 
 const wholes = (...n: readonly unknown[]): boolean => n.every((x) => Number.isSafeInteger(x));
 const isTurn = (n: unknown): n is Turn => n === 0 || n === 1 || n === 2 || n === 3;
+
+/** Why a service cannot run by these paths, or null when it can. */
+export function badRoute({ s }: Ctx, service: ServiceId, route: readonly PathId[]): RefusalReason | null {
+  const def = at(s.services, service);
+  if (route.length === 0 || route.length > s.paths.length || new Set(route).size !== route.length) return 'notPossible';
+  if (!route.every((p) => known(s.paths, p))) return 'unknownId';
+  const stops = stopsAlong(s, def.from, route);
+  return !stops || stops[stops.length - 1] !== def.to || new Set(stops).size !== stops.length ? 'notPossible' : null;
+}
 
 /** Works one building act. */
 export function applyBuild(c: Ctx, seat: SeatId, a: BuildAct): RefusalReason | null {
@@ -217,10 +226,8 @@ export function applyBuild(c: Ctx, seat: SeatId, a: BuildAct): RefusalReason | n
       if (!known(s.services, a.service)) return 'unknownId';
       if (s.timetable === undefined ? !stopsOf(c, a.service).some((r) => leads(w, seat, r)) : seat !== s.timetable) return 'notYourSeat';
       const def = at(s.services, a.service);
-      if (a.route.length === 0 || a.route.length > s.paths.length || new Set(a.route).size !== a.route.length) return 'notPossible';
-      if (!a.route.every((p) => known(s.paths, p))) return 'unknownId';
-      const stops = stopsAlong(s, def.from, a.route);
-      if (!stops || stops[stops.length - 1] !== def.to || new Set(stops).size !== stops.length) return 'notPossible';
+      const wrong = badRoute(c, a.service, a.route);
+      if (wrong) return wrong;
       if (gone(c, a.service) || hasWindowPassed(c, a.service)) return 'trainGone';
       if (textOf(a.route) === textOf(routeOf(c, a.service))) return 'notPossible';
       const row = at(w.services, a.service);

@@ -383,6 +383,10 @@ export function closeRound(c: Ctx, rw: RoundWork): void {
   }
 
   w.clock.round += 1;
+  for (const v of w.services) if (v.asks) {
+    v.asks = v.asks.filter((x) => x.answer === undefined);
+    if (v.asks.length === 0) delete v.asks;
+  }
   w.clock.progress = 0;
   const { round } = w.clock;
   const newYear = round % s.length.roundsPerYear === 0;

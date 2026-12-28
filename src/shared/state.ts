@@ -457,6 +457,32 @@ export interface ServiceState {
   priority: boolean;
   /** The paths it runs now, in order, when a council has sent it another way; left out while it keeps to the scenario's route. */
   route?: PathId[];
+  /** What other delegations have asked of the timetable's keeper for it, in the order of the seats; left out while there is nothing. */
+  asks?: TrainAsk[];
+}
+
+/** How a delegation would have a service run. */
+export interface TrainWish {
+  /** Whether it runs. */
+  runs: boolean;
+  /** Its unloading window. */
+  window: number;
+  /** Whether it goes first in a shared window. */
+  priority: boolean;
+  /** The paths it should take, in order, or null to leave its way as it is. */
+  route: PathId[] | null;
+}
+
+/** A wish put to the keeper of the timetable. One of a seat for a service; it stays until it is answered or taken back. */
+export interface TrainAsk {
+  /** Who asks. */
+  seat: SeatId;
+  /** For what. */
+  wish: TrainWish;
+  /** The round it was put. */
+  round: number;
+  /** The keeper's answer. It can be read until the round closes, and then the ask goes. */
+  answer?: 'agreed' | 'refused';
 }
 
 /** An ecological stock in play. */

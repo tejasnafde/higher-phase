@@ -12,7 +12,7 @@ import type {
   OrderId, PathId, PledgeId, PowerId, ProcessId, ProjectId, ProposalId, ReceiptId, RegionId, SeatId, ServiceId, SiteId, SkillId,
   StockId, TechniqueId, ThesisId, TrackId,
 } from './ids';
-import type { AmendmentTerms, AppealState, DraftTerms, PlanLimit, Ruling } from './state';
+import type { AmendmentTerms, AppealState, DraftTerms, PlanLimit, Ruling, TrainWish } from './state';
 import type {
   Custody, FittingWay, ForceInstrument, Governance, MandateTerms, OrderTerms, PledgeTerms, RotaLine,
   SettlementOffer, Sex, SocialProductCut, SupplyMode, ThesisTerms,
@@ -54,6 +54,13 @@ export type PlanningAct =
   | { type: 'signOrder'; order: OrderId }
   /** Changes a service in the timetable. */
   | { type: 'setService'; service: ServiceId; runs: boolean; window: number; priority: boolean }
+  /**
+   * Asks the delegation that keeps the timetable for a change to a service. It binds nobody. A new wish takes the
+   * place of this seat's last one for that service; null takes it back.
+   */
+  | { type: 'askForTrain'; service: ServiceId; wish: TrainWish | null }
+  /** The answer of the timetable's keeper to such a wish. Agreeing makes the change at once, or is refused as setService and setRoute would be. */
+  | { type: 'answerTrain'; service: ServiceId; from: SeatId; agree: boolean }
   /** Settles where a kit goes, what for, how it is fitted, who holds it and how it travels. */
   | {
       type: 'setKit'; order: OrderId; site: SiteId; technique: TechniqueId; way: FittingWay; custody: Custody;
