@@ -140,6 +140,11 @@ describe('a bot at the Junction that is asked for a train', () => {
     g.w.conditions![0]!.step = 0;
     expect(botCommands(g.w, s, J).some((x) => x.type === 'setRoute' && x.service === service)).toBe(false);
   });
+  it('agrees to the older line in the first round: it lets two loads by, and hands at the mandi load no more than two', () => {
+    const g = new Ground();
+    expect(g.act(SEAT.plain, wish(g, { route: round }))).toBeNull();
+    expect(answers(g)).toEqual([[SEAT.plain, true]]);
+  });
   it('refuses when somebody would go short, and leaves no ask open', () => {
     const g = new Ground();
     expect(g.act(SEAT.works, wish(g, { runs: false }))).toBeNull();
