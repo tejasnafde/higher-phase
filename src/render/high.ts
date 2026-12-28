@@ -28,6 +28,8 @@ export function linesOf(net: Network, scenario: Scenario, stretches: readonly St
   for (const s of map.stretches) {
     const now = stretches.find((k) => k.id === s.id) ?? s;
     const line = net.lines[s.id] ?? s.at.map(flatOf);
+    // A dark bed under the pale line: it is read on wheat, on sand and at night.
+    ink.line(line, 5, now.tracks === 2 ? 9 : 6.6, DARK, 'thin', 0.8, 0.9);
     ink.line(line, 3, now.tracks === 2 ? 7 : 4.5, CREAM, now.tracks === 2 ? 'double' : 'solid', 1, 1);
     // A bank washed out: the line is broken there until the gangs have been.
     if ('damage' in now && now.damage) { const way = new Way(line); const p = way.at(way.length * lowPlace(now.loops), { x: 0, z: 0 }); ink.disc(p, 210, RED, 'crosses', 1, 1.3); ink.ring(p, 210, 16, 3.4, RED, 'solid', 1, 1.5); }
@@ -35,7 +37,7 @@ export function linesOf(net: Network, scenario: Scenario, stretches: readonly St
     for (let i = 1; i <= now.loops; i += 1) { const p = line[Math.floor((line.length * i) / (now.loops + 1))]; if (p) ink.ring(p, 160, 8, 3, CREAM, 'solid', 1, 1.2); }
   }
   for (const p of stations) { ink.disc(p, 150, CREAM, 'flat', 1, 1.2); ink.ring(p, 150, 8, 3, DARK, 'solid', 1, 1.4); }
-  for (const g of map.grounds) ink.edge(groundRect(g), 10, 2.4, CREAM, 'solid', 0.85, 1);
+  for (const g of map.grounds) { ink.edge(groundRect(g), 14, 5, DARK, 'thin', 0.8, 0.9); ink.edge(groundRect(g), 6, 2.9, CREAM, 'thin', 1, 1); }
   return ink;
 }
 

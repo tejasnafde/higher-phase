@@ -105,8 +105,10 @@ export class Stage {
   fold: Fold | null = null;
   setFold(fold: Fold | null): void {
     this.fold = fold;
-    const to = this.light.uniforms.uAnchors?.value as Vector4[];
-    to.forEach((v, i) => { const a = fold?.anchors[i]; if (a) v.set(a.x, a.z, a.dx, a.dz); else v.set(1e9, 1e9, 0, 0); });
+    const { uAnchors, uLean, uHomes } = this.light.uniforms;
+    (uAnchors?.value as Vector4[]).forEach((v, i) => { const a = fold?.anchors[i]; if (a) v.set(a.x, a.z, a.wx, a.wz); else v.set(0, 0, 0, 0); });
+    (uLean?.value as Vector3[]).forEach((v, i) => { v.fromArray(fold ? (i === 0 ? fold.lean.x : fold.lean.z) : [0, 0, 0]); });
+    (uHomes?.value as Vector2[]).forEach((v, i) => { const h = fold?.homes[i]; v.set(h?.x ?? 1e9, h?.z ?? 1e9); });
     (this.light.uniforms.uFold?.value as Vector4).set(fold?.radius ?? 1e6, 0, 0, 0);
   }
   /** Opens it out as far as the height of the camera asks. */

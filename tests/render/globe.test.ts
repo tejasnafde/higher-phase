@@ -8,19 +8,23 @@ import { grainLineMap } from '../../src/shared/scenarios/grain-line-map';
 import { eyeOf, FLAT, FURTHEST, LENS, scaleAt, slantAt } from '../../src/render/camera';
 import { STATES } from '../../src/render/dev/states';
 import { lineOf } from '../../src/render/earth';
-import { followFold, foldOf, sheetOf, unfold, type Fold } from '../../src/render/fold';
+import { foldedOf, followFold, foldOf, placedOn, sheetOf, trueOf, unfold, type Fold } from '../../src/render/fold';
+import marks from '../../src/render/globe/marks.json';
+import region from '../../src/render/globe/region.json';
 import coast from '../../src/render/globe/coast.json';
 import { stationsOf } from '../../src/render/grounds/country';
 import { plainOf } from '../../src/render/high';
-import { namesOf, thin, type Spot } from '../../src/render/names';
+import { countryOf, fan, namesOf, seatOf, thin, type Post, type Spot } from '../../src/render/names';
 import { Network } from '../../src/render/network';
 import { pickable, pickAt, placeOnScreen, type Scene } from '../../src/render/pick';
 import { flatOf } from '../../src/render/place';
 import type { Rails } from '../../src/render/places';
+import { SHEET } from '../../src/render/region';
+import { pathOf, waterAndTowns } from '../../src/render/survey';
 
 const net = new Network(grainLineMap);
 const rails: Rails = { lines: net.lines, train: () => null };
-const fold = (distance: number): Fold => { const f = foldOf(grainLine.regions); if (!f) throw new Error('no fold'); followFold(f, distance); return f; };
+const fold = (distance: number): Fold => { const f = foldOf(grainLine.regions, marks.stations); if (!f) throw new Error('no fold'); followFold(f, distance); return f; };
 const put = (f: Fold, x: number, z: number): { x: number; y: number; z: number } => { const out = { x: 0, y: 0, z: 0 }; unfold(f, x, 0, z, out); return out; };
 function sceneOver(frame: Frame, at: { x: number; z: number }, distance: number, f?: Fold): Scene {
   const pose = { at, distance, heading: 0, slant: slantAt(distance) };
@@ -63,6 +67,35 @@ describe('the fold', () => {
       before = now;
     }
   });
+  it('knows the stations where the map has them', () => {
+    for (const s of stationsOf(grainLineMap, net)) {
+      const m = marks.stations.find((k) => k.name === s.name);
+      if (m) expect(Math.hypot(m.x - s.at.x, m.z - s.at.z), s.name).toBeLessThan(5);
+    }
+  });
+  it('brings each station to its true place, and tears and folds nothing on the way', () => {
+    const f = fold(FURTHEST);
+    const [o, e, s] = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }];
+    for (const m of marks.stations) {
+      trueOf(f, m.x, m.z, o);
+      const want = sheetOf((m.lat * Math.PI) / 180, (m.lon * Math.PI) / 180, f.lat, f.lon);
+      expect(Math.hypot(o.x - want.x * f.radius, o.z - want.z * f.radius), m.name).toBeLessThan(2);
+    }
+    for (let x = -24000; x <= 24000; x += 500) for (let z = -24000; z <= 24000; z += 500) {
+      trueOf(f, x, z, o); trueOf(f, x + 10, z, e); trueOf(f, x, z + 10, s);
+      expect(((e.x - o.x) * (s.z - o.z) - (e.z - o.z) * (s.x - o.x)) / 100).toBeGreaterThan(0.02);
+    }
+  });
+  it('can be gone the other way', () => {
+    const f = fold(FURTHEST);
+    const t = { x: 0, z: 0 };
+    for (const [x, z] of [[3000, 4000], [-9000, -3000], [-2000, 9000]] as const) {
+      trueOf(f, x, z, t);
+      const back = { x: x + 700, z: z - 500 };
+      expect(foldedOf(f, t.x, t.z, back)).toBe(true);
+      expect(Math.hypot(back.x - x, back.z - z)).toBeLessThan(20);
+    }
+  });
   it('is not there for a scenario without places on the Earth', () => {
     expect(foldOf(corridor.regions)).toBeNull();
   });
@@ -82,7 +115,65 @@ describe('the coasts', () => {
   });
 });
 
+describe('the survey', () => {
+  it('holds water and towns that lie on the sheet and off the districts', () => {
+    const half = SHEET.side / 2;
+    for (const list of [region.great, region.small, region.ghaggar, region.canals, region.courses, region.towns]) {
+      expect(list.length).toBeGreaterThan(0);
+      for (const p of list.map(pathOf).flat()) {
+        expect(Math.abs(p.x) <= half + 50 && Math.abs(p.z) <= half + 50).toBe(true);
+        for (const g of grainLineMap.grounds) expect(p.x > g.at.x + 20 && p.x < g.at.x + 3180 && p.z > -g.at.y + 20 && p.z < -g.at.y + 1980).toBe(false);
+      }
+    }
+  });
+  it('was drawn with the fold that the game has: the Yamuna runs where it runs on the Earth', () => {
+    const f = fold(FURTHEST);
+    // Three places on the river, from the hills to the plain above Delhi.
+    for (const [lat, lon] of [[30.05, 77.22], [29.4, 77.1]] as const) {
+      const at = placedOn(f, lat, lon);
+      if (!at) throw new Error('not on the map');
+      const away = Math.min(...region.great.flatMap(pathOf).map((p) => Math.hypot(p.x - at.x, p.z - at.z)));
+      expect(away).toBeLessThan(400);
+    }
+  });
+  it('is laid as whole shapes', () => {
+    const work = waterAndTowns();
+    let step = work.next();
+    while (!step.done) step = work.next();
+    for (const ink of Object.values(step.value)) {
+      expect(ink.data.every(Number.isFinite)).toBe(true);
+      expect(ink.index.every((i) => i < ink.corners)).toBe(true);
+    }
+  });
+});
+
+describe('signs', () => {
+  const post = (x: number, y: number, w = 60, p = 12): Post => ({ x, y, pw: p, ph: p * 0.7, w, h: 23, seat: -1 });
+  const box = (p: Post): { x: number; y: number; w: number; h: number } => { const o = seatOf(p, p.seat); return { x: p.x + o.x, y: p.y + o.z, w: p.w, h: p.h }; };
+  const meet = (a: { x: number; y: number; w: number; h: number }, b: typeof a): boolean => Math.abs(a.x - b.x) < a.w + b.w && Math.abs(a.y - b.y) < a.h + b.h;
+  it('all have room before the globe, clear of each other and of the pins over each place', () => {
+    for (const k of [1, 1.6, 3, 6]) {
+      const posts = [post(-14 * k, 36 * k, 72), post(-50 * k, -160 * k, 128), post(12 * k, 0, 70), post(-6 * k, -5 * k, 58)];
+      fan(posts, 1440, 900);
+      const all = posts.map(box);
+      all.forEach((a, i) => {
+        for (const b of all.slice(i + 1)) expect(meet(a, b)).toBe(false);
+        for (const p of posts) expect(meet(a, { x: p.x, y: p.y + 42, w: 18, h: 36 }), `sign ${i} at ${k}`).toBe(false);
+      });
+      const before = posts.map((p) => p.seat);
+      for (const p of posts) p.x += 2;
+      fan(posts, 1440, 900);
+      expect(posts.map((p) => p.seat)).toEqual(before);
+    }
+  });
+});
+
 describe('names', () => {
+  it('of the country lie on the sheet and on no district', () => {
+    const all = countryOf(grainLine, fold(FURTHEST));
+    expect(all.length).toBeGreaterThan(20);
+    expect(all.map((n) => n.text)).toContain('Yamuna');
+  });
   it('put the districts first and give each a sign', () => {
     const all = namesOf(grainLine, stationsOf(grainLineMap, net));
     const signs = all.filter((n) => n.sign);

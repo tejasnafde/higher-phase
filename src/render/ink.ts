@@ -6,8 +6,8 @@ import type { Flat, Rect } from './place';
 
 /** Ribbons and fills by the pattern they are printed in. The numbers are read by the shader. */
 export const PATTERN = {
-  solid: 0, dashed: 1, dotted: 2, dashDot: 3, twoColour: 4, ticks: 5, double: 6,
-  flat: 10, hatch: 11, crossHatch: 12, crosses: 13, dots: 14, waves: 15,
+  solid: 0, dashed: 1, dotted: 2, dashDot: 3, twoColour: 4, ticks: 5, double: 6, thin: 7, thinDashed: 8,
+  flat: 10, hatch: 11, crossHatch: 12, crosses: 13, dots: 14, waves: 15, blocks: 16,
 } as const;
 export type Pattern = keyof typeof PATTERN;
 
@@ -82,6 +82,13 @@ export class Ink {
     const k = this.corners;
     for (const p of points) this.corner(p.x, y, p.z, 0, 0, 0, p.x, p.z, c, strength, pattern);
     for (let i = 2; i < points.length; i += 1) this.index.push(k, k + i, k + i - 1);
+    return this;
+  }
+  /** Any shape, by its corners and the faces between them. */
+  shape(points: readonly Flat[], faces: readonly (readonly number[])[], c: Colour, pattern: Pattern, strength = 0.6, y = 0.35): this {
+    const k = this.corners;
+    for (const p of points) this.corner(p.x, y, p.z, 0, 0, 0, p.x, p.z, c, strength, pattern);
+    for (const [a, b, d] of faces) this.index.push(k + (a as number), k + (b as number), k + (d as number));
     return this;
   }
   /** A disc filled with a pattern. */

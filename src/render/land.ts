@@ -1,6 +1,6 @@
 // The land under everything: one sheet that goes with the camera, painted from
 // a picture of each ground, and past them a quilt of fields to the edge of sight.
-import { BufferAttribute, BufferGeometry, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RGBAFormat, UnsignedByteType, Vector4, type ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, RGBAFormat, UnsignedByteType, Vector4, type IUniform, type ShaderMaterial } from 'three';
 import type { GroundMap } from './groundmap';
 import { finish } from './material';
 import type { Rect } from './place';
@@ -39,6 +39,8 @@ export class Land {
   private readonly shore: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly dry: ShaderMaterial;
   private readonly wet: ShaderMaterial;
+  /** The pictures of the grounds, for whoever else draws them. */
+  readonly grounds: Record<string, IUniform>;
   private readonly maps: { value: DataArrayTexture | null } = { value: null };
   private readonly rects = Array.from({ length: GROUNDS }, () => new Vector4(1e9, 1e9, 1, 1));
   private readonly sea = Array.from({ length: 4 }, () => new Vector4(1e9, 1e9, 1, 1));
@@ -50,7 +52,8 @@ export class Land {
     base.setAttribute('normal', new BufferAttribute(new Int8Array(count * 4).map((_, i) => (i % 4 === 1 ? 127 : 0)), 4, true));
     base.setAttribute('tone', new BufferAttribute(new Uint8Array(count * 4).fill(128), 4, true));
     base.setAttribute('bend', new BufferAttribute(new Uint8Array(count * 4).map((_, i) => (i % 4 === 3 ? 255 : 0)), 4, true));
-    const extra = { uGroundMap: this.maps, uGroundRect: { value: this.rects }, uCountry: { value: this.country }, uSea: { value: this.sea } };
+    this.grounds = { uGroundMap: this.maps, uGroundRect: { value: this.rects } };
+    const extra = { ...this.grounds, uCountry: { value: this.country }, uSea: { value: this.sea } };
     this.dry = finish(stage.light, 'land', extra);
     this.wet = finish(stage.light, 'land', extra, { SEA: '' });
     this.mesh = new Mesh(base, this.dry);
@@ -83,10 +86,10 @@ export class Land {
   reach(index: number, r: Rect): void { this.country[index]?.set(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
   /** A piece of sea, for which the land leaves a hole. */
   flood(r: Rect): void { this.sea[this.seas]?.set(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); this.seas += 1; }
-  see(night: number): void {
+  /** `covered` says that a printed sheet lies over all that is seen. */
+  see(covered: boolean): void {
     const { x, y, z } = this.stage.camera.position;
-    // Under the printed sheet of the Earth there is nothing to draw.
-    if (night >= 1) { this.mesh.visible = false; this.shore.visible = false; return; }
+    if (covered) { this.mesh.visible = false; this.shore.visible = false; return; }
     // Leaving a hole costs the GPU something, so it is done only where the sea can be seen.
     let near = y > 2600;
     for (let i = 0; i < this.seas && !near; i += 1) { const r = this.sea[i] as Vector4; near = Math.hypot(Math.max(r.x - x, 0, x - r.x - r.z), Math.max(r.y - z, 0, z - r.y - r.w)) < 12000; }

@@ -62,6 +62,8 @@ void main() {
     else if (p == ${PATTERN.twoColour}) c = mix(c, vec3(0.9, 0.84, 0.68), step(0.5, fract(u / 8.0)));
     else if (p == ${PATTERN.ticks}) { body *= max(1.0 - smoothstep(0.34 - soft, 0.34 + soft, v), band(fract(u / 3.2), 0.02, 0.3)); rim = 0.0; }
     else if (p == ${PATTERN.double}) { body *= max(smoothstep(0.42 - soft, 0.42 + soft, v), 0.0); rim = 0.0; }
+    else if (p == ${PATTERN.thin}) rim = 0.0;
+    else if (p == ${PATTERN.thinDashed}) { body *= band(fract(u / 9.0), 0.02, 0.66); rim = 0.0; }
     // A dark edge, as in print: the line has to be read over wheat and over water.
     c = mix(c, vec3(0.012, 0.014, 0.016), rim * 0.82);
     a *= body;
@@ -76,6 +78,8 @@ void main() {
     else if (p == ${PATTERN.crosses}) { vec2 f = abs(fract(q * 0.42) - 0.5); float x = abs(f.x - f.y); on = 0.12 + 0.88 * (1.0 - smoothstep(0.07, 0.07 + fwidth(x) + 0.01, x)) * step(max(f.x, f.y), 0.34); }
     else if (p == ${PATTERN.dots}) { float r = length(fract(q * 0.8) - 0.5); on = 0.16 + 0.84 * (1.0 - smoothstep(0.24, 0.24 + fwidth(r) + 0.01, r)); }
     else if (p == ${PATTERN.waves}) { float y = fract(q.y * 0.8 + sin(q.x * 2.2) * 0.13); on = 0.18 + 0.82 * band(y, 0.3, 0.66); }
+    // Streets between blocks of houses.
+    else if (p == ${PATTERN.blocks}) { vec2 k = vec2(q.x * 0.94 + q.y * 0.34, q.y * 0.94 - q.x * 0.34) * vec2(2.3, 3.1); k += sin(k.yx * vec2(0.7, 0.45)) * 0.35; vec2 b = abs(fract(k) - 0.5); vec2 w = fwidth(k); on = 1.0; c = mix(c, vec3(0.86, 0.66, 0.42), max(smoothstep(0.46 - w.x, 0.46 + w.x, b.x), smoothstep(0.46 - w.y, 0.46 + w.y, b.y)) * 0.42); }
     a *= on;
   }
   if (a < 0.004) discard;

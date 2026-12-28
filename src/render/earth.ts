@@ -3,16 +3,20 @@
 // on it is the line and its districts. Out of this scenario nothing is lit: no
 // other place is known here, and none is made up.
 import { BufferAttribute, BufferGeometry, CanvasTexture, FrontSide, LinearFilter, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2 } from 'three';
-import { ANCHORS, sheetOf, type Fold } from './fold';
+import { foldedOf, HOMES, sheetOf, type Fold } from './fold';
 import coast from './globe/coast.json';
 import { LIGHT_GLSL } from './light';
+import { REACH, REGION_GLSL } from './region';
 import type { Stage } from './stage';
 
 const RAD = Math.PI / 180;
 /** Degrees from the middle to the edge of the sheet: past what is seen of a globe from any height. */
 const EDGE = 104;
-const RINGS = 72;
-const SPOKES = 144;
+const RINGS = 110;
+const SPOKES = 200;
+/** Metres from the middle, on the flat sheet: within the first the Earth lies folded with the line, past the second it never was. */
+const WITH = 44000;
+const APART = 120000;
 
 /** Undoes the short form of a line: steps of a fiftieth of a degree, east and north. */
 export function lineOf(steps: readonly number[]): [lon: number, lat: number][] {
@@ -91,34 +95,49 @@ export class Earth {
     this.textures = [near, far];
     const n = RINGS * (SPOKES + 1) + 1;
     const pos = new Float32Array(n * 3);
+    const folded = new Float32Array(n * 2);
     const index: number[] = [];
+    const from = Array.from({ length: SPOKES + 1 }, () => ({ x: 0, z: 0 }));
+    const at = { x: 0, z: 0 };
     for (let j = 1; j <= RINGS; j += 1) {
       // Rings lie closer where the camera is near.
       const r = (j / RINGS) ** 1.7 * EDGE * RAD * fold.radius;
       for (let i = 0; i <= SPOKES; i += 1) {
         const a = (i / SPOKES) * Math.PI * 2;
         const k = 1 + (j - 1) * (SPOKES + 1) + i;
-        pos.set([Math.sin(a) * r, 0, Math.cos(a) * r], k * 3);
-        if (i === SPOKES) continue;
+        const [x, z] = [Math.sin(a) * r, Math.cos(a) * r];
+        pos.set([x, 0, z], k * 3);
+        // Sought from the ring before; far out the land lies as it is.
+        const own = from[i] as { x: number; z: number };
+        const before = ((j - 1) / RINGS) ** 1.7 * EDGE * RAD * fold.radius;
+        at.x = own.x + Math.sin(a) * (r - before);
+        at.z = own.z + Math.cos(a) * (r - before);
+        const share = Math.min(1, Math.max(0, (APART - r) / (APART - WITH)));
+        if (share > 0 && foldedOf(fold, x, z, at)) { own.x = at.x; own.z = at.z; } else { own.x += x - Math.sin(a) * before; own.z += z - Math.cos(a) * before; }
+        const s = share * share * (3 - 2 * share);
+        folded.set([x + (own.x - x) * s, z + (own.z - z) * s], k * 2);
+        if (i === SPOKES) { if (j % 10 === 0) yield; continue; }
         if (j === 1) index.push(0, k, k + 1);
         else index.push(k - SPOKES - 1, k, k + 1, k - SPOKES - 1, k + 1, k - SPOKES);
       }
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3));
+    g.setAttribute('aFolded', new BufferAttribute(folded, 2));
     g.setIndex(index);
     const material = new ShaderMaterial({
       name: 'earth', transparent: true, depthTest: false, depthWrite: false, side: FrontSide, // What lies past the horizon would else be drawn over the face.
-     
       uniforms: { ...this.stage.light.uniforms, uNear: { value: near }, uFar: { value: far }, uHalf: { value: new Vector2(NEAR * RAD * fold.radius, FAR * RAD * fold.radius) }, uTouch: { value: new Vector2(fold.lat, fold.lon) } },
       vertexShader: /* glsl */ `
         ${LIGHT_GLSL}
-        varying vec2 vFlat; varying vec3 vAt;
-        void main() { vFlat = position.xz; vec3 at = bent(position); vAt = at; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0); }`,
+        attribute vec2 aFolded;
+        varying vec2 vFlat; varying vec2 vFolded; varying vec3 vAt;
+        void main() { vFlat = position.xz; vFolded = aFolded; vec3 at = bent(vec3(mix(aFolded, position.xz, uFold.y), 0.0).xzy); vAt = at; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0); }`,
       fragmentShader: /* glsl */ `
         ${LIGHT_GLSL}
-        uniform sampler2D uNear; uniform sampler2D uFar; uniform vec2 uHalf; uniform vec2 uTouch;
-        varying vec2 vFlat; varying vec3 vAt;
+        uniform sampler2D uNear; uniform sampler2D uFar; uniform vec2 uHalf; uniform vec2 uTouch; uniform vec2 uHomes[${HOMES}];
+        ${REGION_GLSL}
+        varying vec2 vFlat; varying vec2 vFolded; varying vec3 vAt;
         float rule(float x, float wide) { float f = abs(fract(x - 0.5) - 0.5) / max(fwidth(x), 1e-6); return 1.0 - smoothstep(wide * 0.5, wide * 0.5 + 1.0, f); }
         void main() {
           vec2 q = vFlat / uHalf.x * 0.5 + 0.5;
@@ -136,6 +155,14 @@ export class Earth {
           vec3 toEye = normalize(uEye - vAt);
           float face = mix(1.0, max(dot(up, toEye), 0.0), uFold.z);
           float land = smoothstep(0.35, 0.65, map.r);
+          // Round the line the coast is that of the survey, so that the one goes over into the other.
+          vec2 on = onSheet(vFolded);
+          vec2 off_ = abs(on - 0.5);
+          float shore = (texture2D(uRegion, on).r - 0.5) * ${(REACH * 2).toFixed(1)};
+          float dot_ = max(0.5 * (length(dFdx(vFolded)) + length(dFdy(vFolded))), 0.01);
+          float own = (1.0 - smoothstep(0.4, 0.47, max(off_.x, off_.y))) * (1.0 - smoothstep(75.0, 150.0, dot_));
+          land = mix(land, smoothstep(-0.7, 0.7, shore / dot_), own);
+          map.b = mix(map.b, 1.0 - smoothstep(0.4, 1.3, abs(shore) / dot_), own);
           vec3 sea = vec3(0.0052, 0.0125, 0.021);
           vec3 soil = vec3(0.031, 0.036, 0.034);
           // Land is ruled as on an engraved map; from afar the rules run together into a tone.
@@ -149,7 +176,7 @@ export class Earth {
           col = mix(col, vec3(0.3, 0.255, 0.165), smoothstep(0.3, 0.85, map.b) * 0.75);
           // The districts light the land round them, like towns under low cloud.
           float glow = 0.0;
-          for (int i = 0; i < ${ANCHORS}; i++) { vec2 to = vFlat - uAnchors[i].xy - uAnchors[i].zw * uFold.y; glow += step(-1e8, -abs(uAnchors[i].x)) * exp(-length(to) / 900.0); }
+          for (int i = 0; i < ${HOMES}; i++) glow += step(-1e8, -abs(uHomes[i].x)) * exp(-length(vFlat - uHomes[i]) / 900.0);
           col += vec3(1.0, 0.5, 0.17) * glow * 0.42;
           // Dusk still stands on the one rim.
           float rim = pow(1.0 - face, 3.2);

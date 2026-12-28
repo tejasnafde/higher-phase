@@ -2,7 +2,8 @@
 // a change of hour is one change. The GLSL here is pasted in front of each
 // shader that is lit.
 import { Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three';
-import { ANCHORS, FOLD_GLSL } from './fold';
+import { ANCHORS, FOLD_GLSL, HOMES } from './fold';
+import { noRegion } from './region';
 import { LAYERS, paintClouds, paintSurfaces, TILE } from './surfaces';
 
 /** The sun over the Malwa in the second week of April, an hour and a half after it is up. */
@@ -60,7 +61,10 @@ export function createLight(anisotropy: number): Light {
       uWet: { value: 0 },
       uFog: { value: 0 },
       uFogOn: { value: new Vector4(0, 0, 1, 0) },
-      uAnchors: { value: Array.from({ length: ANCHORS }, () => new Vector4(1e9, 1e9, 0, 0)) },
+      uAnchors: { value: Array.from({ length: ANCHORS }, () => new Vector4()) },
+      uLean: { value: [new Vector3(), new Vector3()] },
+      uHomes: { value: Array.from({ length: HOMES }, () => new Vector2(1e9, 1e9)) },
+      uRegion: { value: noRegion() as Texture },
       uFold: { value: new Vector4(1e6, 0, 0, 0) },
       uEye: { value: new Vector3() },
       uTime: { value: 0 },

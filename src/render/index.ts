@@ -1,4 +1,4 @@
-import { Mesh, SphereGeometry } from 'three';
+import { Mesh, SphereGeometry, Vector4 } from 'three';
 import type { Frame } from '../shared/net';
 import type { CameraReport, CreateRenderer, GameRenderer } from '../shared/render';
 import type { RegionDef, Scenario } from '../shared/scenario';
@@ -9,6 +9,7 @@ import { clearSlant } from './headroom';
 import { Earth } from './earth';
 import { stationsOf } from './grounds/country';
 import { BARE, High } from './high';
+import marks from './globe/marks.json';
 import { Names, namesOf } from './names';
 import { foldOf } from './fold';
 import { distanceAt, ease, FLAT, FURTHEST, LENS, NEAREST, nearnessAt, pushed, RESTS, scaleAt, slantAt, turnBetween, type Pose } from './camera';
@@ -19,6 +20,7 @@ import { pickAt, pickNext, placeOnScreen, type Scene } from './pick';
 import { Print } from './print';
 import { screenOf, wayTo } from './sight';
 import { Stage, type Cost } from './stage';
+import { Survey } from './survey';
 import { Skies } from './weather';
 import { World } from './world';
 
@@ -54,6 +56,8 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   const plainDef = grainLineMap.grounds[0];
   if (!plainDef) throw new Error('the grain line has no ground');
   const world = new World(stage, grainLineMap);
+  const survey = new Survey(stage, world.land.grounds, grainLineMap.grounds.map((g) => { const r = groundRect(g); return new Vector4(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }));
+  world.later(survey.raise());
   let furthest = FURTHEST;
   let folded: unknown = null;
   let earth: Earth | null = null;
@@ -86,7 +90,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   /** Another scenario: other names, and with no ground a bare sheet to draw it on. */
   function tell(scenario: Scenario): void {
     told = scenario;
-    names.write(namesOf(scenario, scenario.map ? stations : []));
+    names.write(namesOf(scenario, scenario.map ? stations : [], stage.fold));
     bare = !scenario.map;
     stage.camera.layers.set(bare ? BARE : 0);
     if (!bare) return;
@@ -104,7 +108,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     folded = regions;
     earth?.dispose();
     earth = null;
-    stage.setFold(foldOf(regions));
+    stage.setFold(foldOf(regions, marks.stations));
     furthest = stage.fold ? FURTHEST : FLAT;
     if (!stage.fold) return;
     earth = new Earth(stage, stage.fold);
@@ -162,7 +166,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
 
   const rails = { lines: world.network.lines, train: (service: number, behind = 0): Flat | null => world.fleet.spot(service, behind), into: (service: number, behind: number, out: Flat): boolean => world.fleet.into(service, behind, out), long: (service: number): number => world.fleet.long(service) };
   const print = new Print(stage, world.network);
-  const scene = (): Scene | null => (frameNow ? { frame: frameNow, sight: stage, rails, scale: report.scale } : null);
+  const scene = (): Scene | null => (frameNow ? { frame: frameNow, sight: stage, rails, scale: report.scale, signs: (at) => names.signUnder(at) } : null);
   const nothing = (at: ScreenPoint): PickResult => ({ target: null, snap: at, cell: null });
 
   return {
@@ -193,6 +197,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       steer(view, dt);
       stage.unfold(pose.distance);
       earth?.see();
+      survey.see();
       time += dt;
       (uniforms.uTime as { value: number }).value = time;
       if (!view.still) (uniforms.uWind as { value: number }).value += dt;
@@ -204,7 +209,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       world.lay(frame?.state.works?.stretches ?? NO_STRETCHES);
       if (frame) high.see(frame.scenario, frame.state.works?.stretches ?? NO_STRETCHES);
       names.see(dt);
-      if (bare) { if (frame) print.see(frame, view, dt, pose.heading, rails); } else if (!stage.without.has('fill')) { world.see(pose.heading, frame, dt); print.see(frame, view, dt, pose.heading, rails); }
+      if (bare) { if (frame) print.see(frame, view, dt, pose.heading, rails); } else if (!stage.without.has('fill')) { world.see(pose.heading, frame, dt, survey.laid); print.see(frame, view, dt, pose.heading, rails); }
       stage.draw();
       report.scale = scaleAt(pose.distance);
       report.nearness = nearnessAt(pose.distance);
@@ -232,6 +237,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     resize: (w, h, r) => stage.resize(w, h, r),
     dispose() {
       earth?.dispose();
+      survey.dispose();
       high.dispose();
       names.dispose();
       skies.dispose();

@@ -3,6 +3,7 @@
 // wall, a sack and a field.
 import { BackSide, DoubleSide, FrontSide, ShaderMaterial, type IUniform } from 'three';
 import { LIGHT_GLSL, type Light } from './light';
+import { REGION_GLSL } from './region';
 
 /** Moves of the things themselves, shared by the picture and the shadow. */
 const MOVES = /* glsl */ `
@@ -23,6 +24,29 @@ void placed(out vec4 world, out vec3 n) {
   #ifdef USE_INSTANCING
   m = m * instanceMatrix;
   float limb = floor(bend.y * 255.0 + 0.5);
+  // 5 is the body of a person. Whoever stands does it in a way of their own: the head turned, the weight on one leg, the arms not alike.
+  bool body_ = limb > 4.5;
+  if ((limb > 0.5 || body_) && iWalk.x <= 0.0 && iWalk.y <= 0.0) {
+    float h1 = fract(iTint.a * 5.17 + m[3].x * 0.713), h2 = fract(h1 * 7.7 + m[3].z * 0.331), h3 = fract(h2 * 9.1 + h1);
+    if (body_) {
+      if (p.y > 1.4) { mat2 r = spin((h2 - 0.5) * 1.5 * smoothstep(1.42, 1.5, p.y)); p.xz = r * p.xz; n.xz = r * n.xz; }
+    } else if (limb > 2.5) {
+      float side = limb < 3.5 ? 1.0 : -1.0;
+      float h = side > 0.0 ? h2 : h3;
+      // Most hang; some are a little raised, as when one talks.
+      mat2 r = spin(h > 0.8 ? -0.3 - 0.35 * h1 : 0.2 - 0.38 * h);
+      p.zy = r * (p.zy - vec2(0.0, 1.33)) + vec2(0.0, 1.33);
+      n.zy = r * n.zy;
+      mat2 o = spin(side * (0.03 + 0.16 * h));
+      p.xy = o * (p.xy - vec2(0.17 * side, 1.33)) + vec2(0.17 * side, 1.33);
+    } else {
+      float side = limb < 1.5 ? 1.0 : -1.0;
+      mat2 r = spin(side * (h1 > 0.5 ? 1.0 : -1.0) * (0.04 + 0.13 * h3));
+      p.zy = r * (p.zy - vec2(0.0, 0.9)) + vec2(0.0, 0.9);
+    }
+    p.x += (h1 - 0.5) * 0.13 * smoothstep(0.1, 0.95, p.y) * (1.0 - smoothstep(1.2, 1.7, p.y) * 0.6);
+  }
+  if (body_) limb = 0.0;
   if (iWalk.x > 0.0) {
     // There and back, with a halt at each end.
     float way = iWalk.x;
@@ -133,30 +157,15 @@ uniform vec4 uGroundRect[4];
 uniform vec4 uCountry[5];
 #ifdef SEA
 uniform vec4 uSea[4];
+${REGION_GLSL}
 #endif
 #endif
 
 ${DEEP}
 #if defined(LAND) || defined(CROP)
 float chance(vec2 id) { return fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453); }
-// The plain from high up, where single fields are no longer told apart: a fine mosaic, pale
-// soils and moist hollows, and a village every few kilometres.
-vec3 fromHigh(vec2 at, float far) {
-  vec4 vast = texture2D(uClouds, at / 41000.0 + 0.31), broad = texture2D(uClouds, at.yx / 9700.0);
-  vec3 c = mix(vec3(0.335, 0.25, 0.135), vec3(0.43, 0.325, 0.175), smoothstep(0.34, 0.66, vast.g * 0.72 + broad.r * 0.28));
-  c = mix(c, vec3(0.225, 0.228, 0.115), smoothstep(0.5, 0.78, vast.b * 0.76 + broad.g * 0.24) * 0.6);
-  float small = 1.0 - smoothstep(14000.0, 34000.0, far), large = 1.0 - smoothstep(34000.0, 80000.0, far);
-  float a = chance(floor(at / vec2(230.0, 130.0))), b = chance(floor((at + vec2(90.0, 40.0)) / vec2(690.0, 460.0)));
-  c *= 1.0 + (a - 0.5) * 0.34 * small + (b - 0.5) * 0.1 * large;
-  c = mix(c, vec3(0.16, 0.185, 0.085), step(0.86, a) * 0.6 * small + step(0.84, b) * 0.14 * large);
-  vec2 cell = floor(at / 2300.0);
-  vec2 seat = (cell + 0.25 + 0.5 * vec2(chance(cell + 3.0), chance(cell + 17.0))) * 2300.0;
-  float size = 90.0 + 190.0 * chance(cell + 29.0);
-  vec2 to = at - seat + (texture2D(uClouds, at / 900.0).rg - 0.5) * 260.0;
-  float soft = far * 0.0012 + 20.0;
-  c = mix(c, vec3(0.225, 0.18, 0.12), (1.0 - smoothstep(size - soft, size + soft, length(to))) * 0.75 * large * step(0.3, chance(cell + 41.0)));
-  return c;
-}
+// From high up, where the survey is not laid, the fields run together into one tone.
+vec3 fromHigh(vec2 at) { return mix(vec3(0.34, 0.255, 0.135), vec3(0.42, 0.32, 0.17), smoothstep(0.3, 0.7, texture2D(uClouds, at / 41000.0 + 0.31).g)); }
 // How far the plain has become one from this distance.
 float asOne(float far) { return smoothstep(5500.0, 13000.0, far); }
 #endif
@@ -238,7 +247,7 @@ void main() {
       vec3 calm = mix(vec3(dot(body, vec3(0.3, 0.55, 0.15))), body, 0.66) * vec3(0.96, 0.93, 0.98);
       body = mix(body, calm * mix(vec3(0.72, 0.8, 0.7), vec3(1.1, 1.02, 0.94), smoothstep(0.3, 0.7, land.g)), high);
       float one = asOne(far);
-      if (one > 0.0) { body = mix(body, fromHigh(vAt.xz, far), one); face = n; }
+      if (one > 0.0) { body = mix(body, fromHigh(vAt.xz), one); face = n; }
     }
     float wheel = abs(fract(across / 18.0) - 0.5) * 18.0;
     float marks = 1.0 - smoothstep(0.25, 0.5, abs(wheel - 1.0));
@@ -271,22 +280,14 @@ void main() {
   vec2 gx = dFdx(vAt.xz), gy = dFdy(vAt.xz);
   #ifdef SEA
   // The sea lies lower than the land, so the land leaves a hole for it.
-  // Round the port the coast is where the ground has it; further off it goes its own way.
+  // Round the port the coast is where the ground has it; further off it is that of the survey.
   float off_ = 1e9;
   for (int i = 0; i < 4; i++) { vec2 o = max(uGroundRect[i].xy - vAt.xz, vAt.xz - uGroundRect[i].xy - uGroundRect[i].zw); off_ = min(off_, length(max(o, 0.0))); }
-  float loose = smoothstep(1200.0, 9000.0, off_);
-  vec2 bay = vec2(0.0);
-  if (loose > 0.0 || far > 13000.0) {
-    bay = (texture2D(uClouds, vAt.xz / 31000.0 + 0.13).rg - 0.5) * 15000.0 + (texture2D(uClouds, vAt.zx / 7300.0).gb - 0.5) * 3600.0;
-    // It may draw back from the land that is drawn there but never come over it.
-    bay = clamp(vec2(bay.x + 3500.0, bay.y - 5000.0), vec2(0.0, -14000.0), vec2(7000.0, 0.0)) * loose;
-    // The port's own edges are as straight as they were built, but not on a map of the country.
-    bay += (texture2D(uClouds, vAt.xz / 14000.0 + 0.41).rg - 0.5) * 3000.0 * smoothstep(13000.0, 24000.0, far);
-  }
-  float drowned = 0.0;
-  for (int i = 0; i < 4; i++) { vec2 q = (vAt.xz + bay - uSea[i].xy) / uSea[i].zw; if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) drowned = 1.0; }
-  // The water itself is there as long as its district is; from further off the land paints it.
-  if (drowned > 0.0 && far < 12000.0) discard;
+  float laid = 0.0;
+  for (int i = 0; i < 4; i++) { vec2 q = (vAt.xz - uSea[i].xy) / uSea[i].zw; if (min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) laid = 1.0; }
+  float drowned = off_ < 250.0 ? laid : step(shoreAt(vAt.xz), 0.0);
+  // The water itself is there as long as its district is; elsewhere the land paints it.
+  if (drowned * laid > 0.0 && far < 12000.0) discard;
   #endif
   vec4 map = vec4(0.5, 1.0, 0.0, 0.0);
   float beyond = 1e9;
@@ -338,7 +339,7 @@ void main() {
     quilt = mix(vec3(dot(quilt, vec3(0.3, 0.55, 0.15))), quilt, 0.66) * mix(vec3(0.69, 0.74, 0.69), vec3(1.06, 0.95, 0.92), smoothstep(0.3, 0.7, texture2D(uClouds, vAt.xz / 5300.0).g));
     quilt *= 0.8 + near.g * 0.4;
     float one = asOne(far);
-    if (one > 0.0) quilt = mix(quilt, fromHigh(vAt.xz, far), one);
+    if (one > 0.0) quilt = mix(quilt, fromHigh(vAt.xz), one);
     body = mix(body, quilt, beyond);
   }
   rough = mix(0.95, 0.35, map.a);
@@ -473,9 +474,10 @@ export function shadowOf(light: Light, kind: Finish): ShaderMaterial {
 }
 
 /** Water that moves along x of its own frame. uv is in metres: along, and across from -1 to 1. */
-export function waterMaterial(light: Light, look: { flow: number; colour: readonly [number, number, number] }): ShaderMaterial {
+export function waterMaterial(light: Light, look: { flow: number; colour: readonly [number, number, number]; under?: boolean }): ShaderMaterial {
   return new ShaderMaterial({
-    name: 'water',
+    // The land is drawn a little further off than it is. Seen from high up that is more than the sea lies below it, so the sea goes further still.
+    name: 'water', polygonOffset: look.under === true, polygonOffsetFactor: 3, polygonOffsetUnits: 24,
     uniforms: { ...light.uniforms, uFlow: { value: look.flow }, uDeep: { value: look.colour } },
     vertexShader: /* glsl */ `
       varying vec3 vAt; varying vec2 vUv;
@@ -533,7 +535,14 @@ export function skyMaterial(light: Light): ShaderMaterial {
         // The dust that lies on the land lies on the foot of the sky as well.
         vec3 haze = hazeAlong(d);
         // Long flat banks of cloud low over the land, lit along their lower edge.
-        float bank = texture2D(uClouds, vec2(atan(d.x, d.z) * 0.55, d.y * 5.5 + 0.12)).g * 0.65 + texture2D(uClouds, vec2(atan(d.x, d.z) * 1.7, d.y * 17.0)).b * 0.35;
+        // They go round without a break: a whole number of times, and at the place where the angle begins anew the slope is taken from the other side.
+        float a = atan(d.x, d.z), b = atan(-d.x, -d.z);
+        vec2 ga = vec2(dFdx(a), dFdy(a)), gb = vec2(dFdx(b), dFdy(b)), gy = vec2(dFdx(d.y), dFdy(d.y));
+        if (dot(gb, gb) < dot(ga, ga)) ga = gb;
+        a *= 0.159155;
+        ga *= 0.159155;
+        float bank = textureGrad(uClouds, vec2(a * 3.0, d.y * 5.5 + 0.12), vec2(ga.x * 3.0, gy.x * 5.5), vec2(ga.y * 3.0, gy.y * 5.5)).g * 0.65
+          + textureGrad(uClouds, vec2(a * 11.0, d.y * 17.0), vec2(ga.x * 11.0, gy.x * 17.0), vec2(ga.y * 11.0, gy.y * 17.0)).b * 0.35;
         c = mix(c, uSkyEdge * 1.08 + uGlow * (0.1 + 0.3 * pow(s, 3.0)), smoothstep(0.47, 0.72, bank) * smoothstep(0.004, 0.035, d.y) * (1.0 - smoothstep(0.2, 0.4, d.y)) * 0.85);
         c = mix(haze, c, smoothstep(-0.006, 0.026, d.y));
         if (uFog > 0.0) c = mix(c, vec3(0.66, 0.68, 0.69), fogAt(uEye) * 0.9 * (1.0 - smoothstep(0.05, 0.6, d.y)));

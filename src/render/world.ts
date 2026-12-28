@@ -21,6 +21,7 @@ import { layPlain } from './plain/layout';
 import { ParcelMap } from './plain/parcels';
 import { clearOf } from './rails';
 import { Sites } from './sites';
+import { SHEET } from './region';
 import type { Stand } from './scatter';
 import type { Stage } from './stage';
 
@@ -44,7 +45,7 @@ export class World {
   readonly palette: Palette;
   readonly network: Network;
   readonly districts = new Map<string, District>();
-  private readonly land: Land;
+  readonly land: Land;
   readonly fleet: Fleet;
   private readonly sites: Sites;
   private readonly crop: NearCrop;
@@ -145,7 +146,7 @@ export class World {
     return most;
   };
   /** Call for each frame once the camera is set. */
-  see(heading: number, frame: Frame | null, dt: number): void {
+  see(heading: number, frame: Frame | null, dt: number, laid = 0): void {
     if (frame) {
       const first = !this.begun;
       this.begun = true;
@@ -160,7 +161,14 @@ export class World {
       }
     }
     if (this.todo.length > 0) this.work(SLICE);
-    this.land.see(this.stage.fold?.night ?? 0);
+    // The survey hides the land wherever its own edge is out of sight.
+    const eye = this.stage.camera.position;
+    // From where one looks almost straight down that is half the window's width; lower, the view runs on ahead.
+    const { distance, width, height } = this.stage;
+    const reach = distance * (distance > 22000 ? 0.06 + 0.24 * Math.max(1, width / height) : 0.75);
+    const covered = laid >= 1 && Math.max(Math.abs(eye.x), Math.abs(eye.z)) + reach < SHEET.side * (distance > 50000 ? 0.46 : 0.43);
+    // When it is almost night the Earth's own sheet covers what is left.
+    this.land.see(covered || (this.stage.fold?.night ?? 0) > 0.85);
     for (const d of this.districts.values()) d.see();
     this.sites.see();
     for (const r of this.reaches) {

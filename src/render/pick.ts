@@ -4,7 +4,7 @@
 // are thin: for them the distance on the window decides.
 import { Vector3, type BufferGeometry } from 'three';
 import { plotAt } from '../shared/ground';
-import type { GroundId } from '../shared/ids';
+import type { GroundId, RegionId } from '../shared/ids';
 import type { Frame } from '../shared/net';
 import type { CameraScale, PickFor, PickResult, ScreenPoint, Target } from '../shared/view';
 import type { BuildingSpot, BuildingTypeDef, Cell, ProjectState } from '../shared/works';
@@ -16,14 +16,14 @@ import { modelOf, type ModelKey } from './registry';
 import { cellUnder, landUnder, screenOf, type Sight } from './sight';
 
 /** All a pick looks at. */
-export interface Scene { frame: Frame; sight: Sight; rails: Rails; scale: CameraScale }
+export interface Scene { frame: Frame; sight: Sight; rails: Rails; scale: CameraScale; signs?: (at: ScreenPoint) => RegionId | null }
 
 /** How near on the window counts as a hit, in CSS pixels. */
 const TRAIN = 11;
 const LINE = 9;
 /** With nothing else to be picked, the railway is generous. */
 const LINE_ALONE = 34;
-/** A district's sign from far up. */
+/** A district from far up. */
 const SIGN = 46;
 /** Metres along a train between the points it is tried at, and how many: enough for the longest. */
 const TRAIN_STEP = 30;
@@ -229,9 +229,7 @@ function regionUnder(s: Scene, at: ScreenPoint): Target | null {
     const m = middle(groundRect(g));
     const p = screenOf(s.sight, m.x, 0, m.z);
     const away = p ? Math.hypot(p.x - at.x, p.y - at.y) : Infinity;
-    // The plate stands on a staff over the middle of its district.
-    const plate = p && Math.abs(p.x - at.x) < 120 && at.y < p.y && at.y > p.y - 66 ? 4 : away;
-    if (plate < least) { least = plate; best = { kind: 'region', region: g.region }; }
+    if (away < least) { least = away; best = { kind: 'region', region: g.region }; }
   }
   return best;
 }
@@ -255,6 +253,9 @@ export function pickAt(s: Scene, at: ScreenPoint, wanted: PickFor = 'things'): P
   const plot = (): Target | null => { const p = cell ? plotAt(s.frame.scenario, cell.ground, cell.x, cell.y) : null; return p ? { kind: 'plot', plot: p.id } : null; };
   if (wanted === 'ground') return result(plot());
   if (wanted === 'railway') return result(stretchUnder(s, at, LINE_ALONE));
+  // A sign lies over all that is on the map.
+  const sign = s.signs?.(at) ?? null;
+  if (sign !== null) return result({ kind: 'region', region: sign });
   const train = trainUnder(s, at);
   if (train) return result(train);
   const force = forceUnder(s, at);

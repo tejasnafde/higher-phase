@@ -1,0 +1,13 @@
+{
+  "about": "Where the stations of the grain line stand on the folded map (metres of the scene) and on the Earth (degrees). Read by src/render/fold.ts and assets/map/region.py; run the second again when this changes. Khurja and Dadri are left out: on the folded map they lie the other way round than on the Earth.",
+  "stations": [
+    { "name": "Ludhiana", "x": -1426, "z": -9014, "lat": 30.9, "lon": 75.85 },
+    { "name": "Bathinda", "x": -5448, "z": -8926, "lat": 30.21, "lon": 74.94 },
+    { "name": "Ambala", "x": 1000, "z": -8200, "lat": 30.36, "lon": 76.83 },
+    { "name": "Saharanpur", "x": 3400, "z": -7200, "lat": 29.97, "lon": 77.55 },
+    { "name": "Hisar", "x": -4600, "z": -5600, "lat": 29.15, "lon": 75.72 },
+    { "name": "Bhiwani", "x": -3000, "z": -2600, "lat": 28.79, "lon": 76.14 },
+    { "name": "Madar", "x": -3600, "z": 3200, "lat": 26.48, "lon": 74.68 },
+    { "name": "Palanpur", "x": -4800, "z": 6600, "lat": 24.17, "lon": 72.43 }
+  ]
+}

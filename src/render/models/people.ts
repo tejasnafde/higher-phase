@@ -2,6 +2,7 @@
 // a woman with a sickle, someone on a string bed. Clothes take the colour of
 // each one. Headcloths and scarves are what people wear in the sun here, on
 // every trade alike; nothing worn marks a class.
+import type { BufferGeometry } from 'three';
 import type { Model } from '../scatter';
 import { Solid, type P3 } from '../solid';
 
@@ -241,9 +242,17 @@ function mark(pose: Pose, wear: Wear): Solid {
   return g;
 }
 
+/** Marks the body of whoever is on their feet, so that the shader can give each a stance; one who sits stays as made. */
+function stance(pose: Pose, g: BufferGeometry): BufferGeometry {
+  const bend = g.attributes.bend;
+  if (!bend) return g;
+  const all = bend.array as Uint8Array;
+  for (let i = 1; i < all.length; i += 4) all[i] = pose === 'sit' ? 0 : all[i] === 0 ? 5 : (all[i] as number);
+  return g;
+}
 const person = (pose: Pose, wear: Wear): Model => ({
   finish: 'solid', small: true, shade: 3,
-  lods: [{ geometry: near(pose, wear).build(), until: 62 }, { geometry: figure(pose, wear, true).build(), until: 130 }, { geometry: figure(pose, wear, false).build(), until: 330 }, { geometry: mark(pose, wear).build(), until: 950 }],
+  lods: [{ geometry: stance(pose, near(pose, wear).build()), until: 62 }, { geometry: stance(pose, figure(pose, wear, true).build()), until: 130 }, { geometry: figure(pose, wear, false).build(), until: 330 }, { geometry: mark(pose, wear).build(), until: 950 }],
 });
 
 const white = '#d9d2c2';
