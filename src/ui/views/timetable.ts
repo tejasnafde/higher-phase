@@ -4,10 +4,12 @@ import { yearOf } from '../../shared/calendar';
 import { FIXED_ONE, sum, wholeUnits, type Fixed } from '../../shared/fixed';
 import type { PathId, ServiceId } from '../../shared/ids';
 import type { OrderState, WorldState } from '../../shared/state';
-import { booked, gapOf, holds, keeper, loadIn, planned, receiptIn, roundsOfYear, serviceOf, setsTrains, waitsBehind, yearStart } from '../look';
+import { booked, gapOf, holds, keeper, loadIn, planned, receiptIn, roundsOfYear, routeOf, serviceOf, setsTrains, waitsBehind, yearStart } from '../look';
 import { go, openPanel, refuse, type Game, type Held, type Model, type Result } from '../model';
 import { focusable, h, type Focus, type VNode } from '../vnode';
 import { fig, regionName, roman, seatName } from '../words';
+import { askFor, asksTrains, wishOf } from '../asks';
+import { askedLine } from './asks';
 import { caption, cell, choice, lay, stepped } from './parts';
 import { forced, setAmount } from './plan';
 
@@ -117,12 +119,13 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
     for (const i of rounds) {
       const x0 = LEFT + i * colW + now.window * winW;
       const inner = winW - 16;
-      const each = inner / s.route.length;
+      const route = routeOf(env, w, s.id);
+      const each = inner / route.length;
       const wait = waitsBehind(env, w, s.id, start, i);
       const receipt = orders.map((o) => receiptIn(env.state, o.id, start + i)).find((r) => r && gapOf(r) > 0);
       let from: number = s.from;
       let prev: { x: number; y: number } | null = null;
-      s.route.forEach((path, k) => {
+      route.forEach((path, k) => {
         const b = placed.find((p) => p.path === path)!;
         const down = b.top === from;
         const xa = x0 + 8 + k * each + lane * 7;
@@ -134,11 +137,11 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
         const red = loads.some(({ o }) => forced(o));
         svg.push(h('line.train', { x1: xa, y1: ya, x2: xb, y2: yb, class: `${now.runs ? '' : 'idle'} ${loads.length === 0 ? 'empty' : ''} ${red ? 'forced' : ''}` }));
         // Wagons ride on the first stretch that is theirs alone to show; people ride on the last.
-        if (k === (loads.some(({ l }) => l.slots > 0) || (loads.length === 0 && s.freightSlots > 0) ? 0 : s.route.length - 1)) {
+        if (k === (loads.some(({ l }) => l.slots > 0) || (loads.length === 0 && s.freightSlots > 0) ? 0 : route.length - 1)) {
           svg.push(...loadMarks(env, m, w, s.id, orders, start, i, { xa, ya, xb, yb }, on));
         }
         if (wait && wait.path === path) svg.push(h('path.wait', { d: `M${xa} ${ya - 9} h${Math.min(winW * 1.4, W - xa - 4)}` }), h('text.waitname', { x: xa + 4, y: ya - 16 }, 'last wagon stands a round'));
-        if (receipt && k === s.route.length - 1) svg.push(h('circle.gap', { cx: xb, cy: yb, r: 6 }));
+        if (receipt && k === route.length - 1) svg.push(h('circle.gap', { cx: xb, cy: yb, r: 6 }));
         prev = { x: xb, y: yb };
         from = down ? b.bottom : b.top;
       });
@@ -153,7 +156,7 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
   return h('section.sheet.timetable', { key: 'timetable' },
     caption(`Timetable of year ${yearOf(env.scenario.length, start)}`, held
       ? held.over === null ? 'The wagon is off the timetable. Put it down to leave it off.' : `One load of round ${roman(held.from + 1)}, over round ${roman(held.over + 1)}.`
-      : 'A slanted line is a train, a mark on it one load. Pick one up and carry it to another round.', !held && !setsTrains(env) ? `${seatName(env, keeper(env))} sets the windows and who goes first.` : null),
+      : 'A slanted line is a train, a mark on it one load. Pick one up and carry it to another round.', !held && !setsTrains(env) ? `${seatName(env, keeper(env))} sets the windows and who goes first.${asksTrains(env) ? ' What you change in the table below, you ask it for.' : ''}` : null),
     h('svg', { viewBox: `0 0 ${W} ${H}`, class: 'graph', role: 'img', 'aria-label': 'Railway graph' }, ...svg),
     services(env, m, w, start, on));
 }
@@ -246,21 +249,27 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
       const now = w.services[s.id]!;
       const was = env.state.services[s.id]!;
       const y = 700 + n;
-      const set = (mm: Model, change: Partial<typeof now>): Result => lay(mm, env, { type: 'setService', service: s.id, runs: now.runs, window: now.window, priority: now.priority, ...change });
+      const asks = asksTrains(env);
+      // Whoever does not keep the timetable sees and changes here what it asks for.
+      const shown = asks ? wishOf(env, m, s.id) : now;
+      const base = asks ? now : was;
+      const set = (mm: Model, change: { runs?: boolean; window?: number; priority?: boolean }): Result => (asks ? askFor(mm, env, s.id, { ...wishOf(env, mm, s.id), ...change })
+        : lay(mm, env, { type: 'setService', service: s.id, runs: now.runs, window: now.window, priority: now.priority, ...change }));
+      const line = askedLine(env, m, s.id);
       return h('tr', null,
-        h('th', null, s.name), h('td.way', null, `${regionName(env, s.from)}, ${regionName(env, s.to)}`),
-        ...(!setsTrains(env) ? [h('td', null, windows[now.window] ?? ''), h('td', null, now.priority ? 'First' : 'Gives way'), h('td', null, now.runs ? 'Runs' : 'Stands')] : [cell('td.edit', { class: now.window !== was.window ? 'changed' : '' }, {
+        cell('th', null, { id: `train:${s.id}`, x: 20, y, hint: `Open the train: its loads, its way${line === null ? '' : ', and what is asked'}.`, target: { kind: 'service', service: s.id }, confirm: (mm) => openPanel({ ...mm, selection: { kind: 'service', service: s.id } }, { kind: 'thing' }) }, on, s.name, line === null ? null : h('small.asked', null, line)), h('td.way', null, `${regionName(env, s.from)}, ${regionName(env, s.to)}`),
+        ...(!setsTrains(env) && !asks ? [h('td', null, windows[now.window] ?? ''), h('td', null, now.priority ? 'First' : 'Gives way'), h('td', null, now.runs ? 'Runs' : 'Stands')] : [cell('td.edit', { class: shown.window !== base.window ? 'changed' : '' }, {
           id: `window:${s.id}`, x: 30, y, hint: 'Trains that share a line and a window get in each other\'s way.', target: { kind: 'service', service: s.id },
-          ...choice(windows.map((_, k) => k), now.window, (mm, window) => set(mm, { window })),
-        }, on, windows[now.window] ?? ''),
-        cell('td.edit', { class: now.priority !== was.priority ? 'changed' : '' }, {
+          ...choice(windows.map((_, k) => k), shown.window, (mm, window) => set(mm, { window })),
+        }, on, windows[shown.window] ?? ''),
+        cell('td.edit', { class: shown.priority !== base.priority ? 'changed' : '' }, {
           id: `first:${s.id}`, x: 40, y, hint: 'In a shared window the other train leaves its last wagon standing until the next round.', target: { kind: 'service', service: s.id },
-          confirm: (mm) => set(mm, { priority: !now.priority }), adjust: (mm) => set(mm, { priority: !now.priority }),
-        }, on, now.priority ? 'First' : 'Gives way'),
-        cell('td.edit', { class: now.runs !== was.runs ? 'changed' : '' }, {
+          confirm: (mm) => set(mm, { priority: !shown.priority }), adjust: (mm) => set(mm, { priority: !shown.priority }),
+        }, on, shown.priority ? 'First' : 'Gives way'),
+        cell('td.edit', { class: shown.runs !== base.runs ? 'changed' : '' }, {
           id: `runs:${s.id}`, x: 48, y, hint: 'A train that does not run carries no one.', target: { kind: 'service', service: s.id },
-          confirm: (mm) => set(mm, { runs: !now.runs }), adjust: (mm) => set(mm, { runs: !now.runs }),
-        }, on, now.runs ? 'Runs' : 'Stands')]),
+          confirm: (mm) => set(mm, { runs: !shown.runs }), adjust: (mm) => set(mm, { runs: !shown.runs }),
+        }, on, shown.runs ? 'Runs' : 'Stands')]),
         ...rounds.map((i) => {
           const orders = w.orders.filter((o) => serviceOf(o) === s.id);
           const receipts = orders.map((o) => receiptIn(env.state, o.id, start + i)).filter((r) => r !== undefined);

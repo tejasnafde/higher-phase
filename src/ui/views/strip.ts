@@ -4,11 +4,12 @@ import { SPEEDS } from '../../shared/constants';
 import { roundOfYear, yearOf } from '../../shared/calendar';
 import { add, sum, type Fixed } from '../../shared/fixed';
 import type { GoodDef } from '../../shared/scenario';
-import { booked, cards, cardsFor, deskOf, inStore, localRegions, openKitsLeft, planned, seed, skilled, thisRound, unpaid } from '../look';
+import { booked, cards, cardsFor, deskOf, inStore, keeper, localRegions, openKitsLeft, planned, seed, skilled, thisRound, unpaid } from '../look';
 import { command, go, looking, MENUS, openPanel, refuse, type Game, type Menu, type Model, type Result, type Screen } from '../model';
 import { h, type Focus, type Kid, type VNode } from '../vnode';
-import { fig, plural, roman, seatName, serviceName, siteName } from '../words';
+import { fig, plural, roman, seatName, serviceName, siteName, theSeat } from '../words';
 import { alertsOf } from '../alerts';
+import { asksTrains, theTrain, waitsFor } from '../asks';
 import { firstReason, plotUnder } from '../ground';
 import { enterDemolish, openNews } from '../modes';
 import { outlook, rounds } from './forecast';
@@ -25,7 +26,8 @@ export function ready(m: Model, env: Game): Result {
   if (env.state.clock.phase === 'ended') return { model: m };
   const stage = env.state.clock.stage;
   if (env.state.seats[env.seat]!.readyStage === stage) return { model: { ...m, notice: 'Not ready after all.' }, commands: [command(env, { type: 'notReady', stage })], sound: 'back' };
-  const left = deskOf(m).commands.length;
+  // What can only be sent when the next round opens is not forgotten: it stays there.
+  const left = deskOf(m).commands.filter((c) => waitsFor(env, c) === null).length;
   if (left > 0 && m.warnedStage !== stage) return refuse({ ...m, warnedStage: stage }, `${plural(left, 'change')} on the desk ${left === 1 ? 'has' : 'have'} not been adopted. Press again to go without.`);
   return { model: { ...m, notice: null, warnedStage: null }, commands: [command(env, { type: 'ready', stage })], sound: 'ready' };
 }
@@ -113,7 +115,7 @@ function guidance(env: Game, m: Model): string {
       if (mode.place === null) return siding ? 'Move over the ground.' : 'Point at a stretch of line.';
       return mode.reasons.length === 0 ? siding ? 'A whole train fits.' : 'It fits on this stretch.' : `${firstReason(env, m, mode.place?.kind === 'ground' ? mode.place.spot.ground : null, mode.reasons)}.`;
     }
-    case 'route': return mode.joins ? 'It arrives. Confirm to send it this way.' : `Choose the lines ${serviceName(env, mode.service)} takes, one after the other.`;
+    case 'route': return mode.joins ? asksTrains(env) ? `It arrives. Confirm to ask ${theSeat(env, keeper(env))} for it.` : 'It arrives. Confirm to send it this way.' : `Choose the lines ${theTrain(env, mode.service)} ${asksTrains(env) ? 'should take' : 'takes'}, one after the other.`;
     case 'kit': return mode.allowed ? 'The kit can go here.' : 'Choose a building site that waits for a kit.';
     case 'demolish': return mode.allowed ? 'It can be taken down.' : 'Choose what is to come down.';
     case 'inspect': return env.seat !== null && env.state.clock.phase === 'revision' && env.state.seats[env.seat]!.readyStage !== env.state.clock.stage ? env.scenario.seats[env.seat]!.earlySuccess : '';

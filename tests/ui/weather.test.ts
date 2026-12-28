@@ -58,7 +58,9 @@ describe('the forecast', () => {
   it('is reached with a controller from the menu', () => {
     const p = play().give({ type: 'menu' }).press('forecast');
     expect(p.model.panels).toMatchObject([{ kind: 'forecast' }]);
-    expect(p.press('which').model.panels.length).toBe(1);
+    const other = p.page.foci.find((f) => f.id.startsWith('other:'))!.id;
+    expect(p.press(other).model.panels.length).toBe(1);
+    expect(`other:${(p.model.panels[0] as { condition: number }).condition}:${(p.model.panels[0] as { round: number }).round}`).toBe(other);
     expect(p.press('place').model.selection).not.toBeNull();
   });
   it('is named on a card of missing goods that rests on it', () => {
@@ -78,14 +80,14 @@ describe('the forecast', () => {
 
 describe('the timetable', () => {
   const train = { kind: 'service', service: SERVICE.grainTrain } as const;
-  it('is set by the Junction, and nobody else is offered what would be refused', () => {
+  it('is set by the Junction, and what the others change there is an ask and never an order', () => {
     for (const seat of [SEAT.plain, SEAT.harbour, SEAT.works]) {
       const p = seen(play('opening', seat), train);
-      expect(p.page.foci.map((f) => f.id).filter((id) => ['window', 'first', 'runs', 'route'].includes(id))).toEqual([]);
       expect(p.text).toMatch(/The Junction sets when it runs/);
       p.sheet('timetable');
-      expect(p.page.foci.filter((f) => /^(window|first|runs):/.test(f.id))).toEqual([]);
       expect(p.text).toMatch(/The Junction sets the windows/);
+      p.turnBy(`window:${SERVICE.worksNorth}`, 1);
+      expect(p.model.desks[0].commands).toMatchObject([{ type: 'askForTrain', service: SERVICE.worksNorth }]);
     }
   });
   it('gives the Junction every control, and the simulation takes what it sends', () => {

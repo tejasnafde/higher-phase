@@ -9,7 +9,9 @@ import { roundsOfYear, thisRound } from '../look';
 import { select } from '../modes';
 import { h, type VNode } from '../vnode';
 import { cap, roman, roundName, uncap } from '../words';
-import { button, caption, cell, choice, setting } from './parts';
+import { stretchesOf } from '../asks';
+import { roundIt } from './asks';
+import { button, caption, cell } from './parts';
 
 const paperOf = (o: Outlook): Panel => ({ kind: 'forecast', condition: o.now.condition, round: o.now.round });
 
@@ -29,13 +31,15 @@ export function rounds(env: Game, on: string | null, title: string): VNode {
   }));
 }
 
-/** This round and the two ahead, beside the clock. What does not fit in the width is one press away. */
+/** This round and the two ahead, beside the clock. The first cell opens them all, so none is out of reach where the width holds only some. */
 export function outlook(env: Game, on: string | null): VNode | null {
   const all = outlooks(env);
   if (all.length === 0) return null;
-  return h('div.outlook', { 'aria-label': 'Forecast' }, ...all.map((o, n) => cell('div.may', { key: o.key, class: `${hurts(o) ? 'hurts' : ''}${o.now.step === null ? '' : ' came'}` }, {
+  return h('div.forecasts', { 'aria-label': 'Forecast' },
+    cell('div.all', null, { id: 'forecasts', x: 8.9, y: 900, hint: 'Every forecast for this round and the two ahead.', confirm: (mm) => openForecast({ ...looking(mm), notice: null }, env) }, on, h('small', null, 'Forecasts'), h('b', null, all.length > 1 ? `All ${all.length}` : 'One')),
+    h('div.outlook', null, h('i.room', null), ...all.map((o, n) => cell('div.may', { key: o.key, class: `${hurts(o) ? 'hurts' : ''}${o.now.step === null ? '' : ' came'}` }, {
     id: `forecast:${o.key}`, x: 9 + n * 0.5, y: 900, hint: spanOf(o), confirm: (mm) => openPanel({ ...looking(mm), panels: [], notice: null }, paperOf(o)),
-  }, on, h('small', null, headline(env, o)), h('b', null, h('span', null, o.worst.name), o.now.step === null ? h('i', null, `: ${LIKELY[o.worstIs]}`) : null))));
+  }, on, h('small', null, headline(env, o)), h('b', null, h('span', null, o.worst.name), o.now.step === null ? h('i', null, `: ${LIKELY[o.worstIs]}`) : null)))));
 }
 
 export function forecastPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'forecast' }>, on: string | null): VNode {
@@ -56,9 +60,11 @@ export function forecastPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'fo
     })),
     known ? null : h('h4', null, 'What can be done now'), known ? null : h('ul.can', null, ...def.prepare.map((x) => h('li', null, x))),
     h('h4', null, known ? 'What can be done' : 'If the worst comes'), h('p', null, def.repair),
+    ...roundIt(env, m, known ? stretchesOf(o.worst.effects) : [...new Set(def.steps.flatMap((s, i) => ((now.weights[i] ?? 0) > 0 ? stretchesOf(s.effects) : [])))], -10, on),
     at ? button('Go to the place', { id: 'place', x: 0, y: 0, target: at, hint: o.mine ? 'It would touch your own work.' : 'It would not touch your own work.', confirm: (mm) => ({ ...select(mm, at), look: { target: at, scale: at.kind === 'stretch' ? 'region' : 'district' } }) }, on, 'strong') : null,
-    all.length > 1 ? setting('Forecast', `${all.indexOf(o) + 1} of ${all.length}`, { id: 'which', x: 0, y: 1, hint: 'This round and the two ahead.', ...choice(all, o, (mm, x) => changePanel(mm, paperOf(x))) }, on) : null,
-    close(2));
+    all.length > 1 ? h('h4', null, 'The other forecasts') : null,
+    ...all.filter((x) => x !== o).map((x, n) => button([h('span', null, headline(env, x)), h('small', null, sayOf(x))], { id: `other:${x.key}`, x: 0, y: 1 + n, hint: spanOf(x), confirm: (mm) => changePanel(mm, paperOf(x)) }, on, 'line')),
+    close(50));
 }
 
 /** The forecasts a card rests on: those that are published as lines to open, the rest by name. */

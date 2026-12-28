@@ -9,6 +9,7 @@ import type { MapAlert, ScreenPoint, Target } from '../shared/view';
 import { crosses, hurts, isOver, outlooks, sayOf, shutFor, whenOf } from './outlook';
 import { booked, gapOf, holds, loadIn, localRegions, serviceOf } from './look';
 import type { Cell, StallReason, WorkWhat } from '../shared/works';
+import { theTrain } from './asks';
 import type { Env, Game, Panel } from './model';
 import { cap, count, fig, goodName, goods, pathName, plural, projectName, roman, roundName, seatName, serviceName, stallLine, standingName, stretchName, uncap } from './words';
 
@@ -185,6 +186,10 @@ export function alertsOf(env: Game): Alarm[] {
       own: scenario.services.some((s) => (own.includes(s.from) || own.includes(s.to)) && (state.services[s.id]!.route ?? s.route).includes(p.id)),
       words: `${fig(freight ? b.slots : b.seats)} ${freight ? 'loads' : 'seats'} booked ${at(start + i)}${tight && freight ? ` between ${stretchName(env, tight.stretch)}` : ` on ${p.name}`}. ${fig(freight ? b.openSlots : b.openSeats)} can pass.`,
     });
+  }
+  // What the keeper of the timetable is asked, at the train it is about.
+  if (env.seat !== null && scenario.timetable === env.seat) for (const s of state.services) for (const a of s.asks ?? []) if (a.answer === undefined) {
+    add({ kind: 'asked', place: `train:${s.id}:${a.seat}`, at: { kind: 'service', service: s.id }, urgency: 'soon', own: true, words: `${seatName(env, a.seat)} asks for a change to ${theTrain(env, s.id)}` });
   }
   for (const r of state.receipts) if (gapOf(r) > 0) {
     add({

@@ -48,7 +48,7 @@ export const REFUSED: Record<RefusalReason, string> = {
   oldVersion: 'The draft has changed since you read it.', noVote: 'This seat has no vote.', limitReached: 'You have used what the rules give each seat.',
   needsCongress: 'Only a Congress can decide that.', notCreditor: 'Only the council it is owed to can release a promise.',
   startsSuspended: 'New starts are suspended until the next Congress agrees something.', slotTaken: 'The place on that train is taken.', notPossible: 'That cannot be done here.',
-  badGround: 'It cannot stand there.', trainGone: 'That train has left. The change holds from the next round.',
+  badGround: 'It cannot stand there.', trainGone: 'That train has left. It can be changed when the next round opens.',
 };
 export const PROBLEM: Record<SessionProblem, string> = {
   roomNotFound: 'No room answers to that code.', roomFull: 'Every seat in that room is taken.', cannotConnect: 'The other side cannot be reached.',
@@ -58,6 +58,8 @@ export const PROBLEM: Record<SessionProblem, string> = {
 
 export interface Names { scenario: Scenario; state?: WorldState }
 export const seatName = (n: Names, id: number | null): string => (id === null ? 'everyone' : n.scenario.seats[id]?.name ?? '');
+/** A council inside a sentence: the Junction. */
+export const theSeat = (n: Names, id: number | null): string => seatName(n, id).replace(/^The /, 'the ');
 export const regionName = (n: Names, id: number): string => n.scenario.regions[id]?.name ?? '';
 export const siteName = (n: Names, id: number): string => n.scenario.sites[id]?.name ?? '';
 export const goodName = (n: Names, id: number): string => n.scenario.goods[id]?.name ?? '';
