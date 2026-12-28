@@ -40,7 +40,7 @@ describe('room for the camera', () => {
 });
 
 describe('fields round what is built', () => {
-  const field: Parcel = { x0: 0, z0: 0, x1: 200, z1: 100, crop: 'wheat', drilled: 'x', height: 0.6, colour: '#c8a05e' };
+  const field: Parcel = { x0: 0, z0: 0, x1: 200, z1: 100, crop: 'wheat', drilled: 'x', height: 0.6, colour: '#c8a05e', own: 0.5 };
   const area = (list: readonly Parcel[]): number => list.reduce((s, p) => s + (p.x1 - p.x0) * (p.z1 - p.z0), 0);
   it('takes out just the land that is built on', () => {
     const left = without([field], [{ x0: 50, z0: 20, x1: 100, z1: 60 }]);

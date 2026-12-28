@@ -12,7 +12,8 @@ import { GAP, type Network } from '../network';
 import { blocksOf, type Flat, type Rect } from '../place';
 import { track, wideBed } from '../rails';
 import { Solid } from '../solid';
-import { harvesting, parcelsOf } from './parcels';
+import { worksOf } from '../season';
+import { harvesting, parcelsOf, type Parcel } from './parcels';
 
 /** How far the country is drawn out past the ground. */
 const OUT = 4600;
@@ -36,6 +37,9 @@ export function layPlain(ground: GroundDef, net: Network): Layout {
   for (const [x, z, share] of wanted) {
     const best = parcels.near.filter((p) => (p.x1 - p.x0) * (p.z1 - p.z0) > 4500).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - ox - x, (a.z0 + a.z1) / 2 - oz - z) - Math.hypot((b.x0 + b.x1) / 2 - ox - x, (b.z0 + b.z1) / 2 - oz - z))[0];
     if (!best) continue;
+    // Theirs are among the last fields to be cut.
+    best.own = 200 / 255;
+    const time = [0, worksOf(best.own).cut + 0.03] as const;
     const [cut, stand] = harvesting(best, share);
     parcels.near.splice(parcels.near.indexOf(best), 1, cut, stand);
     const alongX = best.drilled === 'x';
@@ -44,15 +48,42 @@ export function layPlain(ground: GroundDef, net: Network): Layout {
     const way = (alongX ? stand.x1 - stand.x0 : stand.z1 - stand.z0) - 12;
     const turn = alongX ? -90 : 0;
     const own = rnd.next();
-    put('machine.combine', { x: sx - ox, z: sz - oz, turn, colour: rnd.of(['#b3231d', '#2f6d4f']), walk: [way, 1.3, own, 0] });
-    puffs.push({ x: sx, y: 1.6, z: sz, way: [alongX ? Math.PI / 2 : 0, way, 1.3, own], life: 14, size: 15, rise: 0.35, thick: 0.34, ink: [0.62, 0.47, 0.29], many: 26 });
+    put('machine.combine', { x: sx - ox, z: sz - oz, turn, colour: rnd.of(['#b3231d', '#2f6d4f']), walk: [way, 1.3, own, 0], when: time });
+    puffs.push({ when: time, x: sx, y: 1.6, z: sz, way: [alongX ? Math.PI / 2 : 0, way, 1.3, own], life: 14, size: 15, rise: 0.35, thick: 0.34, ink: [0.62, 0.47, 0.29], many: 26 });
     const side = 9;
-    put('machine.parkedTrolley', { x: (alongX ? stand.x0 + way * 0.7 : stand.x0 - side) - ox, z: (alongX ? stand.z0 - side : stand.z0 + way * 0.7) - oz, turn: turn + 180, y: 0.1, colour: rnd.of(LIVERY) });
+    put('machine.parkedTrolley', { x: (alongX ? stand.x0 + way * 0.7 : stand.x0 - side) - ox, z: (alongX ? stand.z0 - side : stand.z0 + way * 0.7) - oz, turn: turn + 180, y: 0.1, colour: rnd.of(LIVERY), when: time });
   }
   // The fields at the edge of the road are still cut by hand: a line of women with sickles.
   const byHand = parcels.near.filter((p) => p.crop === 'wheat' && p.z0 - oz > 1690).slice(0, 5);
   for (const p of byHand) {
-    for (let i = 0; i < 7; i += 1) person(i % 3 === 0 ? 'manWorks' : 'womanBends', p.x0 - ox + 6 + i * 2.6, p.z1 - oz + 0.7, 180 + rnd.span(-20, 20), { y: 0.1, walk: [0, rnd.span(1.6, 2.4), rnd.next(), 0] });
+    const time = [0, worksOf(p.own).cut + 0.03] as const;
+    for (let i = 0; i < 7; i += 1) person(i % 3 === 0 ? 'manWorks' : 'womanBends', p.x0 - ox + 6 + i * 2.6, p.z1 - oz + 0.7, 180 + rnd.span(-20, 20), { y: 0.1, walk: [0, rnd.span(1.6, 2.4), rnd.next(), 0], when: time });
+  }
+  seasons(parcels.near.filter((p) => p.crop !== 'fodder' && p.crop !== 'cane' && !byHand.includes(p)));
+
+  /** The work of the other seasons, on fields near the village and the mandi: planting out in the rains, reaping, sowing, hoeing the young wheat. */
+  function seasons(all: readonly Parcel[]): void {
+    const own = chance(1925);
+    const near = all.filter((p) => (p.x1 - p.x0) * (p.z1 - p.z0) > 2400).map((p) => ({ p, d: Math.min(Math.hypot((p.x0 + p.x1) / 2 - ox - 1300, (p.z0 + p.z1) / 2 - oz - 1300), Math.hypot((p.x0 + p.x1) / 2 - ox - 1520, (p.z0 + p.z1) / 2 - oz - 640)) })).sort((a, b) => a.d - b.d).slice(0, 34).map(({ p }) => p);
+    near.forEach((p, i) => {
+      const w = worksOf(p.own);
+      const [wide, long] = p.drilled === 'x' ? [p.z1 - p.z0, p.x1 - p.x0] : [p.x1 - p.x0, p.z1 - p.z0];
+      /** A place so far across the drills and so far along them. */
+      const at = (across: number, on: number): { x: number; z: number } => (p.drilled === 'x' ? { x: p.x0 - ox + on, z: p.z0 - oz + across } : { x: p.x0 - ox + across, z: p.z0 - oz + on });
+      const along = p.drilled === 'x' ? -90 : 0;
+      // A line of people going backwards over the field, seedlings or seed in hand; most of them have come from Bihar for it.
+      const planting = [w.plant - 0.07, w.plant + 0.09] as const;
+      for (let k = 0; k < 8; k += 1) person(k % 3 === 0 ? 'manWorks' : 'womanBends', at(wide * 0.5, long * 0.28 + k * 2.3).x + own.span(-0.5, 0.5), at(wide * 0.5, long * 0.28 + k * 2.3).z + own.span(-0.5, 0.5), along + 90 + own.span(-16, 16), { y: 0.02, walk: [0, own.span(1.4, 2.2), own.next(), 0], when: planting });
+      const drives = (key: 'machine.combine' | 'machine.seedDrill', when: readonly [number, number], speed: number, colour: string, thick: number): void => {
+        const spot = at(wide * 0.5, 7);
+        const share = own.next();
+        put(key, { ...spot, turn: along, colour, walk: [long - 14, speed, share, 0], when });
+        puffs.push({ when, x: spot.x + ox, y: 1.2, z: spot.z + oz, way: [p.drilled === 'x' ? Math.PI / 2 : 0, long - 14, speed, share], life: 9, size: 9, rise: 0.3, thick, ink: [0.6, 0.46, 0.3], many: 14 });
+      };
+      if (i % 4 === 1) drives('machine.combine', [w.reap - 0.05, w.reap + 0.07], 1.4, '#2f6d4f', 0.26);
+      if (i % 2 === 0) drives('machine.seedDrill', [w.sow - 0.03, w.sow + 0.12], 1.9, own.of(LIVERY), 0.24);
+      if (i % 3 === 0) for (let k = 0; k < 5; k += 1) { const q = at(wide * own.span(0.35, 0.6), long * 0.4 + k * 4 + own.span(-1, 1)); person(k % 2 === 0 ? 'manWorks' : 'womanBends', q.x, q.z, own.span(0, 360), { y: 0.03, walk: [0, own.span(1.2, 1.9), own.next(), 0], when: [3.05, 3.85] }); }
+    });
   }
 
   // Tube wells with their few trees, and rows of poplar and eucalyptus along the bunds.

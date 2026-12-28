@@ -3,14 +3,18 @@
 // nobody's knowledge yet, and the map keeps quiet about it. The sky and the
 // light are set once a frame, so that most of it costs the GPU nothing.
 import { BufferAttribute, BufferGeometry, type Color, LineSegments, Mesh, ShaderMaterial, Vector3, type Vector4 } from 'three';
+import { TURNS_PER_ROUND } from '../shared/constants';
+import { toNumber } from '../shared/fixed';
 import type { Frame } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
 import type { WorldState } from '../shared/state';
 import type { StretchState } from '../shared/works';
+import { lowPlace, washMaterial, washSheet } from './breach';
 import { ease } from './camera';
 import { LIGHT_GLSL } from './light';
 import type { Network } from './network';
 import type { Palette } from './palette';
+import { lushAt, meanOf, rainsNow, yearOfFields, type Year } from './season';
 import { TRACK_Y } from './lay';
 import { Way } from './network';
 import type { Flat } from './place';
@@ -21,6 +25,8 @@ export interface Weather {
   rain: number;
   wet: number;
   grey: number;
+  /** How broken the cloud is that goes over, as it is between the spells of the rains. */
+  broken: number;
   /** Fog: how thick, 0 to 1, and the stretch it lies on. */
   fog: number;
   fogOn: number;
@@ -28,13 +34,18 @@ export interface Weather {
   flood: number;
   floodOn: number;
 }
-export const FAIR: Readonly<Weather> = { rain: 0, wet: 0, grey: 0, fog: 0, fogOn: -1, flood: 0, floodOn: -1 };
+export const FAIR: Readonly<Weather> = { rain: 0, wet: 0, grey: 0, broken: 0, fog: 0, fogOn: -1, flood: 0, floodOn: -1 };
 
 const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How hard it rains in a wet round, and which part of the round it rains for. */
 const RAINS: Readonly<Record<string, readonly [hard: number, share: number]>> = {
   'harvestRain.showers': [0.55, 0.35], 'harvestRain.heavy': [1, 0.72], 'monsoon.good': [1, 0.62], 'monsoon.ordinary': [0.8, 0.45], 'monsoon.weak': [0.4, 0.16],
 };
+/**
+ * The rains as they are every year, for as long as nobody knows how strong they are this time. This hangs on the round
+ * alone: a map that drew what the likelihoods say would tell a player what the council has not been told.
+ */
+const EVERY_YEAR = [0.75, 0.34] as const;
 /** The step of a condition that has come in the round the clock shows, or null: also for a forecast. */
 function cameIn(scenario: Scenario, state: WorldState, key: string): string | null {
   const at = scenario.conditions?.findIndex((c) => c.key === key) ?? -1;
@@ -45,28 +56,32 @@ function cameIn(scenario: Scenario, state: WorldState, key: string): string | nu
 /** Whether the stacks are under their covers: in a harvest with rain, and through the monsoon. */
 export function tarpsOut(scenario: Scenario, state: WorldState): boolean {
   const harvest = cameIn(scenario, state, 'harvestRain');
-  return (harvest !== null && harvest !== 'dry') || cameIn(scenario, state, 'monsoon') !== null;
+  return (harvest !== null && harvest !== 'dry') || rainsNow(scenario, state.clock.round);
 }
 /** The weather at the moment the clock shows. Pure. */
 export function weatherOf(scenario: Scenario, state: WorldState, out: Weather = { ...FAIR }): Weather {
   Object.assign(out, FAIR);
   const { round, progress } = state.clock;
+  const falling = (hard: number, share: number): void => {
+    // Three spells in a round, each beginning somewhat early or late.
+    const t = progress / 200 + 0.17 * Math.sin(round * 5.1);
+    const spell = t - Math.floor(t);
+    const falls = smooth(0, 0.07, spell) * (1 - smooth(share, share + 0.1, spell));
+    out.rain = Math.max(out.rain, hard * falls);
+    out.wet = Math.max(out.wet, Math.min(1, 0.35 + hard * 0.4 + falls * 0.25));
+    out.grey = Math.max(out.grey, hard * (0.38 + 0.62 * falls));
+  };
+  if (rainsNow(scenario, round)) {
+    if (cameIn(scenario, state, 'monsoon') === null) falling(...EVERY_YEAR);
+    out.broken = 1;
+  }
   for (const now of state.conditions ?? []) {
     if (now.round !== round || now.step === null) continue;
     const def = scenario.conditions?.[now.condition];
     const step = def?.steps[now.step];
     if (!def || !step) continue;
     const falls = RAINS[`${def.key}.${step.key}`];
-    if (falls) {
-      const [hard, share] = falls;
-      // Three spells in a round, each beginning somewhat early or late.
-      const t = progress / 200 + 0.17 * Math.sin(round * 5.1);
-      const spell = t - Math.floor(t);
-      const falling = smooth(0, 0.07, spell) * (1 - smooth(share, share + 0.1, spell));
-      out.rain = Math.max(out.rain, hard * falling);
-      out.wet = Math.max(out.wet, Math.min(1, 0.35 + hard * 0.4 + falling * 0.25));
-      out.grey = Math.max(out.grey, hard * (0.38 + 0.62 * falling));
-    }
+    if (falls) falling(falls[0], falls[1]);
     for (const e of step.effects) {
       if (e.kind !== 'closes') continue;
       const there = 1 - smooth(e.until - 50, e.until + 10, progress);
@@ -75,11 +90,6 @@ export function weatherOf(scenario: Scenario, state: WorldState, out: Weather = 
   }
   return out;
 }
-
-/** Where water comes at a stretch, as a share of its length: between its loops, in open country. */
-export const lowPlace = (loops: number): number => (loops % 2 === 0 ? 0.5 : 0.5 - 1 / (2 * (loops + 1)));
-/** Half the metres of bank that a washout takes. */
-export const BREACH = 34;
 
 /** A sheet of water with an uneven edge, longer along x than along z. */
 function pool(long: number, wide: number): BufferGeometry {
@@ -150,16 +160,26 @@ export class Skies {
   private readonly rain: LineSegments<BufferGeometry, ShaderMaterial>;
   private readonly flood: Mesh;
   private readonly breaches: Mesh[] = [];
-  private readonly channel = pool(19, 48);
+  private readonly channel = washSheet();
+  /** How far the gangs have closed the gap, 0 to 1. */
+  private readonly mended = { value: 0 };
+  private closing = 0;
+  private readonly wash: ShaderMaterial;
   private readonly spot: Flat & { turn: number } = { x: 0, z: 0, turn: 0 };
+  /** The year of the fields: where it is by the state, and as it is drawn, which goes there without a jump. */
+  private fields: Year | null = null;
+  readonly year: Year = { rounds: 0, at: 0, paddy: 1, rows: 0, wheat: 1 };
+  private told = Number.NaN;
+  private shaded = Number.NaN;
   private state: WorldState | null = null;
   private turn = -1;
   private round = -1;
   private stretches: readonly StretchState[] | null = null;
-  constructor(private readonly stage: Stage, private readonly palette: Palette, private readonly network: Network) {
+  constructor(private readonly stage: Stage, palette: Palette, private readonly network: Network) {
     const u = stage.light.uniforms as unknown as Record<string, { value: Color }>;
     this.fair = NAMES.map(([tone, name]) => { const is = (u[name] as { value: Color }).value; return { is, was: is.clone(), tone }; });
     this.rain = rainMesh(stage);
+    this.wash = washMaterial(stage.light, this.mended);
     this.flood = new Mesh(pool(330, 120), palette.mud);
     this.flood.renderOrder = 7;
     this.flood.visible = false;
@@ -190,9 +210,16 @@ export class Skies {
       this.turn = state.clock.turn;
       this.round = state.clock.round;
       weatherOf(scenario, state, to);
+      const before = this.fields;
+      this.fields = yearOfFields(scenario, state, before);
+      // Another game, or one taken up again: the fields are as they are there.
+      if (!before || this.fields.rounds < before.rounds || this.fields.rounds > before.rounds + 1.01) Object.assign(this.year, this.fields);
       const list = state.works?.stretches ?? null;
       if (list && (anew || list !== this.stretches)) { this.stretches = list; this.breach(list); }
-      if (anew) Object.assign(now, to);
+      // While gangs are at it the gap narrows with the clock of the round.
+      const gangs = state.works?.projects.find((p) => p.what.kind === 'line' && p.status === 'building' && scenario.map?.lineWorks[p.what.work]?.kind === 'repair');
+      this.closing = gangs ? Math.min(0.95, 0.2 + toNumber(gangs.done) + (0.6 * state.clock.progress) / TURNS_PER_ROUND) : 0;
+      if (anew) { Object.assign(now, to); this.mended.value = this.closing; }
       if (to.floodOn >= 0) { now.floodOn = to.floodOn; this.place(this.flood, to.floodOn, 0); }
       if (to.fogOn >= 0 && (to.fogOn !== now.fogOn || anew)) {
         now.fogOn = to.fogOn;
@@ -201,6 +228,9 @@ export class Skies {
         (u.uFogOn as { value: Vector4 }).value.set(a.x, a.z, b.x, b.z);
       }
     }
+    this.grow(dt);
+    this.mended.value = ease(this.mended.value, this.closing, dt, 0.8);
+    now.broken = ease(now.broken, to.broken, dt, 0.5);
     now.rain = ease(now.rain, to.rain, dt, 0.9);
     now.wet = ease(now.wet, to.wet, dt, 0.35);
     now.grey = ease(now.grey, to.grey, dt, 0.5);
@@ -213,6 +243,7 @@ export class Skies {
       f.is.setRGB(f.was.r + (g[0] - f.was.r) * grey, f.was.g + (g[1] - f.was.g) * grey, f.was.b + (g[2] - f.was.b) * grey);
     }
     (u.uHaze as { value: number }).value = 0.0002 * (1 + 0.3 * now.grey + 0.7 * now.rain);
+    (u.uBroken as { value: number }).value = now.broken;
     (u.uWet as { value: number }).value = now.wet < 0.01 ? 0 : now.wet;
     (u.uFog as { value: number }).value = now.fog < 0.01 ? 0 : now.fog;
 
@@ -234,20 +265,40 @@ export class Skies {
     }
     for (const b of this.breaches) b.visible = distance < 60000;
   }
+  /** Moves the fields on to where the state has them, and tells the shaders. */
+  private grow(dt: number): void {
+    const { fields, year, stage } = this;
+    if (!fields) return;
+    // The clock goes in steps; and when a round is closed early the rest of it passes in a few seconds.
+    year.rounds = ease(year.rounds, fields.rounds, dt, 1.6);
+    if (fields.rounds - year.rounds < 0.0004) year.rounds = fields.rounds;
+    year.at = (((fields.at - (fields.rounds - year.rounds)) % 4) + 4) % 4;
+    // What is chosen for the summer shows before it is planted only in the plan; so a change can go over while fields lie bare.
+    for (const k of ['paddy', 'rows', 'wheat'] as const) { year[k] = ease(year[k], fields[k], dt, 1.2); if (Math.abs(year[k] - fields[k]) < 0.002) year[k] = fields[k]; }
+    const sum = year.at * 8 + year.paddy + year.rows * 2 + year.wheat * 4;
+    if (sum === this.told) return;
+    this.told = sum;
+    const u = stage.light.uniforms as unknown as { uYear: { value: Vector4 }; uMean: { value: Vector3 }; uLush: { value: number } };
+    u.uYear.value.set(year.at, year.paddy, year.rows, year.wheat);
+    u.uMean.value.fromArray(meanOf(year));
+    u.uLush.value = lushAt(year.at);
+    // Tall crops throw shadows; the kept ones are drawn again when the crop has grown a little.
+    if (Math.abs(year.at - this.shaded) > 0.05 || Number.isNaN(this.shaded)) { this.shaded = year.at; if (stage.distance < 1500) for (const s of stage.shadows) s.stale = true; }
+  }
   /** Where a bank is washed out the water stands in the gap until the gangs have closed it. */
   private breach(stretches: readonly StretchState[]): void {
     let n = 0;
     for (const s of stretches) {
       if (!s.damage) continue;
       let m = this.breaches[n];
-      if (!m) { m = new Mesh(this.channel, this.palette.mud); m.renderOrder = 7; this.stage.scene.add(m); this.breaches.push(m); }
-      this.place(m, s.id, 0.24);
+      if (!m) { m = new Mesh(this.channel, this.wash); m.renderOrder = 7; this.stage.scene.add(m); this.breaches.push(m); }
+      this.place(m, s.id, 0.06);
       n += 1;
     }
     for (const m of this.breaches.splice(n)) m.removeFromParent();
   }
   dispose(): void {
     for (const m of [this.rain, this.flood, ...this.breaches]) m.removeFromParent();
-    this.rain.geometry.dispose(); this.rain.material.dispose(); this.flood.geometry.dispose(); this.channel.dispose();
+    this.rain.geometry.dispose(); this.rain.material.dispose(); this.flood.geometry.dispose(); this.channel.dispose(); this.wash.dispose();
   }
 }

@@ -6,10 +6,11 @@ import { toNumber } from '../shared/fixed';
 import type { Scenario } from '../shared/scenario';
 import type { WorldState } from '../shared/state';
 import type { BuildingSpot, BuildingTypeDef, GroundDef, ProjectState, StageDef, StretchDef, TrackSpot, WorksState } from '../shared/works';
-import { chance } from './chance';
-import { kitFor, type Kit, type Layout } from './lay';
+import { BREACH, lowPlace, tornEnd } from './breach';
+import { chance, type Chance } from './chance';
+import { TRACK_Y, kitFor, type Kit, type Layout } from './lay';
 import { BEDS, builtKey, type Phase } from './models/built';
-import { GAP, shifted, type Network } from './network';
+import { GAP, shifted, Way, type Network } from './network';
 import type { Flat } from './place';
 import { track, turnAlong, wideBed } from './rails';
 import type { ModelKey } from './registry';
@@ -292,6 +293,48 @@ export function layBuilt(scenario: Scenario, state: Pick<WorldState, 'actual'>, 
 /** Piles drawn for one load brought to a site. */
 const PARTS_OF_LOAD = 6;
 
+/** Gangs at a bank that water took: they tip earth and stone from both ends, sacks go from hand to hand to the edge, and the new rails lie ready. */
+function mendBreach(kit: Kit, g: Solid, rnd: Chance, line: readonly Flat[], share: number, people: number, part: number): void {
+  const way = new Way(line);
+  const s0 = way.length * share;
+  for (const side of [-1, 1] as const) {
+    // From the last whole ground on this side: `s` metres towards the gap, `o` metres to where the water comes from.
+    const reach = BREACH + 4;
+    const [a, b] = [way.at(s0 + side * reach, { x: 0, z: 0 }), way.at(s0 + side * (reach + 6), { x: 0, z: 0 })];
+    const l = Math.hypot(a.x - b.x, a.z - b.z) || 1;
+    const [hx, hz] = [(a.x - b.x) / l, (a.z - b.z) / l];
+    const up = side === -1 ? 1 : -1;
+    const at = (s: number, o: number): { x: number; z: number } => ({ x: a.x + hx * s + hz * o * up, z: a.z + hz * s - hx * o * up });
+    const turn = turnAlong(b, a);
+    const out = 8 + part * 14;
+    g.within(a.x, 0, a.z, turn, (k) => tornEnd(k, TRACK_Y, 31 + side, out));
+    // Sacks along the edge that the water works on, and stone and rails behind.
+    for (let i = 0; i < 4; i += 1) kit.put('mandi.sackPile', { ...at(out - 9 + i * 4.6, 5.2 + rnd.span(-0.4, 0.4)), y: 0.2, turn: turn + rnd.span(-8, 8), size: 0.9, own: rnd.next() });
+    kit.put('site.masonry', { ...at(-22, -8), turn: turn + 12, size: 1.2 });
+    kit.put('site.masonry', { ...at(-33, 9), turn: turn - 20 });
+    kit.put('rail.railStack', { ...at(-26, 8.5), turn });
+    kit.put('mandi.sackPile', { ...at(-38, -7.5), turn: turn + 4 });
+    if (side === 1) kit.put('machine.parkedTrolley', { ...at(-46, -9), turn: turn + 90, colour: '#2f5f8a' });
+    kit.put('site.barrier', { ...at(-58, 0), y: 0.6, turn: turn + 90, size: 0.6 });
+    if (people === 0) { kit.put('site.barrier', { ...at(-4, 0), y: 0.7, turn: turn + 90, size: 0.6 }); continue; }
+    const n = Math.round(people / 2);
+    for (let i = 0; i < n; i += 1) {
+      const own = { own: rnd.next(), y: TRACK_Y - 0.05 };
+      if (i % 3 === 0) {
+        // Up with a load and back for the next.
+        const [p, q] = [at(-34 + rnd.span(-3, 3), rnd.span(-1.8, 1.8)), at(out - 3 + rnd.span(-1.5, 1), rnd.span(-1.8, 1.8))];
+        kit.person('loader', p.x, p.z, (Math.atan2(-(q.x - p.x), q.z - p.z) * 180) / Math.PI, { ...own, walk: [Math.hypot(q.x - p.x, q.z - p.z), rnd.span(1, 1.3), rnd.next(), 1.45] });
+      } else if (i % 3 === 1) {
+        const q = at(out - 1 + rnd.span(-3.5, 0.6), rnd.span(-3.4, 3.4));
+        kit.person(rnd.of(['manWorks', 'womanWorks', 'manWorks', 'womanBends']), q.x, q.z, turn - 90 + rnd.span(-50, 50), { ...own, y: 0.55, walk: [0, rnd.span(1.3, 2.4), rnd.next(), 0] });
+      } else {
+        const q = at(rnd.span(-24, 2), rnd.odds(0.5) ? rnd.span(6, 8.5) : rnd.span(-8.5, -5.5));
+        kit.person(rnd.of(['womanWorks', 'manWorks', 'womanBends', 'manWalks']), q.x, q.z, rnd.span(0, 360), { ...own, y: 0.1, walk: [0, rnd.span(1.1, 2.2), rnd.next(), 0] });
+      }
+    }
+  }
+}
+
 /** Loops and second tracks under construction, on the line itself. */
 export function layLineWorks(works: WorksState, net: Network): Layout {
   const kit = kitFor({ at: { x: 0, y: 0 }, cell: 100, rows: [''] }, 1959, false);
@@ -303,6 +346,10 @@ export function layLineWorks(works: WorksState, net: Network): Layout {
     const work = net.map.lineWorks[p.what.work];
     const full = net.lines[def.id] as Flat[];
     const now = works.stretches.find((s) => s.id === def.id);
+    if (work?.kind === 'repair') {
+      mendBreach(kit, body, rnd, full, lowPlace(now?.loops ?? def.loops), p.status === 'building' ? Math.max(14, Math.round(toNumber(p.shiftsLast) * GANG)) : 0, partOf(p, work.stages[p.stage]));
+      continue;
+    }
     // A loop is laid about the place where it will lie; a second track from one end to the other.
     const middle = Math.round((full.length * ((now?.loops ?? 0) + 1)) / ((now?.loops ?? 0) + 2));
     const line = work?.kind === 'loop' ? full.slice(Math.max(0, middle - 36), middle + 36) : full;

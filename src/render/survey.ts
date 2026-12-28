@@ -10,6 +10,7 @@ import { LIGHT_GLSL } from './light';
 import type { Flat } from './place';
 import { inkMaterial, sheet } from './print';
 import { REACH, REGION_GLSL, SHEET } from './region';
+import { SEASON_GLSL } from './season';
 import type { Stage } from './stage';
 
 /** Metres of distance over which the sheet comes in. */
@@ -58,6 +59,7 @@ void main() { vFlat = position.xz; vAt = unfold(position); gl_Position = project
 
 const FRAGMENT = /* glsl */ `
 ${LIGHT_GLSL}
+${SEASON_GLSL}
 ${REGION_GLSL}
 uniform sampler2DArray uGroundMap;
 uniform vec4 uGroundRect[4];
@@ -85,12 +87,14 @@ void main() {
   // The districts are insets, drawn from the picture of their own ground.
   vec4 plan = vec4(0.0);
   float inset = 0.0;
+  vec3 share_ = vec3(0.0);
   for (int i = 0; i < 4; i++) {
     vec2 k = (p - uInsets[i].xy) / uInsets[i].zw;
     if (min(k.x, k.y) < 0.0 || max(k.x, k.y) > 1.0) continue;
     vec4 r = uGroundRect[i];
     plan = textureGrad(uGroundMap, vec3((p - r.xy) / r.zw, float(i)), gx / r.zw, gy / r.zw);
     inset = 1.0;
+    share_ = sharesAt(r.xy + r.zw * 0.5);
   }
 
   // Whose village the land belongs to, and how far it is to the next one's.
@@ -142,18 +146,32 @@ void main() {
   // Inks of the crops: ripe wheat, straw that is cut, berseem and trees, bare earth. Neighbours sow alike.
   float share = fract(lot.x * 0.62 + smoothstep(0.25, 0.75, patch_.b) * 0.38);
   vec3 crop = mix(vec3(0.76, 0.445, 0.105), vec3(0.88, 0.575, 0.19), lot.y);
-  if (share < mix(0.05, 0.17, tilled)) crop = mix(vec3(0.3, 0.33, 0.11), vec3(0.4, 0.4, 0.145), lot.y);
-  else if (share < mix(0.2, 0.23, tilled)) crop = vec3(0.5, 0.295, 0.165);
-  else if (share < mix(0.55, 0.4, tilled)) crop = vec3(0.86, 0.63, 0.33);
+  // By the canals of the Plain it is what its council has planted; on the dry land what the rain brings up.
+  if (inset < 0.5) share_ = coast > 0.5 ? vec3(0.9, 0.0, 0.1) : vec3(uYear.y * irrigated, mix(0.75, uYear.z, irrigated), mix(1.0, uYear.w, irrigated));
+  float own_ = fract(lot.x * 7.77 + lot.y * 3.1);
+  float kind = share < mix(0.05, 0.17, tilled) ? 3.0 : share < mix(0.2, 0.23, tilled) ? 2.0 : share < mix(0.55, 0.4, tilled) ? 1.0 : 0.0;
+  vec2 bears = standing(own_, kind, uYear.x, share_);
+  if (kind > 2.5) crop = mix(vec3(0.3, 0.33, 0.11), vec3(0.4, 0.4, 0.145), lot.y);
+  else if (kind > 1.5 && uYear.x < 1.0) crop = vec3(0.5, 0.295, 0.165);
+  else if (bears.x > 0.5 && bears.x < 1.5) crop = vec3(0.86, 0.63, 0.33);
+  else if (bears.x > 0.5) {
+    // Paddy is the bluest green on the sheet, with the water in it; row crops are dark and dull.
+    float gold = max(smoothstep(1.84, 2.1, uYear.x) * step(uYear.x, 2.5), smoothstep(3.74, 4.0, uYear.x));
+    vec3 ripe_ = crop;
+    crop = bears.x < 2.5 ? vec3(0.3, 0.42, 0.4) : bears.x < 3.5 ? mix(vec3(0.35, 0.5, 0.33), vec3(0.24, 0.46, 0.15), smoothstep(0.1, 0.6, bears.y)) : bears.x < 4.5 ? (isMaize(own_) ? vec3(0.25, 0.27, 0.085) : vec3(0.42, 0.36, 0.13))
+      : bears.x < 5.5 ? vec3(0.46, 0.28, 0.16) : bears.x < 6.5 ? mix(vec3(0.47, 0.42, 0.2), vec3(0.3, 0.44, 0.13), smoothstep(0.05, 0.5, bears.y)) : mix(vec3(0.72, 0.54, 0.3), vec3(0.46, 0.43, 0.2), bears.y);
+    crop = mix(crop, ripe_ * (bears.x < 4.5 ? vec3(0.95, 1.05, 1.1) : vec3(1.0)), bears.x < 5.0 || bears.x > 5.5 ? gold * step(bears.x, 6.5) : 0.0);
+    crop *= 0.92 + 0.16 * lot.y;
+  }
   vec3 paddy = share < 0.4 ? vec3(0.22, 0.33, 0.125) : share < 0.72 ? vec3(0.32, 0.385, 0.14) : share < 0.86 ? vec3(0.47, 0.27, 0.15) : vec3(0.58, 0.47, 0.2);
-  crop = mix(crop, paddy, step(0.86, lieIn.b) * (1.0 - inset));
+  crop = mix(crop, paddy, step(0.86, lieIn.b) * (1.0 - inset) * (uYear.x < 1.0 ? 1.0 : 0.0));
   // Not all land is sown: little in the sand, none on the hills, all of it by the canals.
   float sown = step(one(lot * 71.0 + 3.0), mix(mix(0.8, 1.0, tilled), 0.05, dunes * (1.0 - inset))) * step(rough, 0.3);
   if (inset > 0.0) sown = step(plan.b, 0.06) * step(0.93, plan.g) * step(0.55, plan.r) * step(plan.r, 0.625) * step(plan.a, 0.05);
   // Single fields go before they are too small to be crisp.
   float told = smoothstep(deep / 2.4, deep / 6.0, dot_);
   vec3 c = mix(ground, crop, sown * mix(0.42, 0.88, told));
-  c = mix(c, mix(ground, vec3(0.7, 0.46, 0.17), 0.45 * (1.0 - coast) * (1.0 - sand) * (1.0 - bare)), 1.0 - told);
+  c = mix(c, mix(ground, vec3(0.7, 0.46, 0.17) * mix(vec3(1.0), uMean, 0.85), 0.45 * (1.0 - coast) * (1.0 - sand) * (1.0 - bare)), 1.0 - told);
   c *= 1.0 - 0.38 * stroke(side, dot_, 0.95) * told * sown;
   // Between blocks a lane, between villages a wider one, and in the middle the village itself, lanes going out from it.
   vec2 lane = min(fract(q / block), 1.0 - fract(q / block)) * block;

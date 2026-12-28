@@ -4,11 +4,16 @@
 import { BackSide, DoubleSide, FrontSide, ShaderMaterial, type IUniform } from 'three';
 import { LIGHT_GLSL, type Light } from './light';
 import { REGION_GLSL } from './region';
+import { SEASON_GLSL, SWEEP } from './season';
 
 /** Moves of the things themselves, shared by the picture and the shadow. */
 const MOVES = /* glsl */ `
 attribute vec4 tone;
 attribute vec4 bend;
+#ifdef CROP
+attribute vec4 lot;
+${SEASON_GLSL}
+#endif
 #ifdef USE_INSTANCING
 attribute vec4 iTint;
 attribute vec4 iWalk;
@@ -73,6 +78,9 @@ void placed(out vec4 world, out vec3 n) {
   }
   #endif
   world = m * vec4(p, 1.0);
+  #ifdef CROP
+  if (p.y > 0.0) { float h = lot.x / 255.0; world.y = heightOf(standing(h, lot.y, uYear.x, sharesAt(world.xz)), h, p.y); }
+  #endif
   n = normalize(mat3(m) * n);
   #ifndef CROP
   float sway = bend.x;
@@ -97,6 +105,8 @@ varying float vOpen;
 flat varying float vLayer;
 #ifdef CROP
 flat varying vec2 vDrill;
+flat varying vec4 vLot;
+flat varying vec3 vBears;
 #endif
 void main() {
   vec4 world;
@@ -129,6 +139,12 @@ void main() {
   vLayer = floor(tone.a * 255.0 + 0.5);
   #ifdef CROP
   vDrill = bend.xz * 2.0 - 1.0;
+  vLot = vec4(lot.x / 255.0, lot.yzw);
+  // A field is of one kind from edge to edge, but for the short time in which work goes over it. Then, and only then, each pixel has to ask for itself.
+  vec3 share_ = sharesAt(world.xz);
+  vec2 first_ = standing(vLot.x, vLot.y, uYear.x + ${SWEEP / 2}, share_), last_ = standing(vLot.x, vLot.y, uYear.x - ${SWEEP / 2}, share_);
+  vBears = vec3(standing(vLot.x, vLot.y, uYear.x, share_), first_.x == last_.x ? 1.0 : 0.0);
+  if (vBears.z > 0.5 && !asPainted(vBears.x, vLot.y)) vTone = toneOf(vBears.xy, vLot.x, uYear.x) * (0.86 + 0.28 * fract(vLot.x * 23.7));
   #endif
   gl_Position = projectionMatrix * viewMatrix * world;
 }
@@ -147,6 +163,8 @@ varying float vOpen;
 flat varying float vLayer;
 #ifdef CROP
 flat varying vec2 vDrill;
+flat varying vec4 vLot;
+flat varying vec3 vBears;
 #endif
 #ifdef SIGN
 uniform sampler2D uSigns;
@@ -163,9 +181,10 @@ ${REGION_GLSL}
 
 ${DEEP}
 #if defined(LAND) || defined(CROP)
+${SEASON_GLSL}
 float chance(vec2 id) { return fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453); }
 // From high up, where the survey is not laid, the fields run together into one tone.
-vec3 fromHigh(vec2 at) { return mix(vec3(0.34, 0.255, 0.135), vec3(0.42, 0.32, 0.17), smoothstep(0.3, 0.7, texture2D(uClouds, at / 41000.0 + 0.31).g)); }
+vec3 fromHigh(vec2 at) { return mix(vec3(0.34, 0.255, 0.135), vec3(0.42, 0.32, 0.17), smoothstep(0.3, 0.7, texture2D(uClouds, at / 41000.0 + 0.31).g)) * uMean; }
 // How far the plain has become one from this distance.
 float asOne(float far) { return smoothstep(5500.0, 13000.0, far); }
 #endif
@@ -193,9 +212,24 @@ void main() {
   vec4 look = vec4(pow(texture2D(uSigns, vUv).rgb, vec3(2.2)) * 0.5, 1.0);
   #elif defined(LAND)
   vec4 look = vec4(0.5);
+  #elif defined(CROP)
+  // Work goes over a field from one side to the other, a few drills at a time.
+  vec2 stands_ = vBears.xy;
+  if (vBears.z < 0.5) {
+  float place = n.y > 0.5 ? clamp((floor(vUv.y / 4.4) * 4.4) / max(vLot.z, 1.0), 0.0, 1.0) : 0.5;
+  float when = uYear.x - ${SWEEP} * (place - 0.5);
+  stands_ = standing(vLot.x, vLot.y, when, sharesAt(vAt.xz));
+  if (!asPainted(stands_.x, vLot.y)) paint = toneOf(stands_, vLot.x, uYear.x) * (0.86 + 0.28 * fract(vLot.x * 23.7));
+  }
+  vec2 skin = surfaceOf(stands_);
+  float layer = skin.x;
+  vec2 skinUv = vUv / skin.y;
+  vec2 skinX = dFdx(vUv) / skin.y, skinY = dFdy(vUv) / skin.y;
+  vec4 look = texture(uSurfaces, vec3(skinUv, layer));
   #else
   vec4 look = texture(uSurfaces, vec3(vUv, vLayer));
   #endif
+  float water = 0.0;
   float open = vOpen;
   float glow = 0.0;
 
@@ -217,10 +251,15 @@ void main() {
   #else
   float nearby = 1.0 - smoothstep(120.0, 480.0, far);
   #endif
-  vec2 gx = dFdx(vUv), gy = dFdy(vUv);
+  #ifdef CROP
+  vec2 at_ = skinUv, gx = skinX, gy = skinY;
+  #else
+  vec2 at_ = vUv, gx = dFdx(vUv), gy = dFdy(vUv);
+  float layer = vLayer;
+  #endif
   vec3 q0 = dFdx(vAt), q1 = dFdy(vAt);
   if (nearby > 0.0) {
-    vec4 lean = textureGrad(uRelief, vec3(vUv, vLayer), gx, gy);
+    vec4 lean = textureGrad(uRelief, vec3(at_, layer), gx, gy);
     face = leaned(n, q0, q1, gx, gy, (lean.xy * 2.0 - 1.0) * nearby);
     rough = mix(0.9, lean.b, nearby);
     open *= mix(1.0, lean.a, nearby);
@@ -232,11 +271,15 @@ void main() {
   if (n.y > 0.5) {
     vec4 wide = texture2D(uClouds, vAt.xz / 760.0);
     vec4 near = texture2D(uClouds, vAt.xz / 118.0 + 0.37);
-    vec4 close = texture2D(uClouds, vAt.xz / 21.0);
     // Drills and the wheel marks between them, which carry the eye along a field from the air.
     float across = dot(vAt.xz, vec2(-vDrill.y, vDrill.x));
-    float drills = texture2D(uClouds, vec2(across / 26.0, dot(vAt.xz, vDrill) / 900.0)).b;
-    float ripe = (wide.g - 0.5) * 0.3 + (near.g - 0.5) * 0.34 * (1.0 - smoothstep(1800.0, 6000.0, far)) + ((close.b - 0.5) * 0.24 + (drills - 0.5) * 0.4) * (1.0 - smoothstep(300.0, 1600.0, far) * 0.75);
+    // From high up they are finer than a pixel, and are not asked for.
+    float low_ = 1.0 - smoothstep(700.0, 1300.0, uEye.y), closeBy = 0.0, drills = 0.5;
+    if (low_ > 0.0) { closeBy = (texture2D(uClouds, vAt.xz / 21.0).b - 0.5) * low_; drills = mix(0.5, texture2D(uClouds, vec2(across / 26.0, dot(vAt.xz, vDrill) / 900.0)).b, low_); }
+    float ripe = (wide.g - 0.5) * 0.3 + (near.g - 0.5) * 0.34 * (1.0 - smoothstep(1800.0, 6000.0, far)) + (closeBy * 0.24 + (drills - 0.5) * 0.4) * (1.0 - smoothstep(300.0, 1600.0, far) * 0.75);
+    // What is green is of a more even age than what is ripe.
+    bool gold_ = stands_.x < 1.5;
+    if (!gold_) ripe *= 0.7;
     body *= 1.0 + ripe;
     body.b *= 1.0 - ripe * 0.35;
     body.g *= 1.0 + (0.5 - near.r) * 0.1;
@@ -251,16 +294,33 @@ void main() {
     }
     float wheel = abs(fract(across / 18.0) - 0.5) * 18.0;
     float marks = 1.0 - smoothstep(0.25, 0.5, abs(wheel - 1.0));
-    body *= 1.0 - marks * 0.3 * (1.0 - smoothstep(400.0, 1400.0, far)) * step(12.5, vLayer) * step(vLayer, 13.5);
+    body *= 1.0 - marks * 0.3 * (1.0 - smoothstep(400.0, 1400.0, far)) * (stands_.x < 0.5 || stands_.x > 5.5 && stands_.x < 6.5 ? 1.0 : 0.0);
     #ifdef STANDING
-    if (vLayer > 12.5 && vLayer < 13.5) {
+    // Rows of maize and pulses are wide apart, and the earth is seen between them until they close.
+    if (stands_.x > 3.5 && stands_.x < 4.5) {
+      float row = abs(fract(across / 0.75) - 0.5) * 2.0;
+      float bare_ = (1.0 - smoothstep(0.1, 0.8, stands_.y) * 0.75);
+      body = mix(body, vec3(0.2, 0.13, 0.075), mix(smoothstep(0.35, 0.65, row), 0.5, smoothstep(40.0, 160.0, far)) * bare_ * 0.8);
+    }
+    water = waterOf(stands_, uYear.x);
+    // The bund round a paddy: a low wall of earth with grass on it, which keeps the water in.
+    if (stands_.x > 1.5 && stands_.x < 3.5) {
+      float side = min(min(vUv.y, vLot.z - vUv.y), min(vUv.x, vLot.w - vUv.x));
+      if (vLot.z > 254.0 || vLot.w > 254.0) side = min(vUv.y, vUv.x);
+      float wide_ = max(fwidth(side), 0.01);
+      float bund = 1.0 - smoothstep(0.75 - wide_ * 0.5, 0.75 + wide_ * 0.5, side);
+      body = mix(body, vec3(0.2, 0.19, 0.075), bund);
+      water *= 1.0 - bund;
+    }
+    body = mix(body, vec3(0.15, 0.098, 0.05), water * 0.8);
+    if (stands_.x < 0.5 || stands_.x > 2.5 && stands_.x < 3.5 && stands_.y > 0.5 || stands_.x > 5.5 && stands_.x < 6.5 && stands_.y > 0.5) {
       // Wind goes over ripe wheat in long pale waves.
       float w = texture2D(uClouds, vAt.xz / vec2(150.0, 210.0) - vec2(uWind * 0.055, uWind * 0.016)).g;
       float w2 = texture2D(uClouds, vAt.zx / 47.0 - vec2(uWind * 0.03, uWind * 0.1)).b;
       float wave = ((w - 0.5) * 1.1 + (w2 - 0.5) * 0.5) * (1.0 - smoothstep(1500.0, 5500.0, far));
       body *= 1.0 + wave * 0.34;
       face = normalize(face + vec3(0.8, 0.0, 0.45) * wave * 0.4);
-      glow = 0.55;
+      glow = stands_.x < 0.5 ? 0.55 : 0.55 * max(smoothstep(3.74, 4.0, uYear.x), smoothstep(1.84, 2.1, uYear.x) * step(stands_.x, 3.5));
     }
     #endif
   }
@@ -322,7 +382,8 @@ void main() {
     leanS = mix(leanS, textureGrad(uRelief, vec3(vAt.xz / 7.0, 11.0), gx / 7.0, gy / 7.0), seen);
   }
   float green = smoothstep(0.22, 0.78, map.r + (near.g - 0.5) * 0.42 + (close.b - 0.5) * 0.5 + (fine - 0.5) * 0.4);
-  vec3 grassy = mix(vec3(0.27, 0.215, 0.1), vec3(0.15, 0.155, 0.056), smoothstep(0.35, 0.8, wide.g * 0.25 + near.r * 0.25 + map.r * 0.55)) * grass * 2.0;
+  green = max(green, uLush * smoothstep(0.1, 0.4, map.r + (near.g - 0.5) * 0.3) * 0.85);
+  vec3 grassy = mix(mix(vec3(0.27, 0.215, 0.1), vec3(0.175, 0.235, 0.062), uLush), mix(vec3(0.15, 0.155, 0.056), vec3(0.125, 0.19, 0.048), uLush), smoothstep(0.35, 0.8, wide.g * 0.25 + near.r * 0.25 + map.r * 0.55)) * grass * 2.0;
   vec3 earthy = mix(vec3(0.33, 0.235, 0.145), vec3(0.43, 0.33, 0.215), near.g) * soil * 2.0;
   // Where feet and wheels go the ground is pale and beaten; where water stands it is dark.
   earthy *= mix(1.0, 1.22, map.b);
@@ -335,7 +396,14 @@ void main() {
   if (beyond > 0.0) {
     vec2 id = floor(vAt.xz / vec2(230.0, 130.0));
     float h = chance(id);
-    vec3 quilt = h < 0.74 ? vec3(0.62, 0.32, 0.075) * (0.85 + h * 0.4) : h < 0.88 ? vec3(0.5, 0.33, 0.13) : vec3(0.13, 0.2, 0.05);
+    vec3 quilt = vec3(0.13, 0.2, 0.05);
+    if (h < 0.88 && asOne(far) < 1.0) {
+      float own = fract(h * 37.1);
+      vec2 s = standing(own, h < 0.74 ? 0.0 : 1.0, uYear.x, sharesAt(vAt.xz));
+      quilt = s.x < 0.5 ? vec3(0.62, 0.32, 0.075) * (0.85 + h * 0.4) : s.x < 1.5 && s.y < 0.5 ? vec3(0.5, 0.33, 0.13) : toneOf(s, own, uYear.x) * vec3(0.9, 0.84, 0.72);
+      if (uYear.x > 3.74 && s.x > 5.5 && s.x < 6.5) quilt = mix(quilt, vec3(0.62, 0.32, 0.075) * (0.85 + h * 0.4), smoothstep(3.74, 4.0, uYear.x));
+      water = waterOf(s, uYear.x) * beyond * 0.9;
+    }
     quilt = mix(vec3(dot(quilt, vec3(0.3, 0.55, 0.15))), quilt, 0.66) * mix(vec3(0.69, 0.74, 0.69), vec3(1.06, 0.95, 0.92), smoothstep(0.3, 0.7, texture2D(uClouds, vAt.xz / 5300.0).g));
     quilt *= 0.8 + near.g * 0.4;
     float one = asOne(far);
@@ -410,6 +478,15 @@ void main() {
   #ifdef SEA
   if (drowned > 0.0) c = deepSea(vAt.xz);
   #endif
+  #if defined(CROP) || defined(LAND)
+  // Water in the bunds holds the sky, the more so the flatter one looks along it.
+  if (water > 0.0) {
+    vec3 up_ = normalize(vec3((texture2D(uClouds, vAt.xz / 9.0 + uWind * 0.02).ba - 0.5) * 0.03, 1.0).xzy);
+    float flat_ = 0.04 + 0.96 * pow(1.0 - max(dot(up_, toEye), 0.0), 5.0);
+    vec4 breath = texture2D(uClouds, vAt.xz / 46.0 + uWind * 0.004);
+    c = mix(c, skyAlong(reflect(-toEye, up_)) * vec3(0.84, 0.97, 1.08) * mix(0.5, 0.72, shade), clamp(flat_ * 1.6 * (0.88 + 0.24 * breath.g), 0.0, 0.8) * water * (1.0 - 0.75 * smoothstep(1500.0, 6000.0, far)));
+  }
+  #endif
   c = throughAir(quiet(c), vAt);
   #ifdef CUT
   gl_FragColor = vec4(c, clamp(solid, 0.0, 1.0));
@@ -468,7 +545,7 @@ export function finish(light: Light, kind: Finish, extra: Record<string, IUnifor
 export function shadowOf(light: Light, kind: Finish): ShaderMaterial {
   const cut = kind === 'leaves' || kind === 'stalks';
   return new ShaderMaterial({
-    name: `${kind} shadow`, vertexShader: SHADOW_VERTEX, fragmentShader: SHADOW_FRAGMENT, uniforms: light.uniforms, defines: cut ? { CUT: '' } : {},
+    name: `${kind} shadow`, vertexShader: SHADOW_VERTEX, fragmentShader: SHADOW_FRAGMENT, uniforms: light.uniforms, defines: cut ? { CUT: '' } : kind === 'crop' ? { CROP: '' } : {},
     side: DoubleSide, colorWrite: false,
   });
 }
@@ -530,6 +607,15 @@ export function skyMaterial(light: Light): ShaderMaterial {
         vec2 p = d.xz / up * 0.05;
         float veil = texture2D(uClouds, p * vec2(0.5, 1.7) + vec2(uWind * 0.0004, 0.2)).g * 0.6 + texture2D(uClouds, p * vec2(1.6, 5.0) + 0.3).b * 0.4;
         c = mix(c, uSkyEdge * 1.15 + uGlow * 0.12, smoothstep(0.5, 0.85, veil) * smoothstep(0.03, 0.2, d.y) * 0.5);
+        if (uBroken > 0.0) {
+          // Heaped cloud of the rains: bright where the sun gets at it, slate below, with holes of sky between.
+          vec2 q = d.xz / (up + 0.12) * 0.11 + vec2(uWind * 0.0005, 0.0);
+          float heap = texture2D(uClouds, q).g * 0.62 + texture2D(uClouds, q * 3.7 + 0.2).b * 0.26 + texture2D(uClouds, q * 11.0).b * 0.12;
+          float thick = smoothstep(0.43, 0.62, heap), deep_ = smoothstep(0.52, 0.74, heap);
+          float sunny = 0.5 + 0.5 * dot(d, uSun);
+          vec3 cloud_ = mix(uSkyEdge * 1.05 + uGlow * 0.16 * sunny, vec3(0.3, 0.335, 0.37), deep_ * 0.85);
+          c = mix(c, cloud_, thick * smoothstep(0.0, 0.05, d.y) * 0.92 * uBroken);
+        }
         float s = max(dot(d, uSun), 0.0);
         c += uGlow * smoothstep(0.99985, 0.99995, s) * 16.0;
         // The dust that lies on the land lies on the foot of the sky as well.
@@ -588,6 +674,8 @@ export function puffMaterial(light: Light): ShaderMaterial {
       attribute vec4 iWay;  // heading of the thing that raises it, metres of its way, metres a second, where in it
       attribute vec4 iPuff; // seconds it lasts, size at the end, rise, how thick
       attribute vec3 iInk;
+      attribute vec2 iWhen; // between which times of the year
+      uniform vec4 uYear;
       varying vec2 vUv; varying float vThick; varying vec3 vAt; varying vec3 vInk; varying float vSeed;
       void main() {
         float life = iPuff.x;
@@ -600,7 +688,7 @@ export function puffMaterial(light: Light): ShaderMaterial {
           at.xz += vec2(sin(iWay.x), cos(iWay.x)) * s;
         }
         float t = age / life;
-        float size = iPuff.y * (0.12 + 0.88 * sqrt(t));
+        float size = iPuff.y * (0.12 + 0.88 * sqrt(t)) * step(iWhen.x, uYear.x) * step(uYear.x, iWhen.y);
         at += vec3(1.7, iPuff.z, 0.8) * age * (0.6 + 0.5 * fract(iFrom.w * 7.3)) + vec3(sin(iFrom.w * 40.0), 0.0, cos(iFrom.w * 31.0)) * size * 0.3;
         vec3 v = normalize(at - uEye);
         vec3 r = normalize(cross(v, vec3(0.0, 1.0, 0.0)));

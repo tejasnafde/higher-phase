@@ -60,6 +60,10 @@ export function createLight(anisotropy: number): Light {
       uQuiet: { value: 0 },
       uWet: { value: 0 },
       uFog: { value: 0 },
+      uBroken: { value: 0 },
+      uYear: { value: new Vector4(0, 1, 0, 1) },
+      uMean: { value: new Vector3(1, 1, 1) },
+      uLush: { value: 0 },
       uFogOn: { value: new Vector4(0, 0, 1, 0) },
       uAnchors: { value: Array.from({ length: ANCHORS }, () => new Vector4()) },
       uLean: { value: [new Vector3(), new Vector3()] },
@@ -102,6 +106,8 @@ uniform float uHaze;
 // Rain on the ground, and fog: how thick, and the two ends of the line it lies on.
 uniform float uWet;
 uniform float uFog;
+// Broken cloud of the rains, 0 to 1.
+uniform float uBroken;
 uniform vec4 uFogOn;
 // How far the land steps back behind what is printed over it, 0 to 1.
 uniform float uQuiet;
@@ -177,7 +183,7 @@ float sunOn(vec3 at, vec3 n) {
 float cloudOver(vec3 at) {
   float c = texture2D(uClouds, at.xz / 5200.0 + vec2(uWind * 0.0011, 0.13)).r;
   // From high up the same few clouds would show as a pattern.
-  return 1.0 - 0.34 * smoothstep(0.56, 0.82, c) * (1.0 - smoothstep(7000.0, 18000.0, uEye.y));
+  return 1.0 - (0.34 + 0.3 * uBroken) * smoothstep(0.56 - 0.13 * uBroken, 0.82 - 0.2 * uBroken, c) * (1.0 - smoothstep(7000.0, 18000.0, uEye.y));
 }
 vec3 ambientOn(vec3 n) {
   float up = n.y * 0.5 + 0.5;

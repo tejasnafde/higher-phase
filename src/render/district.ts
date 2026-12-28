@@ -2,7 +2,7 @@
 // small steps, so that the first picture does not wait for the whole country,
 // and it is taken out of the picture when the camera is far from it.
 import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Material, type Object3D } from 'three';
-import type { Layout, Puff } from './lay';
+import type { Layout, Puff, Town } from './lay';
 import { wires } from './models/landmarks';
 import type { Palette } from './palette';
 import type { Rect } from './place';
@@ -10,14 +10,16 @@ import { GRADES } from './pace';
 import { Headroom, LOW } from './headroom';
 import { without, type Crop, type Parcel } from './plain/parcels';
 import { modelOf, type ModelKey } from './registry';
+import { KIND } from './season';
 import { Scatter, type Stand } from './scatter';
 import { pack } from './solid';
 import type { Stage } from './stage';
 import { SURFACE, type Surface } from './surfaces';
 
 const LOOK: Readonly<Record<Crop, Surface>> = { wheat: 'wheat', cut: 'stubble', stubble: 'stubble', fodder: 'fodder', cane: 'fodder', ploughed: 'furrow' };
+const KINDS: Readonly<Record<Crop, number>> = { wheat: KIND.main, cut: KIND.cut, stubble: KIND.cut, fodder: KIND.always, cane: KIND.always, ploughed: KIND.ploughed };
 
-/** One mesh for many parcels: a top, and sides where they can be seen. */
+/** One mesh for many parcels: a top, and sides where they can be seen. What stands on them the shader works out from the time of year; uv is in metres. */
 function fields(parcels: readonly Parcel[], sides: boolean): BufferGeometry {
   const faces = sides ? 5 : 1;
   const n = parcels.length * faces;
@@ -26,20 +28,24 @@ function fields(parcels: readonly Parcel[], sides: boolean): BufferGeometry {
   const uv = new Float32Array(n * 8);
   const tone = new Uint8Array(n * 16);
   const bend = new Uint8Array(n * 16);
+  const lot = new Uint8Array(n * 16);
   const index = new Uint32Array(n * 6);
   let v = 0;
   let q = 0;
   const face = (p: Parcel, c: readonly (readonly [number, number, number])[], normal: readonly [number, number, number], uvs: readonly (readonly [number, number])[], open: readonly [number, number]): void => {
     const [r, g, b] = pack(p.colour);
-    const { layer, size } = SURFACE[LOOK[p.crop]];
+    const { layer } = SURFACE[LOOK[p.crop]];
+    const wide = p.drilled === 'x' ? p.z1 - p.z0 : p.x1 - p.x0;
+    const long = p.drilled === 'x' ? p.x1 - p.x0 : p.z1 - p.z0;
     for (let k = 0; k < 4; k += 1) {
       pos.set(c[k] as readonly [number, number, number], (v + k) * 3);
       nor.set([normal[0] * 127, normal[1] * 127, normal[2] * 127, 0], (v + k) * 4);
       const t = uvs[k] as readonly [number, number];
-      uv.set([t[0] / size, t[1] / size], (v + k) * 2);
+      uv.set(t, (v + k) * 2);
       tone.set([r, g, b, layer], (v + k) * 4);
       // For crops these say which way the drills run; see CROP in material.ts.
       bend.set([p.drilled === 'x' ? 255 : 128, 0, p.drilled === 'x' ? 128 : 255, (k < 2 ? open[0] : open[1]) * 255], (v + k) * 4);
+      lot.set([Math.round(p.own * 255), KINDS[p.crop], Math.min(255, wide), Math.min(255, long)], (v + k) * 4);
     }
     index.set([v, v + 1, v + 2, v, v + 2, v + 3], q);
     v += 4;
@@ -63,6 +69,7 @@ function fields(parcels: readonly Parcel[], sides: boolean): BufferGeometry {
   g.setAttribute('uv', new BufferAttribute(uv, 2));
   g.setAttribute('tone', new BufferAttribute(tone, 4, true));
   g.setAttribute('bend', new BufferAttribute(bend, 4, true));
+  g.setAttribute('lot', new BufferAttribute(lot, 4));
   g.setIndex(new BufferAttribute(index, 1));
   g.computeBoundingSphere();
   return g;
@@ -111,12 +118,14 @@ function puffs(list: readonly Puff[]): InstancedBufferGeometry {
   const way: number[] = [];
   const puff: number[] = [];
   const ink: number[] = [];
+  const when: number[] = [];
   for (const p of list) {
     for (let i = 0; i < p.many; i += 1) {
       from.push(p.x, p.y, p.z, (i + 0.5) / p.many);
       way.push(...(p.way ?? [0, 0, 0, 0]));
       puff.push(p.life, p.size, p.rise, p.thick);
       ink.push(...p.ink);
+      when.push(...(p.when ?? [-1, 9]));
     }
   }
   const g = new InstancedBufferGeometry();
@@ -125,6 +134,7 @@ function puffs(list: readonly Puff[]): InstancedBufferGeometry {
   g.setAttribute('iFrom', new InstancedBufferAttribute(new Float32Array(from), 4));
   g.setAttribute('iWay', new InstancedBufferAttribute(new Float32Array(way), 4));
   g.setAttribute('iPuff', new InstancedBufferAttribute(new Float32Array(puff), 4));
+  g.setAttribute('iWhen', new InstancedBufferAttribute(new Float32Array(when), 2));
   g.setAttribute('iInk', new InstancedBufferAttribute(new Float32Array(ink), 3));
   g.instanceCount = from.length / 4;
   return g;
@@ -140,8 +150,13 @@ export class District {
   private readonly own: { mesh: Object3D; geometry: BufferGeometry }[] = [];
   /** What was sown at first, the meshes of what is sown now, and which land was taken out. */
   private sown: readonly Parcel[] = [];
+  /** The fields of the country round it, their mesh, and where a flood has been. */
+  private country: readonly Parcel[] = [];
+  private outer: { mesh: Object3D; geometry: BufferGeometry } | null = null;
+  private spoilt: readonly Town[] = [];
   private sheets: { mesh: Object3D; geometry: BufferGeometry }[] = [];
   private cut = '';
+  private at = 0;
   /** Whether the camera is near enough for it to be drawn. */
   seen = true;
   /** Whether all of it stands. */
@@ -163,6 +178,20 @@ export class District {
     this.show(fields(parcels, true), this.palette.crop, this.palette.cropShadow, 4);
     this.sheets = this.own.slice(from);
   }
+  private sowFar(): void {
+    const { spoilt } = this;
+    const left = spoilt.length === 0 ? this.country : this.country.filter((p) => !spoilt.some((s) => Math.hypot(Math.max(p.x0 - s.x, 0, s.x - p.x1), Math.max(p.z0 - s.z, 0, s.z - p.z1)) < s.r));
+    if (this.outer) { this.outer.mesh.removeFromParent(); this.outer.geometry.dispose(); this.own.splice(this.own.indexOf(this.outer), 1); this.outer = null; }
+    if (left.length === 0) return;
+    this.show(fields(left, false), this.palette.crop, undefined, 4);
+    this.outer = this.own[this.own.length - 1] ?? null;
+  }
+  /** Whole fields go where a flood has been over them, and come back when it is made good. */
+  spoil(places: readonly Town[]): void {
+    const touched = [...places, ...this.spoilt].some((s) => this.country.some((p) => Math.hypot(Math.max(p.x0 - s.x, 0, s.x - p.x1), Math.max(p.z0 - s.z, 0, s.z - p.z1)) < s.r));
+    this.spoilt = places;
+    if (touched) this.sowFar();
+  }
   /** Clears the ground for what is built on it: things that stand on those cells go, and nothing is sown there. */
   cover(cells: ReadonlySet<number>, holes: readonly Rect[]): void {
     this.scatter.cover(cells);
@@ -179,7 +208,8 @@ export class District {
     const solid = p.pair('solid');
     this.sown = plan.parcels.near;
     if (this.sown.length > 0) this.sow(this.sown);
-    if (plan.parcels.far.length > 0) this.show(fields(plan.parcels.far, false), p.crop, undefined, 4);
+    this.country = plan.parcels.far;
+    this.sowFar();
     yield;
     for (const b of plan.bodies) {
       if (b.triangles === 0) continue;
@@ -191,14 +221,23 @@ export class District {
     for (const q of plan.ponds) this.show(pool(q), p.still);
     yield;
     for (const [key, list] of plan.stands) {
-      this.scatter.add(key, modelOf(key), list);
-      this.stand(key, list);
+      const always = list.filter((s) => !s.when);
+      this.scatter.add(key, modelOf(key), always);
+      this.stand(key, always);
+      // Who works in the fields comes and goes with the season, and is kept apart: only they have to be asked.
+      this.scatter.add(key, modelOf(key), list.filter((s) => s.when));
       yield;
     }
     if (plan.spans.length > 0) this.show(wires(plan.spans), p.wire, undefined, 20);
     if (plan.puffs.length > 0) this.show(puffs(plan.puffs), p.puff, undefined, 21).frustumCulled = false;
+    this.turn(this.at);
     this.scatter.stir();
     this.whole = true;
+  }
+  /** The time of year has moved on, from 0 to 4: those whose work it is now are there. */
+  turn(at: number): void {
+    this.at = at;
+    this.scatter.turn(at);
   }
   /** Notes how high things of a sort stand. What moves is not noted: it is gone before the camera is there. */
   private stand(key: ModelKey, list: readonly Stand[]): void {

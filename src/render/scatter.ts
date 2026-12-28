@@ -39,6 +39,8 @@ export interface Stand {
   own?: number;
   /** The way it goes: metres forward from where it stands, metres a second, where in it, and stride. With 0 metres: strokes a second. */
   walk?: readonly [number, number, number, number];
+  /** It is there only between these times of the year, from 0 to 4. */
+  when?: readonly [from: number, to: number];
   /** The cell of ground it dresses. It makes way when something is built there. */
   cell?: number;
 }
@@ -113,6 +115,9 @@ function within(sides: Float64Array, x: number, y: number, z: number, r: number)
 }
 
 class Flock {
+  /** From when to when in the year each of them is there; null when all of them always are. */
+  private readonly when: Float32Array | null;
+  private away: Uint8Array | null = null;
   private readonly n: number;
   private readonly mat: Float32Array;
   private readonly tint: Uint8Array;
@@ -141,6 +146,8 @@ class Flock {
     this.ball = new Float32Array(n * 4);
     this.cell = new Int32Array(n);
     this.hidden = new Uint8Array(n);
+    this.when = sorted.some((s) => s.when) ? new Float32Array(sorted.flatMap((s) => s.when ?? [-1, 9])) : null;
+    if (this.when) { this.away = new Uint8Array(n).fill(1); this.hidden.fill(1); }
     const first = model.lods[0] as Model['lods'][number];
     const sphere = first.geometry.boundingSphere;
     const reach = sphere ? sphere.radius + Math.hypot(sphere.center.x, sphere.center.z) * 0.5 : 5;
@@ -188,7 +195,21 @@ class Flock {
 
   /** Hides what dresses cells that something else now covers. */
   cover(cells: ReadonlySet<number>): void {
-    for (let i = 0; i < this.n; i += 1) this.hidden[i] = cells.has(this.cell[i] as number) ? 1 : 0;
+    this.covered = cells;
+    for (let i = 0; i < this.n; i += 1) this.hidden[i] = this.away?.[i] === 1 || cells.has(this.cell[i] as number) ? 1 : 0;
+  }
+  private covered: ReadonlySet<number> = new Set();
+  /** Sends home those whose time of the year is over and calls out those whose time it is. Whether anything changed. */
+  turn(at: number): boolean {
+    const { when, away } = this;
+    if (!when || !away) return false;
+    let moved = false;
+    for (let i = 0; i < this.n; i += 1) {
+      const gone = at >= (when[i * 2] as number) && at < (when[i * 2 + 1] as number) ? 0 : 1;
+      if (gone !== away[i]) { away[i] = gone; moved = true; }
+    }
+    if (moved) this.cover(this.covered);
+    return moved;
   }
 
   /** Puts one of them into a crowd. The arrays are handed in, and nothing is made, not even a pair to take apart: this runs for thousands in a frame. */
@@ -312,6 +333,12 @@ export class Scatter {
   constructor(private readonly stage: Stage, private readonly palette: Palette) {}
   add(name: string, model: Model, stands: readonly Stand[]): void {
     if (stands.length > 0) this.flocks.push(new Flock(name, model, stands, this.palette.pair(model.finish), this.stage));
+  }
+  /** Sends home whose time of the year is over, and calls out whose time it is. */
+  turn(at: number): void {
+    let moved = false;
+    for (const f of this.flocks) if (f.turn(at)) moved = true;
+    if (moved) this.stir();
   }
   cover(cells: ReadonlySet<number>): void {
     for (const f of this.flocks) f.cover(cells);

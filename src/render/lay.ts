@@ -16,7 +16,7 @@ import type { Stand } from './scatter';
 import type { Solid, P3 } from './solid';
 
 /** One source of dust or smoke. */
-export interface Puff { x: number; y: number; z: number; way?: readonly [number, number, number, number]; life: number; size: number; rise: number; thick: number; ink: readonly [number, number, number]; many: number }
+export interface Puff { x: number; y: number; z: number; way?: readonly [number, number, number, number]; life: number; size: number; rise: number; thick: number; ink: readonly [number, number, number]; many: number; /** It rises only between these times of the year, from 0 to 4. */ when?: readonly [number, number] }
 export interface Span { from: P3; to: P3; sag: number; r: number }
 
 /** A district as it is laid out, before anything is drawn. */

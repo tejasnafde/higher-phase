@@ -82,6 +82,19 @@ export const MACHINES = {
     trolley(g, 0, 'grain');
     return trailed(g, distant('grain', false));
   },
+  /** A tractor with a seed drill: a hopper across the whole width, and the discs that open the furrows. */
+  seedDrill: (): Model => {
+    const g = new Solid();
+    tractor(g, 1.2);
+    g.paint('#2f6d4f', 'enamel').box(-1.15, 0.75, -2.3, 1.15, 1.25, -1.75);
+    g.paint('#cfc6b0', 'plain').box(-1.2, 0.5, -2.5, 1.2, 0.6, -2.4).box(-0.06, 0.45, -1.8, 0.06, 0.58, -0.6);
+    g.paint('#4a4540', 'plain');
+    for (let i = 0; i < 9; i += 1) g.box(-1.1 + i * 0.27, 0.05, -2.52, -1.04 + i * 0.27, 0.75, -2.3);
+    const far = new Solid();
+    tractor(far, 1.2);
+    far.paint('#2f6d4f', 'enamel').box(-1.15, 0.5, -2.4, 1.15, 1.25, -1.75);
+    return trailed(g, far);
+  },
   /** The combine that goes from farm to farm in April. */
   combine: (): Model => {
     const g = new Solid();

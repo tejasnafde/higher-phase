@@ -3,6 +3,7 @@
 // rest follows a few milliseconds at a time.
 import type { Frame } from '../shared/net';
 import type { GroundDef, MapDef, StretchState } from '../shared/works';
+import { lowPlace, RUINED } from './breach';
 import { District } from './district';
 import { layCountry, layingLines, layLines, stationsOf } from './grounds/country';
 import { layHarbour } from './grounds/harbour';
@@ -22,6 +23,7 @@ import { ParcelMap } from './plain/parcels';
 import { clearOf } from './rails';
 import { Sites } from './sites';
 import { SHEET } from './region';
+import type { Year } from './season';
 import type { Stand } from './scatter';
 import type { Stage } from './stage';
 
@@ -52,8 +54,12 @@ export class World {
   private readonly todo: Generator<void>[] = [];
   /** How far the land stays plain round each ground: to the edge of its fields, or only round the ground when they are not drawn. */
   private readonly reaches: { i: number; key: string; near: Rect; far: Rect; is: boolean | null }[] = [];
+  /** The time of year that the fields and those who work in them were last told. */
+  private at = Number.NaN;
   private lines: District | null = null;
   private linesAre = '';
+  /** Where water has been over the fields. */
+  private spoilt: Town[] = [];
   private begun = false;
   /** The towns by the stations; nothing is sown where they stand. */
   private readonly stations: Town[];
@@ -95,7 +101,9 @@ export class World {
     if (ground.id !== 0) yield;
     const district = new District(this.stage, this.palette, outer);
     this.districts.set(ground.key, district);
+    district.spoil(this.spoilt);
     yield* district.raise(plan);
+    district.turn(Number.isNaN(this.at) ? 0 : this.at);
     if (plan.parcels.near.length > 0) this.crop.sow(new ParcelMap(plan.parcels.near, plan.map.area));
   }
   private *between(): Generator<void> {
@@ -109,6 +117,8 @@ export class World {
     const now = states.map((s) => `${s.tracks}${s.loops}${s.damage ? 'x' : ''}`).join();
     if (now === this.linesAre) return;
     this.linesAre = now;
+    this.spoilt = states.filter((s) => s.damage).map((s) => { const way = new Way(this.network.lines[s.id] as Flat[]); return { ...way.at(way.length * lowPlace(s.loops), { x: 0, z: 0 }), r: RUINED }; });
+    for (const d of this.districts.values()) d.spoil(this.spoilt);
     const next = new District(this.stage, this.palette, { x0: -9700, z0: -10000, x1: 7600, z1: 11500 });
     if (!this.lines) { this.lines = next; for (const _ of next.raise(layLines(this.network, states))) void _; return; }
     // The new line is made beside the old one, a part at a time, so that no frame waits for it.
@@ -124,6 +134,13 @@ export class World {
     if (is !== this.linesAre) { next.dispose(); return; }
     this.lines?.dispose();
     this.lines = next;
+  }
+  /** The time of the year and what the land is under. Call for each frame; most of the time it is nearly nothing. */
+  season(year: Year): void {
+    this.crop.year(year);
+    if (Math.abs(year.at - this.at) < 0.004) return;
+    this.at = year.at;
+    for (const d of this.districts.values()) d.turn(year.at);
   }
   /** What a player may ask for next is made before it is asked for. */
   private *ready(): Generator<void> {

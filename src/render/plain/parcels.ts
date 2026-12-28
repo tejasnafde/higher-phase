@@ -2,7 +2,7 @@
 // is still worked in strips and squares with a low bund between. A block of
 // fields is split again and again until the pieces are the size one household
 // or cooperative works, and each piece gets its crop. Pure and seeded.
-import { chance, type Chance } from '../chance';
+import { chance, hash2, type Chance } from '../chance';
 import type { Rect } from '../place';
 
 /** What stands on a parcel in the second week of April. */
@@ -15,6 +15,8 @@ export interface Parcel extends Rect {
   /** Metres it stands high. */
   height: number;
   colour: string;
+  /** Its own chance, 0 to 1: when in the season its work is done, and what is planted on it. */
+  own: number;
 }
 
 export const HEIGHT: Readonly<Record<Crop, number>> = { wheat: 0.6, cut: 0.1, stubble: 0.12, fodder: 0.55, cane: 2.3, ploughed: 0.12 };
@@ -60,7 +62,7 @@ export function split(block: Rect, most: number, rnd: Chance, out: Parcel[] = []
     return out;
   }
   const c = crop(rnd);
-  out.push({ ...block, crop: c, drilled: w >= d ? 'x' : 'z', height: HEIGHT[c] * rnd.span(0.94, 1.06), colour: rnd.of(COLOURS[c]) });
+  out.push({ ...block, crop: c, drilled: w >= d ? 'x' : 'z', height: HEIGHT[c] * rnd.span(0.94, 1.06), colour: rnd.of(COLOURS[c]), own: Math.round(hash2(Math.round(block.x0), Math.round(block.z0), 19) * 255) / 255 });
   return out;
 }
 

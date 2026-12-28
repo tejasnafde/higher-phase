@@ -10,7 +10,7 @@ import { EASE, GAP, keeping, shifted, STATION, Way, type Network } from '../netw
 import type { Flat } from '../place';
 import { track, turnAlong, wideBed, wire } from '../rails';
 import { Solid } from '../solid';
-import { BREACH, lowPlace } from '../weather';
+import { BREACH, layBreach, lowPlace } from '../breach';
 
 const NOWHERE = { at: { x: 0, y: 0 }, cell: 100, rows: [''] };
 /** Metres a passing loop is long, its straight part. */
@@ -99,9 +99,10 @@ export function* layingLines(net: Network, states: readonly StretchState[]): Gen
     const at = line.map((_, i) => (i / (line.length - 1)) * length);
     const keep = (i: number): number => keeping(at[i] as number, length, tracks, opens);
     const loop = (i: number): number => Math.max(0, ...loops.map((l) => { const t = Math.min(1, Math.max(0, (LOOP / 2 + EASE - Math.abs((at[i] as number) - l * length)) / EASE)); return GAP * t * t * (3 - 2 * t); }));
-    // Where a bank is washed out the bed is gone, and the rails end a little past its edge.
+    // Where a bank is washed out the bed is gone, and the rails hang over what is left of it.
     const gone = state?.damage ? length * lowPlace(state.loops) : -1e6;
     const lost = (i: number, by: number): boolean => Math.abs((at[i] as number) - gone) < by;
+    const torn: { i: number; on: number }[] = [];
     let begin = 0;
     for (let i = 0; i <= line.length; i += 1) {
       if (i < line.length && !lost(i, BREACH)) continue;
@@ -109,28 +110,17 @@ export function* layingLines(net: Network, states: readonly StretchState[]): Gen
       begin = i + 1;
       if (i - from < 2) continue;
       wideBed(g, line.slice(from, i), (k) => -keep(k + from), (k) => Math.max(keep(k + from), loop(k + from)));
-      // The torn end slides into the water.
-      for (const [end, on] of [[from, -1], [i - 1, 1]] as const) {
-        if (!lost(end, BREACH + 26)) continue;
-        const p = line[end] as Flat;
-        const q = line[end - on] as Flat;
-        const l = Math.hypot(p.x - q.x, p.z - q.z) || 1;
-        const [hx, hz] = [(p.x - q.x) / l, (p.z - q.z) / l];
-        const spot = (along: number, side: number, y: number): [number, number, number] => [p.x + hx * along - hz * side, y, p.z + hz * along + hx * side];
-        g.paint('#6f5338', 'soil');
-        for (const [a, b] of [[-7, -2.4], [-2.4, 1.2], [1.2, 6.5]] as const) {
-          const [ya, yb] = [Math.abs(a) > 5 ? 0.2 : TRACK_Y, Math.abs(b) > 5 ? 0.2 : TRACK_Y];
-          const [ra, rb] = [6 + 3 * Math.abs(Math.sin(end + a)), 6 + 3 * Math.abs(Math.sin(end + b))];
-          const four = [spot(0, a, ya), spot(0, b, yb), spot(rb, b, -0.05), spot(ra, a, -0.05)] as const;
-          g.quad(four[0], four[1], four[2], four[3]);
-        }
-      }
+      for (const [end, on] of [[from, -1], [i - 1, 1]] as const) if (lost(end, BREACH + 14)) torn.push({ i: end, on });
+    }
+    if (torn.length === 2) {
+      const ends = torn.map(({ i, on }) => { const p = line[i] as Flat; const q = line[i - on] as Flat; return { at: p, turn: turnAlong(q, p), reach: Math.abs((at[i] as number) - gone) }; });
+      layBreach(g, ends, TRACK_Y, torn.map(({ i, on }) => (keep(i) > 0.02 ? [-keep(i) * on, keep(i) * on] : [0])));
     }
     // Where the two tracks have run together one is drawn, not two on one spot.
     const part = (off: (i: number) => number, shown: (i: number) => boolean): void => {
       const all = shifted(line, (_, i) => off(i));
       let run: Flat[] = [];
-      for (let i = 0; i <= all.length; i += 1) { if (i < all.length && shown(i) && !lost(i, BREACH - 14)) run.push(all[i] as Flat); else { if (run.length > 1) track(kit, run); run = []; } }
+      for (let i = 0; i <= all.length; i += 1) { if (i < all.length && shown(i) && !lost(i, BREACH)) run.push(all[i] as Flat); else { if (run.length > 1) track(kit, run); run = []; } }
     };
     part((i) => -keep(i), () => true);
     part(keep, (i) => keep(i) > 0.02);

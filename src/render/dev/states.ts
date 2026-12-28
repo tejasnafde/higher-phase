@@ -118,6 +118,25 @@ function weather(s: Made, round: number, progress: number, came: Readonly<Record
 }
 const washed = (s: Made): Made => { const k = s.works.stretches.find((r) => r.id === STRETCH.ambalaSaharanpur); if (k) k.damage = fx(2); return s; };
 
+/** The fields at a time of the year, with so much of the summer's land under paddy; the year before went the same way. */
+const fields = (round: number, progress: number, paddy = 1, wheat = 1): Made => {
+  const s = busy(fresh());
+  s.clock.round = round;
+  s.clock.progress = progress;
+  s.clock.phase = 'dispatch';
+  const id = (key: string): number => grainLine.processes.findIndex((p) => p.key === key);
+  const plan = (key: string, season: number, runs: number): void => {
+    s.planned.runs = s.planned.runs.filter((r) => r.process !== id(key));
+    s.planned.runs.push({ site: SITE.fields, process: id(key) as (typeof s.planned.runs)[number]['process'], byRound: [0, 1, 2, 3].map((i) => fx(i === season ? runs : 0)) });
+  };
+  plan('paddy', 1, paddy);
+  plan('otherCrop', 1, 1 - paddy);
+  plan('sowWheat', 2, wheat * 2);
+  s.planned.runs.sort((a, b) => a.site - b.site || a.process - b.process);
+  if (round % 4 === 3) s.actual.runs.push({ id: 900 as (typeof s.actual.runs)[number]['id'], site: SITE.fields, process: id('sowWheat') as (typeof s.actual.runs)[number]['process'], runs: fx(wheat * 2), startedRound: round - 1, postsRound: round + 1, served: [] } as (typeof s.actual.runs)[number]);
+  return s;
+};
+
 /** Every state by name, for ?state=. */
 export const STATES: Readonly<Record<string, () => WorldState>> = {
   opening: fresh,
@@ -126,8 +145,22 @@ export const STATES: Readonly<Record<string, () => WorldState>> = {
   afterRain: () => weather(full(), 4, 165, { harvestRain: 'heavy' }),
   flood: () => weather(full(), 5, 260, { monsoon: 'ordinary', waterOnTheLine: 'slow' }),
   washout: () => weather(washed(full()), 5, 190, { monsoon: 'ordinary', waterOnTheLine: 'washout' }),
+  /** The gangs are at the bank. */
+  mending: () => { const s = washed(full()); project(s, { kind: 'line', work: LINE_WORK.repair, place: { kind: 'stretch', stretch: STRETCH.ambalaSaharanpur } }, SITE.yard, { stage: 0, done: fx(0.2), shiftsLast: fx(9) }); return weather(s, 5, 120, { waterOnTheLine: 'washout' }); },
   fog: () => weather(full(), 7, 120, { winterFog: 'thick' }),
   busy: () => busy(fresh()),
+  stubble: () => fields(4, 520),
+  /** The paddy goes in: water in the bunds, people planting. */
+  planting: () => fields(1, 110),
+  paddy: () => fields(1, 330),
+  /** The council gave up the paddy, or half of it. */
+  maize: () => fields(1, 330, 0),
+  half: () => fields(1, 330, 0.5),
+  reaping: () => fields(2, 90),
+  sowing: () => fields(2, 400),
+  wheat: () => fields(3, 300),
+  /** Half of the seed was eaten. */
+  halfSown: () => fields(3, 300, 1, 0.5),
   full,
   strained,
   /** A siding with a train on it. */

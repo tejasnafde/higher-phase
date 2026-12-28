@@ -7,7 +7,8 @@ import { chance, hash2 } from '../chance';
 import type { Rect } from '../place';
 import type { Stage } from '../stage';
 import { pack, Solid } from '../solid';
-import type { ParcelMap } from './parcels';
+import { BEARS, heightOf, KIND, standing, SWEEP, toneOf, type Year } from '../season';
+import type { Parcel, ParcelMap } from './parcels';
 
 const STEP = 1.9;
 const REACH = 100;
@@ -27,7 +28,12 @@ function tuft(): Solid {
   return g;
 }
 
+const KINDS = { wheat: KIND.main, cut: KIND.cut, stubble: KIND.cut, ploughed: KIND.ploughed } as const;
+
 export class NearCrop {
+  private now: Year = { rounds: 0, at: 0, paddy: 1, rows: 0, wheat: 1 };
+  /** The time of year the tufts were set at. */
+  private set = Number.NaN;
   private readonly mesh: InstancedMesh;
   private readonly tint: InstancedBufferAttribute;
   private readonly m = new Matrix4();
@@ -52,6 +58,32 @@ export class NearCrop {
   sow(map: ParcelMap): void { this.maps.push(map); this.lastX = Number.NaN; }
   /** Takes land of a ground out of the fields, where something is built. */
   clear(ground: number, holes: readonly Rect[]): void { this.holes[ground] = holes; this.lastX = Number.NaN; }
+  /** The time of year. They are set anew when it shows, which is every second or so while the clock runs. */
+  year(year: Year): void {
+    const same = Math.abs(year.at - this.set) < 0.008 && Math.abs(year.paddy - this.now.paddy) + Math.abs(year.rows - this.now.rows) + Math.abs(year.wheat - this.now.wheat) < 0.01;
+    if (same) return;
+    this.now = { ...year };
+    this.set = year.at;
+    this.lastX = Number.NaN;
+  }
+  /** What stands at a point of a parcel, if it can be told from the sheet: its height and colour. */
+  private stalks(p: Parcel, x: number, z: number, out: { h: number; c: readonly [number, number, number] | null }): boolean {
+    if (p.crop === 'fodder' || p.crop === 'cane') return false;
+    const [off, wide] = p.drilled === 'x' ? [z - p.z0, p.z1 - p.z0] : [x - p.x0, p.x1 - p.x0];
+    // The same strips as on the sheet, whose uv runs the same way.
+    const place = Math.min(1, Math.max(0, (Math.floor(off / 4.4) * 4.4) / Math.max(wide, 1)));
+    const { now } = this;
+    const s = standing(p.own, KINDS[p.crop], now.at - SWEEP * (place - 0.5), now);
+    const { bears, grown } = s;
+    if (bears === BEARS.ripe) { out.h = p.height; out.c = null; return true; }
+    if (!(bears === BEARS.paddy || ((bears === BEARS.rows || bears === BEARS.young) && grown > 0.05))) return false;
+    out.h = heightOf(s, p.own, p.height) * (bears === BEARS.rows ? 0.75 : 1.05);
+    // A fifth of a tuft keeps the colour of straw, and light through it is warm; what is green has to be the greener for that.
+    const [r, g, b] = toneOf(s, p.own, now.at);
+    const green = Math.min(1, Math.max(0, (g / r - 0.8) * 2.2));
+    out.c = [Math.max(0.01, r * (1 - 0.26 * green) - 0.05 * green), g * (1 - 0.04 * green), b * (1 + 0.1 * green)];
+    return true;
+  }
   /** Sets the tufts round the land in front of the eye. */
   fill(heading: number): void {
     const eye = this.stage.camera.position;
@@ -70,6 +102,7 @@ export class NearCrop {
     const mats = this.mesh.instanceMatrix.array as Float32Array;
     const tints = this.tint.array as Uint8Array;
     let n = 0;
+    const got: { h: number; c: readonly [number, number, number] | null } = { h: 0, c: null };
     const [i0, i1, j0, j1] = [Math.floor((cx - reach) / STEP), Math.ceil((cx + reach) / STEP), Math.floor((cz - reach) / STEP), Math.ceil((cz + reach) / STEP)];
     for (let j = j0; j <= j1 && n < MOST; j += 1) {
       for (let i = i0; i <= i1 && n < MOST; i += 1) {
@@ -79,17 +112,17 @@ export class NearCrop {
         if (square > REACH * REACH || (x - cx) * (x - cx) + (z - cz) * (z - cz) > reach * reach) continue;
         const far = Math.sqrt(square);
         const p = parcels?.at(x, z);
-        if (!p || p.crop !== 'wheat' || (this.near.length > 0 && this.near.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1))) continue;
+        if (!p || !this.stalks(p, x, z, got) || (this.near.length > 0 && this.near.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1))) continue;
         const own = hash2(i, j, 5);
         // Towards the edge of the circle the tufts sink into the sheet.
         const sink = Math.min(1, (REACH - far) / 30);
-        const h = p.height * (1.5 + own * 0.14) * (0.62 + 0.38 * sink);
+        const h = got.h * (1.5 + own * 0.14) * (0.62 + 0.38 * sink);
         const along = p.drilled === 'x';
         const flip = own > 0.5 ? 1 : -1;
         if (along) this.m.set(flip, 0, 0, x, 0, h, 0, 0, 0, 0, flip, z, 0, 0, 0, 1);
         else this.m.set(0, 0, flip, x, 0, h, 0, 0, -flip, 0, 0, z, 0, 0, 0, 1);
         this.m.toArray(mats, n * 16);
-        const [r, g, b] = pack(p.colour);
+        const [r, g, b] = got.c ? [Math.sqrt(got.c[0]) * 255, Math.sqrt(got.c[1]) * 255, Math.sqrt(got.c[2]) * 255] : pack(p.colour);
         tints[n * 4] = r;
         tints[n * 4 + 1] = g;
         tints[n * 4 + 2] = b;

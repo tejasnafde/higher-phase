@@ -12,7 +12,7 @@ import { Way, type Network } from './network';
 import { flatOf, groundRect, type Flat } from './place';
 import { inkMaterial, sheet } from './print';
 import type { Stage } from './stage';
-import { lowPlace } from './weather';
+import { lowPlace } from './breach';
 
 const CREAM = colour('#f3e8cb');
 const DARK = colour('#1c1e21');
