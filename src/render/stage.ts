@@ -4,7 +4,7 @@
 import {
   BufferAttribute, BufferGeometry, Camera, Color, DepthTexture, Group, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
   NoBlending, OrthographicCamera, PerspectiveCamera, RedFormat, RGBFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, UnsignedIntType, Vector2, Vector3,
-  WebGLRenderer, WebGLRenderTarget, type InstancedMesh, type Texture, type Vector4,
+  WebGLRenderer, WebGLRenderTarget, type InstancedBufferGeometry, type InstancedMesh, type LineSegments, type Texture, type Vector4,
 } from 'three';
 import { eyeOf, LENS, type Pose } from './camera';
 import { followFold, type Fold } from './fold';
@@ -254,8 +254,13 @@ export class Stage {
   private expose(): void {
     const grade = GRADES[this.quality];
     const r = Math.min(this.ratio, grade.ratio);
-    this.renderer.setPixelRatio(r);
-    this.renderer.setSize(this.width, this.height, false);
+    // The canvas goes by the grade that was picked. When the pace goes to low by itself only the film gets smaller and the last pass draws it larger: to resize a canvas can stop the picture.
+    const shown = Math.min(this.ratio, GRADES[this.picked].ratio);
+    const { domElement: canvas } = this.renderer;
+    if (this.renderer.getPixelRatio() !== shown || canvas.width !== Math.floor(this.width * shown) || canvas.height !== Math.floor(this.height * shown)) {
+      this.renderer.setPixelRatio(shown);
+      this.renderer.setSize(this.width, this.height, false);
+    }
     const w = Math.max(1, Math.floor(this.width * r));
     const h = Math.max(1, Math.floor(this.height * r));
     this.film?.depthTexture?.dispose();
@@ -357,7 +362,7 @@ export class Stage {
     const all: { mesh: Mesh; camera: Camera }[] = [];
     for (const [scene, camera] of scenes) scene.traverse((o) => {
       const mesh = o as Mesh;
-      if (mesh.isMesh && !this.warmed.has(mesh) && mesh.geometry.attributes.position) all.push({ mesh, camera });
+      if ((mesh.isMesh || (o as LineSegments).isLineSegments) && !this.warmed.has(mesh) && mesh.geometry.attributes.position) all.push({ mesh, camera });
     });
     if (all.length === 0) return;
     // Shaders first, one for each sort of material. The driver makes them on threads of its own where it can.
@@ -395,12 +400,17 @@ export class Stage {
       mesh.visible = true;
       mesh.frustumCulled = false;
       if (crowd.isInstancedMesh && count === 0) crowd.count = 1;
+      // Nothing of none is drawn, and a shader is only finished when something is.
+      const many = mesh.geometry as InstancedBufferGeometry;
+      const none = many.isInstancedBufferGeometry && many.instanceCount === 0;
+      if (none) many.instanceCount = 1;
       renderer.setRenderTarget(targetFor(camera));
       renderer.render(mesh, camera);
       renderer.setRenderTarget(null);
       mesh.visible = seen;
       mesh.frustumCulled = culled;
       if (crowd.isInstancedMesh) crowd.count = count;
+      if (none) many.instanceCount = 0;
       yield;
     }
     for (const t of [small, shade]) { t.depthTexture?.dispose(); t.dispose(); }
