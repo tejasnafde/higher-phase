@@ -1,5 +1,5 @@
 // Who plays. A schedule is written before the game and never looks at it. The others look, in different ways.
-import { B, CARE, CHIPS, CLOTH, F, FOOD, HOMES, HOUSE, MACH, PERIOD, POWER, RAIL, ROUNDS, S, STEEL } from './figures.ts'
+import { B, CHIPS, CLOTH, F, HOMES, MACH, PERIOD, POWER, RAIL, ROUNDS, S, STEEL } from './figures.ts'
 import { CAUSES, div, gapOf, longest, meanDay, need, POWERS } from './world.ts'
 import type { Orders, Player, State } from './world.ts'
 
@@ -7,37 +7,38 @@ const K = CAUSES.length
 const clear = (o: Orders) => { o.teachers.length = 0; o.moves.length = 0; o.home = 0; o.force = 0 }
 
 // ---- fixed schedules -----------------------------------------------------------------------------
-// Eight plan periods. In each: a weight for every branch and every seat, four kinds of hours, stores, how many
-// kinds of site at once, coal shut, one standing teacher mission, one standing removal of plant, armed crews or not.
-// Over all periods: a table of seat by branch, two rows that bend the hours seat by seat, asking or ordering, the
-// size of pledges, and the round each power goes.
-const PER = 36, TABLE = 8 * PER, BEND = TABLE + S * B, LAST = BEND + S * 2
+// Eight five-year plans, written out in full. In each: the share of kits for every seat and branch, four kinds of
+// hours for every seat, who comes first, stores, how many kinds of site at once, coal shut, armed crews or not, a
+// standing teacher mission for every branch and two standing removals of plant. For all: asking or ordering, the size
+// of pledges, and the round each power goes. A schedule knows how a usual world opens. It never sees this one.
+export const PLAN = { w: 0, hours: S * B, share: S * B + S * 4, reserve: S * B + S * 5, open: S * B + S * 6, coal: S * B + S * 6 + 1, force: S * B + S * 6 + 2, teach: S * B + S * 6 + 3, move: S * B + S * 6 + 3 + B * 3 }
+export const PER = PLAN.move + 8
+const LAST = 8 * PER
 export const GENES = LAST + 2 + POWERS
-/** The highest value of each gene, plus one. */
+/** The highest value of each number, plus one. */
 export const TOPS: number[] = Array.from({ length: GENES }, (_, g) => {
-  if (g >= LAST + 2) return ROUNDS + 20
-  if (g === LAST + 1) return 1300
-  if (g === LAST) return 2
-  if (g >= TABLE) return 101
+  if (g >= LAST) return g === LAST ? 2 : g === LAST + 1 ? 1300 : ROUNDS + 20
   const k = g % PER
-  return k < 20 ? 101 : [181, 81, 51, 41, 5, 6, 61, S, S, B, 7, S, S, B, 5, 2][k - 20]!
+  if (k < PLAN.hours) return 20001
+  if (k < PLAN.share) return [181, 81, 61, 41][(k - PLAN.hours) % 4]!
+  if (k < PLAN.reserve) return 4001
+  if (k < PLAN.open) return 6
+  if (k < PLAN.teach) return [6, 61, 2][k - PLAN.open]!
+  if (k < PLAN.move) return [S, S, 7][(k - PLAN.teach) % 3]!
+  return [S, S, B, 5][(k - PLAN.move) % 4]!
 })
 export function schedule(genes: ArrayLike<number>): Player {
-  const g = (i: number) => genes[i]!
   return (s, o) => {
     clear(o)
-    const p = Math.min(7, div(s.t, PERIOD)) * PER
-    for (let i = 0; i < S; i++) {
-      for (let b = 0; b < B; b++) o.w[i * B + b] = g(p + b) * g(p + 10 + i) * g(TABLE + i * B + b)
-      o.hours[i * 4] = div(g(p + 20) * (g(BEND + i) + 50), 100); o.hours[i * 4 + 1] = g(p + 21)
-      o.hours[i * 4 + 2] = div(g(p + 22) * (g(BEND + S + i) + 50), 100); o.hours[i * 4 + 3] = g(p + 23)
-      o.reserve[i] = g(p + 24); o.share[i] = 500 + g(p + 10 + i) * 5
-    }
-    o.open = 1 + g(p + 25); o.coal = g(p + 26); o.force = g(p + 35)
-    if (g(p + 30)) o.teachers.push(g(p + 27), g(p + 28), g(p + 29), g(p + 30))
-    if (g(p + 34)) o.moves.push(g(p + 31), g(p + 32), g(p + 33), g(p + 34))
-    o.ask = g(LAST); o.pledge = g(LAST + 1)
-    for (let k = 0; k < POWERS; k++) o.retire[k] = s.t >= g(LAST + 2 + k) && (s.t - g(LAST + 2 + k)) % 4 === 0 ? 1 : 0
+    const p = Math.min(7, div(s.t, PERIOD)) * PER, g = (i: number) => genes[p + i]!
+    for (let c = 0; c < S * B; c++) o.w[c] = g(c)
+    for (let c = 0; c < S * 4; c++) o.hours[c] = g(PLAN.hours + c)
+    for (let i = 0; i < S; i++) { o.share[i] = g(PLAN.share + i); o.reserve[i] = g(PLAN.reserve + i) }
+    o.open = Math.max(1, g(PLAN.open)); o.coal = g(PLAN.coal); o.force = g(PLAN.force)
+    for (let b = 0; b < B; b++) if (g(PLAN.teach + b * 3 + 2)) o.teachers.push(g(PLAN.teach + b * 3), g(PLAN.teach + b * 3 + 1), b, g(PLAN.teach + b * 3 + 2))
+    for (let m = 0; m < 2; m++) if (g(PLAN.move + m * 4 + 3)) for (let k = 0; k < 4; k++) o.moves.push(g(PLAN.move + m * 4 + k))
+    o.ask = genes[LAST]!; o.pledge = genes[LAST + 1]!
+    for (let k = 0; k < POWERS; k++) o.retire[k] = s.t >= genes[LAST + 2 + k]! && (s.t - genes[LAST + 2 + k]!) % PERIOD === 0 ? 1 : 0
   }
 }
 
@@ -46,10 +47,9 @@ export function schedule(genes: ArrayLike<number>): Player {
 export interface Knobs {
   build: number; rest: number; learn: number; machines: number; stopMachines: number; level: number; reserve: number
   coal: number; teachers: number; moves: number; open: number; ask: number; base: number; govern: number; second: number
-  far: number // how near a seat must stand to be helped: 1000 = everyone alike, 0 = only itself
 }
-export const KNOBS: Knobs = { build: 90, rest: 12, learn: 24, machines: 60, stopMachines: 80, level: 2, reserve: 2, coal: 12, teachers: 2, moves: 1, open: 3, ask: 1, base: 100, govern: 2, second: 40, far: 1000 }
-export const KNOB_TOPS: Knobs = { build: 180, rest: 60, learn: 80, machines: 300, stopMachines: 160, level: 4, reserve: 5, coal: 60, teachers: 7, moves: 5, open: 6, ask: 2, base: 400, govern: 12, second: 300, far: 1001 }
+export const KNOBS: Knobs = { build: 140, rest: 3, learn: 45, machines: 40, stopMachines: 45, level: 1, reserve: 3, coal: 12, teachers: 5, moves: 2, open: 4, ask: 1, base: 350, govern: 6, second: 250 }
+export const KNOB_TOPS: Knobs = { build: 180, rest: 60, learn: 80, machines: 300, stopMachines: 160, level: 4, reserve: 5, coal: 60, teachers: 7, moves: 5, open: 6, ask: 2, base: 400, govern: 12, second: 300 }
 
 /** Looks at each seat's tightest limit and answers that one. Keeps stores, finishes what is begun, asks first. */
 export function careful(k: Knobs = KNOBS): Player {
@@ -68,7 +68,7 @@ export function careful(k: Knobs = KNOBS): Player {
       const force = div(k.build * s.adults[i]!, 100), full = work > force * 5 // enough begun already
       const lost = (c: number) => s.lost[i * K + c]!
       for (let b = 0; b <= CLOTH; b++) {
-        const gain = div((F.save[b]! * (b === CARE ? 100 : 100)) * 13, F.siteWork[b]!)
+        const gain = div(F.save[b]! * 1000, F.siteWork[b]!)
         o.w[row + b] = full ? 0 : first * gain
       }
       const wires = gapOf(s, i, POWER), rails = gapOf(s, i, RAIL)
@@ -78,12 +78,12 @@ export function careful(k: Knobs = KNOBS): Player {
       o.w[row + MACH] = !full && s.t < k.stopMachines && spare > 3 && s.crew[row + MACH]! > 0 ? 100 * k.machines : 0
       o.w[row + CHIPS] = s.crew[row + MACH]! > 1 && (partsShort > 300 || s.W[row + CHIPS]! < 2 && s.t < 100) ? 100 * k.second : 0
       // hours: build while there is something to finish, teach where works stand without crews, and keep evenings for the councils
-      o.hours[h] = left > 12 && work > 0 ? Math.min(k.build, k.rest + div(work * 100, s.adults[i]! * 4)) : k.rest
+      o.hours[h] = left > 12 && work > 0 ? Math.min(k.build, k.rest + div(work * 100, s.adults[i]! * 3)) : k.rest
       o.hours[h + 1] = lost(1) * 100 > s.adults[i]! * 4 ? k.learn * 2 : k.learn
       if (left < 12) o.hours[h + 1] = div(k.learn, 2)
       const thin = s.load[i]! + k.govern - div(Math.max(0, F.freeDay - day), 10)
       o.hours[h + 2] = Math.max(0, Math.min(50, div((thin + 1) * 500, 600 + div(s.trust[i]! * 2, 5))))
-      o.hours[h + 3] = s.water[i]! < 450 || s.soil[i]! < 550 ? 15 : s.water[i]! < 600 ? 5 : 0
+      o.hours[h + 3] = s.water[i]! < 450 ? 30 : s.soil[i]! < 550 || s.water[i]! < 600 ? 15 : 0
       o.reserve[i] = k.reserve; o.share[i] = Math.min(4000, Math.max(300, first * 10))
     }
     o.open = k.open; o.ask = k.ask; o.pledge = 800
@@ -114,6 +114,17 @@ export function careful(k: Knobs = KNOBS): Player {
   }
 }
 
+/** Eight leanings of the same eyes. */
+export const roads = (k: Knobs): [string, Knobs][] => [
+  ['as tuned', k],
+  ['machines first', { ...k, machines: 300, stopMachines: 100, second: 150 }],
+  ['lives first', { ...k, machines: 0, second: 0, base: div(k.base * 2, 3) }],
+  ['worst-off first', { ...k, level: 3, teachers: 6, moves: 4 }],
+  ['everyone alike', { ...k, level: 0, moves: 0 }],
+  ['wires and track first', { ...k, base: 400 }],
+  ['rest first', { ...k, build: div(k.build * 2, 3), rest: 5 }],
+  ['schools first', { ...k, learn: Math.min(80, k.learn * 2), teachers: 6 }],
+]
 /** The same eyes, but each seat for itself: kits, parts and crews stay at home. */
 export function selfish(k: Knobs = KNOBS): Player {
   const mind = careful({ ...k, teachers: 0, moves: 0, level: 0 })
@@ -146,5 +157,3 @@ export const oneRule: Player = (s, o) => {
   }
   o.open = 3; o.ask = 1; o.coal = 8
 }
-export const seatOf = { FOOD, HOUSE, CHIPS, MACH } // names used by the tests
-export type { State }

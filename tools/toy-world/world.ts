@@ -31,7 +31,7 @@ const shape = {
   water: S, soil: S, carbon: 1, fit: S, trust: S, office: S, band: S, guard: S, sown: S, small: S, landless: S, clothYear: S, sentYear: S,
   coming: S * B, // kits and plant on the way
   day: S, work: S, cell: S * CELLS, open: S * CELLS, gap: S, wUnpaid: S, wPaid: S, homesEmpty: S, drain: S, hunger: S, cover: S * B, run: S * B, lost: S * K,
-  hours: S * 4, load: S, councils: S, pledged: S, got: S, kitsYear: 1, force: S, powers: POWERS, quiet: POWERS, back: POWERS, goal: 7, best: 7,
+  hours: S * 4, load: S, councils: S, pledged: S, got: S, kitsYear: 1, force: S, powers: POWERS, quiet: POWERS, back: POWERS, goal: 7, best: 7, lapse: 7,
   wonTogether: 1, wonApart: 1, lostAt: 1, lostWhy: 1, ruled: 1, broken: 1, kept: 1, moved: 1, taught: 1, spare: S, // rounds counted from 1, 0 = not yet
   // the ledger: everything that enters or leaves, so the check can balance it
   born: 1, died: 1, worn: B, unboxed: 1, goodsMade: G, goodsUsed: G, kitsMade: 1,
@@ -328,7 +328,12 @@ export function gapOf(s: State, i: number, b: number): number {
 }
 export const gaps = new Int32Array(S * B)
 function placeKits(s: State, o: Orders, t: number): void {
-  for (let c = 0; c < S * B; c++) gaps[c] = o.w[c]! > 0 ? gapOf(s, div(c, B), c % B) : 0
+  for (let i = 0; i < S; i++) {
+    let waiting = 0
+    for (let b = 0; b < B; b++) waiting += (s.site[i * B + b]! + s.coming[i * B + b]!) * F.siteWork[b]!
+    const full = waiting > div(s.hours[i * 4]! * s.adults[i]! * F.yard, 100) + 3000 // the council takes no more than it can put up
+    for (let b = 0; b < B; b++) gaps[i * B + b] = o.w[i * B + b]! > 0 && !full ? gapOf(s, i, b) : 0
+  }
   let pool = 0
   for (let m = 0; m < S; m++) {
     const own = div(kits[m]! * Math.max(o.home, s.guard[m]!), 1000)
@@ -564,7 +569,7 @@ function rule(s: State, o: Orders, t: number): void {
     if (t % 2 === 0) s.band[i] = clamp(s.band[i]! + Math.sign(Math.min(12, cause) - s.band[i]!), 0, 12)
     if (o.force && s.band[i]! > 3) { s.band[i]! -= 2; s.force[i] = Math.min(20, s.force[i]! + 4); trust(s, i, -15) }
     else if (s.force[i]! > 0 && t % 4 === 0) s.force[i]! -= 1
-    s.landless[i]! -= dither(s.landless[i]! * (10 + div(s.trust[i]!, 100)), 1000, t, i)
+    s.landless[i]! -= dither(s.landless[i]! * (F.landShared + div(s.trust[i]!, 100)), 1000, t, i)
     if (!yearEnd) continue
     // Farmers who hold their land sow for what comes back.
     const back = div(s.clothYear[i]!, 4), sold = Math.min(300, div(s.sentYear[i]! * 1000, 4 * s.adults[i]! * F.eats))
@@ -591,7 +596,7 @@ function ageAndWear(s: State, o: Orders, t: number): void {
     // ground: pumping draws it, rain and land work bring it back, and a dry seat dries the one downstream
     const pumped = div(F.draw[i]! * (500 + div(s.cover[i * B + FOOD]!, 2)), 1000) + (s.run[i * B + CHIPS]! > 400 ? 1 : 0), land = s.hours[i * 4 + 3]!
     const less = RIVER.indexOf(i) >= 0 && !cut.air && s.water[RIVER.indexOf(i)]! < 450 ? 1 : 0
-    s.water[i] = clamp(s.water[i]! - pumped - less + F.regrow + div(land, 5), 0, 1000)
+    s.water[i] = clamp(s.water[i]! - pumped - less + F.regrow + div(land, 4), 0, 1000)
     s.soil[i] = clamp(s.soil[i]! + (s.cover[i * B + HOUSE]! > 700 ? 1 : 0) - 1 + dither(land * 200, 1000, t, i), 0, 1000)
     // people
     const births = dither(div(adults * F.birthPer10000[i]! * (1000 - t * 3), 1000), 10000, t, i), up = dither(s.kids[i]!, F.schoolRounds, t, i + 3)
@@ -645,7 +650,9 @@ function judge(s: State, o: Orders): void {
   const met = [short === 0 && hungry === 0, worst <= F.goalDay, rest > now * 20 && dry === 0 && soilLow >= 400, hi - lo <= F.goalGap, s.powers.every(p => p === 0), armed === 0, thin === 0 && office <= 3]
   let all = true, slow = 0, held = true
   for (let k = 0; k < 7; k++) {
-    s.goal[k] = met[k] ? s.goal[k]! + 1 : 0
+    // A clock stands still through a short lapse, such as a flood that is being mended, and starts again after a long one.
+    s.lapse[k] = met[k] ? 0 : s.lapse[k]! + 1
+    s.goal[k] = met[k] ? s.goal[k]! + 1 : s.lapse[k]! > F.lapse ? 0 : s.goal[k]!
     s.best[k] = Math.max(s.best[k]!, s.goal[k]!)
     if (s.goal[k]! < 2 * PERIOD) all = false
     if (s.best[k]! < 2 * PERIOD) slow++
@@ -662,7 +669,7 @@ function judge(s: State, o: Orders): void {
 }
 
 // ---- a whole game --------------------------------------------------------------------------------
-export interface Result { end: State; score: number; worst: Int32Array; mean: Int32Array }
+export interface Result { end: State; score: number; mark: number; worst: Int32Array; mean: Int32Array }
 /** The world's longest day: the longest day of any group in any seat, with a need unmet counted in hours. */
 export function worstDay(s: State): number {
   if (s.lostAt[0]) return F.dayCap
@@ -675,7 +682,9 @@ export function meanDay(s: State): number {
   for (let i = 0; i < S; i++) { n += s.day[i]! * s.adults[i]!; p += s.adults[i]! }
   return div(n, p)
 }
-/** Plays from `from` (or the opening) to the end. The score is the longest day over the last ten years: less is better. */
+/** `mark` is what a search climbs: the score, a tenth of an hour for each goal never held for five years, and for a lost
+ * game how early it was lost, so that a search among losers still finds its way.
+ * Plays from `from` (or the opening) to the end. The score is the longest day over the last ten years: less is better. */
 export function play(world: World, player: Player, from?: State, until = ROUNDS, watch?: (s: State, o: Orders) => void): Result {
   const s = copy(from ?? world.open), o = freshOrders(), worst = new Int32Array(ROUNDS), mean = new Int32Array(ROUNDS)
   let sum = 0, n = 0
@@ -687,5 +696,8 @@ export function play(world: World, player: Player, from?: State, until = ROUNDS,
     worst[k] = worstDay(s); mean[k] = meanDay(s)
     if (k >= Math.min(until, ROUNDS) - 40) { sum += worst[k]!; n++ }
   }
-  return { end: s, score: div(sum, Math.max(1, n)), worst, mean }
+  const score = div(sum, Math.max(1, n))
+  let open = 0
+  for (let k = 0; k < GOALS.length; k++) if (s.best[k]! < PERIOD) open++
+  return { end: s, score, mark: s.lostAt[0] ? 1300 + ROUNDS - s.lostAt[0] : score + 10 * open, worst, mean }
 }

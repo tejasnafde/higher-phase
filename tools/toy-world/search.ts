@@ -1,9 +1,9 @@
 // One search for everybody. It bends a row of whole numbers until no change it tries helps any more, on tuning
 // worlds only. Schedules get far more tries than the careful player, because they have far more numbers to set.
 import { B, PERIOD, ROUNDS, S } from './figures.ts'
-import { careful, GENES, KNOB_TOPS, KNOBS, schedule, TOPS } from './players.ts'
+import { careful, GENES, KNOB_TOPS, KNOBS, PER, PLAN, roads, schedule, TOPS } from './players.ts'
 import type { Knobs } from './players.ts'
-import { Dice, div, makeWorld, play } from './world.ts'
+import { Dice, div, makeWorld, play, POWERS } from './world.ts'
 import type { Player, World } from './world.ts'
 
 export const TUNE = 12, JUDGE = 40
@@ -13,32 +13,54 @@ export const judgingWorlds = (n = JUDGE): World[] => Array.from({ length: n }, (
 export const knobKeys = Object.keys(KNOBS) as (keyof Knobs)[]
 export const toKnobs = (row: ArrayLike<number>): Knobs => Object.fromEntries(knobKeys.map((k, i) => [k, row[i]!])) as unknown as Knobs
 
-export interface Kind { tops: number[]; make: (row: Int32Array) => Player; starts: (d: Dice) => Int32Array[]; block: number }
-const PER = 36
-/** Every start is a plan somebody could have meant: a share for machines that ends at some year, a leaning, a pace. */
-export const schedules: Kind = {
+export interface Kind { tops: number[]; make: (row: Int32Array) => Player; starts: () => Int32Array[]; block: number }
+/** The strongest recipe we know how to write: what a player who looks did in the tuning worlds, averaged over the
+ *  worlds and over each five years, and then read out blind. `spare` adds hours for governing, since nobody watches. */
+export function writeDown(p: Player, worlds: World[], spare: number): Int32Array {
+  const g = new Int32Array(GENES), sums = new Float64Array(GENES), votes = new Map<string, number>(), gone: number[][] = Array.from({ length: POWERS }, () => [])
+  for (const w of worlds) play(w, p, undefined, ROUNDS, (s, o) => {
+    const at = Math.min(7, div(s.t - 1, PERIOD)) * PER, all = o.w.reduce((a, b) => a + b, 0) || 1, n = worlds.length * PERIOD
+    for (let c = 0; c < S * B; c++) sums[at + c]! += (o.w[c]! / all) * 100000 / n
+    for (let c = 0; c < S * 4; c++) sums[at + PLAN.hours + c]! += o.hours[c]! / n
+    for (let i = 0; i < S; i++) { sums[at + PLAN.share + i]! += o.share[i]! / n; sums[at + PLAN.reserve + i]! += o.reserve[i]! / n }
+    sums[at + PLAN.open]! += o.open / n; sums[at + PLAN.coal]! += o.coal / n
+    for (const [list, name] of [[o.teachers, 'teach'], [o.moves, 'move']] as const) for (let k = 0; k + 3 < list.length; k += 4) {
+      const key = `${at} ${name} ${list[k + 2]} ${list[k]} ${list[k + 1]} ${list[k + 3]}`
+      votes.set(key, (votes.get(key) ?? 0) + 1)
+    }
+    for (let k = 0; k < POWERS; k++) if (!s.powers[k] && s.quiet[k]! >= 4 && gone[k]!.length < worlds.length * 40) gone[k]!.push(s.t)
+  })
+  for (let i = 0; i < 8 * PER; i++) g[i] = Math.min(TOPS[i]! - 1, Math.round(sums[i]!))
+  // the mission sent most often in those years becomes the standing one
+  for (const [key] of [...votes].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1))) {
+    const [at, name, b, from, to, n] = key.split(' ') as [string, string, string, string, string, string]
+    if (name === 'teach') g.set([+from, +to, Math.min(6, +n)], +at + PLAN.teach + +b * 3)
+    else g.set([+from, +to, +b, Math.min(4, +n)], +at + PLAN.move)
+  }
+  for (let q = 0; q < 8; q++) for (let i = 0; i < S; i++) g[q * PER + PLAN.hours + i * 4 + 2] = Math.min(60, g[q * PER + PLAN.hours + i * 4 + 2]! + spare)
+  g[GENES - 7] = 1; g[GENES - 6] = 800
+  for (let k = 0; k < POWERS; k++) g[GENES - 5 + k] = gone[k]!.length ? gone[k]!.sort((a, b) => a - b)[gone[k]!.length >> 1]! : 170
+  return g
+}
+/** Starts: what eight different leanings of a player did, written down, and plain plans that shift from machines to lives. */
+export const schedules = (worlds: World[], k: Knobs): Kind => ({
   tops: TOPS, make: schedule, block: PER,
-  starts: d => {
+  starts: () => {
     const rows: Int32Array[] = []
-    for (const stop of [0, 1, 2, 3, 4, 6]) for (const mach of [10, 40, 90]) for (const build of [50, 90, 140]) for (const flat of [0, 1]) {
-      const g = new Int32Array(GENES)
-      for (let p = 0; p < 8; p++) {
-        const o = p * PER, early = p < stop, lean = [60, 80, 40, 40, 50, 45, 45, 5, early ? mach : 4, early ? 8 : 4]
-        for (let b = 0; b < B; b++) g[o + b] = lean[b]!
-        for (let i = 0; i < S; i++) g[o + 10 + i] = flat ? 50 : [20, 25, 25, 45, 80, 45, 45, 80, 70, 50][i]!
-        const rest = [p === 7 ? div(build, 3) : build, 30, 18, 6, 2, 2, 12]
-        for (let k = 0; k < rest.length; k++) g[o + 20 + k] = rest[k]!
-        g[o + 27] = 3; g[o + 28] = [4, 7, 8, 4, 7, 8, 4, 7][p]!; g[o + 29] = d.below(5); g[o + 30] = 2
-        g[o + 31] = 3; g[o + 32] = 4; g[o + 33] = 4; g[o + 34] = p < 2 ? 1 : 0
-      }
-      g.fill(50, 8 * PER, 8 * PER + S * B + S * 2)
-      g[GENES - 7] = 1; g[GENES - 6] = 700
-      for (let k = 0; k < 5; k++) g[GENES - 5 + k] = 40 + 20 * k
-      rows.push(g)
+    for (const [, lean] of roads(k)) for (const spare of [0, 8, 16]) rows.push(writeDown(careful(lean), worlds.slice(0, 6), spare))
+    for (const stop of [0, 1, 2, 3, 4, 6]) for (const mach of [10, 40, 90]) for (const build of [60, 120]) {
+      rows.push(writeDown((s, o) => {
+        o.teachers.length = 0; o.moves.length = 0; o.open = 4; o.coal = 12
+        for (let i = 0; i < S; i++) {
+          const poor = [20, 25, 25, 45, 80, 45, 45, 80, 70, 50][i]!, early = s.t < stop * PERIOD
+          for (let b = 0; b < B; b++) o.w[i * B + b] = poor * [60, 80, 40, 40, 50, 60, 60, 5, early ? mach : 4, early ? 8 : 4][b]!
+          o.hours.set([s.t < 140 ? build : 20, 30, 24, 6], i * 4); o.reserve[i] = 2; o.share[i] = 1000
+        }
+      }, worlds.slice(0, 1), 0))
     }
     return rows
   },
-}
+})
 export const carefuls: Kind = {
   tops: knobKeys.map(k => KNOB_TOPS[k]), make: row => careful(toKnobs(row)), block: 1,
   starts: () => [Int32Array.from(knobKeys.map(k => KNOBS[k]))],
@@ -50,28 +72,34 @@ function mark(make: Kind['make'], row: Int32Array, worlds: World[], beat: number
   const p = make(row)
   let sum = 0
   for (let k = 0; k < worlds.length; k++) {
-    sum += play(worlds[k]!, p).score; count.games++
+    sum += play(worlds[k]!, p).mark; count.games++
     if (k >= 2 && k < worlds.length - 1 && sum > (beat + 45) * (k + 1)) return 9999
   }
   return div(sum * 10, worlds.length) / 10
 }
 export function search(kind: Kind, worlds: World[], games: number, seed: number, from: Int32Array[] = [], say: (s: string) => void = () => {}): Found {
-  const d = new Dice(seed), count = { games: 0 }, KEEP = 10, starts = [...from, ...kind.starts(d)], n = kind.tops.length
+  const d = new Dice(seed), count = { games: 0 }, KEEP = 10, starts = [...from, ...kind.starts()], n = kind.tops.length
   let rows = 0
-  let pool = starts.map(row => { rows++; return { row, score: mark(kind.make, row, worlds.slice(0, 4), 1200, count) } }).sort((a, b) => a.score - b.score).slice(0, KEEP)
-  pool = pool.map(x => ({ row: x.row, score: mark(kind.make, x.row, worlds, 1200, count) })).sort((a, b) => a.score - b.score)
+  let pool = starts.map(row => { rows++; return { row, score: mark(kind.make, row, worlds.slice(0, 4), 1500, count) } }).sort((a, b) => a.score - b.score).slice(0, KEEP)
+  pool = pool.map(x => ({ row: x.row, score: mark(kind.make, x.row, worlds, 1500, count) })).sort((a, b) => a.score - b.score)
   let tell = games / 8
   while (count.games < games) {
-    const a = pool[Math.min(d.below(pool.length), d.below(pool.length))]!, row = a.row.slice(), how = d.below(10)
-    if (how === 0 && kind.block > 1) { // a whole plan period, or everything after a year, from another plan
+    const a = pool[Math.min(d.below(pool.length), d.below(pool.length))]!, row = a.row.slice(), how = d.below(10), wide = kind.block > 1
+    if (how === 0 && wide) { // a whole plan period, or everything after a year, from another plan
       const other = pool[d.below(pool.length)]!.row, p = d.below(8), end = d.below(2) ? p + 1 : 8
       for (let g = p * kind.block; g < end * kind.block; g++) row[g] = other[g]!
+    } else if (how < 6 && wide) { // one line of the plan, up or down, for some years: a branch everywhere, a seat, or one kind of hours
+      const p = d.below(8), end = d.below(2) ? 8 : p + 1, num = [2, 3, 4, 5, 6, 8][d.below(6)]!, line = d.below(3), b = d.below(B), i = d.below(S), h = d.below(4)
+      for (let q = p; q < end; q++) for (let c = 0; c < (line === 2 ? S : S * B); c++) {
+        const g = q * PER + (line === 2 ? PLAN.hours + c * 4 + h : c)
+        if (line === 2 || (line === 0 ? c % B === b : div(c, B) === i)) row[g] = Math.min(kind.tops[g]! - 1, div(row[g]! * num, 4) + (num > 4 && line === 2 ? 1 : 0))
+      }
     } else {
       const changes = 1 + d.below(how < 6 ? 3 : 14)
       for (let c = 0; c < changes; c++) {
         const g = d.below(n), top = kind.tops[g]!, value = d.below(3) ? Math.max(0, Math.min(top - 1, row[g]! + d.below(2 * div(top, 6) + 3) - div(top, 6) - 1)) : d.below(top)
         row[g] = value
-        if (kind.block > 1 && g < 8 * kind.block && d.below(3) === 0) for (let k = g + kind.block; k < 8 * kind.block; k += kind.block) row[k] = value // from here on
+        if (wide && g < 8 * kind.block && d.below(3) === 0) for (let k = g + kind.block; k < 8 * kind.block; k += kind.block) row[k] = value // from here on
       }
     }
     rows++
@@ -84,4 +112,3 @@ export function search(kind: Kind, worlds: World[], games: number, seed: number,
   }
   return { row: [...pool[0]!.row], score: pool[0]!.score, games: count.games, rows, starts: starts.length }
 }
-export const periods = div(ROUNDS, PERIOD)

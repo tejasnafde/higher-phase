@@ -66,15 +66,16 @@ const table = {
   makesSteel: invented(400, 'one steel works'),
   makesCement: invented(600, 'one steel works'),
   makesChips: invented(1100, 'one chip works'),
-  makesKits: invented(130, 'one machine works, 100 = one kit'),
+  makesKits: invented(160, 'one machine works, 100 = one kit'),
   kitSteel: invented(200, 'steel in one kit'),
   kitChips: invented(100, 'chips in one kit'),
   siteSteel: invented(150, 'steel to put one works up'),
   siteCement: invented(400, 'cement to put one works up; homes take twice as much'),
   uncrewed: sourced(30, 'brief 14: a new line gives 30 percent'),
   wearPer10000: invented(50, 'works lost to wear a round: a life of about 50 years'),
-  siteWork: invented([550, 550, 500, 850, 450, 700, 700, 1000, 900, 1600], 'crew work to finish one works, in hours times blocks'),
-  studyWork: invented([350, 350, 1000, 300, 400, 700, 600, 700, 1000, 2400], 'learning to make one trained crew'),
+  yard: invented(8, 'rounds of building work a council lets stand before it refuses more kits'),
+  siteWork: invented([400, 400, 360, 600, 320, 500, 500, 700, 650, 1150], 'crew work to finish one works, in hours times blocks'),
+  studyWork: invented([250, 250, 700, 200, 280, 480, 420, 500, 700, 1700], 'learning to make one trained crew'),
   teacherGain: sourced(2, 'brief 14: sixteen rounds alone, eight with teachers'),
   teacherReach: invented(3, 'crews one visiting crew can bring on in a round'),
   // carriage
@@ -90,6 +91,7 @@ const table = {
   handYield: invented(720, 'harvest without machines, in 1000'),
   smallholders: invented([100, 300, 200, 700, 800, 650, 600, 850, 800, 400], 'land held by small farmers, in 1000'),
   landless: invented([20, 20, 40, 20, 300, 150, 150, 100, 220, 300], 'working people without land or post, in 1000'),
+  landShared: invented(20, 'of 1000 without land or post, how many get one each round; trust adds up to ten'),
   openWater: invented([800, 850, 750, 650, 580, 800, 480, 850, 750, 850], 'water stock, 1000 = full'),
   openSoil: invented([750, 750, 700, 680, 650, 750, 600, 700, 650, 750], 'soil, 1000 = whole'),
   draw: invented([5, 4, 5, 7, 9, 5, 8, 3, 5, 4], 'water drawn a round at full pumping'),
@@ -112,8 +114,9 @@ const table = {
   guardGap: invented(150, 'a day this much shorter than the world\'s starts to be guarded'),
   // goals
   goalDay: sourced(400, 'DESIGN: four hours, paid and unpaid, in every group'),
-  goalNeed: invented(900, 'a need counts as met, in 1000'),
-  goalGap: invented(80, 'days between seats count as even'),
+  goalNeed: invented(850, 'a need counts as met, in 1000'),
+  lapse: invented(3, 'rounds a goal may lapse before its clock starts again'),
+  goalGap: invented(100, 'days between seats count as even'),
 } satisfies Record<string, Figure>
 
 type Table = typeof table
