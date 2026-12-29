@@ -110,6 +110,23 @@ tuned, and it stays as the test of the fast version. Every step is chosen by mea
   round has been measured.
 - `snapshot()`, `restore()` and `hash()` are part of the contract from day one.
 
+## Who calls the sim, and what each caller needs
+Written on 2026-12-29, before the sim moved to a worker. Everything here ran at once,
+on the thread that draws.
+
+| Caller | Calls | Needs |
+|---|---|---|
+| `Game` in `src/net/game.ts`, for every session | `createSim`, `restore`, `hash` when a game opens or is loaded | An answer at once: a damaged save is refused before a session exists |
+| `Game.step`, from `OfflineSession`, the host and the guests | `step` | The events, and the state after it, before the next turn. A guest who is behind plays up to 40 turns in one frame |
+| The host, before it orders a turn | `state.seats[].control` | Who holds a seat after the last turn, for `setControl` and after a host has gone |
+| The host and the guests, every 25 turns | `hash` | The hash after exactly that turn |
+| The host for a peer that joins or is healed, and any player who saves | `snapshot`, `hash` | State, hash and log of one and the same turn |
+| `sim.step` itself, for each seat a bot holds | `botActs` | The state after the turn's commands and after the bots before it. It ran on every peer |
+| `ui/look.ts`, while a page is built | `previewPlan`, `previewWorks`, `compareDraft`, `valueKits`, `previewVote` | The state on the screen. The answer is kept until the world or the desk changes |
+| `ui/asks.ts` | `previewPlan` | The same, for a train that another council is asked for |
+| `ui/index.ts`, `src/render`, `src/audio` | `Frame.state` | Read only, and the same object from turn to turn: a new object means another world |
+| `dev/` pages and tests | all of it | At once; they stay on one thread |
+
 ## The map, the ground and what is built
 Types in `src/shared/works.ts`; rules that everyone must answer alike in
 `src/shared/ground.ts`.
