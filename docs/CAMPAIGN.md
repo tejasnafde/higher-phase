@@ -11,6 +11,20 @@ the eleven tests below pass. The likely cause is that the goals say what must st
 same world. Changes are being tried in the model. Version three follows from what they show and from Astra's review. Build
 nothing on the rules below that these results touch.
 
+## Ruled by the owner on 2026-12-30, for version three
+- **The ending** is Astra's: no countdown. Each goal is proved by one full year of people really living that way, without the
+  old orders. All must be true together at the finish. A breach reopens only that goal. The table may keep playing afterwards.
+- **Worlds may differ.** Dense cities with sparse villages is as good an answer as many small towns, as long as the whole globe is
+  a good place for people to live and anyone may migrate who wants to. That is a condition of winning, not a side goal.
+- **Climate is a system, and so is its reversal.** Warming, its harms and the slow work of bringing it back touch every other
+  system. Today it is only counted (carbon room, water, soil), and in the toy world it never mattered. That is a fault.
+- **Culture is a system:** education, re-education and cultural revolution, tied to every other system. Today pieces of it sit
+  inside trust, learning and governing.
+- **Events, in the manner of the Paradox games,** for chance and surprise. DESIGN.md, "Merged from v0", had dropped them. They
+  come back: what may happen, and how likely it is, depends on the state of the world, and an answer has consequences later.
+- **Automation and AI** need a theory of their own before they get rules.
+- **There is a history** of how the revolution won, and the opening of 2030 follows from it.
+
 ## The theory in one sentence
 **The world's working day is divided again, until nobody's day is spent to keep another's short.**
 
