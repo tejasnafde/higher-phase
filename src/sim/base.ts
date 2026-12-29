@@ -461,6 +461,10 @@ export interface Index {
   /** Precomputed default train journeys and total ticks per service. */
   defaultJourney: JourneyLeg[][];
   defaultJourneyTicks: number[];
+  /** True when a building type has any 'houses' effect in any use. */
+  hasHousesEffect: Uint8Array;
+  /** True when a process outputs any served-in-round good. */
+  isFinalProcess: Uint8Array;
 }
 
 /** Whether what a process makes of a good is a crop: the weather bears on it. */
@@ -631,6 +635,16 @@ export function indexOf(s: Scenario): Index {
     });
   }) : [];
   const defaultJourneyTicks = defaultJourney.map((legs) => legs.reduce((n, l) => n + l.ticks, 0));
+  const bTypes = s.map?.buildingTypes ?? [];
+  const hasHousesEffect = new Uint8Array(bTypes.length);
+  for (let i = 0; i < bTypes.length; i += 1) {
+    const t = bTypes[i]!;
+    if (t.uses.some((u) => u.effects.some((e) => e.kind === 'houses'))) hasHousesEffect[i] = 1;
+  }
+  const isFinalProcess = new Uint8Array(s.processes.length);
+  for (let i = 0; i < s.processes.length; i += 1) {
+    if (s.processes[i]!.outputs.some((o) => servedInRound[o.good])) isFinalProcess[i] = 1;
+  }
 
   const index: Index = {
     sitesOf,
@@ -670,6 +684,8 @@ export function indexOf(s: Scenario): Index {
     reliefCompOfPlot,
     defaultJourney,
     defaultJourneyTicks,
+    hasHousesEffect,
+    isFinalProcess,
   };
   indexes.set(s, index);
   return index;
@@ -731,6 +747,7 @@ export interface RecordedShipment {
   handlingFromDelta: number;
   handlingToDelta: number;
   people: boolean;
+  pathEco?: { stock: number; delta: number; carbon: number }[];
 }
 
 /** Records per-round base replay data so incremental replays can reuse unchanged regions. */
@@ -746,7 +763,14 @@ export interface BaseRecorder {
   shipments: RecordedShipment[];
   sendOnAmount: number;
   sendOnSlots: number;
+  sendOnLimited: boolean;
+  sendOnEco: { stock: number; delta: number; carbon: number }[];
+  /** True when path p had a non-zero fractional remainder on any ecologyPerSlot in this round. */
+  pathHasRem: Uint8Array;
+  /** Temporary accumulator for current shipment or sendOn path ecology during base recording. */
+  curPathEco: { stock: number; delta: number; carbon: number }[] | null;
   fitterSeats: { order: number; service: ServiceId; legs: PathId[]; legIndices?: number[]; seats: number }[];
+  fitterBlocked: boolean;
   clearedServices: ServiceId[];
   stockByRegion: number[][];
   stockByPath: number[][];
@@ -788,6 +812,10 @@ export interface RoundScope {
   cleanSeats: number[];
   cleanServiceSlots: (number[] | null)[];
   cleanServiceSeats: (number[] | null)[];
+  cleanLimitedPathSlots: Uint8Array;
+  cleanLimitedPathSeats: Uint8Array;
+  cleanLimitedServiceSlots: Uint8Array;
+  cleanLimitedServiceSeats: Uint8Array;
   cleanHandling: number[];
   sendOnTouched: boolean;
   /** Deltas accumulated by dirty regions/paths in this round. */

@@ -9,7 +9,7 @@ import type {
 } from '../shared/state';
 import type { BuildingState, ProjectState, StretchState, TrackState, TrainState } from '../shared/works';
 import {
-  at, cloneTrace, cloneWorldForReplay, F, indexOf, routeOf,
+  at, cloneTrace, cloneWorldForReplay, F, indexOf, ONE, routeOf,
   type BaseRecorder, type Bump, type Ctx, type RecordedShipment, type RoundScope, type Trace,
 } from './base';
 import { closeRound } from './close';
@@ -544,7 +544,12 @@ export function buildBaseReplay(state: WorldState, s: Scenario): BaseReplay {
       shipments: [],
       sendOnAmount: 0,
       sendOnSlots: 0,
+      sendOnLimited: false,
+      sendOnEco: [],
+      pathHasRem: new Uint8Array(P),
+      curPathEco: null,
       fitterSeats: [],
+      fitterBlocked: false,
       clearedServices: [],
       stockByRegion: Array.from({ length: ST }, () => new Array<number>(R).fill(0)),
       stockByPath: Array.from({ length: ST }, () => new Array<number>(P).fill(0)),
@@ -1019,22 +1024,65 @@ export function verifyPartialRound(c: Ctx): void {
   if (!scope) return;
   const { baseRound, dirty, dirtyServices, dirtyPaths, cleanBaseShipments } = scope;
   const baseByKey = new Map<string, RecordedShipment>();
-  for (const sh of baseRound.shipments) baseByKey.set(sh.key, sh);
+  for (let i = 0; i < baseRound.shipments.length; i += 1) {
+    const sh = baseRound.shipments[i]!;
+    baseByKey.set(sh.key, sh);
+  }
   const actualByKey = new Map<string, RecordedShipment>();
-  for (const sh of scope.actualShipments) actualByKey.set(sh.key, sh);
+  for (let i = 0; i < scope.actualShipments.length; i += 1) {
+    const sh = scope.actualShipments[i]!;
+    actualByKey.set(sh.key, sh);
+  }
 
+  const expandResource = (sh: RecordedShipment) => {
+    scope.addService(sh.service);
+    for (let i = 0; i < sh.legs.length; i += 1) scope.addPath(sh.legs[i]!);
+  };
   const expandForResource = (sh: RecordedShipment) => {
     scope.addRegion(sh.from);
     scope.addRegion(sh.to);
-    scope.addService(sh.service);
-    for (const p of sh.legs) scope.addPath(p);
+    expandResource(sh);
+  };
+
+  /** True when a shipment on `sh.service`/`sh.legs` could affect or be affected by clean shipments sharing those resources. */
+  const resourceInterferes = (sh: RecordedShipment, b: RecordedShipment | undefined): boolean => {
+    if (sh.kind === 'departed') return true;
+    const capLimited = sh.left < Math.min(sh.ordered, sh.there) || (sh.kitId !== null && sh.left < ONE);
+    if (!sh.people) {
+      if (sh.slotsUsed > 0 || (b !== undefined && b.slotsUsed > 0)) {
+        if (scope.cleanLimitedServiceSlots[sh.service]) return true;
+        for (let i = 0; i < sh.legs.length; i += 1) {
+          const p = sh.legs[i]!;
+          if (scope.cleanLimitedPathSlots[p]) return true;
+          if (scope.cleanPathTraffic[p] && baseRound.pathHasRem[p]) return true;
+        }
+      }
+      if (capLimited) {
+        for (let i = 0; i < sh.legs.length; i += 1) if (scope.cleanSlots[sh.legs[i]!]! > 0) return true;
+        if ((!dirty[sh.to] && scope.cleanHandling[sh.to]! > 0) || (!dirty[sh.from] && scope.cleanHandling[sh.from]! > 0)) return true;
+      }
+      return false;
+    }
+    if (!c.w.works && ((sh.left > 0) !== (b !== undefined && b.left > 0))) return true;
+    if (baseRound.fitterBlocked) return true;
+    if (sh.seatsUsed > 0 || (b !== undefined && b.seatsUsed > 0)) {
+      if (scope.cleanLimitedServiceSeats[sh.service]) return true;
+      for (let i = 0; i < sh.legs.length; i += 1) if (scope.cleanLimitedPathSeats[sh.legs[i]!]) return true;
+    }
+    if (capLimited) {
+      for (let i = 0; i < sh.legs.length; i += 1) if (scope.cleanSeats[sh.legs[i]!]! > 0) return true;
+    }
+    return false;
   };
 
   // Check every actual shipment against its base counterpart.
-  for (const sh of scope.actualShipments) {
+  for (let i = 0; i < scope.actualShipments.length; i += 1) {
+    const sh = scope.actualShipments[i]!;
     const b = baseByKey.get(sh.key);
     if (!b) {
-      expandForResource(sh);
+      scope.addRegion(sh.from);
+      scope.addRegion(sh.to);
+      if (resourceInterferes(sh, undefined)) expandResource(sh);
       continue;
     }
     const diffOutcome = sh.left !== b.left || sh.received !== b.received || sh.waits !== b.waits
@@ -1043,11 +1091,15 @@ export function verifyPartialRound(c: Ctx): void {
     if (diffOutcome) {
       scope.addRegion(sh.from);
       scope.addRegion(sh.to);
-      if (sh.slotsUsed !== b.slotsUsed || sh.seatsUsed !== b.seatsUsed) {
-        scope.addService(sh.service);
-        for (const p of sh.legs) scope.addPath(p);
-      }
+      if (resourceInterferes(sh, b)) expandResource(sh);
       continue;
+    }
+    // Shared path with a fractional remainder in base: expand path to keep path remainders exact.
+    if (!sh.people && sh.slotsUsed > 0) {
+      for (let li = 0; li < sh.legs.length; li += 1) {
+        const p = sh.legs[li]!;
+        if (scope.cleanPathTraffic[p] && baseRound.pathHasRem[p]) scope.addPath(p);
+      }
     }
     // Condition S: capacity-limited in partial run where clean shipments also used the same resource,
     // and inputs (ordered or there) differed from base (so this shipment might have claimed more before a clean one).
@@ -1060,33 +1112,37 @@ export function verifyPartialRound(c: Ctx): void {
     }
   }
   // Check if any non-clean base shipment disappeared in the partial run.
-  for (const b of baseRound.shipments) {
+  for (let i = 0; i < baseRound.shipments.length; i += 1) {
+    const b = baseRound.shipments[i]!;
     if (cleanBaseShipments.has(b.key)) continue;
-    if (!actualByKey.has(b.key)) expandForResource(b);
+    if (!actualByKey.has(b.key)) {
+      scope.addRegion(b.from);
+      scope.addRegion(b.to);
+      if (resourceInterferes(b, undefined)) expandResource(b);
+    }
   }
   // Check sendOn
   if (scope.sendOnTouched && (scope.actualSendOnAmount !== baseRound.sendOnAmount || scope.actualSendOnSlots !== baseRound.sendOnSlots) && c.s.spare) {
     scope.addPath(c.s.spare.path);
   }
   // Check fitters
+  const expandFitterIfNeeded = (service: ServiceId, legs: PathId[]) => {
+    if (baseRound.fitterBlocked || scope.cleanLimitedServiceSeats[service] || legs.some((p) => scope.cleanLimitedPathSeats[p])) {
+      scope.addService(service);
+      for (const p of legs) scope.addPath(p);
+    }
+  };
   for (const f of scope.actualFitterSeats) {
     const bf = baseRound.fitterSeats.find((x) => x.order === f.order);
     if (!bf || bf.service !== f.service || bf.seats !== f.seats) {
-      scope.addService(f.service);
-      for (const p of f.legs) scope.addPath(p);
-      if (bf) {
-        scope.addService(bf.service);
-        for (const p of bf.legs) scope.addPath(p);
-      }
+      expandFitterIfNeeded(f.service, f.legs);
+      if (bf) expandFitterIfNeeded(bf.service, bf.legs);
     }
   }
   for (const bf of baseRound.fitterSeats) {
     const orderDirty = scope.isOrderDirty(bf.order) || dirtyServices[bf.service] || bf.legs.some((p) => dirtyPaths[p]);
     if (!orderDirty) continue;
-    if (!scope.actualFitterSeats.some((x) => x.order === bf.order)) {
-      scope.addService(bf.service);
-      for (const p of bf.legs) scope.addPath(p);
-    }
+    if (!scope.actualFitterSeats.some((x) => x.order === bf.order)) expandFitterIfNeeded(bf.service, bf.legs);
   }
   // Check cleared services from proposals in D
   for (const v of scope.actualCleared) if (!baseRound.clearedServices.includes(v)) scope.addService(v);
@@ -1149,6 +1205,7 @@ export function incrementalReplay(
   let w = wAfterPrepare;
   let perRoundCleanShips: Set<string>[] = [];
   let perRoundCleanPathTraffic: Uint8Array[] = [];
+  let perRoundSendOnTouched: boolean[] = [];
   let perRoundDirtyTraces: Trace[] = [];
   let perRoundDirtyStockDelta: number[][] = [];
   let perRoundDirtyCarbon: number[] = [];
@@ -1184,6 +1241,7 @@ export function incrementalReplay(
     }
     perRoundCleanShips = [];
     perRoundCleanPathTraffic = [];
+    perRoundSendOnTouched = [];
     perRoundDirtyTraces = [];
     perRoundDirtyStockDelta = [];
     perRoundDirtyCarbon = [];
@@ -1203,6 +1261,10 @@ export function incrementalReplay(
       const cleanSeats = new Array<number>(s.paths.length).fill(0);
       const cleanServiceSlots: (number[] | null)[] = new Array(s.services.length).fill(null);
       const cleanServiceSeats: (number[] | null)[] = new Array(s.services.length).fill(null);
+      const cleanLimitedPathSlots = new Uint8Array(s.paths.length);
+      const cleanLimitedPathSeats = new Uint8Array(s.paths.length);
+      const cleanLimitedServiceSlots = new Uint8Array(s.services.length);
+      const cleanLimitedServiceSeats = new Uint8Array(s.services.length);
       const cleanHandling = new Array<number>(R).fill(0);
 
       for (let si = 0; si < baseRound.shipments.length; si += 1) {
@@ -1218,8 +1280,13 @@ export function incrementalReplay(
         }
         if (pathHit) continue;
         cleanBaseShipments.add(sh.key);
+        const limited = sh.left < Math.min(sh.ordered, sh.there) || (sh.kitId !== null && sh.left < ONE);
         const legIdx = sh.legIndices;
         if (sh.people) {
+          if (limited) {
+            cleanLimitedServiceSeats[sh.service] = 1;
+            for (let li = 0; li < sh.legs.length; li += 1) cleanLimitedPathSeats[sh.legs[li]!] = 1;
+          }
           if (sh.seatsUsed > 0) {
             let cs = cleanServiceSeats[sh.service];
             if (!cs) { cs = new Array<number>(baseRound.serviceSeatsOpen[sh.service]!.length).fill(0); cleanServiceSeats[sh.service] = cs; }
@@ -1231,6 +1298,10 @@ export function incrementalReplay(
             }
           }
         } else {
+          if (limited) {
+            cleanLimitedServiceSlots[sh.service] = 1;
+            for (let li = 0; li < sh.legs.length; li += 1) cleanLimitedPathSlots[sh.legs[li]!] = 1;
+          }
           if (sh.slotsUsed > 0) {
             let cs = cleanServiceSlots[sh.service];
             if (!cs) { cs = new Array<number>(baseRound.serviceSlotsOpen[sh.service]!.length).fill(0); cleanServiceSlots[sh.service] = cs; }
@@ -1250,9 +1321,12 @@ export function incrementalReplay(
       const spareFromRegion = s.spare ? at(s.sites, s.spare.from).region : -1;
       const sendOnTouched = s.spare !== undefined && (spareDirty || dirty[spareFromRegion] === 1 || dirtyPaths[s.spare.path] === 1);
       if (sendOnTouched) anySendOnTouched = true;
-      if (s.spare && !sendOnTouched && baseRound.sendOnSlots > 0) {
-        cleanSlots[s.spare.path] = cleanSlots[s.spare.path]! + baseRound.sendOnSlots;
-        cleanPathTraffic[s.spare.path] = 1;
+      if (s.spare && !sendOnTouched) {
+        if (baseRound.sendOnSlots > 0) {
+          cleanSlots[s.spare.path] = cleanSlots[s.spare.path]! + baseRound.sendOnSlots;
+          cleanPathTraffic[s.spare.path] = 1;
+        }
+        if (baseRound.sendOnLimited) cleanLimitedPathSlots[s.spare.path] = 1;
       }
       // Clean fitter seats
       for (let fi = 0; fi < baseRound.fitterSeats.length; fi += 1) {
@@ -1295,6 +1369,10 @@ export function incrementalReplay(
         cleanSeats,
         cleanServiceSlots,
         cleanServiceSeats,
+        cleanLimitedPathSlots,
+        cleanLimitedPathSeats,
+        cleanLimitedServiceSlots,
+        cleanLimitedServiceSeats,
         cleanHandling,
         sendOnTouched,
         dirtyStockDelta: new Array<number>(ST).fill(0),
@@ -1381,6 +1459,7 @@ export function incrementalReplay(
       trainsDirty = scope.trainsDirty;
       perRoundCleanShips.push(cleanBaseShipments);
       perRoundCleanPathTraffic.push(cleanPathTraffic);
+      perRoundSendOnTouched.push(sendOnTouched);
       perRoundDirtyTraces.push(roundTrace);
       perRoundDirtyStockDelta.push(scope.dirtyStockDelta);
       perRoundDirtyCarbon.push(scope.dirtyCarbon);
@@ -1448,6 +1527,34 @@ export function incrementalReplay(
     ...be.actual.remainders.filter((r) => !isDirtyRem(r.key)),
   ].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
+  // Precompute per-round removed path stock & carbon from non-clean base shipments + sendOn.
+  const perRoundRemovedPathStock: number[][] = new Array(rounds);
+  const perRoundRemovedPathCarbon: number[] = new Array(rounds);
+  for (let k = 0; k < rounds; k += 1) {
+    const cleanShips = perRoundCleanShips[k]!;
+    const br = base.roundData[k]!;
+    const remSt = new Array<number>(ST).fill(0);
+    let remC = 0;
+    for (let si = 0; si < br.shipments.length; si += 1) {
+      const sh = br.shipments[si]!;
+      if (cleanShips.has(sh.key) || !sh.pathEco) continue;
+      for (let ei = 0; ei < sh.pathEco.length; ei += 1) {
+        const e = sh.pathEco[ei]!;
+        remSt[e.stock] = remSt[e.stock]! + e.delta;
+        remC += e.carbon;
+      }
+    }
+    if (perRoundSendOnTouched[k] && br.sendOnEco.length > 0) {
+      for (let ei = 0; ei < br.sendOnEco.length; ei += 1) {
+        const e = br.sendOnEco[ei]!;
+        remSt[e.stock] = remSt[e.stock]! + e.delta;
+        remC += e.carbon;
+      }
+    }
+    perRoundRemovedPathStock[k] = remSt;
+    perRoundRemovedPathCarbon[k] = remC;
+  }
+
   // Recompute exact ecological stocks (level, insideLimit, crossed) across all rounds.
   for (let st = 0; st < ST; st += 1) {
     const def = s.stocks[st]!;
@@ -1459,13 +1566,10 @@ export function incrementalReplay(
     const above = def.dangerIs === 'above';
     for (let k = 0; k < rounds; k += 1) {
       const round = from + k;
-      const cleanPT = perRoundCleanPathTraffic[k]!;
       const br = base.roundData[k]!;
-      let removed = 0;
+      let removed = perRoundRemovedPathStock[k]![st]!;
       const byR = br.stockByRegion[st]!;
       for (let i = 0; i < dirtyList.length; i += 1) removed += byR[dirtyList[i]!]!;
-      const byP = br.stockByPath[st]!;
-      for (let p = 0; p < s.paths.length; p += 1) if (!cleanPT[p]) removed += byP[p]!;
       const delta = base.roundTotalStockDelta[k]![st]! - removed + perRoundDirtyStockDelta[k]![st]!;
       row.level = F(row.level + delta);
       if (def.recovery > 0) row.level = F(above ? Math.max(Math.min(row.level, 0), row.level - def.recovery) : row.level + def.recovery);
@@ -1522,15 +1626,13 @@ export function incrementalReplay(
   const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
   for (let k = 0; k < rounds; k += 1) {
     const cleanShips = perRoundCleanShips[k]!;
-    const cleanPT = perRoundCleanPathTraffic[k]!;
     const bt = base.roundTrace[k]!;
     const br = base.roundData[k]!;
     const dt = perRoundDirtyTraces[k]!;
 
     // Carbon
-    let remCarbon = 0;
+    let remCarbon = perRoundRemovedPathCarbon[k]!;
     for (let i = 0; i < dirtyList.length; i += 1) remCarbon += br.carbonByRegion[dirtyList[i]!]!;
-    for (let p = 0; p < s.paths.length; p += 1) if (!cleanPT[p]) remCarbon += br.carbonByPath[p]!;
     carbon = carbon - remCarbon + perRoundDirtyCarbon[k]!;
 
     for (const x of bt.idle) if (!dirty[x.region]) trace.idle.push(x);

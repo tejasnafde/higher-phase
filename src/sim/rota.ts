@@ -174,16 +174,44 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
   /** Those who hold a post that takes training stay in it. */
   const bound = (r: Row) => r.line.site !== null && (needs.get(r.line.site)?.trained ?? []).some((n, skill) => n > 0 && skilled(r.group, skill));
   const seasonal = (g: GroupId) => w.works !== undefined && at(s.groups, g).comes !== undefined;
-  /** The part of a group that is here in a round of the year ahead. */
-  const share = (g: GroupId, k: number): number => {
+  /** The part of a group that is here in a round of the year ahead, precomputed once per group and round. */
+  const rpy = s.length.roundsPerYear;
+  const shareTable = new Int32Array(groups.length * rpy);
+  for (let gi = 0; gi < groups.length; gi += 1) {
+    const g = groups[gi]!;
     const { comes } = at(s.groups, g);
-    if (!comes || !w.works) return ONE;
-    return comes.rounds.includes(roundOfYear(s.length, w.clock.round + k)) ? Math.floor((sheltered(c, g) * ONE) / (crews(g, 'women') + crews(g, 'men'))) : 0;
-  };
+    if (!comes || !w.works) {
+      shareTable.fill(ONE, gi * rpy, (gi + 1) * rpy);
+    } else {
+      const sh = Math.floor((sheltered(c, g) * ONE) / (crews(g, 'women') + crews(g, 'men')));
+      for (let k = 0; k < rpy; k += 1) {
+        shareTable[gi * rpy + k] = comes.rounds.includes(roundOfYear(s.length, w.clock.round + k)) ? sh : 0;
+      }
+    }
+  }
+  const share = (g: GroupId, k: number): number => shareTable[gIndex.get(g)! * rpy + k]!;
   /** Shifts a site has over what it needs, by round; below zero where it is short. */
-  const over = (site: SiteId): number[] => (needs.get(site)?.byRound ?? []).map((need, k) => rows
-    .reduce((n, r) => n + (post(r, site) ? Math.floor((r.line.shifts * share(r.group, k)) / ONE) : 0), 0) - need);
-  const least = (list: readonly number[]) => list.reduce((a, b) => Math.min(a, b), Number.MAX_SAFE_INTEGER);
+  const over = (site: SiteId): number[] => {
+    const byRound = needs.get(site)?.byRound ?? [];
+    const out = new Array<number>(byRound.length);
+    for (let k = 0; k < byRound.length; k += 1) {
+      let sum = 0;
+      for (let i = 0; i < rows.length; i += 1) {
+        const r = rows[i]!;
+        if (post(r, site)) {
+          const sh = share(r.group, k);
+          sum += sh === ONE ? r.line.shifts : Math.floor((r.line.shifts * sh) / ONE);
+        }
+      }
+      out[k] = sum - byRound[k]!;
+    }
+    return out;
+  };
+  const least = (list: readonly number[]) => {
+    let min = Number.MAX_SAFE_INTEGER;
+    for (let i = 0; i < list.length; i += 1) if (list[i]! < min) min = list[i]!;
+    return min;
+  };
   for (const site of sites) {
     // Those who come for the season are let go first where they are not needed in any round they are here for.
     for (const g of groups.filter(seasonal)) {

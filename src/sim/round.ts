@@ -682,8 +682,17 @@ function usage(c: Ctx, stock: number, change: number): number {
 
 /** Changes an ecological stock and enters the use against a region. */
 export function affect(c: Ctx, stock: number, key: string, product: number, per: number, region: RegionId, pathId?: PathId): void {
-  if (c.scope && pathId !== undefined && c.scope.cleanPathTraffic[pathId]) return;
+  if (c.scope && pathId !== undefined && c.scope.cleanPathTraffic[pathId]) {
+    if (product % per !== 0 || remainder(c.w, key) !== 0) {
+      c.scope.addPath(pathId);
+      return;
+    }
+  }
+  const remBefore = (c.rec && pathId !== undefined) ? remainder(c.w, key) : 0;
   const change = carry(c.w, key, product, per);
+  if (c.rec && pathId !== undefined && (remBefore !== 0 || remainder(c.w, key) !== 0)) {
+    c.rec.pathHasRem[pathId] = 1;
+  }
   if (change === 0) return;
   const row = at(c.w.stocks, stock);
   const use = usage(c, stock, change);
@@ -700,6 +709,7 @@ export function affect(c: Ctx, stock: number, key: string, product: number, per:
     if (pathId !== undefined) {
       c.rec.stockByPath[stock]![pathId] = c.rec.stockByPath[stock]![pathId]! + change;
       if (isYearly) c.rec.carbonByPath[pathId] = c.rec.carbonByPath[pathId]! + use;
+      if (c.rec.curPathEco) c.rec.curPathEco.push({ stock, delta: change, carbon: isYearly ? use : 0 });
     } else {
       c.rec.stockByRegion[stock]![region] = c.rec.stockByRegion[stock]![region]! + change;
       if (isYearly) c.rec.carbonByRegion[region] = c.rec.carbonByRegion[region]! + use;
@@ -845,6 +855,7 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment, shipKind: RecordedShipment['ki
     }
   }
   const usedUnits = left > 0 ? Math.floor((left * m.slotsPerUnit) / ONE) : 0;
+  let shipPathEco: { stock: number; delta: number; carbon: number }[] | undefined;
   if (left > 0) {
     occupy(c, rw, m.service, legs, what, usedUnits);
     if (!scope || scope.dirty[m.from]) {
@@ -852,9 +863,11 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment, shipKind: RecordedShipment['ki
       else if (!m.kit && !people) at(rw.pool, m.from)[m.good] = at(at(rw.pool, m.from), m.good) - left;
     }
     if (!people) {
+      if (rec) rec.curPathEco = shipPathEco = [];
       for (const path of legs) for (const e of at(s.paths, path).ecologyPerSlot) {
         affect(c, e.stock, `path:${path}:${e.stock}`, usedUnits * e.amount, ONE, m.to, path);
       }
+      if (rec) rec.curPathEco = null;
     }
   }
   if (left < m.ordered) {
@@ -889,6 +902,7 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment, shipKind: RecordedShipment['ki
       key: shipKey, kind: shipKind, order: m.order, pledge: m.pledge, service: m.service, from: m.from, to: m.to, good: m.good, legs, legIndices,
       ordered: m.ordered, there, fits, left, slotsUsed: people ? 0 : usedUnits, seatsUsed: people ? usedUnits : 0,
       received: 0, waits: 0, kitId: m.kit?.id ?? null, handlingFromDelta, handlingToDelta, people,
+      ...(shipPathEco && shipPathEco.length > 0 ? { pathEco: shipPathEco } : {}),
     };
     if (rec) rec.shipments.push(recShip);
     if (scope) scope.actualShipments.push(recShip);
@@ -996,6 +1010,19 @@ function moveKit(c: Ctx, rw: RoundWork, o: OrderState, t: KitTerms, taken: KitId
       .find((x) => x.legs !== null && room(c, rw, x.v, x.legs, 'seats', null).free >= fitting.seats && !passengersLate(c, rw, x.v, x.legs)
         && (!gone(c, x.v) || carried(c, x.v, o.id, true)));
     if (!ride?.legs) {
+      if (c.rec) c.rec.fitterBlocked = true;
+      if (c.scope) {
+        for (const v of trains) {
+          const legs = legsOf(c, v, from, target.region);
+          if (!legs) continue;
+          let expanded = false;
+          if (c.scope.cleanServiceSeats[v]) { c.scope.addService(v); expanded = true; }
+          for (const p of legs) {
+            if (c.scope.cleanSeats[p]! > 0) { c.scope.addPath(p); expanded = true; }
+          }
+          if (expanded && c.scope.restart) return;
+        }
+      }
       c.ev.push({ type: 'stoodIdle', site: target.id, process: firstProcess(c, t.technique), want: 'slots' });
       return;
     }
@@ -1104,11 +1131,16 @@ function sendOn(c: Ctx, rw: RoundWork): void {
     c.scope.addRegion(region);
     return;
   }
-  const amount = Math.min(wanted, at(rw.slots, spare.path), available(c, rw, region, spare.good, false));
+  const avail = available(c, rw, region, spare.good, false);
+  const pathSlots = at(rw.slots, spare.path);
+  const amount = Math.min(wanted, pathSlots, avail);
+  if (c.rec && pathSlots < Math.min(wanted, avail)) c.rec.sendOnLimited = true;
   if (amount <= 0) return;
   draw(c, rw, region, spare.good, amount, 'free');
   rw.slots[spare.path] = at(rw.slots, spare.path) - amount;
+  if (c.rec) c.rec.curPathEco = c.rec.sendOnEco;
   for (const e of at(c.s.paths, spare.path).ecologyPerSlot) affect(c, e.stock, `path:${spare.path}:${e.stock}`, amount * e.amount, ONE, region, spare.path);
+  if (c.rec) c.rec.curPathEco = null;
   (c.w.sentOn ??= []).push({ round: rw.round, amount: F(amount) });
   c.ev.push({ type: 'sentOn', amount: F(amount), total: F(c.w.sentOn.reduce((n, x) => n + x.amount, 0)) });
   if (c.rec) { c.rec.sendOnAmount = amount; c.rec.sendOnSlots = amount; }
@@ -1382,7 +1414,7 @@ export function workRound(c: Ctx): RoundWork {
 
     losses(c, rw, all);
 
-    const isFinal = (r: Recipe) => r.def.outputs.some((o) => c.ix.servedInRound[o.good]);
+    const isFinal = c.ix.isFinalProcess;
     const cooks: Recipe[] = [];
     const loaders: Recipe[] = [];
     const rest: Recipe[] = [];
@@ -1393,7 +1425,7 @@ export function workRound(c: Ctx): RoundWork {
       else if (r.def.kind !== 'loss') rest.push(r);
     }
     const depth = c.ix.depth;
-    cooks.sort((a, b) => (isFinal(a) ? 1 : 0) - (isFinal(b) ? 1 : 0)
+    cooks.sort((a, b) => isFinal[a.process]! - isFinal[b.process]!
       || (a.def.kind === 'household' ? 1 : 0) - (b.def.kind === 'household' ? 1 : 0)
       || depth[a.process]! - depth[b.process]! || a.site - b.site || a.process - b.process);
     // Cooking and what it runs on, the common kitchen before the homes.
@@ -1436,10 +1468,28 @@ export function workRound(c: Ctx): RoundWork {
       if (scope.restart || scope.fallbackFull) return rw;
     }
     // A well or a watercourse does its work by standing there.
-    for (const b of w.works?.buildings ?? []) {
-      const bRegion = at(s.sites, b.site).region;
-      if (dirty && !dirty[bRegion]) continue;
-      for (const e of effectsOf(c, b)) if (e.kind === 'ecology') affect(c, e.stock, `built:${b.id}:${e.stock}`, Math.trunc((e.amount * rechargeTimes(c, e.stock)) / ONE), 1, bRegion);
+    if (w.works) {
+      if (dirty && c.snap) {
+        const dList = scope!.dirtyList;
+        for (let di = 0; di < dList.length; di += 1) {
+          const r = dList[di]!;
+          const sids = c.ix.sitesOf[r]!;
+          for (let si = 0; si < sids.length; si += 1) {
+            const bs = c.snap.buildingsBySite[sids[si]!];
+            if (!bs) continue;
+            for (let bi = 0; bi < bs.length; bi += 1) {
+              const b = bs[bi]!;
+              for (const e of effectsOf(c, b)) if (e.kind === 'ecology') affect(c, e.stock, `built:${b.id}:${e.stock}`, Math.trunc((e.amount * rechargeTimes(c, e.stock)) / ONE), 1, r);
+            }
+          }
+        }
+      } else {
+        for (const b of w.works.buildings) {
+          const bRegion = at(s.sites, b.site).region;
+          if (dirty && !dirty[bRegion]) continue;
+          for (const e of effectsOf(c, b)) if (e.kind === 'ecology') affect(c, e.stock, `built:${b.id}:${e.stock}`, Math.trunc((e.amount * rechargeTimes(c, e.stock)) / ONE), 1, bRegion);
+        }
+      }
     }
     workProjects(c, rw);
     if (c.trace) {

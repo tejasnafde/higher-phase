@@ -34,6 +34,9 @@ export { incremental };
  * harvests, seat readyStage, actual.stock [compared via reported.stock], non-transit receipts, and works.stalls).
  */
 let lastBase: BaseReplay | null = null;
+/** Consecutive drifted trial replays on the same WorldState reference; triggers a base refresh on bursts (e.g. ahead()). */
+let driftedStateRef: WorldState | null = null;
+let driftedTrialCount = 0;
 /** Changes nothing first: the plan as it stands. */
 export const asItStands = (): void => {};
 
@@ -64,11 +67,30 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
       }
       const built = buildBaseReplay(state, s);
       lastBase = built;
+      driftedStateRef = null;
+      driftedTrialCount = 0;
       const w = cloneWorldForReplay(built.endState, false);
       const trace = cloneTrace(built.endTrace);
       return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from: built.from, rounds: built.rounds };
     }
     // Trial replay (`prepare` or `bump`).
+    if (compat && R >= 8) {
+      if (state === driftedStateRef) {
+        driftedTrialCount += 1;
+        // On a burst of trials against a drifted desk (e.g. 20+ ahead() calls), refresh base once so trials run on 1 region.
+        if (driftedTrialCount === 2) {
+          const stInit = diffDirty(lastBase!.input, state, s, null, true);
+          if (stInit.dirtyCount >= 2 || stInit.globalDirty) {
+            lastBase = buildBaseReplay(state, s);
+            driftedStateRef = null;
+            driftedTrialCount = 0;
+          }
+        }
+      } else {
+        driftedStateRef = state;
+        driftedTrialCount = 0;
+      }
+    }
     const w = cloneWorldForReplay(state, true);
     const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
     const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
@@ -80,6 +102,8 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
       // If `state` itself drifted from `lastBase.input`, refresh `lastBase` once and retry incrementally.
       if (diffDirty(lastBase!.input, state, s, null, true).anyDiff) {
         lastBase = buildBaseReplay(state, s);
+        driftedStateRef = null;
+        driftedTrialCount = 0;
         const w2 = cloneWorldForReplay(state, true);
         if (w2.clock.phase === 'congress') w2.clock.phase = 'dispatch';
         prepare({ s, ix: indexOf(s), w: w2, ev: [], trace: null, bump });
@@ -89,6 +113,8 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
       return fullReplay(state, s, prepare, bump);
     }
     lastBase = buildBaseReplay(state, s);
+    driftedStateRef = null;
+    driftedTrialCount = 0;
     const inc = incrementalReplay(lastBase, state, w, s, prepare, bump);
     if (inc) return inc;
     return fullReplay(state, s, prepare, bump);

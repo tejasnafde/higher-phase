@@ -462,8 +462,14 @@ export function homeOwed(c: Ctx, weekOf: (g: GroupId) => readonly RotaLine[], la
 export function sheltered(c: Ctx, group: GroupId): number {
   const def = at(c.s.groups, group);
   let roofs = def.comes?.sheltered ?? def.crews.women + def.crews.men;
-  for (const b of c.w.works?.buildings ?? []) {
-    for (const e of effectsOf(c, b)) if (e.kind === 'houses' && plotOf(c, b.spot).serves.includes(group)) roofs += e.crews;
+  const buildings = c.w.works?.buildings;
+  if (buildings) {
+    const hasHouses = c.ix.hasHousesEffect;
+    for (let i = 0; i < buildings.length; i += 1) {
+      const b = buildings[i]!;
+      if (!hasHouses[b.type] || b.use === null || b.idle === 'comingDown') continue;
+      for (const e of effectsOf(c, b)) if (e.kind === 'houses' && plotOf(c, b.spot).serves.includes(group)) roofs += e.crews;
+    }
   }
   return Math.min(roofs, def.crews.women + def.crews.men);
 }

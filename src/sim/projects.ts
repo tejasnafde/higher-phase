@@ -10,7 +10,6 @@ import { addStock, at, depotOf, F, ONE, type Ctx } from './base';
 import { enterWork, openRuns, sendHome } from './build';
 import { begun, buildWorksSnap, crewOf, effectsOf, expectedCrews, goesUp, homeOwed, regionOf, stagesOf, typeOf } from './buildings';
 import { planRuns, setWeek, takeUp } from './close';
-import { textOf } from './codec';
 import { balanceRota } from './rota';
 import { available, crewAt, draw, type RoundWork } from './round';
 import { timetable } from './trains';
@@ -40,6 +39,16 @@ export const isRepair = (c: Ctx, p: Pick<ProjectState, 'what'>): boolean => p.wh
 /** After a Congress that agreed nothing, what has had no work and no goods may not begin. */
 const held = (c: Ctx, p: ProjectState): boolean => c.w.commonRules.startsSuspended && !isRepair(c, p) && p.stage === 0 && p.done === 0 && p.delivered.length === 0;
 
+function sameStallKind(a: StallReason | null, b: StallReason | null): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.kind !== b.kind) return false;
+  if (a.kind === 'goods' && b.kind === 'goods') return a.good === b.good;
+  if (a.kind === 'kit' && b.kind === 'kit') return a.order === b.order;
+  if (a.kind === 'season' && b.kind === 'season') return a.nextRound === b.nextRound;
+  if (a.kind === 'crew' && b.kind === 'crew') return a.skill === b.skill;
+  return true;
+}
+
 /** Works every project of the round, by region, rank and id. */
 export function workProjects(c: Ctx, rw: RoundWork): void {
   const { works } = c.w;
@@ -55,8 +64,7 @@ export function workProjects(c: Ctx, rw: RoundWork): void {
     if (!reason) continue;
     c.trace?.stalls.push({ round: rw.round, project: p.id, reason });
     // The amount short changes from round to round; the reason is the same.
-    const kind = (r: StallReason | null) => textOf(r && { ...r, short: 0 });
-    if (kind(before) !== kind(reason)) c.ev.push({ type: 'constructionStalled', project: p.id, site: p.site, reason });
+    if (!sameStallKind(before, reason)) c.ev.push({ type: 'constructionStalled', project: p.id, site: p.site, reason });
   }
 }
 
@@ -108,9 +116,11 @@ export function finishWorks(c: Ctx, rw: RoundWork): void {
   const dirty = scope?.dirty ?? null;
   const changed = new Set<number>();
   let stretchChanged = false;
+  let anyIdleChanged = false;
   for (const b of works.buildings) {
     if (dirty && !dirty[regionOf(c, b.site)]) continue;
-    b.idle = idleNow(c, rw, b);
+    const next = idleNow(c, rw, b);
+    if (b.idle !== next) { b.idle = next; anyIdleChanged = true; }
   }
   for (const p of [...works.projects]) {
     if (dirty && !dirty[regionOf(c, p.site)]) continue;
@@ -146,7 +156,7 @@ export function finishWorks(c: Ctx, rw: RoundWork): void {
     at(w.groups, g.id).here = F(expectedCrews(c, g.id, w.clock.round));
   }
   const prevSnap = c.snap;
-  c.snap = buildWorksSnap(c, true, dirty);
+  c.snap = (!anyIdleChanged && changed.size === 0 && rw.snap) ? rw.snap : buildWorksSnap(c, true, dirty);
   try {
     // A creche that shut, or that nobody staffed, leaves the children at home again; so does a kitchen its cooking.
     const owed = scope ? homeOwed(c, (g) => at(w.groups, g).week, null, false, undefined, scope.dirtyList) : homeOwed(c, (g) => at(w.groups, g).week, null);

@@ -3,13 +3,13 @@
 // begins the best of it: one new project a round, none that it cannot staff.
 // When no card asks for anything it looks to its own people's weeks and water.
 import type { BuildAct, PlanningAct, ProjectCrew } from '../shared/commands';
-import { checkLineWork, loadingOf, plotAt, tightestStretch, validSpots } from '../shared/ground';
-import type { BuildingTypeId, GroupId, DraftId, GoodId, LineWorkId, RegionId, StockId, StretchId } from '../shared/ids';
+import { checkBuilding, checkLineWork, loadingOf, occupantsOf, plotAt, terrainAt, tightestStretch } from '../shared/ground';
+import type { BuildingTypeId, GroupId, DraftId, GoodId, GroundId, LineWorkId, RegionId, SeatId, StockId, StretchId } from '../shared/ids';
 import type { ShiftNeed } from '../shared/scenario';
-import type { ShortageCard, SowingNeed, SowingReason } from '../shared/state';
+import type { ShortageCard, SowingNeed, SowingReason, WorldState } from '../shared/state';
 import type { KitValue } from '../shared/sim';
 import type { DeliveryTerms, Sex } from '../shared/terms';
-import type { ProjectState, StageDef, TrackSpot } from '../shared/works';
+import type { BuildingSpot, ProjectState, StageDef, Terrain, TrackSpot, Turn } from '../shared/works';
 import { addStock, at, depotOf, F, legsOf, longestWeek, ONE, recipesAt, routeOf, stockIn, type Ctx } from './base';
 import { buildsFor, crewOf, goesUp, groundIn, mapOf, railGangs, regionOf, stagesOf, waitingFor } from './buildings';
 import { asIfSent, backingOf, proposedBy, stagesAhead } from './backing';
@@ -252,19 +252,69 @@ function onStretch(d: Desk, work: LineWorkId, stretch: StretchId): Plan[] {
   const place = { kind: 'stretch' as const, stretch };
   return checkLineWork(d.s, d.w, d.seat, work, place).length > 0 ? [] : [{ act: { type: 'placeLineWork', work, place, start: true, crews: [] }, then: null }];
 }
-const put = (building: BuildingTypeId, spot: ReturnType<typeof validSpots>[number]): Place => ({ type: 'placeBuilding', building, spot, start: true, crews: [] });
+const put = (building: BuildingTypeId, spot: BuildingSpot): Place => ({ type: 'placeBuilding', building, spot, start: true, crews: [] });
+
+/** Finds the first valid spot on up to `limit` distinct plots on `ground`, in exact row-major `(y, x, turn)` order. */
+function firstSpots(c: Ctx, w: WorldState, seat: SeatId, building: BuildingTypeId, ground: GroundId, limit: number): BuildingSpot[] {
+  const { s, ix } = c;
+  const map = s.map;
+  const works = w.works;
+  if (!map || !works || w.commonRules.startsSuspended) return [];
+  const def = map.grounds[ground];
+  const type = map.buildingTypes[building];
+  if (!def || !type) return [];
+  if (w.regions[def.region]?.seat !== seat) return [];
+  if (type.seats.length > 0 && !type.seats.includes(seat)) return [];
+  const pg = ix.plotGrid[ground];
+  if (!pg) return [];
+  const grid = pg.grid;
+  // Pre-count existing buildings + projects of this type per site so we skip full sites in O(1).
+  let siteCounts: Map<number, number> | null = null;
+  if (type.most > 0) {
+    siteCounts = new Map();
+    for (let i = 0; i < works.buildings.length; i += 1) {
+      const b = works.buildings[i]!;
+      if (b.type === building) siteCounts.set(b.site, (siteCounts.get(b.site) ?? 0) + 1);
+    }
+    for (let i = 0; i < works.projects.length; i += 1) {
+      const p = works.projects[i]!;
+      if (p.what.kind === 'building' && p.what.type === building) siteCounts.set(p.site, (siteCounts.get(p.site) ?? 0) + 1);
+    }
+  }
+  const turns: Turn[] = type.size.w === type.size.d ? [0] : [0, 1];
+  const taken = occupantsOf(s, works, ground);
+  const foundPlots = new Set<number>();
+  const out: BuildingSpot[] = [];
+  const rows = def.rows.length;
+  const cols = def.rows[0]?.length ?? 0;
+  for (let y = 0; y < rows; y += 1) {
+    const rowOff = y * cols;
+    for (let x = 0; x < cols; x += 1) {
+      const plot = grid[rowOff + x];
+      if (!plot || foundPlots.has(plot.id)) continue;
+      if (type.siteKinds.length > 0 && !type.siteKinds.includes(s.sites[plot.site]!.kind)) continue;
+      if (siteCounts && (siteCounts.get(plot.site) ?? 0) >= type.most) continue;
+      if (!type.terrain.includes(terrainAt(def, x, y) as Terrain)) continue;
+      for (let ti = 0; ti < turns.length; ti += 1) {
+        const spot: BuildingSpot = { ground, x, y, turn: turns[ti]! };
+        if (checkBuilding(s, w, seat, building, spot, taken).length === 0) {
+          foundPlots.add(plot.id);
+          out.push(spot);
+          if (out.length >= limit) return out;
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
 
 /** The first spots for a building, or a siding for it where it needs one that is not laid. */
 function plansFor(d: Desk, building: BuildingTypeId, region: RegionId): Plan[] {
   const { s, w, c } = d;
   const ground = groundIn(c, region);
   if (ground === null) return [];
-  const plots = new Map<number, ReturnType<typeof validSpots>[number]>();
-  for (const spot of validSpots(s, w, d.seat, building, ground)) {
-    const plot = plotAt(s, ground, spot.x, spot.y)?.id;
-    if (plot !== undefined && !plots.has(plot)) plots.set(plot, spot);
-  }
-  const spots = [...plots.values()].slice(0, PLOTS);
+  const spots = firstSpots(c, w, d.seat, building, ground, PLOTS);
   if (spots.length > 0) return spots.map((spot) => ({ act: put(building, spot), then: null }));
   const map = mapOf(c);
   const type = at(map.buildingTypes, building);
@@ -273,14 +323,16 @@ function plansFor(d: Desk, building: BuildingTypeId, region: RegionId): Plan[] {
   if (!siding || !works || !type.touches.some((t) => t.what === 'track') || works.projects.some((p) => p.what.kind === 'line' && p.what.work === siding.id)) return [];
   // ponytail: the shortest siding and the first one that will do, on plots where the building may stand.
   const { rows } = at(map.grounds, ground);
-  for (let y = 0; y < rows.length; y += 1) for (let x = 0; x < (rows[0]?.length ?? 0); x += 1) {
-    const plot = plotAt(s, ground, x, y);
+  const cols = rows[0]?.length ?? 0;
+  const grid = c.ix.plotGrid[ground]?.grid;
+  for (let y = 0; y < rows.length; y += 1) for (let x = 0; x < cols; x += 1) {
+    const plot = grid ? grid[y * cols + x] : plotAt(s, ground, x, y);
     if (!plot || !type.siteKinds.includes(at(s.sites, plot.site).kind)) continue;
     for (const turn of [0, 1] as const) {
       const spot: TrackSpot = { ground, x, y, turn, length: siding.minCells };
       if (checkLineWork(s, w, d.seat, siding.id, { kind: 'ground', spot }).length > 0) continue;
       const track = { id: works.nextIds.track as never, work: siding.id, spot, builtRound: w.clock.round };
-      const beside = validSpots(s, { ...w, works: { ...works, tracks: [...works.tracks, track] } }, d.seat, building, ground)[0];
+      const beside = firstSpots(c, { ...w, works: { ...works, tracks: [...works.tracks, track] } }, d.seat, building, ground, 1)[0];
       if (beside) return [{ act: { type: 'placeLineWork', work: siding.id, place: { kind: 'ground', spot }, start: true, crews: [] }, then: put(building, beside) }];
     }
   }
