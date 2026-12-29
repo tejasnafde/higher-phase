@@ -34,10 +34,9 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
   // The minutes and old receipts have no part in a forecast.
   // Nor has who is ready, so that the next bot finds the replay of the one before.
   const w = copy({
-    ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), seats: state.seats.map((x) => ({ ...x, readyStage: -1 })),
+    ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), seats: state.seats.map((x) => ({ ...x, readyStage: -1 })), actual: { ...state.actual, stock: state.reported.stock },
     receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)),
   });
-  w.actual.stock = copy(state.reported.stock);
   const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
   const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
   if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
