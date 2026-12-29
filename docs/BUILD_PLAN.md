@@ -345,7 +345,9 @@ After 8, 5 and 4b are merged into `build`, in that order.
 DESIGN.md, system 5, "Trust in the plan". Not in the first playable, so jobs 8,
 5 and 4b do not wait for it and do not build it. It needs a contract of its own:
 trust for each workplace and district, its causes, stock in users' yards, and
-reports that lean by it. The lead writes that contract when the grain line plays.
+reports that lean by it. The contract is docs/JOB-10-TRUST.md (2026-12-29). It starts
+when job 8 is merged: the lead lands the shared types, then simulation, interface and map
+are built side by side.
 
 # Finished jobs
 Kept as they were given, because their rules still hold.
