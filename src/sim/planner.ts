@@ -10,13 +10,14 @@ import type { KitValue, WorksPreview } from '../shared/sim';
 import type { KitTerms, Quantity } from '../shared/terms';
 import type { ProjectState, StallReason } from '../shared/works';
 import {
-  addStock, at, copy, depotOf, F, indexOf, longestWeek, nextYear, ONE, recipesAt, recipesOf, seatOf, stockIn, stopsOf, type Bump, type Ctx, type Trace,
+  addStock, at, cloneTrace, cloneWorld, cloneWorldForReplay, depotOf, F, indexOf, longestWeek, nextYear, ONE, recipesAt, recipesOf, seatOf, stockIn, stopsOf, type Bump, type Ctx, type Trace,
 } from './base';
 import { buildsFor, crewOf, goesUp, needsBuilding, readyBy, regionOf, stagesOf, waitingFor } from './buildings';
 import { isOpen } from './check';
 import { closeRound, setWeek, useTechnique } from './close';
 import { openForecasts } from './conditions';
 import { enactDraft } from './enact';
+import { buildBaseReplay, canUseBase, diffDirty, incremental, incrementalReplay, sameReplayInput, type BaseReplay } from './incremental';
 import { applyPlanning } from './planning';
 import { balanceRota } from './rota';
 import { workRound } from './round';
@@ -26,8 +27,16 @@ export interface Replay { c: Ctx; trace: Trace; from: number; rounds: number }
 
 /** A test turns it off, to see that the game is the same without it. */
 export const reuse = { on: true };
-/** The last replay of a plan as it stands, with the whole text of the world it began from: one bot after another asks the same. Kept as text, so no reader can change what the next one gets. */
-let last: { s: Scenario; text: string; answer: string } | null = null;
+export { incremental };
+/**
+ * The last base replay of a plan as it stands, keyed by scenario and every replay-relevant field
+ * of WorldState (checked structurally via sameReplayInput: everything except minutes, shortages,
+ * harvests, seat readyStage, actual.stock [compared via reported.stock], non-transit receipts, and works.stalls).
+ */
+let lastBase: BaseReplay | null = null;
+/** Consecutive drifted trial replays on the same WorldState reference; triggers a base refresh on bursts (e.g. ahead()). */
+let driftedStateRef: WorldState | null = null;
+let driftedTrialCount = 0;
 /** Changes nothing first: the plan as it stands. */
 export const asItStands = (): void => {};
 
@@ -35,17 +44,88 @@ export const asItStands = (): void => {};
 export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void = asItStands, bump: Bump | null = null): Replay {
   // The minutes and old receipts have no part in a forecast.
   // Nor has who is ready, so that the next bot finds the replay of the one before.
-  const text = JSON.stringify({
-    ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), seats: state.seats.map((x) => ({ ...x, readyStage: -1 })),
-    actual: { ...state.actual, stock: state.reported.stock }, receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)),
-  });
-  // Everything below follows from the scenario and this text, unless something is changed first or a limit is raised.
   const plain = reuse.on && prepare === asItStands && !bump;
-  if (plain && last?.s === s && last.text === text) {
-    const { w, trace, from, rounds } = JSON.parse(last.answer) as Omit<Replay, 'c'> & { w: WorldState };
-    return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from, rounds };
+  if (reuse.on && incremental.on) {
+    const R = s.regions.length;
+    const compat = canUseBase(state, s, lastBase);
+    if (plain) {
+      if (compat) {
+        const init = diffDirty(lastBase!.input, state, s, null, true);
+        if (!init.anyDiff) {
+          const w = cloneWorldForReplay(lastBase!.endState, false);
+          const trace = cloneTrace(lastBase!.endTrace);
+          return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from: lastBase!.from, rounds: lastBase!.rounds };
+        }
+        // Reuse the round's base incrementally across small bot edits; rebuild once edits accumulate.
+        const maxDrift = Math.min(4, Math.floor(R / 2));
+        if (!init.globalDirty && init.dirtyCount < maxDrift) {
+          const w = cloneWorldForReplay(state, true);
+          if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
+          const inc = incrementalReplay(lastBase!, state, w, s, asItStands, null, init);
+          if (inc) return inc;
+        }
+      }
+      const built = buildBaseReplay(state, s);
+      lastBase = built;
+      driftedStateRef = null;
+      driftedTrialCount = 0;
+      const w = cloneWorldForReplay(built.endState, false);
+      const trace = cloneTrace(built.endTrace);
+      return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from: built.from, rounds: built.rounds };
+    }
+    // Trial replay (`prepare` or `bump`).
+    if (compat && R >= 8) {
+      if (state === driftedStateRef) {
+        driftedTrialCount += 1;
+        // On a burst of trials against a drifted desk (e.g. 20+ ahead() calls), refresh base once so trials run on 1 region.
+        if (driftedTrialCount === 2) {
+          const stInit = diffDirty(lastBase!.input, state, s, null, true);
+          if (stInit.dirtyCount >= 2 || stInit.globalDirty) {
+            lastBase = buildBaseReplay(state, s);
+            driftedStateRef = null;
+            driftedTrialCount = 0;
+          }
+        }
+      } else {
+        driftedStateRef = state;
+        driftedTrialCount = 0;
+      }
+    }
+    const w = cloneWorldForReplay(state, true);
+    const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
+    const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
+    if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
+    prepare(c);
+    if (compat) {
+      const inc = incrementalReplay(lastBase!, state, w, s, prepare, bump);
+      if (inc) return inc;
+      // If `state` itself drifted from `lastBase.input`, refresh `lastBase` once and retry incrementally.
+      if (diffDirty(lastBase!.input, state, s, null, true).anyDiff) {
+        lastBase = buildBaseReplay(state, s);
+        driftedStateRef = null;
+        driftedTrialCount = 0;
+        const w2 = cloneWorldForReplay(state, true);
+        if (w2.clock.phase === 'congress') w2.clock.phase = 'dispatch';
+        prepare({ s, ix: indexOf(s), w: w2, ev: [], trace: null, bump });
+        const inc2 = incrementalReplay(lastBase, state, w2, s, prepare, bump);
+        if (inc2) return inc2;
+      }
+      return fullReplay(state, s, prepare, bump);
+    }
+    lastBase = buildBaseReplay(state, s);
+    driftedStateRef = null;
+    driftedTrialCount = 0;
+    const inc = incrementalReplay(lastBase, state, w, s, prepare, bump);
+    if (inc) return inc;
+    return fullReplay(state, s, prepare, bump);
   }
-  const w = JSON.parse(text) as WorldState;
+  const baseHit = reuse.on && lastBase !== null && lastBase.s === s && sameReplayInput(state, lastBase.input);
+  if (plain && baseHit) {
+    const w = cloneWorldForReplay(lastBase!.endState, false);
+    const trace = cloneTrace(lastBase!.endTrace);
+    return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from: lastBase!.from, rounds: lastBase!.rounds };
+  }
+  const w = cloneWorldForReplay(state, true);
   const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
   const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
   if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
@@ -57,7 +137,29 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
     c.ev.length = 0;
     closeRound(c, workRound(c));
   }
-  if (plain) last = { s, text, answer: JSON.stringify({ w, trace, from, rounds }) };
+  if (plain && !incremental.on) {
+    lastBase = {
+      s, input: cloneWorldForReplay(state, true), from, rounds, roundData: [], roundTrace: [], projectRegion: new Map(),
+      nextTrains: [], roundTotalStockDelta: [], endState: cloneWorldForReplay(w, false), endTrace: cloneTrace(trace),
+    };
+  }
+  return { c, trace, from, rounds };
+}
+
+/** Full uncached replay over all regions: the permanent oracle for incrementalReplay. */
+export function fullReplay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void = asItStands, bump: Bump | null = null): Replay {
+  const w = cloneWorldForReplay(state, true);
+  const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
+  const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
+  if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
+  prepare(c);
+  const from = w.clock.round;
+  const end = s.length.years === null ? Infinity : s.length.years * s.length.roundsPerYear;
+  const rounds = w.end ? 0 : Math.min(s.rules.previewRounds, end - from);
+  for (let i = 0; i < rounds; i += 1) {
+    c.ev.length = 0;
+    closeRound(c, workRound(c));
+  }
   return { c, trace, from, rounds };
 }
 
@@ -379,8 +481,8 @@ export function outlook(state: WorldState, s: Scenario, prepare: (c: Ctx) => voi
   }
   keys.sort((a, b) => a.round - b.round || a.region - b.region || a.good - b.good);
   // The state the remedies speak of is the one with the draft in it.
-  const desk: Ctx = { ...run.c, w: copy(state), ev: [], trace: null };
-  if (keys.length > 0 || state.works) prepare(desk);
+  const desk: Ctx = prepare === asItStands ? { ...run.c, w: state, ev: [], trace: null } : { ...run.c, w: cloneWorld(state), ev: [], trace: null };
+  if (prepare !== asItStands && (keys.length > 0 || state.works)) prepare(desk);
   const cards = keys.map((k): ShortageCard => {
     const now = run.trace.missed.filter((m) => m.round === k.round && m.region === k.region && m.good === k.good);
     const short = now.reduce((n, m) => n + m.short, 0);
@@ -401,7 +503,7 @@ export function outlook(state: WorldState, s: Scenario, prepare: (c: Ctx) => voi
 /** See PreviewWorks in src/shared/sim.ts. */
 export function previewWorks(state: WorldState, s: Scenario, draft: PlanDraft): WorksPreview {
   let desk = state;
-  const with_ = replay(state, s, (c) => { onDesk(draft)(c); desk = copy(c.w); });
+  const with_ = replay(state, s, (c) => { onDesk(draft)(c); desk = cloneWorld(c.w); });
   const stalls = stallsOf(with_, desk);
   return {
     projects: (desk.works?.projects ?? []).map((p) => ({

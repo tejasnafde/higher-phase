@@ -22,13 +22,13 @@ const say = (row) => console.log(`BENCH ${JSON.stringify({ part, regions: Number
 
 /** Marks set into the bundle and nowhere else. A mark that no longer finds its place stops the run. */
 const MARKS = [
-  ['sim/clock.ts', 'if (changed || !settled) {', 'if (changed || !settled) { globalThis.__marks.thought = true;'],
-  ['sim/clock.ts', 'botActs(c.w, s, seat.id)', 'globalThis.__bot(() => botActs(c.w, s, seat.id))'],
-  ['sim/clock.ts', 'if (!settled) refresh(c);', 'if (!settled) globalThis.__forecast(() => refresh(c));'],
-  ['sim/planner.ts', '// The minutes and old receipts have no part in a forecast.', 'globalThis.__marks.replays += 1; if (globalThis.__marks.inBot) globalThis.__marks.botReplays += 1;'],
-  ['sim/buildings.ts', '  const given = rows.map(', '  const other = globalThis.__owed?.(rows, all, room); if (other) return other;\n  const given = rows.map('],
-  ['sim/planner.ts', '  return { c, trace, from, rounds };', '  globalThis.__ended?.(c); return { c, trace, from, rounds };'],
-  ['sim/planner.ts', '  prepare(c);\n  const from', '  prepare(c);\n  globalThis.__asked(w, bump);\n  const from'],
+  ['sim/clock.ts', ['if (changed || !settled) {'], 'if (changed || !settled) { globalThis.__marks.thought = true;'],
+  ['sim/clock.ts', ['botActs(c.w, s, seat.id)'], 'globalThis.__bot(() => botActs(c.w, s, seat.id))'],
+  ['sim/clock.ts', ['if (!settled) refresh(c);'], 'if (!settled) globalThis.__forecast(() => refresh(c));'],
+  ['sim/planner.ts', ['// The minutes and old receipts have no part in a forecast.'], 'globalThis.__marks.replays += 1; if (globalThis.__marks.inBot) globalThis.__marks.botReplays += 1;'],
+  ['sim/buildings.ts', ['  const given = rows.map(', '  const hook = (globalThis as { __owed?:'], (hit) => (hit.includes('__owed') ? hit : `  const other = globalThis.__owed?.(rows, all, room); if (other) return other;\n${hit}`)],
+  ['sim/planner.ts', ['  return { c, trace, from, rounds };'], '  globalThis.__ended?.(c); return { c, trace, from, rounds };'],
+  ['sim/planner.ts', ['  prepare(c);\n  const from'], '  prepare(c);\n  globalThis.__asked(w, bump);\n  const from'],
 ];
 const marks = globalThis.__marks = { replays: 0, botReplays: 0, botMs: 0, forecastMs: 0, thought: false, inBot: false };
 globalThis.__bot = (f) => { const t = performance.now(); marks.inBot = true; try { return f(); } finally { marks.inBot = false; marks.botMs += performance.now() - t; } };
@@ -48,7 +48,13 @@ await build({
     name: 'marks', enforce: 'pre',
     transform(code, id) {
       let text = code;
-      for (const m of MARKS) if (id.replaceAll('\\', '/').endsWith(m[0]) && text.includes(m[1])) { text = text.replace(m[1], () => m[2]); placed.add(m); }
+      for (const m of MARKS) {
+        if (!id.replaceAll('\\', '/').endsWith(m[0])) continue;
+        const hit = m[1].find((s) => text.includes(s));
+        if (!hit) continue;
+        text = text.replace(hit, () => (typeof m[2] === 'function' ? m[2](hit) : m[2]));
+        placed.add(m);
+      }
       return text === code ? null : { code: text, map: null };
     },
   }],

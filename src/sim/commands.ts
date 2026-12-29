@@ -6,7 +6,7 @@ import type { SeatId } from '../shared/ids';
 import { id, type ThesisId } from '../shared/ids';
 import type { BotReason } from '../shared/state';
 import type { Reason } from './desk';
-import { at, copy, F, homeShare, leads, minute, ONE, seatOf, type Ctx } from './base';
+import { at, cloneWorld, F, homeShare, leads, minute, ONE, seatOf, type Ctx } from './base';
 import { checkMandate, checkPledge, checkThesis, isRound, isText, known, oneOf, refused } from './check';
 import { settlePledge } from './close';
 import { applyCongress } from './congress';
@@ -202,7 +202,7 @@ const isWord = (type: string) => WORDS.has(type);
 /** Works a command. `bot` is null for one that came from a player, or what decided a bot. */
 export function applyCommand(c: Ctx, m: Command, bot: Reason | true | null): RefusalReason | null {
   const quick = m.type === 'ready' || m.type === 'notReady' || m.type === 'setSpeed' || m.type === 'closeStage' || m.type === 'setControl';
-  const before = quick ? null : copy(c.w);
+  const before = quick ? null : cloneWorld(c.w);
   const events = c.ev.length;
   let reason: RefusalReason | null;
   try {

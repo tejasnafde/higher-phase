@@ -5,12 +5,13 @@ import { inSeason } from '../shared/calendar';
 import { FIXED_ONE, fromRaw, type Fixed } from '../shared/fixed';
 import type { SimEvent } from '../shared/events';
 import type {
-  GoodId, GroundId, GroupId, PathId, ProcessId, ProjectId, RegionId, SeatId, ServiceId, SiteId, TechniqueId,
+  GoodId, GroundId, GroupId, PathId, ProcessId, ProjectId, RegionId, SeatId, ServiceId, SiteId, StretchId, TechniqueId,
 } from '../shared/ids';
-import type { EcologyLine, ProcessDef, Scenario } from '../shared/scenario';
+import { averageOpeningWeek, relievedTo, weekPerCrew } from '../shared/opening';
+import type { EcologyLine, GroupDef, ProcessDef, Scenario } from '../shared/scenario';
 import type { MinuteEntry, OrderState, WorldState } from '../shared/state';
-import type { Quantity } from '../shared/terms';
-import type { PlotDef, StallReason } from '../shared/works';
+import type { OrderTerms, Quantity, RotaLine } from '../shared/terms';
+import type { BuildingState, PlotDef, StallReason, StretchDef, TrainState } from '../shared/works';
 import { built, builtKey, expectedCrews } from './buildings';
 
 /** The row at an index that must exist. */
@@ -25,9 +26,345 @@ export const ONE: number = FIXED_ONE;
 /** A list of zeros. */
 export const zeros = (n: number): number[] => new Array<number>(n).fill(0);
 /** A table of zeros. */
-export const table = (rows: number, columns: number): number[][] => Array.from({ length: rows }, () => zeros(columns));
-/** A deep copy with nothing shared. The state is plain JSON by contract. */
-export const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+export const table = (rows: number, columns: number): number[][] => {
+  const out = new Array<number[]>(rows);
+  for (let i = 0; i < rows; i += 1) out[i] = new Array<number>(columns).fill(0);
+  return out;
+};
+/** A deep copy with nothing shared. Plain JSON values only; undefined keys are dropped as JSON.stringify does. */
+export function copy<T>(value: T): T {
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    const n = value.length;
+    const out = new Array(n);
+    for (let i = 0; i < n; i += 1) out[i] = copy(value[i]);
+    return out as unknown as T;
+  }
+  const src = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k in src) {
+    const v = src[k];
+    if (v !== undefined) out[k] = copy(v);
+  }
+  return out as T;
+}
+
+function cloneOrderTerms(t: OrderTerms): OrderTerms {
+  if (t.kind === 'delivery' || t.kind === 'travel') return { ...t, byRound: t.byRound.slice() };
+  if (t.kind === 'kit' || t.kind === 'crewLoan') return { ...t };
+  return copy(t);
+}
+
+/** Shallow-clones a Trace so callers can mutate top-level arrays without touching a cached base trace. */
+export function cloneTrace(t: Trace): Trace {
+  return {
+    idle: t.idle.slice(),
+    loads: t.loads.slice(),
+    held: t.held.slice(),
+    missed: t.missed.slice(),
+    spare: t.spare.slice(),
+    carbon: t.carbon,
+    broken: t.broken.slice(),
+    stalls: t.stalls.slice(),
+    finished: t.finished.slice(),
+  };
+}
+
+/** Exact deep clone of WorldState without generic reflection (used by Desk, applyCommand, cutsFor, outlook). */
+export function cloneWorld(state: WorldState): WorldState {
+  const cloneStock = (rows: readonly (readonly Quantity[])[]) => {
+    const out = new Array<Quantity[]>(rows.length);
+    for (let i = 0; i < rows.length; i += 1) {
+      const src = rows[i]!;
+      const dst = new Array<Quantity>(src.length);
+      for (let j = 0; j < src.length; j += 1) {
+        const q = src[j]!;
+        dst[j] = { good: q.good, amount: q.amount };
+      }
+      out[i] = dst;
+    }
+    return out;
+  };
+  return {
+    scenario: { key: state.scenario.key, version: state.scenario.version },
+    clock: { ...state.clock },
+    rng: state.rng,
+    nextIds: { ...state.nextIds },
+    seats: state.seats.map((s) => ({
+      ...s,
+      lineHistory: s.lineHistory.map((h) => ({ ...h })),
+      record: {
+        confirmed: s.record.confirmed.slice(),
+        refuted: s.record.refuted.slice(),
+        void: s.record.void.slice(),
+        corrected: s.record.corrected.map((x) => ({ ...x })),
+        replicated: s.record.replicated.slice(),
+      },
+      trust: s.trust.map((t) => ({ ...t })),
+    })),
+    actual: {
+      stock: cloneStock(state.actual.stock),
+      runs: state.actual.runs.map((r) => ({ ...r })),
+      transit: state.actual.transit.map((t) => ({ ...t })),
+      remainders: state.actual.remainders.map((r) => ({ key: r.key, value: r.value })),
+    },
+    reported: {
+      asOfRound: state.reported.asOfRound,
+      stock: cloneStock(state.reported.stock),
+      sites: state.reported.sites.map((x) => ({
+        site: x.site,
+        canRun: x.canRun.map((r) => ({ ...r })),
+        needs: x.needs.map((q) => ({ good: q.good, amount: q.amount })),
+        shifts: x.shifts,
+        counteroffer: x.counteroffer ? { ...x.counteroffer } : null,
+      })),
+      served: cloneStock(state.reported.served),
+    },
+    planned: {
+      finalUses: state.planned.finalUses.map((x) => ({ ...x })),
+      floors: state.planned.floors.map((x) => ({ ...x })),
+      limits: state.planned.limits.map((x) => ({ ...x })),
+      runs: state.planned.runs.map((x) => (x.why ? { site: x.site, process: x.process, byRound: x.byRound.slice(), why: { ...x.why } } : { site: x.site, process: x.process, byRound: x.byRound.slice() })),
+      socialProduct: state.planned.socialProduct ? { ...state.planned.socialProduct } : null,
+      ...(state.planned.spare ? { spare: { ...state.planned.spare } } : {}),
+    },
+    regions: state.regions.map((r) => ({
+      ...r,
+      control: { ...r.control },
+      district: r.district ? { ...r.district } : null,
+      dead: { ...r.dead },
+      tenure: r.tenure.map((t) => ({ ...t })),
+    })),
+    sites: state.sites.map((x) => ({
+      ...x,
+      mastery: { ...x.mastery },
+      reserves: x.reserves.map((r) => ({ ...r })),
+      governance: { ...x.governance },
+    })),
+    groups: state.groups.map((g) => ({
+      ...g,
+      week: g.week.map((l) => ({ ...l })),
+      weekPerCrew: { ...g.weekPerCrew },
+      skills: g.skills.map((k) => ({ ...k })),
+      away: g.away.map((a) => (a.class ? { ...a, class: { ...a.class } } : { ...a })),
+      served: g.served.map((q) => ({ good: q.good, amount: q.amount })),
+      missed: g.missed.map((q) => ({ good: q.good, amount: q.amount })),
+      access: g.access.map((a) => ({ ...a })),
+      freeTime: { ...g.freeTime },
+    })),
+    paths: state.paths.map((p) => ({
+      ...p,
+      reserved: p.reserved.map((r) => ({ ...r })),
+      closedBy: p.closedBy ? { ...p.closedBy } : null,
+    })),
+    services: state.services.map((v) => ({
+      ...v,
+      ...(v.route ? { route: v.route.slice() } : {}),
+      ...(v.asks ? { asks: v.asks.map((a) => ({ ...a, wish: { ...a.wish, route: a.wish.route ? a.wish.route.slice() : null } })) } : {}),
+    })),
+    stocks: state.stocks.map((x) => ({ ...x, byRegion: x.byRegion.slice() })),
+    goods: state.goods.map((g) => ({ ...g, freeIn: g.freeIn.slice(), uptake: { ...g.uptake } })),
+    orders: state.orders.map((o) => ({
+      ...o,
+      terms: cloneOrderTerms(o.terms),
+      signedBy: o.signedBy.slice(),
+      author: o.author ? { ...o.author } : null,
+      ...(o.why ? { why: { ...o.why } } : {}),
+    })),
+    pledges: state.pledges.map((p) => ({ ...p, terms: { ...p.terms }, signedBy: p.signedBy.slice() })),
+    receipts: state.receipts.map((r) => ({ ...r })),
+    shortages: state.shortages.slice(),
+    theses: state.theses.length === 0 ? [] : copy(state.theses),
+    kits: state.kits.map((k) => ({ ...k, lamps: { ...k.lamps } })),
+    claims: state.claims.map((cl) => ({ ...cl, drawn: cl.drawn.map((q) => ({ good: q.good, amount: q.amount })) })),
+    planning: {
+      ...state.planning,
+      readersTrained: state.planning.readersTrained.slice(),
+      handover: state.planning.handover.map((h) => ({ ...h })),
+    },
+    proposals: state.proposals.map((p) => ({ ...p, replicatedAt: p.replicatedAt.slice() })),
+    congress: state.congress ? copy(state.congress) : null,
+    ...(state.waitingAppeals ? { waitingAppeals: state.waitingAppeals.map((a) => ({ ...a })) } : {}),
+    commonRules: { ...state.commonRules, noCollectionIn: state.commonRules.noCollectionIn.slice() },
+    powers: state.powers.map((p) => ({ ...p, mandate: p.mandate ? { ...p.mandate, functions: p.mandate.functions.slice() } : null })),
+    offices: state.offices.length === 0 ? [] : copy(state.offices),
+    forces: state.forces.length === 0 ? [] : copy(state.forces),
+    columns: state.columns.length === 0 ? [] : copy(state.columns),
+    bands: state.bands.length === 0 ? [] : copy(state.bands),
+    causes: state.causes.length === 0 ? [] : copy(state.causes),
+    accused: state.accused.length === 0 ? [] : copy(state.accused),
+    crises: state.crises.length === 0 ? [] : copy(state.crises),
+    ...(state.works ? {
+      works: {
+        nextIds: { ...state.works.nextIds },
+        projects: state.works.projects.map((p) => ({
+          ...p,
+          delivered: p.delivered.map((q) => ({ good: q.good, amount: q.amount })),
+          used: p.used.map((q) => ({ good: q.good, amount: q.amount })),
+          asks: p.asks.map((a) => ({ ...a })),
+          stalled: p.stalled ? { ...p.stalled } : null,
+        })),
+        buildings: state.works.buildings.map((b) => ({ ...b, spot: { ...b.spot } })),
+        tracks: state.works.tracks.map((t) => ({ ...t, spot: { ...t.spot } })),
+        stretches: state.works.stretches.map((x) => ({ ...x })),
+        trains: state.works.trains.map((t) => ({ ...t, loads: t.loads.map((l) => ({ ...l })) })),
+        stalls: state.works.stalls.slice(),
+      },
+    } : {}),
+    ...(state.conditions ? { conditions: state.conditions.map((x) => ({ ...x, weights: x.weights.slice() })) } : {}),
+    ...(state.harvests ? { harvests: state.harvests.map((h) => ({ ...h })) } : {}),
+    ...(state.sentOn ? { sentOn: state.sentOn.map((x) => ({ ...x })) } : {}),
+    ...(state.missedByYear ? { missedByYear: state.missedByYear.slice() } : {}),
+    verdict: {
+      win: state.verdict.win.map((x) => ({ ...x })),
+      defeat: state.verdict.defeat.map((x) => ({ ...x })),
+      openingLongestWeek: state.verdict.openingLongestWeek,
+      reconveneOffered: state.verdict.reconveneOffered,
+    },
+    minutes: state.minutes.slice(),
+    end: state.end ? { ...state.end } : null,
+  };
+}
+
+/** Fast deep clone of WorldState tailored for replay: drops minutes/shortages/harvests, resets readyStage, and when `fromReported` is true starts actual.stock from reported.stock. */
+export function cloneWorldForReplay(state: WorldState, fromReported = true): WorldState {
+  const transitIds = state.actual.transit.length > 0 ? new Set(state.actual.transit.map((t) => t.receipt)) : null;
+  const receipts = fromReported
+    ? (transitIds ? state.receipts.filter((r) => transitIds.has(r.id)).map((r) => ({ ...r })) : [])
+    : state.receipts.map((r) => ({ ...r }));
+  const srcStock = fromReported ? state.reported.stock : state.actual.stock;
+  const stock = srcStock.map((rows) => {
+    const out = new Array<Quantity>(rows.length);
+    for (let i = 0; i < rows.length; i += 1) {
+      const q = rows[i]!;
+      out[i] = { good: q.good, amount: q.amount };
+    }
+    return out;
+  });
+  const out: WorldState = {
+    scenario: { key: state.scenario.key, version: state.scenario.version },
+    clock: { ...state.clock },
+    rng: state.rng,
+    nextIds: { ...state.nextIds },
+    seats: state.seats.map((s) => ({
+      ...s,
+      readyStage: -1,
+      lineHistory: s.lineHistory.map((h) => ({ ...h })),
+      record: {
+        confirmed: s.record.confirmed.slice(),
+        refuted: s.record.refuted.slice(),
+        void: s.record.void.slice(),
+        corrected: s.record.corrected.map((x) => ({ ...x })),
+        replicated: s.record.replicated.slice(),
+      },
+      trust: s.trust.map((t) => ({ ...t })),
+    })),
+    actual: {
+      stock,
+      runs: state.actual.runs.map((r) => ({ ...r })),
+      transit: state.actual.transit.map((t) => ({ ...t })),
+      remainders: state.actual.remainders.map((r) => ({ key: r.key, value: r.value })),
+    },
+    reported: state.reported,
+    planned: {
+      finalUses: state.planned.finalUses.map((x) => ({ ...x })),
+      floors: state.planned.floors.map((x) => ({ ...x })),
+      limits: state.planned.limits.map((x) => ({ ...x })),
+      runs: state.planned.runs.map((x) => (x.why ? { site: x.site, process: x.process, byRound: x.byRound.slice(), why: { ...x.why } } : { site: x.site, process: x.process, byRound: x.byRound.slice() })),
+      socialProduct: state.planned.socialProduct ? { ...state.planned.socialProduct } : null,
+      ...(state.planned.spare ? { spare: { ...state.planned.spare } } : {}),
+    },
+    regions: state.regions.map((r) => ({
+      ...r,
+      control: { ...r.control },
+      district: r.district ? { ...r.district } : null,
+      dead: { ...r.dead },
+      tenure: r.tenure.map((t) => ({ ...t })),
+    })),
+    sites: state.sites.map((x) => ({
+      ...x,
+      mastery: { ...x.mastery },
+      reserves: x.reserves.map((r) => ({ ...r })),
+      governance: { ...x.governance },
+    })),
+    groups: state.groups.map((g) => ({
+      ...g,
+      week: g.week.map((l) => ({ ...l })),
+      weekPerCrew: { ...g.weekPerCrew },
+      skills: g.skills.map((k) => ({ ...k })),
+      away: g.away.map((a) => (a.class ? { ...a, class: { ...a.class } } : { ...a })),
+      served: g.served.map((q) => ({ good: q.good, amount: q.amount })),
+      missed: g.missed.map((q) => ({ good: q.good, amount: q.amount })),
+      access: g.access.map((a) => ({ ...a })),
+      freeTime: { ...g.freeTime },
+    })),
+    paths: state.paths.map((p) => ({
+      ...p,
+      reserved: p.reserved.map((r) => ({ ...r })),
+      closedBy: p.closedBy ? { ...p.closedBy } : null,
+    })),
+    services: state.services.map((v) => ({
+      ...v,
+      ...(v.route ? { route: v.route.slice() } : {}),
+      ...(v.asks ? { asks: v.asks.map((a) => ({ ...a, wish: { ...a.wish, route: a.wish.route ? a.wish.route.slice() : null } })) } : {}),
+    })),
+    stocks: state.stocks.map((x) => ({ ...x, byRegion: x.byRegion.slice() })),
+    goods: state.goods.map((g) => ({ ...g, freeIn: g.freeIn.slice(), uptake: { ...g.uptake } })),
+    orders: state.orders.map((o) => ({
+      ...o,
+      terms: cloneOrderTerms(o.terms),
+      signedBy: o.signedBy.slice(),
+      author: o.author ? { ...o.author } : null,
+    })),
+    pledges: state.pledges.map((p) => ({ ...p, signedBy: p.signedBy.slice() })),
+    receipts,
+    shortages: [],
+    theses: state.theses,
+    kits: state.kits.map((k) => ({ ...k, lamps: { ...k.lamps } })),
+    claims: state.claims.map((cl) => ({ ...cl, drawn: cl.drawn.map((q) => ({ good: q.good, amount: q.amount })) })),
+    planning: {
+      ...state.planning,
+      readersTrained: state.planning.readersTrained.slice(),
+      handover: state.planning.handover.map((h) => ({ ...h })),
+    },
+    proposals: state.proposals.map((p) => ({ ...p, replicatedAt: p.replicatedAt.slice() })),
+    congress: state.congress ? { ...state.congress, appeals: state.congress.appeals.slice() } : null,
+    ...(state.waitingAppeals ? { waitingAppeals: state.waitingAppeals.slice() } : {}),
+    commonRules: { ...state.commonRules, noCollectionIn: state.commonRules.noCollectionIn.slice() },
+    powers: state.powers.map((p) => ({ ...p, mandate: p.mandate ? { ...p.mandate, functions: p.mandate.functions.slice() } : null })),
+    offices: state.offices,
+    forces: state.forces,
+    columns: state.columns,
+    bands: state.bands,
+    causes: state.causes,
+    accused: state.accused,
+    crises: state.crises,
+    ...(state.works ? {
+      works: {
+        nextIds: { ...state.works.nextIds },
+        projects: state.works.projects.map((p) => ({
+          ...p,
+          delivered: p.delivered.map((q) => ({ good: q.good, amount: q.amount })),
+          used: p.used.map((q) => ({ good: q.good, amount: q.amount })),
+          asks: p.asks.map((a) => ({ ...a })),
+        })),
+        buildings: state.works.buildings.map((b) => ({ ...b })),
+        tracks: state.works.tracks.map((t) => ({ ...t })),
+        stretches: state.works.stretches.map((x) => ({ ...x })),
+        trains: state.works.trains.map((t) => ({ ...t, loads: t.loads.map((l) => ({ ...l })) })),
+        stalls: [],
+      },
+    } : {}),
+    ...(state.conditions ? { conditions: state.conditions } : {}),
+    ...(state.harvests ? { harvests: [] } : {}),
+    ...(state.sentOn ? { sentOn: state.sentOn.map((x) => ({ ...x })) } : {}),
+    ...(state.missedByYear ? { missedByYear: state.missedByYear.slice() } : {}),
+    verdict: state.verdict,
+    minutes: [],
+    end: state.end,
+  };
+  return out;
+}
 
 /** One input, output or effect of a run: amount * runs / per. */
 export interface Line<Key> { key: Key; amount: number; per: number }
@@ -44,6 +381,25 @@ export interface Recipe {
   technique: boolean;
   inputs: Line<GoodId>[];
   ecology: Line<number>[];
+}
+
+/** One stretch of a default train journey. */
+export interface JourneyLeg { path: PathId; stretch: StretchId | null; east: boolean; ticks: number }
+
+/** Per-round works lookup snapshot, valid while buildings/tracks/projects/planned.runs do not change. */
+export interface WorksSnap {
+  loadingByGround: number[];
+  lostBySite: (Map<ProcessId, number> | null)[];
+  buildingsBySite: BuildingState[][];
+  recipesBySite: (Recipe[] | undefined)[];
+  plannedBySite: { process: ProcessId; byRound: Fixed[] }[][] | null;
+}
+
+/** Static need group entry for fast serve(). */
+export interface RegionGoodNeeds {
+  good: GoodId;
+  stored: boolean;
+  groups: { id: GroupId; def: GroupDef; perRound: number; floor: number; comes: boolean }[];
 }
 
 /** Tables worked out once from the scenario. */
@@ -69,10 +425,50 @@ export interface Index {
   /** Grounds with a plot on which a site has work that is lost to what stands there, by site. */
   yieldsOn: GroundId[][];
   recipes: Map<string, Recipe[]>;
+  /** Static recipesOf(s, site, technique) cache. */
+  baseRecipes: Map<string, Recipe[]>;
+  /** Ground id of each region, or null. */
+  groundOf: (GroundId | null)[];
+  /** O(1) plot grid per ground: grid[y * width + x]. */
+  plotGrid: { width: number; height: number; grid: (PlotDef | null)[] }[];
+  /** Precomputed depot site for (region, good) when a store holds it, else -1. */
+  depotStore: number[][];
+  /** Precomputed fallback depot site for region, else -1. */
+  depotFallback: number[];
+  /** Whether (process, good) is a weather-affected crop. */
+  isCrop: boolean[][];
+  /** Pre-filtered goods needed by groups in each region. */
+  needsOf: RegionGoodNeeds[][];
+  /** Stretches along each path, in scenario order. */
+  stretchesOfPath: StretchDef[][];
+  /** Base shifts per process when no accepted proposal alters shiftsPerRun. */
+  baseShifts: { assigned: number; household: number; trained: number[] }[];
+  /** Average opening week of the scenario. */
+  averageOpeningWeek: Fixed;
+  /** Relieved-to target per group and sex. */
+  relievedTo: { women: Fixed | null; men: Fixed | null }[];
+  /** Opening week per crew for each group. */
+  openingWeekPerCrew: { women: Fixed; men: Fixed }[];
+  /** Total opening shifts per group and sex. */
+  openingWeekShifts: { women: number; men: number }[];
+  /** Unpaid housework/care row keys and opening totals for each group. */
+  homeRows: { work: 'household' | 'care'; process: ProcessId | null; def: number }[][];
+  /** Connected components of groups and plots for homeOwed decomposition. */
+  reliefCompOfGroup: number[];
+  reliefGroupsOfComp: GroupId[][];
+  reliefCompsOfRegion: number[][];
+  reliefCompOfPlot: number[];
+  /** Precomputed default train journeys and total ticks per service. */
+  defaultJourney: JourneyLeg[][];
+  defaultJourneyTicks: number[];
+  /** True when a building type has any 'houses' effect in any use. */
+  hasHousesEffect: Uint8Array;
+  /** True when a process outputs any served-in-round good. */
+  isFinalProcess: Uint8Array;
 }
 
 /** Whether what a process makes of a good is a crop: the weather bears on it. */
-export const isCrop = (s: Scenario, process: ProcessId, good: GoodId): boolean => (s.conditions ?? []).some((d) => d.steps.some((x) => x.effects.some((e) => e.kind === 'yield' && e.process === process && e.good === good)));
+export const isCrop = (s: Scenario, process: ProcessId, good: GoodId): boolean => indexOf(s).isCrop[process]?.[good] === true;
 
 const indexes = new WeakMap<Scenario, Index>();
 
@@ -119,21 +515,177 @@ export function indexOf(s: Scenario): Index {
     }
     return false;
   };
+  const sitesOf = s.regions.map((r) => s.sites.filter((x) => x.region === r.id).map((x) => x.id));
+  const groupsOf = s.regions.map((r) => s.groups.filter((x) => x.region === r.id).map((x) => x.id));
+  const isCropTable: boolean[][] = s.processes.map(() => new Array<boolean>(s.goods.length).fill(false));
+  for (const d of s.conditions ?? []) {
+    for (const st of d.steps) {
+      for (const e of st.effects) if (e.kind === 'yield') at(isCropTable, e.process)[e.good] = true;
+    }
+  }
+  const plotsOn = (s.map?.grounds ?? []).map((g) => (s.map?.plots ?? []).filter((p) => p.ground === g.id));
+  const groundOf: (GroundId | null)[] = s.regions.map((r) => s.map?.grounds.find((g) => g.region === r.id)?.id ?? null);
+  const plotGrid = (s.map?.grounds ?? []).map((g) => {
+    const height = g.rows.length;
+    const width = g.rows[0]?.length ?? 0;
+    const grid = new Array<PlotDef | null>(width * height).fill(null);
+    const plots = plotsOn[g.id] ?? [];
+    for (let i = plots.length - 1; i >= 0; i -= 1) {
+      const p = plots[i]!;
+      for (let y = p.y; y < p.y + p.d; y += 1) {
+        for (let x = p.x; x < p.x + p.w; x += 1) {
+          if (x >= 0 && x < width && y >= 0 && y < height) grid[y * width + x] = p;
+        }
+      }
+    }
+    return { width, height, grid };
+  });
+  const depotStore = s.regions.map((r) => {
+    const sites = at(sitesOf, r.id).map((x) => at(s.sites, x));
+    return s.goods.map((g) => {
+      const stores = sites.filter((x) => x.stock.some((q) => q.good === g.id));
+      const open = stores.find((x) => x.stock.filter((q) => q.good === g.id).reduce((n, q) => n + q.amount, 0)
+        > x.reserves.filter((q) => q.good === g.id).reduce((n, q) => n + q.amount, 0));
+      return (open ?? stores[0])?.id ?? -1;
+    });
+  });
+  const depotFallback = s.regions.map((r) => {
+    const sites = at(sitesOf, r.id).map((x) => at(s.sites, x));
+    return (sites.find((x) => x.kind === 'store' || x.kind === 'port' || x.kind === 'yard') ?? sites[0])?.id ?? -1;
+  });
+  const needsOf: RegionGoodNeeds[][] = s.regions.map((r) => {
+    const gs = at(groupsOf, r.id).map((id) => at(s.groups, id));
+    const list: RegionGoodNeeds[] = [];
+    for (const good of s.goods) {
+      const entries = gs.map((g) => ({
+        id: g.id,
+        def: g,
+        perRound: g.needs.reduce((n, x) => n + (x.good === good.id ? x.perRound : 0), 0),
+        floor: g.needs.reduce((n, x) => n + (x.good === good.id ? x.floor : 0), 0),
+        comes: g.comes !== undefined,
+      }));
+      if (entries.some((e) => e.perRound > 0)) list.push({ good: good.id, stored: good.lasts === 'stored', groups: entries });
+    }
+    return list;
+  });
+  const stretchesOfPath: StretchDef[][] = s.paths.map((p) => (s.map?.stretches ?? []).filter((x) => x.path === p.id));
+  const baseShifts = s.processes.map((p) => {
+    const out = { assigned: 0, household: 0, trained: zeros(s.skills.length) };
+    for (const n of p.shifts) {
+      if (n.kind === 'household') { out.household += n.shifts; continue; }
+      out.assigned += n.shifts;
+      if (n.skill !== null) out.trained[n.skill] = at(out.trained, n.skill) + n.shifts;
+    }
+    return out;
+  });
+  const homeWorkSum = (week: readonly RotaLine[], work: 'household' | 'care', process: ProcessId | null): number =>
+    week.reduce((n, l) => n + (l.kind === work && l.process === process ? l.shifts : 0), 0);
+  const homeRows = s.groups.map((g) => {
+    const rows: { work: 'household' | 'care'; process: ProcessId | null; def: number }[] = [
+      { work: 'care', process: null, def: homeWorkSum(g.week, 'care', null) },
+      { work: 'household', process: null, def: homeWorkSum(g.week, 'household', null) },
+    ];
+    const seen = new Set<ProcessId>();
+    for (const l of g.week) {
+      if (l.kind === 'household' && l.process !== null && !seen.has(l.process)) {
+        seen.add(l.process);
+        rows.push({ work: 'household', process: l.process, def: homeWorkSum(g.week, 'household', l.process) });
+      }
+    }
+    return rows;
+  });
+  // Connected components of groups connected by plots that serve them.
+  const parent = s.groups.map((_, i) => i);
+  const find = (x: number): number => {
+    let r = x;
+    while (parent[r] !== r) r = parent[r]!;
+    while (parent[x] !== r) { const p = parent[x]!; parent[x] = r; x = p; }
+    return r;
+  };
+  for (const p of s.map?.plots ?? []) {
+    if (p.serves.length < 2) continue;
+    const first = find(p.serves[0]!);
+    for (let i = 1; i < p.serves.length; i += 1) parent[find(p.serves[i]!)] = first;
+  }
+  const compId = new Map<number, number>();
+  const reliefCompOfGroup: number[] = [];
+  const reliefGroupsOfComp: GroupId[][] = [];
+  for (const g of s.groups) {
+    const root = find(g.id);
+    let cid = compId.get(root);
+    if (cid === undefined) { cid = reliefGroupsOfComp.length; compId.set(root, cid); reliefGroupsOfComp.push([]); }
+    reliefCompOfGroup[g.id] = cid;
+    reliefGroupsOfComp[cid]!.push(g.id);
+  }
+  const reliefCompsOfRegion = s.regions.map((r) => [...new Set(at(groupsOf, r.id).map((g) => reliefCompOfGroup[g]!))].sort((a, b) => a - b));
+  const reliefCompOfPlot = (s.map?.plots ?? []).map((p) => (p.serves.length > 0 ? reliefCompOfGroup[p.serves[0]!]! : -1));
+
+  const stops = s.services.map((v) => stopsAlong(s, v.from, v.route) ?? [v.from]);
+  const defaultJourney: JourneyLeg[][] = s.map ? s.services.map((v) => {
+    const vStops = stops[v.id] ?? [v.from];
+    return v.route.flatMap((path, i): JourneyLeg[] => {
+      const forward = at(s.paths, path).ends[0] === vStops[i];
+      const along = at(stretchesOfPath, path).map((x): JourneyLeg => {
+        const w = Math.abs(x.at[0].x - x.at[1].x);
+        const h = Math.abs(x.at[0].y - x.at[1].y);
+        return { path, stretch: x.id, east: forward, ticks: Math.max(5, Math.floor((Math.max(w, h) + Math.floor(Math.min(w, h) / 2)) / 150)) };
+      });
+      if (along.length === 0) return [{ path, stretch: null, east: forward, ticks: 20 }];
+      return forward ? along : along.reverse();
+    });
+  }) : [];
+  const defaultJourneyTicks = defaultJourney.map((legs) => legs.reduce((n, l) => n + l.ticks, 0));
+  const bTypes = s.map?.buildingTypes ?? [];
+  const hasHousesEffect = new Uint8Array(bTypes.length);
+  for (let i = 0; i < bTypes.length; i += 1) {
+    const t = bTypes[i]!;
+    if (t.uses.some((u) => u.effects.some((e) => e.kind === 'houses'))) hasHousesEffect[i] = 1;
+  }
+  const isFinalProcess = new Uint8Array(s.processes.length);
+  for (let i = 0; i < s.processes.length; i += 1) {
+    if (s.processes[i]!.outputs.some((o) => servedInRound[o.good])) isFinalProcess[i] = 1;
+  }
+
   const index: Index = {
-    sitesOf: s.regions.map((r) => s.sites.filter((x) => x.region === r.id).map((x) => x.id)),
-    groupsOf: s.regions.map((r) => s.groups.filter((x) => x.region === r.id).map((x) => x.id)),
+    sitesOf,
+    groupsOf,
     servedInRound, cooks, depth,
     sows: s.processes.map((p) => (p.kind !== 'work' || p.sows === false ? []
       : p.inputs.map((i) => i.good).filter((g) => at(s.goods, g).lasts === 'stored' && (p.sows === true || leadsTo(p, g))))),
     seats: s.goods.find((g) => g.source === 'passengerSeats')?.id ?? null,
-    stops: s.services.map((v) => stopsAlong(s, v.from, v.route) ?? [v.from]),
+    stops,
     crops: s.sites.flatMap((x) => s.goods.flatMap((g) => {
-      const from = x.capacity.map((r) => at(s.processes, r.process)).filter((p) => isCrop(s, p.id, g.id) && makes(p, g.id));
+      const from = x.capacity.map((r) => at(s.processes, r.process)).filter((p) => isCropTable[p.id]![g.id] && makes(p, g.id));
       return from.length > 0 ? [{ site: x.id, good: g.id, seasons: from.map((p) => p.season) }] : [];
     })),
-    plotsOn: (s.map?.grounds ?? []).map((g) => (s.map?.plots ?? []).filter((p) => p.ground === g.id)),
+    plotsOn,
     yieldsOn: s.sites.map((x) => (s.map?.plots ?? []).filter((p) => p.yields.some((y) => y.site === x.id)).map((p) => p.ground)),
     recipes: new Map(),
+    baseRecipes: new Map(),
+    groundOf,
+    plotGrid,
+    depotStore,
+    depotFallback,
+    isCrop: isCropTable,
+    needsOf,
+    stretchesOfPath,
+    baseShifts,
+    averageOpeningWeek: averageOpeningWeek(s),
+    relievedTo: s.groups.map((g) => ({ women: relievedTo(s, g.id, 'women'), men: relievedTo(s, g.id, 'men') })),
+    openingWeekPerCrew: s.groups.map((g) => weekPerCrew(g.week, g.crews)),
+    openingWeekShifts: s.groups.map((g) => ({
+      women: g.week.reduce((n, l) => n + (l.sex === 'women' ? l.shifts : 0), 0),
+      men: g.week.reduce((n, l) => n + (l.sex === 'men' ? l.shifts : 0), 0),
+    })),
+    homeRows,
+    reliefCompOfGroup,
+    reliefGroupsOfComp,
+    reliefCompsOfRegion,
+    reliefCompOfPlot,
+    defaultJourney,
+    defaultJourneyTicks,
+    hasHousesEffect,
+    isFinalProcess,
   };
   indexes.set(s, index);
   return index;
@@ -171,6 +723,120 @@ export type Bump =
   | { kind: 'loading'; region: RegionId }
   | { kind: 'mastery'; site: SiteId };
 
+/** One shipment recorded during a base or partial round for exact cross-region propagation checks. */
+export interface RecordedShipment {
+  key: string;
+  kind: 'departed' | 'seasonal' | 'order' | 'pledge' | 'kit' | 'spareStore';
+  order: number | null;
+  pledge: number | null;
+  service: ServiceId;
+  from: RegionId;
+  to: RegionId;
+  good: GoodId;
+  legs: PathId[];
+  legIndices?: number[];
+  ordered: number;
+  there: number;
+  fits: number;
+  left: number;
+  slotsUsed: number;
+  seatsUsed: number;
+  received: number;
+  waits: number;
+  kitId: number | null;
+  handlingFromDelta: number;
+  handlingToDelta: number;
+  people: boolean;
+  pathEco?: { stock: number; delta: number; carbon: number }[];
+}
+
+/** Records per-round base replay data so incremental replays can reuse unchanged regions. */
+export interface BaseRecorder {
+  roundIdx: number;
+  late: ServiceId[];
+  handlingAfterLoaders: number[];
+  handlingAfterShipments: number[];
+  slotsOpen: number[];
+  seatsOpen: number[];
+  serviceSlotsOpen: number[][];
+  serviceSeatsOpen: number[][];
+  shipments: RecordedShipment[];
+  sendOnAmount: number;
+  sendOnSlots: number;
+  sendOnLimited: boolean;
+  sendOnEco: { stock: number; delta: number; carbon: number }[];
+  /** True when path p had a non-zero fractional remainder on any ecologyPerSlot in this round. */
+  pathHasRem: Uint8Array;
+  /** Temporary accumulator for current shipment or sendOn path ecology during base recording. */
+  curPathEco: { stock: number; delta: number; carbon: number }[] | null;
+  fitterSeats: { order: number; service: ServiceId; legs: PathId[]; legIndices?: number[]; seats: number }[];
+  fitterBlocked: boolean;
+  clearedServices: ServiceId[];
+  stockByRegion: number[][];
+  stockByPath: number[][];
+  carbonByRegion: number[];
+  carbonByPath: number[];
+  missedByRegion: number[];
+  uptakeByGoodRegion: { attended: number; unmet: number; leftOver: number }[][] | null;
+  /** Trace array lengths at round start for per-round slicing. */
+  traceStart: { idle: number; loads: number; held: number; missed: number; spare: number; broken: number; stalls: number; finished: number };
+  /** Parallel region/shipment tags for trace entries emitted in this round. */
+  loadShipKeys: string[];
+  brokenOwners: { kind: 'ship' | 'pledge'; key: string; id: number }[];
+  pledgeStatusAfter: Map<number, string>;
+}
+
+/** Active scope for a region-scoped incremental round. */
+export interface RoundScope {
+  roundIdx: number;
+  isLastRound: boolean;
+  dirty: Uint8Array;
+  dirtyList: RegionId[];
+  dirtyServices: Uint8Array;
+  dirtyPaths: Uint8Array;
+  trainsDirty: boolean;
+  baseRound: BaseRecorder;
+  baseStart: WorldState;
+  baseNextTrains: TrainState[];
+  /** Shipments executed in this partial round. */
+  actualShipments: RecordedShipment[];
+  actualSendOnAmount: number;
+  actualSendOnSlots: number;
+  actualFitterSeats: { order: number; service: ServiceId; legs: PathId[]; seats: number }[];
+  actualCleared: ServiceId[];
+  /** Which base shipments are clean in this round (not re-executed). */
+  cleanBaseShipments: Set<string>;
+  /** True when clean shipments also ran on this path in baseRound. */
+  cleanPathTraffic: Uint8Array;
+  cleanSlots: number[];
+  cleanSeats: number[];
+  cleanServiceSlots: (number[] | null)[];
+  cleanServiceSeats: (number[] | null)[];
+  cleanLimitedPathSlots: Uint8Array;
+  cleanLimitedPathSeats: Uint8Array;
+  cleanLimitedServiceSlots: Uint8Array;
+  cleanLimitedServiceSeats: Uint8Array;
+  cleanHandling: number[];
+  sendOnTouched: boolean;
+  /** Deltas accumulated by dirty regions/paths in this round. */
+  dirtyStockDelta: number[];
+  dirtyCarbon: number;
+  dirtyMissed: number;
+  dirtyUptake: { attended: number; unmet: number; leftOver: number }[] | null;
+  /** Set to true when a new region/path/service is added mid-round and round k must restart. */
+  restart: boolean;
+  /** Set to true when a global condition requires falling back to full replay. */
+  fallbackFull: boolean;
+  /** Current shipment key being executed (for tagging trace.loads / trace.broken). */
+  curShipKey: string;
+  addRegion(r: RegionId): void;
+  addService(v: ServiceId): void;
+  addPath(p: PathId): void;
+  isOrderDirty(orderId: number): boolean;
+  isPledgeDirty(pledgeId: number): boolean;
+  isKitDirty(kitId: number): boolean;
+}
+
 /** What the rules work on. A forecast has a trace; the real world has none. */
 export interface Ctx {
   s: Scenario;
@@ -179,6 +845,12 @@ export interface Ctx {
   ev: SimEvent[];
   trace: Trace | null;
   bump: Bump | null;
+  /** Transient per-round lookup snapshot; cleared before any mutation to works or planned.runs. */
+  snap?: WorksSnap | null;
+  /** Transient base-replay recorder; set only while building a BaseReplay. */
+  rec?: BaseRecorder | null;
+  /** Transient region-scoped incremental round state; set only during incremental replay. */
+  scope?: RoundScope | null;
 }
 
 /** A context for the real world. */
@@ -193,6 +865,14 @@ export function minute(c: Ctx, seat: SeatId | null, what: MinuteEntry['what']): 
 
 /** What a site can run now, sorted by process. */
 export function recipesAt(c: Ctx, site: SiteId): Recipe[] {
+  if (c.snap) {
+    const cached = c.snap.recipesBySite[site];
+    if (cached) return cached;
+    const technique = at(c.w.sites, site).technique;
+    const list = built(c, site, recipesOf(c.s, site, technique));
+    c.snap.recipesBySite[site] = list;
+    return list;
+  }
   const technique = at(c.w.sites, site).technique;
   const key = `${site}:${technique ?? ''}${builtKey(c, site)}`;
   let list = c.ix.recipes.get(key);
@@ -211,6 +891,10 @@ export const inputsOf = (p: ProcessDef): Pick<Recipe, 'inputs' | 'ecology'> => (
 
 /** What a site could run with a technique in use. */
 export function recipesOf(s: Scenario, site: SiteId, technique: TechniqueId | null): Recipe[] {
+  const ix = indexOf(s);
+  const key = `${site}:${technique ?? ''}`;
+  const known = ix.baseRecipes.get(key);
+  if (known) return known;
   const def = at(s.sites, site);
   const one = (process: ProcessId, cap: number, fromTechnique: boolean): Recipe => {
     const p = at(s.processes, process);
@@ -230,23 +914,26 @@ export function recipesOf(s: Scenario, site: SiteId, technique: TechniqueId | nu
     }
     list.push(...own);
   }
-  return list.sort((a, b) => a.process - b.process);
+  list.sort((a, b) => a.process - b.process);
+  ix.baseRecipes.set(key, list);
+  return list;
 }
 
 /** Shifts one run of a recipe takes, with what workers' proposals have changed. */
 export function shiftsOf(c: Ctx, r: Recipe): { assigned: number; household: number; trained: number[] } {
-  const out = { assigned: 0, household: 0, trained: zeros(c.s.skills.length) };
-  for (const n of r.def.shifts) {
-    if (n.kind === 'household') { out.household += n.shifts; continue; }
-    out.assigned += n.shifts;
-    if (n.skill !== null) out.trained[n.skill] = at(out.trained, n.skill) + n.shifts;
-  }
+  const base = at(c.ix.baseShifts, r.process);
+  if (c.w.proposals.length === 0) return base;
+  let assigned = base.assigned;
+  let changed = false;
   for (const p of c.w.proposals) {
     if (p.status !== 'accepted' || (p.site !== r.site && !p.replicatedAt.includes(r.site))) continue;
     const effect = c.s.proposals.find((d) => d.key === p.key)?.effect;
-    if (effect?.kind === 'shiftsPerRun' && effect.process === r.process) out.assigned = Math.max(0, out.assigned + effect.change);
+    if (effect?.kind === 'shiftsPerRun' && effect.process === r.process) {
+      assigned = Math.max(0, assigned + effect.change);
+      changed = true;
+    }
   }
-  return out;
+  return changed ? { assigned, household: base.household, trained: base.trained } : base;
 }
 
 /** Its rate now, as a share of the rated output. */
@@ -259,6 +946,14 @@ export function rateOf(c: Ctx, r: Recipe): number {
 export function wantedRuns(c: Ctx, r: Recipe, round: number): number {
   if (!inSeason(c.s.length, r.def.season, round)) return 0;
   if (r.def.kind !== 'work') return r.cap;
+  const bySite = c.snap?.plannedBySite?.[r.site];
+  if (bySite) {
+    for (let i = 0; i < bySite.length; i += 1) {
+      const row = bySite[i]!;
+      if (row.process === r.process) return Math.min(r.cap, row.byRound[round % c.s.length.roundsPerYear] ?? 0);
+    }
+    return 0;
+  }
   const row = c.w.planned.runs.find((p) => p.site === r.site && p.process === r.process);
   return Math.min(r.cap, row?.byRound[round % c.s.length.roundsPerYear] ?? 0);
 }
@@ -291,14 +986,25 @@ export function stockIn(c: Ctx, region: RegionId, good: GoodId): number {
  * then the first store, port or yard.
  */
 export function depotOf(c: Ctx, region: RegionId, good: GoodId, madeAt: SiteId | null): SiteId {
-  const sites = at(c.ix.sitesOf, region).map((x) => at(c.s.sites, x));
-  const stores = sites.filter((x) => x.stock.some((q) => q.good === good));
-  const open = stores.find((x) => x.stock.filter((q) => q.good === good).reduce((n, q) => n + q.amount, 0)
-    > x.reserves.filter((q) => q.good === good).reduce((n, q) => n + q.amount, 0));
-  const site = open ?? stores[0] ?? (madeAt === null ? undefined : at(c.s.sites, madeAt))
-    ?? sites.find((x) => x.kind === 'store' || x.kind === 'port' || x.kind === 'yard') ?? sites[0];
-  if (!site) throw new RangeError(`region ${region} has no site`);
-  return site.id;
+  const found = at(c.ix.depotStore, region)[good] ?? -1;
+  if (found >= 0) return found as SiteId;
+  if (madeAt !== null) return madeAt;
+  const fb = c.ix.depotFallback[region] ?? -1;
+  if (fb < 0) throw new RangeError(`region ${region} has no site`);
+  return fb as SiteId;
+}
+
+function findRemainder(list: readonly { key: string; value: number }[], key: string): number {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    const k = list[mid]!.key;
+    if (k < key) lo = mid + 1;
+    else if (k > key) hi = mid;
+    else return mid;
+  }
+  return ~lo;
 }
 
 /**
@@ -307,21 +1013,22 @@ export function depotOf(c: Ctx, region: RegionId, good: GoodId, madeAt: SiteId |
  */
 export function carry(w: WorldState, key: string, product: number, per: number): number {
   const list = w.actual.remainders;
-  const i = list.findIndex((r) => r.key === key);
-  const total = product + (i < 0 ? 0 : at(list, i).value);
+  const pos = findRemainder(list, key);
+  const total = product + (pos < 0 ? 0 : list[pos]!.value);
   const rest = ((total % per) + per) % per;
-  if (i >= 0) {
-    if (rest === 0) list.splice(i, 1);
-    else at(list, i).value = rest;
+  if (pos >= 0) {
+    if (rest === 0) list.splice(pos, 1);
+    else list[pos]!.value = rest;
   } else if (rest !== 0) {
-    const place = list.findIndex((r) => r.key > key);
-    list.splice(place < 0 ? list.length : place, 0, { key, value: rest });
+    list.splice(~pos, 0, { key, value: rest });
   }
   return (total - rest) / per;
 }
 /** The remainder kept under a key. */
 export function remainder(w: WorldState, key: string): number {
-  return w.actual.remainders.find((r) => r.key === key)?.value ?? 0;
+  const list = w.actual.remainders;
+  const pos = findRemainder(list, key);
+  return pos < 0 ? 0 : list[pos]!.value;
 }
 
 /** The paths a service runs now. */

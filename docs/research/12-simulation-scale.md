@@ -245,6 +245,36 @@ The loop in `homeOwed` matches unpaid housework to creches and kitchens. Time fo
 - Electron's headers on Windows and macOS; a kernel in C++; SIMD; threads in the kernel.
 - Real scenarios. The made-up worlds are short of grain everywhere, which gives many shortage cards, so the forecast is on the pessimistic side. They share one water table. "150" is 152 regions.
 
+## Follow-up: region-scoped incremental replay (2026-12-30)
+
+Built on commit `6c4e92c` (reused plain replays and index lookups), landed at `7ba81d5`. Changes:
+
+1. **Hot loops, cloning, and lookups (`4c97ce8`):** precomputed static scenario tables in `Index`, per-round `WorksSnap`, typed `cloneWorldForReplay` replacing JSON round-trips, binary-search `carry`/`remainder`, component-decomposed typed-array `homeOwed`, and direct loops in `serve`, `balanceRota`, `timetable`, `lateTrains`, `cost`, and `shareGrain`.
+2. **Region-scoped incremental replay (`c3f691d`):** `src/sim/incremental.ts` records a base replay once and replays only regions touched by an act, expanding dynamically across trains, slots, handling, kits, crews, and pledges whenever an effect crosses region boundaries, and falling back to `fullReplay` on global changes or `>= R/2` dirty regions. `fullReplay` remains in `src/sim/planner.ts` as the permanent oracle, verified in `tests/sim/incremental.test.ts`.
+3. **Cross-edit base reuse, typed diffing, and structural cloning (`067cbb3`):** reuses `lastBase` incrementally across small bot mutations within a round, replaces generic `for..in` reflection in `diffDirty` with typed comparisons, adds `cloneWorld` / `cloneTrace` for `Desk`, `applyCommand`, `cutsFor`, `trains`, and `planner`, and reuses base capacities in partial `open()`.
+4. **Exact capacity non-interference and remaining hot paths (`7ba81d5`):** `verifyPartialRound` only expands clean services/paths when capacity is contested or a path has a fractional ecology remainder (`pathEco` / `pathHasRem`); bursts of drifted trials refresh `lastBase`; `plansFor` uses plot-indexed `firstSpots`; `balanceRota` precomputes seasonal `shareTable`; `sheltered()` filters via `hasHousesEffect`; `finishWorks` reuses `rw.snap` when buildings do not change.
+
+### Measured results (`6c4e92c` -> `7ba81d5`, identical hashes on every round)
+
+| Machine and workload | `6c4e92c` | `7ba81d5` | Gain |
+|---|---|---|---|
+| Apple M1 (Node v24.22.1), 4 regions, 5 whole games (3 interleaved runs) | 7,786 ms median (7,876 worst); longest 148 ms (155 worst) | 2,570 ms median (3,392 worst); longest 51 ms (90 worst) | 3.03x total, 2.88x longest |
+| Apple M1 (Node v24.22.1), 16 regions, 4 rounds (3 interleaved runs) | 7,149 ms median (7,218 worst); longest 2,100 ms (2,259 worst) | 1,328 ms median (1,396 worst); longest 400 ms (412 worst) | 5.38x total, 5.25x longest |
+| Apple M1 (Node v24.22.1), 16 regions, all 16 rounds | 33,885 ms | 5,191 ms (all 16 round hashes match) | 6.53x |
+| AMD EPYC 9V45 (Node v24.24.0), `play 16` (16 rounds) | 22,075 ms think; longest 1,547 ms | 4,259 ms think; longest 465 ms | 5.18x think, 3.33x longest |
+| AMD EPYC 9V74 (Node v24.24.0), `play 16` (16 rounds) | 29,538 ms think; longest 2,200 ms | 5,655 ms think; longest 568 ms | 5.22x think, 3.87x longest |
+| AMD EPYC 7763 (Node v24.24.0), `play 16` (16 rounds) | 37,943 ms think; longest 2,933 ms | 7,765 ms think; longest 755 ms | 4.89x think, 3.88x longest |
+| AMD EPYC 9V45 / 9V74 / 7763, `game 16` (64 / 48 / 38 common rounds, all hashes match) | 119.4 / 121.1 / 122.2 s | 17.2 / 18.1 / 20.2 s | 6.94x / 6.68x / 6.04x |
+| AMD EPYC 9V45, `play 64` (4 common rounds / all 16 finished) | 95,444 ms think; longest 27,985 ms (cut at r4) | 10,394 ms think; longest 2,863 ms (all 16 done) | 9.18x think, 9.77x longest |
+| AMD EPYC 9V74, `play 64` (3 common rounds / all 16 finished) | 91,769 ms think; longest 34,212 ms (cut at r3) | 10,585 ms think; longest 3,779 ms (all 16 done) | 8.67x think, 9.05x longest |
+| Intel Xeon 8573C, `play 64` (3 common rounds / all 16 finished) | 106,087 ms think; longest 39,649 ms (cut at r3) | 12,934 ms think; longest 4,695 ms (all 16 done) | 8.20x think, 8.44x longest |
+
+### Next limits on the way to 300 regions
+
+- **Per-trial O(R) overhead:** `cloneWorldForReplay(state, true)`, `diffDirty`, final state array merges (`runs`, `buildings`, `tracks`, `remainders`), and copying all `P` path / `S` service capacity arrays in `open()` still scan the full world on every trial replay. At 64 regions (526 to 742 replays/round) this is already visible; at 300 regions (~2,500+ replays/round) it becomes the main cost. Moving to persistent/region-partitioned state or a copy-on-write overlay for `prepare()` removes the O(R) clone and diff per trial.
+- **Sequential bot burst in one turn:** all seats plan in the same lockstep turn, so longest turn scales with total seats and candidates even when each trial is O(1) regions.
+- **Leading-round sharing and candidate deduplication:** trials that only change future-season runs, later-stage projects, or future-round orders still replay unchanged leading rounds from round 0.
+
 ## Repeat it
 
 Push a branch named `bench/<name>`; `bench-parts.txt` says what to run. Delete the branch afterwards.
