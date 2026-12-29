@@ -476,6 +476,8 @@ export interface TrainState {
     from?: RegionId; to?: RegionId;
     /** The promise it keeps, when it goes under one. */
     pledge?: PledgeId;
+    /** The store it is for, when it is to be kept and not eaten. */
+    store?: SiteId;
   }[];
   /** Seats taken. */
   seats: Fixed;

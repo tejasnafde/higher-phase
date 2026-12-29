@@ -10,7 +10,7 @@ import type { KitTerms } from '../shared/terms';
 import type { TrainState } from '../shared/works';
 import {
   addStock, at, behindOn, carry, depotOf, F, holds, homeShare, legsOf, nextYear, ONE, rateOf, recipesAt, remainder, routeOf, seatOf, seedHeld,
-  shiftsOf, table, wantedRuns, zeros, type Cause, type Ctx, type Recipe,
+  shiftsOf, stockAt, table, wantedRuns, zeros, type Cause, type Ctx, type Recipe,
 } from './base';
 import { effectsOf, expectedCrews, groundIn, needsBuilding, projectOf, stagesOf, waitingFor } from './buildings';
 import { hereOf } from './close';
@@ -151,7 +151,7 @@ function departed(c: Ctx, rw: RoundWork): void {
       const giver = order?.giver ?? c.w.pledges.find((p) => p.id === l.pledge)?.terms.giver ?? seatOf(c.w, l.from);
       ship(c, rw, {
         good: l.good, from: l.from, to: l.to, service: t.service, ordered: l.ordered ?? l.amount, order: l.order, pledge: l.pledge ?? null, giver,
-        slotsPerUnit: ONE, kit: null, opens: null, loaded: l.amount,
+        slotsPerUnit: ONE, kit: null, opens: null, loaded: l.amount, ...(l.store === undefined ? {} : { store: l.store }),
       });
     }
   }
@@ -332,6 +332,7 @@ function work(c: Ctx, rw: RoundWork, r: Recipe, wanted: number): number {
   for (const line of r.inputs) {
     if (line.amount <= 0) continue;
     const stored = at(s.goods, line.key).lasts === 'stored';
+    if (stored && at(c.ix.cooks, r.process)) openStore(c, rw, r.region, line.key, Math.ceil((runs * line.amount + remainder(w, inputKey(r, line.key))) / line.per));
     let there = stored ? available(c, rw, r.region, line.key, sows.includes(line.key) && (r.def.seedOnly ? 'seedOnly' : true)) : at(at(rw.pool, r.region), line.key);
     for (const l of w.planned.limits) {
       if (l.kind === 'good' && l.region === r.region && l.good === line.key) there = Math.min(there, Math.max(0, l.perRound - at(at(rw.used, r.region), line.key)));
@@ -468,6 +469,8 @@ interface Shipment {
   opens: { site: SiteId; amount: number } | null;
   /** What a train that has left took with it. */
   loaded?: number;
+  /** The store it is put away in on arrival. */
+  store?: SiteId;
 }
 
 /** Loads one shipment and enters it in the sender's book. Returns what left. */
@@ -514,8 +517,13 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment): number {
     for (const site of at(c.ix.sitesOf, m.from)) there += at(at(rw.free, site), m.good) + at(at(rw.kept, site), m.good) + at(at(rw.seed, site), m.good);
     left = stored ? Math.min(m.loaded, there) : m.loaded;
   }
+  if (m.store !== undefined) {
+    // What is put by is what found room: nobody was promised more.
+    if (left <= 0) return 0;
+    m = { ...m, ordered: left };
+  }
   if (w.works) {
-    rw.manifest.push({ service: m.service, order: m.order, good: m.good, amount: F(left), ordered: F(m.ordered), from: m.from, to: m.to, ...(m.pledge === null ? {} : { pledge: m.pledge }) });
+    rw.manifest.push({ service: m.service, order: m.order, good: m.good, amount: F(left), ordered: F(m.ordered), from: m.from, to: m.to, ...(m.pledge === null ? {} : { pledge: m.pledge }), ...(m.store === undefined ? {} : { store: m.store }) });
     if (!people) for (const end of [m.from, m.to]) rw.handling[end] = Math.max(0, at(rw.handling, end) - Math.floor((left * m.slotsPerUnit) / ONE));
   }
   if (left > 0) {
@@ -537,7 +545,7 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment): number {
   const says = left + Math.floor(((m.ordered - left) * s.planning.reportLean) / ONE);
   const receipt: ReceiptState = {
     id: id<ReceiptId>(w.nextIds.receipt), order: m.order, pledge: m.pledge, good: m.good, from: m.from, to: m.to, service: m.service,
-    round: rw.round, ordered: F(m.ordered), sent: F(says), received: F(0), receivedLate: F(0), teamSent: false, finding: null,
+    round: rw.round, ordered: F(m.ordered), sent: F(says), received: F(0), receivedLate: F(0), teamSent: false, finding: null, ...(m.store === undefined ? {} : { store: m.store }),
   };
   w.nextIds.receipt += 1;
   w.receipts.push(receipt);
@@ -689,6 +697,41 @@ function shipments(c: Ctx, rw: RoundWork): void {
   }
   due.sort((a, b) => turn(a.seat) - turn(b.seat) || a.rank - b.rank || a.id - b.id);
   for (const d of due) d.send();
+  // What is to be kept takes the room that is left once everybody's grain for eating is aboard.
+  const { spare } = s;
+  if (!spare) return;
+  const coming = w.actual.transit.reduce((n, t) => n + (w.receipts.some((r) => r.id === t.receipt && r.store !== undefined) ? t.amount : 0), 0);
+  const keep = (w.planned.spare?.store ?? 0) - stockAt(w, spare.store.site, spare.good) - coming;
+  if (keep <= 0 || (w.works && (gone(c, spare.store.service) || rw.manifest.some((l) => l.store !== undefined)))) return;
+  const [from, to] = [at(s.sites, spare.from).region, at(s.sites, spare.store.site).region];
+  ship(c, rw, { good: spare.good, from, to, service: spare.store.service, ordered: keep, order: null, pledge: null, giver: seatOf(w, from) ?? at(s.seats, 0).id, slotsPerUnit: ONE, kit: null, opens: null, store: spare.store.site });
+}
+
+/** Other cities fetch what was set aside for them, with their own gangs and wagons, in the slots that are left on their line. */
+function sendOn(c: Ctx, rw: RoundWork): void {
+  const { spare } = c.s;
+  const wanted = c.w.planned.spare?.cities ?? 0;
+  if (!spare || wanted <= 0) return;
+  const region = at(c.s.sites, spare.from).region;
+  const amount = Math.min(wanted, at(rw.slots, spare.path), available(c, rw, region, spare.good, false));
+  if (amount <= 0) return;
+  draw(c, rw, region, spare.good, amount, 'free');
+  rw.slots[spare.path] = at(rw.slots, spare.path) - amount;
+  for (const e of at(c.s.paths, spare.path).ecologyPerSlot) affect(c, e.stock, `path:${spare.path}:${e.stock}`, amount * e.amount, ONE, region);
+  (c.w.sentOn ??= []).push({ round: rw.round, amount: F(amount) });
+  c.ev.push({ type: 'sentOn', amount: F(amount), total: F(c.w.sentOn.reduce((n, x) => n + x.amount, 0)) });
+}
+
+/** The store that keeps spare grain opens by itself when a kitchen would stand without. Nobody has to order it. */
+function openStore(c: Ctx, rw: RoundWork, region: RegionId, good: GoodId, wanted: number): void {
+  const { spare } = c.s;
+  if (!spare || spare.good !== good || at(c.s.sites, spare.store.site).region !== region) return;
+  const { site } = spare.store;
+  const take = Math.min(at(at(rw.kept, site), good), wanted - available(c, rw, region, good, false));
+  if (take <= 0) return;
+  at(rw.kept, site)[good] = at(at(rw.kept, site), good) - take;
+  at(rw.free, site)[good] = at(at(rw.free, site), good) + take;
+  c.ev.push({ type: 'reserveOpened', site, good, amount: F(take), purpose: 'emergency' });
 }
 
 /** People draw stored goods they need directly, up to a level of the plan. */
@@ -820,6 +863,10 @@ function arrive(c: Ctx, rw: RoundWork, r: ReceiptState, amount: number, kit: Kit
     return;
   }
   if (at(c.s.goods, r.good).lasts === 'round') at(rw.pool, r.to)[r.good] = at(at(rw.pool, r.to), r.good) + amount;
+  else if (r.store !== undefined) {
+    addStock(c.w, r.store, r.good, amount);
+    c.ev.push({ type: 'putAway', site: r.store, good: r.good, amount: F(amount) });
+  }
   else addStock(c.w, depotOf(c, r.to, r.good, null), r.good, amount);
   if (r.pledge !== null) {
     const p = c.w.pledges.find((x) => x.id === r.pledge);
@@ -930,6 +977,7 @@ export function workRound(c: Ctx): RoundWork {
   }
   if (c.bump?.kind === 'loading') rw.handling[c.bump.region] = at(rw.handling, c.bump.region) + ONE;
   shipments(c, rw);
+  sendOn(c, rw);
   drawNeeds(c, rw, 'finalUses');
   carryOn(c, rw);
   const rest = all.filter((r) => r.def.kind !== 'loss' && !c.ix.cooks[r.process] && !loaders.includes(r));

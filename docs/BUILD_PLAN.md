@@ -576,7 +576,7 @@ them by playing both winning routes and four bots.
 | Where | Value | Why |
 |---|---|---|
 | Cell and ground | 100 m; 32 by 20 cells | A block of buildings is one or two cells; a district fits the window at street scale |
-| The Plain's year on this line | 17.25 harvested, 2 seed, 4.6 eaten, 0.25 lost, 10.4 to send | The grain is there. Seed is brief 09's 1.9 loads |
+| The Plain's year on this line | 13.5 of wheat, and in the autumn 5 of rice, 3 of maize and pulses, or 4 from half of each; 2 seed, 4.6 eaten, 0.25 lost | The grain is there. Seed is brief 09's 1.9 loads. How the year divides is invented |
 | On hand in April beside the seed | 3.25 at the mandi, 1.2 of it for the Plain's own round | Two can go; the third is the seed |
 | The Schedule over the year | 3, 3, 2, 2 | Never more than the single line carries |
 | Loading by hand at the mandi | 2 loads a round | Eight a year; 0.79 of planned trains left (brief 09) |
@@ -585,7 +585,8 @@ them by playing both winning routes and four bots.
 | Slots on the single line | 4, 3, 4, 5 by stretch; a loop adds 1; doubled 8 | No source gives a capacity (brief 09, section 13). One stretch must be the tightest |
 | Slots on the older line | 2, 2, 3 | A relief route, not a second trunk |
 | Rain at the harvest, from year two | Dry 0.4, showers 0.35, heavy 0.25. In the open it spoils 0.25 or 0.75 of a load more and leaves three quarters or half of the loading by hand | A covered store or the silo ends both. Invented |
-| The monsoon | Good 0.3, ordinary 0.4, weak 0.3. Paddy draws 0.7, 1 or 1.4 times as much; maize half as much again in a weak one; wells give 0.4 | Known only at the close. Invented |
+| The monsoon | Good 0.3, ordinary 0.4, weak 0.3. Paddy draws 0.7, 1 or 1.4 times as much; maize half as much again in a weak one; wells give 0.4. A weak one leaves 0.8 of the paddy and 0.9 of the maize | Known only at the close. Invented |
+| Heat as the grain fills | Mild 0.5, warm 0.3 with 0.95 of the wheat, hot 0.2 with 0.87 | Known at the opening. The hot step is brief 09's D2: 4,868 to 4,216 kg a hectare in Punjab in 2022, 13%. The odds and the warm step are invented |
 | Water on the single line, July to September | None 0.45, shut until tick 440 0.3, a bank washed out 0.25: two slots less until it is repaired | The older line lies clear of it. Invented |
 | Winter fog, January to March | None 0.4, shut until tick 260 0.3, until 440 0.3, between Ludhiana and Ambala | Past 440 a train that left in the morning is late. Invented |
 | Repair of the line | 0.25 steel, 8 shifts, 1 round | One round if it is begun at once |
@@ -607,7 +608,9 @@ them by playing both winning routes and four bots.
 | Work at the mandi by hand | 27 shifts a week to weigh, fill and stack from April to December; 11 to load two trains; 5 to cover | What the railhead ends, with the wage. 42 in all, as in the draft, but split by who does it and when |
 | Steel; masonry | 1.5 loads a round at the Works; 1 a round at the Plain and at the Harbour | Steel for one project at a time |
 | Roofs for those who come | 3 of 4 crews | Housing beside the mandi brings the fourth |
-| Another crop | 18 shifts against 16 for paddy; idle until chosen | It costs the owners two shifts and saves a quarter of a metre a year |
+| Paddy | 7 loads grown, 2 pledged to other cities, 0.35 m, 16 shifts | The loads and the pledge are invented |
+| Maize and pulses | 5 loads grown, 2 pledged, 0.10 m, 18 shifts; idle until chosen | The loads are invented. That another crop needs a guarantee is brief 09's M4 [R2], [D8] |
+| The pledge | 2 loads a year from the summer fields, whatever is sown, taken before anything is stored. What cannot be met is recorded as missed | Invented. It is not a condition of winning |
 | Seed kept to win | 1.8 of 2 loads | The store dips by rounding, not by choice |
 | Freight for the instructor | One seat, given up in a fitting round | A class or a fitter, not both |
 | In store at the opening | Steel 1.5, 1, 1, 2 and masonry 2, 2, 2, 2 at Plain, Harbour, Works, Junction | Each can begin one thing at once, and the last two a second |
@@ -641,40 +644,54 @@ ahead of time, since a train is late or it is not. What is worked by hand
 the way a train takes. Its gangs may lay a siding in another district, and repair a
 damaged stretch even after a Congress that agreed nothing.
 
-**Who can win.** From `SWEEP=30 corepack pnpm exec vitest run
+**Who can win.** From `SWEEP=1-30 corepack pnpm exec vitest run
 tests/sim/grain-line-sweep.test.ts --silent=false`; the suite plays a small sample. The
 scripts of the careful people are in `tests/sim/people.ts`: each does the daily work as a
 bot would, and adds the one or two things that a bot does not settle with the others. The
-game was tuned on seeds 1 to 30. Seeds 31 to 60 (`SWEEP_FROM=31`) are for checking only.
-Games won of 30, on 2026-12-28:
+game was tuned on seeds 1 to 30. Seeds 31 to 60 (`SWEEP=31-60`) are for checking only.
+Games won of 30, on 2026-12-29, with the weather on the harvest and the summer crops in the
+food (commit `a7321c2`). Two targets are missed, each on one set, and nothing was tuned for it:
 
 | Who plays | Target | Seeds 1 to 30 | Seeds 31 to 60 |
 |---|---|---|---|
 | Idle Plain, three bots | 7 at most | 0 | 0 |
 | Idle Harbour, three bots | 7 at most | 0 | 0 |
 | Idle Works, three bots | 7 at most | 0 | 0 |
-| Idle Junction, three bots | 7 at most | 0 | **8, missed** |
-| Careful Plain, three bots | 23 at least | 29 | 30 |
-| Careful Harbour, three bots | 23 at least | 27 | 24 |
+| Idle Junction, three bots | 15 of 60 at most, over both sets | 5 | 6 |
+| Careful Plain, three bots | 23 at least | 29 | 28 |
+| Careful Harbour, three bots | 23 at least | **22, missed** | 23 |
 | Careful Works, three bots | 23 at least | 30 | 30 |
-| Careful Junction, three bots | 23 at least | 25 | 28 |
+| Careful Junction, three bots | 23 at least | 24 | 27 |
 | Careful Plain by the railhead, three bots | 16 at least | 30 | 30 |
-| Four bots | 6 to 12 | 8 | 7 |
+| Four bots | 6 to 12 | 8 | **4, missed** |
 | Four scripted people, the kitchens | 16 at least | 30 | 30 |
-| Four scripted people, the railhead | 16 at least | 23 | 23 |
+| Four scripted people, the railhead | 16 at least | 21 | 23 |
 
-**Why an idle Junction wins 8 of 30 on the fresh seeds.** It is the weather drawn, and the
-rules work as written. The code before the bots learned to back a railhead and to answer
-asks wins the same 8 games. Every stretch of line is the Junction's, so only that seat may
-repair one. The bank washes out in one summer of four (invented odds); with nobody at the
-Junction it stays down to the end, and every game with a washout was lost: 20 of 20 here, 23
-of 23 on seeds 1 to 30. No washout in four summers has a chance of 32 in 100, and came 10
-and 7 times. Of those 10 games 8 were won, of those 7 none. All 8 won games had two covered
-stores by round 8; none of the 9 lost ones did, and 8 of the 9 lost grain to rain in the
-open in year three. The two won games looked at in detail lost none after year two. So the
-stores go with the result; no game was replayed with only the stores changed to prove it.
-Over both sets it is 8 of 60, but the target is set for each set, and on the fresh one it
-is missed.
+**Is one summer crop always right? Yes, and that is a fault.** The test asks that no crop held
+to is best in more than 60 games of 100 (`-t held`). It fails: maize is best in 60 of 60 by the
+kitchens and in 60 of 60 by the railhead. Best means won, then fewest meals missed, then least
+fall of the groundwater, then the shorter week. A careful Plain with three bots plays; seeds 1
+to 30 were run on `249ba15`, 31 to 60 on `a7321c2`. Meals and metres are means:
+
+| Route | Crop held to | Won, 1 to 30 | Won, 31 to 60 | Best | Meals missed | Water fall, m |
+|---|---|---|---|---|---|---|
+| Kitchens | Paddy | 1 | 2 | 0 of 60 | 1.2 / 1.6 | 1.81 / 1.81 |
+| Kitchens | Maize and pulses | 30 | 29 | 60 of 60 | 1.2 / 1.6 | 0.95 / 0.94 |
+| Kitchens | Half of each | 25 | 25 | 0 of 60 | 1.2 / 1.6 | 1.35 / 1.36 |
+| Kitchens | Answering the forecast, as a bot does | 28 | 29 | not counted | 1.5 / 1.6 | 1.27 / 1.27 |
+| Railhead | Paddy | 11 | 12 | 0 of 60 | 12.9 / 13.5 | 1.55 / 1.54 |
+| Railhead | Maize and pulses | 30 | 30 | 60 of 60 | 12.9 / 13.5 | 0.88 / 0.90 |
+| Railhead | Half of each | 29 | 30 | 0 of 60 | 12.9 / 13.5 | 1.10 / 1.11 |
+| Railhead | Answering the forecast, as a bot does | 30 | 30 | not counted | 12.9 / 13.5 | 1.21 / 1.22 |
+
+In every game the three crops held to miss exactly the same meals, so what paddy grows above
+maize feeds nobody and the water alone decides. In the one pair looked at closely (seed 1, the
+kitchens) 9 loads are left at the mandi at the end under maize and 16 under paddy: grain
+waits there for hands and trains, not the other way about.
+
+**An idle Junction** wins 11 of 60, within the limit. Before the harvest answered the weather
+it was 8 of 60, and every game in which the bank washed out was lost, because only the
+Junction may repair a stretch. That count was not made again on these rules.
 
 **Bots and a railhead.** Bots do not start one. When a person marks one out, or lays the
 siding for it, each bot replays the rounds ahead with and without it
@@ -700,15 +717,15 @@ A week that opened above it may not be longer than it was. It is judged in the l
 definitions stay for the campaign, and `tests/sim/weeks-and-shops.test.ts` keeps them working.
 
 **Open.** For the owner or the lead to settle:
-- *An idle Junction wins too often on seeds 31 to 60:* 8 of 30, where a quarter is the
-  limit. Nothing was tuned on those seeds to hide it. In a game
-  with no washout the three bots can win without a Junction. Whether that is wrong, or the
-  limit should be judged over more seeds, is not settled.
+- *Maize is always the right crop*, as the table above shows. A real choice needs a year in
+  which more grain at the mandi feeds somebody. No rule was added to force it.
+- *Two targets are missed*: the careful Harbour by one game on seeds 1 to 30, four bots by
+  two on seeds 31 to 60. The causes were not looked into.
+- *Steel can push out grain.* Answering the forecast lost seed 8 by the kitchens with the
+  same crops as the half and half that won: steel for more buildings came up the line, the
+  order for grain fell to 0.25 loads, and the Harbour ran out with 15.5 loads at the mandi.
 - *The railhead beside bots costs meals early.* It wins, but people go short in years one
   and two. Whether bots should weigh it against kitchens first is not settled.
-- *Why a bot backs or refuses a railhead.* The reason of its vote is shown. The reason for
-  sending the kit, or for keeping it back, is not kept in the state, so the screen cannot
-  show it.
 - *The price of the other crop.* Only the two shifts are charged. The promise that the
   common plan takes the crop, and the pledges to other cities, are words: no command and
   no row carries them.

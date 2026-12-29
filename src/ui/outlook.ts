@@ -38,7 +38,7 @@ function harms(e: ConditionEffect): boolean {
     case 'loss': return e.more > 0;
     case 'slowsLoading': return e.to < FIXED_ONE;
     case 'draw': return e.times > FIXED_ONE;
-    case 'recharge': return e.times < FIXED_ONE;
+    case 'recharge': case 'yield': return e.times < FIXED_ONE;
     case 'closes': case 'damages': return true;
   }
 }
@@ -71,7 +71,7 @@ function placeOf(env: Game, e: ConditionEffect, round: number): { at: Target; mi
   };
   switch (e.kind) {
     case 'closes': case 'damages': return scenario.map && state.works ? { at: { kind: 'stretch', stretch: e.stretch }, mine: crosses(env, e.stretch, round) } : null;
-    case 'loss': case 'slowsLoading': { const s = doing(e.process); return s ? { at: { kind: 'site', site: s.id }, mine: own.includes(s.region) } : null; }
+    case 'loss': case 'slowsLoading': case 'yield': { const s = doing(e.process); return s ? { at: { kind: 'site', site: s.id }, mine: own.includes(s.region) } : null; }
     case 'draw': case 'recharge': {
       const { regions } = scenario.stocks[e.stock]!;
       const well = scenario.sites.find((s) => s.kind === 'waterworks' && regions.includes(s.region));
@@ -126,6 +126,7 @@ export function doesOf(env: Game, step: Step): string[] {
       case 'loss': return `Lost in the open: ${scenario.processes[e.process]!.inputs.map((q) => goods(env, mul(q.amount, e.more), q.good)).join(', ')}`;
       case 'slowsLoading': return `Loading by hand moves ${e.to * 4 === FIXED_ONE * 3 ? 'three quarters' : e.to * 2 === FIXED_ONE ? 'half' : fig(e.to)} of its loads where sacks lie in the open`;
       case 'draw': return `${scenario.processes[e.process]!.name}: pumps ${times(e.times)}`;
+      case 'yield': return `${scenario.processes[e.process]!.name}: gives ${fig(e.times)} of what it gives in an ordinary year`;
       case 'recharge': return `The wells take in ${times(e.times)}`;
       case 'closes': return `Nothing passes between ${stretchName(env, e.stretch)} for about ${PART[Math.max(1, Math.round(((e.until - e.from) / TURNS_PER_ROUND) * 4))]} of the round`;
       case 'damages': return `${fig(e.slots)} loads a round fewer between ${stretchName(env, e.stretch)}, until gangs repair it`;

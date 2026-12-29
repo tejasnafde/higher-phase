@@ -3,7 +3,8 @@
 // for a preview or a bot to leak. A forecast counts each step by its
 // likelihood; the round itself is worked on what came.
 import { inSeason } from '../shared/calendar';
-import type { PathId, ProcessId, StockId, StretchId } from '../shared/ids';
+import { bearingOn, factorOf, type Bearing } from '../shared/forecast';
+import type { GoodId, PathId, ProcessId, StockId, StretchId } from '../shared/ids';
 import type { ConditionDef, ConditionEffect, Scenario } from '../shared/scenario';
 import type { ConditionState } from '../shared/state';
 import { at, F, ONE, recipesAt, type Ctx, type Recipe } from './base';
@@ -80,24 +81,9 @@ export function openConditions(c: Ctx): void {
 }
 
 /** What bears on the round the clock shows, each effect with its likelihood in thousandths. */
-function bearing(c: Ctx): { effect: ConditionEffect; share: number }[] {
-  const defs = c.s.conditions;
-  if (!defs) return [];
-  const { round } = c.w.clock;
-  return defs.flatMap((d, condition) => {
-    if (!mayCome(c.s, d, round)) return [];
-    const now = c.w.conditions?.find((x) => x.condition === condition && x.round === round);
-    return d.steps.flatMap((step, i) => {
-      const share = now ? (now.step === null ? at(now.weights, i) : now.step === i ? ONE : 0) : step.weight;
-      return share > 0 ? step.effects.map((effect) => ({ effect, share })) : [];
-    });
-  });
-}
+const bearing = (c: Ctx): Bearing[] => bearingOn(c.s, c.w.conditions, c.w.clock.round);
 /** A factor that is one unless something bears on it. */
-const factor = (c: Ctx, of: (e: ConditionEffect) => number | null): number => bearing(c).reduce((n, { effect, share }) => {
-  const times = of(effect);
-  return times === null ? n : n + Math.trunc(((times - ONE) * share) / ONE);
-}, ONE);
+const factor = (c: Ctx, of: (e: ConditionEffect) => number | null): number => factorOf(bearing(c), of);
 
 /** Conditions between two rounds that have not been decided yet. */
 export function openForecasts(s: Scenario, from: number, to: number): { condition: number; round: number }[] {
@@ -111,6 +97,8 @@ export const extraLoss = (c: Ctx, process: ProcessId): number => bearing(c).redu
 export const loadingShare = (c: Ctx, r: Recipe): number => Math.max(0, factor(c, (e) => (e.kind === 'slowsLoading' && e.process === r.process
   && at(c.ix.sitesOf, r.region).some((x) => recipesAt(c, x).some((y) => y.process === e.while && y.cap > 0)) ? e.to : null)));
 export const drawTimes = (c: Ctx, process: ProcessId, stock: number): number => factor(c, (e) => (e.kind === 'draw' && e.process === process && e.stock === (stock as StockId) ? e.times : null));
+/** How much of an ordinary harvest a crop gives in this round. */
+export const yieldTimes = (c: Ctx, process: ProcessId, good: GoodId): number => factor(c, (e) => (e.kind === 'yield' && e.process === process && e.good === good ? e.times : null));
 export const rechargeTimes = (c: Ctx, stock: number): number => factor(c, (e) => (e.kind === 'recharge' && e.stock === (stock as StockId) ? e.times : null));
 
 /** Slots a path may lose to damage that has not happened yet, by its likelihood. What has happened is in the stretches. */

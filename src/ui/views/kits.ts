@@ -8,7 +8,7 @@ import type { KitTerms } from '../../shared/terms';
 import { kitValues, localRegions, planned } from '../look';
 import { go, openPanel, refuse, send, type Game, type Model, type Result } from '../model';
 import { h, type Kid, type VNode } from '../vnode';
-import { cap, fig, goodName, goods, groupName, list, plural, regionName, roundName, seatName, serviceName, signed, siteName } from '../words';
+import { cap, fig, goodName, goods, groupName, kitOrCropReason, list, plural, regionName, roundName, seatName, serviceName, signed, siteName } from '../words';
 import { button, caption, cell, choice, lay, setting } from './parts';
 
 /** Kit orders that can still be settled, the soonest first. */
@@ -94,6 +94,7 @@ export function kitsSheet(env: Game, m: Model, on: string | null): VNode {
       }, on, h('b', null, b.t.name), h('span', null, b.site.name), h('small', null, `${fig(netHours(b.t))} shifts a week returned`)))),
     order && kit ? h('div.main', null,
       caption(order.title, mine ? 'Yours to send. Where it goes, another place goes without.' : `${seatName(env, order.giver)} sends it. You can read the cards and bring an appeal.`),
+      order.why ? h('p.note', null, kitOrCropReason(env, order.why)) : null,
       h('div.scroll', null, h('table.places', null,
         h('thead', null, h('tr', null, h('th', null, ''), ...cols.map((c, n) => {
           const chosen = kit.site === c.site && kit.technique === c.technique.id;

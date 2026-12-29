@@ -7,9 +7,9 @@
 // (tests/sim/grain-routes.ts). Its first two years are worked by hand in
 // tests/fixtures/grain-line-worked-example.ts.
 //
-// The books count only this line's share of the Plain's grain. The rest is
-// pledged to other cities; that pledge is invented, and the interface must say
-// so. One load is 50,000 tonnes, about 19 trains of 2,600 t (brief 09, s. 4).
+// The books count only this line's share of the Plain's wheat. The rest is
+// pledged elsewhere; that share is invented. What this line can spare may go on
+// to other cities or into the store at Borivali (Scenario.spare). One load is 50,000 tonnes, about 19 trains of 2,600 t (brief 09, s. 4).
 //
 // The plan year runs from April to March:
 //   round 1  wheat harvest, the mandis fill        April to June
@@ -17,10 +17,12 @@
 //   round 3  paddy comes in, wheat is sown          October to December
 //   round 4  the wheat stands; kits are fitted      January to March
 //
-// The Plain's year on this line, in loads: 17.25 harvested, 2 sown, 4.6 eaten at
-// home, 0.25 lost on the plinths, 10.4 to send. The grain is there. By hand the
-// mandi loads 2 a round, so 8 leave (in 2021-22, 0.79 of Punjab's planned trains
-// did). In the first round only 2 are on hand beside the seed.
+// The Plain's year on this line, in loads: 13.5 of wheat, and in the autumn 7 of
+// rice or 5 of maize and pulses. Of that 2 are sown, 4.6 eaten at home and 0.25 lost
+// on the plinths, so some 11.7 to 13.7 are there in an ordinary year. Mumbai eats 10,
+// or fewer once it cooks in common, and the rest can go to others. By hand the mandi loads 2 a round, so 8 leave
+// (in 2021-22, 0.79 of Punjab's planned trains did). In the first round only 2 are
+// on hand beside the seed. How the year divides between the crops is invented.
 //
 // Every number is `tuning` unless a comment gives its source. Weeks follow brief
 // 09, section 6: they are guides, not measurements.
@@ -105,7 +107,7 @@ const publicLand: Scenario['regions'][number]['tenure'] = [{ form: 'public', sha
 /** Punjab to Mumbai. */
 export const grainLine: Scenario = {
   key: 'grainLine',
-  version: 1,
+  version: 3,
   title: 'The Last Compulsory Delivery',
   premise:
     'April 2030. The Schedule still draws ten loads of grain a year from the Malwa plain for Mumbai, whatever the harvest, the water or the trains. '
@@ -173,7 +175,7 @@ export const grainLine: Scenario = {
   ],
 
   goods: [
-    good({ id: GOOD.grain, key: 'grain', name: 'Grain', unit: 'load of 50,000 tonnes', sector: 'land' }),
+    good({ id: GOOD.grain, key: 'grain', name: 'Grain', unit: 'load of 50,000 tonnes of wheat, rice or maize and pulses', sector: 'land' }),
     good({ id: GOOD.meals, key: 'meals', name: 'Meals', unit: 'share of a district\'s meals for a round', sector: 'consumption', lasts: 'round' }),
     good({ id: GOOD.kits, key: 'kits', name: 'Machine kits', unit: 'a year of the Works\' spare capacity', sector: 'machineBuilding', meansOfProduction: true }),
     good({ id: GOOD.freight, key: 'freight', name: 'Freight slots', unit: 'room for one load for a round', sector: 'services', lasts: 'round', source: 'freightSlots' }),
@@ -191,12 +193,13 @@ export const grainLine: Scenario = {
       ecology: [{ stock: STOCK.groundwater, amount: fx(0.07) }], note: 'Takes the seed. What is not sown is not reaped.',
     }),
     process({
-      id: PROCESS.harvestWheat, key: 'harvestWheat', name: 'Bring in the wheat', inputs: [q(GOOD.crop, 1)], outputs: [q(GOOD.grain, 8.625)], shifts: [anyCrew(8)], season: [1],
-      note: 'What this line can count on after the pledges to other cities. The pledges are invented.',
+      id: PROCESS.harvestWheat, key: 'harvestWheat', name: 'Bring in the wheat', inputs: [q(GOOD.crop, 1)], outputs: [q(GOOD.grain, 6.75)], shifts: [anyCrew(8)], season: [1],
+      note: 'What this line can count on after the pledges to other cities. The pledges are invented, and heat in the spring takes a part of it.',
     }),
+    // What the summer crops give, what they owe and what each leaves is invented: brief 09 says that both are grown and that maize needs a guarantee, and gives no figure for this line.
     // Brief 09, section 7: the water table falls about 0.49 m a year (the cited page was read on 2026-12-28 and says so). Paddy takes most of it; the split is invented.
-    process({ id: PROCESS.paddy, key: 'paddy', name: 'Plant and flood the paddy', shifts: [anyCrew(16)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.35) }], note: 'Goes to other cities by pledge. This line pays for it in water.' }),
-    process({ id: PROCESS.otherCrop, key: 'otherCrop', name: 'Plant maize and pulses instead', shifts: [anyCrew(18)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.1) }], note: 'Only if the common plan guarantees to take the crop.' }),
+    process({ id: PROCESS.paddy, key: 'paddy', name: 'Plant and flood the paddy', outputs: [q(GOOD.grain, 7)], shifts: [anyCrew(16)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.35) }], note: 'Gives the most to eat, and draws the most water. Weak rains take a part of it.' }),
+    process({ id: PROCESS.otherCrop, key: 'otherCrop', name: 'Plant maize and pulses instead', outputs: [q(GOOD.grain, 5)], shifts: [anyCrew(18)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.1) }], note: 'Gives less to eat, for much less water. The common plan guarantees to take what is grown.' }),
     process({ id: PROCESS.loadByHand, key: 'loadByHand', name: 'Carry sacks to the wagons', shifts: [anyCrew(11)], loads: fx(2), owed: 'loading', note: 'The heaviest work on the Plain, done by those with no land.' }),
     process({ id: PROCESS.coverStacks, key: 'coverStacks', name: 'Cover and uncover the stacks', shifts: [anyCrew(5)], owed: 'covering' }),
     process({ id: PROCESS.plinthLoss, key: 'plinthLoss', name: 'Rain on the plinths', kind: 'loss', inputs: [q(GOOD.grain, 0.25)], season: [2], note: 'Little is lost. What fails is despatch.' }),
@@ -331,6 +334,7 @@ export const grainLine: Scenario = {
     {
       id: STOCK.groundwater, key: 'groundwater', name: 'Water table, metres fallen since 2030', unit: 'metre', regions: [REGION.plain], counts: 'level',
       opening: FIXED_ZERO, limit: fx(1.5), dangerIs: 'above', irreversible: null, recovery: FIXED_ZERO, byFinalUse: false,
+      before: { perYear: fx(0.49), source: 'About 0.49 m a year in the central and southern districts of Punjab (docs/research/09, section 7).' },
       source: 'The limit is the scenario\'s own. The present fall is from docs/research/09, section 7.',
     },
   ],
@@ -360,8 +364,9 @@ export const grainLine: Scenario = {
     conditions: [
       { kind: 'needMet', good: GOOD.meals },
       { kind: 'reserveKept', site: SITE.seedStore, good: GOOD.grain, amount: fx(1.8) },
+      { kind: 'othersFed' },
       { kind: 'insideLimits', stocks: [STOCK.groundwater] },
-      { kind: 'groupWeekCut', groups: [{ group: GROUP.labourers, sex: 'women' }, { group: GROUP.settlement, sex: 'women' }], shifts: FIXED_ONE },
+      { kind: 'groupWeekCut', groups: [{ group: GROUP.labourers, sex: 'women' }, { group: GROUP.settlement, sex: 'women' }], shifts: FIXED_ONE, nobodyWorse: true },
       { kind: 'deliveriesVoluntary' },
       { kind: 'noEmergencyOrders' },
     ],
@@ -370,6 +375,14 @@ export const grainLine: Scenario = {
   rules: {
     crewSize: 50, shiftHours: fx(6), windows: ['Night', 'Morning', 'Afternoon'], previewRounds: 8, famineAfterRounds: 2, famineEndsAfterRounds: 2,
     breakdownEndsAfterRounds: 2, followersPerCause: fx(10), followersLeaveOver: 2, columnStarvesAfter: 2, districtWonAfter: 2, standingForceReach: fx(2), columnWorkShare: fx(0.5),
+  },
+
+  // The people whom a load feeds are computed in brief 09, section 4: 50,000 t at the 60 kg a year of the ration. The need and
+  // what stands in the plan at the opening are invented. A store of two loads is what Borivali opens with.
+  spare: {
+    good: GOOD.grain, from: SITE.mandi, path: PATH.oldLine, need: fx(15), opening: { cities: fx(0.5), store: fx(2) }, peoplePerLoad: 833000,
+    store: { site: SITE.borivali, service: SERVICE.grainTrain, holds: fx(2) },
+    source: 'The need of other cities is invented for this scenario. The people a load feeds: 50,000 tonnes at 60 kg a person a year, the ration of the National Food Security Act (docs/research/09, section 4).',
   },
 
   map: grainLineMap,

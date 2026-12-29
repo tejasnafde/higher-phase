@@ -123,6 +123,7 @@ const act = tagged<Act, 'type'>('type', {
   setLimit: { limit: planLimit, remove: flag },
   setReserve: { site: count, good: count, amount: whole, purpose: word<'seed' | 'emergency' | 'working'>({ seed: true, emergency: true, working: true }) },
   setRuns: { site: count, process: count, byRound: wholes },
+  setSpare: { to: word<'cities' | 'store'>({ cities: true, store: true }), amount: whole },
   setRota: { group: count, week: list(rotaLine) },
   train: { group: count, skill: count, crews: whole, site: count },
   setOrder: { order: count, terms: orderTerms },

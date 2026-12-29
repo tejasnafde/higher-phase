@@ -1,17 +1,18 @@
 // Outside a game and at its end: the title, a solo game, the room, saves,
 // settings, the minutes and the last page.
 import { GAME_NAME } from '../../shared/constants';
-import { sum, sub } from '../../shared/fixed';
-import { averageOpeningWeek, weekPerCrew } from '../../shared/opening';
+import { sum, type Fixed } from '../../shared/fixed';
+import { averageOpeningWeek, nobodyWorse } from '../../shared/opening';
 import type { MinuteEntry, WorldState } from '../../shared/state';
 import type { Scenario, WinCondition } from '../../shared/scenario';
 import { deskOf } from '../look';
 import { go, inGame, looking, openPanel, refuse, SHEETS, type Sheet, type Env, type Game, type Model, type Result, type Settings } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, fig, goodName, groupName, list, orderTitle, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
+import { cap, fig, goodName, groupName, list, orderTitle, peopleFed, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
 import { button, caption, cell, choice, setting } from './parts';
 import { openForecast } from './forecast';
 import { adopt, proposalLines } from './panels';
+import { thenAndNow } from './record';
 
 export const SHEET_NAMES: Record<Sheet, string> = { plan: 'The plan', timetable: 'Timetable', weeks: 'Weeks', kits: 'Kits', congress: 'Congress', minutes: 'Minutes' };
 
@@ -187,12 +188,13 @@ export function minutesSheet(env: Game, _m: Model, on: string | null): VNode {
 }
 
 /** What holds for every other week. */
-const rest = (n: { scenario: Scenario }): string => `no other has grown past ${fig(averageOpeningWeek(n.scenario))}, or past where it opened if that was more`;
+const rest = (n: { scenario: Scenario }): string => nobodyWorse(n.scenario) ? 'nobody works more than at the start' : `no other has grown past ${fig(averageOpeningWeek(n.scenario))}, or past where it opened if that was more`;
 export function conditionLine(n: { scenario: Scenario; state?: WorldState }, c: WinCondition): string {
   switch (c.kind) {
     case 'needMet': return `Everyone has their ${goodName(n, c.good).toLocaleLowerCase()}`;
     case 'goodsFree': return `Free everywhere: ${list(c.goods.map((g) => goodName(n, g).toLocaleLowerCase()))}`;
     case 'reserveKept': return `${fig(c.amount)} ${goodName(n, c.good).toLocaleLowerCase()} kept whole at ${siteName(n, c.site)}`;
+    case 'othersFed': return `Other cities have had what they need: food for ${peopleFed(n, n.scenario.spare?.need ?? (0 as Fixed))} for a year`;
     case 'insideLimits': return `Inside its limit: ${list(c.stocks.map((s) => n.scenario.stocks[s]?.name.toLocaleLowerCase() ?? ''))}`;
     case 'longestWeekCut': return `The longest week is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and ${rest(n)}`;
     case 'groupWeekCut': return `The week of ${c.groups.map((g) => `${uncap(groupName(n, g.group))} (${g.sex})`).join(' or ')} is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and ${rest(n)}`;
@@ -211,16 +213,16 @@ export function conditionLine(n: { scenario: Scenario; state?: WorldState }, c: 
 export function endScreen(env: Game, _m: Model, on: string | null): VNode {
   const e = env.state.end;
   const won = e?.outcome === 'won';
-  const carried = env.scenario.groups.flatMap((g) => (['women', 'men'] as const).filter((s) => g.crews[s] > 0).map((sex) => ({ g, sex, now: env.state.groups[g.id]!.weekPerCrew[sex], was: weekPerCrew(g.week, g.crews)[sex] }))).sort((a, b) => b.now - a.now).slice(0, 5);
   const honour = e?.honour;
   return h('section.sheet.end', { key: 'end' }, h('div.main', null,
     h('h1', { class: won ? 'won' : 'lost' }, won ? env.scenario.win.conditions.some((c) => c.kind === 'deliveriesVoluntary') ? 'Nothing here is taken by order' : 'The plan holds' : 'The mandate was not met'),
-    h('p.lead', null, won ? 'All of it held together, for everyone.' : 'The years ran out, and what follows still did not hold.'),
+    h('p.lead', null, won ? 'All of it held together to the end of the fourth year.' : 'The years ran out, and what follows still did not hold.'),
+    env.scenario.spare ? h('p.lead.fed', null, `Beyond this line ${peopleFed(env, (env.state.sentOn ?? []).reduce((n, x) => n + x.amount, 0) as Fixed)} were fed for a year with grain that nobody here needed.`) : null,
     h('ol.conditions', null, ...env.scenario.win.conditions.map((c, n) => { const v = env.state.verdict.win[n]!; return h('li', { class: v.holds ? 'holds' : 'fails' }, h('span', null, conditionLine(env, c)), h('b', null, v.holds ? 'Holds' : 'Does not hold')); })),
-    h('div.two', null,
-      h('div', null, h('h3', null, 'Those who still carry most'), h('table.trust', null, h('tbody', null, ...carried.map((x) => h('tr', null, h('th', null, `${groupName(env, x.g.id)}, ${x.sex}`), h('td.n', null, `${fig(x.now)} shifts`), h('td.n', null, x.now === x.was ? 'as before' : `${fig(sub(x.was > x.now ? x.was : x.now, x.was > x.now ? x.now : x.was))} ${x.now < x.was ? 'fewer' : 'more'}`)))))),
-      h('div', null, h('h3', null, 'Forecasts, on the record'), h('table.trust', null, h('tbody', null, ...env.state.seats.map((s) => h('tr', null, h('th', null, seatName(env, s.id)), h('td', null, `${s.record.confirmed.length} confirmed, ${s.record.refuted.length} refuted, ${s.record.corrected.length} corrected`))))),
-        h('p', null, honour ? `The honour: ${seatName(env, honour.originator)} began it, ${honour.critic === null ? 'no critic changed it' : `${seatName(env, honour.critic)} improved it`}, ${seatName(env, honour.replicator)} made it work again.` : 'No improvement was reproduced elsewhere, so there is no honour to give.'))),
     h('div.row', null, button('Read the minutes', { id: 'minutes', x: 0, y: 0, confirm: (mm) => go(mm, { screen: 'minutes' }, 'paper') }, on), button('Take another seat', { id: 'again', x: 20, y: 0, hint: 'The same opening, from the other side of a promise.', confirm: (mm) => ({ model: { ...mm, panels: [], screen: 'solo' }, effects: [{ type: 'quit' }], sound: 'paper' }) }, on, 'strong'),
-      button('Leave', { id: 'leave', x: 40, y: 0, confirm: (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' }) }, on))));
+      button('Leave', { id: 'leave', x: 40, y: 0, confirm: (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' }) }, on)),
+    h('h2', null, 'At the start, and now'), ...thenAndNow(env),
+    h('div', null,
+      h('div', null, h('h3', null, 'Forecasts, on the record'), h('table.trust', null, h('tbody', null, ...env.state.seats.map((s) => h('tr', null, h('th', null, seatName(env, s.id)), h('td', null, `${s.record.confirmed.length} confirmed, ${s.record.refuted.length} refuted, ${s.record.corrected.length} corrected`))))),
+        h('p', null, honour ? `The honour: ${seatName(env, honour.originator)} began it, ${honour.critic === null ? 'no critic changed it' : `${seatName(env, honour.critic)} improved it`}, ${seatName(env, honour.replicator)} made it work again.` : 'No improvement was reproduced elsewhere, so there is no honour to give.')))));
 }

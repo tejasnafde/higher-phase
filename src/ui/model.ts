@@ -52,6 +52,8 @@ export type Panel =
   /** What may come in a round, and what can be done about it. */
   | { kind: 'forecast'; condition: number; round: number }
   | { kind: 'desk' }
+  /** What the game opened with beside what holds now. */
+  | { kind: 'record' }
   | { kind: 'menu' }
   | { kind: 'typing'; field: 'name' | 'code' | 'save'; value: string };
 
