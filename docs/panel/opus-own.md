@@ -1,7 +1,6 @@
 # Opus: my own theory, written before reading the proposal
 
-Quotations come from passages found with `scripts/corpus.py`, not from whole
-books read through. "(mine)" marks inference. "(from memory)" marks no text.
+Quotations are from passages found with `scripts/corpus.py`. "(mine)" is inference.
 
 ## The theory in one sentence
 **Every freed hour has three claimants: the one who rests, the one who builds
@@ -29,10 +28,9 @@ Problems, on Yaroshenko, I).
 | **Ground**: soil, water, air, carbon room | slow repair | use past the limit | sets what works can yield |
 | **Trust**, by place | promises kept, burdens shared, results seen | broken promises, hidden bad news | how true reports are, how many come when called |
 
-Hours are not the only root. "Labor is not the source of all wealth. Nature is
-just as much the source of use values" (Marx, Gotha, Part I, 1). So the ground is
-never converted into hours. Office power is not a sixth stock. It is read off:
-governing work not covered by councils is covered by offices.
+"Labor is not the source of all wealth. Nature is just as much the source of use values"
+(Marx, Gotha, Part I, 1). So the ground is never converted into hours. Office power is
+not a sixth stock: governing work that councils do not cover is covered by offices.
 
 ## The one cycle
 Free hours in food and in the home. Bind them in works and in teaching. The works
@@ -53,12 +51,11 @@ without whom the next machine stands idle. Mao's test: a genuine desire for heav
 industry will "attach importance to agriculture and light industry" (Ten Major
 Relationships, I).
 
-*What practice did.* Producer goods grew 103 times and consumer goods 15.6 times
-between 1925 and 1958, and Mao asks whether that ratio even helped heavy industry
-(Reading Notes, note 38). In 1958 steel "diverted peasant labor away from the Fall
-harvest" (Going Against the Tide, part 2). Vietnam's party judged its own plan:
-"too many investments but very low efficiency" (Sixth Congress Documents, corpus
-part 1).
+*What practice did.* Soviet producer goods grew 103 times and consumer goods 15.6
+times from 1925 to 1958, and Mao doubts that this even helped heavy industry (Reading
+Notes, note 38). In 1958 steel "diverted peasant labor away from the Fall harvest"
+(Going Against the Tide, part 2). Vietnam's party judged its own plan: "too many
+investments but very low efficiency" (Sixth Congress Documents, corpus part 1).
 
 ## Signs and delays: how systems feed and block each other
 1. **Relief (+, 2 to 6 rounds).** Works in a need free hours, which build works.
@@ -77,11 +74,10 @@ part 1).
 7. **Office (the same loop run backwards).** Long weeks empty the council. An
    office decides, hides its errors, and orders longer weeks.
 
-One is the motor. Two to five are the brakes. Six and seven are one loop with two
-directions, and the campaign is about which way it turns.
+One is the motor, two to five are brakes. Six and seven are one loop with two directions.
 
 ## What moves it over forty years
-The binding limit moves, because solving one makes the next. No era is scripted.
+Solving one limit makes the next. No era is scripted.
 - **First, distribution.** Empty homes, stored grain, the drain, work that served
   only profit. Large gains, few new works. This is where trust is won.
 - **Then works and steel, then know-how.** Kits stand waiting for crews.
@@ -91,16 +87,14 @@ The binding limit moves, because solving one makes the next. No era is scripted.
 ## How a shock travels
 **A shortfall is never lost. It is paid, in this order: from a reserve; if none,
 in somebody's extra hours; if none, by a need unmet. Whoever pays without having
-been asked pays also in trust.** At each step a name appears.
-Example: the river is low. The evening is dark. Pumps and lifts stop. Women carry
-water and cook on wood, so the clinic loses its night staff and the council its
-quorum. Four rounds later the unmade relays stop a railway elsewhere. A full lake,
-a second relay shop or a common kitchen would each have cut the chain at a
-different link. So a reserve is not waste, and relief works are also defence.
+been asked pays also in trust.** Example: the river is low. The evening is dark. Pumps and lifts stop. Women carry water
+and cook on wood, so the clinic loses its night staff and the council its quorum. Four
+rounds later the unmade relays stop a railway elsewhere. A full lake, a second relay
+shop or a common kitchen would each have cut the chain. So relief works are also defence.
 
 ## What one player decides in a round
-Forty years are 160 rounds. In nine hours, less Congress, a round gets under three
-minutes. So a round holds **one real decision**, and standing orders do the rest:
+In nine hours, less Congress, each of 160 rounds gets under three minutes. So a round
+holds **one real decision**, and standing orders do the rest:
 1. Where does the crew that has just come free go: rest, build, teach or govern?
 2. Which open project gets the scarce part, and which one waits?
 3. One request from another seat: yes, no, or yes if.
@@ -115,9 +109,8 @@ eases, more of the same is worth little, and the group must turn to another frie
 That is also the balance rule: no branch can stay the best answer.
 
 ## Why the player cares
-One household for each group, followed for forty years. A girl of six in 2030 is
-forty-six at the end. Her mother's evening is the score you can see: carrying water,
-then asleep, then at the council, then teaching the pump crew.
+One household for each group, followed for forty years. Her evening is the score you can
+see: carrying water, then asleep, then at the council, then teaching the pump crew.
 
 ## Texts against me, kept in the game
 - *Machines for machines first.* Stalin requires "a relatively higher rate" for means
@@ -132,5 +125,4 @@ then asleep, then at the council, then teaching the pump crew.
   convinced by their experience of Kolchak (report to the Eighth Congress of
   Soviets, 1920). Here no Kolchak rules. Conviction must come from results.
 
-## Where I am least sure
-Whether the governing claim is fun to feed, or a tax players pay without a thought.
+**Least sure:** is the governing claim fun to feed, or a tax paid without a thought?
