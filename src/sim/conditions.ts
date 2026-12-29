@@ -123,6 +123,10 @@ export function slotsExpectedLost(c: Ctx, path: PathId): number {
 export const isClosed = (c: Ctx, stretch: StretchId, tick: number): boolean =>
   bearing(c).some(({ effect: e, share }) => e.kind === 'closes' && share === ONE && e.stretch === stretch && tick > e.from && tick <= e.until);
 
+/** Everything isClosed goes by in this round. */
+export const closures = (c: Ctx): (StretchId | number)[][] =>
+  bearing(c).flatMap(({ effect: e, share }) => (e.kind === 'closes' && share === ONE ? [[e.stretch, e.from, e.until]] : []));
+
 /** What the worst step of any condition would add to a stock in one round, beyond an ordinary one, if all that draws on it ran in full. */
 export function badYear(c: Ctx, stock: number): number {
   return (c.s.conditions ?? []).flatMap((d) => d.steps.flatMap((x) => x.effects)).reduce((most, e) => {
