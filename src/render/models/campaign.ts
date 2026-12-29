@@ -118,7 +118,7 @@ export function deck(g: Solid, w: number, d: number, y: number, h: number, wall:
   g.paint(wall, made).box(-w / 2, y - 0.02, d / 2 - t, w / 2, y + h, d / 2).box(-w / 2, y - 0.02, -d / 2, w / 2, y + h, -d / 2 + t).box(-w / 2, y - 0.02, -d / 2 + t, -w / 2 + t, y + h, d / 2 - t, 'dns').box(w / 2 - t, y - 0.02, -d / 2 + t, w / 2, y + h, d / 2 - t, 'dns');
 }
 /** A roof of two slopes with its ridge along x, its gables filled with the wall. */
-export interface Pitch { w: number; d: number; y: number; rise: number; over?: number; roof: string; made: Surface; wall?: string; walled?: Surface; tint?: number; edge?: string }
+export interface Pitch { w: number; d: number; y: number; rise: number; over?: number; roof: string; made: Surface; wall?: string; walled?: Surface; tint?: number; wallTint?: number; edge?: string }
 export function gable(g: Solid, o: Pitch): void {
   const [x, e, z] = [o.w / 2 + (o.over ?? 0.4), o.over ?? 0.4, o.d / 2 + (o.over ?? 0.4)];
   const low = o.y - (o.rise * e) / (o.d / 2);
@@ -128,7 +128,7 @@ export function gable(g: Solid, o: Pitch): void {
   g.paint(o.edge ?? '#5b4a3a', 'wood', { open: 0.55 }).quad([x, low - 0.16, z], [-x, low - 0.16, z], [-x, top - 0.16, 0], [x, top - 0.16, 0]).quad([-x, low - 0.16, -z], [x, low - 0.16, -z], [x, top - 0.16, 0], [-x, top - 0.16, 0]);
   g.paint(o.edge ?? '#5b4a3a', 'wood').quad([-x, low - 0.16, z], [x, low - 0.16, z], [x, low, z], [-x, low, z]).quad([x, low - 0.16, -z], [-x, low - 0.16, -z], [-x, low, -z], [x, low, -z]);
   for (const s of [1, -1]) g.within(s * x, 0, 0, s > 0 ? -90 : 90, () => { g.quad([-z, low - 0.16, 0], [0, top - 0.16, 0], [0, top, 0], [-z, low, 0]).quad([0, top - 0.16, 0], [z, low - 0.16, 0], [z, low, 0], [0, top, 0]); });
-  if (o.wall) for (const s of [1, -1]) g.within((s * o.w) / 2, 0, 0, s > 0 ? -90 : 90, () => { g.paint(o.wall as string, o.walled ?? 'plaster', { tint: o.tint ?? 0 }).tri([-o.d / 2, o.y, 0], [o.d / 2, o.y, 0], [0, o.y + o.rise, 0]); });
+  if (o.wall) for (const s of [1, -1]) g.within((s * o.w) / 2, 0, 0, s > 0 ? -90 : 90, () => { g.paint(o.wall as string, o.walled ?? 'plaster', { tint: o.wallTint ?? o.tint ?? 0 }).tri([-o.d / 2, o.y, 0], [o.d / 2, o.y, 0], [0, o.y + o.rise, 0]); });
 }
 /** A roof of four slopes. */
 export function hip(g: Solid, o: Pitch): void {

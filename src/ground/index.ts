@@ -15,7 +15,7 @@ import { KEPT, settle, Unfit, type Town } from './town';
 import { fromRoads, netOf, pave } from './ways';
 
 export { kindOf, profileFor, type RegionFacts } from './regions';
-export { PROFILES, type GroundProfile, type Industry, type ProfileName } from './profiles';
+export { PROFILES, type GroundProfile, type Homes, type Industry, type ProfileName } from './profiles';
 export { WIDE, DEEP, type Mark } from './sheet';
 export type { Dilemma, Option, Place, Price, Where } from './plots';
 export type { Folk } from './town';

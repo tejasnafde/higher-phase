@@ -3,14 +3,15 @@
 // hand have a layout each, and this has one for all.
 import { chance, type Chance } from '../../render/chance';
 import { blocks, pave, wall } from '../../render/grounds/common';
-import { kitFor, roadway, TRACK_Y, trackbed, type Kit, type Layout } from '../../render/lay';
+import { kitFor, lotOf, type Plan, roadway, TRACK_Y, trackbed, type Kit, type Layout } from '../../render/lay';
 import type { Strip } from '../../render/models/landmarks';
+import { pieceOf, type PieceKey } from '../../render/models/pieces';
 import type { Rect } from '../../render/place';
 import { split, type Parcel } from '../../render/plain/parcels';
 import { turnAlong } from '../../render/rails';
 import { Solid, type P3 } from '../../render/solid';
 import { DEEP, WIDE, type MadeGround } from '..';
-import { GRASSLAND, LOOKS, TRAIN, type Look } from './looks';
+import { DWELL, GRASSLAND, LOOKS, TRAIN, type Blocks, type Dwell, type Look } from './looks';
 import { eased, lot, OUT, smooth, widen, type P2, type WideGround } from './wide';
 
 const CELL = 100;
@@ -86,7 +87,8 @@ function climbs(n: number, every: number, want: (i: number) => number, slope: nu
 
 export function layAny(m: MadeGround): Laid {
   const { ground, profile, survey } = m;
-  const look = lookOf(m);
+  const dwell = DWELL[profile.homes];
+  const look: Look = { ...lookOf(m), ...(dwell.trees && profile.climate !== 'cold' && profile.key !== 'coalHighveld' ? { trees: dwell.trees } : {}) };
   const wide = widen(m);
   const kit = kitFor(ground, m.seed + 11);
   const { rnd, ox, oz, W, D, map, put, puffs } = kit;
@@ -96,9 +98,7 @@ export function layAny(m: MadeGround): Laid {
   const tree = (x: number, z: number, size: number, y = 0, name = rnd.of(look.trees)): void => {
     if (wide.wet(x, z) > 0.42) return;
     const s = size * rnd.span(0.78, 1.2);
-    // A spruce is a poplar here: narrow and dark.
-    const form: [number, number, number] = look.snow ? [s * 1.15, s * rnd.span(0.62, 0.85), s * 1.15] : [s, s * rnd.span(0.9, 1.12), s];
-    put(`tree.${name}`, { x, y, z, turn: rnd.span(0, 360), size: form, own: rnd.next(), ...(look.leaf ? { colour: look.leaf } : {}) });
+    put(`tree.${name}`, { x, y, z, turn: rnd.span(0, 360), size: [s, s * rnd.span(0.84, 1.14), s], own: rnd.next() });
     if (y === 0) map.shade(x + ox, z + oz, 4 * s, 4 * s, 0.36);
   };
   map.rect(kit.area(-400, -400, W + 400, D + 400), 'green', look.green, 1);
@@ -154,7 +154,7 @@ export function layAny(m: MadeGround): Laid {
       if (i % 2 === 0) roadsNear.push({ x0: x - half - 4, z0: z - half - 4, x1: x + half + 4, z1: z + half + 4 });
       // Trees along the roads, where there is no yard and no track.
       const cell = L(Math.floor(x / CELL), Math.floor(z / CELL));
-      if (cell === 'r' && i % 2 === 1 && !look.snow && !byTrack(x, z, 22)) for (const s of [-1, 1]) if (rnd.odds((main ? 0.5 : 0.28) * Math.min(1, look.open / 4))) { const o = s * (half + rnd.span(4.5, 6.5)); tree(x - Math.sin(turn) * o, z + Math.cos(turn) * o, rnd.span(0.55, 0.85)); }
+      if (cell === 'r' && i % 2 === 1 && !byTrack(x, z, 22)) for (const s of [-1, 1]) if (rnd.odds((main ? 0.5 : 0.28) * Math.min(1, look.open / 4))) { const o = s * (half + rnd.span(4.5, 6.5)); tree(x - Math.sin(turn) * o, z + Math.cos(turn) * o, rnd.span(0.55, 0.85), 0, rnd.of(dwell.avenue)); }
     });
     if (soil) map.path(pts.filter((_, i) => i % 3 === 0).map(([x, z]): [number, number] => [x + ox, z + oz]), half * 2.6, 'trodden', 0.7);
     // Who goes along it: on each straight piece there and back.
@@ -272,7 +272,7 @@ export function layAny(m: MadeGround): Laid {
       canal.pos.push(x + nx * mouth + ox, 0.55, z + nz * mouth + oz, x - nx * mouth + ox, 0.55, z - nz * mouth + oz);
       canal.uv.push(i * 14, -1, i * 14, 1);
       if (i > 0) { const a = i * 2 - 2 + canal.pos.length / 3 - (i + 1) * 2; canal.index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
-      if (i % 2 === 0) for (const s of [-1, 1]) if (rnd.odds(0.6)) tree(x + nx * s * rnd.span(27, 33), z + nz * s * rnd.span(27, 33), 0.9, 0, 'eucalyptus');
+      if (i % 2 === 0) for (const s of [-1, 1]) if (rnd.odds(0.6)) tree(x + nx * s * rnd.span(27, 33), z + nz * s * rnd.span(27, 33), 0.9, 0, profile.homes === 'arab' ? 'datePalm' : 'eucalyptus');
     });
     ribbon(yards, kit, pts, pts.map(() => 0), [{ from: [32, 0], to: [22, 1.7], colour: '#8a7a55', surface: 'grass' }, { from: [22, 1.7], to: [17, 1.7], colour: '#b59a6c', surface: 'soil' }, { from: [17, 1.7], to: [13, 0.2], colour: '#a59a88', surface: 'concrete' }, { from: [-13, 0.2], to: [-17, 1.7], colour: '#a59a88', surface: 'concrete' }, { from: [-17, 1.7], to: [-22, 1.7], colour: '#b59a6c', surface: 'soil' }, { from: [-22, 1.7], to: [-32, 0], colour: '#8a7a55', surface: 'grass' }], 32);
   }
@@ -294,42 +294,47 @@ export function layAny(m: MadeGround): Laid {
     for (let x = Math.floor(r.x0 / 25) * 25; x < r.x1; x += 25) for (let z = Math.floor(r.z0 / 25) * 25; z < r.z1; z += 25) if (wide.wet(x + 12, z + 12) > 0.36) kit.taken.push({ x0: x, z0: z, x1: x + 25, z1: z + 25 });
   };
   const each = (mark: string, most: number, then: (b: Box, r: Rect, n: number) => void, on = 'h'): void => ('mtq'.includes(mark) ? largest : rectsOf)(0, 0, WIDE, DEEP, (x, y) => M(x, y) === mark && (on === '' || on.includes(L(x, y))), most).forEach((b, n) => { const r = metres(b); guard(r); then(b, r, n); });
-  const tall = profile.settlement.density >= 34;
-  const north = profile.climate === 'temperate' || profile.climate === 'cold';
+  const cold = profile.climate === 'temperate' || profile.climate === 'cold';
   const lanes = ['port.lanesA', 'port.lanesB', 'port.lanesC'] as const;
-
-  each('o', 3, (_, r) => kit.settle(r, look.town, north ? 7 : 4.6, 15, 0.98, rnd, 0.8));
-  each('s', 3, (_, r, n) => { if (tall && n % 3 !== 1) blocks(kit, r, n % 3 === 0 ? ['port.tower'] : ['port.chawlA', 'port.chawlB'], n % 3 === 0 ? 20 : 30, n % 3 === 0 ? 14 : 12, 12, 12, look.walls, 0.94, m.seed * 31 + n); else kit.settle(r, look.town, 9, 15, 0.93, rnd, 0.4); });
-  each('g', 3, (_, r, n) => {
-    if (tall) blocks(kit, r, ['port.tower'], 20, 14, 18, 30, ['#e4e0d4', '#d6d9d4', '#cfd6d8'], 0.8, m.seed * 31 + n, 1.4);
-    else {
-      // Houses in their gardens, each on its own piece.
-      for (let z = r.z0 + 17; z < r.z1 - 12; z += 37) for (let x = r.x0 + 15; x < r.x1 - 12; x += 31) {
-        if (!kit.free(x - 11, z - 12, x + 11, z + 12)) continue;
-        put(`house.${rnd.of(['farmB', 'farmC', 'townC'] as const)}`, { x: x + rnd.span(-2, 2), z: z + rnd.span(-3, 3), turn: rnd.of([0, 180]) + rnd.span(-3, 3), colour: rnd.of(['#e8e2d2', '#e4dcc8', '#dcd8cc', '#e0cfb4']), own: rnd.next() });
-        map.rect(kit.area(x - 14, z - 16, x + 14, z + 16), 'green', 1, 3);
-        for (let i = 0; i < (look.snow ? 1 : 3); i += 1) tree(x + rnd.of([-13, 13]), z + rnd.span(-16, 16), rnd.span(0.55, 0.9));
-      }
+  /** How deep a row has to be for the deepest of its houses. */
+  const deep = (plans: readonly Plan[]): number => Math.max(...plans.map((p) => lotOf(p).d)) + 0.2;
+  const along = (r: Rect, plans: readonly Plan[], lane: number, fill: number, wild: number, r2 = rnd): void => kit.settle(r, plans, lane, deep(plans), fill, r2, wild, dwell.growth);
+  const plants = { corner: dwell.growth.square, court: [...dwell.growth.yard, ...dwell.growth.square], row: dwell.avenue };
+  const estate = (r: Rect, b: Blocks, fill: number, seed: number, trees = 0.6): void => blocks(kit, r, b.keys, b.w, b.d, b.street, b.court, b.paint, fill, seed, trees, plants);
+  /** Houses in their gardens, each on its own piece. */
+  const gardens = (r: Rect): void => {
+    for (let z = r.z0 + 17; z < r.z1 - 12; z += 37) for (let x = r.x0 + 15; x < r.x1 - 12; x += 31) {
+      if (!kit.free(x - 11, z - 12, x + 11, z + 12)) continue;
+      const lot = lotOf(rnd.of(dwell.garden));
+      put(lot.key, { x: x + rnd.span(-2, 2), z: z + rnd.span(-3, 3), turn: rnd.of([0, 180]) + rnd.span(-3, 3), colour: rnd.of(lot.washes), own: rnd.next() });
+      map.rect(kit.area(x - 14, z - 16, x + 14, z + 16), 'green', 1, 3);
+      for (let i = 0; i < 3; i += 1) tree(x + rnd.of([-13, 13]), z + rnd.span(-16, 16), rnd.span(0.55, 0.9), 0, rnd.of(dwell.growth.yard));
     }
+  };
+
+  each('o', 3, (_, r) => along(r, dwell.town, cold ? 7 : 4.6, 0.97, 0.8));
+  each('s', 3, (_, r, n) => {
+    if (dwell.flats && (cities ? n % 3 !== 1 : n % 3 === 0)) estate(r, dwell.flats, 0.94, m.seed * 31 + n);
+    else if (cities && !dwell.flats) blocks(kit, r, ['port.chawlA', 'port.chawlB'], 30, 12, 12, 12, dwell.walls, 0.94, m.seed * 31 + n, 0.6, plants);
+    else along(r, dwell.town, 8, 0.93, 0.4);
   });
+  each('g', 3, (_, r, n) => { if (cities && profile.settlement.density >= 34) blocks(kit, r, ['port.tower'], 20, 14, 18, 30, ['#e4e0d4', '#d6d9d4', '#cfd6d8'], 0.8, m.seed * 31 + n, 1.4, plants); else gardens(r); });
   each('p', 3, (_, r) => {
-    if (cities && !north) for (let z = r.z0 + 10; z < r.z1 - 6; z += 19.4) for (let x = r.x0 + 13; x < r.x1 - 9; x += 25) { if (kit.free(x - 11, z - 8, x + 11, z + 8)) put(rnd.of(lanes), { x: x + rnd.span(-1, 1), z: z + rnd.span(-1, 1), turn: rnd.of([0, 180]) + rnd.span(-3, 3), own: rnd.next(), colour: rnd.of(look.walls) }); }
-    else if (north) kit.settle(r, look.poor, 5, 15, 0.97, rnd, 0.1);
-    else kit.settle(r, look.poor, 2.6, 12, 0.93, rnd, 1);
+    const indian = profile.homes === 'southAsia' || profile.homes === 'bengal';
+    if (cities && !cold && (indian || profile.homes === 'southEastAsia')) for (let z = r.z0 + 10; z < r.z1 - 6; z += 19.4) for (let x = r.x0 + 13; x < r.x1 - 9; x += 25) { if (kit.free(x - 11, z - 8, x + 11, z + 8)) put(rnd.of(lanes), { x: x + rnd.span(-1, 1), z: z + rnd.span(-1, 1), turn: rnd.of([0, 180]) + rnd.span(-3, 3), own: rnd.next(), colour: rnd.of(dwell.walls) }); }
+    else if (cities && !cold) for (let z = r.z0 + 19; z < r.z1 - 14; z += 37) for (let x = r.x0 + 23; x < r.x1 - 18; x += 45) { if (kit.free(x - 20, z - 15, x + 20, z + 15)) kit.piece('home.informal', { x: x + rnd.span(-1, 1), z: z + rnd.span(-1, 1), turn: rnd.of([0, 180]) + rnd.span(-3, 3), own: rnd.next() }); }
+    else along(r, dwell.poor, cold ? 6 : 2.8, 0.95, cold ? 0.15 : 1);
     map.rect(kit.area(r.x0, r.z0, r.x1, r.z1), 'trodden', 0.6, 8);
   });
-  each('e', 4, (_, r, n) => {
-    if (north) blocks(kit, r, ['works.flats'], 36, 11, 16, 16, ['#cfc6b0', '#c2b49c', '#d8cdb4', '#b9b3a2'], 0.95, m.seed * 17 + n, look.snow ? 0.3 : 0.8);
-    else for (let z = r.z0 + 11; z < r.z1 - 8; z += 25) for (let x = r.x0 + 10; x < r.x1 - 8; x += 16.6) if (kit.free(x - 8, z - 8, x + 8, z + 8)) put('rail.quarters', { x, z, turn: 0, own: rnd.next(), colour: look.walls[n % look.walls.length] });
-  });
-  each('v', 3, (_, r) => kit.settle(r, look.village, 6, 21, 0.8, rnd, 1));
+  each('e', 4, (_, r, n) => estate(r, dwell.company, 0.96, m.seed * 17 + n, look.snow ? 0.3 : 0.7));
+  each('v', 3, (_, r) => along(r, dwell.village, 6, 0.8, 1));
   each('u', 3, (_, r, n) => {
     map.rect(kit.area(r.x0, r.z0, r.x1, r.z1), n % 3 === 0 ? 'trodden' : 'green', 0.9, 5);
-    if (n === 0 || (n % 5 === 0 && r.x1 - r.x0 > 80)) put('works.office', { x: (r.x0 + r.x1) / 2, z: r.z0 + 22, turn: 0 });
-    for (let t = 0; t < 9; t += 1) tree(rnd.span(r.x0, r.x1), rnd.of([r.z0 + 5, r.z1 - 5]), 0.8);
+    if (n === 0 || (n % 5 === 0 && r.x1 - r.x0 > 80)) kit.piece(dwell.hall, { x: (r.x0 + r.x1) / 2, z: r.z0 + 28, turn: 0, own: 0.6 });
+    for (let t = 0; t < 9; t += 1) tree(rnd.span(r.x0, r.x1), rnd.of([r.z0 + 5, r.z1 - 5]), 0.8, 0, rnd.of(dwell.growth.square));
     for (let t = 0; t < 26; t += 1) { const [x, z] = [rnd.span(r.x0 + 6, r.x1 - 6), rnd.span(r.z0 + 30, r.z1 - 6)]; if (rnd.odds(0.5)) kit.walker(rnd.of(['manWalks', 'womanWalks', 'womanBundle']), x, z, rnd.span(r.x0, r.x1), rnd.span(r.z0 + 30, r.z1)); else kit.person(rnd.of(['sits', 'womanWorks', 'manWalks']), x, z, rnd.span(0, 360)); }
   }, '');
-  works(m, kit, look, { yards, big, rnd, tree, each, metres, puffs });
+  works(m, kit, look, dwell, { yards, big, rnd, tree, each, metres, puffs });
 
   // Land nobody has built on: trees by the climate, paths, beasts.
   const wild = (x: number, y: number, many: number): void => {
@@ -361,8 +366,8 @@ export function layAny(m: MadeGround): Laid {
     else if (wide.hill(x, y)) wild(x, y, (wall2 ? 2 : look.wood * 0.3) * thin * patch);
     else if (steepSide(x, y)) { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 0.9, 40); wild(x, y, 22 * thin * patch); }
     else if (k === 'b') { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 1, 30); if (lot(x, y, 21) < 0.13) ponds.push({ x: x * CELL + 100 * lot(x, y, 24) + ox, z: y * CELL + 100 * lot(x, y, 25) + oz, rx: 18 + 60 * lot(x, y, 22) ** 2, rz: 14 + 44 * lot(x, y, 23) ** 2, y: 0.06 }); for (let i = 0; i < 30; i += 1) tree(x * CELL + rnd.span(0, 100), y * CELL + rnd.span(0, 100), rnd.span(0.5, 1.3), 0, 'bush'); }
-    else if (c === '.' && !'qtdnu'.includes(k || '-')) { wild(x, y, look.open * thin * patch); if (inside && rnd.odds(0.16)) { const [a, b] = [x * CELL + rnd.span(10, 90), y * CELL + rnd.span(10, 90)]; if (!look.snow) for (let i = 0; i < 4; i += 1) put(rnd.odds(0.6) ? 'yard.buffalo' : 'yard.buffaloRests', { x: a + rnd.span(-14, 14), z: b + rnd.span(-14, 14), turn: rnd.span(0, 360), size: rnd.span(0.75, 1) }); } }
-    else if (c === 'c') { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 0.9, 6); wild(x, y, look.open * 0.7); for (let i = 0; i < 3 && !look.snow; i += 1) put('yard.buffalo', { x: x * CELL + rnd.span(10, 90), z: y * CELL + rnd.span(10, 90), turn: rnd.span(0, 360), size: 0.85 }); }
+    else if (c === '.' && !'qtdnu'.includes(k || '-')) { wild(x, y, look.open * thin * patch); if (inside && rnd.odds(0.16)) { const [a, b] = [x * CELL + rnd.span(10, 90), y * CELL + rnd.span(10, 90)]; if (!look.snow && dwell.beasts.length > 0) for (let i = 0; i < 4; i += 1) put(rnd.of(dwell.beasts), { x: a + rnd.span(-14, 14), z: b + rnd.span(-14, 14), turn: rnd.span(0, 360), size: rnd.span(0.75, 1) }); } }
+    else if (c === 'c') { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 0.9, 6); wild(x, y, look.open * 0.7); for (let i = 0; i < 3 && !look.snow && dwell.beasts.length > 0; i += 1) put(rnd.of(dwell.beasts), { x: x * CELL + rnd.span(10, 90), z: y * CELL + rnd.span(10, 90), turn: rnd.span(0, 360), size: 0.85 }); }
     else if (c === 'f' && rnd.odds(0.35 * thin * Math.min(1, look.open / 3))) tree(x * CELL + rnd.of([1, 99]), y * CELL + rnd.span(0, 100), 0.85);
     // Snow lies on all of it, grey where people live and work.
     if (look.snow && c !== 'w' && !wide.hill(x, y)) { const used = 'hyr'.includes(c); land.paint(used ? '#c3c6c7' : lot(x, y, 3) > 0.5 ? '#e2e7ea' : '#dce2e6', 'plaster'); land.quad([x * CELL + ox, 0.02, y * CELL + CELL + oz], [x * CELL + CELL + ox, 0.02, y * CELL + CELL + oz], [x * CELL + CELL + ox, 0.02, y * CELL + oz], [x * CELL + ox, 0.02, y * CELL + oz], x * CELL, -y * CELL); }
@@ -412,7 +417,7 @@ export function layAny(m: MadeGround): Laid {
     const clear = [0, 1, 2].every((i) => [0, 1].every((k) => 'f.'.includes(wide.letter(x + i, y + k)) && !wide.hill(x + i, y + k) && wide.mark(x + i, y + k) !== 'j'));
     const r = { x0: x * CELL + 20, z0: y * CELL + 15, x1: x * CELL + 280, z1: y * CELL + 185 };
     if (!clear || !r3.odds(cities ? 0.7 : 0.018 * profile.settlement.villages)) continue;
-    kit.settle(r, cities ? look.town : look.village, cities ? 8 : 6, cities ? 15 : 21, 0.8, r3, 1);
+    along(r, cities ? dwell.town : dwell.village, cities ? 8 : 6, 0.8, 1, r3);
     for (let i = far.length - 1; i >= 0; i -= 1) { const p = far[i]!; if (p.x0 - ox < r.x1 && p.x1 - ox > r.x0 && p.z0 - oz < r.z1 && p.z1 - oz > r.z0) far.splice(i, 1); }
   }
   const layout: Layout = { stands: kit.stands, bodies: [land, bank, yards, roads, rail, big], water: [], ponds: [], parcels: { near, far }, spans: kit.spans, puffs, map, towns: kit.towns };
@@ -430,7 +435,7 @@ let ponds: Layout['ponds'] = [];
 interface Site { yards: Solid; big: Solid; rnd: Chance; tree: (x: number, z: number, size: number) => void; each: (mark: string, most: number, then: (b: Box, r: Rect, n: number) => void, on?: string) => void; metres: (b: Box, gap?: number) => Rect; puffs: Layout['puffs'] }
 
 /** The works of each kind: what is made there says what stands there. */
-function works(m: MadeGround, kit: Kit, look: Look, s: Site): void {
+function works(m: MadeGround, kit: Kit, look: Look, dwell: Dwell, s: Site): void {
   const { ox, oz, map, put } = kit;
   const { yards, big, rnd, each, puffs } = s;
   const key = m.profile.key;
@@ -450,31 +455,28 @@ function works(m: MadeGround, kit: Kit, look: Look, s: Site): void {
     const at = (u: number, v: number): [number, number] => (wideWay ? [r.x0 + u * w, r.z0 + v * d] : [r.x0 + v * w, r.z0 + u * d]);
     if (w < 90 || d < 90 || n > 0) { fill(r, 'works.openShed', 46, 24, 0.7); return; }
     const hall = (u0: number, v0: number, u1: number, v1: number, h: number, colour: string, surface?: 'sheet' | 'concrete' | 'plaster' | 'brick'): void => { const [a, b] = [at(u0, v0), at(u1, v1)]; box(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), h, colour, surface); };
+    /** Whole works of the campaign side by side along the yard, drawn in a little where the yard is short; how far along they reach. */
+    const great = (name: PieceKey, most: number): number => {
+      const p = pieceOf(name);
+      const [long, short] = [Math.max(w, d), Math.min(w, d)];
+      const k = Math.min(1, (short - 6) / p.d, (long - 6) / p.w);
+      const many = Math.max(1, Math.min(most, Math.floor(long / (p.w * k + 6))));
+      const step = (p.w * k + 6) / long;
+      for (let i = 0; i < many; i += 1) { const [x, z] = at((i + 0.5) * step, 0.5); kit.piece(name, { x, z, y: 0.05, turn: wideWay ? 0 : 90, size: k, own: 0.5 }); }
+      return many * step;
+    };
     if (key === 'islandChips') {
-      // A clean works: white, without windows, with its own water beside it.
-      hall(0.05, 0.14, 0.46, 0.62, 26, '#e3e6e4'); hall(0.54, 0.14, 0.95, 0.62, 26, '#dfe3e2'); hall(0.47, 0.3, 0.53, 0.46, 9, '#aeb8b9', 'plaster');
-      hall(0.08, 0.7, 0.3, 0.86, 14, '#cfd4d2', 'concrete');
-      for (let i = 0; i < 9; i += 1) for (const u of [0.09, 0.58]) { hall(u + i * 0.038, 0.2, u + 0.022 + i * 0.038, 0.56, 29, '#b9c2c3'); }
-      for (let i = 0; i < 6; i += 1) { const [x, z] = at(0.4 + i * 0.045, 0.78); big.paint('#dfe3e0', 'enamel').lathe(x + ox, 0, z + oz, [[7, 0], [7, 13], [0, 15]], 18); }
-      for (const u of [0.74, 0.88]) { const [x, z] = at(u, 0.79); ponds.push({ x: x + ox, z: z + oz, rx: w > d ? 30 : 22, rz: w > d ? 20 : 26, y: 0.12 }); }
-      const [ax, az] = at(0.5, 0.94); put('works.office', { x: ax, z: az, y: 0.05 });
-      for (let i = 0; i < 26; i += 1) { const [x, z] = at(rnd.next(), rnd.of([0.03, 0.97])); s.tree(x, z, 0.7); }
+      const end = great('heavy.fab', 1);
+      // Beside it the ponds in which its water settles, its panels, and rows of trees against the wind.
+      for (const [u, v] of [[0.28, 0.24], [0.28, 0.72], [0.72, 0.24]] as const) { const [x, z] = at(end + (1 - end) * u, v); ponds.push({ x: x + ox, z: z + oz, rx: 32, rz: 26, y: 0.12 }); }
+      for (let i = 0; i < 26; i += 1) { const [x, z] = at(rnd.next(), rnd.of([0.02, 0.98])); s.tree(x, z, 0.7); }
+      const [ax, az] = at(end + (1 - end) * 0.72, 0.72); put('works.office', { x: ax, z: az, y: 0.05 });
     } else if (key === 'coalHighveld') {
-      hall(0.05, 0.12, 0.6, 0.3, 46, '#a9aaa4', 'concrete'); hall(0.05, 0.3, 0.6, 0.44, 27, '#8f9594'); hall(0.62, 0.16, 0.7, 0.4, 20, '#7d8280');
-      for (const u of [0.18, 0.44]) { const [x, z] = at(u, 0.5); chimney(x, z, 135, 7, 0.26); }
-      for (let i = 0; i < 4; i += 1) { const [x, z] = at(0.12 + i * 0.235, 0.8); big.paint('#b9b4aa', 'concrete').lathe(x + ox, 0, z + oz, [[30, 0], [26, 16], [21, 40], [19, 58], [20.5, 78], [19.5, 78], [18, 60], [0, 59]], 30); smoke(x, 82, z, 0.34, 70, [0.86, 0.86, 0.86]); }
+      great('power.coal', 2);
     } else if (key === 'siberianCompany' || key === 'riverWorks') {
-      for (let i = 0; i < 4; i += 1) hall(0.02 + i * 0.01, 0.06 + i * 0.13, 0.7 - i * 0.04, 0.16 + i * 0.13, 20 + (i % 2) * 7, ['#8a6f60', '#77807f', '#9a8d7c', '#6f7674'][i] as string, i % 2 ? 'sheet' : 'brick');
-      for (let i = 0; i < (key === 'riverWorks' ? 3 : 1); i += 1) {
-        // A furnace with its stoves and its bridge.
-        const [x, z] = at(0.8, 0.2 + i * 0.27);
-        big.paint('#6b4a3c', 'enamel').lathe(x + ox, 0, z + oz, [[9, 0], [9, 10], [12, 16], [8, 40], [4, 48], [4, 58], [0, 60]], 16);
-        for (let k = 0; k < 3; k += 1) big.paint('#7f5b48', 'enamel').lathe(x + 18 + k * 9 + ox, 0, z + 6 + oz, [[4, 0], [4, 32], [0, 36]], 14);
-        big.paint('#5c4a40', 'enamel').beam([x - 44 + ox, 2, z + oz], [x + ox, 54, z + oz], 3, 2);
-        smoke(x, 60, z, 0.24, 40, [0.52, 0.42, 0.36]);
-      }
-      for (let i = 0; i < 5; i += 1) { const [x, z] = at(0.08 + i * 0.13, 0.64); chimney(x, z, key === 'siberianCompany' ? 110 : 72, 4.4, 0.24); }
-      const q = at(0.05, 0.72); const e = at(0.7, 0.97); fill({ x0: Math.min(q[0], e[0]), z0: Math.min(q[1], e[1]), x1: Math.max(q[0], e[0]), z1: Math.max(q[1], e[1]) }, 'works.sawHall', 24, 40);
+      const end = great('heavy.steel', 2);
+      for (let i = 0; i < 4; i += 1) { const u = end + ((1 - end) * (i + 0.5)) / 4; const [x, z] = at(u, 0.2); chimney(x, z, key === 'siberianCompany' ? 110 : 72, 4.4, 0.24); }
+      const q = at(end + 0.01, 0.34); const e = at(1, 0.98); fill({ x0: Math.min(q[0], e[0]), z0: Math.min(q[1], e[1]), x1: Math.max(q[0], e[0]), z1: Math.max(q[1], e[1]) }, 'works.sawHall', 24, 40);
     } else if (key === 'andeanMine') {
       for (let i = 0; i < 5; i += 1) hall(0.06 + i * 0.09, 0.1, 0.145 + i * 0.09, 0.58, 38 - i * 7, i % 2 ? '#8f9a98' : '#a07a5c');
       for (let i = 0; i < 4; i += 1) { const [x, z] = at(0.64 + (i % 2) * 0.2, 0.26 + Math.floor(i / 2) * 0.4); big.paint('#9a958a', 'concrete').lathe(x + ox, 0, z + oz, [[24, 0], [24, 3], [23, 3], [23, 2], [0, 1.6]], 30); big.paint('#5e6a66', 'enamel').beam([x - 23 + ox, 3.6, z + oz], [x + 23 + ox, 3.6, z + oz], 1.6, 0.8); }
@@ -499,7 +501,7 @@ function works(m: MadeGround, kit: Kit, look: Look, s: Site): void {
     if (!ours.has(`${b.x},${b.y}`)) {
       // The threshing floor of a village.
       map.rect(kit.area(r.x0, r.z0, r.x1, r.z1), 'trodden', 0.85, 10);
-      if (!look.snow) for (let i = 0; i < 9; i += 1) { const [x, z] = [rnd.span(r.x0 + 8, r.x1 - 8), rnd.span(r.z0 + 8, r.z1 - 8)]; if (kit.free(x - 3, z - 3, x + 3, z + 3)) put(rnd.of(['yard.strawRick', 'yard.fuelStack', 'yard.strawRick']), { x, z, turn: rnd.span(0, 360), size: rnd.span(0.8, 1.3) }); }
+      if (!look.snow) for (let i = 0; i < 9; i += 1) { const [x, z] = [rnd.span(r.x0 + 8, r.x1 - 8), rnd.span(r.z0 + 8, r.z1 - 8)]; if (kit.free(x - 3, z - 3, x + 3, z + 3)) put(rnd.of(dwell.growth.heaps), { x, z, turn: rnd.span(0, 360), size: rnd.span(0.8, 1.3) }); }
       return;
     }
     pave(kit, yards, r.x0, r.z0, r.x1, r.z1, look.snow ? '#94938f' : '#a3917d');

@@ -188,7 +188,8 @@ canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); const distance = Math.min(9000, Math.max(38, pose.distance * Math.exp(e.deltaY * 0.0012))); pose = { ...pose, distance, slant: pose.slant + (slantAt(distance) - slantAt(pose.distance)) }; }, { passive: false });
 
 stage.resize(canvas.clientWidth || 800, canvas.clientHeight || 600, 1);
-stage.setQuality(query.get('quality') === 'low' ? 'low' : 'high');
+const grade = query.get('quality');
+stage.setQuality(grade === 'low' || grade === 'medium' ? grade : 'high');
 stage.prime();
 kindOf.value = query.get('kind') ?? 'irrigatedPlain';
 if (!(kindOf.value in PROFILES)) kindOf.value = 'irrigatedPlain';

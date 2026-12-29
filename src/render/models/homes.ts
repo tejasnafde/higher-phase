@@ -8,13 +8,13 @@ import { bulb, deck, face, flat, front, gable, INK, lamp, round, shine, tables, 
 
 const near = 480;
 /** A real window in a wall that looks to +z of the frame: a frame round it, glass, a bar. */
-function pane(g: Solid, lit: Solid | null, x: number, y: number, w: number, h: number, frame: string, fine: boolean, z = 0, i = 1): void {
+export function pane(g: Solid, lit: Solid | null, x: number, y: number, w: number, h: number, frame: string, fine: boolean, z = 0, i = 1): void {
   if (fine) face(g.paint(frame, 'plaster'), x - w / 2 - 0.13, y - 0.13, x + w / 2 + 0.13, y + h + 0.13, z + 0.04);
   face(g.paint('#36454a', 'panes', { open: 0.75 }), x - w / 2, y, x + w / 2, y + h, z + 0.07);
   if (fine) face(g.paint(frame, 'plaster'), x - 0.05, y, x + 0.05, y + h, z + 0.09);
   if (lit && hash2(Math.round(x * 3) + i, Math.round(y * 5), 12) < 0.5) face(lamp(lit, Math.round(x * 3), Math.round(y)), x - w / 2 + 0.06, y + 0.06, x + w / 2 - 0.06, y + h - 0.06, z + 0.1);
 }
-const door = (g: Solid, x: number, w: number, h: number, colour: string, z = 0): void => { face(g.paint(colour, 'wood'), x - w / 2, 0.1, x + w / 2, h, z + 0.08); };
+export const door = (g: Solid, x: number, w: number, h: number, colour: string, z = 0): void => { face(g.paint(colour, 'wood'), x - w / 2, 0.1, x + w / 2, h, z + 0.08); };
 
 /** The north: four floors along a stair, coloured plaster, a tiled roof. After the estates Bruno Taut built in Berlin from 1924 to 1932. 48 metres by 10. */
 const walkupNorth: Piece = {
@@ -42,7 +42,7 @@ const walkupNorth: Piece = {
       g.paint('#e9e2d0', 'plaster').box(x - 1.7, y - 0.1, 5, x + 1.7, y + 0.95, 6.1, 'n');
       if (hash2(Math.round(x), f, 3) > 0.45) g.paint('#6f8a44', 'fodder').box(x - 1.4, y + 0.95, 5.85, x + 1.4, y + 1.25, 6.15);
     }
-    g.within(0, 0, 0, 0, () => gable(g, { w, d, y: 12.4, rise: 4.3, over: 0.6, roof: '#8f4b38', made: 'sheet', wall: '#ffffff', tint: 0, edge: '#e9e2d0' }));
+    g.within(0, 0, 0, 0, () => gable(g, { w, d, y: 12.4, rise: 4.3, over: 0.6, roof: '#7f5344', made: 'sheet', wall: '#ffffff', tint: 0, edge: '#e9e2d0' }));
     for (const s of [1, -1]) g.within(s * 24.02, 0, 0, s > 0 ? -90 : 90, () => g.paint('#ffffff', 'plaster', { tint: 1 }).tri([-5, 12.4, 0], [5, 12.4, 0], [0, 16.7, 0]));
     g.paint('#7a4a3c', 'brick'); for (const x of [-16, 0, 16]) g.box(x - 0.9, 15, -1.7, x + 0.9, 18.2, -0.7);
     if (fine) for (let i = 0; i < 12; i += 1) { const x = -22 + i * 4; if (i % 4 === 1) continue; g.within(x, 14.4, 2.75, 0, () => { g.paint('#e9e2d0', 'plaster').box(-0.7, -0.6, -0.6, 0.7, 0.9, 0.8, 'dn'); face(g.paint('#36454a', 'panes'), -0.5, -0.3, 0.5, 0.7, 0.83); }); }

@@ -1,11 +1,13 @@
 // What stands where on the bench of the campaign's pieces.
 import { flat, INK, rails, rock } from '../models/campaign';
 import type { wires } from '../models/landmarks';
+import { COATS, COUNTRY, type CountryName } from '../models/country';
 import { WASHES, type HomeName } from '../models/homes';
 import { pieceOf, type PieceKey } from '../models/pieces';
 import { PYLON_HANGS, POLE_HANGS, strung, turnOfLine } from '../models/power';
 import { JOURNEYS, type Stage } from '../models/moving';
 import { LENGTH } from '../models/rail';
+import { TREES } from '../models/trees';
 import type { ModelKey } from '../registry';
 import type { Stand } from '../scatter';
 import type { Solid } from '../solid';
@@ -52,7 +54,7 @@ export function journeyScene(plant: 'hall' | 'cement', stage: Stage): Scene {
 
 // ---- Plots ------------------------------------------------------------------
 type Spans = Parameters<typeof wires>[0][number][];
-const washed = (key: PieceKey, i: number): { colour?: string } => { const list = key.startsWith('home.') ? WASHES[key.slice(5) as HomeName] : undefined; return list ? { colour: list[i % list.length] as string } : {}; };
+const washed = (key: PieceKey, i: number): { colour?: string } => { const list = key.startsWith('home.') ? (WASHES[key.slice(5) as HomeName] ?? COATS[key.slice(5) as CountryName]) : undefined; return list ? { colour: list[i % list.length] as string } : {}; };
 /** Pieces side by side with their fronts on one line, and the ground each stands on. */
 function row(keys: readonly PieceKey[], z: number, gap: number, facing: 0 | 180 = 0, from?: number): Put[] {
   const wide = keys.map((k) => pieceOf(k).w);
@@ -108,6 +110,19 @@ function homes(): Scene {
   const west = row(['home.walkupWest', 'home.compound', 'home.compound', 'home.hotel'], 82, 12);
   return { look: [0, 10, 330, -24, 32], stands: [...north, ...south, ...west], ground: (g) => { land(g, GREEN); flat(g.paint(RED_EARTH, 'soil'), -400, -44, 400, 400, 0.01); plots(g, [...north, ...south, ...west], '#a08c6c'); for (const z of [-52, 17, 93]) road(g, z, 400); } };
 }
+/** The houses of the made grounds, each of its own country, in three rows. */
+function countries(): Scene {
+  const keys = Object.keys(COUNTRY).map((n) => `home.${n}` as PieceKey);
+  const rows3 = [0, 1, 2].map((r) => row(keys.filter((_, i) => i % 3 === r), -38 + r * 40, 8));
+  const all = rows3.flat();
+  return { look: [0, 4, 165, -20, 30], stands: all, ground: (g) => { land(g, GREEN); plots(g, all, '#a08c6c', 1); for (const z of [-32, 8, 48]) road(g, z, 400, 5); } };
+}
+/** Every tree and beast there is, in lines. */
+function growth(): Scene {
+  const trees = Object.keys(TREES).map((n, i): Put => ({ key: `tree.${n}` as ModelKey, x: -66 + (i % 10) * 14.5, z: Math.floor(i / 10) * 24 - 18, own: 0.5, tag: false }));
+  const beasts = (['buffalo', 'cow', 'cowPied', 'zebu', 'sheep', 'llama', 'camel', 'woodpile', 'granary'] as const).map((n, i): Put => ({ key: `yard.${n}`, x: -30 + i * 7, z: 26, turn: 60, tag: false }));
+  return { look: [0, 4, 120, -12, 14], stands: [...trees, ...beasts], ground: (g) => { land(g, GREEN); } };
+}
 function civic(): Scene {
   const back = row(['civic.school', 'civic.council', 'civic.kitchen'], -30, 14);
   const front = row(['civic.creche', 'civic.clinic'], 40, 18);
@@ -142,4 +157,4 @@ function street(): Scene {
     ground: (g) => { land(g, GREEN); flat(g.paint('#a08c6c', 'soil'), -300, -110, 300, 110, 0.01); flat(g.paint(RED_EARTH, 'soil'), 60, -110, 300, 110, 0.015); road(g, 0, 700); g.paint('#b0a28a', 'paving'); flat(g, -260, -8, 260, -4, 0.04); flat(g, -260, 4, 260, 8, 0.04); },
   };
 }
-export const VIEWS: Record<string, () => Scene> = { street, homes, civic, works, harbour, power, dam };
+export const VIEWS: Record<string, () => Scene> = { street, homes, countries, growth, civic, works, harbour, power, dam };

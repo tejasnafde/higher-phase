@@ -3,16 +3,20 @@ import type { GroundDef } from '../../shared/works';
 import { chance } from '../chance';
 import type { Kit, Layout } from '../lay';
 import { sweep } from '../models/landmarks';
+import type { TreeName } from '../models/trees';
 import { blocksOf, type Rect } from '../place';
 import { parcelsOf } from '../plain/parcels';
 import type { ModelKey } from '../registry';
 import { Solid } from '../solid';
 
+/** What is planted between blocks: on lost corners, in the courts, along the rows. */
+export interface Plants { corner: readonly TreeName[]; court: readonly TreeName[]; row: readonly TreeName[] }
+const PLANTS: Plants = { corner: ['neem', 'pipal'], court: ['neem', 'shisham', 'neem', 'pipal', 'poplar', 'bush'], row: ['neem', 'shisham', 'poplar'] };
 /**
  * Blocks of homes of one size. The land is cut into quarters of about a hundred metres by streets, and each quarter
  * is laid out in its own way: in rows, in rows the other way, round a court, or left green. In metres of the ground.
  */
-export function blocks(kit: Kit, r: Rect, keys: readonly ModelKey[], w: number, d: number, street: number, court: number, paint: readonly string[], fill: number, seed: number, trees = 0.6): void {
+export function blocks(kit: Kit, r: Rect, keys: readonly ModelKey[], w: number, d: number, street: number, court: number, paint: readonly string[], fill: number, seed: number, trees = 0.6, plants: Plants = PLANTS): void {
   const rnd = chance(seed);
   const side = Math.max(w * 2 + 14, 96);
   const nx = Math.max(1, Math.round((r.x1 - r.x0) / (side + street)));
@@ -20,7 +24,7 @@ export function blocks(kit: Kit, r: Rect, keys: readonly ModelKey[], w: number, 
   const [qw, qd] = [(r.x1 - r.x0) / nx - street, (r.z1 - r.z0) / nz - street];
   const stand = (x: number, z: number, turn: number, wash: string): void => {
     const [hw, hd] = turn % 180 === 0 ? [w / 2, d / 2] : [d / 2, w / 2];
-    if (x - hw < r.x0 || x + hw > r.x1 || z - hd < r.z0 || z + hd > r.z1 || !kit.free(x - hw, z - hd, x + hw, z + hd) || !rnd.odds(fill)) { if (rnd.odds(0.5) && kit.free(x, z, x, z)) kit.tree(rnd.of(['neem', 'pipal']), x, z, 0.8); return; }
+    if (x - hw < r.x0 || x + hw > r.x1 || z - hd < r.z0 || z + hd > r.z1 || !kit.free(x - hw, z - hd, x + hw, z + hd) || !rnd.odds(fill)) { if (rnd.odds(0.5) && kit.free(x, z, x, z)) kit.tree(rnd.of(plants.corner), x, z, 0.8); return; }
     kit.put(rnd.of(keys), { x: x + rnd.span(-0.5, 0.5), z: z + rnd.span(-0.5, 0.5), turn: turn + rnd.span(-0.7, 0.7), size: [1, rnd.span(0.94, 1.07), 1], colour: rnd.odds(0.8) ? wash : rnd.of(paint), own: rnd.next() });
     kit.map.shade(x + kit.ox, z + kit.oz, hw * 2, hd * 2, 0.6);
   };
@@ -30,7 +34,7 @@ export function blocks(kit: Kit, r: Rect, keys: readonly ModelKey[], w: number, 
     const wash = rnd.of(paint);
     const plan = rnd.next();
     const green = (n: number, a: number, b: number): void => {
-      for (let t = 0; t < n; t += 1) kit.tree(rnd.of(['neem', 'shisham', 'neem', 'pipal', 'poplar', 'bush']), cx + rnd.span(-a, a), cz + rnd.span(-b, b), rnd.span(0.6, 1));
+      for (let t = 0; t < n; t += 1) kit.tree(rnd.of(plants.court), cx + rnd.span(-a, a), cz + rnd.span(-b, b), rnd.span(0.6, 1));
       for (let t = 0; t < n * 0.8; t += 1) { const [px, pz] = [cx + rnd.span(-a, a), cz + rnd.span(-b, b)]; if (rnd.odds(0.5)) kit.walker(rnd.of(['manWalks', 'womanWalks', 'womanWalks', 'womanBundle']), px, pz, cx + rnd.span(-a, a), cz + rnd.span(-b, b)); else kit.person(rnd.of(['sits', 'womanWorks', 'manWalks', 'sits']), px, pz, rnd.span(0, 360), { size: rnd.span(0.62, 1) }); }
       kit.map.rect(kit.area(cx - a, cz - b, cx + a, cz + b), 'green', 0.85, 6);
     };
@@ -38,12 +42,12 @@ export function blocks(kit: Kit, r: Rect, keys: readonly ModelKey[], w: number, 
       const rows = Math.max(1, Math.floor((qd + court) / (d + court)));
       const cols = Math.max(1, Math.floor((qw + 4) / (w + 4)));
       for (let a = 0; a < rows; a += 1) for (let b = 0; b < cols; b += 1) stand(x0 + ((b + 0.5) * qw) / cols + (a % 2 === 0 ? 0 : rnd.span(-4, 4)), z0 + ((a + 0.5) * qd) / rows, a % 2 === 0 ? 180 : 0, wash);
-      for (let t = 0; t < rows * cols * trees; t += 1) kit.tree(rnd.of(['neem', 'shisham', 'poplar']), x0 + rnd.next() * qw, z0 + (Math.floor(rnd.next() * rows) * qd) / rows, rnd.span(0.55, 0.85));
+      for (let t = 0; t < rows * cols * trees; t += 1) kit.tree(rnd.of(plants.row), x0 + rnd.next() * qw, z0 + (Math.floor(rnd.next() * rows) * qd) / rows, rnd.span(0.55, 0.85));
     } else if (plan < 0.66) {
       const rows = Math.max(1, Math.floor((qw + court) / (d + court)));
       const cols = Math.max(1, Math.floor((qd + 4) / (w + 4)));
       for (let a = 0; a < rows; a += 1) for (let b = 0; b < cols; b += 1) stand(x0 + ((a + 0.5) * qw) / rows, z0 + ((b + 0.5) * qd) / cols, a % 2 === 0 ? 90 : -90, wash);
-      for (let t = 0; t < rows * cols * trees; t += 1) kit.tree(rnd.of(['neem', 'shisham', 'poplar']), x0 + (Math.floor(rnd.next() * rows) * qw) / rows, z0 + rnd.next() * qd, rnd.span(0.55, 0.85));
+      for (let t = 0; t < rows * cols * trees; t += 1) kit.tree(rnd.of(plants.row), x0 + (Math.floor(rnd.next() * rows) * qw) / rows, z0 + rnd.next() * qd, rnd.span(0.55, 0.85));
     } else if (plan < 0.93) {
       // Round a court: long sides first, then what fits between them.
       const cols = Math.max(1, Math.floor((qw + 4) / (w + 4)));

@@ -68,6 +68,23 @@ function buffalo(g: Solid, x: number, z: number, turn: number, lying: boolean): 
   });
 }
 
+/** Beasts of other countries, on the same bones: how long, how high at the back, how long the neck, and the coat. */
+interface Beast { long: number; high: number; thick: number; neck: number; reach: number; coat: string; legs: string; patch?: string; horns?: string; hump?: boolean }
+function beast(b: Beast): Model {
+  const make = (n: number): Solid => {
+    const g = new Solid();
+    const y = b.high - b.thick / 2;
+    g.paint(b.coat, 'plain').sheet(n, n, (u, v) => { const a = v * Math.PI * 2; const e = Math.sqrt(Math.max(0, 1 - Math.abs(u * 2 - 1) ** 3)); const up = b.hump ? Math.max(0, 1 - Math.abs(u - 0.5) * 5) * b.thick * 0.45 * Math.max(0, Math.sin(a)) : 0; return [Math.cos(a) * b.thick * 0.42 * e, y + (Math.sin(a) * b.thick * e) / 2 + up, (0.5 - u) * b.long]; }, b.long, 2);
+    const z = b.long * 0.42;
+    g.bar([0, y + b.thick * 0.15, z], [0, y + b.neck, z + b.reach], b.thick * 0.3, n > 5 ? 6 : 4, b.thick * 0.19).bar([0, y + b.neck, z + b.reach - 0.05], [0, y + b.neck - 0.12, z + b.reach + b.long * 0.15], b.thick * 0.21, n > 5 ? 6 : 4, b.thick * 0.1);
+    if (b.patch) g.paint(b.patch, 'plain').bar([0, y + b.thick * 0.06, -b.long * 0.22], [0, y + b.thick * 0.06, b.long * 0.08], b.thick * 0.5, n > 5 ? 8 : 4, b.thick * 0.47);
+    g.paint(b.legs, 'plain'); for (const s of [-1, 1]) for (const e of [-0.36, 0.34]) g.bar([s * b.thick * 0.24, 0, e * b.long], [s * b.thick * 0.24, y, e * b.long], b.thick * 0.07, n > 5 ? 4 : 3, b.thick * 0.13);
+    if (b.horns && n > 5) { g.paint(b.horns, 'plain'); for (const s of [-1, 1]) g.bar([s * 0.08, y + b.neck + 0.1, z + b.reach], [s * 0.34, y + b.neck + 0.36, z + b.reach - 0.05], 0.035, 4, 0.01); }
+    return g;
+  };
+  return { finish: 'solid', small: true, shade: 1, lods: [{ geometry: make(8).build(), until: 170 }, { geometry: make(4).build(), until: 900 }] };
+}
+
 function house(h: House): Model {
   const rnd: Chance = chance(h.seed);
   const g = new Solid().grounded(2.4);
@@ -275,6 +292,16 @@ export const YARDS = {
   bed: (): Model => { const g = new Solid(); bed(g, 0, 0, 0, 0); return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 420 }] }; },
   buffalo: (): Model => { const g = new Solid(); buffalo(g, 0, 0, 0, false); return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 900 }] }; },
   buffaloRests: (): Model => { const g = new Solid(); buffalo(g, 0, 0, 0, true); return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 900 }] }; },
+  cow: (): Model => beast({ long: 2.1, high: 1.4, thick: 0.75, neck: 0.24, reach: 0.3, coat: '#6b4030', legs: '#5a382b', horns: '#d8ccb0' }),
+  cowPied: (): Model => beast({ long: 2.2, high: 1.45, thick: 0.8, neck: 0.22, reach: 0.3, coat: '#e4ddd0', legs: '#d8d0c2', patch: '#2b2725' }),
+  zebu: (): Model => beast({ long: 2, high: 1.45, thick: 0.72, neck: 0.28, reach: 0.28, coat: '#d2c2a6', legs: '#b8a68a', horns: '#8c7f6a' }),
+  sheep: (): Model => beast({ long: 1.15, high: 0.8, thick: 0.56, neck: 0.18, reach: 0.18, coat: '#d9d0ba', legs: '#4a4038' }),
+  llama: (): Model => beast({ long: 1.35, high: 1.15, thick: 0.56, neck: 0.72, reach: 0.12, coat: '#b9936a', legs: '#a5835e' }),
+  camel: (): Model => beast({ long: 2.3, high: 1.95, thick: 0.8, neck: 0.62, reach: 0.7, coat: '#b08a5a', legs: '#9c7a50', hump: true }),
+  /** Split wood under a cover, as high as a man's chest: the winter behind every house of the north. */
+  woodpile: (): Model => { const g = new Solid().grounded(0.8); g.paint('#a37d52', 'wood').box(-2.6, 0, -0.5, 2.6, 1.4, 0.5); g.paint('#5f5148', 'sheet').quad([-2.8, 1.45, 0.75], [2.8, 1.45, 0.75], [2.8, 1.75, -0.75], [-2.8, 1.75, -0.75]); return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 1200 }] }; },
+  /** A store on legs with a cone for a roof, for millet or maize. */
+  granary: (): Model => { const g = new Solid(); g.paint('#5b4030', 'wood'); for (const s of [-0.6, 0.6]) for (const t of [-0.6, 0.6]) g.block(s, 0, t, 0.16, 0.7, 0.16, 'du'); g.paint('#b98a5e', 'plaster').lathe(0, 0.7, 0, [[0, 0], [0.9, 0.01], [1.15, 0.9], [0.95, 1.9]], 9).paint('#9c8450', 'straw').lathe(0, 2.4, 0, [[1.55, 0], [0, 1.3]], 9); return { finish: 'solid', small: true, lods: [{ geometry: g.build(), until: 1400 }] }; },
   /** The brick hut over a tube well, with its pipe and tank. */
   tubeWell: (): Model => {
     const g = new Solid().grounded(2);
