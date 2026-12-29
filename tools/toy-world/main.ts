@@ -6,7 +6,7 @@ import type { FigureName } from './figures.ts'
 import { eleven, endings, noRecipe } from './eleven.ts'
 import type { Hands, Verdict } from './eleven.ts'
 import { careful, KNOBS, oneRule, schedule } from './players.ts'
-import { carefuls, judgingWorlds, schedules, search, toKnobs, TUNE, tuningWorlds, writeDown } from './search.ts'
+import { carefuls, judgingWorlds, fit, schedules, search, toKnobs, TUNE, tuningWorlds, writeDown } from './search.ts'
 import type { Found } from './search.ts'
 import { play } from './world.ts'
 
@@ -16,7 +16,7 @@ const kept: Kept = existsSync(FILE) ? (JSON.parse(readFileSync(FILE, 'utf8')) as
 const [what = 'tests', which = 'base', from = '0', to = '9999'] = process.argv.slice(2)
 if (which === 'all') variant.sharp = variant.scarce = variant.blows = 1
 else if (which !== 'base') variant[which as keyof typeof variant] = 1
-const row = (f: Found) => Int32Array.from(f.row)
+const row = (f: Found) => fit(f.row)
 const hands = (n: number, think = 0): Hands => {
   const k = kept[which]
   if (!k) throw new Error(`search ${which} first`)

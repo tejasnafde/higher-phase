@@ -1,7 +1,7 @@
 // Who plays. A schedule is written before the game and never looks at it. The others look, in different ways.
-import { B, CHIPS, CLOTH, F, HOMES, MACH, PERIOD, POWER, RAIL, ROUNDS, S, STEEL } from './figures.ts'
-import { CAUSES, div, gapOf, longest, meanDay, need, POWERS } from './world.ts'
-import type { Orders, Player } from './world.ts'
+import { B, CHIPS, CLOTH, F, HOMES, MACH, PERIOD, POWER, RAIL, ROUNDS, S, STEEL, variant } from './figures.ts'
+import { CAUSES, div, gapOf, longest, meanDay, need, POWERS, side, wayCost, WAYS } from './world.ts'
+import type { Orders, Player, State } from './world.ts'
 
 const K = CAUSES.length
 const clear = (o: Orders) => { o.teachers.length = 0; o.moves.length = 0; o.home = 0; o.force = 0 }
@@ -12,11 +12,13 @@ const clear = (o: Orders) => { o.teachers.length = 0; o.moves.length = 0; o.home
 // standing teacher mission for every branch and two standing removals of plant. For all: asking or ordering, the size
 // of pledges, and the round each power goes. A schedule knows how a usual world opens. It never sees this one.
 export const PLAN = { w: 0, hours: S * B, share: S * B + S * 4, reserve: S * B + S * 5, open: S * B + S * 6, coal: S * B + S * 6 + 1, force: S * B + S * 6 + 2, teach: S * B + S * 6 + 3, move: S * B + S * 6 + 3 + B * 3 }
-export const PER = PLAN.move + 8
+export const MOVES = 6
+export const WAY = PLAN.move + MOVES * 4, AIMS = WAY + S * WAYS
+export const PER = AIMS + S * B
 const LAST = 8 * PER
 export const GENES = LAST + 2 + POWERS
 /** The highest value of each number, plus one. */
-export const TOPS: number[] = Array.from({ length: GENES }, (_, g) => {
+export const tops = (): number[] => Array.from({ length: GENES }, (_, g) => {
   if (g >= LAST) return g === LAST ? 2 : g === LAST + 1 ? 1300 : ROUNDS + 20
   const k = g % PER
   if (k < PLAN.hours) return 20001
@@ -25,7 +27,8 @@ export const TOPS: number[] = Array.from({ length: GENES }, (_, g) => {
   if (k < PLAN.open) return 6
   if (k < PLAN.teach) return [6, 61, 2][k - PLAN.open]!
   if (k < PLAN.move) return [S, S, 7][(k - PLAN.teach) % 3]!
-  return [S, S, B, 5][(k - PLAN.move) % 4]!
+  if (k < WAY) return [S, S, B, variant.plant ? 9 : 5][(k - PLAN.move) % 4]!
+  return k < AIMS ? 1 + variant.ways : variant.spares ? 4 : 1 // numbers with one value are never searched
 })
 export function schedule(genes: ArrayLike<number>): Player {
   return (s, o) => {
@@ -36,7 +39,9 @@ export function schedule(genes: ArrayLike<number>): Player {
     for (let i = 0; i < S; i++) { o.share[i] = g(PLAN.share + i); o.reserve[i] = g(PLAN.reserve + i) }
     o.open = Math.max(1, g(PLAN.open)); o.coal = g(PLAN.coal); o.force = g(PLAN.force)
     for (let b = 0; b < B; b++) if (g(PLAN.teach + b * 3 + 2)) o.teachers.push(g(PLAN.teach + b * 3), g(PLAN.teach + b * 3 + 1), b, g(PLAN.teach + b * 3 + 2))
-    for (let m = 0; m < 2; m++) if (g(PLAN.move + m * 4 + 3)) for (let k = 0; k < 4; k++) o.moves.push(g(PLAN.move + m * 4 + k))
+    for (let m = 0; m < MOVES; m++) if (g(PLAN.move + m * 4 + 3)) for (let k = 0; k < 4; k++) o.moves.push(g(PLAN.move + m * 4 + k))
+    if (variant.ways) for (let c = 0; c < S * WAYS; c++) o.way[div(c, WAYS) * B + (c % WAYS)] = g(WAY + c)
+    if (variant.spares) for (let c = 0; c < S * B; c++) { o.aims[c] = g(AIMS + c); o.first[c] = g(AIMS + c) * 30000 + o.w[c]! }
     o.ask = genes[LAST]!; o.pledge = genes[LAST + 1]!
     for (let k = 0; k < POWERS; k++) o.retire[k] = s.t >= genes[LAST + 2 + k]! && (s.t - genes[LAST + 2 + k]!) % PERIOD === 0 ? 1 : 0
   }
@@ -47,9 +52,62 @@ export function schedule(genes: ArrayLike<number>): Player {
 export interface Knobs {
   build: number; rest: number; learn: number; machines: number; stopMachines: number; level: number; reserve: number
   coal: number; teachers: number; moves: number; open: number; ask: number; base: number; govern: number; second: number
+  way: number; stores: number; answer: number // second round
 }
-export const KNOBS: Knobs = { build: 140, rest: 3, learn: 45, machines: 40, stopMachines: 45, level: 1, reserve: 3, coal: 12, teachers: 5, moves: 2, open: 4, ask: 1, base: 350, govern: 6, second: 250 }
-export const KNOB_TOPS: Knobs = { build: 180, rest: 60, learn: 80, machines: 300, stopMachines: 160, level: 4, reserve: 5, coal: 60, teachers: 7, moves: 5, open: 6, ask: 2, base: 400, govern: 12, second: 300 }
+export const KNOBS: Knobs = { build: 140, rest: 3, learn: 45, machines: 40, stopMachines: 45, level: 1, reserve: 3, coal: 12, teachers: 5, moves: 2, open: 4, ask: 1, base: 350, govern: 6, second: 250, way: 0, stores: 4, answer: 1 }
+export const KNOB_TOPS: Knobs = { build: 180, rest: 60, learn: 80, machines: 300, stopMachines: 160, level: 4, reserve: 5, coal: 60, teachers: 7, moves: 9, open: 6, ask: 2, base: 400, govern: 12, second: 300, way: 7, stores: 5, answer: 2 }
+
+/** Which way to build: 0 what is cheapest today, 1 what the ground favours, 2 all great, 3 all small, 4 and 5 mixtures, 6 what spares the tightest network. */
+function ways(s: State, o: Orders, k: number): void {
+  for (let i = 0; i < S; i++) for (let b = 0; b < WAYS; b++) {
+    const lean = s.lean[i * WAYS + b]!, room = F.altRoom[b]! * (1 + s.lost[i * K + 3]!) + F.altPower[b]! * (1 + s.lost[i * K + 2]!)
+    o.way[i * B + b] = [+(wayCost(s, i, b, 1) < wayCost(s, i, b, 0)), +(lean > 0), 0, 1, b & 1, 1 - (b & 1), +(room < 0)][k]!
+  }
+}
+/** Shut plant goes first to whatever the kits would go to first. It is taken where most of it stands idle, unless it covers a neighbour there. */
+function strip(s: State, o: Orders, most: number, orders = 8): void {
+  const list: [number, number, number][] = []
+  for (let b = 0; b < B; b++) {
+    if (b === HOMES) continue
+    const left = Array.from({ length: S }, (_, i) => s.idle[i * B + b]!)
+    if (!left.some(n => n > 0)) continue
+    for (let to = 0; to < S; to++) {
+      const c = to * B + b, gap = gapOf(s, to, b)
+      if (gap <= 0 || !o.w[c]) continue
+      let from = -1, best = -1
+      for (let i = 0; i < S; i++) if (left[i]! > 0 && s.trust[i]! >= 200 && s.guard[i]! <= 250) {
+        const v = (i === to ? 60 : 0) + Math.min(60, left[i]!) + div(s.rig[i]!, 40) + (s.crew[i * B + b]! * 10 >= s.W[i * B + b]! * 9 && s.crew[c]! < s.W[c]! + s.site[c]! ? 20 : 0) - ((b === POWER || b === RAIL || b === CHIPS) && left[i]! * F.coverPer <= 500 ? 25 : 0)
+        if (v > best) { best = v; from = i }
+      }
+      if (from >= 0) list.push([o.w[c]!, c, from])
+    }
+  }
+  list.sort((a, b) => b[0] - a[0] || a[1] - b[1])
+  for (const [, c, from] of list.slice(0, orders)) o.moves.push(from, div(c, B), c % B, most)
+}
+/** What a stoppage in a branch costs, roughly: people times hours. */
+const harm = (s: State, i: number, b: number) => (b <= CLOTH ? div(F.save[b]! * s.cover[i * B + b]!, 1000) : b === POWER ? 260 : b === RAIL ? 200 : 20) * div(s.adults[i]!, 100) * div(longest(s, i), 50)
+/** Stores 1 to 3: every store alike. 4: more where a stoppage hurts most, and the part goes to the job that costs most. */
+function parts(s: State, o: Orders, stores: number): void {
+  let all = 0
+  for (let c = 0; c < S * B; c++) { o.first[c] = c % B === HOMES ? 0 : harm(s, div(c, B), c % B); all += o.first[c]! }
+  for (let c = 0; c < S * B; c++) o.aims[c] = c % B === HOMES ? 0 : stores < 4 ? stores : Math.min(3, div(o.first[c]! * 90, Math.max(1, all)) + (o.first[c]! * 180 > all ? 1 : 0))
+}
+/** The side of a contested order that is short today. */
+function reply(s: State, o: Orders): void {
+  for (let i = 0; i < S; i++) {
+    if (!s.q[i]) { o.answer[i] = 0; continue }
+    const worth = (b: number) => (b <= CLOTH ? div(F.save[b]! * Math.min(1000 - s.cover[i * B + b]!, div(s.cover[i * B + b]! * F.tiltGain, 1000)), 1000) * 10 : b === POWER ? Math.min(900, s.lost[i * K + 2]!) : b === RAIL ? Math.min(900, s.lost[i * K + 3]!) : b === MACH ? s.W[i * B + b]! * 40 : s.W[i * B + b]! * 10)
+    o.answer[i] = worth(side(s.q[i]!, 1)) >= worth(side(s.q[i]!, 2)) ? 1 : 2
+  }
+}
+/** What every reacting player does with the second round's new orders. */
+function news(s: State, o: Orders, k: Pick<Knobs, 'way' | 'stores' | 'answer' | 'moves'>): void {
+  if (variant.ways) ways(s, o, k.way)
+  if (variant.plant && k.moves) strip(s, o, k.moves)
+  if (variant.spares) parts(s, o, k.stores)
+  if (variant.question) { if (k.answer) reply(s, o); else o.answer.fill(0); for (let i = 0; i < S; i++) o.hours[i * 4 + 2] = 10 }
+}
 
 /** Looks at each seat's tightest limit and answers that one. Keeps stores, finishes what is begun, asks first. */
 export function careful(k: Knobs = KNOBS): Player {
@@ -103,7 +161,7 @@ export function careful(k: Knobs = KNOBS): Player {
       }
       if (to >= 0 && from >= 0 && from !== to) o.teachers.push(from, to, b, Math.min(k.teachers, div(most + F.teacherReach, F.teacherReach)))
     }
-    if (k.moves) {
+    if (k.moves && !variant.plant) {
       let to = -1, from = -1, want = 2, more = 1
       for (let i = 0; i < S; i++) {
         const over = s.W[i * B + CLOTH]! - div(need(s, i, CLOTH) * 11, 1000), lacks = gapOf(s, i, CLOTH) * div(longest(s, i), 100)
@@ -112,11 +170,13 @@ export function careful(k: Knobs = KNOBS): Player {
       }
       if (to >= 0 && from >= 0) o.moves.push(from, to, CLOTH, Math.min(k.moves, more))
     }
+    news(s, o, k)
   }
 }
 
 /** Eight leanings of the same eyes. */
 export const roads = (k: Knobs): [string, Knobs][] => [
+  ...(variant.ways ? ([['by the ground', 1], ['near and great', 2], ['carried and small', 3], ['mixed one way', 4], ['mixed the other way', 5], ['spare the tight network', 6]] as [string, number][]).map(([n, way]): [string, Knobs] => [n, { ...k, way }]) : []),
   ['as tuned', k],
   ['machines first', { ...k, machines: 300, stopMachines: 100, second: 150 }],
   ['lives first', { ...k, machines: 0, second: 0, base: div(k.base * 2, 3) }],
@@ -158,3 +218,27 @@ export const oneRule: Player = (s, o) => {
   }
   o.open = 3; o.ask = 1; o.coal = 8
 }
+
+/** Rules a person could remember, with round numbers. `kind` 0: kits to whoever has least of a need. 1: the same, but only for the three
+ *  seats with the longest days. 2: to each as much as is missing. All: power and track where they stop something, the vote when a power is no longer needed. */
+export const RULES = ['least covered first', 'the three longest days first', 'to each what is missing'] as const
+export interface Rule { kind: number; build: number; learn: number; govern: number }
+export function rule(r: Rule): Player {
+  return (s, o) => {
+    clear(o)
+    const days = Array.from({ length: S }, (_, i) => longest(s, i)), third = [...days].sort((a, b) => b - a)[2]!
+    for (let i = 0; i < S; i++) {
+      const on = r.kind === 1 && days[i]! < third ? 0 : 1
+      for (let b = 0; b < B; b++) {
+        const c = i * B + b, less = 1050 - (b <= CLOTH ? s.cover[c]! : 0)
+        o.w[c] = b <= CLOTH ? (r.kind === 2 ? gapOf(s, i, b) * 100 : on * div(less * less, 100)) : b <= RAIL ? (r.kind === 2 ? gapOf(s, i, b) * 100 : s.lost[i * K + (b === POWER ? 2 : 3)]! > 0 ? 8000 : 0) : 0
+      }
+      o.hours[i * 4] = r.build; o.hours[i * 4 + 1] = r.learn; o.hours[i * 4 + 2] = r.govern; o.hours[i * 4 + 3] = s.water[i]! < 500 ? 20 : 0
+      o.reserve[i] = 1; o.share[i] = 1000
+    }
+    o.open = 3; o.ask = 1; o.pledge = 800; o.coal = 12
+    for (let p = 0; p < POWERS; p++) o.retire[p] = s.quiet[p]! >= 4 ? 1 : 0
+    news(s, o, { way: 0, moves: 5, stores: 2, answer: 1 })
+  }
+}
+export const allRules = (): Rule[] => [0, 1, 2].flatMap(kind => [60, 100, 140].flatMap(build => [20, 40].flatMap(learn => [12, 24, 36].map(govern => ({ kind, build, learn, govern })))))
