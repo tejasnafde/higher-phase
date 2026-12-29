@@ -232,8 +232,11 @@ This is also how uneven development evens out over decades, which it cannot do w
 - **Powers are retired field by field,** as each need ends, beginning in the first decade. No great letting go is saved for the end.
 - **Goods are freed one at a time,** when there is really enough. Mao on doing it too early: "By not paying for food we ate ourselves into a crisis"
   (*Reading Notes on the Soviet Text*).
-- **The last ten years are the proof.** A win must hold for two whole plan periods (DESIGN.md), so everything must be true by year 30. The blows go on, the
-  orders are gone, and the plan holds or does not.
+- **The ending is open.** DESIGN.md says a win must hold for two whole plan periods. Read as one block, that makes the last ten years a time of putting out
+  fires, with no reason to improve anything (owner). Proposed instead: **each goal keeps its own clock.** Free food may prove itself from year 12 while the grid is
+  still being built. Goals already met go on proving themselves while you work on the rest. The hardest goals come last, and they are acts, not upkeep:
+  voting away the last power, freeing the last good. The last clock is one plan period and not two. A table that is ahead finishes early, and the ending tells how far past
+  the goals it went. Not decided.
 
 **A quiet map is not a win.** Quiet can mean that people run things themselves, that nobody dares to speak, or that a rich region has turned its back. The
 difference can be seen. In a healthy region rival plans are tabled, recalls are used, posts change hands, and the worst-off propose things. A region with none of
@@ -246,6 +249,11 @@ A seat has about thirty regions. Nobody can run thirty grain lines.
   not asked again each round, because one fixed answer would soon be found.
 - **Each round has one real decision,** about a place. A crew has come free: does it rest, build, learn or govern? One part, two projects: which one waits? A
   neighbour asks for help: yes, no, or yes if. Quiet rounds run together.
+- **The biggest of these decisions is moving what already exists (owner).** One region has more plant than it needs and another has none. Whose surplus goes? Whose
+  crews take it down, carry it and put it up again, and what do they stop doing meanwhile? Then come the answers. The town that loses its works asks what it
+  will live from. The crews ask how long they are away from home. The receiving region asks who will teach it and who holds the spare parts. A neighbour asks why
+  it was not chosen. Nobody works the plant while it travels. Asked first and given something to go on to, the town sends its best crew along. Not asked, it
+  sends the machines without the people who know them.
 - **And you go in where it is stuck.** Anywhere on the globe you can zoom to the ground and build by hand, as on the grain line.
 
 **Your work changes over time.** Early on you send orders. Later you answer proposals from below, and you can be recalled yourself.
@@ -314,10 +322,13 @@ The game takes the record of planning from those who did it, and not only from i
 - **Chile under Allende** began to link its nationalised plants in one system. A coup ended it in 1973, so it shows a beginning and not a result.
 - **China today** makes five-year plans and has built rail, grids and solar works on a scale nobody else has. It does this with public banks and
   public firms, and also with wide markets and private capital, and it is under pressure too, on chips above all. So it shows that a long plan can move a
-  whole country. It does not by itself show a plan without money. (From general knowledge. The corpus holds no text by Xi Jinping.)
+  whole country. It does not by itself show a plan without money. The same planning with chips and without the threat would do better still (owner):
+  nothing is withheld, nothing has to be built twice for safety, and drawings are open. (From general knowledge. The corpus holds no text by Xi Jinping.)
 
-**What this means here.** The siege is over in 2030. No clock forces the plan to squeeze people for the sake of arms. So an error in the campaign comes from a
-cause that players can find and remove, and never from "planning does not work".
+**What this means here. The siege is mostly over on the ground, and not yet in people's heads (owner).** No hostile power is left to arm against, though
+bands still hold districts. The habits of siege remain: secrecy, stores hidden just in case, offices built to command, old fear between
+nations, and the reflex that every delay is sabotage. They are part of why trust begins low. They fade as promises are kept and as a generation grows up without
+the threat. A plan can fail because of them. That is a cause players can find and work on, and not a proof that planning fails.
 
 ## Where the texts disagree, and the game keeps it
 | Question | One side | The other |
@@ -360,7 +371,10 @@ except where the row says otherwise.
 | Two generations | Fable and Opus | | Liked by the owner. Neither named a text. It is arithmetic |
 | Each seat has its own tightest limit | Fable | | Replaces the world timetable |
 | Carbon counted from round one; first teachers leave the rich regions in year one | Fable; Opus on carbon | DESIGN.md; Mao, *Ten Major Relationships*, I | Agreed by the owner. A late warning helps nobody |
-| Powers retired from the first decade; the last ten years are the proof | Opus | DESIGN.md, winning conditions | Version one could not be won in time |
+| Powers retired from the first decade | Opus | DESIGN.md, winning conditions | Version one could not be won in time |
+| Moving existing plant: whose surplus, whose labour, and how each side answers | Owner | | The central kind of decision in a round |
+| The siege lives on in habits after it ends on the ground | Owner | DESIGN.md, system 5 | Corrects the lead, who had declared it over |
+| Each goal keeps its own clock | Lead, after the owner's objection | | Proposed, not decided |
 | The big share is set eight times, the round is about places | Opus | Its toy model, with invented figures | Otherwise one recipe wins |
 | Harder tests, and "no recipe" first | Opus; test 11 from Fable | | The old ones could be passed by cheating |
 | The tightest limit moves because you solved the last one | Lead; Fable and Neon separately | Mao, *Reading Notes* | Liked by the owner |
@@ -381,6 +395,7 @@ except where the row says otherwise.
 | Now or later as a choice in every round | Lead | Opus | It is one decision, made once |
 | Plant and skill as one thing | Lead | Opus | The limit moves from one to the other |
 | Trust as the only political quantity | Lead | Opus and Fable | Full by year four, and then nothing is left to do |
+| The last ten years as one long proof | Opus, taken up by the lead | Owner | Upkeep and fires, with no reason to improve anything |
 | Two or three real decisions a round | Lead | Opus | There is time for one |
 | A rough world order for the limits | Fable | Fable | The same fault as the ages. It withdrew it |
 | "Coercion is borrowed hours" | Fable | Fable and the lead | Makes force sound like a loan worth taking |
