@@ -48,7 +48,7 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
   const key = JSON.stringify([w, bump, trace]);
   let known = replayed.get(s);
   if (!known) replayed.set(s, known = new Map());
-  const before = known.get(key);
+  const before = reuse.kept > 0 ? known.get(key) : undefined;
   if (before !== undefined) {
     known.delete(key);
     known.set(key, before);
