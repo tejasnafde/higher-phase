@@ -50,7 +50,7 @@ if (placed.size !== MARKS.length) throw new Error('a mark did not find its place
 const m = await import(pathToFileURL(join(out, 'measure.js')).href);
 rmSync(out, { recursive: true });
 
-const s = part === 'profile' && regions === '4' ? m.grainLine : m.madeWorld({ ...m.SIZES[regions], links });
+const s = part === 'profile' && regions === '4' ? m.grainLine : m.madeWorld({ ...m.SIZES[regions], links, ...(part === 'long' ? { years: 40 } : {}) });
 const until = performance.now() + Number(minutes) * 60000;
 say({
   what: 'world', cpu: cpus()[0]?.model.trim(), cores: cpus().length, node: process.version, links, seats: s.seats.length, goods: s.goods.length, processes: s.processes.length, sites: s.sites.length,
@@ -74,8 +74,19 @@ if (part === 'parts') {
   m.playOn(s, null, part === 'play' ? 16 : 1000, until, part === 'hashes', (seen, sim) => sayRow(part === 'hashes' ? { what: 'hash', round: seen.round, hash: sim.hash() } : { what: 'round', ...seen }));
   say({ what: 'done', cut: performance.now() >= until, ...(process.env.BENCH_SAME ? { replays: asked.size + same, same } : {}) });
 } else if (part === 'long') {
-  // Heap is measured on a second copy, read back from its bytes, as a peer that joins would hold it.
-  const heap = (sim) => { const bytes = sim.snapshot(); gc(); gc(); const a = process.memoryUsage().heapUsed; const w = m.decode(bytes); gc(); gc(); const b = process.memoryUsage().heapUsed; return { bytes: bytes.length, heap: b - a, minutes: w.minutes.length, orders: w.orders.length, receipts: w.receipts.length }; };
+  // Heap is what a copy read back from its bytes holds, as a peer that joins would have it: the mean of enough copies to stand out.
+  const heap = (sim) => {
+    const bytes = sim.snapshot();
+    const copies = [];
+    const n = Math.max(2, Math.ceil(2e7 / bytes.length));
+    for (let i = 0; i < 3; i += 1) gc();
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < n; i += 1) copies.push(m.decode(bytes));
+    for (let i = 0; i < 3; i += 1) gc();
+    const heapBytes = Math.round((process.memoryUsage().heapUsed - before) / n);
+    const w = copies[0];
+    return { bytes: bytes.length, heap: heapBytes, minutes: w.minutes.length, orders: w.orders.length, receipts: w.receipts.length };
+  };
   const weigh = (sim, round, bots) => say({ what: 'state', bots, round, ...heap(sim), rss: process.memoryUsage().rss });
   const idle = m.createSim(s, 1);
   weigh(idle, 0, false);

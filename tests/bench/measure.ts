@@ -114,6 +114,8 @@ export interface RoundSeen {
   thinking: number; thinkingTurns: number; longest: number;
   /** Of that, in the bots' own code and in the forecast after they acted. */
   bots: number; forecast: number; replays: number;
+  /** What a peer that joins now works before it can go on: the state read, checked by its hash, and the bots asked once more. */
+  join: number;
   closing: number; plain: number; plainWorst: number; plainTurns: number; bytes: number;
 }
 /** A game with bots in every seat but the first, where an idle person sits, at speed 4 so that a round is 150 turns. */
@@ -122,7 +124,7 @@ export function playOn(s: Scenario, from: WorldState | null, rounds: number, unt
   const first = s.seats[0]!.id;
   const setUp: Command[] = s.seats.filter((x) => everyone || x.id !== first).map((x) => ({ seat: first, round: sim.state.clock.round, type: 'setControl', target: x.id, control: 'bot' }));
   setUp.push({ seat: first, round: sim.state.clock.round, type: 'setSpeed', speed: 3 });
-  const fresh = (round: number): RoundSeen => ({ round, thinking: 0, thinkingTurns: 0, longest: 0, bots: 0, forecast: 0, replays: 0, closing: 0, plain: 0, plainWorst: 0, plainTurns: 0, bytes: 0 });
+  const fresh = (round: number): RoundSeen => ({ round, thinking: 0, thinkingTurns: 0, longest: 0, bots: 0, forecast: 0, replays: 0, join: 0, closing: 0, plain: 0, plainWorst: 0, plainTurns: 0, bytes: 0 });
   let row = fresh(sim.state.clock.round);
   const last = sim.state.clock.round + rounds;
   for (let i = 0; sim.state.clock.phase !== 'ended' && sim.state.clock.round < last && now() < until; i += 1) {
@@ -149,6 +151,15 @@ export function playOn(s: Scenario, from: WorldState | null, rounds: number, unt
       row.plain += took;
       row.plainTurns += 1;
       row.plainWorst = Math.max(row.plainWorst, took);
+      if (row.plainTurns === 10) {
+        const bytes = encode(sim.state);
+        const other = createSim(s, 1);
+        const from0 = now();
+        other.restore(bytes);
+        other.hash();
+        other.step([]);
+        row.join = now() - from0;
+      }
     }
   }
   return sim;
