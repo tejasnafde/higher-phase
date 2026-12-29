@@ -123,7 +123,8 @@ export function pieceModel(p: Piece): Model {
   const half = near.triangles > LIGHT ? thinned(whole, first * 1.7) : null;
   // A heavy piece goes over to its cheap form sooner.
   const till = near.triangles > HEAVY ? Math.min(p.near, 900) : p.near;
-  const last = p.near * 2.2 < end ? thinned(cheap, p.near * 2.2) : null;
+  // A rotor is all blades, thin for their length, and nothing without them.
+  const last = !p.turns && p.near * 2.2 < end ? thinned(cheap, p.near * 2.2) : null;
   return {
     finish: 'solid', shade: half ? 2 : 1, ...(p.turns ? { turns: true } : {}),
     lods: [{ geometry: whole, until: half ? first : till }, ...(half ? [{ geometry: half, until: till }] : []), { geometry: cheap, until: last ? p.near * 2.2 : end }, ...(last ? [{ geometry: last, until: end }] : [])],

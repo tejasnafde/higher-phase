@@ -17,6 +17,12 @@ describe('a rotor', () => {
       expect(modelOf(key).turns).toBe(true);
     }
   });
+  it('keeps its blades in every form, for the eye and for the shadow', () => {
+    for (const l of modelOf('power.rotor').lods) {
+      const p = l.geometry.getAttribute('position') as BufferAttribute;
+      expect(Math.max(...[...l.geometry.index!.array].map((i) => Math.hypot(p.getX(i), p.getY(i))))).toBeGreaterThan(60);
+    }
+  });
   it('runs while it is in use, stands when it is not, and no two stand alike', () => {
     expect(stirred(dress, { own: 0.2 }).walk![1]).toBeGreaterThan(0);
     expect(stirred(dress, { own: 0.2, idle: true }).walk![1]).toBe(0);
