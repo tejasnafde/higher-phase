@@ -21,6 +21,8 @@ await new Promise<void>((done) => { requestAnimationFrame(() => setTimeout(done)
 const input = createInput(document.body);
 const renderer = createRenderer(canvas);
 const audio = createAudio();
+// Opening the sound device can take most of a second, so it is done here and not at the first click.
+audio.resume();
 let session: Session | null = null;
 
 const ui = createUi(uiRoot, {
