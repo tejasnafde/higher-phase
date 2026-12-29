@@ -1,18 +1,18 @@
 // The toy world must give the same game twice, and make nothing out of nothing.
 import { describe, expect, it } from 'vitest';
-import { B, F, G, S } from '../../tools/toy-world/figures.ts';
-import { allMachines, careful, handsOff, KNOBS, schedule, selfish, TOPS } from '../../tools/toy-world/players.ts';
+import { B, F, G, S, variant } from '../../tools/toy-world/figures.ts';
+import { allMachines, careful, handsOff, KNOBS, rule, schedule, selfish, tops } from '../../tools/toy-world/players.ts';
 import { CELLS, copy, Dice, freshOrders, makeWorld, play, step } from '../../tools/toy-world/world.ts';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const some = (a, first, by) => sum(Array.from({ length: S }, (_, i) => a[first + i * by]));
-const wild = (seed) => { const d = new Dice(seed); return schedule(TOPS.map((top) => d.below(top))); };
+const wild = (seed) => { const d = new Dice(seed); return schedule(tops().map((top) => d.below(top))); };
 const players = { careful: careful(), ordering: careful({ ...KNOBS, ask: 0, moves: 4, teachers: 6 }), selfish: selfish(), handsOff, allMachines, wild1: wild(1), wild2: wild(2), wild3: wild(3) };
 
 /** What stands, lies, travels and lives. */
 const count = (s) => ({
   people: sum(s.kids) + sum(s.adults) + sum(s.old),
-  works: sum(s.W) + sum(s.site) + sum(s.coming),
+  works: sum(s.W) + sum(s.site) + sum(s.coming) + sum(s.idle),
   goods: Array.from({ length: G }, (_, g) => some(s.stock, g, G) + Array.from({ length: 4 }, (_, k) => some(s.goodsOut, k * S * G + g, G)).reduce((a, b) => a + b, 0)),
 });
 
@@ -56,5 +56,29 @@ describe('the toy world', () => {
     play(w, players.careful); play(w, handsOff);
     expect(w.rolls).toEqual(before);
     expect(makeWorld(5).open.all$).toEqual(w.open.all$);
+  });
+
+  it.each(['ways', 'differ', 'plant', 'spares', 'question'])('second round, balances with %s, and gives the same game twice', (name) => {
+    variant[name] = 1;
+    try {
+      for (const p of [careful({ ...KNOBS, moves: 8 }), rule({ kind: 1, build: 100, learn: 20, govern: 24 }), wild(4), wild(5)]) {
+        const w = makeWorld(4), s = copy(w.open), o = freshOrders(), was = count(s);
+        while (s.t < 160) {
+          p(s, o);
+          step(s, w, o);
+          const now = count(s);
+          expect(now.people).toBe(was.people + s.born[0] - s.died[0]);
+          expect(now.works).toBe(was.works + s.kitsMade[0] + s.unboxed[0] - sum(s.worn));
+          now.goods.forEach((n, g) => expect(n).toBe(was.goods[g] + s.goodsMade[g] - s.goodsUsed[g]));
+          expect(sum(s.coming)).toBe(sum(s.kitsOut) + sum(s.plantOut));
+          expect(sum(s.spare$) + sum(s.spareComing)).toBe(s.sparesMade[0] - s.sparesUsed[0]);
+          for (const field of ['W', 'crew', 'site', 'stock', 'idle', 'alt', 'coming', 'wind', 'dirty', 'spare$']) expect(Math.min(...s[field]), field).toBeGreaterThanOrEqual(0);
+          for (let c = 0; c < S * B; c++) if (s.alt[c] > s.W[c]) throw new Error('more of one way than stands');
+        }
+        expect(play(makeWorld(4), p).end.all$).toEqual(s.all$);
+        if (name === 'plant') expect(s.moved[0]).toBeGreaterThan(0);
+        if (name === 'spares') expect(s.inTime[0]).toBeGreaterThan(0);
+      }
+    } finally { variant[name] = 0; }
   });
 });

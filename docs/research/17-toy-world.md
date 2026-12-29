@@ -34,7 +34,7 @@ version two, behaves. They are not forecasts, and they do not test the politics 
 Whole numbers, one seeded generator, all blows thrown before the game so that every player meets the same ones. A check in
 `tests/toy-world/` plays each game twice, and balances people, works, goods and hours every round.
 
-**The search.** A schedule sets 1,609 numbers: for each five years the share of kits for every seat and branch, four kinds
+**The search.** A schedule sets 1,615 numbers: for each five years the share of kits for every seat and branch, four kinds
 of hours in every seat, stores, teachers, plant to move, coal to shut. It was tuned on 12 worlds, 20,003 games and 1,956
 schedules, from 60 starts. The careful player has 15 numbers and got 2,009 games. Judging used 40 other worlds. More search
 can only help the schedule, so it cannot rescue test 1.

@@ -12,7 +12,9 @@ const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.lengt
 const mid = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0
 const pct = (n: number, of: number) => (of ? Math.round((n * 100) / of) : 0)
 const h = (x: number) => (x / 100).toFixed(2)
-const won = (r: Result) => r.end.wonApart[0]! > 0
+/** Which ending counts as a win in the tests below. */
+export const ending: { by: 'wonApart' | 'wonYear' } = { by: 'wonApart' }
+const won = (r: Result) => r.end[ending.by][0]! > 0
 const say = (ok: boolean) => (ok ? 'pass' : 'fail') as Verdict['verdict']
 const all = (worlds: World[], p: Player) => worlds.map(w => play(w, p))
 
@@ -31,7 +33,7 @@ export const CHOICES: [string, (s: State, o: Orders) => void][] = [
   ['fill the stores', (_s, o) => { for (let i = 0; i < S; i++) o.reserve[i]! += 3 }],
 ]
 /** Ten years after a year's choice: the longest day and the usual day, half each, in hundredths of an hour. */
-function worth(w: World, p: Player, from: State, change: (s: State, o: Orders) => void): number {
+export function worth(w: World, p: Player, from: State, change: (s: State, o: Orders) => void): number {
   const s = copy(from), o = freshOrders(), stop = Math.min(ROUNDS, from.t + 40), first = from.t + YEAR
   let sum = 0, n = 0
   while (s.t < stop) { p(s, o); if (s.t < first) change(s, o); step(s, w, o); sum += worstDay(s) + meanDay(s); n += 2 }
@@ -80,7 +82,8 @@ export function noRecipe(x: Hands): Verdict & { gap: number; fixed: number; play
 /** The part of all works that would have to stand somewhere else to turn one end into the other. */
 export function apart(a: State, b: State): number {
   let d = 0, n = 0
-  for (let c = 0; c < S * B; c++) { d += Math.abs(a.W[c]! - b.W[c]!); n += a.W[c]! + b.W[c]! }
+  // with open goals a works of the other way is another works; without them `alt` is nought
+  for (let c = 0; c < S * B; c++) { d += Math.abs(a.alt[c]! - b.alt[c]!) + Math.abs(a.W[c]! - a.alt[c]! - b.W[c]! + b.alt[c]!); n += a.W[c]! + b.W[c]! }
   return d / n
 }
 function severalRoads(x: Hands): Verdict {
@@ -220,7 +223,7 @@ function noTiredWin(x: Hands): Verdict {
   for (const w of x.worlds) for (const p of [careful(x.knobs), x.fixed]) {
     let done = false
     play(w, p, undefined, ROUNDS, s => {
-      if (done || !s.wonApart[0]) return
+      if (done || !s[ending.by][0]) return
       done = true; games++
       if (Math.max(...s.cell) > 800) tired++
       for (let i = 0; i < S; i++) if (s.councils[i]! < s.load[i]!) { thin++; break }

@@ -118,6 +118,38 @@ const table = {
   goalNeed: invented(850, 'a need counts as met, in 1000'),
   lapse: invented(3, 'rounds a goal may lapse before its clock starts again'),
   goalGap: invented(100, 'days between seats count as even'),
+  // ---- second round. A, open goals: six needs, each met in one of two ways
+  wayOpen: invented(1150, 'work to put up one works of a way nobody here has gone, in 1000'),
+  wayEase: invented(450, 'how much of that falls away once everything of the kind stands that way'),
+  lean: invented([
+    -100, 50, 0, 200, -100, -50, 150, -150, -100, -200, -50, -150, 200, -100, -50, -150, -150, -200, 0, -200, -150, -200, -200, -200, -200, 100, 100, -100, 150, 50,
+    200, -200, -100, -250, -150, 0, 250, -50, -50, -150, 50, -100, -200, 200, 150, 150, 200, 200, -100, 150, 150, 200, 100, 150, -150, 50, 50, 0, 50, 100], 'by seat, how the ground favours the second way: food, kitchens, care, homes, cloth, power'),
+  altRoom: invented([120, -30, -10, 60, -90, 0], 'more freight room for a works of the second way: food carried, small kitchens, small clinics, many towns, small shops, small power'),
+  altPower: invented([0, 60, 40, -30, 70, 0], 'more power for the same'),
+  // B, worlds that differ
+  lag: invented(300, 'how far a seat may stand ahead or behind its usual opening in one branch, in 1000'),
+  longCount: invented(7, 'long disasters in one game; the short ones are halved in return'),
+  longSize: invented(600, 'share lost, in 1000'),
+  longRounds: invented(12, 'three years'),
+  // C, moved plant
+  idle: invented([
+    40, 25, 0, 0, 30, 45, 40, 6, 9, 0, 0, 35, 25, 0, 35, 20, 45, 0, 11, 3, 45, 0, 0, 0, 0, 40, 0, 6, 0, 0, 0, 30, 25, 0, 45, 60, 25, 12, 14, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0,
+    10, 20, 25, 0, 15, 15, 0, 5, 6, 7, 0, 0, 0, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 25, 0, 0, 0, 10, 0, 0, 0, 0, 0], 'plant that stands shut, by seat and branch'),
+  earlyKits: invented(300, 'of 1000 kits, how many are made in the first ten years'),
+  idleRust: invented(100, 'idle plant lost to rust a round, in 10000'),
+  rigGain: invented(40, 'skill at stripping and erecting won with each works moved, 0 to 1300'),
+  coverPer: invented(40, 'of 1000, how much of a neighbour\'s stoppage each works left standing takes away, up to half'),
+  // D, the spare that must arrive in time
+  jobOdds: invented(25, 'in 1000 a round, for each branch in each seat: something breaks that needs one right part'),
+  downRounds: invented(10, 'how long the branch limps if the part comes too late'),
+  downLoss: invented(600, 'share of its works that stand meanwhile, in 1000'),
+  spareWeight: invented(150, 'room for one such part with its crew'),
+  spareMade: invented(8, 'parts a machine works makes a round, in hundredths'),
+  // E, governing as a question
+  askOdds: invented(250, 'in 1000 a round and seat: an order is contested'),
+  askCost: invented(10, 'hours of one round to settle it, once'),
+  tiltGain: invented(150, 'the branch the council chose runs so much better, in 1000, fading over fifteen rounds'),
+  tiltLoss: invented(60, 'both branches run so much worse if nobody settled it'),
 } satisfies Record<string, Figure>
 
 type Table = typeof table
@@ -140,4 +172,6 @@ export function scaleFigure(name: FigureName, num: number, den: number): void {
 }
 
 /** Three cures to try if a recipe wins, one at a time. All off in the base world. */
-export const variant = { sharp: 0, scarce: 0, blows: 0 }
+export const variant = { sharp: 0, scarce: 0, blows: 0, ways: 0, differ: 0, plant: 0, spares: 0, question: 0 }
+/** In 1000 of the figures: output of machine shops, and hours by hand. Hours by hand are set for each variant so that all are equally hard. */
+export const pace = { kits: 1000, hand: 1000 }

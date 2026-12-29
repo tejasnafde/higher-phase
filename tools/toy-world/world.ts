@@ -1,6 +1,7 @@
 // The world of the toy: ten seats, ten branches, whole numbers, one state in one block of memory.
 // `step` plays one round. It reads the state, the world's blows and the orders, and nothing else.
-import { B, CARE, CHIPS, CLOTH, F, FOOD, G, gCEMENT, gCHIPS, gCLOTH, gGRAIN, gSTEEL, HOMES, HOUSE, MACH, PERIOD, POWER, RAIL, ROUNDS, S, STEEL, variant, YEAR } from './figures.ts'
+import { B, CARE, CHIPS, CLOTH, F, FOOD, G, gCEMENT, gCHIPS, gCLOTH, gGRAIN, gSTEEL, HOMES, HOUSE, MACH, pace, PERIOD, POWER, RAIL, ROUNDS, S, STEEL, variant, YEAR } from './figures.ts'
+import type { Figures } from './figures.ts'
 
 export const div = (a: number, b: number): number => (a / b) | 0
 const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x)
@@ -25,6 +26,7 @@ const K = CAUSES.length
 export const POWERS = 5 // rationing, directed work, freight command, appointed offices, armed crews
 export const GOALS = ['needs free', 'four hours', 'planet inside', 'seats even', 'powers gone', 'no armed body', 'run by turns'] as const
 const RING = 4, TERM = 4
+export const WAYS = 6 // food to power: the branches that have two ways
 const shape = {
   kids: S, adults: S, old: S, W: S * B, crew: S * B, dirty: S, site: S * B, prog: S * B, kitsOut: RING * S * B, plantOut: RING * S * B, crewOut: RING * S * B,
   stock: S * G, goodsOut: RING * S * G, teach: S * B, awayBack: TERM * S * B, stayEnds: TERM * S * B, study: S * B, made: S,
@@ -35,6 +37,11 @@ const shape = {
   wonTogether: 1, wonApart: 1, lostAt: 1, lostWhy: 1, ruled: 1, broken: 1, kept: 1, moved: 1, taught: 1, spare: S, // rounds counted from 1, 0 = not yet
   // the ledger: everything that enters or leaves, so the check can balance it
   born: 1, died: 1, worn: B, unboxed: 1, goodsMade: G, goodsUsed: G, kitsMade: 1,
+  // second round. A: works of the second way, and what the ground favours. C: shut plant, skill at moving, former pupils
+  alt: S * B, lean: S * WAYS, idle: S * B, rig: S, pupil: S * B,
+  // D: parts in store and on the way, jobs that wait for one, branches that limp. E: the contested order
+  spare$: S * B, spareOut: RING * S * B, spareComing: S * B, job: S * B, down: S * B, wind: S, sparesMade: 1, sparesUsed: 1, inTime: 1, late: 1,
+  q: S, qLeft: S, lapsed: S, tilt: S * B, together: 1, wonYear: 1,
 }
 type Field = keyof typeof shape
 const FIELDS = Object.keys(shape) as Field[]
@@ -49,7 +56,7 @@ function view(mem: Int32Array, t: number): State {
 export const copy = (s: State): State => view(s.all$.slice(), s.t)
 
 /** A world is an opening and every die roll of its forty years, thrown beforehand: all players meet the same blows. */
-export interface World { seed: number; open: State; rolls: Uint16Array; hard: { seat: number; kind: number; from: number; rounds: number }[] }
+export interface World { seed: number; open: State; rolls: Uint16Array; jobs: Uint16Array; asked: Uint16Array; hard: { seat: number; kind: number; from: number; rounds: number; size?: number }[] }
 export const BLOWS = ['drought', 'line down', 'station down', 'chip line down', 'flood', 'sickness'] as const
 const N = BLOWS.length
 
@@ -57,35 +64,72 @@ const N = BLOWS.length
 export function asks(s: State, i: number, what: readonly number[]): number {
   let n = 0
   for (let b = 0; b < B; b++) n += s.W[i * B + b]! * what[b]!
+  if (variant.ways && (what === F.usesPower || what === F.usesRoom)) for (let b = 0; b < WAYS; b++) n += s.alt[i * B + b]! * (what === F.usesPower ? F.altPower : F.altRoom)[b]!
   return n
+}
+/** Work to put one works up the first way (0) or the second (1), in 1000. The further a seat has gone one way, the cheaper that way. */
+export function wayCost(s: State, i: number, b: number, way: number): number {
+  const c = i * B + b, share = s.W[c] ? div(s.alt[c]! * 1000, s.W[c]!) : 500, lean = s.lean[i * WAYS + b]!
+  return div((F.wayOpen - div(F.wayEase * (way ? share : 1000 - share), 1000)) * (1000 + (way ? -lean : lean)), 1000)
+}
+
+/** B: another opening with the same works in all. Seats trade places, some are ahead and some behind, idle plant and shops stand elsewhere. */
+function differ(seed: number): { T: Figures; hard: World['hard'] } {
+  const d = new Dice(seed * 104729 + 71), T: Figures = { ...F }, lag = () => 1000 - F.lag + d.below(2 * F.lag + 1), swap = (list: number[], size: number, a: number, z: number) => { for (let k = 0; k < size; k++) [list[a * size + k], list[z * size + k]] = [list[z * size + k]!, list[a * size + k]!] }
+  const two = (): [number, number] => { const a = d.below(S); return [a, (a + 1 + d.below(S - 1)) % S] }
+  T.openLife = [...F.openLife]
+  for (let k = 0; k < 2; k++) swap(T.openLife, 5, ...two())
+  for (let c = 0; c < S * 5; c++) T.openLife[c] = div(T.openLife[c]! * lag(), 1000)
+  for (let b = 0; b < 5; b++) for (let pass = 0; pass < 4; pass++) { // the same works in all, and nobody opens with more than a need
+    let is = 0, was = 0
+    for (let i = 0; i < S; i++) { const n = b === CARE ? F.adults[i]! * (F.kidsPer1000[i]! + F.oldPer1000[i]!) / 1000 : F.adults[i]!; is += n * T.openLife[i * 5 + b]!; was += n * F.openLife[i * 5 + b]! }
+    for (let i = 0; i < S; i++) T.openLife[i * 5 + b] = Math.min(980, Math.floor(T.openLife[i * 5 + b]! * was / is))
+  }
+  for (const name of ['openCrew', 'openTrust', 'smallholders', 'landless', 'openWater', 'openPower', 'openRail'] as const) { T[name] = [...F[name]]; for (let k = 0; k < 2; k++) swap(T[name], 1, ...two()) }
+  T.openMach = [...F.openMach]; T.openSteel = [...F.openSteel]
+  for (const list of [T.openMach, T.openSteel]) for (let k = 0; k < 10; k++) { const [a, z] = two(); if (list[a]! > 1) { list[a]!--; list[z]!++ } }
+  const scatter = (list: readonly number[], size: number) => { const out = [...list]; for (let b = 0; b < size; b++) for (let k = 0; k < 6; k++) swapOne(out, size, b, two()); return out }
+  const swapOne = (list: number[], size: number, b: number, [a, z]: [number, number]) => { [list[a * size + b], list[z * size + b]] = [list[z * size + b]!, list[a * size + b]!] }
+  T.idlePlant = scatter(F.idlePlant, 1); T.idle = scatter(F.idle, B)
+  T.lean = F.lean.map(x => clamp(x + d.below(401) - 200, -300, 300))
+  const themes = [d.below(4), d.below(4)], hard: World['hard'] = []
+  for (let k = 0; k < F.longCount; k++) {
+    const kind = themes[k & 1]!
+    let seat = d.below(S)
+    if (kind === 3) while (!F.openChips[seat]) seat = d.below(S)
+    hard.push({ seat, kind, from: 6 + d.below(136), rounds: div(F.longRounds * (700 + d.below(601)), 1000), size: F.longSize })
+  }
+  return { T, hard }
 }
 export const need = (s: State, i: number, b: number): number => (b === CARE ? (s.kids[i]! + s.old[i]!) * 2 : s.adults[i]!)
 
 export function makeWorld(seed: number): World {
   const d = new Dice(seed * 7919 + 17)
-  const s = view(new Int32Array(SIZE), 0)
+  const s = view(new Int32Array(SIZE), 0), other = variant.differ ? differ(seed) : { T: F, hard: [] }, T = other.T
   const spread = variant.blows ? F.worldSpread * 2 : F.worldSpread
   const vary = (x: number) => div(x * (1000 - spread + d.below(2 * spread + 1)) + 500, 1000)
   for (let i = 0; i < S; i++) {
     s.adults[i] = at(F.adults, i)
     s.kids[i] = div(at(F.adults, i) * at(F.kidsPer1000, i), 1000)
     s.old[i] = div(at(F.adults, i) * at(F.oldPer1000, i), 1000)
-    for (let b = 0; b < CLOTH + 1; b++) s.W[i * B + b] = div(need(s, i, b) * vary(at(F.openLife, i * 5 + b)), 100000)
-    s.W[i * B + STEEL] = at(F.openSteel, i); s.W[i * B + MACH] = at(F.openMach, i); s.W[i * B + CHIPS] = at(F.openChips, i)
+    for (let b = 0; b < CLOTH + 1; b++) s.W[i * B + b] = div(need(s, i, b) * vary(at(T.openLife, i * 5 + b)), 100000)
+    s.W[i * B + STEEL] = at(T.openSteel, i); s.W[i * B + MACH] = at(T.openMach, i); s.W[i * B + CHIPS] = at(T.openChips, i)
     s.W[i * B + POWER] = 0
-    s.W[i * B + RAIL] = div(asks(s, i, F.usesRoom) * vary(at(F.openRail, i)), 1000 * F.makesRoom)
-    s.W[i * B + POWER] = div(asks(s, i, F.usesPower) * vary(at(F.openPower, i)), 1000 * F.makesPower)
+    s.W[i * B + RAIL] = div(asks(s, i, F.usesRoom) * vary(at(T.openRail, i)), 1000 * F.makesRoom)
+    s.W[i * B + POWER] = div(asks(s, i, F.usesPower) * vary(at(T.openPower, i)), 1000 * F.makesPower)
     s.dirty[i] = div(s.W[i * B + POWER]! * at(F.coalShare, i), 1000)
-    for (let b = 0; b < B; b++) s.crew[i * B + b] = div(s.W[i * B + b]! * Math.min(1000, vary(at(F.openCrew, i))) + 500, 1000)
-    s.W[i * B + CLOTH]! += at(F.idlePlant, i) // stands without a crew that knows the new work
+    for (let b = 0; b < B; b++) s.crew[i * B + b] = div(s.W[i * B + b]! * Math.min(1000, vary(at(T.openCrew, i))) + 500, 1000)
+    s.W[i * B + CLOTH]! += at(T.idlePlant, i) // stands without a crew that knows the new work
+    if (variant.ways) for (let b = 0; b < WAYS; b++) { s.lean[i * WAYS + b] = T.lean[i * WAYS + b]!; s.alt[i * B + b] = div(s.W[i * B + b]! * (500 + div(T.lean[i * WAYS + b]!, 2)), 1000) }
+    if (variant.plant) for (let b = 0; b < B; b++) s.idle[i * B + b] = T.idle[i * B + b]!
     s.homesEmpty[i] = vary(at(F.emptyHomes, i))
-    s.water[i] = Math.min(1000, vary(at(F.openWater, i))); s.soil[i] = Math.min(1000, vary(at(F.openSoil, i)))
-    s.trust[i] = vary(at(F.openTrust, i)); s.office[i] = 8; s.sown[i] = 1000; s.fit[i] = 1000
-    s.small[i] = at(F.smallholders, i); s.landless[i] = at(F.landless, i); s.gap[i] = at(F.excludedGap, i)
-    s.band[i] = div(at(F.landless, i), 60); s.drain[i] = 1
+    s.water[i] = Math.min(1000, vary(at(T.openWater, i))); s.soil[i] = Math.min(1000, vary(at(T.openSoil, i)))
+    s.trust[i] = vary(at(T.openTrust, i)); s.office[i] = 8; s.sown[i] = 1000; s.fit[i] = 1000
+    s.small[i] = at(T.smallholders, i); s.landless[i] = at(T.landless, i); s.gap[i] = at(F.excludedGap, i)
+    s.band[i] = div(at(T.landless, i), 60); s.drain[i] = 1
     s.wUnpaid[i] = at(F.womenUnpaid, i); s.wPaid[i] = at(F.womenPaid, i)
-    s.stock[i * G + gGRAIN] = s.adults[i]! * F.eats; s.stock[i * G + gSTEEL] = at(F.openSteel, i) * 400; s.stock[i * G + gCEMENT] = at(F.openSteel, i) * 600
-    s.stock[i * G + gCHIPS] = at(F.openChips, i) * 900 + div(asks(s, i, F.usesChips) * div(at(F.coreShare, i), 10), 100) // only the core has parts in store
+    s.stock[i * G + gGRAIN] = s.adults[i]! * F.eats; s.stock[i * G + gSTEEL] = at(T.openSteel, i) * 400; s.stock[i * G + gCEMENT] = at(T.openSteel, i) * 600
+    s.stock[i * G + gCHIPS] = at(T.openChips, i) * 900 + div(asks(s, i, F.usesChips) * div(at(F.coreShare, i), 10), 100) // only the core has parts in store
   }
   s.powers.fill(1)
   s.carbon[0] = div(burn(s) * ROUNDS, 1000) * F.carbonRoom
@@ -93,9 +137,11 @@ export function makeWorld(seed: number): World {
   s.open.set(s.cell)
   const rolls = new Uint16Array(ROUNDS * S * N)
   for (let k = 0; k < rolls.length; k++) rolls[k] = d.below(1000)
-  const hard: World['hard'] = []
+  const hard: World['hard'] = [...other.hard], e = new Dice(seed * 31337 + 5), jobs = new Uint16Array(ROUNDS * S * B), asked = new Uint16Array(ROUNDS * S * 2)
+  for (let k = 0; k < jobs.length; k++) jobs[k] = e.below(1000)
+  for (let k = 0; k < asked.length; k++) asked[k] = e.below(1000)
   if (variant.blows) for (let k = 0; k < 4; k++) hard.push({ seat: d.below(S), kind: d.below(4), from: 12 + k * 32 + d.below(24), rounds: 8 + d.below(9) })
-  return { seed, open: s, rolls, hard }
+  return { seed, open: s, rolls, jobs, asked, hard }
 }
 /** Carbon of one round if everything that burns runs, in hundredths of a coal works. */
 function burn(s: State): number {
@@ -117,16 +163,23 @@ export interface Orders {
   force: number // 1: armed crews are sent where bands hold a district
   pledge: number // promised, in 1000 of what the works made last year
   retire: Int32Array // POWERS: 1 = vote this power away now
+  way: Int32Array // S * B: 1 = put the next works up the second way
+  aims: Int32Array // S * B: right parts kept in store
+  first: Int32Array // S * B: whose job, then whose store, is served first
+  answer: Int32Array // S: 1 or 2 = which side of a contested order; 0 = whichever branch gets more kits
   teachers: number[] // from, to, branch, crews; again and again
   moves: number[] // from, to, branch, works; again and again
 }
 export const freshOrders = (): Orders => ({
   hours: new Int32Array(S * 4), w: new Int32Array(S * B), share: new Int32Array(S).fill(1000), reserve: new Int32Array(S).fill(1),
   open: 3, coal: 0, home: 0, ask: 0, force: 0, pledge: 900, retire: new Int32Array(POWERS), teachers: [], moves: [],
+  way: new Int32Array(S * B), aims: new Int32Array(S * B), first: new Int32Array(S * B), answer: new Int32Array(S),
 })
 export type Player = (s: State, o: Orders) => void
 /** Links can be cut one at a time, for test 4 and to trace a blow. */
 export const cut = { track: 0, wire: 0, air: 0, people: 0, promises: 0 }
+/** To ask what an answer is worth: turns round what one town says about one removal. `key` is from * 1000 + to * 10 + branch. */
+export const says = { key: -1, from: 0, to: 0 }
 
 // ---- one round ---------------------------------------------------------------------------------
 const FIRST = [RAIL, CARE, FOOD, HOUSE, HOMES, CLOTH, CHIPS, STEEL, MACH] // what people live on runs first
@@ -152,11 +205,15 @@ export function step(s: State, world: World, o: Orders): void {
   const t = s.t, slot = t % RING
   arrive(s, slot)
   blows(s, world, t)
+  if (variant.question) contest(s, world, t)
+  if (variant.spares) breakdowns(s, world, t)
   call(s, o)
   runWorks(s)
+  if (variant.spares) sendSpares(s, o, t)
+  if (variant.plant) movePlant(s, o, t) // plant that is waited for goes on the first trains
   placeKits(s, o, t)
   carryGoods(s, o, t)
-  movePlant(s, o, t)
+  if (!variant.plant) movePlant(s, o, t)
   build(s, o)
   learn(s, o, t)
   liveADay(s, o, t)
@@ -176,16 +233,74 @@ function arrive(s: State, slot: number): void {
   for (let c = 0; c < S * G; c++) { s.stock[c]! += s.goodsOut[slot * S * G + c]!; s.goodsOut[slot * S * G + c] = 0 }
 }
 
+// ---- D: one right part, before its last useful shift ------------------------------------------------
+function breakdowns(s: State, world: World, t: number): void {
+  for (let c = 0; c < S * B; c++) {
+    const k = (t % RING) * S * B + c
+    s.spare$[c]! += s.spareOut[k]!; s.spareComing[c]! -= s.spareOut[k]!; s.spareOut[k] = 0
+    if (s.down[c]) s.down[c]!--
+    if (s.job[c]) {
+      if (s.spare$[c]) { s.spare$[c]!--; s.sparesUsed[0]!++; s.inTime[0]!++; s.job[c] = 0 }
+      else if (--s.job[c]! === 0) { s.down[c] = F.downRounds; s.late[0]!++ }
+    } else if (c % B !== HOMES && s.W[c] && !s.down[c]) { const r = world.jobs[t * S * B + c]!; if (r < F.jobOdds) s.job[c] = 1 + (r % 3) }
+  }
+}
+const slotOrder = Array.from({ length: S * B }, (_, c) => c)
+/** Jobs first and then stores, over the same track. A part goes only if somebody has made it and both ends have room. */
+function sendSpares(s: State, o: Orders, t: number): void {
+  for (let m = 0; m < S; m++) s.wind[m] = Math.min(600, s.wind[m]! + div(s.run[m * B + MACH]! * F.spareMade, 100))
+  const wants = (c: number) => (s.job[c] && !s.spareComing[c] ? 2 : s.spare$[c]! + s.spareComing[c]! < o.aims[c]! + (s.job[c] ? 1 : 0) ? 1 : 0)
+  for (const c of slotOrder.filter(c => wants(c)).sort((a, b) => wants(b) - wants(a) || o.first[b]! - o.first[a]! || a - b)) {
+    const to = div(c, B)
+    let m = -1
+    for (let j = 0; j < S; j++) if (s.wind[j]! >= 100 && (j === to || (!cut.track && hit[j * N + 1]! < 500 && hit[to * N + 1]! < 500 && roomLeft[j]! >= F.spareWeight && roomLeft[to]! >= F.spareWeight)) && (m < 0 || j === to || (m !== to && s.wind[j]! > s.wind[m]!))) m = j
+    if (m < 0) continue
+    s.wind[m]! -= 100; s.sparesMade[0]!++; s.spareComing[c]!++
+    if (m !== to) { roomLeft[m]! -= F.spareWeight; roomLeft[to]! -= F.spareWeight }
+    s.spareOut[((t + (m === to ? 1 : 2)) % RING) * S * B + c]!++
+  }
+}
+
+// ---- E: one contested order, settled once before it leaves, or not at all ------------------------------
+const SIDES = [FOOD, HOUSE, CARE, CLOTH, POWER, RAIL, STEEL, MACH, CHIPS]
+export const side = (q: number, which: number): number => (which === 1 ? div(q - 1, B) : (q - 1) % B)
+function contest(s: State, world: World, t: number): void {
+  for (let c = 0; c < S * B; c++) if (s.tilt[c]) s.tilt[c]! -= Math.sign(s.tilt[c]!) * Math.min(10, Math.abs(s.tilt[c]!))
+  for (let i = 0; i < S; i++) {
+    if (s.lapsed[i]) s.lapsed[i]!--
+    if (s.q[i]) {
+      if (--s.qLeft[i]! > 0) continue
+      for (const w of [1, 2]) s.tilt[i * B + side(s.q[i]!, w)]! -= F.tiltLoss
+      s.q[i] = 0; s.lapsed[i] = 6; trust(s, i, -15)
+    } else if (world.asked[(t * S + i) * 2]! < F.askOdds) {
+      const r = world.asked[(t * S + i) * 2 + 1]!, x = r % 9, y = (x + 1 + (div(r, 9) % 8)) % 9
+      s.q[i] = SIDES[x]! * B + SIDES[y]! + 1; s.qLeft[i] = 2
+    }
+  }
+}
+function settle(s: State, o: Orders, i: number): void {
+  const a = side(s.q[i]!, 1), z = side(s.q[i]!, 2), pick = o.answer[i] ? side(s.q[i]!, o.answer[i]!) : o.w[i * B + a]! >= o.w[i * B + z]! ? a : z
+  s.tilt[i * B + pick]! += F.tiltGain
+  s.q[i] = 0
+}
+
 /** A warm world has more droughts and floods, and harder ones. */
 function blows(s: State, world: World, t: number): void {
   const heat = cut.air ? 0 : clamp(700 - div(s.carbon[0]!, Math.max(1, div(world.open.carbon[0]!, 1000))), 0, 1000)
   for (let c = 0; c < S * N; c++) {
-    const n = c % N, natural = n === 0 || n === 4, odds = natural ? div(F.blowPer1000[n]! * (1000 + heat), 1000) : F.blowPer1000[n]!
+    const n = c % N, natural = n === 0 || n === 4, rate = variant.differ && n < 4 ? F.blowPer1000[n]! / 2 : F.blowPer1000[n]!, odds = natural ? div(rate * (1000 + heat), 1000) : rate
     const lasts = F.blowRounds[n]!, size = variant.blows ? Math.min(900, F.blowSize[n]! + div(F.blowSize[n]!, 3)) : F.blowSize[n]!
     hit[c] = 0
     for (let back = 0; back < lasts && back <= t; back++) if (world.rolls[(t - back) * S * N + c]! < odds) hit[c] = natural ? Math.min(900, div(size * (2000 + heat), 2000)) : size
   }
-  for (const h of world.hard) if (t >= h.from && t < h.from + h.rounds) hit[h.seat * N + h.kind] = 900
+  for (const h of world.hard) if (t >= h.from && t < h.from + h.rounds) hit[h.seat * N + h.kind] = Math.max(h.size ?? 900, hit[h.seat * N + h.kind]!)
+  // C: plant that still stands shut covers for its own seat and for those a wire away
+  if (variant.plant) for (let i = 0; i < S; i++) for (let n = 1; n < 4; n++) if (hit[i * N + n]) {
+    const b = [0, RAIL, POWER, CHIPS][n]!
+    let stands = s.idle[i * B + b]!
+    for (let k = 0; k < WIRES.length; k += 2) if (WIRES[k] === i || WIRES[k + 1] === i) stands += s.idle[(WIRES[k]! + WIRES[k + 1]! - i) * B + b]!
+    hit[i * N + n] = div(hit[i * N + n]! * (1000 - Math.min(500, stands * F.coverPer)), 1000)
+  }
 }
 
 /** Hours for building, learning, governing and land. Asked, people come as far as they trust; ordered, all come, once. */
@@ -197,6 +312,12 @@ function call(s: State, o: Orders): void {
     for (let k = 0; k < 4; k++) sum += o.hours[i * 4 + k]!
     for (let k = 0; k < 4; k++) {
       const c = i * 4 + k, was = s.hours[c]!
+      if (k === 2 && variant.question) { // settled once; a tired seat pays more, and further hours would give nothing
+        s.hours[c] = s.q[i] && s.qLeft[i] === 1 && o.hours[c]! > 0 ? // the round after it was raised, so that somebody can have looked
+          F.askCost + div(Math.max(0, longest(s, i) - F.freeDay), 20) : 0
+        if (s.hours[c]) settle(s, o, i)
+        continue
+      }
       let want = sum > room ? div(o.hours[c]! * Math.max(0, room), sum) : o.hours[c]!
       if (asked) want = Math.min(was + 10, div(want * (600 + div(s.trust[i]! * 2, 5)), 1000))
       more += want - was
@@ -206,7 +327,9 @@ function call(s: State, o: Orders): void {
   }
 }
 
+const perWorks = (s: State, c: number, b: number, base: number[], more: number[]) => (variant.ways && b < WAYS && s.W[c] ? base[b]! + div(more[b]! * s.alt[c]!, s.W[c]!) : base[b]!)
 function runWorks(s: State): void {
+  const speed = variant.plant && s.t < 40 ? div(pace.kits * F.earlyKits, 1000) : pace.kits
   s.lost.fill(0)
   const parts = variant.sharp ? 2 : 1
   for (let i = 0; i < S; i++) {
@@ -215,19 +338,22 @@ function runWorks(s: State): void {
       const c = i * B + b, W = s.W[c]!, crewed = b === HOMES ? W : Math.min(W, s.crew[c]!)
       let n = div((crewed * 100 + (W - crewed) * F.uncrewed) * (100 - s.band[i]!), 100)
       if (b !== HOMES) n = div(n * s.fit[i]!, 1000)
-      if (b === POWER) n = div(n * (1000 - hit[i * N + 2]!), 1000)
+      if (variant.spares && s.down[c]) n = div(n * (1000 - F.downLoss), 1000)
+      if (s.tilt[c]) n = div(n * (1000 + s.tilt[c]!), 1000)
+      if (b === POWER) n = div(n * (1000 - (variant.ways && W ? div(hit[i * N + 2]! * (2 * W - s.alt[c]!), 2 * W) : hit[i * N + 2]!)), 1000) // small stations do not all stop at once
       if (b === CHIPS) n = div(n * (1000 - hit[i * N + 3]!), 1000)
       if (b < CLOTH) n = Math.min(n, need(s, i, b))
       if (b === CLOTH) n = Math.min(n, need(s, i, b) + Math.max(0, div(need(s, i, b), 2) - s.stock[i * G + gCLOTH]!))
       if (b === STEEL && s.stock[i * G + gSTEEL]! > s.W[c]! * 3000 + 4000) n = 0
       cap[c] = n
-      asked += div(n * F.usesPower[b]!, 100)
+      asked += div(n * perWorks(s, c, b, F.usesPower, F.altPower), 100)
     }
     const c = i * B + POWER, r = cap[c]!
     s.run[c] = r
     if (s.W[c]) s.carbon[0]! -= div(r * s.dirty[i]!, s.W[c]!)
     powerLeft[i] = div(r * F.makesPower, 100)
     wire[i] = powerLeft[i]! - asked
+    if (variant.ways && wire[i]! > 0 && s.W[c]) wire[i] = div(wire[i]! * (s.W[c]! - s.alt[c]!), s.W[c]!) // small stations feed their own district
   }
   for (let k = 0; k < WIRES.length && !cut.wire; k += 2) {
     const a = WIRES[k]!, z = WIRES[k + 1]!, from = wire[a]! > wire[z]! ? a : z, to = from === a ? z : a
@@ -242,7 +368,7 @@ function runWorks(s: State): void {
     for (const b of FIRST) {
       const c = i * B + b, full = cap[c]!, life = b <= CLOTH ? F.save[b]! : 60
       let r = full, why = -1
-      const p = F.usesPower[b]!, m = F.usesRoom[b]!
+      const p = perWorks(s, c, b, F.usesPower, F.altPower), m = perWorks(s, c, b, F.usesRoom, F.altRoom)
       if (r * p > powerLeft[i]! * 100) { r = div(powerLeft[i]! * 100, p); why = 2 }
       const room = b === RAIL ? 0 : Math.max(0, roomLeft[i]! - (b === CARE || b === FOOD ? 0 : through))
       if (b !== RAIL && r * m > room * 100) { r = div(room * 100, m); why = 3 }
@@ -275,7 +401,7 @@ function runWorks(s: State): void {
     let grain = div(s.adults[i]! * F.eats * F.land[i]!, 1000)
     for (const f of [machines, s.sown[i]!, whole, 1000 - hit[i * N]!]) grain = div(grain * f, 1000)
     make(s, i, gGRAIN, grain)
-    s.made[i]! += div(s.run[i * B + MACH]! * F.makesKits, 100)
+    s.made[i]! += div(div(s.run[i * B + MACH]! * F.makesKits, 100) * speed, 1000)
     kits[i] = div(s.made[i]!, 100)
   }
 }
@@ -379,6 +505,7 @@ function movePlant(s: State, o: Orders, t: number): void {
   if (cut.track) return
   for (let k = 0; k + 3 < o.moves.length; k += 4) {
     const from = o.moves[k]!, to = o.moves[k + 1]!, b = o.moves[k + 2]!, f = from * B + b, asked = o.ask === 1 || s.powers[1] === 0
+    if (variant.plant && s.idle[f]! > 0) { moveIdle(s, from, to, b, o.moves[k + 3]!, t, asked); continue }
     if (from === to || b === HOMES || (asked && (s.trust[from]! < 250 || s.guard[from]! > 250))) continue // the town says no
     const n = Math.min(o.moves[k + 3]!, b === POWER ? s.W[f]! - s.dirty[from]! : s.W[f]!, div(builders[from]!, F.takeDown), div(roomLeft[from]!, F.plantWeight), div(roomLeft[to]!, F.plantWeight))
     if (n <= 0) continue
@@ -392,6 +519,37 @@ function movePlant(s: State, o: Orders, t: number): void {
   }
 }
 
+/** C: shut plant goes where it is wanted, or is opened again at home. Those who have done it before are quicker and send it half erected.
+ *  The source answers whether crews come too; the receiver whether its own yard puts it up or the riggers must stay and do it. */
+function moveIdle(s: State, from: number, to: number, b: number, most: number, t: number, asked: boolean): void {
+  const f = from * B + b, c = to * B + b, home = from === to
+  if (asked && (s.trust[from]! < 200 || s.guard[from]! > 250)) return
+  if (hit[from * N]! + hit[from * N + 1]! + hit[from * N + 2]! > 400) return // not this season: the town needs its people
+  let waiting = 0
+  for (let k = 0; k < B; k++) waiting += (s.site[to * B + k]! + s.coming[to * B + k]!) * F.siteWork[k]!
+  const { crewComes, yard } = answers(s, from, to, b, waiting, asked), skill = 700 + s.rig[from]!
+  const cost = div(F.takeDown * (home ? 500 : 1000), skill) + (yard ? 0 : div(F.siteWork[b]!, 2))
+  let n = Math.min(most, s.idle[f]!, gapOf(s, to, b), div(builders[from]!, cost))
+  if (!home) n = Math.min(n, div(roomLeft[from]!, F.plantWeight), div(roomLeft[to]!, F.plantWeight))
+  if (n <= 0) return
+  builders[from]! -= n * cost
+  s.idle[f]! -= n; s.coming[c]! += n; s.moved[0]! += n; s.got[to]! += n; s.plantOut[((t + (home ? 1 : 2)) % RING) * S * B + c]! += n
+  s.prog[c]! += div(n * F.siteWork[b]! * (yard ? 200 + div(s.rig[from]!, 3) : 700), 1000)
+  s.rig[from] = Math.min(1300, s.rig[from]! + n * F.rigGain)
+  if (home) return
+  roomLeft[from]! -= n * F.plantWeight; roomLeft[to]! -= n * F.plantWeight
+  s.rig[to] = Math.min(1300, s.rig[to]! + div(n * F.rigGain, 2))
+  if (crewComes && !cut.people) {
+    const go = Math.min(n, div(s.crew[f]!, 6))
+    s.crew[f]! -= go; s.crewOut[((t + 3) % RING) * S * B + c]! += go; s.pupil[c]! += go
+  }
+  if (!asked) trust(s, from, -6 * n)
+}
+export function answers(s: State, from: number, to: number, b: number, waiting: number, asked: boolean): { crewComes: boolean; yard: boolean } {
+  const f = from * B + b, crewComes = asked && s.crew[f]! * 10 >= s.W[f]! * 9 && s.crew[f]! >= 6, yard = waiting * 100 <= s.hours[to * 4]! * s.adults[to]! * 3
+  return says.key === from * 1000 + to * 10 + b ? { crewComes: crewComes !== !!says.from, yard: yard !== !!says.to } : { crewComes, yard }
+}
+
 /** A project gives nothing until it is finished, and every one left standing eats guards, cranes and sheds. */
 function build(s: State, o: Orders): void {
   for (let i = 0; i < S; i++) {
@@ -403,12 +561,12 @@ function build(s: State, o: Orders): void {
       for (let b = 0; b < B; b++) if (s.site[i * B + b]! > 0 && !(done & (1 << b)) && (best < 0 || o.w[i * B + b]! > o.w[i * B + best]!)) best = b
       if (best < 0) break
       done |= 1 << best
-      const c = i * B + best, work = F.siteWork[best]!, cement = F.siteCement * (best === HOMES ? 2 : 1), most = s.site[c]! * work - s.prog[c]!
+      const c = i * B + best, two = variant.ways && best < WAYS, way = two ? o.way[c]! : 0, work = two ? div(F.siteWork[best]! * wayCost(s, i, best, way), 1000) : F.siteWork[best]!, cement = F.siteCement * (best === HOMES && !way ? 2 : 1), most = s.site[c]! * work - s.prog[c]!
       const put = Math.max(0, Math.min(n === 1 ? left : div(left + n - 1, n), most))
       left -= put; s.prog[c]! += put
-      while (s.prog[c]! >= work && s.stock[i * G + gSTEEL]! >= F.siteSteel && s.stock[i * G + gCEMENT]! >= cement) {
+      while (s.site[c]! > 0 && s.prog[c]! >= work && s.stock[i * G + gSTEEL]! >= F.siteSteel && s.stock[i * G + gCEMENT]! >= cement) {
         use(s, i, gSTEEL, F.siteSteel); use(s, i, gCEMENT, cement)
-        s.prog[c]! -= work; s.site[c]!--; s.W[c]!++
+        s.prog[c]! -= work; s.site[c]!--; s.W[c]!++; s.alt[c]! += way
       }
     }
     if (left > 0) s.spare[i] = left; else s.spare[i] = 0
@@ -422,6 +580,7 @@ function learn(s: State, o: Orders, t: number): void {
     const from = o.teachers[k]!, to = o.teachers[k + 1]!, b = o.teachers[k + 2]!, n = Math.min(o.teachers[k + 3]!, div(s.crew[from * B + b]!, 4))
     if (n <= 0 || from === to || s.guard[from]! > 300) continue
     s.crew[from * B + b]! -= n; s.teach[to * B + b]! += n; s.taught[0]! += n
+    if (variant.plant && s.pupil[from * B + b]! >= 4) s.study[to * B + b]! += n * F.studyWork[b]! // who learned it late teaches it best
     s.awayBack[slot * S * B + from * B + b]! += n; s.stayEnds[slot * S * B + to * B + b]! += n
   }
   for (let i = 0; i < S; i++) {
@@ -440,6 +599,7 @@ function learn(s: State, o: Orders, t: number): void {
       units -= mine
       const n2 = div(s.study[c]!, cost)
       s.study[c]! -= n2 * cost; s.crew[c]! += n2
+      if (s.teach[c]) s.pupil[c]! += n2
     }
   }
 }
@@ -459,7 +619,7 @@ function splitDay(s: State, i: number, paid: number, unpaid: number, equal: numb
 function needHours(s: State, i: number): [number, number] {
   let paid = 0, unpaid = 0
   for (let b = 0; b <= CLOTH; b++) {
-    let h = F.hand[b]! - div(F.save[b]! * s.cover[i * B + b]!, 1000)
+    let h = div(F.hand[b]! * pace.hand, 1000) - div(F.save[b]! * s.cover[i * B + b]!, 1000)
     if (b === CARE) h = div(h * need(s, i, CARE), s.adults[i]!)
     const free = div(h * F.unpaidPart[b]!, 1000)
     unpaid += free; paid += h - free
@@ -552,6 +712,7 @@ function rule(s: State, o: Orders, t: number): void {
     const govern = s.hours[i * 4 + 2]!
     s.load[i] = div(works * 100 * F.loadPerWorks, s.adults[i]!) + powers * 2 + (s.pledged[i]! > 0 ? 2 : 0)
     s.councils[i] = govern * 2 + div(Math.max(0, F.freeDay - longest(s, i)), 10)
+    if (variant.question) { s.load[i] = 1; s.councils[i] = s.lapsed[i] ? 0 : 1 }
     s.office[i] = clamp(s.office[i]! + (s.councils[i]! < s.load[i]! ? 1 : -1), 0, 30)
     if (s.office[i]! >= 20) s.ruled[0]!++
     if (t % 2 === 0 && s.trust[i]! < 700) trust(s, i, 1) // the habits of siege fade
@@ -595,7 +756,7 @@ function ageAndWear(s: State, o: Orders, t: number): void {
   for (let i = 0; i < S; i++) {
     const adults = s.adults[i]!, spoiled = cut.air ? 0 : (1000 - Math.min(1000, s.water[i]! + 500))
     // ground: pumping draws it, rain and land work bring it back, and a dry seat dries the one downstream
-    const pumped = div(F.draw[i]! * (500 + div(s.cover[i * B + FOOD]!, 2)), 1000) + (s.run[i * B + CHIPS]! > 400 ? 1 : 0), land = s.hours[i * 4 + 3]!
+    const carried = variant.ways && s.W[i * B] ? div(s.alt[i * B]! * 1000, s.W[i * B]!) : -1, pumped = div(F.draw[i]! * (500 + div(s.cover[i * B + FOOD]!, 2)) * (carried < 0 ? 1000 : 1400 - div(carried * 4, 5)), 1000000) + (s.run[i * B + CHIPS]! > 400 ? 1 : 0), land = s.hours[i * 4 + 3]!
     const less = RIVER.indexOf(i) >= 0 && !cut.air && s.water[RIVER.indexOf(i)]! < 450 ? 1 : 0
     s.water[i] = clamp(s.water[i]! - pumped - less + F.regrow + div(land, 4), 0, 1000)
     s.soil[i] = clamp(s.soil[i]! + (s.cover[i * B + HOUSE]! > 700 ? 1 : 0) - 1 + dither(land * 200, 1000, t, i), 0, 1000)
@@ -614,11 +775,15 @@ function ageAndWear(s: State, o: Orders, t: number): void {
       const worn = dither(s.W[c]! * F.wearPer10000, 10000, t, c + 11)
       const flood = b === HOMES && hit[i * N + 4]! ? Math.min(s.W[c]! - worn, div(s.W[c]! * hit[i * N + 4]!, 1000)) : 0
       if (b === POWER) s.dirty[i]! -= Math.min(s.dirty[i]!, dither(s.dirty[i]! * F.wearPer10000, 10000, t, c + 11))
+      if (s.alt[c]) s.alt[c]! -= Math.min(s.alt[c]!, dither(s.alt[c]! * F.wearPer10000, 10000, t, c + 11) + (flood ? div(s.alt[c]! * flood, s.W[c]!) : 0))
       s.W[c]! -= worn + flood; s.worn[b]! += worn + flood
+      if (s.idle[c]) { const rust = Math.min(s.idle[c]!, dither(s.idle[c]! * F.idleRust, 10000, t, c + 11)); s.idle[c]! -= rust; s.worn[b]! += rust }
     }
     const shut = Math.min(s.dirty[i]!, dither(s.dirty[i]! * o.coal, 1000, t, i))
     s.dirty[i]! -= shut; s.W[i * B + POWER]! -= shut; s.worn[POWER]! += shut
     s.dirty[i] = Math.min(s.dirty[i]!, s.W[i * B + POWER]!)
+    for (let c = i * B; c < i * B + WAYS; c++) if (s.alt[c]! > s.W[c]!) s.alt[c] = s.W[c]!
+    if (s.rig[i] && t % 4 === 0) s.rig[i]! -= Math.min(s.rig[i]!, 15)
   }
   // Families may move, and nobody is moved: to a home, a shorter day and a welcome.
   if (!cut.people && longest(s, far) - longest(s, near) > 200 && s.cover[near * B + HOMES]! >= 950 && s.trust[near]! >= 400) {
@@ -659,17 +824,21 @@ function judge(s: State, o: Orders): void {
     if (s.best[k]! < 2 * PERIOD) slow++
     if (s.best[k]! < PERIOD) held = false
   }
+  s.together[0] = met.every(m => m) ? s.together[0]! + 1 : 0
   if (!s.lostAt[0]) {
     const why = rest <= 0 ? 1 : away > S / 2 ? 2 : s.ruled[0]! > S * ROUNDS / 2 ? 3 : 0
     if (why) { s.lostAt[0] = s.t + 1; s.lostWhy[0] = why }
     else {
       if (all && !s.wonTogether[0]) s.wonTogether[0] = s.t + 1
+      if (s.together[0]! >= YEAR && !s.wonYear[0]) s.wonYear[0] = s.t + 1
       if (held && slow <= 1 && !s.wonApart[0]) s.wonApart[0] = s.t + 1
     }
   }
 }
 
 // ---- a whole game --------------------------------------------------------------------------------
+/** What a search climbs: the last ten years, the third ending, or the shortest day over all forty years. */
+export const aim: { by: 'end' | 'year' | 'wait' } = { by: 'end' }
 export interface Result { end: State; score: number; mark: number; worst: Int32Array; mean: Int32Array }
 /** The world's longest day: the longest day of any group in any seat, with a need unmet counted in hours. */
 export function worstDay(s: State): number {
@@ -688,17 +857,19 @@ export function meanDay(s: State): number {
  * Plays from `from` (or the opening) to the end. The score is the longest day over the last ten years: less is better. */
 export function play(world: World, player: Player, from?: State, until = ROUNDS, watch?: (s: State, o: Orders) => void): Result {
   const s = copy(from ?? world.open), o = freshOrders(), worst = new Int32Array(ROUNDS), mean = new Int32Array(ROUNDS)
-  let sum = 0, n = 0
+  let sum = 0, n = 0, most = 0
   while (s.t < until) {
     player(s, o)
     step(s, world, o)
     watch?.(s, o)
     const k = s.t - 1
     worst[k] = worstDay(s); mean[k] = meanDay(s)
+    if (aim.by === 'year') { let now = 0; for (let q = 0; q < GOALS.length; q++) if (s.goal[q]! > 0 && !s.lapse[q]) now++; most = Math.max(most, now) }
     if (k >= Math.min(until, ROUNDS) - 40) { sum += worst[k]!; n++ }
   }
   const score = div(sum, Math.max(1, n))
   let open = 0
   for (let k = 0; k < GOALS.length; k++) open += s.best[k]! < PERIOD ? 2 : s.best[k]! < 2 * PERIOD ? 1 : 0
-  return { end: s, score, mark: s.lostAt[0] ? 1300 + ROUNDS - s.lostAt[0] : score + 5 * open, worst, mean }
+  const mark = s.lostAt[0] ? 1300 + ROUNDS - s.lostAt[0] : aim.by === 'end' ? score + 5 * open : aim.by === 'year' ? (s.wonYear[0] ? 400 + s.wonYear[0] : 950 - 50 * most + div(score, 10)) : div(mean.reduce((a, b) => a + b, 0), ROUNDS)
+  return { end: s, score, mark, worst, mean }
 }
