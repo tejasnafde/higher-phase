@@ -9,7 +9,7 @@ import { TERRAIN } from '../../src/shared/works';
 import { layRailhead, placeIn, stand, worldOf, WORKS } from './world';
 
 // All 200 on GitHub; 40 on a desk, where the full run takes minutes.
-const SEEDS = process.env.CI ? 200 : 40;
+const SEEDS = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CI ? 200 : 40;
 const kinds = Object.values(PROFILES);
 const letter = (m: MadeGround, x: number, y: number): string => m.ground.rows[y]?.[x] ?? '';
 const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
