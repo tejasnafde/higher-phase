@@ -14,7 +14,7 @@ export class Troop {
   private readonly ball: number;
   constructor(private readonly stage: Stage, palette: Palette, name: string, private readonly model: Model, private readonly room: number) {
     const pair = palette.pair(model.finish);
-    this.meshes = model.lods.map((l) => crowd(name, model.finish, l.geometry, pair.picture, room, stage.scene));
+    this.meshes = model.lods.map((l) => crowd(name, model.finish, l.geometry, pair.picture, room, stage.ground));
     this.counts = model.lods.map(() => 0);
     const cast = model.shade === null ? undefined : model.lods[model.shade ?? model.lods.length - 1];
     this.shade = cast ? crowd(name, model.finish, cast.geometry, pair.shadow, room, stage.movers) : null;

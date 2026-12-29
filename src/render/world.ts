@@ -16,6 +16,7 @@ import { Network, Way } from './network';
 import { builtKey } from './models/built';
 import { modelOf } from './registry';
 import { Palette } from './palette';
+import { GRADES } from './pace';
 import { groundRect, type Flat, type Rect } from './place';
 import { NearCrop } from './plain/crop';
 import { layPlain } from './plain/layout';
@@ -185,6 +186,8 @@ export class World {
     const reach = distance * (distance > 22000 ? 0.06 + 0.24 * Math.max(1, width / height) : 0.75);
     const covered = laid >= 1 && Math.max(Math.abs(eye.x), Math.abs(eye.z)) + reach < SHEET.side * (distance > 50000 ? 0.46 : 0.43);
     // When it is almost night the Earth's own sheet covers what is left.
+    // On the low grade nothing is drawn under a sheet that hides it. The others keep it, for the shade it leaves in the corners.
+    this.stage.ground.visible = !(covered && GRADES[this.stage.quality].spare);
     this.land.see(covered || (this.stage.fold?.night ?? 0) > 0.85);
     for (const d of this.districts.values()) d.see();
     this.sites.see();

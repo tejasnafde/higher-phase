@@ -3,7 +3,7 @@
 // copied into the buffers the GPU draws from, near ones in full and far ones
 // simplified. Nothing is made anew while the camera flies.
 import {
-  BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type PerspectiveCamera, type Scene, type ShaderMaterial, Matrix4, Vector4,
+  BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type PerspectiveCamera, type Object3D, type ShaderMaterial, Matrix4, Vector4,
 } from 'three';
 import type { Finish } from './material';
 import type { Palette } from './palette';
@@ -20,6 +20,8 @@ export interface Model {
   shade?: number | null;
   /** A few boxes that throw its shadow far off, where its last form would be too much. */
   mass?: BufferGeometry;
+  /** It hides much of what is behind it: the lod whose every face is also in the nearer ones is drawn first, as depth alone. */
+  hides?: number;
   /** Too small for its shadow to be seen from afar. */
   small?: boolean;
 }
@@ -48,7 +50,7 @@ export interface Stand {
 const BLOCK = 250;
 
 /** One mesh for `n` things of a form, on a scene and with nothing in it yet. */
-export function crowd(name: string, kind: Finish, geometry: BufferGeometry, material: ShaderMaterial, n: number, scene: Scene): InstancedMesh {
+export function crowd(name: string, kind: Finish, geometry: BufferGeometry, material: ShaderMaterial, n: number, scene: Object3D): InstancedMesh {
   const own = new BufferGeometry();
   for (const [key, attribute] of Object.entries(geometry.attributes)) own.setAttribute(key, attribute);
   own.setIndex(geometry.index);
@@ -129,12 +131,15 @@ class Flock {
   private readonly meshes: InstancedMesh[];
   /** What throws the shadow in the fine map, in the fine map seen from high up, and in the wide one. */
   private readonly shade: [InstancedMesh | null, InstancedMesh | null, InstancedMesh | null] = [null, null, null];
+  /** The depth of those near by, drawn before all else. */
+  private readonly veil: InstancedMesh | null;
   private readonly moves: boolean;
   private readonly counts: Int32Array;
   private readonly until: Float64Array;
   private readonly rooms: Room[];
+  private readonly veilRoom: Room | null;
 
-  constructor(private readonly name: string, private readonly model: Model, stands: readonly Stand[], materials: { picture: ShaderMaterial; shadow: ShaderMaterial }, stage: Stage) {
+  constructor(private readonly name: string, private readonly model: Model, stands: readonly Stand[], materials: { picture: ShaderMaterial; shadow: ShaderMaterial; veil: ShaderMaterial }, stage: Stage) {
     const block = (s: Stand): number => Math.floor(s.x / BLOCK) * 100003 + Math.floor(s.z / BLOCK);
     const sorted = [...stands].sort((a, b) => block(a) - block(b));
     const n = sorted.length;
@@ -177,11 +182,14 @@ class Flock {
       open.to = i + 1;
       open.r = Math.max(open.r, BLOCK * 0.71 + reach * big + way / 2);
     }
-    const make = (geometry: BufferGeometry, material: ShaderMaterial, scene: Scene): InstancedMesh => crowd(this.name, model.finish, geometry, material, n, scene);
-    this.meshes = model.lods.map((l) => make(l.geometry, materials.picture, stage.scene));
+    const make = (geometry: BufferGeometry, material: ShaderMaterial, scene: Object3D): InstancedMesh => crowd(this.name, model.finish, geometry, material, n, scene);
+    this.meshes = model.lods.map((l) => make(l.geometry, materials.picture, stage.ground));
     this.counts = new Int32Array(model.lods.length);
     this.until = new Float64Array(model.lods.length);
     this.rooms = this.meshes.map(roomOf);
+    this.veil = model.hides === undefined ? null : make((model.lods[model.hides] as Model['lods'][number]).geometry, materials.veil, stage.ground);
+    if (this.veil) this.veil.renderOrder = -1;
+    this.veilRoom = this.veil && roomOf(this.veil);
     if (model.shade !== null) {
       const last = model.lods.length - 1;
       const fine = model.shade ?? last;
@@ -232,6 +240,9 @@ class Flock {
     const furthest = Math.sqrt(until[levels - 1] as number);
     const [ex, ey, ez] = [eye.x, eye.y, eye.z];
     counts.fill(0);
+    let veiled = 0;
+    const { veilRoom } = this;
+    const hides = model.hides ?? -1;
     for (let n = 0; n < this.blocks.length; n += 1) {
       const b = this.blocks[n] as Block;
       const bx = b.x - ex;
@@ -256,11 +267,13 @@ class Flock {
           const c = counts[l] as number;
           this.copy(room.m, room.t, room.w, i, c);
           counts[l] = c + 1;
+          if (veilRoom && l <= hides) { this.copy(veilRoom.m, veilRoom.t, veilRoom.w, i, veiled); veiled += 1; }
           break;
         }
       }
     }
     for (let l = 0; l < levels; l += 1) send(this.meshes[l] as InstancedMesh, counts[l] as number);
+    if (this.veil) send(this.veil, veiled);
   }
 
   /** Picks what throws a shadow into a map: everything within it, whichever way the camera looks, so that the map can be kept. */
@@ -304,9 +317,9 @@ class Flock {
     }
     send(mesh, count);
   }
-  hide(): void { for (const m of [...this.meshes, ...this.shade]) if (m) { m.count = 0; m.visible = false; } }
+  hide(): void { for (const m of [...this.meshes, ...this.shade, this.veil]) if (m) { m.count = 0; m.visible = false; } }
   dispose(): void {
-    for (const m of [...this.meshes, ...this.shade]) {
+    for (const m of [...this.meshes, ...this.shade, this.veil]) {
       if (!m) continue;
       m.removeFromParent();
       m.geometry.dispose();
@@ -332,7 +345,7 @@ export class Scatter {
   private reach = 1;
   constructor(private readonly stage: Stage, private readonly palette: Palette) {}
   add(name: string, model: Model, stands: readonly Stand[]): void {
-    if (stands.length > 0) this.flocks.push(new Flock(name, model, stands, this.palette.pair(model.finish), this.stage));
+    if (stands.length > 0) this.flocks.push(new Flock(name, model, stands, { ...this.palette.pair(model.finish), veil: this.palette.veil }, this.stage));
   }
   /** Sends home whose time of the year is over, and calls out whose time it is. */
   turn(at: number): void {

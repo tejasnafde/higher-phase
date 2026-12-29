@@ -79,6 +79,7 @@ export function createLight(anisotropy: number): Light {
       uShadowFrom1: { value: new Matrix4() },
       uShadowTexel: { value: new Vector2(1, 1) },
       uShadowSize: { value: 2048 },
+      uSpare: { value: 0 },
     },
     dispose() {
       colour.dispose();
@@ -125,6 +126,8 @@ uniform mat4 uShadowFrom0;
 uniform mat4 uShadowFrom1;
 uniform vec2 uShadowTexel;
 uniform float uShadowSize;
+// 1 on the low grade: one look into the shadow map, and no grain on walls.
+uniform float uSpare;
 
 vec3 skyAlong(vec3 d) {
   float up = max(d.y, 0.0);
@@ -162,6 +165,7 @@ vec3 throughAir(vec3 c, vec3 at) {
 float taps(sampler2DShadow map, vec3 p) {
   float e = 1.0 / uShadowSize;
   float a = texture(map, p);
+  if (uSpare > 0.5) return a;
   a += texture(map, p + vec3(1.3 * e, 0.5 * e, 0.0));
   a += texture(map, p + vec3(-0.5 * e, 1.3 * e, 0.0));
   a += texture(map, p + vec3(-1.3 * e, -0.5 * e, 0.0));

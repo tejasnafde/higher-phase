@@ -7,14 +7,12 @@ import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter
 import region from './globe/region.json';
 import { colour, Ink } from './ink';
 import { LIGHT_GLSL } from './light';
+import { GRADES } from './pace';
 import type { Flat } from './place';
 import { inkMaterial, sheet } from './print';
 import { REACH, REGION_GLSL, SHEET } from './region';
 import { SEASON_GLSL } from './season';
 import type { Stage } from './stage';
-
-/** Metres of distance over which the sheet comes in. */
-export const LAID = [7000, 11400] as const;
 
 /** Undoes the short form of a line: steps of five metres, east and south. */
 export function pathOf(steps: readonly number[]): Flat[] {
@@ -287,7 +285,8 @@ export class Survey {
   /** Call for each frame. */
   see(): void {
     const { distance, fold } = this.stage;
-    const t = this.picture && fold ? Math.min(1, Math.max(0, (distance - LAID[0]) / (LAID[1] - LAID[0]))) : 0;
+    const { laid: over } = GRADES[this.stage.quality];
+    const t = this.picture && fold ? Math.min(1, Math.max(0, (distance - over[0]) / (over[1] - over[0]))) : 0;
     const laid = t * t * (3 - 2 * t);
     this.laid = laid;
     (this.ground.material.uniforms.uLaid as IUniform<number>).value = laid;

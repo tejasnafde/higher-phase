@@ -168,7 +168,7 @@ export class District {
     const mesh = new Mesh(geometry, material);
     mesh.renderOrder = order;
     mesh.visible = this.seen;
-    this.stage.scene.add(mesh);
+    this.stage.ground.add(mesh);
     this.own.push({ mesh, geometry });
     if (shadow) for (const s of this.stage.shades) { const m = new Mesh(geometry, shadow); m.visible = this.seen; s.add(m); this.own.push({ mesh: m, geometry }); }
     return mesh;

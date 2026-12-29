@@ -52,7 +52,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   const sky = new Mesh(new SphereGeometry(1, 32, 24), skyMaterial(stage.light));
   sky.frustumCulled = false;
   sky.renderOrder = 10;
-  stage.scene.add(sky);
+  stage.ground.add(sky);
   const plainDef = grainLineMap.grounds[0];
   if (!plainDef) throw new Error('the grain line has no ground');
   const world = new World(stage, grainLineMap);
@@ -189,7 +189,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     update(frame, view, passed) {
       // The stamp of a first frame can be older than the clock it is held against.
       const dt = Math.max(0, passed);
-      stage.pace.feed(dt * 1000);
+      stage.keep(dt * 1000);
       frameNow = frame;
       if (frame) map = frame.scenario.map;
       if (frame && frame.scenario.regions !== folded) unroll(frame.scenario.regions);
@@ -232,7 +232,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       const at = frameNow ? placeOf(target, frameNow, rails) : null;
       return at ? wayTo(stage, at.x, at.y ?? 0, at.z) : null;
     },
-    get quality() { return stage.quality; },
+    get quality() { return stage.picked; },
     setQuality: (level) => stage.setQuality(level),
     resize: (w, h, r) => stage.resize(w, h, r),
     dispose() {

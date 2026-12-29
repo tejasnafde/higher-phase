@@ -76,7 +76,7 @@ function lanes(seed: number): Model {
   g.paint('#3f3a34', 'concrete').quad([-12, 0.065, 0.12], [12, 0.065, 0.12], [12, 0.065, -0.12], [-12, 0.065, -0.12]);
   const mass = new Solid();
   for (const s of [-1, 1]) mass.box(-12, 0, s * 5.4 - 3, 0, 4.9, s * 5.4 + 3).box(0, 0, s * 5.4 - 3, 12, 3.6, s * 5.4 + 3);
-  return { finish: 'solid', shade: 1, mass: mass.build(), lods: [{ geometry: g.build(), until: 330 }, { geometry: far.build(), until: 1100 }, { geometry: wide.build(), until: 14000 }] };
+  return { finish: 'solid', shade: 1, hides: 1, mass: mass.build(), lods: [{ geometry: g.build(), until: 330 }, { geometry: far.build(), until: 1100 }, { geometry: wide.build(), until: 14000 }] };
 }
 
 /** Old blocks of rooms along galleries: four floors, thirty metres by twelve. */
@@ -102,7 +102,7 @@ function chawl(seed: number): Model {
   }
   // Shops open to the street.
   for (let x = -w + 1.5; x < w; x += 3) g.paint(rnd.of([RED, '#c2b28c', '#3f6b7a', '#8a8a72']), 'tarp').quad([x - 1.4, 2.4, 7.6], [x + 1.4, 2.4, 7.6], [x + 1.4, 2.9, 6.2], [x - 1.4, 2.9, 6.2]);
-  return twice(g, far, 420, 14000);
+  return twice(g, far, 420, 14000, { hides: 1 });
 }
 
 export const PORT = {
@@ -124,7 +124,7 @@ export const PORT = {
     for (let f = 1; f < 7; f += 1) for (const x of [-6.4, 6.4]) g.box(x - 2.2, f * 3.2 - 0.1, 7, x + 2.2, f * 3.2 + 0.9, 8.1, 'n');
     g.paint('#1d1f20', 'enamel');
     for (const x of [-7, -5, 6, 8]) g.post(x, 22.4, 2, 0.7, 1.5, 9);
-    return twice(g, far, 420, 14000);
+    return twice(g, far, 420, 14000, { hides: 1 });
   },
   /** A mill: four floors of windows, a stair tower with a tank on it. Sixty metres by twenty-four. */
   mill: (): Model => {
@@ -143,7 +143,7 @@ export const PORT = {
     for (const y of [4.7, 9.5, 14.3]) g.box(-30.1, y, -12.15, 30.1, y + 0.3, 12.15, 'ud');
     for (let x = -30; x <= 30; x += 6.4) g.block(x, 0, 12.1, 0.8, 18.4, 0.4, 'nud');
     for (let i = 0; i < 6; i += 1) g.paint('#22282a', 'panes').within(-34.03, 0, 0, 90, (k) => k.quad([-1.2, 2 + i * 3.8, 0], [1.2, 2 + i * 3.8, 0], [1.2, 4.6 + i * 3.8, 0], [-1.2, 4.6 + i * 3.8, 0]));
-    return twice(g, far, 800, 14000);
+    return twice(g, far, 800, 14000, { hides: 1 });
   },
   /** The stack of a mill, sixty metres, eight-sided at its foot. */
   stack: (): Model => {

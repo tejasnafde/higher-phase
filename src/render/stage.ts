@@ -2,7 +2,7 @@
 // scene goes to a target with depth, the corners are darkened from that depth,
 // and one last pass sets the tones the way ink would.
 import {
-  BufferAttribute, BufferGeometry, Camera, Color, DepthTexture, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
+  BufferAttribute, BufferGeometry, Camera, Color, DepthTexture, Group, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
   NoBlending, OrthographicCamera, PerspectiveCamera, RedFormat, RGBFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, UnsignedIntType, Vector2, Vector3,
   WebGLRenderer, WebGLRenderTarget, type InstancedMesh, type Texture, type Vector4,
 } from 'three';
@@ -96,6 +96,8 @@ export class Stage {
   readonly light: Light;
   /** What is seen, and what only throws its shadow. */
   readonly scene = new Scene();
+  /** The land, all that stands on it and the sky over it. */
+  readonly ground = new Group();
   readonly shades = [new Scene(), new Scene()] as const;
   /** What walks and drives throws its shadow apart from what stands still. */
   readonly movers = new Scene();
@@ -129,7 +131,9 @@ export class Stage {
   /** Metres from the eye to what it looks at. */
   distance = 1;
   readonly pace = new Pace();
+  /** The grade it draws at, which can be lower than the one that was picked. */
   quality: RenderQuality = 'medium';
+  picked: RenderQuality = 'medium';
   private ratio = 1;
   private live: WebGLRenderTarget | null = null;
   private held = false;
@@ -150,6 +154,7 @@ export class Stage {
     this.renderer.setClearColor(new Color(0, 0, 0), 1);
     this.light = createLight(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
     for (const s of [this.scene, ...this.shades, this.movers, this.flat]) s.matrixWorldAutoUpdate = false;
+    this.scene.add(this.ground);
     this.cornerPass = new ShaderMaterial({
       name: 'corners', depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: AO_VERTEX,
       uniforms: { uDepth: { value: null }, uBack: { value: new Matrix4() }, uRange: { value: new Vector2() }, uScale: { value: new Vector2() }, uTexel: { value: new Vector2() }, uShare: { value: new Vector2() } },
@@ -231,8 +236,18 @@ export class Stage {
     this.expose();
   }
   setQuality(level: RenderQuality): void {
-    if (level === this.quality && this.film) return;
+    if (level === this.picked && this.film) return;
+    this.picked = level;
     this.quality = level;
+    this.pace.reset();
+    this.expose();
+  }
+  /** Takes the time of a frame. What is too slow at medium with the fewest pixels goes on at low, until the player picks a grade again: to and fro would be worse than either. */
+  keep(ms: number): void {
+    this.pace.feed(ms);
+    if (this.quality !== 'medium' || !this.pace.beaten) return;
+    this.quality = 'low';
+    this.pace.reset();
     this.expose();
   }
   /** Makes the film for the size and the grade. The film keeps its size while the pace changes; only less of it is used. */
@@ -259,6 +274,7 @@ export class Stage {
     const u = this.light.uniforms;
     (u.uShadow1 as { value: Texture | null }).value = this.shadows[1].target.depthTexture;
     (u.uShadowSize as { value: number }).value = grade.shadow;
+    (u.uSpare as { value: number }).value = grade.spare ? 1 : 0;
     this.camera.aspect = this.width / this.height;
   }
 

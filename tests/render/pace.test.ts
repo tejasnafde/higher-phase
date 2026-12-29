@@ -39,11 +39,27 @@ describe('pace', () => {
     }
     expect(turns).toBeLessThan(8);
   });
-  it('is not misled by a tab that slept', () => {
+  it('is not misled by a tab that slept or a level that loaded', () => {
     const p = new Pace();
-    for (let i = 0; i < 500; i += 1) p.feed(100);
+    for (let i = 0; i < 500; i += 1) p.feed(i % 40 < 3 ? 100 : 16.7);
     expect(p.step).toBe(0);
+    expect(p.beaten).toBe(false);
     expect(SHARES[0]).toBe(1);
+  });
+  it('believes frames of a tenth of a second when they do not stop', () => {
+    const p = new Pace();
+    let spent = 0;
+    while (!p.beaten && spent < 60000) { const ms = Math.min(100, 30 + 90 * p.share ** 2); p.feed(ms); spent += ms; }
+    expect(p.step).toBeGreaterThan(0);
+    expect(spent).toBeLessThan(10000);
+  });
+  it('says so when the fewest pixels are still too slow, and not when they are enough', () => {
+    const [slow, fair] = [new Pace(), new Pace()];
+    for (let i = 0; i < 400; i += 1) { slow.feed(25 + 25 * slow.share ** 2); fair.feed(6 + 25 * fair.share ** 2); }
+    expect(slow.beaten).toBe(true);
+    expect(fair.beaten).toBe(false);
+    slow.reset();
+    expect([slow.step, slow.beaten]).toEqual([0, false]);
   });
 });
 
