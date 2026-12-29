@@ -157,6 +157,10 @@ here ran at once, on the thread that draws. The next section says what is there 
   acted in this stage sees that it is ready and does not act twice. A newcomer gets the
   state and never has to work out what bots did.
 - **Alone,** the page is its own host.
+- **What it gave** (M1, Chromium 150, three runs, 16 regions, medians): the longest stall of the
+  drawing thread fell from 2,823 to 18 ms while bots think and from 148 to 18 ms at a round close. The
+  price: a command is applied after 267 ms, not 223, and a card preview is answered after 113 ms,
+  not 72, because each may wait for a turn that is being played. `scripts/bench/stall.mjs` measures it.
 - **Who may speak for a bot.** Acts of bots have a field of their own in a turn, and only a
   turn from the present host is read. A guest's message has no such field, and its commands count
   only for its own seat. The sim does not apply an act for a seat that a player holds, and none
