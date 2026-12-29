@@ -102,7 +102,8 @@ function build() {
   }
 }
 
-const displayOf = (d) => `${d.size.width}x${d.size.height} at scale ${d.scaleFactor}, ${d.displayFrequency || 'unknown'} Hz`;
+const sinceStart = (at) => `${((at - started) / 1000).toFixed(1)} s after the start`;
+const displayOf = (d) => `${d.size.width}x${d.size.height} at scale ${d.scaleFactor}, ${Math.round(d.displayFrequency) || 'unknown'} Hz`;
 
 function openLog() {
   try {
@@ -113,6 +114,7 @@ function openLog() {
   }
   log(`Higher Phase ${app.getVersion()}, build ${build()}, Electron ${process.versions.electron}`);
   log(`System: ${process.platform} ${process.getSystemVersion()} ${process.arch}, ${os.cpus()[0]?.model.trim()}, ${Math.round(os.totalmem() / 2 ** 30)} GB of memory`);
+  log(`Shell ready ${sinceStart(Date.now())}`);
   for (const d of screen.getAllDisplays()) log(`Display${d.id === screen.getPrimaryDisplay().id ? ' (main)' : ''}: ${displayOf(d)}`);
 }
 
@@ -121,7 +123,6 @@ let win = null;
 let page = {};
 
 // The page tells these through preload.cjs.
-const sinceStart = (at) => `${((at - started) / 1000).toFixed(1)} s after the start`;
 const HEARD = {
   firstFrame: ({ at, gpu }) => {
     page.gpu = gpu;
