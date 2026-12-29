@@ -10,7 +10,7 @@ In (a folder with, see THIRD-PARTY.md for sources and licences):
      ne_50m_{rivers_lake_centerlines,land}.json   Natural Earth
      etopo60.tif            ETOPO 2022, 60 arc-seconds, surface
      wikidata_people.json   people of first-level units, written by `world.py --people <folder>`
-Run: python -I assets/map/world.py <folder>   (numpy scipy pillow tifffile imagecodecs shapely>=2.1)
+Run: python -I assets/map/world.py <folder>   (numpy scipy pillow tifffile imagecodecs shapely>=2.2)
 
 Which seat a region belongs to is NOT written here: src/render/planet/seats.ts holds that, and it can be
 changed without a new bake. The headings in the table below only help to find a line.
@@ -384,6 +384,16 @@ SHARES = {
     'IND:Madhya Pradesh%malwa.W': .52, 'IND:Maharashtra%ghats.W': .27, 'IND:Maharashtra%ghats.E%marathwada.W': .37, 'IND:Maharashtra%marathwada.E': .36,
     'AUS:Western Australia%swan.N': .06, 'ETH:Oromiya%rift.W': .55, 'KEN:Rift Valley%kenya.N': .15, 'KEN:Eastern%kenya.N': .10,
 }
+# Millions, where Wikidata has none, or has the city of the same name and not the unit. No source: from memory of
+# the censuses, so whatever leans on them is marked as a guess.
+FIGURES = {
+    'BGD': {'Rangpur': 15.8, 'Rajshahi': 18.5, 'Khulna': 15.7},
+    'COD': {'Équateur': 8.5, 'Katanga': 12, 'Kasaï-Occidental': 6.5, 'Kasaï-Oriental': 7.5, 'Bandundu': 8.5},
+    'MAR': {'Grand Casablanca': 4, 'Tanger - Tétouan': 3.2, 'Meknès - Tafilalet': 2.3, 'Souss - Massa - Draâ': 3.6, 'Taza - Al Hoceima - Taounate': 1.9, 'Doukkala - Abda': 2.1,
+            'Fès - Boulemane': 1.8, 'Tadla - Azilal': 1.6, 'Guelmim - Es-Semara': .5, 'Laâyoune - Boujdour - Sakia El Hamra': .35},
+    'GHA': {'Ashanti': 5.4, 'Northern': 2.9, 'Upper West': .8, 'Brong Ahafo': 2.7, 'Western': 2.9, 'Central': 2.4, 'Eastern': 2.9},
+    'ITA': {'Napoli': 3.1, 'Turin': 2.3, 'Firenze': 1}, 'UZB': {'Sirdaryo': .85, 'Surkhandarya': 2.6}, 'SYR': {'UNDOF': .001},
+}
 # Nobody lives here all the year, or only a garrison or a station does. The Congress holds these with the high seas.
 EMPTY = {'ATA', 'ATF', 'HMD', 'SGS', 'IOA', 'CLP', 'CSI', 'PGA', 'UMI', 'SCR', 'BJN', 'SER', 'SPI', 'BRI', 'ATC'}
 EMPTY_UNITS = {('CHN', 'Paracel Islands'), ('NOR', 'Bouvet Island'), ('AUS', 'Macquarie Island'), ('NZL', 'Antipodes Islands'), ('NZL', 'Auckland Islands'),
@@ -446,6 +456,10 @@ def side(name, compass):
             d = (b[0] - a[0], b[1] - a[1]); k = rough.uniform(-swing, swing)
             out += [((a[0] + b[0]) / 2 - d[1] * k, (a[1] + b[1]) / 2 + d[0] * k), b]
         pts = out
+    # Beyond its ends the line runs straight on, so that the two sides leave nothing out.
+    (x0, y0), (x1, y1) = pts[0], pts[-1]
+    if compass in 'NS': k = 60 if x1 > x0 else -60; pts = [(x0 - k, y0)] + pts + [(x1 + k, y1)]
+    else: k = 60 if y1 > y0 else -60; pts = [(x0, y0 - k)] + pts + [(x1, y1 + k)]
     way = {'N': (0, 40), 'S': (0, -40), 'E': (40, 0), 'W': (-40, 0)}[compass]
     return shapely.make_valid(Polygon(pts + [(pts[-1][0] + way[0], pts[-1][1] + way[1]), (pts[0][0] + way[0], pts[0][1] + way[1])]))
 
@@ -498,12 +512,14 @@ def figure(u):
 for c, own in by_country.items():
     seen = collections.Counter(u['q'] for u in own if u['q'])
     for u in own: u['km2'] = km2(u['shape']); u['raw'] = figure(u) / max(1, seen[u['q']]) if u['q'] else 0
-    known = [u for u in own if u['raw'] > 0]
+    known = [u for u in own if u['raw'] > 0 and u['name'] not in FIGURES.get(c, {})]
+    for u in own:
+        u['known'] = u in known
+        if not u['known']: u['raw'] = FIGURES.get(c, {}).get(u['name'], 0 if u['name'] else 1e-6)
     dense = sum(u['raw'] for u in known) / max(1, sum(u['km2'] for u in known))
     want = countries[c]['people'] if c in countries else 0
     # Units without a figure share what the others leave of the country, by their size.
-    blank = [u for u in own if not u['raw'] > 0]; left = max(0, want - sum(u['raw'] for u in known)); size = sum(u['km2'] for u in blank)
-    for u in own: u['known'] = u['raw'] > 0
+    blank = [u for u in own if not u['raw'] > 0]; left = max(0, want - sum(u['raw'] for u in own)); size = sum(u['km2'] for u in blank)
     for u in blank: u['raw'] = max((dense or 1) * u['km2'] * .2, left * u['km2'] / max(size, 1e-9))
     if blank and len({taken.get(id(u), {}).get('id') for u in own}) > 1: print(f'  {c}: no figure for', ', '.join(f"{u['name']} (given {u['raw']:.2f} m)" for u in blank))
     total = sum(u['raw'] for u in own)
@@ -534,6 +550,7 @@ a, b = tree.query([r['shape'] for r in regions], predicate='overlaps')
 for i, j in zip(a, b):  # where two units of the source overlap, the first in the table has it
     if i < j: regions[j]['shape'] = shapely.difference(regions[j]['shape'], regions[i]['shape'], grid_size=1e-4)
 whole = [MultiPolygon(parts(r['shape'])) for r in regions]
+whole = [MultiPolygon(parts(g)) for g in shapely.coverage_clean(whole, gap_width=.02)]
 print('outline is whole:', shapely.coverage_is_valid(whole))
 eased = shapely.coverage_simplify(whole, EASE)
 for r, g in zip(regions, eased):
@@ -547,7 +564,7 @@ for r, g in zip(regions, eased):
     r['shape'] = MultiPolygon(out)
 
 # ---- steps of a 65535th of the way round
-def step(x, y): return (round((x + 180) / 360 * 65535), round((y + 90) / 180 * 65535))
+def step(x, y): return (min(65535, max(0, round((x + 180) / 360 * 65535))), round((y + 90) / 180 * 65535))
 def back(p): return (p[0] / 65535 * 360 - 180, p[1] / 65535 * 180 - 90)
 def dense_ring(ring):
     """The ring in whole steps, with long runs cut to a degree in the same places from either side."""
@@ -572,12 +589,23 @@ for i, r in enumerate(regions):
 print('edges with two owners on one side:', sum(len(v) > 1 for v in owner.values()))
 SEA, LAKE, SEAM = 65535, 65534, 65533
 shore = shapely.prepared.prep(lakes.buffer(.1))
+# Water shut in by land is a lake, but for the seas whose straits are narrower than the outline can show.
+INNER_SEAS = [Point(*c) for c in ((34, 43), (36.6, 46), (28.1, 40.75), (19.5, 58), (20, 62), (52, 27), (38, 20), (15, 43), (-76.3, 38), (133, 34.3))]
+shut = []
+for p in parts(shapely.union_all([r['shape'] for r in regions])):
+    for h in p.interiors:
+        g = Polygon(h)
+        if not any(g.contains(c) for c in INNER_SEAS):
+            shut.append(g)
+            if g.area > .02 and not g.intersects(lakes): print(f'  a hole that is no lake: {g.area:.3f} square degrees at', [round(c, 1) for c in g.representative_point().coords[0]])
+shut = shapely.prepared.prep(unary_union(shut).buffer(.02))
 def beyond(a, b):
     o = owner.get((b, a))
     if o: return o[0]
     if a[0] == b[0] and a[0] in (0, 65535): return SEAM
     (x0, y0), (x1, y1) = back(a), back(b)
-    return LAKE if shore.contains(Point((x0 + x1) / 2, (y0 + y1) / 2)) else SEA
+    m = Point((x0 + x1) / 2, (y0 + y1) / 2)
+    return LAKE if shore.contains(m) or shut.contains(m) else SEA
 arcs, length = [], collections.Counter()
 for i, q in rings:
     e = [beyond(a, b) for a, b in zip(q, q[1:] + q[:1])]; n = len(q)
@@ -617,14 +645,16 @@ for g in ice:
         if p.bounds[3] < -60 and p.area > .5: face(NOBODY, shapely.make_valid(p.simplify(.1)))
 
 pack = lambda a, kind: base64.b64encode(np.asarray(a, dtype=kind).tobytes()).decode()
-vert, vat, tri, tcell = [], {}, [], [0]
+# Corners are kept cell by cell and counted from the first of the cell, so that two bytes are enough for each.
+vert, tri, small_tri, tcell, tfirst = [], [], [], [0], [0]
 for c in range((360 // CELL) * (180 // CELL)):
+    vat, first = {}, len(vert)
     for i, q in grid.get(c, []):
         for p in q:
             k = (i, p)
             if k not in vat: vat[k] = len(vert); vert.append((*p, i))
-            tri.append(vat[k])
-    tcell.append(len(tri) // 3)
+            tri.append(vat[k]); small_tri.append(vat[k] - first)
+    tcell.append(len(tri) // 3); tfirst.append(len(vert))
 rivers = []
 for f in load('ne_50m_rivers_lake_centerlines'):
     if f['properties']['scalerank'] > 5: continue
@@ -633,7 +663,7 @@ for f in load('ne_50m_rivers_lake_centerlines'):
         q = [step(*c[:2]) for c in l.coords]
         if l.length > .8: rivers.append(q)
 doc = {'cell': CELL,
-       'vertices': pack([v[:2] for v in vert], '<u2'), 'owners': pack([v[2] for v in vert], '<u2'), 'triangles': pack(tri, '<u4'), 'cells': pack(tcell, '<u4'),
+       'vertices': pack([v[:2] for v in vert], '<u2'), 'owners': pack([v[2] for v in vert], '<u2'), 'triangles': pack(small_tri, '<u2'), 'cells': pack(tcell, '<u4'), 'cellCorners': pack(tfirst, '<u4'),
        'arcSides': pack([(a, b) for a, b, _ in arcs], '<u2'), 'arcStarts': pack(np.cumsum([0] + [len(p) for *_, p in arcs]), '<u4'), 'arcPoints': pack([c for *_, p in arcs for c in p], '<u2'),
        'riverStarts': pack(np.cumsum([0] + [len(p) for p in rivers]), '<u4'), 'riverPoints': pack([c for p in rivers for c in p], '<u2')}
 json.dump(doc, open(f'{OUT}/shapes.json', 'w'), separators=(',', ':'))
@@ -676,12 +706,12 @@ m_high, m_rough, m_dry = mean(np.maximum(level, 0)), mean(rough), mean(desert)
 def terrain(i, r):
     y = abs(r['at'][1])
     if r['id'] == 'greenland': return 'ice'
-    if m_dry[i] > .5: return 'desert'
+    if m_dry[i] > .64: return 'desert'
     if y > 61: return 'cold'
-    if m_high[i] > 2600: return 'high plateau'
-    if m_rough[i] > 42: return 'mountain'
+    if m_high[i] > 3000: return 'high plateau'
+    if m_rough[i] > 80: return 'mountain'
     if m_high[i] > 850: return 'plateau'
-    if m_rough[i] > 15: return 'hill'
+    if m_rough[i] > 32: return 'hill'
     return 'plain'
 
 cities = []
@@ -702,4 +732,5 @@ for i, r in enumerate(regions):
                   'terrain': terrain(i, r), 'people': round(m, 1) if m >= .1 else round(m, 3), 'peopleFrom': r['how'], 'peopleYear': r['year'], 'km2': round(size / 1000) * 1000})
 with open(f'{OUT}/regions.json', 'w', encoding='utf8') as o: o.write('[\n' + ',\n'.join(json.dumps(f, ensure_ascii=False, separators=(',', ':')) for f in facts) + '\n]\n')
 for n in ('regions.json', 'shapes.json', 'cities.json', 'relief.webp'): print(n, os.path.getsize(f'{OUT}/{n}'))
+for i, f in enumerate(facts): print('#', f['id'], f['terrain'], round(m_high[i]), round(m_rough[i]), round(m_dry[i], 2))
 print(collections.Counter(f['terrain'] for f in facts), collections.Counter(f['peopleFrom'] for f in facts))

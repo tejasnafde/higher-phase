@@ -54,6 +54,13 @@ function bytes(text: string): ArrayBuffer {
 const shorts = (text: string): Uint16Array => new Uint16Array(bytes(text));
 const longs = (text: string): Uint32Array => new Uint32Array(bytes(text));
 
+/** Corners are packed as counted from the first of their cell; here they are counted from the first of all. */
+function cornersOf(small: Uint16Array, cells: Uint32Array, firsts: Uint32Array): Uint32Array {
+  const out = new Uint32Array(small.length);
+  for (let k = 0; k + 1 < cells.length; k += 1) for (let i = (cells[k] as number) * 3; i < (cells[k + 1] as number) * 3; i += 1) out[i] = (small[i] as number) + (firsts[k] as number);
+  return out;
+}
+
 /** What lies on the other side of an arc when it is no region. */
 export const SEA = 65535;
 export const LAKE = 65534;
@@ -65,7 +72,7 @@ export const SHAPES = {
   cell: packed.cell,
   vertices: shorts(packed.vertices),
   owners: shorts(packed.owners),
-  triangles: longs(packed.triangles),
+  triangles: cornersOf(shorts(packed.triangles), longs(packed.cells), longs(packed.cellCorners)),
   /** The first triangle of each cell, row by row from the south. */
   cells: longs(packed.cells),
   /** The region left of each arc, and what is right of it. */

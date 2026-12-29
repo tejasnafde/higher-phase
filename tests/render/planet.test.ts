@@ -38,6 +38,12 @@ describe('the regions of the world', () => {
     expect(all).toBeLessThan(7750);
     for (const r of REGIONS) { expect(r.people, r.id).toBeGreaterThan(0); expect(r.people, r.id).toBeLessThan(150); expect(['country', 'share', 'guess']).toContain(r.peopleFrom); expect(r.peopleYear).toBeGreaterThan(2008); }
   });
+  it('leave no land out', () => {
+    // The land of the Earth is about 149 million square kilometres, 14 of them Antarctica; the large lakes are left out here.
+    const all = REGIONS.reduce((s, r) => s + r.km2, 0) / 1e6;
+    expect(all).toBeGreaterThan(131);
+    expect(all).toBeLessThan(136);
+  });
   it('are neighbours of each other both ways, and of none that is not there', () => {
     for (const r of REGIONS) for (const n of r.near) {
       expect(n).not.toBe(r.id);
