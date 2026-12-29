@@ -1,29 +1,39 @@
 # The global campaign: how everything interacts
 
-**Version two, 2026-12-29. A proposal for the owner to correct.** The lead wrote version one. Neon, Fable and Opus each wrote
-a theory of their own before opening it, and then attacked it (`docs/panel/`). This version keeps what survived. The last section
-says who proposed what, what was dropped and why. Astra attacks this version next. What the owner has ruled is marked
-(owner). DESIGN.md describes each system. This file is about what runs between them. Where the two differ, this one is not yet decided.
+**Version three, 2026-12-30. A proposal for the owner to correct.** Version two failed its own first test. This one keeps its theory and
+changes what it was wrong about. It takes in the owner's rulings of 2026-12-30, Astra's review (`docs/panel/astra-review.md`), two rounds of the toy
+world (briefs 17 and 18), the briefs on machines (19, 19b), culture (20), climate (21) and events (22), and the history (`HISTORY.md`). What the owner has ruled is
+marked (owner). DESIGN.md describes each system. This file is about what runs between them. Where the two differ, this one is not yet decided.
 
-**Tested and not yet sound (2026-12-30).** The toy world (`docs/research/17-toy-world.md`) ran this version: a plan written before the
-game does as well as a careful player, and moving existing plant, the owner's central decision, changes almost nothing. Two of
-the eleven tests below pass. The likely cause is that the goals say what must stand everywhere, so all good players build the
-same world. Changes are being tried in the model. Version three follows from what they show and from Astra's review. Build
-nothing on the rules below that these results touch.
+## What changed since version two
+| Version two | Version three | Why |
+|---|---|---|
+| Goals said what must *stand* everywhere, so all good players built one world | Goals say how people must *live*. Many worlds can give it | Owner; in the toy world at least three different roads then arrive (brief 18) |
+| Each goal on its own five-year clock | One full year of real life, without the old orders, with every goal true together | Astra, agreed by the owner |
+| Judged by the last day | Judged by the road as well: how long people waited, and who waited longest | Brief 18: the end cannot tell a good table from a fixed plan. The road can |
+| Moving plant was the central decision in words only | New kits are few for ten years, and a great deal of plant stands idle in the wrong places | Owner; brief 18: without moving, people wait 36 to 40 percent longer |
+| The climate was a counter | Heat takes working hours from round one, and healing is slow | Owner; brief 21 |
+| Culture lay in pieces inside trust and learning | Six old habits, changed place by place | Owner; brief 20 |
+| No chance except weather | Events with causes, and four long blows in each world | Owner; brief 22 |
+| Nothing on thinking machines | A tool that hides its own gaps. How good it is differs by world | Owner; briefs 19 and 19b |
+| Reserves and governing could be topped up and forgotten | A spare must arrive in time. A council shift settles one named order | Astra. **Neither helped when tested in a simple form**, see "How we prove it" |
 
-## Ruled by the owner on 2026-12-30, for version three
-- **The ending** is Astra's: no countdown. Each goal is proved by one full year of people really living that way, without the
-  old orders. All must be true together at the finish. A breach reopens only that goal. The table may keep playing afterwards.
-- **Worlds may differ.** Dense cities with sparse villages is as good an answer as many small towns, as long as the whole globe is
-  a good place for people to live and anyone may migrate who wants to. That is a condition of winning, not a side goal.
-- **Climate is a system, and so is its reversal.** Warming, its harms and the slow work of bringing it back touch every other
-  system. Today it is only counted (carbon room, water, soil), and in the toy world it never mattered. That is a fault.
-- **Culture is a system:** education, re-education and cultural revolution, tied to every other system. Today pieces of it sit
-  inside trust, learning and governing.
-- **Events, in the manner of the Paradox games,** for chance and surprise. DESIGN.md, "Merged from v0", had dropped them. They
-  come back: what may happen, and how likely it is, depends on the state of the world, and an answer has consequences later.
-- **Automation and AI** need a theory of their own before they get rules.
-- **There is a history** of how the revolution won, and the opening of 2030 follows from it.
+**What is still unproved.** By version two's own first test this theory has failed twice: a fixed plan ends the forty years as well as a careful player.
+That model has one mind at the table and 100 of its 110 figures are invented. Nobody has tested ten people. **Build none of the campaign's new rules before the third
+round of the toy world.**
+
+## Waiting for the owner
+The text below is written with the lead's proposals, marked (proposed). Any of them can be turned round without rewriting the rest.
+1. **Taiwan** sits with China and Mongolia under a written compact, and votes again in 2035. The other choice is the Pacific Arc.
+2. **Our own offices can wrong people,** through neglect only. The wrong is named and must be put right.
+3. **China from 1966 to 1976:** the question was real, the harm was real, the method failed.
+4. **Former owners keep their vote** and their right to speak.
+5. **A movement from below can vote the player out** for one term.
+6. **How much thinking machines can do differs from game to game,** and every world can be won without them.
+7. **The climate goal is that the planet is healing,** and not a return to 1.5 degrees.
+8. **Shading the sun** can be proposed and fought over. It never counts as healing.
+
+Also open, from the history: warheads disabled and under mixed guard, the Congress in Dar es Salaam, and an opening in 2030 although three years is fast.
 
 ## The theory in one sentence
 **The world's working day is divided again, until nobody's day is spent to keep another's short.**
@@ -34,6 +44,34 @@ mental and physical labor, has vanished" (Marx, *Critique of the Gotha Programme
 
 There is one principle and one limit. The limit is the planet. It is nobody's hours, and no hours can buy it.
 
+## Winning
+**Seven goals. Each says how people live, and none says what must stand.**
+
+| Goal | It is true when |
+|---|---|
+| **The short day** | No working group works more than four hours, paid and unpaid together |
+| **Needs are free** | Food, home, water, power, care and school reach everyone without payment |
+| **The planet is healing** (proposed) | More carbon is taken in than given out, and it is cooler than five years before. Soil, water and forest have stopped falling everywhere, and rise in two thirds of the places that opened damaged. No veil in the sky holds the heat down |
+| **Good places everywhere** | The gaps between regions and between groups are small. **Anyone who wants to move can, and nobody has to** (owner) |
+| **The old powers are gone** | Every emergency power has ended, because its task ended or because people now do the work by themselves |
+| **Peace** | No armed district is left, and no force stands apart from the people |
+| **People govern** | Every group has the hours to meet, propose and recall, and does it |
+
+- **Proof is one full year** in which people really lived that way, without the old orders. A vote alone proves nothing.
+- **The win comes at the end of the first year in which all seven are true together.** A breach reopens only its own goal and shows the next date at which it can be proved. Since all must be
+  true at the finish, this comes to one common year. There is no countdown and nothing to sit through (Astra; owner).
+- Nobody has to invent an emergency to show that a power is unneeded. If its task has ended, it closes.
+- **The table may go on playing (owner).** A recorded win stands.
+
+**Dense city or many small towns? Both can win (owner).** A place is good when the people there have a home above the flood, water, food, care, school, work in safe heat, a short
+journey, company, and a way to leave and to come back. A city of canteens and a country of villages with fast trains can both give that. They need different works, and that is what makes roads differ.
+
+**The account at the end (proposed).** Beside the win it shows **how long people waited**: the hours a day above four, over all forty years, by group. In the toy world women waited longer than men in every group, and women
+who had been kept out waited longest, whoever played. A table that wins in year 34 on the backs of those women should be able to see it. It is an account and not a mark out of ten.
+
+**Defeat.** DESIGN.md's three causes, with one changed (proposed). "An irreversible threshold is crossed" has probably happened before the game opens: the warm-water reefs. Instead: heat above 2.5
+degrees, or food for half the world's people below the floor for two years.
+
 ## The freed hour
 A kitchen opens, a tap runs, a machine is mastered, and somebody's hours come free. They can go to four places:
 
@@ -43,6 +81,9 @@ A kitchen opens, a tap runs, a machine is mastered, and somebody's hours come fr
 | **Building** | Works, homes, land and forest brought back. More hours come free later | Nothing gets easier |
 | **Learning** | Crews who can run what was built, and teach others | New works stand half idle. A few experts hold everything |
 | **Governing** | Councils, recall, inspection by turns, rival plans from below | Nothing happens for years. Then an office decides in people's place |
+
+**This is an account and not four buttons (Astra).** If nobody can take the shift and the council is staffed, the hour goes to rest by itself. A question is put to the player only when two uses
+want the same people at the same time.
 
 This is the owner's trade-off, people now against more people later, in a unit that is not money.
 
@@ -113,6 +154,9 @@ So a team that does well still has politics to do.
 **Armed bands live in the third loop.** They feed on causes left open: land, jobs, a promise broken. Closing the cause starves them. Force
 holds a district at once, costs hours, and leaves a body standing apart from the people that must later be dissolved.
 
+**Governing is work on something.** A council shift settles one named order before it leaves: it inspects the yard, hears the night shift, changes the train (Astra). Hours beyond what is open to
+settle do nothing, and one hour never counts both as rest and as duty.
+
 **Town and country can fall out inside the first loop.** Farmers who hold their own land send grain and expect pumps, cloth and tools. If those do not come,
 they sow less next year. Paper co-operatives do not help. Vietnam's party found many "established only for form's sake" (*Sixth National Congress
 Documents*). Machines, mutual benefit and example do.
@@ -162,6 +206,14 @@ There are five ways for one place to touch another. Players see them as three ki
 2. if there is none, in somebody's extra hours;
 3. if nobody gives them, by a need that goes unmet.
 
+This order is what happens if nobody says otherwise. A council may protect its last spare for a named use, or offer a shift first (Astra).
+
+**A reserve pays only if the right part arrives before the last useful shift.** It travels on the same track as everything else. A full store next door does work. A full store
+beyond a washed-out bridge does not.
+
+**A promise released goes back to the queue.** Whoever gives up a booked path cannot hand it to a friend: the next claim in order gets it, unless those who lose by a change sign for it (Astra).
+Otherwise favours would turn into money.
+
 **So a blow travels twice.** First through goods, link by link. Then through people: whoever paid without being asked also loses trust, and the next call finds
 fewer hands. If a reserve pays, the second journey never starts. Marx puts "reserve or insurance funds to provide against accidents,
 dislocations caused by natural calamities" before anything is consumed (*Gotha*, Part I). Keeping one is a real choice, because the same steel could have built a kitchen.
@@ -191,6 +243,10 @@ voted down, is shown to have been right. *What would have stopped it?* A store o
 ones running. The seat in Lima could have chosen either, years before.
 
 ## The world at the opening
+`HISTORY.md` tells how this came about, and each opening fact has an event behind it. Five months of siege taught people to hide stores and say little. Seed was taken by committees who meant well, and
+about 40,000 people were held without a hearing. That is why trust begins low, and lowest in the places where it happened. Bands stand where soldiers came home without work. The old deliveries sailed on under an
+agreement that ends on the first day of the game, so the drain stops in round one.
+
 Ten seats from brief 03 (or about sixteen). Each has something the others need, a contradiction no transfer can solve, and an early
 success. This is where the branches sit.
 
@@ -199,9 +255,9 @@ success. This is where the branches sit.
 | North America | Grain, machines, research | Trust, public transport, labour it no longer imports | Use less while giving land back |
 | Europe | Machine tools, lithography, rail | Power, hands | Its good life was partly paid for by others |
 | Northern Eurasia | Metals, energy, planning experience | Homes and towns not built on oil and gas | It knows planning best, bad habits included |
-| China and Mongolia | The largest works, solar, rail builders, chips from Taiwan | Clean power, rest | Workshop of the world: lead or level? |
+| China and Mongolia | The largest works, solar, rail builders, chips from Taiwan (proposed) | Clean power, rest | Workshop of the world: lead or level? |
 | South Asia | Hands, science, peasant organisation | Water, homes, kitchens | Women's hours and Dalit skill locked away |
-| Pacific Arc | Chips, ships, rice | Safe coasts, land for food | Core and periphery in one seat |
+| Pacific Arc | Ships, chip tools and materials, rice | Safe coasts, land for food | Core and periphery in one seat |
 | West Asia and North Africa | Energy skill, sun, ports | Water, food | It must be the first to leave what it lives on |
 | West and Central Africa | Metals, forest that must stand, youth | Grid, rail between neighbours and not only to ports | The world wants both its ore and its forest |
 | Eastern and Southern Africa | Metals, sun, wind, southern industry | Light in villages, repair shops | An industrial enclave that can lift or drain |
@@ -228,6 +284,7 @@ bourgeoisie as a class.
   depends on them and on whether the first year is run well.
 - A small landlord, a widow who lets one room and a hotel chain are not one class. The home a person lives in is theirs to live in.
   The rest goes on the common list.
+- They keep their vote and their right to speak (proposed). They lose property and command, and not their voice.
 
 ## Where people live and where they work
 Capital piled work where it paid and made people travel or crowd. A plan can choose both ends (owner).
@@ -246,41 +303,126 @@ Capital piled work where it paid and made people travel or crowd. A plan can cho
 
 This is also how uneven development evens out over decades, which it cannot do within one short scenario (owner).
 
-## Forty years without a script
-- **Carbon room and groundwater are counted from round one,** each with a visible end. Steel and cement spend that room too. The real question is how to spend
-  the last coal on the works that end the need for coal.
-- **Powers are retired field by field,** as each need ends, beginning in the first decade. No great letting go is saved for the end.
-- **Goods are freed one at a time,** when there is really enough. Mao on doing it too early: "By not paying for food we ate ourselves into a crisis"
-  (*Reading Notes on the Soviet Text*).
-- **The ending is open.** DESIGN.md says a win must hold for two whole plan periods. Read as one block, that makes the last ten years a time of putting out
-  fires, with no reason to improve anything (owner). Proposed instead: **each goal keeps its own clock.** Free food may prove itself from year 12 while the grid is
-  still being built. Goals already met go on proving themselves while you work on the rest. The hardest goals come last, and they are acts, not upkeep:
-  voting away the last power, freeing the last good. The last clock is one plan period and not two. A table that is ahead finishes early, and the ending tells how far past
-  the goals it went. The clocks are not decided. **After the ending a table can keep going in the same world (owner),** as in Hearts of Iron 4 and
-  Civilization 6. The account is already written, and nothing done later can take the win away.
+## The planet: heat now, healing later
+**The world of 2030 stands at about 1.5 degrees.** The room for carbon is about 350 billion tonnes if warming is to stop at 1.7: some eight years at the pace before the slump. (Brief 21 has 330 without the slump of the
+revolution. With the history's 40, 35 and 31 billion tonnes for 2027 to 2029 it is about 350. For 1.5 degrees the room is spent, or nearly: the sources differ.) Emissions fell because plants stood dark, and they rise again as life improves.
 
-**A quiet map is not a win.** Quiet can mean that people run things themselves, that nobody dares to speak, or that a rich region has turned its back. The
-difference can be seen. In a healthy region rival plans are tabled, recalls are used, posts change hands, and the worst-off propose things. A region with none of
-that shows a warning. What must fall is the number of orders, together with the gaps between groups and between regions.
+- **It bites from round one, as hours too hot to work.** In much of South Asia and Africa heat already takes about an hour from a farm worker's day. Shade, night work, machines and better homes win part of it back.
+- **For ten years the good road and the bad one feel the same.** What differs is who is safe. Whether a great rain kills depends on the dam, the drain, the warning and the home.
+- **Three levers, in the order each table chooses.** *Coal* is the largest cause, and its smoke also shades us, so closing it alone warms the world for some years. *Methane* from rice, herds,
+  leaks and dumps is the quick lever, felt in about ten years. *Shelter* saves people while the other two work.
+- **Healing is slow and uneven.** Wet peat takes ten years, soil a generation, forest a lifetime. Machines that take carbon from the air are a small help late, when power lies idle at noon.
+- **A good game peaks near 1.75 degrees about 2050 and stands near 1.65 in 2070, falling.** The sea still rises, and most reefs and many glaciers are gone. The ending says so.
+- **A tonne to be removed later never pays for a tonne burnt now.**
 
-## What one person decides
-A seat has about thirty regions. Nobody can run thirty grain lines.
+**Moving is free and never a cost on any screen (owner).** The game puts its questions to the place left behind, not to the person. *Chosen* and *agreed* moves are fine. *Forced* means the
+place failed people, and they were not asked in time or had nowhere ready. *Held* means they want to go and cannot. The last two must be nought for the year that wins. Locked doors turn "agreed" into "forced" and "held", so they cannot win it.
+
+## How people change
+**Culture is what people do when nobody orders it.** So the game keeps two things apart: what is *said* and what is *done*. There is no culture meter. Each region has six old habits, each at one of four steps: taken for
+granted, questioned, tried, custom.
+
+| Old habit | The new custom | Seen in |
+|---|---|---|
+| Housework is women's | Care is everyone's work | Unpaid hours, by sex |
+| Keep something back | Tell it early | The books against the yard |
+| The office knows best | Office by turns | Recalls, proposals from below |
+| Head above hand | Those who run it can change it | Who holds which trade |
+| Ours first | Whoever is worst off goes first | Plant kept idle; the welcome |
+| Mine first | Common things are cared for | Private payments, land and homes |
+
+- **A step needs three things to meet:** the means (the kitchen is open), an example near enough to visit, and an argument in which both sides spoke. If one is missing, no amount of hours helps.
+- **Two good roads.** Build the thing and let the custom follow, or win the argument and let people demand the thing. Each needs the other's half before it holds.
+- **Force changes only what is said.** The report turns good at once, the yard hides more, and the habit falls back lower when the order ends. No goal can be proved meanwhile.
+- **Children take over what was done around them, not what they were told.** Those born in 2030 reach the councils about 2048. The first years weigh most and pay last.
+- **Teaching runs both ways.** "It is essential to educate the educator himself" (Marx, *Theses on Feuerbach*, 3). City youth who work a season on the land come home changed.
+- **Re-education is for everyone, and nobody is a case.** Former owners learn in the crew they join. Followers of a band get their cause settled first. Officials who hid a report answer to the people it was about. Comfortable
+  regions go and see who paid for their comfort.
+- **There is no command for torture, shaming, forced confession, punishment by birth, or jail without a court.** A neglected office may still do such things (proposed). It is then a wrong with a name, to be stopped and repaired.
+- **A cultural revolution cannot be ordered.** It starts by itself where an office has long decided for people and the young have free hours. The player may open the doors to it, shut them, or misuse it against
+  a rival. It has a question, an elected committee, courts that sit and an end date. It can vote the player out for a term (proposed), and nothing else wins back a captured region so cheaply.
+
+## Machines that write and machines that work
+**No machine frees the world by itself.** Most of the world's work is in fields, kitchens, cleaning and workshops. Pumps, tractors and common kitchens, shared out, shorten the day most.
+- **What we inherit** is mostly power, wires and buildings. The first question is which halls stay lit and what homes get instead. Halls for advertising and trading stop at once.
+- **What they save differs by world, and nobody knows it at the opening (proposed):** about 5, 20 or 60 minutes of the world's average day. The highest needs capable robots after 2045, and those need factories, copper, chips, power and crews
+  that kitchens and tractors want too. Trials show which world this is, over years 5 to 25.
+- **Every world can be won with no hall lit.** The pace of the game is set on that road.
+- **A machine's draft hides its own gaps.** Where nobody reported, it fills in a likely figure. Nobody lied and nobody knows. So the same tool is right where trust is high and wrong where people hide things.
+- **A machine holds no mandate.** It cannot vote, sign or be recalled, and its work never counts as governing. This is a fourth wall, beside the three against money. A decision about a person has a named signer and an appeal.
+
+## Chance
+**Chance decides when. The state of the world decides how likely and how bad.** *(Owner: events in the manner of the Paradox games.)*
+- **Nature's dice** are thrown for every place in every round and are never softened. The same storm comes whatever anyone did. If the dam was mended, it holds.
+- **People's stories** come when a seat has been quiet: an invention, a quarrel, a recall, a birth. About 19 for a player in a campaign, never two within five rounds.
+- **Four long blows** of two to six years are dealt to each world, one in each decade: a new fever, wheat rust, a lost chip line, a river that moves its bed. Preparation can halve them.
+- **Every event is a place and a person, and keeps its receipt:** the odds, what raised them, who did that and when, and whether it would have come anyway.
+- **An answer costs hands, hours or things.** The cost is shown before you choose. If nobody answers, the council does, and the card says how. A third of the deck or more is good news.
+- The game's own previews and bots are told the odds and never the roll.
+
+## How the systems lean on each other
+Read across: what the row does to the column. Each cell is one rule or one effect, and test 4 asks whether cutting it would change anybody's choice.
+
+| | Work and works | Ground and heat | People and councils | Habits | Thinking machines |
+|---|---|---|---|---|---|
+| **Work and works** | Machines make machines | Steel, coal and cement warm; moved plant spends little | A short day fills the council | A kitchen makes a new custom possible | Power, chips and copper |
+| **Ground and heat** | Hot hours are lost; the best crop moves | Dry forest burns | Water is what councils meet about first; a flood invites orders | Festivals and crops shift; drought asks who goes first | Halls drink water in dry years |
+| **People and councils** | True reports waste less | They know which well is dry | A kept promise fills the next call | An open quarrel, decided, moves a habit | Someone must check, and say no |
+| **Habits** | Unpaid work is shared; plant is offered before it is asked for | What people eat and burn | Bad news comes early | Each custom won opens the next question | Whether signing is reading |
+| **Thinking machines** | Office hours, later perhaps robots | Forecasts, against the power they use | More languages at the table, or nobody at it | Skill by hand fades | Everyone shares one fault |
+| **Chance** | A foundry breaks | Storm, drought, rust | A letter, a strike, a recall | A film, a hoard, a movement | The same error everywhere on one morning |
+
+**One thread through all of them (invented).** *Coal shuts in the Damodar valley. The air clears and the haze goes, so the hot weeks get worse. Cane cutters stop at ten. The mill runs a third empty, so its council asks for cutting machines, and the
+nearest idle ones stand in Queensland. The town there will lend them if its fitters may bring their families. In the mill town the men are home by noon in the hot season, and the common kitchen has a cook too few. Someone at the meeting
+says so. The district's water figures look calm that year. They were drafted by machine, and two villages had stopped reporting.* A player can enter this at any point and do something about it.
+
+## What differs from one world to the next
+If every world were alike, one plan would do. The seed draws these. The first four are known at the opening, and the rest must be found out:
+1. what stands idle, where, and in what state;
+2. which stores are full, and which wells are low;
+3. where the seed was taken, and so where trust is lowest;
+4. where the bands are;
+5. how much the smoke was hiding, and so how fast heat comes when coal shuts;
+6. what the thinking machines are bad at, and how far they will ever go;
+7. the four long blows: kind, place, length;
+8. how a town answers when it is asked for its works.
+
+The history stays the same. In the toy world worlds that differ were the nearest thing to a cure, **on average only.** In the middle game player and plan still tied.
+
+## One seat at a table of ten
+A seat has about thirty regions. Nobody can run thirty grain lines, and **no one person should be able to run the table.**
 - **Councils run the everyday.** Each region sows, cooks, repairs and sends by itself, inside the common plan. How well depends on its free hours, skill and trust.
-- **Once every five years the Congress sets the big share:** how much goes to making machines and how much to lives now. That is eight decisions in a campaign. It is
-  not asked again each round, because one fixed answer would soon be found.
-- **Each round has one real decision,** about a place. A crew has come free: does it rest, build, learn or govern? One part, two projects: which one waits? A
-  neighbour asks for help: yes, no, or yes if. Quiet rounds run together.
-- **The biggest of these decisions is moving what already exists (owner).** One region has more plant than it needs and another has none. Whose surplus goes? Whose
-  crews take it down, carry it and put it up again, and what do they stop doing meanwhile? Then come the answers. The town that loses its works asks what it
-  will live from. The crews ask how long they are away from home. The receiving region asks who will teach it and who holds the spare parts. A neighbour asks why
-  it was not chosen. Nobody works the plant while it travels. Asked first and given something to go on to, the town sends its best crew along. Not asked, it
-  sends the machines without the people who know them.
-- **And you go in where it is stuck.** Anywhere on the globe you can zoom to the ground and build by hand, as on the grain line.
+- **Once every five years the Congress sets the big share:** how much goes to making machines and how much to lives now. Eight times in a campaign.
+- **A round has one matter, in two halves, when somebody else is touched.** I offer a crew. Your answer changes what it costs me. I may revise before the train leaves (Astra).
+  Without the second half the first would be a blind signature. A round in which nothing is asked runs on by itself.
+- **The departure pin.** Every order waits on the map at its train, with two lines: **what fails if I send, and what becomes impossible if I wait.** A partner can change either line with a signed offer. This is the heart of the screen (Astra).
+- **Everyone drafts at the same time.** Only orders that collide come to the floor, and only the seats they touch must sign. Silence leaves the standing order in force. With few people at the table, a crossing
+  that touches a human waits for that human and is not settled among bots.
+- **Bots are never made stupid to give you a job.** They need the same signatures as you.
+- **You go in where it is stuck.** Anywhere on the globe you can zoom to the ground and build by hand, as on the grain line.
 
 **Your work changes over time.** Early on you send orders. Later you answer proposals from below, and you can be recalled yourself.
 
-What a player should remember a year later: one woman's day as a clock face, 2030 beside 2070. The dry year in Taiwan arriving in Punjab. The quiet region that turned out
-to be captured, or the power the table voted away and never needed again.
+**The veteran problem.** Good habits play the toy world well. So one experienced player could tell nine friends what to do. The remedies here are that all draft at once, that the seat touched must sign, and that each seat has more places than one stranger can
+follow in the time. They are only a hope until ten seats are tested.
+
+What a player should remember a year later: one woman's day as a clock face, 2030 beside 2070. The dry year in Taiwan arriving in Punjab. The night the lamps went off for the comet. The quiet region that turned out to be captured, or the power the
+table voted away and never needed again.
+
+## Moving a works
+**The central decision of a round (owner): whose surplus, taken down, carried and put up by whose labour, and how each of them answers.**
+For ten years new machines are few. Capital left plant idle in the wrong places. So most of what a poor region gets first is taken from where it stood.
+
+| Who answers | What they may say | What it changes |
+|---|---|---|
+| **The town that gives** | Take it. After the winter. Only if something else comes here. No | When it leaves, and whether its best people go along |
+| **The crews** | How long are we away? Who takes down the next one? | Which other job waits |
+| **The place that receives** | Send teachers. Tools are enough, we have learnt it. Not before the harvest | How soon it runs at full rate |
+| **The neighbour passed over** | We lend the wagons if our apprentices may join. Or: why them? | The next move, and trust |
+
+- Nobody works the plant while it travels. Both ends see the first service they will miss.
+- **It must feel different the tenth time.** Former pupils can teach, the town that gave gets its motors repaired by the town that received, and the old fitters are retiring.
+- An idle plant with no other use is a gift. The game does not force a quarrel over it.
 
 ## What a scenario is, then
 **A window cut out of this world.** The same places, people, goods and rules; the rest of the world stands still at the window's edge
@@ -291,48 +433,63 @@ as fixed deliveries and requests. So:
   after the campaign's links stand.
 
 ## New rules this needs
-Everything else is already in the simulation: goods, processes with hours, sites, stores, trains with slots, building, weather, a stock with a limit, orders,
-pledges, votes.
+Already in the simulation: goods, processes with hours, sites, stores, trains with slots, building, weather, a stock with a limit, orders, pledges, votes.
 
 | Rule | In one line | From |
 |---|---|---|
-| **A council that runs its region** | Today's bots, about 300 of them at once. **The largest risk in this file** | Version one; Opus on the risk |
-| Where freed hours go | Rest, building, learning, governing, by group | Fable, Opus |
-| Who pays | Reserve, then hours, then need, and trust if unasked | Opus, Fable |
-| Land and its exchange | Who holds it, what came back for the grain, what is sown next | Neon |
+| **A council that runs its region** | Today's bots, about 300 of them at once. **The largest risk in this file** | Version one |
+| Moving a works | Take down, carry, put up, teach; four answers | Owner |
+| Where freed hours go | An account by group, with a question only when two uses collide | Fable, Opus, Astra |
+| Who pays | Reserve in time, then hours, then need; trust if unasked | Opus, Fable, Astra |
+| Hours waited | Added up by group from round one | Brief 18 |
+| Heat and hot hours | Carbon, methane, haze, sea; one number a region for its share of the heat | Brief 21 |
+| Soil, water, green cover, mountain ice | Four slow stocks a region, some crossing borders | DESIGN.md, brief 21 |
+| Living somewhere, and moving | A group has a home place; chosen, agreed, forced, held | Brief 16, brief 21 |
+| Six habits | A step each, two open questions a region at most | Brief 20 |
+| Events | Keyed throws, receipts, stories, long blows | Brief 22 |
+| Drafts that hide gaps | And what a model is bad at, by world | Brief 19 |
+| Land and its exchange | Who holds it, what came back for the grain | Neon |
 | Ageing | Crews retire, children grow up | Fable, Opus |
-| Wire | A path that carries power in the round it is made, up to a limit, less a loss | Brief 13 |
-| Living somewhere | A group has a home place, which sets its safety, water and journey; it may move | Brief 16 |
+| Wire | Carries power in the round it is made, up to a limit | Brief 13 |
 | Skill that moves and fades | A visiting crew can teach; an unused skill is lost | Brief 14 |
 | A train is somewhere | Engines and wagons are counted, lent, worn and mended | Brief 15 |
 | Trust and its causes | Already designed | Job 10 |
-| Slow stocks across borders | One region draws, another runs dry | DESIGN.md, system 6 |
+
+**That is seventeen, and too many to build on faith.** The third round of the toy world switches each off in turn. A rule that changes nobody's choice is cut, or stays as a picture without a rule.
 
 ## How we prove it before we build it
-First **a toy world:** ten seats, about a dozen goods, forty years in seconds, thousands of games, no picture. Opus wrote a first set of rules in whole numbers
-(`docs/panel/opus-review.md`, section 6) and ran a rough part of it with invented figures. **Version one failed in it:** one fixed schedule, machines first and
-then a switch, was nearly as good as knowing the future. Opus's own theory failed the same way. So the first test below comes first, and if it fails
-more loops will not help. Places must then depend on each other more sharply.
+**Round one** (brief 17) passed 2 of 11 tests. **Round two** (brief 18) tried five repairs. Open goals and moved plant did what they should. A store that must be judged, and governing as a question, did not, in the simple form tested. The old first test
+failed everywhere.
 
-1. **No recipe.** The best fixed schedule loses to a player who reacts, by at least half an hour of the working day.
-2. **Several roads.** At least three win, and they differ in where a third of the works stand. "All for machines" and "all for today" fail.
-3. **The limit moves** at least three times in a won game, stays put for two years at a time, and in a different order from game to game.
-4. **Every link matters.** Cutting one changes the best choice in at least a tenth of the rounds.
-5. **A blow is felt far away,** in at least three places, can be traced back, and a choice made in time halves it.
-6. **Every working group ends better,** by group and sex, checked every five years, with any dip agreed beforehand.
-7. **Helping is often right and never free.** Helping at the wrong time loses some games.
-8. **Hands off loses.** Bots alone usually fail (owner).
-9. **No dull year.** The best and the second-best choice are never nearly equal for a whole year.
-10. **A way back.** A table far behind in year ten still wins between 15 and 35 games in a hundred.
-11. **No win over tired people.** No game is won while any group lacks the hours to govern.
+**That test is replaced, and it should be said openly that this follows two failures.** It set a careful player against 2,000 numbers found by a machine, and it looked only at the last years. Its result will go on being reported. The new tests 1 and 2
+ask what a table of friends would notice. Round two has already seen half of test 1 succeed, so in round three the plan gets a better chance: moves year by year, searched for the road and the end at once.
 
-The numbers in these tests are first guesses.
+| | Test for round three | Passes if |
+|---|---|---|
+| 1 | **The road shows who looked** | With both winning equally often, people under the best plan wait a quarter longer than under a careful player |
+| 2 | **Ten heads beat one** | Ten seats, each seeing its own places well and the rest by report. Offering and answering waits a tenth less than ten who keep good habits in silence, and also less than one veteran who gives every order in the time of a round |
+| 3 | **Your answer matters** | In a quarter of the years the best move changes when only another seat's answer changes, and does so far more often than after a trifling change |
+| 4 | **Every rule earns its place** | Switched off, it changes the best choice in a tenth of the rounds. This is asked of climate, culture and events most of all |
+| 5 | **Several roads** | Three win and differ in a third of what stands. "All for machines" and "all for today" fail |
+| 6 | **Coal, methane or shelter first** | Each is the best opening in some worlds |
+| 7 | **The thing or the argument first** | Each is the better road in a third of the worlds. Force proves no goal |
+| 8 | **No machines needed** | With every hall dark each world can still be won. Trying first beats any fixed setting in most worlds |
+| 9 | **A blow is felt far away** | In three other seats; can be traced; a choice made in time halves it |
+| 10 | **Everyone ends better** | Every working group, by sex, checked every five years |
+| 11 | **Hands off loses, and there is a way back** | Bots alone usually fail (owner). A table far behind in year ten still wins 15 to 35 games in a hundred |
+| 12 | **Few dull years** | The two best choices are nearly equal in fewer than one year in ten, and a seat on "ready" does clearly worse than one that is played |
+| 13 | **No win over tired people** | No group lacks the hours to govern at the moment of winning |
+
+The marks are first guesses. They are fixed in writing before the round is run, and do not move afterwards.
 
 ## Where this may be wrong
-- **Governing may feel like a tax.** If players feed it without a thought, it is not a decision. Opus is least sure of this too.
-- **The toy world may fail test 1 again.**
-- **Councils that play better than you** make you a spectator. They must need you exactly at the links between regions.
-- **Three of the four critics are close relatives.** The lead, Opus and Fable come from one maker, so their agreement counts for less than it looks.
+- **Test 2 is the one that matters, and nothing yet says it will pass.** If one veteran plays as well as ten, no added system will help. Seats must then know things that others cannot, or have less time.
+- **Too much at once.** Climate, habits, events and machines each looked sound alone in a brief. Together they may only be noise. Test 4 is there to cut.
+- **Climate, culture, events and machines have never been run,** and their figures are mostly guesses. Those of brief 21 with a star must be checked before they go on a screen.
+- **Governing may still feel like a tax.** The first attempt to cure it failed.
+- **Councils that play better than you** make you a spectator.
+- **Real people's grief.** Caste, faith, Taiwan, Palestine, Korea and the China of 1966 need readers from there before release.
+- **Most of the critics are close relatives.** The lead, Opus and Fable come from one maker, so their agreement counts for less than it looks. Neon and Astra do not.
 
 ## Does planning work? What the record shows
 The game takes the record of planning from those who did it, and not only from its critics (owner).
@@ -358,6 +515,9 @@ the threat. A plan can fail because of them. That is a cause players can find an
 | Is balance the rule? | Stalin: proportion is a law to be mastered | Mao, *Reading Notes*: keeping proportion "is at the same time the regular appearance of imbalances" |
 | Where does a new ruling group come from? | Engels: no time to govern. Trotsky, *The Revolution Betrayed*, ch. 5: long queues need a policeman | Yao Wen-yuan and Chang Chun-chiao: wages by labour, rank and command create it even in plenty (brief 02) |
 | Is an hour of work only a cost? | The four-hour day | Marx, *Gotha*, Part I: labour becomes "life's prime want" |
+| Can a habit be changed before its means exist? | Lenin, *Pages from a Diary*: without the material basis, harmful, even "fatal" | Guevara, *Socialism and Man in Cuba*: society as "a gigantic school" |
+| Must the rich regions shrink? | *Half-Earth Socialism*: land given back, energy by quota | Critics of degrowth: the wrong word where most people lack things (brief 21) |
+| Does automation free people? | Marx, *Grundrisse*: the measure of wealth becomes "disposable time" | Mao, *Reading Notes*: too much talk of it makes people "despise partial mechanization" |
 
 ## Who proposed what
 Every idea, kept or shot, with whoever it came from. "Lead" is the author of version one, also an Opus model. The quotations named here were looked up in the corpus by the lead,
@@ -396,7 +556,6 @@ except where the row says otherwise.
 | Moving existing plant: whose surplus, whose labour, and how each side answers | Owner | | The central kind of decision in a round |
 | The siege lives on in habits after it ends on the ground | Owner | DESIGN.md, system 5 | Corrects the lead, who had declared it over |
 | Keep playing after the ending | Owner | | Ruled |
-| Each goal keeps its own clock | Lead, after the owner's objection | | Proposed, not decided |
 | The big share is set eight times, the round is about places | Opus | Its toy model, with invented figures | Otherwise one recipe wins |
 | Harder tests, and "no recipe" first | Opus; test 11 from Fable | | The old ones could be passed by cheating |
 | The tightest limit moves because you solved the last one | Lead; Fable and Neon separately | Mao, *Reading Notes* | Liked by the owner |
@@ -405,6 +564,21 @@ except where the row says otherwise.
 | Councils run the everyday | Lead | | All three kept it. Opus names it the largest risk |
 | A scenario is a window cut out of the same world | Lead | | Agreed by the owner |
 | A toy world before the real one | Lead | | All three kept it |
+| Every goal proved by one year of real life, no countdown | Astra | Its review, section 4 | "Astra ending seems correct" (owner). In the toy world it comes to one common year |
+| Two linked decisions in a round | Astra | Its review, section 6 | Reverses a ruling of the lead from version two |
+| The departure pin: what fails if I send, what is lost if I wait | Astra | Its review, section 7 | The best single idea of the review |
+| A spare must arrive in time; released paths go back to the queue; a shift settles a named order | Astra | Its review, section 1 | Each closes a way to win without looking. Simple forms of the first and third did not help in the toy world |
+| Worlds may differ, if the whole globe is good and people may move | Owner | | Ruled |
+| Climate, culture and events as systems | Owner | | Ruled |
+| Hours waited, by group | Opus, in the toy world | Brief 18 | It sees what the last day hides |
+| Few new machines, much idle plant | Lead, tested by Opus | Brief 18 | Gives the owner's central decision its weight |
+| Hot hours as the first bite; methane; healing and not a number | Opus | Brief 21 | The climate never bit before |
+| Chosen, agreed, forced, held | Opus | Brief 21, from the *Foresight* study | Free movement cannot be faked by locked doors |
+| Said and done; three things that must meet | Opus | Brief 20; Marx, *Theses on Feuerbach*, 3; Lenin, *On Cooperation* | A system without a meter |
+| A receipt for every event | Opus | Brief 22 | Chance that teaches |
+| A draft hides its gaps; no mandate for a machine | Opus | Brief 19; *State and Revolution*, ch. 5 | The danger is tired people, not a machine that rules |
+| How much machines can do differs by world | Lead, checked by Neon | Brief 19b | Nobody can know 2060 from 2026 |
+| Victory tuned on the road without machines | Neon | Brief 19b | Keeps both roads open |
 
 ### Shot
 | Idea | From | Shot by | Why |
@@ -429,3 +603,10 @@ except where the row says otherwise.
 | Hoarding as the nature of planning or of councils | Kornai and Nove, cited by Neon | Lead | DESIGN.md: these have causes that politics can remove |
 | Levelling as nothing but a place where the first loop is fed | Opus | Lead | It hides the drain. Its own review calls that "a serious gap" |
 | Lenin on Kolchak, on when an order persuades | Opus | Lead | I could not find the passage as cited |
+| Each goal on its own five-year clock | Lead | Astra; owner | Bank a pass for ever and a district can be stripped to finish the next. Reset it, and the longest clock rules |
+| One decision a round | Opus, kept by the lead | Astra | It cuts the answer off from the question |
+| The four uses of an hour as four buttons | Fable and Opus, as kept by the lead | Astra | Usually the answer is plain, and then it is a chore |
+| A fixed order in which reserves are burnt | Opus | Astra | The last spare may be wanted by a clinic tomorrow. It stays as a default |
+| At most five minutes a day from thinking machines, for all forty years | Opus | Neon | Too sure of itself |
+| "Limits kept by the end" as the climate goal | DESIGN.md | Opus, brief 21 | On the best road it is 1.66 degrees in 2070. Nobody could win |
+| "No recipe", measured on the last ten years | Opus | Toy world | Failed twice, and it asks the wrong thing. Still reported |
