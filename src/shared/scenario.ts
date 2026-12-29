@@ -817,7 +817,8 @@ export type WinCondition =
   /**
    * The combined week of at least one of these named crews is this many shifts shorter than at the opening. More than
    * one is named so that a gain at either end of the line counts. In the last round no one's week may have grown past the
-   * average of the opening weeks, nor at all where it opened above that average: weeksOver in opening.ts names who breaks it.
+   * average of the opening weeks, nor at all where it opened above that average or where nobodyWorse is set: weeksOver in
+   * opening.ts names who breaks it.
    */
   | { kind: 'groupWeekCut'; groups: { group: GroupId; sex: Sex }[]; shifts: Fixed; /** In the last round nobody at all may work more than at the opening. */ nobodyWorse?: boolean }
   /** Paid and unpaid work per adult per day, at most, in every group. */
