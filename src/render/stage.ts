@@ -282,6 +282,8 @@ export class Stage {
     if (sync) this.under.push(sync);
     gl.flush();
     this.drawn += 1;
+    // The desktop shell counts pictures by this for its log.
+    renderer.domElement.dataset.drawn = String(this.drawn);
   }
   /** The canvas was emptied, so a picture has to follow in this frame whatever the GPU is at. */
   emptied = false;

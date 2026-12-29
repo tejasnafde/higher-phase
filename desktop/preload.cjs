@@ -26,7 +26,10 @@ function add(id, text) {
 
 window.addEventListener('DOMContentLoaded', () => {
   const canvas = document.getElementById('game');
-  if (!canvas || !document.querySelector('.ui-host')) return tell('broken');
+  const started = () => document.querySelector('.ui-host') !== null;
+  if (!canvas) return tell('broken');
+  // The game puts itself up a moment after the page is read. An error before that is the end of it.
+  for (const type of ['error', 'unhandledrejection']) window.addEventListener(type, () => started() || tell('broken'));
   canvas.addEventListener('webglcontextlost', () => tell('contextLost'));
   canvas.addEventListener('webglcontextrestored', () => tell('contextBack'));
 
@@ -34,20 +37,31 @@ window.addEventListener('DOMContentLoaded', () => {
   style.textContent = STYLE;
   document.head.append(style);
 
-  let frames = 0;
+  let first = true;
+  let loaded = false;
   let shown = false;
+  let drawn;
   let last = 0;
   let since = 0;
   let times = [];
   const watch = (now) => {
     requestAnimationFrame(watch);
-    frames += 1;
-    if (frames === 1) {
+    // Not before the game has made the context: whoever asks first decides what kind it is.
+    if (!started()) return;
+    if (first) {
+      first = false;
+      tell('firstFrame', { at: Date.now(), gpu: cardOf(canvas) });
+    }
+    if (!loaded) {
+      if (document.querySelector('[role="progressbar"]')) return;
+      loaded = true;
       last = since = now;
+      tell('loaded', { at: Date.now() });
       return;
     }
-    // The first frame is on the screen by the second.
-    if (frames === 2) tell('firstFrame', { at: Date.now(), gpu: cardOf(canvas) });
+    // A frame in which the graphics card was behind draws nothing, so pictures are counted and not frames.
+    if (canvas.dataset.drawn === drawn) return;
+    drawn = canvas.dataset.drawn;
     const took = now - last;
     last = now;
     times.push(took);

@@ -26,7 +26,8 @@ async function start(...extra) {
   const child = app.process();
   const exited = new Promise((done) => child.once('exit', (code, signal) => done(signal ?? code)));
   const page = await app.firstWindow();
-  await page.waitForSelector('.title', { timeout: 60_000 });
+  await page.waitForSelector('.title', { timeout: 60_000, state: 'attached' });
+  await page.waitForSelector('[role="progressbar"]', { timeout: 120_000, state: 'detached' });
   return {
     app, child, page,
     /** Through Electron's own way in: Playwright's keys go past the shell. */
@@ -108,7 +109,7 @@ try {
   const log = readFileSync(path.join(profile, 'higher-phase.log'), 'utf8');
   const errors = log.split('\n').filter((l) => /Page (error|warning)|missing file|context lost|stopped|Shell error|did not start/.test(l));
   report('no errors in the log', errors.length === 0, errors.slice(0, 5).join(' ; '));
-  report('the log names the card, the first frame and the map', ['Graphics card in use', 'First frame', 'Map shown', 'Frames on the map'].every((w) => log.includes(w)));
+  report('the log names the card, the first frame and the map', ['Graphics card in use', 'First frame', 'Loaded', 'Map shown', 'Frames on the map'].every((w) => log.includes(w)));
 
   await page.click('[data-f="menu"]');
   await wait(500);

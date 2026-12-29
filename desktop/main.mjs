@@ -119,6 +119,7 @@ function openLog() {
 }
 
 let win = null;
+let stopping = false;
 /** What the page last said about itself, for the report. */
 let page = {};
 
@@ -129,6 +130,7 @@ const HEARD = {
     log(`Graphics card in use: ${gpu}`);
     log(`First frame ${sinceStart(at)}`);
   },
+  loaded: ({ at }) => log(`Loaded ${sinceStart(at)}`),
   mapShown: ({ at, wait }) => log(`Map shown ${sinceStart(at)}; the frame that opened it took ${wait} ms`),
   frames: (f) => {
     page.frames = f;
@@ -137,6 +139,8 @@ const HEARD = {
   contextLost: () => log('The graphics card dropped the picture (WebGL context lost)'),
   contextBack: () => log('The graphics card took the picture back (WebGL context restored)'),
   broken: () => {
+    if (stopping) return;
+    stopping = true;
     log('The game did not start: no page was drawn');
     stop('Higher Phase could not start', 'The graphics card did not give the game a picture to draw on. Updating the graphics driver often helps.');
   },
