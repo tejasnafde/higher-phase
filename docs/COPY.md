@@ -48,9 +48,12 @@ One name for each thing. Do not swap in a synonym for variety.
 | compulsory | Taken by order, without the giver's signature | forced, mandatory |
 | shared by work done | A good handed out by how much each person worked, until it is free to all | by labour, rationed |
 
-The game calls the screen with all changes "Draft A" and "Draft B". In the
-Congress a "draft" is a text put to the vote; there it always has its sponsor
-or its title beside it.
+"Draft" still has two meanings: your unsent changes ("Draft A", "Draft B"), and
+a text put to the vote in the Congress. **Proposed, not yet in the code:** call
+the Congress text a "proposal" ("Write the first proposal", "Write an
+alternative proposal", "The Congress adopts the proposal") and keep "draft" for
+unsent changes only. Until then a Congress draft always has its sponsor or
+title beside it.
 
 ## What each kind of line sounds like
 Before and after are from this repo.
@@ -76,7 +79,7 @@ scold and does not speak in proverbs.
 - Before: "This is not the time for it."
 - After: "That cannot be done at this stage."
 
-**An event** is what happened, where, and what it changes, in one sentence.
+**A line of news** is what happened, where, and what it changes, in one sentence.
 - Before: "The line between Ambala and Saharanpur is whole again."
 - After: "The line between Ambala and Saharanpur is repaired."
 - Kept: "A bank washed out between Ambala and Saharanpur: 2 loads a round fewer until gangs repair it."
@@ -84,6 +87,33 @@ scold and does not speak in proverbs.
 **A confirmation** names what was just done and what happens next.
 - Before: "On the desk: the ask is taken back."
 - After: "In your draft: the request is withdrawn."
+
+## Found documents
+A letter, notice, log or minute that the player finds. One person or body wrote
+it, in one place, for a reader who was there that day.
+- It keeps the form of its kind. A telegram saves words, a log has times, a
+  minute has items and counts, a card has fields.
+- No two sound alike. If two documents could swap writers, rewrite one.
+- It holds only what its writer needed to say. Cut what a novelist would add:
+  the touching last sentence, the detail meant for the player.
+- Facts, names, dates and places do not change. The caption says where it was
+  found, in the game's own voice.
+- Before: "COOK IS SEVENTEEN PLEASE FEED HIM PROPERLY STOP TELL US IF SHE ARRIVES"
+- After: "NO INSURANCE NO PAYMENT NO ESCORT STOP CABLE WHEN SHE ARRIVES"
+
+## Events
+An event is a card: something happened at a place, and the delegation answers.
+- 60 words at most. Say first what happened and where, then what is at stake,
+  with numbers. The text alone tells the player what is being decided.
+- Open with the thing as often as with a person. A named person who notices
+  something is a pattern by the third card.
+- End on the fact the answers depend on. A closing picture is for a few cards.
+- An answer says what is done and what it costs: hands, hours, loads or time.
+  No answer may sound like the right one. Watch "at least", "simply", "only".
+- Before: "It came up wet at nine metres. He let it down again. People are
+  walking over from the next village to look."
+- After: "It came up wet at nine metres. The groundwater here has risen for
+  five years. People are walking over from the next village to look."
 
 ## Tells to refuse
 A line with one of these is rewritten or cut.

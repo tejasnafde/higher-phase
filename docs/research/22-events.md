@@ -140,161 +140,161 @@ gone anyway, it says that too, and nobody is blamed. Clicking walks back: flood,
 Words in braces are filled from the world. Odds are guesses: *1 in n* is a round for each place where it can happen. **G** good news, **H** hard, **M** mixed. Answers are A, B, C; the one marked * is what the council does alone.
 
 ### Weather and earth
-**1. The wet gallery** (H, dice) "The gauge at {dam} has not been read since autumn. Asha, who keeps the gate, says the drain gallery is wet and the water is brown. Forty thousand people sleep below it. The rains are nine weeks away."
+**1. The wet gallery** (H, dice) "The drain gallery inside {dam} is wet and the water in it is brown. Asha, who keeps the gate, reported it. Nobody has read the gauge since autumn. Forty thousand people sleep below the dam, and the rains are nine weeks away."
 - *Odds:* 1 in 60 as a warning, if repair is three years overdue. More with silt. No warning if the council is short of hours: then only the flood comes.
-- *Answers:* A: 300 builders and two trains of cement for two rounds, taken from the homes. B*: keep the lake a third lower; less evening power for two summers. C: teach every household the way uphill, six hours each. The dam stays as it is.
+- *Answers:* A: Repair it: 300 builders and two loads of cement for two rounds, taken from the homes. B*: Keep the lake a third lower. Less evening power for two summers. C: Teach every household the way uphill, six hours each. The dam stays as it is.
 - *Later:* A holds for 20 years and leaves a crew that knows dams. B carries the risk past one rain. C: if it breaks in year ten, homes are lost and almost nobody dies.
 
-**2. The late rains** (H, dice) "It is the ninth of July and the paddy nurseries in {district} are yellow. Clouds stand over the sea and do not come. The women who transplant have been waiting at the field edge since dawn, and they are asking what to do with the day."
+**2. The late rains** (H, dice) "The paddy seedlings in {district} are turning yellow. It is 9 July and the rain has not come, though there are clouds over the sea. The women who transplant are waiting at the fields. They need to know today whether to pump, to sow something else or to wait."
 - *Odds:* 1 in 24 in a monsoon round. x1.5 after an El Niño year.
-- *Answers:* A*: pump for the seedlings; the wells drop. B: sow millet now; less grain, almost no water. C: wait two weeks and pay the waiting days from the common store.
+- *Answers:* A*: Pump water for the seedlings. The wells drop. B: Sow millet now. Less grain, almost no water. C: Wait two weeks, and pay for the waiting days from the common store.
 - *Later:* A twice within five years, and event 7 will not come here. B leaves seed and cooks who know millet: the next late rain costs half. C is right in two years of three.
 
-**3. The dry years** (H, long, 8 to 20 rounds) "The third year. In {region} they have stopped saying 'when it rains'. Bilal sold no goats this time; there were none fat enough. The school still opens, because the school has water."
+**3. The dry years** (H, long, 8 to 20 rounds) "This is the third dry year in {region}. Bilal sold no goats this season, because none were fat enough. The school still opens, because it has water. The grass that is left cannot feed herds of this size."
 - *Odds:* one of the twelve long blows. Signs a year before in soil and snow.
-- *Stances, changed yearly:* A: bring water and fodder by rail, 40 trains a round. B*: thin the herds and share the meat, with a promise in writing to restock. C: help those who wish to go, to homes that stand ready.
+- *Stances, changed yearly:* A: Bring water and fodder by rail, 40 loads a round. B*: Thin the herds and share the meat, with a written promise to restock. C: Help those who want to leave, to homes that are ready for them.
 - *Later:* the promise of B falls due when rain returns. Kept, herders lead the planting of the hills. Broken, a band finds followers there.
 
-**4. The ground moves** (H, dice) "At 4.12 in the morning {city} shook for fifty seconds. The new blocks stand. The old quarter does not. The bakery on Mill Street is open and is baking for the people who are digging."
+**4. The ground moves** (H, dice) "An earthquake shook {city} for fifty seconds at 4.12 this morning. The new blocks are standing. The old quarter has fallen, with people under it. Their neighbours have been digging since then."
 - *Odds:* pure chance, by the region's rock: 1 in 200 to 1 in 5,000. No sign. Only the harm depends on how homes were built.
-- *Answers:* A*: every crew in the city digs for a week; all sites stop. B: ask three neighbour seats for their rescue teams; they stop too. C, needs a drilled city: wards dig by themselves, sites go on.
+- *Answers:* A*: Every crew in the city digs for a week. All building sites stop. B: Ask three neighbouring delegations for their rescue teams. Their own work stops too. C, needs a drilled city: Each ward digs out its own streets, and the sites go on.
 - *Later:* rebuilt as it was, the next one kills again. Rebuilt with builders from abroad, the region learns to build for quakes and teaches it.
 
-**5. Three days' warning** (M, dice) "The storm will reach {coast} on Thursday, near midnight, with water four metres up. Ruma has the megaphone and a list of 212 households. She has done this twice as a drill. Eleven names are marked: cannot walk."
+**5. Three days' warning** (M, dice) "A storm will reach {coast} on Thursday near midnight, and the sea will rise four metres. Ruma has a megaphone and a list of 212 households. She has done this twice as a drill. Eleven names on the list are marked: cannot walk."
 - *Odds:* 1 in 30 in the season. Heat raises its strength, not its number.
-- *Answers:* A*: trains and boats for everyone, two days' work lost on the whole coast. B: move the low streets only; keep the port loading grain. C, needs drills held: wards go by themselves, and the trains can carry the cattle too.
+- *Answers:* A*: Trains and boats for everyone. The whole coast loses two days of work. B: Move the low streets only, and keep the port loading grain. C, needs drills held: Each ward moves itself, and the trains can carry the cattle too.
 - *Later:* where nobody dies the mark "went and came back" makes the next call quicker. In Bangladesh such work cut the dead of great storms about a hundredfold [N2*].
 
-**6. The wet heat** (H, dice) "Thirty-three degrees, and the air like a cloth. Two harvesters in {district} sat down at ten in the morning and could not stand up. One is awake. The cane is ripe and the mill is waiting."
+**6. The wet heat** (H, dice) "Two cane cutters in {district} sat down at ten this morning and could not get up. One is awake. It is thirty-three degrees and the air is so wet that sweat does not cool the body. The cane is ripe and the mill is waiting for it."
 - *Odds:* read from the region's hot hours (brief 21). 1 in 8 a hot season in the worst places at the opening.
-- *Answers:* A*: stop from ten to five; the mill runs a third empty. B: cut by night with lamps from the power hall. C: send for 60 cutting machines from {seat}; harvest late this year.
+- *Answers:* A*: Stop work from ten to five. The mill runs a third empty. B: Cut at night, with lamps from the power hall. C: Send for 60 cutting machines from {seat}. The harvest is late this year.
 - *Later:* A becomes the custom, and hospitals see it. B asks for sleep and creches by day. C ends the hardest hand work in the district, and the cutters choose what to learn next.
 
-**7. Water at nine metres** (G, dice) "Old Harbans let the rope down the village well in {district}, for his grandson to see how deep it is. It came up wet at nine metres. He let it down again. People are walking over from the next village to look."
+**7. Water at nine metres** (G, dice) "Harbans let a rope down the village well in {district} to show his grandson how far the water had sunk. It came up wet at nine metres. The groundwater here has risen for five years. People are walking over from the next village to look."
 - *Odds:* certain once, where the water stock has risen for five years.
-- *Answers:* A*: leave it, and keep the crops that did this. B: allow each field one watering more in the hot month. C: ask Harbans and his neighbours to show three dry districts how.
+- *Answers:* A*: Leave it, and keep the crops that did this. B: Allow each field one more watering in the hot month. C: Ask Harbans and his neighbours to show three dry districts how it was done.
 - *Later:* C spreads the practice, at the cost of 20 farmers' winters. B is harmless in most years and starts the fall again in a dry one.
 
 ### Work
-**8. The pump that would not stop** (G, story) "Rosa on the night shift has put a bicycle hub in the feed pump, and it has run eleven weeks. The rated life is three. Her foreman wrote it down properly. There are nine thousand such pumps."
+**8. The pump that would not stop** (G, story) "A feed pump on the night shift has run for eleven weeks. It is rated for three. Rosa, who works that shift, fitted a bicycle hub in it, and her foreman recorded the result. There are nine thousand pumps of this kind."
 - *Odds:* weight grows with idle minutes on the floor, a technician who answers, and trust. Zero where rates are paid by the piece.
-- *Answers:* A*: test it in ten places first, half a year. B: fit it everywhere now, 200 fitters for a round. C: give Rosa a bench, two helpers and a year away from the line.
+- *Answers:* A*: Test it in ten places first. Half a year. B: Fit it everywhere now. 200 fitters for a round. C: Give Rosa a bench, two helpers and a year away from the line.
 - *Later:* A: one plant finds a fault, and it is mended. B: the same fault stops 400 pumps in a harvest, or none does: possible. C: three more ideas in ten years, and a school of them.
 
-**9. Second seam** (H, dice) "The gas in the second seam at {mine} went at the change of shift. Thirty-one were below. Nineteen are out. The fan had been written up for repair in March, and in June, and again in September."
+**9. Second seam** (H, dice) "There was a gas explosion in the second seam at {mine} at the change of shift. Thirty-one people were below. Nineteen are out. The fan had been reported for repair in March, in June and again in September."
 - *Odds:* 1 in 400, x5 with repairs overdue, x2 if the monthly amount was raised twice in a year.
-- *Answers:* A*: close the pit for good; four towns need other coal this winter. B: close until miners elected below pass it. C: close every pit with that fan and look, three rounds.
+- *Answers:* A*: Close the pit for good. Four towns need other coal this winter. B: Close it until miners elected underground declare it safe. C: Close every pit that has that fan and inspect them. Three rounds.
 - *Later:* the families ask who read the reports. An open hearing in the pit town answers them. Without one, reports of danger fall in every mine, and the odds of the next rise.
 
-**10. The cracked press** (H, long, 8 to 12 rounds) "The fifteen-thousand-tonne press in {city} has a crack a hand long. It makes the shafts for every big turbine south of the line. One other works on Earth can cast a new frame. They say two years, if they stop their own orders."
+**10. The cracked press** (H, long, 8 to 12 rounds) "The fifteen-thousand-tonne press in {city} has a crack as long as a hand. It forges the shafts for every large turbine south of the equator. Only one other works on Earth can cast a new frame. It says two years, and only if it stops its own orders."
 - *Odds:* one of the twelve long blows. Worn plant and three shifts make it deeper, not likelier.
-- *Stances:* A*: ask the other works to stop its orders for you. B: weld and run at a third of the force. C: change the turbines to a smaller shaft, many shops, more steel.
+- *Stances:* A*: Ask the other works to stop its own orders for you. B: Weld the crack and run at a third of the force. C: Redesign the turbines for a smaller shaft, made in many shops with more steel.
 - *Later:* C leaves a craft in twenty towns, and the next such crack is a line of news. A leaves one press and one more favour owed.
 
-**11. Nobody needs the night** (G, story) "The rolling mill at {city} met its plan with the night shift at home for a month, because the power came back early each time and the new hands are good. Ivan has seen his daughter at breakfast on twenty-six days."
+**11. Nobody needs the night** (G, story) "The rolling mill at {city} met its plan for a month without the night shift. The power came back early each time, and the new hands are good. In that month Ivan had breakfast with his daughter on twenty-six days."
 - *Odds:* weight grows with mastered plant and steady power.
-- *Answers:* A*: end the night shift for good. B: run it, and send the steel to {seat}, which has none. C: let the crew vote, and publish the count.
+- *Answers:* A*: End the night shift for good. B: Keep the night shift, and send its steel to {seat}, which has none. C: Let the crew vote, and publish the count.
 - *Later:* A: sickness falls in two years. B: a bridge somewhere stands three years earlier, with the crew's names on it if they agreed. If they did not, the mill's next promises are smaller.
 
-**12. Eleven engines** (G, story) "The ship from {port} was meant to bring thirty engines and brought forty-one. The workshop there writes: we finished early, and the extra ones are for whoever is walking. Your yard has crews for thirty-four."
+**12. Eleven engines** (G, story) "The ship from {port} brought forty-one engines. Thirty were promised. The workshop there writes that it finished early, and that the other eleven are for whoever still has to walk. Your yard has crews for thirty-four."
 - *Odds:* needs a kept promise from that seat within five years.
-- *Answers:* A*: use what you can crew, store seven. B: pass seven on to {neighbour}, with nobody asked to thank you. C: train drivers on the spare ones for a year.
+- *Answers:* A*: Use the 34 you can crew, and store seven. B: Pass seven on to {neighbour}. C: Train drivers on the seven spare engines for a year.
 - *Later:* C moves the limit from drivers to track. B is remembered: that seat answers first when you call.
 
 ### Science
-**13. Wheat that keeps its head** (G, story) "Plot 88 at the seed station in {district} filled its grain at thirty-six degrees. The others beside it did not. Dr Ndiaye has walked round it four times and has told nobody yet except the cook."
+**13. Wheat that keeps its head** (G, story) "One plot of wheat at the seed station in {district} filled its grain at thirty-six degrees. The plots on each side of it did not. Dr Ndiaye has checked it four times and has not reported it yet. One plot in one summer is not proof."
 - *Odds:* weight grows with seed stations, years of steady staff, and old farm seed kept in a store. Rare without them.
-- *Answers:* A*: three seasons of trials in six climates. B: seed to every farm that asks, next year. C: farmers and station breed it together in 40 villages, slower, each with its own.
+- *Answers:* A*: Three seasons of trials in six climates. B: Seed to every farm that asks, next year. C: Farmers and the station breed it together in 40 villages. Slower, and each village has its own.
 - *Later:* A gives two thirds of the gain in year four. B gives it in year two, and one rust can take the whole of it (event 17). C comes in year six and does not fall together.
 
-**14. The child who was not ill** (G, story) "This was to be the bad year for dengue in {city}. The ward has nineteen empty beds. Nurse Tui, who counted cases for six years, has gone home on time and does not know what to do with the evening."
+**14. Nineteen empty beds** (G, story) "The dengue ward in {city} has nineteen empty beds. This was expected to be a bad year for the fever. Nurse Tui has counted cases for six years, and this season she goes home on time. The fever teams have little to do here."
 - *Odds:* needs clinics, drained streets and a tested vaccine or mosquito work.
-- *Answers:* A*: keep the teams for one more season. B: send them to {neighbour}, where the fever has just come. C: move half to the old people's homes.
+- *Answers:* A*: Keep the teams here for one more season. B: Send them to {neighbour}, where the fever has just arrived. C: Move half of them to the old people's homes.
 - *Later:* B stops it there before it returns here. If drains are left alone, the fever is back within ten years: likely.
 
-**15. We were wrong about the cells** (H, story) "Dr Okafor asked for the floor. The new storage cells lose a third of their strength after two winters, not after ten. She signed the first test herself. Six halls are built and nine are half built."
+**15. We were wrong about the cells** (H, story) "The new storage cells lose a third of their strength after two winters. The tests had said ten. Dr Okafor, who signed the first test, asked for the floor and said so herself. Six halls of these cells are built and nine are half built."
 - *Odds:* follows a new technique taken up in haste. It comes *earlier* where trust is high, because somebody dares to say it.
-- *Answers:* A*: finish the nine as they are, and plan for less. B: stop, and take the frames for pumped water in the hills, two years. C: open the whole record, and let three institutes repeat every test.
+- *Answers:* A*: Finish the nine as they are, and plan for less power from them. B: Stop, and use the frames for pumped water storage in the hills. Two years. C: Open the whole record, and have three institutes repeat every test.
 - *Later:* how she is treated is remembered. Thanked in public, the next error is told in months. Moved to a small post, it is told in years.
 
-**16. The fever from the river towns** (H, long, 6 to 14 rounds) "A cough, then two good days, then the lungs. Forty in {town} by Friday, and the doctor among them. The night train to the coast leaves at nine with six hundred people."
+**16. The fever from the river towns** (H, long, 6 to 14 rounds) "A new fever is in {town}: a cough, then two good days, then the lungs. Forty people have it by Friday, and the doctor is one of them. The night train to the coast leaves at nine with six hundred people."
 - *Odds:* one of the twelve long blows. Cleared forest and crowded barns decide where.
-- *Stances:* A*: hold the trains, feed the town in its homes, 900 carriers. B: test at every station; trade goes on more slowly. C: ask people to stay in; send doctors and explain daily.
+- *Stances:* A*: Hold the trains and feed the town in its homes. 900 carriers. B: Test at every station. Trade goes on, more slowly. C: Ask people to stay indoors, send doctors, and explain every day.
 - *Later:* orders under A must lapse in writing. Hospitals built now serve for thirty years. Hidden cases, where people fear a shut town, double its length.
 
-**17. Orange dust** (H, long, 8 to 16 rounds) "It comes off on the trousers. By the time the wheat in {district} shows it, the wind has already carried it over two borders. Every field for a thousand kilometres was sown with the same seed."
+**17. Orange dust** (H, long, 8 to 16 rounds) "Wheat rust is in {district}: an orange dust that comes off on the trousers. By the time a field shows it, the wind has carried it over two borders. Every field for a thousand kilometres was sown with the same seed."
 - *Odds:* one of the twelve long blows. Depth follows how much land grows one seed.
-- *Stances:* A*: pull and burn a belt, 60,000 hands for a round; those farms eat from the common store. B: spray, if the works can make it. C: sow the old mixed seed at once, a third less grain.
+- *Stances:* A*: Pull and burn a belt of wheat, 60,000 hands for a round. Those farms eat from the common store. B: Spray, if the works can make the spray. C: Sow the old mixed seed at once. A third less grain.
 - *Later:* C leaves fields that do not fall together. After A, farmers ask who will burn first next time, and remember whether the store kept its word.
 
 ### Culture and school
-**18. The play in the engine shed** (G, story) "The cleaners at {depot} have written a play about the depot. The stationmaster is in it and he laughed, late, but he laughed. It is on again on Friday. They have asked for the shed, some paint and no speech from anybody."
+**18. The play in the engine shed** (G, story) "The cleaners at {depot} have written a play about the depot and put it on in the engine shed. The stationmaster is a character in it, and he laughed. They want to play it again on Friday. They ask for the shed and some paint, and for no speeches."
 - *Odds:* weight grows with free hours for women and a school for grown people.
-- *Answers:* A*: give them the shed and keep away. B: ask them to go round the line, twelve towns, a round off work. C: film it for everyone.
+- *Answers:* A*: Give them the shed and stay away. B: Ask them to tour the line: twelve towns, a round off work. C: Film it for everyone.
 - *Later:* A: three depots write their own. B: complaints about shifts triple, and half are put right. C reaches millions, and the cleaners say that the one in the shed was better.
 
-**19. In which language?** (M, story) "The new school in {town} has nine teachers, and none of them speaks what the children speak at home. The parents have come together, quietly, with a list of four young people who could learn to teach."
+**19. In which language?** (M, story) "The new school in {town} has nine teachers. None of them speaks the language the children speak at home. The parents have met and drawn up a list of four young people from the town who could be trained to teach."
 - *Odds:* needs a new school and a people whose language has no lessons.
-- *Answers:* A*: open now, in the common language. B: open a year later, with the four trained. C: open now and send two teachers to live with families and learn.
+- *Answers:* A*: Open now, in the common language. B: Open a year later, with the four trained. C: Open now, and send two teachers to live with families and learn the language.
 - *Later:* A: reading comes late, and at fifteen the clever ones leave. B: the town runs its own school in ten years. C works if the two are given time and not blamed.
 
-**20. The ledger** (M, story) "Behind a wall at the port of {city} they found the company's books: 1887 to 1931, every sack of rubber, and beside it a column of names with a small cross. A great-granddaughter is reading it aloud on the quay. It takes days."
+**20. The ledger** (M, story) "Builders at the port of {city} found the company's books behind a wall. They run from 1887 to 1931 and list every sack of rubber. Beside the sacks is a column of names, some marked with a small cross. A great-granddaughter of one of them is reading the names aloud on the quay."
 - *Odds:* needs building work in an old port of the drain.
-- *Answers:* A*: copy it and send the names home. B: a hall on the quay, built by both ports, 80 builders for a year. C: read it in the schools of the city the rubber went to.
+- *Answers:* A*: Copy it and send the names to their home districts. B: Build a hall on the quay, by both ports together. 80 builders for a year. C: Read it in the schools of the city the rubber went to.
 - *Later:* C changes how that city votes when machines are to be sent: likely. B becomes the place where the two ports settle other things.
 
 ### Politics
-**21. They want her back** (M, story) "{Town} has recalled its delegate. Nobody says she is dishonest. She has been away for eleven months, they say, and she talks like the capital now. She read the letter twice and has asked which shift she is on."
+**21. They want her back** (M, story) "{Town} has recalled its delegate. Nobody says she is dishonest. The town's letter says she has been away for eleven months and now talks like the capital. She has read it, and is ready to go back to her shift."
 - *Odds:* weight grows with councils that have hours to govern. **None at all in a captured region**, which the game points out.
-- *Answers:* A*: accept; the new delegate learns for a year. B: ask the town to hear her first, face to face. C: propose that all delegates work one month in four at home.
+- *Answers:* A*: Accept. The new delegate needs a year to learn. B: Ask the town to hear her first, face to face. C: Propose that every delegate works at home one month in four.
 - *Later:* C costs the Congress working days every year, and recalls for that cause stop. A: she is elected again within ten years: possible.
 
-**22. The perfect district** (H, story) "{District} has met every figure for nine quarters, to the last sack. Last week a driver took a wrong turn and passed a store with no roof and nothing in it. He has written to you, and asks that his name stay out."
+**22. The perfect district** (H, story) "{District} has met every figure for nine quarters, to the last sack. Last week a driver took a wrong turn there and passed a store with no roof and nothing in it. He has written to you, and asks that his name is kept out."
 - *Odds:* needs low trust, few council hours and a beaten target that was then raised.
-- *Answers:* A: send a work team that also carries sacks and stays a month. B*: ask the district for an explanation. C: publish that any shortfall told by the end of the month brings help and no charge.
+- *Answers:* A: Send a work team that also carries sacks and stays a month. B*: Ask the district to explain. C: Announce that any district which reports a shortfall by the end of the month gets help and no charge.
 - *Later:* C: eleven other districts write in; the plan looks worse and becomes true. B: the store has a roof within a week, and still nothing in it. If the driver's name gets out, nobody writes for five years.
 
-**23. The flood office** (M, story) "The flood is over by two years. The flood office has forty desks, a good canteen and the right to stop any train. Its head is tired, able, and afraid of the next flood. He asks for one more year."
+**23. The flood office** (M, story) "The flood ended two years ago. The flood office still has forty desks, a canteen and the right to stop any train. Its head is able and tired, and he is afraid of the next flood. He asks for one more year."
 - *Odds:* needs a relief power older than its cause.
-- *Answers:* A: close it on Friday, and thank them. B*: one more year, without the right over trains. C: hand its lists, boats and people to the ward councils, one round of teaching.
+- *Answers:* A: Close it on Friday, with thanks. B*: One more year, without the right to stop trains. C: Hand its lists, boats and people to the ward councils. One round of teaching.
 - *Later:* A: the next flood is met more slowly. C: wards act alone, as in event 5. B asked twice: the office is counted as a power that has not been given back.
 
 ### Bands
-**24. Nineteen men on the road** (G, story) "Nineteen came down from {hills} at noon with their rifles tied together with wire. The youngest asked if it is true about the land. It is true for his village and not yet for the next one. They are sitting in the school yard, eating."
+**24. Nineteen men on the road** (G, story) "Nineteen armed men came down from {hills} at noon and handed in their rifles, tied together with wire. The youngest asked whether the land question is really settled. It is settled for his village and not yet for the next one. They are waiting in the school yard."
 - *Odds:* needs a remedied cause within two years, and an amnesty kept until now.
-- *Answers:* A*: names taken, home by evening, a neighbour vouches for each. B: the four accused of a killing to an elected court; the others home. C: settle the next village's land this month, 60 surveyors from other work.
+- *Answers:* A*: Take their names. Each goes home by evening if a neighbour vouches for him. B: Send the four accused of a killing to an elected court, and the others home. C: Settle the next village's land this month, with 60 surveyors taken from other work.
 - *Later:* C brings the rest down: likely. B: the court sits in the open, and both villages come. Any broken word closes the road for a plan period.
 
-**25. Forty metres of rail** (H, story) "Forty metres of rail are gone at {bridge}. The clinic train stands on the wrong side with the insulin. It was well done, by someone who has laid track. The laid-off track gang from {town} has had no work since the spring."
+**25. Forty metres of rail** (H, story) "Forty metres of rail have been taken up at {bridge}. The clinic train is on the far side with the insulin. Whoever did it knows how to lay track. The track gang from {town} was laid off in the spring and has had no work since."
 - *Odds:* needs a band with an open cause beside a line.
-- *Answers:* A*: carry the boxes across by hand, mend it tomorrow. B: hire the gang to mend it and keep that stretch. C: guards on every bridge, 400 hands from the harvest.
+- *Answers:* A*: Carry the boxes across by hand and mend the track tomorrow. B: Hire the gang to mend it and to look after that stretch. C: Put guards on every bridge: 400 hands from the harvest.
 - *Later:* B closes the cause; twice in three times it was indeed theirs, and the line is quiet. C keeps the track whole and the cause open, and the guards must one day be sent home.
 
 ### Moving
-**26. All of us or nobody** (M, story) "The well at {village} is salt. Three hundred and forty people met under the mango tree and agreed on this: together, by the sea if possible, with the school bell, and before the children stop knowing how to fish."
+**26. All of us or nobody** (M, story) "The well at {village} has turned salt. All 340 people met under the mango tree and agreed how they will leave: together, near the sea if possible, with the school bell, and soon enough that the children still know how to fish."
 - *Odds:* needs a home below the flood or a salt well, and a council that meets. Without a council there is no letter: they leave one by one, *forced*.
-- *Answers:* A: build them a shore village at {coast}, 90 homes in two years, with the hosts' consent. B*: homes that stand empty in {city}, this season, in four streets. C: a wall and a water ship, ten years at most.
+- *Answers:* A: Build them a village on the shore at {coast}: 90 homes in two years, if the people there agree. B*: Homes that are empty in {city}, this season, in four streets. C: A wall and a water ship. Ten years at most.
 - *Later:* A: in ten years there are two villages and a yearly boat race. B: half remain close, the bell hangs in a school. C ends in this letter again, and older people sign it.
 
-**27. They are coming back** (G, story) "A lorry with a cooker, two beds and a parrot stopped in {village} at dusk. The Haddads left in the dry year. The young ones stayed in {city}; they like it. But the terraces are green, says the father, and somebody has to argue with the neighbours."
+**27. They are coming back** (G, story) "The Haddad family is back in {village}. They left in the dry year, and came tonight in a lorry with a cooker, two beds and a parrot. The young ones stayed in {city}, where they like it. The father says he came because the terraces are green again."
 - *Odds:* needs land that has healed five years, and a home and a school standing.
-- *Answers:* A*: hand over the key and the old plot. B: ask the returners to take on the terraces above, with six months of food. C: send word to the others in {city} that the bus runs on Sundays.
+- *Answers:* A*: Hand over the key and their old plot. B: Ask them to take on the terraces above the village, with six months of food. C: Tell the others in {city} that a bus runs on Sundays.
 - *Later:* A and C: families live in both places, and it counts as *chosen*. B holds the soil, and the wells below are higher in ten years.
 
-**28. The queue at the clinic** (M, story) "In {town} the doctor sees people until ten at night. There were nine thousand here and now there are fourteen. Marta, whose mother waited four hours, says it at the meeting: they are good people, and there are too many of us for one doctor."
+**28. The queue at the clinic** (M, story) "The doctor in {town} sees patients until ten at night. Nine thousand people lived here, and now there are fourteen thousand. Marta's mother waited four hours. Marta said at the meeting: they are good people, and there are too many of us for one doctor."
 - *Odds:* needs arrivals faster than care, homes and schools grew.
-- *Answers:* A*: a second clinic from the next town's plan; they wait a year. B: three nurses among the newcomers can start tomorrow, if their papers are taken at their word. C: ask the town what it is short of, and publish the list and the dates.
+- *Answers:* A*: A second clinic, taken from the next town's plan. That town waits a year. B: Three nurses among the newcomers start tomorrow, if they are taken at their word about their training. C: Ask the town what it is short of, and publish the list with dates.
 - *Later:* B: the queue halves, and Marta's mother has a favourite nurse. A without C: the next town asks why. **"Send them away" is not an answer in this game,** and Marta did not ask for it.
 
 ### Joy
-**29. The first one** (G, story) "Born at 3.40 this morning in the new house for births at {village}: a girl, three kilos two hundred, loud. She is the first child here in living memory not to be born on a floor. The midwife has been awake for thirty hours and will not go home."
+**29. The first one** (G, story) "A girl was born at 3.40 this morning in the new birth house at {village}: three kilos two hundred, and loud. She is the first child here in living memory who was not born on a floor. The midwife has been awake for thirty hours and will not go home."
 - *Odds:* certain once, in the first round a place first has a birth house.
-- *Answers:* A*: send the midwife home and a colleague for the week. B: ask what she lacks; she will say: a second lamp, and a cart. C: let the village name the house.
+- *Answers:* A*: Send the midwife home, and a colleague for the week. B: Ask her what she lacks. She will say a second lamp and a cart. C: Let the village name the house.
 - *Later:* she is a person in the game. At ten she writes to the Congress about the school roof. At twenty-five she may be a pump fitter, a delegate, or gone to sea.
 
-**30. The comet** (G, date) "Tonight it can be seen without a glass, low in the west after sunset. It was last here in 1986. Whole streets have carried chairs outside. In {city} they have asked if the lamps could go off for one hour, all of them, at nine."
+**30. The comet** (G, date) "Halley's comet can be seen tonight without a telescope, low in the west after sunset. It was last here in 1986. Whole streets have carried chairs outside. People in {city} ask whether all the lamps could go off for one hour, at nine."
 - *Odds:* none. Halley's comet returns in July 2061, and the game keeps the date.
-- *Answers:* A*: yes. B: yes, and let every city that follows the evening do the same, once round the Earth. C: the lamps stay on at the hospitals and the harbour, and everyone else decides.
+- *Answers:* A*: Yes. B: Yes, and every city may do the same as evening reaches it, once round the Earth. C: The lamps stay on at the hospitals and the harbour, and everyone else decides.
 - *Later:* nothing follows. It is the one card whose answers cost nothing. It brings no loss and no gain. It is in the minutes, and in the ending: "the night the lamps went off".
 
 ## 7. What it asks of the rest
