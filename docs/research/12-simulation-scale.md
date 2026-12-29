@@ -269,6 +269,17 @@ Built on commit `6c4e92c` (reused plain replays and index lookups), landed at `7
 | AMD EPYC 9V74, `play 64` (3 common rounds / all 16 finished) | 91,769 ms think; longest 34,212 ms (cut at r3) | 10,585 ms think; longest 3,779 ms (all 16 done) | 8.67x think, 9.05x longest |
 | Intel Xeon 8573C, `play 64` (3 common rounds / all 16 finished) | 106,087 ms think; longest 39,649 ms (cut at r3) | 12,934 ms think; longest 4,695 ms (all 16 done) | 8.20x think, 8.44x longest |
 
+### Post-merge with worker (`build` `11aec86` -> `cf7b24f`, 16 regions, Apple M1, Node v24.22.1)
+
+Measured with 3 interleaved runs each, identical hashes (`3134764867` after 604 turns on the worker; same per-round hashes vs `6c4e92c`). Worker latency uses the `scripts/bench/stall/page.js` protocol in Node `worker_threads` (no browser):
+
+| Metric (16 regions) | Before | After (`cf7b24f`) | Gain |
+|---|---|---|---|
+| Sim alone vs `6c4e92c` (4 rounds, all bots) | 8,674 ms med (8,855 worst); longest 2,561 ms (2,673 worst) | 1,544 ms med (1,565 worst); longest 446 ms (447 worst) | 5.62x total, 5.74x longest |
+| Worker command-to-applied vs `11aec86` (24 commands, dispatch) | 244.8 ms med (660.7 worst) | 107.0 ms med (305.3 worst) | 2.29x med, 2.16x worst |
+| Worker `previewPlan` (cards, 12 asks) vs `11aec86` | 60.5 ms med (72.5 worst) | 11.9 ms med (67.2 worst) | 5.08x med |
+| Worker `previewWorks` (building, 12 asks) vs `11aec86` | 18.1 ms med (41.8 worst) | 2.7 ms med (34.6 worst) | 6.70x med |
+
 ### Next limits on the way to 300 regions
 
 - **Per-trial O(R) overhead:** `cloneWorldForReplay(state, true)`, `diffDirty`, final state array merges (`runs`, `buildings`, `tracks`, `remainders`), and copying all `P` path / `S` service capacity arrays in `open()` still scan the full world on every trial replay. At 64 regions (526 to 742 replays/round) this is already visible; at 300 regions (~2,500+ replays/round) it becomes the main cost. Moving to persistent/region-partitioned state or a copy-on-write overlay for `prepare()` removes the O(R) clone and diff per trial.
