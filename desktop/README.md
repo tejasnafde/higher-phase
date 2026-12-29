@@ -23,7 +23,8 @@ The files land in `release/`, which git ignores:
 
 This folder is a pnpm workspace of its own, with its own lockfile, so an
 install for the game never downloads Electron. `.github/workflows/desktop.yml`
-makes the same packages on GitHub, by hand or for a `v*` tag.
+makes the same packages on GitHub by hand. For a `v*` tag it also makes a draft
+release: see "Releases" below.
 
 Rooms need the address of a room server at build time, in `VITE_SIGNAL_URL`.
 Without it the game uses the placeholder in `src/net/index.ts` and "Open a
@@ -43,9 +44,93 @@ and the keyboard for about 20 seconds, so use it where nobody is working.
 `check.mjs` needs only Node and `playwright-core`, so on another machine a copy
 of the file and `npm install playwright-core@1.66.1` beside it are enough.
 
+`node desktop/check-update.mjs /tmp/shots` packs the game with a server on this
+machine and a key made on the spot, and lets it update itself: a good version,
+one that throws, one whose page dies, one that needs a newer application. On a
+Windows machine to throw away, `--installer` goes on to let the installed game
+replace itself. The workflow runs both. `updater.test.mjs` holds the rest: wrong
+signature, wrong hash, cut off, older version, bad names, no network.
+
+## Updates
+Two layers. The **application** (Electron, over 100 MB) changes rarely. The
+**game** (`dist/`, about 2 MB packed) changes often and comes as one signed file.
+
+What the player sees is one line on the title page:
+
+| Line | A press does this |
+|---|---|
+| A new version is ready. Restart to play it. | Loads the new game in the same window, in a few seconds. Without a press it is there at the next start |
+| A new version is ready. Restart to install it. | Windows, installed: runs the new installer unseen and opens the game again |
+| A new version is out. Open the page to download it. | macOS, or an unpacked zip: opens the page of releases |
+
+- **When:** at the title page after the start, then every four hours, never in a
+  game. A download under way waits while a game is played. Without a network the
+  game simply starts and the log says so.
+- **Checked:** `update.json` on the release holds version, sizes and SHA-256
+  hashes under an Ed25519 signature. The public key is in the package. Only
+  HTTPS to GitHub, nothing larger than announced, nothing older than what was
+  here before. All of it is checked again at every start.
+- **Kept:** `updates/` in the folder of the log. The game stays one file there
+  and is read into memory. The version before stays beside it.
+- **Going back:** a game that throws, dies or hangs for three minutes before its
+  title is put aside for good, and the last one that worked comes back and says
+  so. The one in the package is the last resort. A fixed game needs a new version
+  number.
+- **Off** while `publicKey` in `updates.json` is empty, and in `pnpm start`.
+
+`updater.mjs` is all of it and names no game. A second game takes that file with
+its test, and the parts that call it: `release.mjs` and `updates.json`
+(with its own `app`, `releases` and key), `startUpdater` to `restart` and `serve`
+in `main.mjs`, `window.shell` in `preload.cjs`, and one line in its menu.
+
+### The signing key
+Once, on the owner's Mac. Losing it means that no application out there takes an
+update again and everyone has to download by hand, so keep a copy in a password
+manager.
+
+1. `node desktop/release.mjs key` puts the private half into the login keychain
+   (`higher-phase-update-key`) and prints the public half.
+2. Put the public half into `desktop/updates.json` as `publicKey` and commit it.
+3. On GitHub: Settings, Environments, New environment, `release`. Under
+   "Deployment branches and tags" allow only the tag `v*`.
+4. Hand GitHub the private half without showing it:
+   ```
+   security find-generic-password -s higher-phase-update-key -w | gh secret set UPDATE_SIGNING_KEY --env release
+   ```
+
+Never into a file, a chat or the repository. Only the two jobs that check and sign
+can read it, and they run nothing from npm.
+
+### Releases
+1. Set the same new version, three numbers, in `package.json` and
+   `desktop/package.json`. Raise `PROTOCOL_VERSION` in `src/shared/constants.ts`
+   if the rules, the scenario or the messages changed: the lobby compares nothing else.
+2. Raise `minShell` in `updates.json` to this version only if the game needs
+   something new from `main.mjs`, `preload.cjs` or Electron, or if Electron has a
+   security fix that everyone should have. Then everybody downloads the large package.
+3. Merge to `main`, then `git tag v0.2.0 && git push origin v0.2.0`.
+4. The workflow tests, builds, signs and leaves a **draft** release. Without the
+   key it stops in the first job.
+5. Try the packages from the draft, then press "Publish release", with "Set as
+   the latest release" on and "pre-release" off. Now the players get it.
+
+The room server's address comes from the repository variable `VITE_SIGNAL_URL`.
+
+### Without paid certificates
+- **macOS** cannot replace the application by itself: "Your application must be
+  signed for automatic updates on macOS. This is a requirement of Squirrel.Mac."
+  ([Electron](https://www.electronjs.org/docs/latest/api/auto-updater)). New game
+  files are not part of the application, so they need no certificate.
+- **Windows** runs the installer without one. electron-updater is not used: with
+  no certificate it has nobody's name to compare, so it would run an installer on
+  the word of an unsigned file. Here the installer's hash stands in the signed manifest.
+- A certificate from Apple would let the application replace itself on a Mac and
+  open without the detour in `notes-mac.txt`. One for Windows would put a name in
+  place of "Unknown publisher"; SmartScreen may still warn for a while.
+
 ## How it works
-- **Files:** `app://game/` answers with `dist/` from inside the package
-  (`main.mjs`). No source maps go in.
+- **Files:** `app://game/` answers with `dist/` from inside the package, or with
+  a newer game from the updater (`main.mjs`). No source maps go in.
 - **Closed in:** the page has no Node, opens no windows and cannot leave
   `app://game/`. The content policy lets nothing onto the network but
   WebSockets, for rooms. No `unsafe-eval`: the game does not need it.
@@ -61,7 +146,8 @@ of the file and `npm install playwright-core@1.66.1` beside it are enough.
   `~/Library/Application Support/Higher Phase`. Build, system, displays, the
   graphics card the picture is really drawn on, time to the first frame and to
   the map, frame times every 10 s, errors, crashes, sleep. Folder names, and
-  with them the user's name, are taken out. Nothing is sent.
+  with them the user's name, are taken out. The log is not sent
+  anywhere. The shell's only request is the one for updates.
 - **F8** saves the logs, `report.json` and a picture as one zip on the desktop.
 - **Icon:** `node desktop/icon.mjs` draws it.
 - **Signature:** none that is paid for. The Mac apps get an ad-hoc one, because

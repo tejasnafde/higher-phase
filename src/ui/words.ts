@@ -55,6 +55,11 @@ export const PROBLEM: Record<SessionProblem, string> = {
   signallingDown: 'The room service is not answering. A direct address still works.', versionDiffers: 'You and the host have different versions of the game.',
   saveUnreadable: 'That save cannot be read.', hostLost: 'The host has gone.', removed: 'The host has given your seat to another.',
 };
+/** When a newer game can be had, by what the press does. */
+export const UPDATE = {
+  reload: 'A new version is ready. Restart to play it.', install: 'A new version is ready. Restart to install it.',
+  page: 'A new version is out. Open the page to download it.',
+};
 
 export interface Names { scenario: Scenario; state?: WorldState }
 export const seatName = (n: Names, id: number | null): string => (id === null ? 'everyone' : n.scenario.seats[id]?.name ?? '');
