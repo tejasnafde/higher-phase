@@ -1,8 +1,8 @@
 // A made ground with the country round it, as far as the eye goes: what lies at
-// the edge is carried on outward. Smooth outlines of the water and the shape of
-// the hills are worked out here, in metres from the ground's north-west corner.
-import type { MadeGround } from '..';
-import { DEEP, WIDE } from '..';
+// the edge is carried on outward. Smooth outlines of the water are worked out
+// here, in metres from the ground's north-west corner.
+import type { MadeGround } from '../../../ground';
+import { DEEP, WIDE } from '../../../ground';
 
 export type P2 = readonly [x: number, z: number];
 /** Cells of country drawn on every side. */
@@ -23,8 +23,6 @@ export interface WideGround {
   letter(x: number, y: number): string;
   mark(x: number, y: number): string;
   hill(x: number, y: number): boolean;
-  /** Metres the drawn land stands above the flat, at a point. */
-  rise(x: number, z: number): number;
   /** 0 on land to 1 far out in water; the bank is where it is a half. */
   wet(x: number, z: number): number;
 }
@@ -70,50 +68,7 @@ export function widen(m: MadeGround): WideGround {
     return letter(x, y) === '.' && !hill(x, y) && m.profile.climate === 'cold' ? 'j' : ' ';
   };
 
-  // How far each hill cell lies from the flat, and how high its foot is.
   const [gw, gd] = [WIDE + OUT * 2, DEEP + OUT * 2];
-  const foot = new Float32Array(gw * gd).fill(-1);
-  const off = new Float32Array(gw * gd);
-  const queue: number[] = [];
-  for (let y = 0; y < gd; y += 1) for (let x = 0; x < gw; x += 1) if (!hill(x - OUT, y - OUT)) { foot[y * gw + x] = high(x - OUT, y - OUT); queue.push(y * gw + x); }
-  for (let q = 0; q < queue.length; q += 1) {
-    const i = queue[q] as number;
-    const x = i % gw;
-    for (const n of [x > 0 ? i - 1 : -1, x < gw - 1 ? i + 1 : -1, i - gw, i + gw]) if (n >= 0 && n < gw * gd && (foot[n] as number) < 0) { foot[n] = foot[i] as number; off[n] = (off[i] as number) + 1; queue.push(n); }
-  }
-  const up = new Float32Array(gw * gd);
-  for (let i = 0; i < gw * gd; i += 1) {
-    const d = off[i] as number;
-    if (d === 0) continue;
-    const [x, y] = [(i % gw) - OUT, Math.floor(i / gw) - OUT];
-    const [a, b] = near(x, y);
-    // Out in the country the hills go on up for a while, and lie in ridges.
-    const past = Math.max(Math.abs(x - a), Math.abs(y - b));
-    const more = past === 0 ? 0 : 14 * Math.min(past, 14) * (0.55 + 0.9 * lot(Math.floor(x / 3), Math.floor(y / 3), 7));
-    up[i] = Math.min(d * 46, Math.max(d * 9, (high(x, y) - (foot[i] as number)) / 10)) + more;
-  }
-  // Heights at the middles of cells, softened twice, and read with a curve that has no corners.
-  let soft: Float32Array = up;
-  for (let n = 0; n < 2; n += 1) soft = soft.map((_, i) => { let [s, k] = [0, 0]; for (const [o, w] of [[0, 4], [-1, 2], [1, 2], [-gw, 2], [gw, 2], [-gw - 1, 1], [gw + 1, 1], [-gw + 1, 1], [gw - 1, 1]] as const) { const v = soft[i + o]; if (v !== undefined) { s += v * w; k += w; } } return s / k; });
-  const ease = (t: number): number => t * t * (3 - 2 * t);
-  const curve = (t: number): readonly [number, number, number] => [0.5 * (0.5 - t) ** 2, 0.75 - t * t, 0.5 * (0.5 + t) ** 2];
-  const rise = (x: number, z: number): number => {
-    if (!hill(Math.floor(x / CELL), Math.floor(z / CELL))) return 0;
-    const [fx, fy] = [clamp(x / CELL - 0.5 + OUT, 1, gw - 2), clamp(z / CELL - 0.5 + OUT, 1, gd - 2)];
-    const [ix, iy] = [Math.round(fx), Math.round(fy)];
-    const [cu, cv] = [curve(fx - ix), curve(fy - iy)];
-    let h = 0;
-    for (const b of [0, 1, 2] as const) for (const a of [0, 1, 2] as const) h += (soft[(iy + b - 1) * gw + ix + a - 1] as number) * cu[a] * cv[b];
-    // The foot runs out flat on the side of the fields.
-    let edge = 1;
-    const [cx, cy] = [Math.floor(x / CELL), Math.floor(z / CELL)];
-    const [lx, lz] = [x / CELL - cx, z / CELL - cy];
-    for (const [dx, dy, d] of [[-1, 0, lx], [1, 0, 1 - lx], [0, -1, lz], [0, 1, 1 - lz], [-1, -1, Math.hypot(lx, lz)], [1, -1, Math.hypot(1 - lx, lz)], [-1, 1, Math.hypot(lx, 1 - lz)], [1, 1, Math.hypot(1 - lx, 1 - lz)]] as const) if (!hill(cx + dx, cy + dy)) edge = Math.min(edge, d);
-    // Spurs and gullies of many widths, larger the higher the hill.
-    const rough = (0.16 * h + 3) * (Math.sin(x / 171 + 1.9 * Math.sin(z / 233)) * Math.sin(z / 139 + 1.4 * Math.sin(x / 197)) + 0.45 * Math.sin(x / 61 + 1.6 * Math.sin(z / 83)) + 0.2 * Math.sin(z / 29 + x / 47));
-    return Math.max(0, (h + rough) * ease(clamp(edge, 0, 1)));
-  };
-
   // The water, as a soft picture of its cells: corners are rounded off and widths are kept.
   const fine = 20;
   const per = CELL / fine;
@@ -144,7 +99,7 @@ export function widen(m: MadeGround): WideGround {
     const v = (at(0, 0) * (1 - tx) + at(1, 0) * tx) * (1 - ty) + (at(0, 1) * (1 - tx) + at(1, 1) * tx) * ty;
     return v <= 0.02 || v >= 0.98 ? v : v + wander;
   };
-  return { letter, mark, hill, rise, wet };
+  return { letter, mark, hill, wet };
 }
 
 /** Points `every` metres apart along a line of cells, with its corners rounded; the points in `fast` stay where they are. */

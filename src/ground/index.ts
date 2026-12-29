@@ -9,7 +9,7 @@ import { farm } from './country';
 import { diceOf, hashOf, mix } from './dice';
 import { shape, type Course } from './land';
 import { boxesOf, cutPlots, dilemmasOf, optionsOf, type Cut, type Dilemma, type Place, type Where } from './plots';
-import type { GroundProfile } from './profiles';
+import { PROFILES, type GroundProfile, type Homes, type ProfileName } from './profiles';
 import { ALL, at, cellsOf, DEEP, emptySheet, get, leastOf, LETTER, ofTerrain, spread, WIDE, xOf, yOf, type Sheet } from './sheet';
 import { KEPT, settle, Unfit, type Town } from './town';
 import { fromRoads, netOf, pave } from './ways';
@@ -58,6 +58,14 @@ export interface MadeGround {
 export const NOWHERE: Where = { ground: 0 as GroundId, region: 0 as RegionId, at: { x: 0, y: 0 }, plot: 0, site: 0, stretch: 0, paths: [0 as PathId, 1 as PathId], groups: {} };
 const CELL = 100;
 const TRIES = 40;
+/** The name of a ground, from which it can be made again: its kind, how people build there when that is not what is usual for the kind, and the seed. */
+export const keyOf = (p: GroundProfile, seed: number): string => `${p.key}${PROFILES[p.key as ProfileName]?.homes === p.homes ? '' : `-${p.homes}`}.${seed}`;
+/** The profile and the seed that a name stands for, or null when it is not the name of a made ground. */
+export function madeFrom(key: string): { profile: GroundProfile; seed: number } | null {
+  const [, kind = '', homes, seed = ''] = /^(\w+)(?:-(\w+))?\.(\d+)$/.exec(key) ?? [];
+  const profile = PROFILES[kind as ProfileName];
+  return profile && seed !== '' ? { profile: homes ? { ...profile, homes: homes as Homes } : profile, seed: Number(seed) } : null;
+}
 
 /** Makes the ground of a region. The same profile and seed give the same ground on every machine. */
 export function generateGround(profile: GroundProfile, seed: number, where: Where = NOWHERE): MadeGround {
@@ -94,7 +102,7 @@ function make(p: GroundProfile, seed: number, w: Where, tries: number): MadeGrou
   for (const spot of town.spots) spot.cells = spot.cells.filter((i) => s.terrain[i] !== 'road' || spot.key === 'station');
   const cut = cutPlots(s, p, town, w, boxes);
   const rows = Array.from({ length: DEEP }, (_, y) => Array.from({ length: WIDE }, (_, x) => LETTER[s.terrain[at(x, y)] as keyof typeof LETTER]).join(''));
-  const ground: GroundDef = { id: w.ground, key: `${p.key}.${seed}`, name: p.name, region: w.region, at: w.at, cell: CELL, rows, loading: fx(p.rail ? 2 : 1) };
+  const ground: GroundDef = { id: w.ground, key: keyOf(p, seed), name: p.name, region: w.region, at: w.at, cell: CELL, rows, loading: fx(p.rail ? 2 : 1) };
   const cell = (i: number): Cell => ({ x: xOf(i), y: yOf(i) });
   return {
     profile: p, seed, ground, plots: cut.plots, places: cut.places, dilemmas,

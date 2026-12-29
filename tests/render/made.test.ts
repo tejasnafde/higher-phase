@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateGround, PROFILES, type GroundProfile } from '../../src/ground';
-import { DWELL } from '../../src/ground/dev/looks';
-import { layAny } from '../../src/ground/dev/lay';
+import { DWELL } from '../../src/render/grounds/made/looks';
+import { layAny } from '../../src/render/grounds/made/lay';
 import { lotOf } from '../../src/render/lay';
 import { modelOf } from '../../src/render/registry';
 

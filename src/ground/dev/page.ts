@@ -2,23 +2,23 @@
 // renderer draws it, and a plain map beside it. For pictures:
 // ?kind=andeanMine&seed=3&view=low&hour=night&bare, or &at=x,z,distance,heading,slant in
 // metres from the north-west corner. window.ready is set when all of it stands.
-import { BufferAttribute, BufferGeometry, Mesh, SphereGeometry, type Vector3, type Vector4 } from 'three';
+import { Mesh, SphereGeometry, type Vector3, type Vector4 } from 'three';
 import { clearSlant } from '../../render/headroom';
-import { eyeOf, slantAt, type Pose } from '../../render/camera';
+import { slantAt, type Pose } from '../../render/camera';
 import { District } from '../../render/district';
 import { isHour, setHour } from '../../render/hours';
 import { Land } from '../../render/land';
-import { skyMaterial, waterMaterial } from '../../render/material';
+import { skyMaterial } from '../../render/material';
 import { Palette } from '../../render/palette';
 import { NearCrop } from '../../render/plain/crop';
 import { ParcelMap } from '../../render/plain/parcels';
 import { meanOf } from '../../render/season';
 import { Stage } from '../../render/stage';
 import type { GroundId, PathId, RegionId } from '../../shared/ids';
-import { DEEP, generateGround, PROFILES, WIDE, type MadeGround, type ProfileName } from '..';
-import { layAny, type Laid } from './lay';
+import { generateGround, PROFILES, type MadeGround, type ProfileName } from '..';
+import { layMade, reachOf } from '../../render/grounds/made';
+import type { Laid } from '../../render/grounds/made/lay';
 import { drawPlan, tell } from './plan';
-import { OUT } from './wide';
 
 const canvas = document.getElementById('ground') as HTMLCanvasElement;
 const plan = document.getElementById('plan') as HTMLCanvasElement;
@@ -43,10 +43,8 @@ const palette = new Palette(stage);
 // Without one it is the renderer's own morning.
 const hour = query.get('hour');
 if (isHour(hour)) setHour(stage, hour);
-const sea = waterMaterial(stage.light, { flow: 0.35, colour: [0.06, 0.11, 0.105] });
-const river = waterMaterial(stage.light, { flow: 0.7, colour: [0.095, 0.12, 0.085] });
 
-interface Shown { made: MadeGround; laid: Laid; land: Land; district: District; crop: NearCrop; water: Mesh[] }
+interface Shown { made: MadeGround; laid: Laid; land: Land; district: District; crop: NearCrop }
 let shown: Shown | null = null;
 let pose: Pose = { at: { x: ox + 2400, z: oz + 1600 }, distance: 4200, heading: 0, slant: 40 };
 
@@ -55,18 +53,8 @@ function away(): void {
   shown.land.dispose();
   shown.district.dispose();
   shown.crop.dispose();
-  for (const w of shown.water) { w.removeFromParent(); w.geometry.dispose(); }
   shown = null;
 }
-const sheet = (pos: readonly number[], uv: readonly number[], index?: readonly number[]): BufferGeometry => {
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-  if (index) g.setIndex([...index]);
-  g.computeBoundingSphere();
-  return g;
-};
-
 function show(kind: ProfileName, seed: number): void {
   away();
   Object.assign(window, { ready: false, bench: { stage } });
@@ -77,12 +65,12 @@ function show(kind: ProfileName, seed: number): void {
   words.replaceChildren(tell(made, ms));
   if (query.has('plan')) { Object.assign(window, { ready: true, made }); return; }
 
-  const laid = layAny(made);
-  const reach = OUT * 100;
-  const area = { x0: ox - reach, z0: oz - reach, x1: ox + WIDE * 100 + reach, z1: oz + DEEP * 100 + reach };
+  const laid = layMade(made);
+  const area = reachOf(laid);
   const land = new Land(stage);
   land.paint(0, laid.layout.map);
   land.reach(0, area);
+  if (laid.layout.hills) land.raise(0, laid.layout.hills);
   const district = new District(stage, palette, area);
   for (const _ of district.raise(laid.layout)) void _;
   const year = { rounds: 0, at: laid.look.year[0], paddy: laid.look.year[1], rows: laid.look.year[2], wheat: laid.look.year[3] };
@@ -96,21 +84,8 @@ function show(kind: ProfileName, seed: number): void {
   const crop = new NearCrop(stage, palette.pair('stalks').picture);
   crop.sow(new ParcelMap(laid.layout.parcels.near, laid.layout.map.area));
   crop.year(year);
-  const water: Mesh[] = [];
-  const add = (g: BufferGeometry, m: typeof sea): void => { const w = new Mesh(g, m); w.renderOrder = 6; stage.ground.add(w); water.push(w); };
-  add(sheet(laid.water.pos, laid.water.uv), made.survey.sea === null ? river : sea);
-  if (laid.canal.index.length > 0) add(sheet(laid.canal.pos, laid.canal.uv, laid.canal.index), palette.canal);
-  if (made.survey.sea !== null) {
-    // The sea goes on to the edge of sight.
-    const k = made.survey.sea;
-    const deep = 60000;
-    const r = { x0: k === 0 ? area.x1 - 40 : area.x0 - deep, x1: k === 2 ? area.x0 + 40 : area.x1 + deep, z0: k === 1 ? area.z1 - 40 : area.z0 - deep, z1: k === 3 ? area.z0 + 40 : area.z1 + deep };
-    land.flood(r);
-    const [pos, uv, index]: [number[], number[], number[]] = [[], [], []];
-    for (let j = 0; j <= 24; j += 1) for (let i = 0; i <= 24; i += 1) { pos.push(r.x0 + ((r.x1 - r.x0) * i) / 24, 0.05, r.z0 + ((r.z1 - r.z0) * j) / 24); uv.push(0, 0); if (i > 0 && j > 0) { const a = j * 25 + i; index.push(a - 1, a, a - 25, a - 1, a - 25, a - 26); } }
-    add(sheet(pos, uv, index), sea);
-  }
-  shown = { made, laid, land, district, crop, water };
+  for (const r of laid.layout.floods ?? []) land.flood(r);
+  shown = { made, laid, land, district, crop };
   Object.assign(window, { made });
   jump(query.get('view') ?? 'above');
   const own = query.get('at');
@@ -148,12 +123,8 @@ function frame(): void {
   const time = query.has('bare') ? 40 : (performance.now() - started) / 1000;
   stage.light.uniforms.uTime!.value = time;
   stage.light.uniforms.uWind!.value = time;
-  const { district, land, laid } = shown;
-  // Hills are not on the renderer's list of high things as a whole, so the eye asks for their height as well.
-  const need = (x: number, z: number): number => Math.max(district.need(x, z), laid.wide.rise(x - ox, z - oz) + 14);
-  const p = { ...pose, slant: clearSlant(pose, need) };
-  const eye = eyeOf(p);
-  if (eye.y < need(eye.x, eye.z)) p.slant = Math.max(p.slant, 60);
+  const { district, land } = shown;
+  const p = { ...pose, slant: clearSlant(pose, (x, z) => district.need(x, z), { at: (x, z) => stage.heights.at(x, z), lift: stage.lift(pose) }) };
   stage.aim(p, 0, 0);
   district.see();
   land.see(false);

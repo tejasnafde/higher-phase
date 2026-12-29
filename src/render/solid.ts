@@ -259,6 +259,12 @@ export class Solid {
     return this;
   }
 
+  /** Lifts every corner by what the land is high there. */
+  lift(high: (x: number, z: number) => number): this {
+    for (let i = 0; i < this.pos.length; i += 3) this.pos[i + 1] = (this.pos[i + 1] as number) + high(this.pos[i] as number, this.pos[i + 2] as number);
+    return this;
+  }
+
   /** Hands the mesh over. */
   build(): BufferGeometry {
     const g = new BufferGeometry();

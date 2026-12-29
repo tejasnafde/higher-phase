@@ -168,8 +168,9 @@ export const SEASON_GLSL = /* glsl */ `
 uniform vec4 uYear;
 uniform vec3 uMean;
 uniform float uLush;
+uniform float uAlone;
 // The council of the Plain decides for the Plain. South of it the rains bring millet and maize, and the coast has had its paddy always.
-vec3 sharesAt(vec2 at) { return at.y > 6400.0 ? vec3(0.9, 0.0, 0.1) : at.y < -3400.0 && at.x < 2700.0 ? uYear.yzw : vec3(0.0, 1.0, 1.0); }
+vec3 sharesAt(vec2 at) { return uAlone > 0.5 ? uYear.yzw : at.y > 6400.0 ? vec3(0.9, 0.0, 0.1) : at.y < -3400.0 && at.x < 2700.0 ? uYear.yzw : vec3(0.0, 1.0, 1.0); }
 // What stands on a field, and how far it has grown.
 vec2 standing(float h, float kind, float at, vec3 share) {
   if (kind > 2.5) return vec2(8.0, 1.0);

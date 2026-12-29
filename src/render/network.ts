@@ -7,6 +7,7 @@ import type { ServiceDef } from '../shared/scenario';
 import type { GroundId, PathId, RegionId, StretchId } from '../shared/ids';
 import type { GroundDef, MapDef, StretchDef, StretchState, TrackSpot, TrainState } from '../shared/works';
 import { FIXED_ONE } from '../shared/fixed';
+import { madeOf, trackOf } from './grounds/made/known';
 import { flatOf, groundRect, type Flat } from './place';
 
 /** From the middle of one track to the middle of the next. */
@@ -152,10 +153,32 @@ export interface Journey {
 /** Everything the railway of a scenario is drawn and run by. */
 export class Network {
   readonly lines: Flat[][];
+  private readonly own = new Map<string, { track: readonly Flat[]; yard: Yard } | null>();
   constructor(readonly map: MapDef, private readonly regionGround: (r: RegionId) => GroundDef | undefined = (r) => map.grounds.find((g) => g.region === r)) {
     this.lines = stretchLines(map);
   }
-  yardOf(ground: GroundDef): Yard | undefined { return YARDS[ground.key]; }
+  /** The line and the station of a made ground, which are its own; null for one drawn by hand. */
+  private made(ground: GroundDef): { track: readonly Flat[]; yard: Yard } | null {
+    if (ground.key in YARDS) return null;
+    let own = this.own.get(ground.key);
+    if (own === undefined) {
+      const m = madeOf(ground);
+      const r = groundRect(ground);
+      const track = m ? trackOf(m).map(([x, z]) => ({ x: x + r.x0, z: z + r.z0 })) : [];
+      const s = m?.survey.station;
+      own = m && s && track.length > 1 ? { track, yard: { x: (s.x + 0.5) * ground.cell, z: (s.y + 0.5) * ground.cell, side: s.run === 0 ? { x: 0, z: 1 } : { x: 1, z: 0 }, berths: [0], single: true } } : null;
+      this.own.set(ground.key, own);
+    }
+    return own;
+  }
+  yardOf(ground: GroundDef): Yard | undefined { return YARDS[ground.key] ?? this.made(ground)?.yard; }
+  /** The line of a made ground from the gate at a point inward; null for one drawn by hand. */
+  private inward(ground: GroundDef, gate: Flat): Way | null {
+    const own = this.made(ground);
+    if (!own) return null;
+    const [a, b] = [own.track[0] as Flat, own.track[own.track.length - 1] as Flat];
+    return new Way(Math.hypot(a.x - gate.x, a.z - gate.z) <= Math.hypot(b.x - gate.x, b.z - gate.z) ? own.track : [...own.track].reverse());
+  }
 
   /** The gate a stretch uses into a ground, or null in open country. */
   private gate(p: Flat): { gate: Gate; ground: GroundDef } | null {
@@ -165,14 +188,14 @@ export class Network {
   /** Tracks past both ends of a stretch, for `keeping`. */
   opens(stretch: StretchId): [number, number] {
     const line = this.lines[stretch] as Flat[];
-    const side = (p: Flat): number => { const g = this.gate(p); return g === null ? STATION : YARDS[g.ground.key]?.single ? 0 : 1; };
+    const side = (p: Flat): number => { const g = this.gate(p); return g === null ? STATION : this.yardOf(g.ground)?.single ? 0 : 1; };
     return [side(line[0] as Flat), side(line[line.length - 1] as Flat)];
   }
 
   /** Where a siding or a spare track lies, seen from a gate. */
   berth(ground: GroundDef, gate: Gate, off: number, siding: TrackSpot | null): Berth {
     const r = groundRect(ground);
-    const yard = YARDS[ground.key] as Yard;
+    const yard = this.yardOf(ground) ?? { x: groundRect(ground).x1 - r.x0 - 600, z: 0, side: { x: 0, z: 1 }, berths: [0], single: true };
     const from = (x: number, z: number): number => (x - gate.at.x) * gate.inward.x + (z - gate.at.z) * gate.inward.z;
     if (siding) {
       const c = ground.cell;
@@ -218,6 +241,8 @@ export class Network {
   crossing(ground: GroundDef, a: Flat, b: Flat): Flat[] {
     const [ga, gb] = [gateOf(ground, a), gateOf(ground, b)];
     if (!ga || !gb) return [a, b];
+    const own = this.inward(ground, a);
+    if (own) return [...own.points];
     const straight = (p: Flat, q: Flat): Flat[] => { const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / STEP)); return Array.from({ length: n + 1 }, (_, i) => ({ x: p.x + ((q.x - p.x) * i) / n, z: p.z + ((q.z - p.z) * i) / n })); };
     if (ga.inward.x === -gb.inward.x && ga.inward.z === -gb.inward.z) return straight(a, b);
     const corner: Flat = ga.inward.x !== 0 ? { x: b.x, z: a.z } : { x: a.x, z: b.z };
@@ -264,7 +289,15 @@ export class Network {
     /** A run through the station of a ground between its gate and the far end of the train. */
     const station = (ground: GroundDef, at: Flat, leaving: boolean, berth: number): Flat[] => {
       const gate = gateOf(ground, at) as Gate;
-      const yard = YARDS[ground.key];
+      const yard = this.yardOf(ground);
+      const own = this.inward(ground, at);
+      if (own) {
+        // On the land of a made ground the line bends as it likes, and the train with it.
+        const mid = own.points.reduce((n, p, i) => { const d = Math.hypot(p.x - groundRect(ground).x0 - (yard?.x ?? 0), p.z - groundRect(ground).z0 - (yard?.z ?? 0)); return d < n.d ? { d, s: own.s[i] as number } : n; }, { d: Infinity, s: 0 }).s;
+        const deep = Math.min(own.length, mid + trainLength / 2);
+        const points = Array.from({ length: Math.ceil(deep / STEP) + 1 }, (_, i) => own.at(Math.min(deep, i * STEP), { x: 0, z: 0 }));
+        return leaving ? points.reverse() : points;
+      }
       const siding = sidings.find((t) => t.ground === ground.id && t.length >= 7 && this.alongside(gate, t) && berth === 0) ?? null;
       const b = this.berth(ground, gate, yard?.berths[berth % yard.berths.length] ?? 0, siding);
       const deep = b.centre + trainLength / 2;
@@ -291,7 +324,7 @@ export class Network {
       slow.push(g !== null && g !== undefined);
       if (Math.hypot(a.x - b.x, a.z - b.z) < 1) { mark(); return; }
       const cross = g ? this.crossing(g.ground, a, b) : [a, b];
-      const main = g && YARDS[g.ground.key]?.single ? 0 : HALF;
+      const main = g && this.yardOf(g.ground)?.single ? 0 : HALF;
       const run = shifted(cross, () => -main);
       add(run.slice(0, Math.ceil(run.length / 2)));
       mark();

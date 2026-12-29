@@ -14,6 +14,7 @@ import { ease } from './camera';
 import { LIGHT_GLSL } from './light';
 import type { Network } from './network';
 import type { Palette } from './palette';
+import type { Look } from './grounds/made/looks';
 import { lushAt, meanOf, rainsNow, yearOfFields, type Year } from './season';
 import { TRACK_Y } from './lay';
 import { Way } from './network';
@@ -169,6 +170,8 @@ export class Skies {
   private readonly spot: Flat & { turn: number } = { x: 0, z: 0, turn: 0 };
   /** The year of the fields: where it is by the state, and as it is drawn, which goes there without a jump. */
   private fields: Year | null = null;
+  /** Where all the land is made and none of it the Plain's, it keeps the time of year its climate is shown in. */
+  own: Pick<Look, 'year' | 'far' | 'lush'> | null = null;
   readonly year: Year = { rounds: 0, at: 0, paddy: 1, rows: 0, wheat: 1 };
   private told = Number.NaN;
   private shaded = Number.NaN;
@@ -280,13 +283,15 @@ export class Skies {
     year.at = (((fields.at - (fields.rounds - year.rounds)) % 4) + 4) % 4;
     // What is chosen for the summer shows before it is planted only in the plan; so a change can go over while fields lie bare.
     for (const k of ['paddy', 'rows', 'wheat'] as const) { year[k] = ease(year[k], fields[k], dt, 1.2); if (Math.abs(year[k] - fields[k]) < 0.002) year[k] = fields[k]; }
+    if (this.own) { const [at, paddy, rows, wheat] = this.own.year; Object.assign(year, { at, paddy, rows, wheat }); }
     const sum = year.at * 8 + year.paddy + year.rows * 2 + year.wheat * 4;
     if (sum === this.told) return;
     this.told = sum;
     const u = stage.light.uniforms as unknown as { uYear: { value: Vector4 }; uMean: { value: Vector3 }; uLush: { value: number } };
     u.uYear.value.set(year.at, year.paddy, year.rows, year.wheat);
-    u.uMean.value.fromArray(meanOf(year));
-    u.uLush.value = lushAt(year.at);
+    u.uMean.value.fromArray(meanOf(this.own ? { ...year, at: 0, paddy: 1, rows: 0, wheat: 1 } : year));
+    u.uLush.value = this.own?.lush ?? lushAt(year.at);
+    if (this.own) { const [r, g, b] = this.own.far; u.uMean.value.multiply(new Vector3(r, g, b)); }
     // Tall crops throw shadows; the kept ones are drawn again when the crop has grown a little.
     if (Math.abs(year.at - this.shaded) > 0.05 || Number.isNaN(this.shaded)) { this.shaded = year.at; if (stage.distance < 1500) for (const s of stage.shadows) s.stale = true; }
   }

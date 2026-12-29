@@ -257,6 +257,9 @@ export class Names {
   private spots: Spot[] = [];
   private seen = new Float32Array(0);
   private at: InstancedBufferAttribute | null = null;
+  /** How high the land lies under each name, and as of which land. */
+  private up: number[] = [];
+  private lifted = -1;
   private off: InstancedBufferAttribute | null = null;
   private lead: InstancedBufferAttribute | null = null;
   private posts: Post[] = [];
@@ -357,6 +360,8 @@ export class Names {
     g.setAttribute('iOff', this.off);
     g.setAttribute('iLead', this.lead);
     g.instanceCount = n;
+    this.up = names.map(() => 0);
+    this.lifted = -1;
     names.forEach((name, i) => this.at?.setXYZW(i, name.at.x, name.y, name.at.z, 0));
     this.mesh = new Mesh(g, new ShaderMaterial({
       name: 'names', vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthTest: false, depthWrite: false, side: DoubleSide,
@@ -381,13 +386,20 @@ export class Names {
     const [width, height] = [stage.width / size, stage.height / size];
     // Pixels to a metre at the point that is looked at.
     const scale = height / (d * 2 * Math.tan((LENS * Math.PI) / 360));
+    const { heights } = stage;
+    if (heights.version !== this.lifted) {
+      this.lifted = heights.version;
+      names.forEach((name, i) => { this.up[i] = heights.at(name.at.x, name.at.z); at.setY(i, name.y + (this.up[i] as number)); });
+      at.needsUpdate = true;
+    }
     this.wanted.length = 0;
     for (let i = 0; i < names.length; i += 1) {
       const name = names[i] as Name;
       const spot = spots[i] as Spot;
       spot.wanted = d > name.from && d < name.to;
       if (!spot.wanted) continue;
-      if (stage.fold) unfold(stage.fold, name.at.x, name.y, name.at.z, p); else { p.x = name.at.x; p.y = name.y; p.z = name.at.z; }
+      const high = name.y + (this.up[i] as number);
+      if (stage.fold) unfold(stage.fold, name.at.x, high, name.at.z, p); else { p.x = name.at.x; p.y = high; p.z = name.at.z; }
       const x = (e[0] as number) * p.x + (e[4] as number) * p.y + (e[8] as number) * p.z + (e[12] as number);
       const y = (e[1] as number) * p.x + (e[5] as number) * p.y + (e[9] as number) * p.z + (e[13] as number);
       const z = (e[2] as number) * p.x + (e[6] as number) * p.y + (e[10] as number) * p.z + (e[14] as number);

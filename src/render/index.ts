@@ -2,12 +2,12 @@ import { Mesh, SphereGeometry, Vector4 } from 'three';
 import type { Frame } from '../shared/net';
 import type { CameraReport, CreateRenderer, GameRenderer } from '../shared/render';
 import type { RegionDef, Scenario } from '../shared/scenario';
-import type { MapDef, StretchState } from '../shared/works';
+import type { GroundDef, MapDef, StretchState } from '../shared/works';
 import type { PickResult, ScreenPoint, Target, ViewState } from '../shared/view';
 import { openingState } from '../shared/opening';
 import { grainLine } from '../shared/scenarios/grain-line';
 import { grainLineMap } from '../shared/scenarios/grain-line-map';
-import { clearSlant } from './headroom';
+import { clearSlant, type Hills } from './headroom';
 import { Earth } from './earth';
 import { stationsOf } from './grounds/country';
 import { BARE, High } from './high';
@@ -59,22 +59,27 @@ const UNMOVED: ViewState = { scale: 'district', focus: null, selection: null, hi
 const CLOSE = 330;
 
 /** Builds the map on a canvas. */
-export function createMap(canvas: HTMLCanvasElement): MapRenderer {
+export function createMap(canvas: HTMLCanvasElement, first: Scenario = grainLine): MapRenderer {
+  const known = first.map ? first : grainLine;
+  const ownMap = known.map ?? grainLineMap;
+  /** Whether this is the land that the survey, the rains and the looks of loading were drawn for. */
+  const malwa = ownMap.grounds.some((g) => g.key === 'plain');
+  const home = malwa ? HOME : middle(groundRect(ownMap.grounds[0] as GroundDef));
   const stage = new Stage(canvas);
   const sky = new Mesh(new SphereGeometry(1, 32, 24), skyMaterial(stage.light));
   sky.frustumCulled = false;
   sky.renderOrder = 10;
   stage.ground.add(sky);
-  const plainDef = grainLineMap.grounds[0];
-  if (!plainDef) throw new Error('the grain line has no ground');
-  const world = new World(stage, grainLineMap);
-  const survey = new Survey(stage, world.land.grounds, grainLineMap.grounds.map((g) => { const r = groundRect(g); return new Vector4(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }));
-  world.later(survey.raise());
+  const plainDef = ownMap.grounds[0];
+  if (!plainDef) throw new Error('the map has no ground');
+  const world = new World(stage, ownMap);
+  const survey = new Survey(stage, world.land.grounds, ownMap.grounds.slice(0, 4).map((g) => { const r = groundRect(g); return new Vector4(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }));
+  if (malwa) world.later(survey.raise());
   let furthest = FURTHEST;
   let folded: unknown = null;
   let earth: Earth | null = null;
 
-  const pose: Pose = { at: { ...HOME }, distance: RESTS.district, heading: HOME_HEADING, slant: slantAt(RESTS.district) };
+  const pose: Pose = { at: { ...home }, distance: RESTS.district, heading: HOME_HEADING, slant: slantAt(RESTS.district) };
   const wish = { x: pose.at.x, z: pose.at.z, distance: pose.distance, heading: pose.heading };
   /** Degrees the camera is put steeper to be clear of what stands there, and whether it was put somewhere without a flight. */
   let climb = 0;
@@ -83,7 +88,7 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   let fixedSlant: number | null = null;
   let lastFocus: Target | null = null;
   let lastScale: ViewState['scale'] | null = null;
-  let map: MapDef | undefined = grainLineMap;
+  let map: MapDef | undefined = ownMap;
   let frameNow: Frame | null = null;
   let moving = false;
   const shift = { x: 0, y: 0 };
@@ -93,10 +98,13 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
 
   const same = (a: Target | null, b: Target | null): boolean => a === b || (a !== null && b !== null && JSON.stringify(a) === JSON.stringify(b));
 
-  const stations = stationsOf(grainLineMap, world.network);
+  const stations = stationsOf(ownMap, world.network);
   const high = new High(stage, world.network, stations.map((s) => s.at));
   const names = new Names(stage);
   const skies = new Skies(stage, world.palette, world.network);
+  if (!malwa) { skies.own = world.look; (stage.light.uniforms.uAlone as { value: number }).value = 1; }
+  /** Where to look while it loads. */
+  const looks = malwa ? LOOKS : ownMap.grounds.slice(0, 3).flatMap((g): (typeof LOOKS)[number][] => { const m = middle(groundRect(g)); return [[m.x, m.z, 1400, -30], [m.x, m.z, 160, 30]]; });
   let told: Scenario | null = null;
   let bare = false;
   /** Another scenario: other names, and with no ground a bare sheet to draw it on. */
@@ -121,11 +129,15 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     earth?.dispose();
     earth = null;
     stage.setFold(foldOf(regions, marks.stations));
-    furthest = stage.fold ? FURTHEST : FLAT;
-    if (!stage.fold) return;
+    // Other land than that of the survey has no sheet to go up over yet.
+    furthest = stage.fold && malwa ? FURTHEST : FLAT;
+    if (!stage.fold || !malwa) return;
     earth = new Earth(stage, stage.fold);
     world.later(earth.raise());
   }
+
+  /** The land under the eye, where it has a height. */
+  const over_ = (p: Pose): Hills | undefined => (stage.heights.any ? { at: (x, z) => stage.heights.at(x, z), lift: stage.lift(p) } : undefined);
 
   function steer(view: ViewState, dt: number): void {
     if (!same(view.focus, lastFocus)) {
@@ -161,14 +173,14 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     pose.slant = fixedSlant ?? slantAt(pose.distance);
     // Something tall in the way: the camera climbs over it. It starts for where it is going as well as for where it is.
     let over = 0;
-    if (pose.distance < CLOSE && fixedSlant === null) {
-      over = clearSlant(pose, world.need) - pose.slant;
+    if ((pose.distance < CLOSE || stage.heights.any) && fixedSlant === null) {
+      over = clearSlant(pose, world.need, over_(pose)) - pose.slant;
       ahead.at.x = wish.x;
       ahead.at.z = wish.z;
       ahead.distance = wish.distance;
       ahead.heading = wish.heading;
       ahead.slant = slantAt(wish.distance);
-      if (ahead.distance < CLOSE) over = Math.max(over, clearSlant(ahead, world.need) - ahead.slant);
+      if (ahead.distance < CLOSE || stage.heights.any) over = Math.max(over, clearSlant(ahead, world.need, over_(ahead)) - ahead.slant);
     }
     climb = cut ? over : ease(climb, over, dt, over > climb ? 7 : 2);
     cut = false;
@@ -190,35 +202,35 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   let loaded = 0;
   /** Puts everything up, makes every shader and draws each sort of place once, so that nothing is left to do for the first time in play. */
   function* load(): Generator<void> {
-    const opening: Frame = { scenario: grainLine, state: openingState(grainLine, 1, []), events: [], sessionEvents: [], localSeat: null, alpha: 0 };
+    const opening: Frame = { scenario: known, state: openingState(known, 1, []), events: [], sessionEvents: [], localSeat: null, alpha: 0 };
     frameNow = opening;
     stage.prime();
-    unroll(grainLine.regions);
-    tell(grainLine);
+    unroll(known.regions);
+    tell(known);
     world.begin(opening);
     while (!world.whole) {
       world.work(LOADING);
       loaded = Math.max(loaded, world.share * 0.7);
       yield;
     }
-    const home = { x: wish.x, z: wish.z, distance: wish.distance, heading: wish.heading, slant: fixedSlant };
+    const back = { x: wish.x, z: wish.z, distance: wish.distance, heading: wish.heading, slant: fixedSlant };
     // Low as well, since the pace may go there by itself.
     const grades = stage.picked === 'low' ? (['low'] as const) : ([stage.picked, 'low'] as const);
     let n = 0;
     for (const grade of grades) {
       stage.tryAt(grade);
-      for (const [x, z, distance, heading] of LOOKS) {
+      for (const [x, z, distance, heading] of looks) {
         put({ x, z }, distance, heading, null);
         // The two maps of the sun are not drawn in one frame.
         for (let i = 0; i < 2; i += 1) show(opening, UNMOVED, 0.016);
         stage.finish();
         n += 1;
-        loaded = 0.7 + (0.3 * n) / (grades.length * LOOKS.length);
+        loaded = 0.7 + (0.3 * n) / (grades.length * looks.length);
         yield;
       }
     }
     stage.tryAt(stage.picked);
-    put(home, home.distance, home.heading, home.slant);
+    put(back, back.distance, back.heading, back.slant);
     for (let i = 0; i < 2; i += 1) show(opening, UNMOVED, 0.016);
     stage.finish();
     lastScale = null;

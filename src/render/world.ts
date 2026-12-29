@@ -9,6 +9,9 @@ import { layCountry, layingLines, layLines, stationsOf } from './grounds/country
 import { layHarbour } from './grounds/harbour';
 import { layJunction } from './grounds/junction';
 import { layWorks } from './grounds/works';
+import { layMade, madeOf, reachOf } from './grounds/made';
+import { lookOf } from './grounds/made/lay';
+import type { Look } from './grounds/made/looks';
 import { Fleet } from './fleet';
 import { Land } from './land';
 import type { Layout, Town } from './lay';
@@ -39,6 +42,12 @@ const COUNTRY: Readonly<Record<string, Rect>> = {
 function around(outer: Rect, r: Rect): Rect[] {
   return [{ x0: outer.x0, z0: outer.z0, x1: outer.x1, z1: r.z0 }, { x0: outer.x0, z0: r.z1, x1: outer.x1, z1: outer.z1 }, { x0: outer.x0, z0: r.z0, x1: r.x0, z1: r.z1 }, { x0: r.x1, z0: r.z0, x1: outer.x1, z1: r.z1 }];
 }
+/** All that the lines of a map run over. */
+function corridor(map: MapDef, net: Network): Rect {
+  if (map.grounds.some((g) => g.key in COUNTRY)) return { x0: -9700, z0: -10000, x1: 7600, z1: 11500 };
+  const all = [...net.lines.flat(), ...map.grounds.flatMap((g) => { const r = groundRect(g); return [{ x: r.x0, z: r.z0 }, { x: r.x1, z: r.z1 }]; })];
+  return all.reduce((r, p) => ({ x0: Math.min(r.x0, p.x), z0: Math.min(r.z0, p.z), x1: Math.max(r.x1, p.x), z1: Math.max(r.z1, p.z) }), { x0: 0, z0: 0, x1: 0, z1: 0 });
+}
 /** Milliseconds of a frame that may go into putting things up. */
 const SLICE = 5;
 
@@ -58,7 +67,11 @@ export class World {
   /** The time of year that the fields and those who work in them were last told. */
   private at = Number.NaN;
   private lines: District | null = null;
+  /** The time of year and the colours of the first made ground. */
+  readonly look: Pick<Look, 'year' | 'far' | 'lush'> | null;
   private linesAre = '';
+  private states: readonly StretchState[] = [];
+  private readonly everywhere: Rect;
   /** Where water has been over the fields. */
   private spoilt: Town[] = [];
   private done = 0;
@@ -66,8 +79,11 @@ export class World {
   private readonly stations: Town[];
   constructor(private readonly stage: Stage, private readonly map: MapDef) {
     this.palette = new Palette(stage);
-    this.land = new Land(stage);
+    this.land = new Land(stage, Math.max(1, map.grounds.length));
     this.network = new Network(map);
+    const first = map.grounds.map(madeOf).find((m) => m !== null);
+    this.look = first ? lookOf(first) : null;
+    this.everywhere = corridor(map, this.network);
     this.stations = stationsOf(map, this.network).flatMap((s) => [-1, 0, 1].map((k): Town => ({ x: s.at.x + s.heading.x * k * 260 - s.heading.z * 190, z: s.at.z + s.heading.z * k * 260 + s.heading.x * 190, r: 170 })));
     // Nor in the low places by the line, where the water comes.
     for (const s of map.stretches) for (const share of [0.25, 0.5]) { const way = new Way(this.network.lines[s.id] as Flat[]); this.stations.push({ ...way.at(way.length * share, { x: 0, z: 0 }), r: 46 }); }
@@ -75,7 +91,8 @@ export class World {
     this.crop = new NearCrop(stage, this.palette.pair('stalks').picture);
     this.sites = new Sites(stage, this.palette, map, this.network, this.districts, this.todo, this.crop, this.heaps);
     for (const g of map.grounds) this.todo.push(this.raise(g));
-    this.todo.splice(1, 0, this.between());
+    // The country between them is that of the grain line.
+    if (map.grounds.some((g) => g.key in COUNTRY)) this.todo.splice(1, 0, this.between());
     this.todo.push(this.ready());
   }
   /** How much of what is to be put up stands, 0 to 1. */
@@ -89,6 +106,7 @@ export class World {
   get whole(): boolean { return this.todo.length === 0; }
 
   private *raise(ground: GroundDef): Generator<void> {
+    if (!(ground.key in COUNTRY)) { yield* this.raiseMade(ground); return; }
     const outer = COUNTRY[ground.key] ?? groundRect(ground);
     const country = ground.key === 'harbour' ? [outer] : around(outer, groundRect(ground));
     const lay: Record<string, () => Layout> = {
@@ -112,8 +130,33 @@ export class World {
     district.turn(Number.isNaN(this.at) ? 0 : this.at);
     if (plan.parcels.near.length > 0) this.crop.sow(new ParcelMap(plan.parcels.near, plan.map.area));
   }
+  /** A ground made from a kind and a seed, with its hills and its water. */
+  private *raiseMade(ground: GroundDef): Generator<void> {
+    const made = madeOf(ground);
+    if (!made) return;
+    if (ground.id !== 0) yield;
+    const laid = layMade(made, this.network.lines);
+    const plan = laid.layout;
+    clearOf(plan, this.network.lines, this.stations);
+    const i = this.map.grounds.indexOf(ground);
+    const area = reachOf(laid);
+    this.reaches.push({ i, key: ground.key, near: area, far: groundRect(ground), is: null });
+    this.land.paint(i, plan.map);
+    if (plan.hills) this.land.raise(i, plan.hills);
+    for (const r of plan.floods ?? []) this.land.flood(r);
+    yield;
+    const district = new District(this.stage, this.palette, area);
+    this.districts.set(ground.key, district);
+    yield* district.raise(plan);
+    district.turn(Number.isNaN(this.at) ? 0 : this.at);
+    if (plan.parcels.near.length > 0) this.crop.sow(new ParcelMap(plan.parcels.near, plan.map.area));
+    // The lines were laid on flat land; now there is a hill or a valley under them.
+    const { states } = this;
+    this.linesAre = '';
+    if (this.lines) this.lay(states);
+  }
   private *between(): Generator<void> {
-    const everywhere: Rect = { x0: -9700, z0: -10000, x1: 7600, z1: 11500 };
+    const { everywhere } = this;
     const country = new District(this.stage, this.palette, everywhere);
     this.districts.set('country', country);
     yield* country.raise(layCountry(this.map, this.network));
@@ -121,11 +164,12 @@ export class World {
   /** Lays the lines as the state has them, and again when a council has built on them. */
   lay(states: readonly StretchState[]): void {
     const now = states.map((s) => `${s.tracks}${s.loops}${s.damage ? 'x' : ''}`).join();
+    this.states = states;
     if (now === this.linesAre) return;
     this.linesAre = now;
     this.spoilt = states.filter((s) => s.damage).map((s) => { const way = new Way(this.network.lines[s.id] as Flat[]); return { ...way.at(way.length * lowPlace(s.loops), { x: 0, z: 0 }), r: RUINED }; });
     for (const d of this.districts.values()) d.spoil(this.spoilt);
-    const next = new District(this.stage, this.palette, { x0: -9700, z0: -10000, x1: 7600, z1: 11500 });
+    const next = new District(this.stage, this.palette, this.everywhere, true);
     if (!this.lines) { this.lines = next; for (const _ of next.raise(layLines(this.network, states))) void _; return; }
     // The new line is made beside the old one, a part at a time, so that no frame waits for it.
     next.seen = false;

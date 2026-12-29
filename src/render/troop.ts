@@ -23,12 +23,12 @@ export class Troop {
   }
   /** Starts a new frame. */
   clear(): void { this.counts.fill(0); this.shaded = 0; }
-  /** One of them, its front towards (fx, fz), which is of length one. */
-  add(planes: readonly Vector4[], reach: number, x: number, y: number, z: number, fx: number, fz: number, tint: Uint8Array, at: number): void {
+  /** One of them, its front towards (fx, fz), which is of length one; `climb` is what it rises for a metre forward. */
+  add(planes: readonly Vector4[], reach: number, x: number, y: number, z: number, fx: number, fz: number, tint: Uint8Array, at: number, climb = 0): void {
     const { camera, distance, shadows } = this.stage;
     if (this.shade && distance < MOVERS_SEEN) {
       const near = shadows[0];
-      if (Math.hypot(x - near.at.x, z - near.at.z) < near.radius + this.ball * 3 && this.shaded < this.room) { Troop.set(this.shade, this.shaded, x, y, z, fx, fz, tint, at); this.shaded += 1; }
+      if (Math.hypot(x - near.at.x, z - near.at.z) < near.radius + this.ball * 3 && this.shaded < this.room) { Troop.set(this.shade, this.shaded, x, y, z, fx, fz, climb, tint, at); this.shaded += 1; }
     }
     if (!inside(planes, x, y, z, this.ball)) return;
     const far = Math.hypot(x - camera.position.x, y - camera.position.y, z - camera.position.z);
@@ -38,17 +38,17 @@ export class Troop {
       if (far > (l === lods.length - 1 ? until : until * reach)) continue;
       const n = this.counts[l] as number;
       if (n >= this.room) return;
-      Troop.set(this.meshes[l] as InstancedMesh, n, x, y, z, fx, fz, tint, at);
+      Troop.set(this.meshes[l] as InstancedMesh, n, x, y, z, fx, fz, climb, tint, at);
       this.counts[l] = n + 1;
       return;
     }
   }
-  private static set(mesh: InstancedMesh, i: number, x: number, y: number, z: number, fx: number, fz: number, tint: Uint8Array, at: number): void {
+  private static set(mesh: InstancedMesh, i: number, x: number, y: number, z: number, fx: number, fz: number, climb: number, tint: Uint8Array, at: number): void {
     const m = mesh.instanceMatrix.array as Float32Array;
     const k = i * 16;
     m[k] = fz; m[k + 1] = 0; m[k + 2] = -fx; m[k + 3] = 0;
     m[k + 4] = 0; m[k + 5] = 1; m[k + 6] = 0; m[k + 7] = 0;
-    m[k + 8] = fx; m[k + 9] = 0; m[k + 10] = fz; m[k + 11] = 0;
+    m[k + 8] = fx; m[k + 9] = climb; m[k + 10] = fz; m[k + 11] = 0;
     m[k + 12] = x; m[k + 13] = y; m[k + 14] = z; m[k + 15] = 1;
     const t = (mesh.geometry.attributes.iTint as InstancedBufferAttribute).array as Uint8Array;
     for (let c = 0; c < 4; c += 1) t[i * 4 + c] = tint[at * 4 + c] as number;

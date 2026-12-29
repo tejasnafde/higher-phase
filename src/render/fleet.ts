@@ -137,6 +137,8 @@ export class Fleet {
     const alpha = Math.min(1, Math.max(0, frame?.alpha ?? 1));
     const reach = GRADES[this.stage.quality].reach;
     sidesOf(this.stage.camera, this.m, this.planes, 1, 0);
+    const { heights } = this.stage;
+    const hilly = heights.any;
     // A train of six hundred metres does not start in a tick: what is drawn follows what is so.
     const pull = 1 - Math.exp(-3.2 * dt);
     for (const run of this.runs) {
@@ -150,7 +152,8 @@ export class Fleet {
         run.journey.way.at(s - h, this.b);
         const [dx, dz] = [this.a.x - this.b.x, this.a.z - this.b.z];
         const l = Math.hypot(dx, dz) || 1;
-        (this.troops[sorts[i] as number] as Troop).add(this.planes, reach, (this.a.x + this.b.x) / 2, RAIL_TOP, (this.a.z + this.b.z) / 2, dx / l, dz / l, run.coats, i);
+        const [ya, yb] = hilly ? [heights.rail(this.a.x, this.a.z), heights.rail(this.b.x, this.b.z)] : [0, 0];
+        (this.troops[sorts[i] as number] as Troop).add(this.planes, reach, (this.a.x + this.b.x) / 2, RAIL_TOP + (ya + yb) / 2, (this.a.z + this.b.z) / 2, dx / l, dz / l, run.coats, i, (ya - yb) / l);
       }
     }
     for (const s of this.signals) {
@@ -162,7 +165,7 @@ export class Fleet {
         else if (run.is > at - AHEAD + 1 && run.shown <= at) go = true;
         else if (leg > 0 && run.shown <= at && run.shown > at - 2600) go = true;
       }
-      (go && !stop ? this.green : this.red).add(this.planes, reach, s.x, 0.4, s.z, s.fx, s.fz, this.plain, 0);
+      (go && !stop ? this.green : this.red).add(this.planes, reach, s.x, 0.4 + heights.rail(s.x, s.z), s.z, s.fx, s.fz, this.plain, 0);
     }
     for (const t of this.troops) t.show();
     this.red.show();

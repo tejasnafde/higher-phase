@@ -1,21 +1,23 @@
 // Lays any made ground out for the present renderer, from its letters and
 // marks alone. Nothing here is known of one town: the four grounds drawn by
 // hand have a layout each, and this has one for all.
-import { chance, type Chance } from '../../render/chance';
-import { blocks, pave, wall } from '../../render/grounds/common';
-import { kitFor, lotOf, type Plan, roadway, TRACK_Y, trackbed, type Kit, type Layout } from '../../render/lay';
-import type { Strip } from '../../render/models/landmarks';
-import { pieceOf, type PieceKey } from '../../render/models/pieces';
-import type { Rect } from '../../render/place';
-import { split, type Parcel } from '../../render/plain/parcels';
-import { turnAlong } from '../../render/rails';
-import { Solid, type P3 } from '../../render/solid';
-import { DEEP, WIDE, type MadeGround } from '..';
+import { chance, type Chance } from '../../chance';
+import { blocks, pave, wall } from '../common';
+import { kitFor, lotOf, type Plan, roadway, TRACK_Y, trackbed, type Kit, type Layout } from '../../lay';
+import type { Strip } from '../../models/landmarks';
+import { pieceOf, type PieceKey } from '../../models/pieces';
+import type { Flat, Rect } from '../../place';
+import { split, type Parcel } from '../../plain/parcels';
+import { turnAlong } from '../../rails';
+import { Solid, type P3 } from '../../solid';
+import { DEEP, WIDE, type MadeGround } from '../../../ground';
 import { DWELL, GRASSLAND, LOOKS, TRAIN, type Blocks, type Dwell, type Look } from './looks';
-import { eased, lot, OUT, smooth, widen, type P2, type WideGround } from './wide';
+import { carriedOn, trackOf } from './line';
+import { DYKE, heighten, type High } from './high';
+import { lot, OUT, smooth, widen, type P2, type WideGround } from './wide';
 
 const CELL = 100;
-export interface Laid { layout: Layout; look: Look; wide: WideGround; /** Water as triangles: places and how near the bank. */ water: { pos: number[]; uv: number[] }; canal: { pos: number[]; uv: number[]; index: number[] } }
+export interface Laid { layout: Layout; look: Look; wide: WideGround; high: High; /** Metres of country drawn beyond the ground's edge. */ reach: number; /** Water as triangles: places and how near the bank. */ water: { pos: number[]; uv: number[] }; canal: { pos: number[]; uv: number[]; index: number[] } }
 export const lookOf = (m: MadeGround): Look => ({ ...LOOKS[m.profile.climate], ...(m.profile.key === 'coalHighveld' ? GRASSLAND : {}) });
 
 interface Box { x: number; y: number; w: number; d: number }
@@ -68,31 +70,26 @@ function ribbon(g: Solid, kit: Kit, pts: readonly P2[], y: readonly number[], st
       run += Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1]);
     }
   }
-  // Where it is lifted, a bank on both sides.
+  // Its edge goes down into the land on both sides.
   g.paint(colour, 'grass');
   for (let i = 1; i < pts.length; i += 1) {
     const [a, b] = [y[i - 1]!, y[i]!];
-    if (Math.max(a, b) < 0.12) continue;
-    g.quad(at(i - 1, skirt + a * 1.6, -0.1), at(i, skirt + b * 1.6, -0.1), at(i, skirt, b), at(i - 1, skirt, a));
-    g.quad(at(i, -skirt - b * 1.6, -0.1), at(i - 1, -skirt - a * 1.6, -0.1), at(i - 1, -skirt, a), at(i, -skirt, b));
+    if (skirt === 0) continue;
+    g.quad(at(i - 1, skirt + 1.4, a - 0.8), at(i, skirt + 1.4, b - 0.8), at(i, skirt, b), at(i - 1, skirt, a));
+    g.quad(at(i, -skirt - 1.4, b - 0.8), at(i - 1, -skirt - 1.4, a - 0.8), at(i - 1, -skirt, a), at(i, -skirt, b));
   }
 }
-/** Heights along a way that has to be up at some points and may only climb gently. */
-function climbs(n: number, every: number, want: (i: number) => number, slope: number): number[] {
-  const y = Array.from({ length: n }, (_, i) => want(i));
-  for (let i = 1; i < n; i += 1) y[i] = Math.max(y[i]!, y[i - 1]! - slope * every);
-  for (let i = n - 2; i >= 0; i -= 1) y[i] = Math.max(y[i]!, y[i + 1]! - slope * every);
-  return y;
-}
-
-export function layAny(m: MadeGround): Laid {
+/** `lines` are the stretches of the map it lies in: then the line outside of the ground is theirs to draw. */
+export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Laid {
   const { ground, profile, survey } = m;
   const dwell = DWELL[profile.homes];
   const look: Look = { ...lookOf(m), ...(dwell.trees && profile.climate !== 'cold' && profile.key !== 'coalHighveld' ? { trees: dwell.trees } : {}) };
   const wide = widen(m);
   const kit = kitFor(ground, m.seed + 11);
   const { rnd, ox, oz, W, D, map, put, puffs } = kit;
-  const roads = new Solid(); const rail = new Solid(); const yards = new Solid(); const big = new Solid(); const land = new Solid();
+  const roads = new Solid(); const rail = new Solid(); const yards = new Solid(); const big = new Solid();
+  // What hangs over the land and what holds the canal have heights of their own; the rest is lifted by the land at the end.
+  const bridges = new Solid(); const dykes = new Solid();
   const L = (x: number, y: number): string => ground.rows[y]?.[x] ?? '';
   const M = (x: number, y: number): string => survey.marks[y]?.[x] ?? '';
   const tree = (x: number, z: number, size: number, y = 0, name = rnd.of(look.trees)): void => {
@@ -103,37 +100,31 @@ export function layAny(m: MadeGround): Laid {
   };
   map.rect(kit.area(-400, -400, W + 400, D + 400), 'green', look.green, 1);
 
-  // --- the hills ---------------------------------------------------------
-  const reach = OUT * CELL;
-  land.paint(look.hill, look.snow ? 'plaster' : look.lush > 0.5 ? 'grass' : 'soil');
-  for (let z = -reach; z < D + reach; z += CELL) for (let x = -reach; x < W + reach; x += CELL) {
-    if (!wide.hill(Math.floor(x / CELL), Math.floor(z / CELL))) continue;
-    const cuts = x < -900 || z < -900 || x > W + 800 || z > D + 800 ? 3 : 5;
-    land.sheet(cuts, cuts, (u, v) => [x + u * CELL + ox, wide.rise(x + u * CELL, z + CELL - v * CELL) - 0.1, z + CELL - v * CELL + oz], CELL, CELL);
-  }
-
   // --- roads and the line ------------------------------------------------
   const ends = new Set<string>();
   const seen = new Map<string, number>();
   const ways = survey.courses.filter((c) => (c.kind === 'road' || c.kind === 'lane') && c.cells.length > 1);
   for (const c of ways) for (const q of c.cells) { const k = `${q.x},${q.y}`; seen.set(k, (seen.get(k) ?? 0) + 1); }
   for (const [k, n] of seen) if (n > 1) ends.add(k);
-  const line = survey.courses.find((c) => c.kind === 'line');
-  const track = line ? eased(smooth(line.cells, new Set(), 2, 12, 6000), 11) : [];
+  const track = carriedOn(trackOf(m), lines ?? [], ox, oz, 6000);
+  /** Whether a piece of the line is drawn here. */
+  const here = (p: P2): boolean => !lines || (p[0] > -8 && p[0] < W + 8 && p[1] > -8 && p[1] < D + 8);
   const overTrack = new Set(track.map(([x, z]) => `${Math.round(x / 12)},${Math.round(z / 12)}`));
   const byTrack = (x: number, z: number, r: number): boolean => { const n = Math.ceil(r / 12); for (let i = -n; i <= n; i += 1) for (let k = -n; k <= n; k += 1) if (Math.hypot(i, k) * 12 <= r + 6 && overTrack.has(`${Math.round(x / 12) + i},${Math.round(z / 12) + k}`)) return true; return false; };
+  const routes = ways.map((c) => ({ c, main: c.kind === 'road', half: c.kind === 'road' ? 5.2 : 3, pts: smooth(c.cells, ends, 2, 10, c.kind === 'road' ? 5000 : 0) }));
+  const canals = survey.courses.filter((c) => c.kind === 'canal').map((c) => smooth(c.cells, new Set(), 3, 14, OUT * CELL));
+  const bankColour = look.snow ? '#c9ced0' : profile.water === 'coast' ? '#c8b48c' : look.lush > 0.5 ? '#6b6a44' : '#96845c';
+  const high = heighten(m, wide, { track, roads: routes, canals, look: { hill: look.hill, bank: bankColour, lush: look.lush, ...(look.snow ? { snow: true } : {}) } });
+  const { relief } = high;
+  const reach = -relief.plan.x0 * CELL;
   const plank = (g: Solid, x: number, z: number, y: number, turn: number, half: number, height: number): void => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)];
     for (const o of [-half, half]) g.beam([x - s * o - c * 6 + ox, y, z + c * o - s * 6 + oz], [x - s * o + c * 6 + ox, y, z + c * o + s * 6 + oz], 0.35, height);
   };
   const roadsNear: Rect[] = [];
   const cities = profile.settlement.density >= 20;
-  for (const c of ways) {
-    const main = c.kind === 'road';
-    const half = main ? 5.2 : 3;
-    const every = 10;
-    const pts = smooth(c.cells, ends, 2, every, main ? 5000 : 0);
-    const y = climbs(pts.length, every, (i) => { const [x, z] = pts[i]!; return wide.wet(x, z) > 0.44 ? 3.4 : byTrack(x, z, 3) ? 0.62 : 0; }, 0.07);
+  for (const [n, { main, half, pts }] of routes.entries()) {
+    const y = high.roads[n]!;
     const soil = !main && look.earth;
     const strips: readonly Strip[] = soil ? [{ from: [half, 0.09], to: [-half, 0.09], colour: look.year[3] ? '#ab8c63' : '#9a7450', surface: 'soil' }] : look.snow ? [{ from: [half + 1.5, 0.06], to: [-half - 1.5, 0.06], colour: '#a9a8a4', surface: 'soil' }] : roadway(half, main ? 0.12 : 0.1);
     ribbon(roads, kit, pts, y, strips, half + (soil ? 0 : look.snow ? 1.5 : 2.4), look.snow ? '#d9dee0' : look.lush > 0.5 ? '#5f6f42' : '#8f7f55');
@@ -143,12 +134,12 @@ export function layAny(m: MadeGround): Laid {
       const q = pts[Math.min(pts.length - 1, i + 1)]!;
       const p = pts[Math.max(0, i - 1)]!;
       const turn = Math.atan2(q[1] - p[1], q[0] - p[0]);
-      const over = wide.wet(x, z) > 0.44;
-      if (over || (y[i]! > 2.8)) {
-        big.paint('#9a948a', 'concrete');
-        plank(big, x, z, y[i]! - 0.3, turn, half + 1.2, 1.1);
-        plank(big, x, z, y[i]! + 0.75, turn, half + 1.2, 0.2);
-        if (i % 2 === 0) for (const o of [-half + 1, half - 1]) big.block(x - Math.sin(turn) * o + ox, -0.2, z + Math.cos(turn) * o + oz, 1.5, y[i]!, 1.5);
+      const bed = relief.at(x, z);
+      if (y[i]! - bed > 1.1) {
+        bridges.paint('#9a948a', 'concrete');
+        plank(bridges, x, z, y[i]! - 0.3, turn, half + 1.2, 1.1);
+        plank(bridges, x, z, y[i]! + 0.75, turn, half + 1.2, 0.2);
+        if (i % 2 === 0) for (const o of [-half + 1, half - 1]) bridges.block(x - Math.sin(turn) * o + ox, bed - 1, z + Math.cos(turn) * o + oz, 1.5, y[i]! - bed + 0.8, 1.5);
         return;
       }
       if (i % 2 === 0) roadsNear.push({ x0: x - half - 4, z0: z - half - 4, x1: x + half + 4, z1: z + half + 4 });
@@ -161,7 +152,7 @@ export function layAny(m: MadeGround): Laid {
     let from = 0;
     for (let i = 1; i <= pts.length; i += 1) {
       const [a, b, q] = [pts[from]!, pts[from + 1] ?? pts[from]!, pts[i]];
-      const straight = q && Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) < 12 && !wide.hill(Math.floor(q[0] / CELL), Math.floor(q[1] / CELL)) && y[i]! < 0.7;
+      const straight = q && Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) < 12 ;
       if (straight) continue;
       const e = pts[i - 1]!;
       const long = Math.hypot(e[0] - a[0], e[1] - a[1]);
@@ -179,33 +170,37 @@ export function layAny(m: MadeGround): Laid {
   for (const r of roadsNear) { const k = `${Math.floor((r.x0 + r.x1) / 200)},${Math.floor((r.z0 + r.z1) / 200)}`; const list = nearRoad.get(k); if (list) list.push(r); else nearRoad.set(k, [r]); }
 
   if (track.length > 0) {
-    const y = track.map(() => 0);
-    ribbon(rail, kit, track, y, trackbed(0, 0), 0);
+    const y = high.track;
+    const own = track.flatMap((p, i) => (here(p) ? [i] : []));
+    ribbon(rail, kit, own.map((i) => track[i]!), own.map((i) => y[i]!), trackbed(0, 0), 9);
     let last: P3 | null = null;
     track.forEach((q, i) => {
       const p = track[i - 1];
-      if (!p) return;
+      if (!p || !here(p) || !here(q)) return;
       const [x, z] = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
       const [a, b] = [{ x: p[0], z: p[1] }, { x: q[0], z: q[1] }];
       const turn = turnAlong(a, b);
-      put('mark.track', { x, y: TRACK_Y, z, turn, size: [Math.hypot(b.x - a.x, b.z - a.z) / 12, 1, 1] });
+      const [deck, pitch] = [(y[i - 1]! + y[i]!) / 2, (y[i]! - y[i - 1]!) / (Math.hypot(b.x - a.x, b.z - a.z) || 1)];
+      put('mark.track', { x, y: deck + TRACK_Y, z, turn, pitch, held: true, size: [Math.hypot(b.x - a.x, b.z - a.z) / 12, 1, 1] });
       map.path([[p[0] + ox, p[1] + oz], [q[0] + ox, q[1] + oz]], 16, 'trodden', 0.5);
       const t = (turn * Math.PI) / 180;
       // A river is crossed between two trusses.
-      if (wide.wet(x, z) > 0.4) {
-        big.paint('#6f7a78', 'enamel');
+      if (deck - relief.at(x, z) > 1.6) {
+        bridges.paint('#6f7a78', 'enamel');
         for (const o of [-3.6, 3.6]) {
-          const at = (u: number, h: number): P3 => [x + Math.cos(t) * u - Math.sin(t) * o + ox, h, z + Math.sin(t) * u + Math.cos(t) * o + oz];
-          big.beam(at(-6.1, 0.5), at(6.1, 0.5), 0.5, 1.1).beam(at(-6.1, 6.6), at(6.1, 6.6), 0.4, 0.5).beam(at(-6, 0.5), at(0, 6.6), 0.3, 0.3).beam(at(6, 0.5), at(0, 6.6), 0.3, 0.3);
+          const at = (u: number, h: number): P3 => [x + Math.cos(t) * u - Math.sin(t) * o + ox, h + deck + pitch * u, z + Math.sin(t) * u + Math.cos(t) * o + oz];
+          bridges.beam(at(-6.1, 0.5), at(6.1, 0.5), 0.5, 1.1).beam(at(-6.1, 6.6), at(6.1, 6.6), 0.4, 0.5).beam(at(-6, 0.5), at(0, 6.6), 0.3, 0.3).beam(at(6, 0.5), at(0, 6.6), 0.3, 0.3);
         }
+        // Piers in the water, one for every fourth piece.
+        if (i % 4 === 0) bridges.paint('#9a948a', 'concrete').block(x + ox, relief.at(x, z) - 1, z + oz, 3, deck - relief.at(x, z) + 1, 7);
         last = null;
         return;
       }
       if (i % 4 === 0 && !['savannaRailTown', 'andeanMine'].includes(profile.key) && x > -2500 && x < W + 2500 && z > -2500 && z < D + 2500) {
         const [mx, mz] = [x - Math.sin(t) * -3.1, z + Math.cos(t) * -3.1];
-        put('mark.railMast', { x: mx, y: 0.4, z: mz, turn });
-        const top: P3 = [x + ox, 7.3, z + oz];
-        if (last) kit.spans.push({ from: last, to: top, sag: 0.75, r: 0.011 }, { from: [last[0], 6.05, last[2]], to: [top[0], 6.05, top[2]], sag: 0.04, r: 0.011 });
+        put('mark.railMast', { x: mx, y: deck + 0.4, z: mz, turn, held: true });
+        const top: P3 = [x + ox, deck + 7.3, z + oz];
+        if (last) kit.spans.push({ from: last, to: top, sag: 0.75, r: 0.011 }, { from: [last[0], last[1] - 1.25, last[2]], to: [top[0], top[1] - 1.25, top[2]], sag: 0.04, r: 0.011 });
         last = top;
       }
     });
@@ -221,49 +216,44 @@ export function layAny(m: MadeGround): Laid {
       const s = (c.x - p[0]) * -Math.sin(t) + (c.z - p[1]) * Math.cos(t) > 0 ? 1 : -1;
       const at = (u: number, o: number): [number, number] => [p[0] + Math.cos(t) * u - Math.sin(t) * o * s, p[1] + Math.sin(t) * u + Math.cos(t) * o * s];
       const face = turn + (s > 0 ? 180 : 0);
-      for (const u of [-50, 50]) { const [x, z] = at(u, 5.4); put('rail.platform', { x, z, turn: face }); }
-      for (const u of [-30, -10, 10, 30]) { const [x, z] = at(u, 5.4); put('rail.canopy', { x, z, turn: face }); }
-      { const [x, z] = at(0, 25); put('mark.station', { x, z, y: 0.3, turn: face }); }
-      for (let i = 0; i < 34; i += 1) { const [x, z] = at(rnd.span(-90, 90), rnd.span(7, 11)); kit.person(rnd.of(['sits', 'manWalks', 'womanWalks', 'womanWorks']), x, z, rnd.span(0, 360), { y: 1.72 }); }
+      const level = y[mid]!;
+      for (const u of [-50, 50]) { const [x, z] = at(u, 5.4); put('rail.platform', { x, z, y: level, held: true, turn: face }); }
+      for (const u of [-30, -10, 10, 30]) { const [x, z] = at(u, 5.4); put('rail.canopy', { x, z, y: level, held: true, turn: face }); }
+      { const [x, z] = at(0, 25); put('mark.station', { x, z, y: level + 0.3, held: true, turn: face }); }
+      for (let i = 0; i < 34; i += 1) { const [x, z] = at(rnd.span(-90, 90), rnd.span(7, 11)); kit.person(rnd.of(['sits', 'manWalks', 'womanWalks', 'womanWorks']), x, z, rnd.span(0, 360), { y: level + 1.72, held: true }); }
       const wagon = TRAIN[profile.key] ?? 'rail.wagonGoods';
       const first = mid + (rnd.odds(0.5) ? 16 : -42);
-      for (let i = 0; i < 22; i += 1) { const a = track[first + i]; const b = track[first + i + 1]; if (a && b) put(wagon, { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, y: TRACK_Y + 0.2, turn: turnAlong({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }), size: [0.84, 1, 1] }); }
+      for (let i = 0; i < 22; i += 1) { const a = track[first + i]; const b = track[first + i + 1]; if (a && b) put(wagon, { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, y: (y[first + i]! + y[first + i + 1]!) / 2 + TRACK_Y + 0.2, held: true, nod: (y[first + i + 1]! - y[first + i]!) / 12, turn: turnAlong({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }) - 90, size: [1, 1, 0.83] }); }
     }
   }
 
   // --- water -------------------------------------------------------------
+  // Its sheet goes on a little under the land, which comes up out of it and draws the shore.
   const water = { pos: [] as number[], uv: [] as number[] };
-  const fine = 20;
-  const bank = new Solid().paint(look.snow ? '#c9ced0' : profile.water === 'coast' ? '#c8b48c' : look.lush > 0.5 ? '#6b6a44' : '#96845c', look.snow ? 'plaster' : 'soil');
+  const EDGE = 0.44;
   const inner = (v: number): number => Math.min(1, Math.max(0, (1 - v) * 2));
-  for (let z = -reach; z < D + reach; z += fine) for (let x = -reach; x < W + reach; x += fine) {
+  const drown = (x: number, z: number, fine: number): void => {
     const c = [[x, z + fine], [x + fine, z + fine], [x + fine, z], [x, z]] as const;
     const v = c.map(([a, b]) => wide.wet(a, b));
-    if (v.every((n) => n < 0.5)) continue;
+    if (v.every((n) => n < EDGE)) return;
     const poly: [number, number, number][] = [];
-    const edge: P2[] = [];
     for (let i = 0; i < 4; i += 1) {
       const [p, q, a, b] = [c[i]!, c[(i + 1) % 4]!, v[i]!, v[(i + 1) % 4]!];
-      if (a >= 0.5) poly.push([p[0], p[1], inner(a)]);
-      if (a >= 0.5 !== b >= 0.5) { const t = (0.5 - a) / (b - a); const e: P2 = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; poly.push([e[0], e[1], 1]); edge.push(e); }
+      if (a >= EDGE) poly.push([p[0], p[1], inner(a)]);
+      if (a >= EDGE !== b >= EDGE) { const t = (EDGE - a) / (b - a); poly.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, 1]); }
     }
     for (let i = 2; i < poly.length; i += 1) for (const [a, b, u] of [poly[0]!, poly[i - 1]!, poly[i]!]) { water.pos.push(a + ox, 0.06, b + oz); water.uv.push(0, u); }
-    if (edge.length === 2) {
-      // The bank goes up on the side where it is dry; both ends lean the same way as their neighbours, so that no gap opens.
-      const out = ([a, b]: P2): P2 => { const [gx, gz] = [wide.wet(a + 12, b) - wide.wet(a - 12, b), wide.wet(a, b + 12) - wide.wet(a, b - 12)]; const l = Math.hypot(gx, gz) || 1; return [-gx / l, -gz / l]; };
-      const [p, q] = edge as [P2, P2];
-      const [n, k] = [out(p), out(q)];
-      const at = (e: P2, o: P2, r: number, h: number): P3 => [e[0] + o[0] * r + ox, h, e[1] + o[1] * r + oz];
-      const [w, h] = profile.water === 'coast' ? [16, 0.5] : [6, 0.8];
-      const flip = (q[0] - p[0]) * n[1] - (q[1] - p[1]) * n[0] > 0;
-      const [a, b, na, nb] = flip ? [q, p, k, n] : [p, q, n, k];
-      bank.quad(at(a, na, -1, 0), at(b, nb, -1, 0), at(b, nb, w, h), at(a, na, w, h));
-      bank.quad(at(a, na, w, h), at(b, nb, w, h), at(b, nb, w * 2.2, -0.1), at(a, na, w * 2.2, -0.1));
-    }
+  };
+  const by = OUT * CELL;
+  for (let z = -reach; z < D + reach; z += CELL) for (let x = -reach; x < W + reach; x += CELL) {
+    if (x < -by || z < -by || x >= W + by || z >= D + by) { drown(x, z, CELL); continue; }
+    // Open water is one square, and only a shore is cut small.
+    const v = [wide.wet(x, z), wide.wet(x + 50, z + 50), wide.wet(x + 99, z), wide.wet(x, z + 99), wide.wet(x + 99, z + 99)];
+    if (v.every((n) => n > 0.97)) { drown(x, z, CELL); continue; }
+    for (let b = 0; b < CELL; b += 20) for (let a = 0; a < CELL; a += 20) drown(x + a, z + b, 20);
   }
   const canal = { pos: [] as number[], uv: [] as number[], index: [] as number[] };
-  for (const c of survey.courses) if (c.kind === 'canal') {
-    const pts = smooth(c.cells, new Set(), 3, 14, reach);
+  for (const pts of canals) {
     const mouth = 15;
     pts.forEach(([x, z], i) => {
       const [p, q] = [pts[Math.max(0, i - 1)]!, pts[Math.min(pts.length - 1, i + 1)]!];
@@ -274,7 +264,7 @@ export function layAny(m: MadeGround): Laid {
       if (i > 0) { const a = i * 2 - 2 + canal.pos.length / 3 - (i + 1) * 2; canal.index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
       if (i % 2 === 0) for (const s of [-1, 1]) if (rnd.odds(0.6)) tree(x + nx * s * rnd.span(27, 33), z + nz * s * rnd.span(27, 33), 0.9, 0, profile.homes === 'arab' ? 'datePalm' : 'eucalyptus');
     });
-    ribbon(yards, kit, pts, pts.map(() => 0), [{ from: [32, 0], to: [22, 1.7], colour: '#8a7a55', surface: 'grass' }, { from: [22, 1.7], to: [17, 1.7], colour: '#b59a6c', surface: 'soil' }, { from: [17, 1.7], to: [13, 0.2], colour: '#a59a88', surface: 'concrete' }, { from: [-13, 0.2], to: [-17, 1.7], colour: '#a59a88', surface: 'concrete' }, { from: [-17, 1.7], to: [-22, 1.7], colour: '#b59a6c', surface: 'soil' }, { from: [-22, 1.7], to: [-32, 0], colour: '#8a7a55', surface: 'grass' }], 32);
+    ribbon(dykes, kit, pts, pts.map(() => 0), [{ from: [DYKE, -0.2], to: [22, 1.7], colour: '#8a7a55', surface: 'grass' }, { from: [22, 1.7], to: [17, 1.7], colour: '#b59a6c', surface: 'soil' }, { from: [17, 1.7], to: [13, 0.2], colour: '#a59a88', surface: 'concrete' }, { from: [-13, 0.2], to: [-17, 1.7], colour: '#a59a88', surface: 'concrete' }, { from: [-17, 1.7], to: [-22, 1.7], colour: '#b59a6c', surface: 'soil' }, { from: [-22, 1.7], to: [-DYKE, -0.2], colour: '#8a7a55', surface: 'grass' }], DYKE);
   }
 
   // --- what stands on the cells --------------------------------------------
@@ -343,9 +333,9 @@ export function layAny(m: MadeGround): Laid {
       if (many < 1 && !rnd.odds(many)) continue;
       const [px, pz] = [x0 + rnd.span(2, 98), z0 + rnd.span(2, 98)];
       if (byTrack(px, pz, 20)) continue;
-      const h = wide.hill(x, y) ? wide.rise(px, pz) : 0;
-      if (h > 190) continue;
-      tree(px, pz, rnd.span(0.75, 1.15), h - 0.3 * Math.min(1, h));
+      // No tree stands above the line, nor on a face of rock.
+      if (wide.hill(x, y)) { const [a, b] = relief.lean(px, pz, 10); if (relief.at(px, pz) > 330 || Math.hypot(a, b) > (look.lush > 0.5 ? 1.15 : 0.7)) continue; }
+      tree(px, pz, rnd.span(0.75, 1.15));
     }
   };
   /** The side of a stream's valley on rolling land: nobody sows it, so trees stand there. */
@@ -369,8 +359,7 @@ export function layAny(m: MadeGround): Laid {
     else if (c === '.' && !'qtdnu'.includes(k || '-')) { wild(x, y, look.open * thin * patch); if (inside && rnd.odds(0.16)) { const [a, b] = [x * CELL + rnd.span(10, 90), y * CELL + rnd.span(10, 90)]; if (!look.snow && dwell.beasts.length > 0) for (let i = 0; i < 4; i += 1) put(rnd.of(dwell.beasts), { x: a + rnd.span(-14, 14), z: b + rnd.span(-14, 14), turn: rnd.span(0, 360), size: rnd.span(0.75, 1) }); } }
     else if (c === 'c') { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 0.9, 6); wild(x, y, look.open * 0.7); for (let i = 0; i < 3 && !look.snow && dwell.beasts.length > 0; i += 1) put(rnd.of(dwell.beasts), { x: x * CELL + rnd.span(10, 90), z: y * CELL + rnd.span(10, 90), turn: rnd.span(0, 360), size: 0.85 }); }
     else if (c === 'f' && rnd.odds(0.35 * thin * Math.min(1, look.open / 3))) tree(x * CELL + rnd.of([1, 99]), y * CELL + rnd.span(0, 100), 0.85);
-    // Snow lies on all of it, grey where people live and work.
-    if (look.snow && c !== 'w' && !wide.hill(x, y)) { const used = 'hyr'.includes(c); land.paint(used ? '#c3c6c7' : lot(x, y, 3) > 0.5 ? '#e2e7ea' : '#dce2e6', 'plaster'); land.quad([x * CELL + ox, 0.02, y * CELL + CELL + oz], [x * CELL + CELL + ox, 0.02, y * CELL + CELL + oz], [x * CELL + CELL + ox, 0.02, y * CELL + oz], [x * CELL + ox, 0.02, y * CELL + oz], x * CELL, -y * CELL); }
+    if (look.snow && 'hyr'.includes(c) && inside) map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'trodden', 0.7, 25);
   }
 
   // --- the fields ----------------------------------------------------------
@@ -393,22 +382,6 @@ export function layAny(m: MadeGround): Laid {
   const far: Parcel[] = [];
   for (const b of rectsOf(0, 0, WIDE, DEEP, (x, y) => L(x, y) === 'f' && M(x, y) !== 'a', 7)) sow(metres(b, 0), most, near);
   for (const b of rectsOf(-OUT, -OUT, WIDE + OUT, DEEP + OUT, (x, y) => (x < 0 || y < 0 || x >= WIDE || y >= DEEP) && wide.letter(x, y) === 'f', 6)) sow({ x0: b.x * CELL, z0: b.y * CELL, x1: (b.x + b.w) * CELL, z1: (b.y + b.d) * CELL }, Math.max(most, 110) * 1.2, far);
-  // Terraces: narrow benches behind walls of stone, each a little higher.
-  for (let y = 0; y < DEEP; y += 1) for (let x = 0; x < WIDE; x += 1) if (M(x, y) === 'a' && L(x, y) === 'f') {
-    const h = (a: number, b: number): number => survey.height[Math.min(DEEP - 1, Math.max(0, b)) * WIDE + Math.min(WIDE - 1, Math.max(0, a))] ?? 0;
-    const [gx, gz] = [h(x + 1, y) - h(x - 1, y), h(x, y + 1) - h(x, y - 1)];
-    const alongX = Math.abs(gz) >= Math.abs(gx);
-    const upward = (alongX ? gz : gx) > 0;
-    for (let i = 0; i < 5; i += 1) {
-      const [a, b] = [i * 20, i * 20 + 19.2];
-      const lift = 0.7 + (upward ? i : 4 - i) * 1.15;
-      const [x0, z0, x1, z1] = alongX ? [x * CELL, y * CELL + a, x * CELL + CELL, y * CELL + b] : [x * CELL + a, y * CELL, x * CELL + b, y * CELL + CELL];
-      const paint = r2.of(look.sown.flatMap((s) => s.colours ?? []));
-      near.push({ x0: x0 + ox + 0.5, z0: z0 + oz + 0.5, x1: x1 + ox - 0.5, z1: z1 + oz - 0.5, crop: 'fodder', drilled: alongX ? 'x' : 'z', height: lift, colour: paint ?? '#7f8a48', own: r2.next() });
-      yards.paint('#9a8c78', 'ballast');
-      yards.box(x0 + ox, 0, z0 + oz, x1 + ox, lift + 0.12, z0 + oz + 0.5).box(x0 + ox, 0, z1 + oz - 0.5, x1 + ox, lift + 0.12, z1 + oz).box(x0 + ox, 0, z0 + oz, x0 + ox + 0.5, lift + 0.12, z1 + oz).box(x1 + ox - 0.5, 0, z0 + oz, x1 + ox, lift + 0.12, z1 + oz);
-    }
-  }
   // Villages out in the country, and the town going on where it is a great one.
   kit.taken.length = 0;
   const r3 = chance(m.seed + 91);
@@ -420,7 +393,7 @@ export function layAny(m: MadeGround): Laid {
     along(r, cities ? dwell.town : dwell.village, cities ? 8 : 6, 0.8, 1, r3);
     for (let i = far.length - 1; i >= 0; i -= 1) { const p = far[i]!; if (p.x0 - ox < r.x1 && p.x1 - ox > r.x0 && p.z0 - oz < r.z1 && p.z1 - oz > r.z0) far.splice(i, 1); }
   }
-  const layout: Layout = { stands: kit.stands, bodies: [land, bank, yards, roads, rail, big], water: [], ponds: [], parcels: { near, far }, spans: kit.spans, puffs, map, towns: kit.towns };
+  const layout: Layout = { stands: kit.stands, bodies: [yards, big, dykes, roads, rail, bridges], water: [], ponds: [], parcels: { near, far }, spans: kit.spans, puffs, map, towns: kit.towns };
   layout.ponds = ponds;
   ponds = [];
   // Nothing grows or stands in the roads.
@@ -428,7 +401,23 @@ export function layAny(m: MadeGround): Laid {
     if (!name.startsWith('tree') && !name.startsWith('yard')) continue;
     layout.stands.set(name, list.filter((s) => !(nearRoad.get(`${Math.floor((s.x - ox) / CELL)},${Math.floor((s.z - oz) / CELL)}`) ?? []).some((r) => s.x - ox > r.x0 + 2 && s.x - ox < r.x1 - 2 && s.z - oz > r.z0 + 2 && s.z - oz < r.z1 - 2)));
   }
-  return { layout, look, wide, water, canal };
+  // --- all of it is set on the land ---------------------------------------
+  const land = (x: number, z: number): number => relief.at(x - ox, z - oz);
+  yards.lift(land);
+  big.lift(land);
+  for (const [name, list] of layout.stands) {
+    const house = name.startsWith('house') || name.startsWith('home');
+    for (const s of list) {
+      if (s.held) continue;
+      // A house on a slope is dug in on its upper side; whoever goes along a road goes on the road.
+      const y = (s.walk?.[0] ?? 0) > 0 ? high.way(s.x - ox, s.z - oz) : house ? Math.min(land(s.x, s.z), land(s.x - 6, s.z - 6), land(s.x + 6, s.z - 6), land(s.x - 6, s.z + 6), land(s.x + 6, s.z + 6)) : land(s.x, s.z) - (name.startsWith('tree') ? 0.12 : 0);
+      s.y = (s.y ?? 0) + y;
+    }
+  }
+  for (const p of puffs) p.y += p.way ? high.way(p.x - ox, p.z - oz) : land(p.x, p.z);
+  for (const q of layout.ponds) q.y += Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => land(q.x + Math.cos((k * Math.PI) / 4) * q.rx * 0.9, q.z + Math.sin((k * Math.PI) / 4) * q.rz * 0.9)), land(q.x, q.z) + 1);
+  layout.hills = { relief, ox, oz, way: high.way, rail: high.rail, over: { x0: -300, z0: -300, x1: W + 300, z1: D + 300 }, rock: look.snow ? '#7d7a76' : profile.climate === 'highland' ? '#94705a' : look.lush > 0.5 ? '#6f6a58' : '#97805f', bare: look.lush > 0.5 && !look.snow ? 0.3 : 0.9, ...(look.snow ? { snow: { from: -20, to: -10, roofs: 0.85 } } : profile.key === 'andeanMine' ? { snow: { from: 400, to: 520, roofs: 0 } } : {}) };
+  return { layout, look, wide, high, reach, water, canal };
 }
 let ponds: Layout['ponds'] = [];
 
@@ -530,27 +519,11 @@ function works(m: MadeGround, kit: Kit, look: Look, dwell: Dwell, s: Site): void
     for (let i = 0; i < 3; i += 1) { const [x, z] = [rnd.span(r.x0 + 30, r.x1 - 30), rnd.span(r.z0 + 20, r.z1 - 20)]; if (kit.free(x - 20, z - 10, x + 20, z + 10)) put('rail.railStack', { x, z, turn: rnd.of([0, 90]) }); }
     for (let i = 0; i < 10; i += 1) s.tree(rnd.span(r.x0, r.x1), rnd.span(r.z0, r.z1), 0.45);
   }, '');
-  // A tip is a long flat hill of what was left over; a pit is a hole with its water, seen over the bank thrown up round it.
-  each('t', 9, (_, r) => {
-    const [w, d] = [r.x1 - r.x0 - 16, r.z1 - r.z0 - 16];
-    const h = Math.min(w, d) * 0.17;
-    const colour = key === 'coalHighveld' ? '#3b3733' : key === 'andeanMine' ? '#b7a184' : key === 'riverWorks' ? '#5d534c' : '#6a625c';
-    big.paint(colour, 'soil').sheet(40, 28, (u, v) => {
-      const [a, b] = [Math.min(u, 1 - u) * w, Math.min(v, 1 - v) * d];
-      const e = Math.min(a, b);
-      const bench = Math.min(h, e * 0.62) * (0.94 + 0.06 * Math.sin(u * 23 + v * 11));
-      return [r.x0 + 8 + u * w + ox, bench - 0.1, r.z1 - 8 - v * d + oz];
-    }, w, d);
-  }, '');
+  // The pit and the tip are the land itself; see high.ts. Here is only what works in them.
   each('q', 12, (_, r) => {
     const [w, d] = [r.x1 - r.x0 - 10, r.z1 - r.z0 - 10];
     const [cx, cz] = [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
-    const paint = key === 'coalHighveld' ? ['#8c6a4a', '#5b4c40', '#262422'] : ['#a98a68', '#8f755c', '#6f6258'];
-    const ring = (k0: number, y0: number, k1: number, y1: number, colour: string): void => { big.paint(colour, 'soil').sheet(56, 1, (u, v) => { const a = u * Math.PI * 2; const k = k0 + (k1 - k0) * v; const c = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.6; const t = Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.6; const wob = 1 + 0.03 * Math.sin(a * 5) + 0.02 * Math.sin(a * 11); return [cx + (c * w * k * wob) / 2 + ox, y0 + (y1 - y0) * v, cz - (t * d * k * wob) / 2 + oz]; }, w * 3, 20); };
-    // Benches go down inside the bank as far as the flat land lets them.
-    ring(1, -0.1, 0.9, 13, paint[0]!); ring(0.9, 13, 0.84, 13, paint[0]!);
-    ring(0.84, 13, 0.8, 8.6, paint[1]!); ring(0.8, 8.6, 0.68, 8.4, paint[1]!); ring(0.68, 8.4, 0.64, 4.2, paint[1]!); ring(0.64, 4.2, 0.5, 4, paint[2]!); ring(0.5, 4, 0.46, 0.3, paint[2]!); ring(0.46, 0.3, 0.01, 0.2, paint[2]!);
-    ponds.push({ x: cx + ox - w * 0.08, z: cz + oz, rx: w * 0.13, rz: d * 0.12, y: 0.5 });
-    for (let i = 0; i < 6; i += 1) { const a = rnd.span(0, 6.28); put('works.lorrySteel', { x: cx + Math.cos(a) * w * 0.3, z: cz + Math.sin(a) * d * 0.3, y: 4.2, turn: rnd.span(0, 360), size: 1.3, colour: '#c8952a' }); }
+    ponds.push({ x: cx + ox - w * 0.06, z: cz + oz, rx: w * 0.11, rz: d * 0.09, y: 1.2 });
+    for (let i = 0; i < 9; i += 1) { const a = rnd.span(0, 6.28); const k = rnd.span(0.2, 0.36); put('works.lorrySteel', { x: cx + Math.cos(a) * w * k, z: cz + Math.sin(a) * d * k, turn: (a * 180) / Math.PI + 90, size: 1.3, colour: '#c8952a' }); }
   }, '');
 }

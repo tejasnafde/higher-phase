@@ -6,12 +6,34 @@ import { LIGHT_GLSL, type Light } from './light';
 import { REGION_GLSL } from './region';
 import { SEASON_GLSL, SWEEP } from './season';
 
+/** The height of the land at a point, for what moves over it. */
+const HIGH = /* glsl */ `
+// The land of grounds with hills: corner, metres from point to point, and whether there is one. See heights.ts.
+precision highp sampler2DArray;
+uniform sampler2DArray uHigh;
+uniform vec4 uHighAt[4];
+float highAt(vec2 p) {
+  ivec2 size_ = textureSize(uHigh, 0).xy;
+  for (int i = 0; i < 4; i++) {
+    vec4 r = uHighAt[i];
+    if (r.w < 0.5) continue;
+    vec2 g = (p - r.xy) / r.z;
+    if (min(g.x, g.y) < 0.0 || g.x >= float(size_.x - 1) || g.y >= float(size_.y - 1)) continue;
+    ivec2 c = ivec2(g);
+    vec2 f = g - vec2(c);
+    return mix(mix(texelFetch(uHigh, ivec3(c, i), 0).r, texelFetch(uHigh, ivec3(c + ivec2(1, 0), i), 0).r, f.x), mix(texelFetch(uHigh, ivec3(c + ivec2(0, 1), i), 0).r, texelFetch(uHigh, ivec3(c + ivec2(1, 1), i), 0).r, f.x), f.y);
+  }
+  return 0.0;
+}
+`;
+
 /** Moves of the things themselves, shared by the picture and the shadow. */
 const MOVES = /* glsl */ `
 attribute vec4 tone;
 attribute vec4 bend;
 #ifdef CROP
 attribute vec4 lot;
+attribute float base;
 ${SEASON_GLSL}
 #endif
 #ifdef USE_INSTANCING
@@ -19,13 +41,16 @@ attribute vec4 iTint;
 attribute vec4 iWalk;
 #endif
 
+${HIGH}
 mat2 spin(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 
-// iWalk: metres of the way, metres a second (or strokes, standing), where in it, stride in metres.
+// iWalk: metres of the way, metres a second (or strokes, standing), where in it, stride in metres. Wheels have no
+// stride; below nought it says how far to the side their way is bowed in its middle, as -(metres + 64).
 void placed(out vec4 world, out vec3 n) {
   vec3 p = position;
   n = normal;
   mat4 m = modelMatrix;
+  float gone_ = 0.0, aside_ = 0.0;
   #ifdef USE_INSTANCING
   m = m * instanceMatrix;
   float limb = floor(bend.y * 255.0 + 0.5);
@@ -68,7 +93,17 @@ void placed(out vec4 world, out vec3 n) {
     }
     if (iWalk.w > 0.0) p.y += abs(cos(loop / iWalk.w * 6.2832)) * 0.03;
     if (back) { p.xz = -p.xz; n.xz = -n.xz; }
+    if (iWalk.w < -0.5) {
+      float t = s / way;
+      float bow = -iWalk.w - 64.0;
+      aside_ = bow * 4.0 * t * (1.0 - t);
+      float a = atan(bow * 4.0 * (1.0 - 2.0 * t) / way);
+      mat2 r = mat2(cos(a), -sin(a), sin(a), cos(a));
+      p.xz = r * p.xz; n.xz = r * n.xz;
+      p.x += aside_;
+    }
     p.z += s;
+    gone_ = s;
   } else if (limb > 2.5 && iWalk.y > 0.0) {
     // Work on the spot: a stroke of the arms, quicker down than up.
     float t = uTime * iWalk.y + iWalk.z * 6.2832;
@@ -78,11 +113,14 @@ void placed(out vec4 world, out vec3 n) {
   }
   #endif
   world = m * vec4(p, 1.0);
+  // Who goes over hills goes up and down with them.
+  if (gone_ > 0.0) world.y += highAt((m * vec4(aside_, 0.0, gone_, 1.0)).xz) - highAt(m[3].xz);
   #ifdef CROP
-  if (p.y > 0.0) { float h = lot.x / 255.0; world.y = heightOf(standing(h, lot.y, uYear.x, sharesAt(world.xz)), h, p.y); }
+  world.y = base;
+  if (p.y > 0.0) { float h = lot.x / 255.0; world.y += heightOf(standing(h, lot.y, uYear.x, sharesAt(world.xz)), h, p.y); }
   #endif
   n = normalize(mat3(m) * n);
-  #ifndef CROP
+  #if !defined(CROP) && !defined(RELIEF)
   float sway = bend.x;
   if (sway > 0.0) {
     float g = texture2D(uClouds, world.xz / 170.0 - vec2(uWind * 0.05, uWind * 0.012)).g;
@@ -103,6 +141,9 @@ varying vec2 vUv;
 varying vec3 vTone;
 varying float vOpen;
 flat varying float vLayer;
+#ifdef RELIEF
+varying vec3 vSkin;
+#endif
 #ifdef CROP
 flat varying vec2 vDrill;
 flat varying vec4 vLot;
@@ -112,6 +153,9 @@ void main() {
   vec4 world;
   vec3 n;
   placed(world, n);
+  #ifdef RELIEF
+  vSkin = bend.xzy;
+  #endif
   vAt = world.xyz;
   vNormal = n;
   vUv = uv;
@@ -169,9 +213,26 @@ flat varying vec3 vBears;
 #ifdef SIGN
 uniform sampler2D uSigns;
 #endif
+#ifdef RELIEF
+varying vec3 vSkin;
+uniform vec4 uRock; // its colour, and how much of a steep slope it takes
+#endif
+#ifdef HOLES
+uniform vec4 uHole[4];
+#endif
+#if defined(PLAIN) || defined(RELIEF)
+// Where snow lies: between which corners, from which height on and from which whole, and how much of it on roofs.
+uniform vec4 uSnow;
+uniform vec4 uSnowLine;
+float snowOn(vec3 at, float up, float uneven) {
+  if (at.x < uSnow.x || at.z < uSnow.y || at.x > uSnow.z || at.z > uSnow.w) return 0.0;
+  return smoothstep(uSnowLine.x, uSnowLine.y, at.y + uneven * (uSnowLine.y - uSnowLine.x) * 1.6) * smoothstep(0.66, 0.86, up + uneven * 0.12);
+}
+#endif
 #ifdef LAND
 uniform sampler2DArray uGroundMap;
 uniform vec4 uGroundRect[4];
+uniform vec2 uGroundPart[4];
 uniform vec4 uCountry[5];
 #ifdef SEA
 uniform vec4 uSea[4];
@@ -198,6 +259,9 @@ vec3 leaned(vec3 n, vec3 q0, vec3 q1, vec2 s0, vec2 s1, vec2 lean) {
 }
 
 void main() {
+  #ifdef HOLES
+  for (int i = 0; i < 4; i++) if (vAt.x > uHole[i].x && vAt.z > uHole[i].y && vAt.x < uHole[i].z && vAt.z < uHole[i].w) discard;
+  #endif
   vec3 n = normalize(vNormal);
   #ifdef LEAVES
   if (!gl_FrontFacing) n = normalize(mix(n, -n, 0.12));
@@ -334,6 +398,12 @@ void main() {
     body *= 0.7 + 0.6 * mix(broad.g, small.b, 0.45);
     body = mix(body, vec3(0.44, 0.335, 0.21), smoothstep(0.42, 0.8, broad.b * 0.6 + small.g * 0.4) * 0.6);
   }
+  // Snow on roofs, and little of it where it is swept and driven on.
+  if (uSnowLine.z > 0.0 && n.y > 0.4 && vLayer < 27.5) {
+    float lies = snowOn(vAt, min(1.0, n.y + 0.3), texture2D(uClouds, vAt.xz / 31.0).g - 0.5) * uSnowLine.z;
+    bool floor_ = vLayer > 8.5 && vLayer < 11.5;
+    body = mix(body, floor_ ? vec3(0.36, 0.37, 0.39) : vec3(0.72, 0.76, 0.8), lies * (floor_ ? 0.6 * smoothstep(0.3, 0.7, texture2D(uClouds, vAt.xz / 17.0).b) : 1.0));
+  }
   #endif
 
   #ifdef LAND
@@ -354,7 +424,7 @@ void main() {
   // Which ground it is comes first and the read after it: a read inside the loop is paid for four times by every pixel of the land.
   int at_ = -1;
   for (int i = 0; i < 4; i++) { vec2 g = (vAt.xz - uGroundRect[i].xy) / uGroundRect[i].zw; if (min(g.x, g.y) > 0.0 && max(g.x, g.y) < 1.0) at_ = i; }
-  if (at_ >= 0) { vec4 r = uGroundRect[at_]; map = textureGrad(uGroundMap, vec3((vAt.xz - r.xy) / r.zw, float(at_)), gx / r.zw, gy / r.zw); }
+  if (at_ >= 0) { vec4 r = uGroundRect[at_]; vec2 part = uGroundPart[at_] / r.zw; map = textureGrad(uGroundMap, vec3((vAt.xz - r.xy) * part, float(at_)), gx * part, gy * part); }
   for (int i = 0; i < 5; i++) {
     vec4 r = uCountry[i];
     vec2 off = max(r.xy - vAt.xz, vAt.xz - r.xy - r.zw);
@@ -390,9 +460,49 @@ void main() {
   earthy *= mix(1.0, 1.22, map.b);
   body = mix(earthy, grassy, green * (1.0 - map.b * 0.85));
   body *= mix(1.0, 0.42, map.a);
+  #ifdef RELIEF
+  // What it is made of here: sand of a shore, coal of a pit, woods too far off for trees.
+  body = mix(body, vTone * (0.72 + 0.34 * near.g + 0.24 * close.g), vSkin.y);
+  // Steep land sheds its soil: rock in its beds, which lie nearly level and are broken by gullies.
+  float lie = 1.0 - n.y;
+  float bare = smoothstep(0.05, 0.17, lie + (near.g - 0.5) * 0.09 + (wide.b - 0.5) * 0.07) * uRock.a;
+  // What people have heaped up or dug is of its own stuff all through.
+  bare *= 1.0 - smoothstep(0.78, 0.9, vSkin.y);
+  if (bare > 0.0) {
+    float bed = vAt.y / 11.0 + (wide.g - 0.5) * 4.0 + dot(vAt.xz, vec2(0.0013, 0.0019));
+    float band = texture2D(uClouds, vec2(bed * 0.13, 0.37)).g;
+    vec3 rock = uRock.rgb * (0.5 + 0.95 * band) * (0.78 + 0.44 * near.b) * (0.8 + 0.4 * close.g);
+    body = mix(body, rock, bare);
+  }
+  if (vSkin.z > 0.01) {
+    // Cut rock shows its beds in the face of each bench; the floors are ground to dust by wheels.
+    float face_ = smoothstep(0.02, 0.16, lie);
+    float beds = texture2D(uClouds, vec2(vAt.y * 0.043 + near.g * 0.03, 0.61)).b * 0.6 + texture2D(uClouds, vec2(vAt.y * 0.21, 0.13)).g * 0.4;
+    float scars = texture2D(uClouds, vec2((vAt.x + vAt.z) / 23.0, vAt.y / 70.0)).b;
+    body *= mix(1.0, mix(1.28, (0.42 + 0.9 * beds) * (0.78 + 0.44 * scars), face_), vSkin.z * vSkin.y);
+  }
+  if (vSkin.x > 0.01) {
+    // Terraces follow the height of the land: a wall of stone, and behind it a strip somebody tends.
+    float rung = vAt.y / 2.1 + (near.r - 0.5) * 0.12;
+    float thin = fwidth(rung);
+    float f = fract(rung);
+    float h = chance(vec2(floor(rung), floor((vAt.x + vAt.z * 0.35) / 83.0)));
+    vec3 grown = h < 0.36 ? vec3(0.2, 0.235, 0.07) : h < 0.62 ? vec3(0.36, 0.29, 0.1) : h < 0.82 ? vec3(0.27, 0.165, 0.09) : vec3(0.3, 0.12, 0.08);
+    float stone = (1.0 - smoothstep(0.1, 0.16 + thin, f)) * (1.0 - smoothstep(0.35, 0.9, thin));
+    float on = smoothstep(0.3, 0.6, vSkin.x);
+    // On land that hardly rises a wall would be as wide as a field; there it is only a field.
+    stone *= smoothstep(0.05, 0.12, length(n.xz) / max(n.y, 0.1));
+    body = mix(body, grown * (0.8 + 0.4 * near.b), on * 0.85);
+    body = mix(body, vec3(0.2, 0.165, 0.13), stone * on * 0.85);
+  }
+  #endif
   // Past the fields that are drawn one by one the country goes on as a quilt.
   // From high up the strips that people sow on common ground show as a fainter one.
   float strips = smoothstep(2200.0, 5200.0, far) * 0.6 * smoothstep(0.3, 0.55, map.r) * (1.0 - map.b) * (1.0 - map.a);
+  #ifdef RELIEF
+  strips *= 1.0 - smoothstep(0.004, 0.02, lie);
+  strips *= 1.0 - vSkin.y;
+  #endif
   beyond = max(beyond, strips);
   if (beyond > 0.0) {
     vec2 id = floor(vAt.xz / vec2(230.0, 130.0));
@@ -415,6 +525,17 @@ void main() {
   open = mix(map.g * mix(leanS.a, leanG.a, green), 1.0, asOne(far) * beyond);
   vec2 l = mix(leanS.xy, leanG.xy, green) * 2.0 - 1.0;
   face = normalize(vec3(l.x, 1.0, l.y));
+  #ifdef RELIEF
+  face = normalize(n + vec3(l.x, 0.0, l.y));
+  float lies = snowOn(vAt, n.y, (near.g - 0.5) * 0.7 + (wide.g - 0.5) * 0.6);
+  if (lies > 0.0) {
+    // Trodden it is grey, and by the water it is ice.
+    vec3 white = mix(vec3(0.7, 0.745, 0.8), vec3(0.34, 0.345, 0.36), map.b * 0.8) * (0.9 + 0.2 * near.b);
+    body = mix(body, white, lies);
+    rough = mix(rough, 0.72, lies);
+    face = normalize(mix(face, n, lies * 0.7));
+  }
+  #endif
   #endif
 
   #ifndef LEAVES
@@ -543,10 +664,10 @@ export function finish(light: Light, kind: Finish, extra: Record<string, IUnifor
 }
 
 /** What casts the same shape as a shadow. */
-export function shadowOf(light: Light, kind: Finish): ShaderMaterial {
+export function shadowOf(light: Light, kind: Finish, more: Record<string, string> = {}): ShaderMaterial {
   const cut = kind === 'leaves' || kind === 'stalks';
   return new ShaderMaterial({
-    name: `${kind} shadow`, vertexShader: SHADOW_VERTEX, fragmentShader: SHADOW_FRAGMENT, uniforms: light.uniforms, defines: cut ? { CUT: '' } : kind === 'crop' ? { CROP: '' } : {},
+    name: `${kind} shadow`, vertexShader: SHADOW_VERTEX, fragmentShader: SHADOW_FRAGMENT, uniforms: light.uniforms, defines: { ...(cut ? { CUT: '' } : kind === 'crop' ? { CROP: '' } : {}), ...more },
     side: DoubleSide, colorWrite: false,
   });
 }
@@ -682,6 +803,7 @@ export function puffMaterial(light: Light): ShaderMaterial {
       attribute vec3 iInk;
       attribute vec2 iWhen; // between which times of the year
       uniform vec4 uYear;
+      ${HIGH}
       varying vec2 vUv; varying float vThick; varying vec3 vAt; varying vec3 vInk; varying float vSeed;
       void main() {
         float life = iPuff.x;
@@ -692,6 +814,7 @@ export function puffMaterial(light: Light): ShaderMaterial {
           float loop = mod(iWay.w * iWay.y * 2.0 + born * iWay.z, iWay.y * 2.0);
           float s = loop > iWay.y ? 2.0 * iWay.y - loop : loop;
           at.xz += vec2(sin(iWay.x), cos(iWay.x)) * s;
+          at.y += highAt(at.xz) - highAt(iFrom.xz);
         }
         float t = age / life;
         float size = iPuff.y * (0.12 + 0.88 * sqrt(t)) * step(iWhen.x, uYear.x) * step(uYear.x, iWhen.y);

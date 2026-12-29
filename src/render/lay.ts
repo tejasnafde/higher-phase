@@ -14,6 +14,7 @@ import { WASHES as FLAT_WASHES, type HomeName } from './models/homes';
 import { pieceOf, type PieceKey } from './models/pieces';
 import type { TreeName } from './models/trees';
 import type { Rect } from './place';
+import type { Relief } from './relief';
 import type { Parcel } from './plain/parcels';
 import { HOUSES, type ModelKey } from './registry';
 import type { Stand } from './scatter';
@@ -34,8 +35,32 @@ export interface Layout {
   spans: Span[];
   puffs: Puff[];
   map: GroundMap;
+  /** The land, where it is not flat. What stands on it is lifted already; fields are laid over it when they are drawn. */
+  hills?: Hilly;
+  /** Water with a shore of its own. */
+  sheets?: readonly Sheet[];
+  /** Pieces of open sea for which the land makes way. */
+  floods?: readonly Rect[];
   /** Places out in the country where people live, round which nothing is sown. */
   towns?: readonly Town[];
+}
+/** Water as triangles: places, and how near the bank. */
+export interface Sheet { pos: readonly number[]; uv: readonly number[]; index?: readonly number[]; kind: 'sea' | 'river' | 'canal' }
+/** Land with height: its surface, the corner it is measured from, and what it is made of. */
+export interface Hilly {
+  relief: Relief;
+  ox: number;
+  oz: number;
+  /** Heights for whoever moves, and where they are asked for: metres from the corner. */
+  way(x: number, z: number): number;
+  /** The same for trains; null off the line. */
+  rail?(x: number, z: number): number | null;
+  over: Rect;
+  /** The rock under it, and how much of a steep slope it takes. */
+  rock: string;
+  bare: number;
+  /** Metres between which the snow begins to lie, and how much of it lies on roofs. */
+  snow?: { from: number; to: number; roofs: number };
 }
 export interface Town { x: number; z: number; r: number }
 

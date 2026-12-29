@@ -58,12 +58,17 @@ export function createLight(anisotropy: number): Light {
       uBounce: { value: rgb(0.4, 0.29, 0.17) },
       uHaze: { value: 0.0002 },
       uQuiet: { value: 0 },
+      // Where snow lies; see snowOn in material.ts. Nowhere, until a ground says so.
+      uSnow: { value: new Vector4(0, 0, 0, 0) },
+      uSnowLine: { value: new Vector4(0, 1, 0, 0) },
       uWet: { value: 0 },
       uFog: { value: 0 },
       uBroken: { value: 0 },
       uYear: { value: new Vector4(0, 1, 0, 1) },
       uMean: { value: new Vector3(1, 1, 1) },
       uLush: { value: 0 },
+      /** 1 where one made ground is all there is, and its year is everybody's. */
+      uAlone: { value: 0 },
       uFogOn: { value: new Vector4(0, 0, 1, 0) },
       uAnchors: { value: Array.from({ length: ANCHORS }, () => new Vector4()) },
       uLean: { value: [new Vector3(), new Vector3()] },

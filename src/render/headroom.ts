@@ -45,7 +45,7 @@ export class Headroom {
     }
   }
   /** The triangles of a body, by the squares round them. */
-  body(position: ArrayLike<number>, index: ArrayLike<number>): void {
+  body(position: ArrayLike<number>, index: ArrayLike<number>, land?: (x: number, z: number) => number): void {
     for (let t = 0; t + 2 < index.length; t += 3) {
       let [x0, x1, z0, z1, top] = [Infinity, -Infinity, Infinity, -Infinity, 0];
       for (let k = 0; k < 3; k += 1) {
@@ -55,6 +55,7 @@ export class Headroom {
         x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
         top = Math.max(top, position[v + 1] as number);
       }
+      if (land && top >= LOW) top -= land((x0 + x1) / 2, (z0 + z1) / 2);
       // A long slanting thing would fill the whole square round it.
       if (top < LOW || (x1 - x0 > 60 && z1 - z0 > 60)) continue;
       for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i += 1) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j += 1) this.put(i, j, Math.ceil(Math.min(top, MOST)));
@@ -80,9 +81,21 @@ export class Headroom {
   }
 }
 
+/** The land where it is not flat: its height at a point, and the height of the point that is looked at. */
+export interface Hills { at(x: number, z: number): number; lift: number }
 /** The slant from which the eye is clear of what stands there: the one asked for, or as much steeper as it takes. */
-export function clearSlant(pose: Pose, need: (x: number, z: number) => number): number {
+export function clearSlant(pose: Pose, need: (x: number, z: number) => number, hills?: Hills): number {
   const at = { ...pose };
+  if (hills) {
+    // Over hills the eye has to be clear of the land as well, and the land between it and what it looks at out of the way.
+    for (; at.slant < STEEPEST; at.slant += 1) {
+      const eye = eyeOf(at);
+      const y = eye.y + hills.lift;
+      if (y < need(eye.x, eye.z)) continue;
+      if ([0.2, 0.4, 0.6, 0.8].every((t) => hills.at(eye.x + (pose.at.x - eye.x) * t, eye.z + (pose.at.z - eye.z) * t) + 2 * (1 - t) < y + (hills.lift - y) * t + pose.distance * 0.004)) return at.slant;
+    }
+    return Math.max(pose.slant, STEEPEST);
+  }
   for (; at.slant < STEEPEST; at.slant += 1) {
     const eye = eyeOf(at);
     if (eye.y > MOST + OVER || eye.y >= need(eye.x, eye.z)) return at.slant;

@@ -87,7 +87,11 @@ export class NearCrop {
   /** Sets the tufts round the land in front of the eye. */
   fill(heading: number): void {
     const eye = this.stage.camera.position;
-    const reach = Math.sqrt(Math.max(0, REACH * REACH - eye.y * eye.y));
+    const { heights } = this.stage;
+    const hills = heights.any;
+    // Height of the eye over the land and not over the map.
+    const up = hills ? eye.y - heights.at(eye.x, eye.z) : eye.y;
+    const reach = Math.sqrt(Math.max(0, REACH * REACH - up * up));
     if (reach < 20) { this.mesh.count = 0; this.mesh.visible = false; this.lastX = Number.NaN; return; }
     const a = (heading * Math.PI) / 180;
     const cx = eye.x + Math.sin(a) * reach * 0.62;
@@ -108,7 +112,7 @@ export class NearCrop {
       for (let i = i0; i <= i1 && n < MOST; i += 1) {
         const x = (i + 0.5) * STEP;
         const z = (j + 0.5) * STEP;
-        const square = (x - eye.x) * (x - eye.x) + eye.y * eye.y + (z - eye.z) * (z - eye.z);
+        const square = (x - eye.x) * (x - eye.x) + up * up + (z - eye.z) * (z - eye.z);
         if (square > REACH * REACH || (x - cx) * (x - cx) + (z - cz) * (z - cz) > reach * reach) continue;
         const far = Math.sqrt(square);
         const p = parcels?.at(x, z);
@@ -119,8 +123,9 @@ export class NearCrop {
         const h = got.h * (1.5 + own * 0.14) * (0.62 + 0.38 * sink);
         const along = p.drilled === 'x';
         const flip = own > 0.5 ? 1 : -1;
-        if (along) this.m.set(flip, 0, 0, x, 0, h, 0, 0, 0, 0, flip, z, 0, 0, 0, 1);
-        else this.m.set(0, 0, flip, x, 0, h, 0, 0, -flip, 0, 0, z, 0, 0, 0, 1);
+        const y = hills ? heights.at(x, z) : 0;
+        if (along) this.m.set(flip, 0, 0, x, 0, h, 0, y, 0, 0, flip, z, 0, 0, 0, 1);
+        else this.m.set(0, 0, flip, x, 0, h, 0, y, -flip, 0, 0, z, 0, 0, 0, 1);
         this.m.toArray(mats, n * 16);
         const [r, g, b] = got.c ? [Math.sqrt(got.c[0]) * 255, Math.sqrt(got.c[1]) * 255, Math.sqrt(got.c[2]) * 255] : pack(p.colour);
         tints[n * 4] = r;

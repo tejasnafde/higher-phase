@@ -43,6 +43,12 @@ export interface Stand {
   walk?: readonly [number, number, number, number];
   /** It is there only between these times of the year, from 0 to 4. */
   when?: readonly [from: number, to: number];
+  /** Metres it rises for each metre along its own length: rails and wagons on a slope. */
+  pitch?: number;
+  /** The same for a thing made along its own z. */
+  nod?: number;
+  /** Its height is its own and not one above the land: it hangs on a bridge or stands on a deck. */
+  held?: boolean;
   /** The cell of ground it dresses. It makes way when something is built there. */
   cell?: number;
 }
@@ -114,7 +120,7 @@ export function sidesOf(camera: PerspectiveCamera, m: Matrix4, out: readonly Vec
   }
 }
 
-interface Block { x: number; z: number; r: number; from: number; to: number }
+interface Block { x: number; y: number; z: number; r: number; low: number; high: number; from: number; to: number }
 /** The arrays of a crowd: where each stands, its tint, its walk. */
 interface Room { m: Float32Array; t: Uint8Array; w: Float32Array }
 const roomOf = (mesh: InstancedMesh): Room => ({
@@ -174,7 +180,7 @@ class Flock {
       const [sx, sy, sz] = typeof s.size === 'number' || s.size === undefined ? [s.size ?? 1, s.size ?? 1, s.size ?? 1] : s.size;
       const a = (-(s.turn ?? 0) * Math.PI) / 180;
       const [c, d] = [Math.cos(a), Math.sin(a)];
-      m.set(c * sx, 0, d * sz, s.x, 0, sy, 0, s.y ?? 0, -d * sx, 0, c * sz, s.z, 0, 0, 0, 1);
+      m.set(c * sx, 0, d * sz, s.x, (s.pitch ?? 0) * sx, sy, (s.nod ?? 0) * sz, s.y ?? 0, -d * sx, 0, c * sz, s.z, 0, 0, 0, 1);
       m.toArray(this.mat, i * 16);
       const [r, g, b] = pack(s.colour ?? '#ffffff');
       this.tint.set([r, g, b, (s.own ?? 0.5) * 255], i * 4);
@@ -185,13 +191,17 @@ class Flock {
       this.cell[i] = s.cell ?? -1;
       const key = block(s);
       if (key !== last) {
-        this.blocks.push({ x: (Math.floor(s.x / BLOCK) + 0.5) * BLOCK, z: (Math.floor(s.z / BLOCK) + 0.5) * BLOCK, r: BLOCK * 0.71, from: i, to: i + 1 });
+        this.blocks.push({ x: (Math.floor(s.x / BLOCK) + 0.5) * BLOCK, y: 10, z: (Math.floor(s.z / BLOCK) + 0.5) * BLOCK, r: BLOCK * 0.71, low: s.y ?? 0, high: s.y ?? 0, from: i, to: i + 1 });
         last = key;
       }
-      const open = this.blocks[this.blocks.length - 1] as { r: number; to: number };
+      const open = this.blocks[this.blocks.length - 1] as Block;
       open.to = i + 1;
       open.r = Math.max(open.r, BLOCK * 0.71 + reach * big + way / 2);
+      open.low = Math.min(open.low, s.y ?? 0);
+      open.high = Math.max(open.high, s.y ?? 0);
     }
+    // On hills a block of land is as high as it is wide.
+    for (const b of this.blocks) if (b.high - b.low > 12 || b.low > 12) { b.y = (b.low + b.high) / 2; b.r += (b.high - b.low) / 2; }
     const make = (geometry: BufferGeometry, material: ShaderMaterial, scene: Object3D): InstancedMesh => crowd(this.name, model.finish, geometry, material, n, scene);
     this.meshes = model.lods.map((l) => make(l.geometry, materials.picture, stage.ground));
     this.counts = new Int32Array(model.lods.length);
@@ -258,7 +268,7 @@ class Flock {
       const bx = b.x - ex;
       const bz = b.z - ez;
       const most = furthest + b.r;
-      if (bx * bx + ey * ey + bz * bz > most * most || !within(sides, b.x, 10, b.z, b.r)) continue;
+      if (bx * bx + (ey - b.y + 10) * (ey - b.y + 10) + bz * bz > most * most || !within(sides, b.x, b.y, b.z, b.r)) continue;
       const to = b.to;
       for (let i = b.from; i < to; i += 1) {
         if (hidden[i] === 1) continue;

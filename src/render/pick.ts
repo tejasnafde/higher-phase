@@ -13,7 +13,7 @@ import { builtKey } from './models/built';
 import { cellAt, flatOf, groundRect, middle, type Flat } from './place';
 import { placeOf, type Rails } from './places';
 import { modelOf, type ModelKey } from './registry';
-import { cellUnder, landUnder, screenOf, type Sight } from './sight';
+import { cellUnder, landAt, landUnder, screenOf, type Sight } from './sight';
 
 /** All a pick looks at. */
 export interface Scene { frame: Frame; sight: Sight; rails: Rails; scale: CameraScale; signs?: (at: ScreenPoint) => RegionId | null }
@@ -156,7 +156,7 @@ function bodyUnder(s: Scene, at: ScreenPoint, cell: ({ ground: GroundId } & Cell
     const [w, d] = spot.turn % 2 === 0 ? [type.size.w, type.size.d] : [type.size.d, type.size.w];
     return cell.x >= spot.x && cell.x < spot.x + w && cell.y >= spot.y && cell.y < spot.y + d;
   })();
-  const toLand = way.y < 0 ? -camera.position.y / way.y : Infinity;
+  const toLand = s.sight.heights?.meet(camera.position, way) ?? (way.y < 0 ? -camera.position.y / way.y : Infinity);
   const attempt = (target: Target, type: BuildingTypeDef, spot: BuildingSpot, key: ModelKey | null): void => {
     const ground = map.grounds[spot.ground];
     if (!ground) return;
@@ -168,7 +168,7 @@ function bodyUnder(s: Scene, at: ScreenPoint, cell: ({ ground: GroundId } & Cell
       const [dx, dz] = [camera.position.x - foot.x, camera.position.z - foot.z];
       const { lods } = modelOf(key);
       const light = lods[lods.length - 1];
-      if (light) t = Math.min(t, rayTo(light.geometry, origin.set(dx * c + dz * n, camera.position.y, dz * c - dx * n), turned.set(way.x * c + way.z * n, way.y, way.z * c - way.x * n)));
+      if (light) t = Math.min(t, rayTo(light.geometry, origin.set(dx * c + dz * n, camera.position.y - landAt(s.sight, foot.x, foot.z), dz * c - dx * n), turned.set(way.x * c + way.z * n, way.y, way.z * c - way.x * n)));
     }
     if (t < least) { least = t; best = target; }
   };

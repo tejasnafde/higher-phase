@@ -5,7 +5,7 @@ import type { Frame } from '../shared/net';
 import type { MapOverlay, ViewState } from '../shared/view';
 import { footOf } from './building';
 import { ease } from './camera';
-import { colour, CORNER, type Ink, PATTERN } from './ink';
+import { colour, CORNER, drape, type Ink, PATTERN } from './ink';
 import { LIGHT_GLSL, type Light } from './light';
 import { marksOf, type GhostModel, type Live, type Look } from './marks';
 import { builtKey } from './models/built';
@@ -92,11 +92,11 @@ varying vec3 vAt; varying vec3 vN;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const GHOST_FRAGMENT = /* glsl */ `
 ${LIGHT_GLSL}
-uniform float uSound;
+uniform float uSound; uniform float uFoot;
 varying vec3 vAt; varying vec3 vN;
 void main() {
   // Its paving is left out, so that the cells under it can be read.
-  if (vAt.y < 1.0) discard;
+  if (vAt.y < uFoot + 1.0) discard;
   vec3 n = normalize(vN);
   float sun = max(dot(n, uSun), 0.0);
   float far = length(vAt - uEye);
@@ -169,7 +169,7 @@ export class Print {
   constructor(private readonly stage: Stage, private readonly network: Network) {
     this.front = inkMaterial(stage.light, stage.pixel, 1, false);
     this.behind = inkMaterial(stage.light, stage.pixel, 0.3, true);
-    this.paper = new ShaderMaterial({ name: 'ghost', vertexShader: GHOST_VERTEX, fragmentShader: GHOST_FRAGMENT, uniforms: { ...stage.light.uniforms, uSound: { value: 1 } }, transparent: true, depthWrite: true, side: FrontSide });
+    this.paper = new ShaderMaterial({ name: 'ghost', vertexShader: GHOST_VERTEX, fragmentShader: GHOST_FRAGMENT, uniforms: { ...stage.light.uniforms, uSound: { value: 1 }, uFoot: { value: 0 } }, transparent: true, depthWrite: true, side: FrontSide });
     this.sheets = [this.front, this.behind].map((m, i) => { const mesh = new Mesh(new BufferGeometry(), m); mesh.renderOrder = 22 + i; return mesh; });
     this.over = new Mesh(new BufferGeometry(), this.front);
     this.over.renderOrder = 19;
@@ -196,7 +196,14 @@ export class Print {
     return g;
   }
 
+  /** On land with hills what is printed goes over them. */
+  private drape(ink: Ink): Ink {
+    const { heights } = this.stage;
+    if (heights.any) drape(ink, (x, z) => heights.at(x, z), (x, z) => heights.over(x, z));
+    return ink;
+  }
   private lay(ink: Ink): void {
+    this.drape(ink);
     const [a, b] = this.sheets as [Mesh<BufferGeometry, ShaderMaterial>, Mesh<BufferGeometry, ShaderMaterial>];
     a.geometry.dispose();
     const some = ink.index.length > 0;
@@ -214,7 +221,8 @@ export class Print {
     const at = footOf(ground, type, ghost.spot);
     const whole = modelOf(builtKey(type.key, 'whole')).lods[0];
     if (whole) this.model.geometry = whole.geometry;
-    this.model.matrix.makeRotationY((-at.turn * Math.PI) / 180).setPosition(at.x, 0.5, at.z);
+    this.model.matrix.makeRotationY((-at.turn * Math.PI) / 180).setPosition(at.x, 0.5 + this.stage.heights.at(at.x, at.z), at.z);
+    (this.paper.uniforms.uFoot as { value: number }).value = this.stage.heights.at(at.x, at.z);
     this.model.matrixWorld.copy(this.model.matrix);
     (this.paper.uniforms.uSound as { value: number }).value = ghost.sound ? 1 : 0;
   }
@@ -230,6 +238,7 @@ export class Print {
       if (is !== this.overlay) {
         this.overlay = is;
         this.over.geometry.dispose();
+        this.drape(ink);
         this.over.visible = ink.index.length > 0;
         this.over.geometry = this.over.visible ? sheet(new Float32Array(ink.data), ink.corners > 65535 ? new Uint32Array(ink.index) : new Uint16Array(ink.index)) : new BufferGeometry();
         this.piles.lay(piles);
@@ -281,6 +290,8 @@ export class Print {
   }
   private follow(rails: { into(service: number, behind: number, out: Flat): boolean; long(service: number): number }, frame: Frame | null): void {
     const lives = this.strokes(frame);
+    const { heights } = this.stage;
+    const hilly = heights.any;
     // Never shorter than so many pixels.
     const high = Math.min(1, Math.max(0, (this.stage.distance - 60000) / 150000));
     const shortest = this.stage.distance * this.stage.pixel.value * (22 - 14 * high);
@@ -298,12 +309,13 @@ export class Print {
         const s = l.from + ((to - l.from) * i) / (POINTS - 1);
         rails.into(l.service, s, this.p);
         rails.into(l.service, s + 4, this.q);
+        const up = hilly ? heights.rail(this.p.x, this.p.z) : 0;
         const long = Math.hypot(this.q.x - this.p.x, this.q.z - this.p.z) || 1;
         const [ox, oz] = [-(this.q.z - this.p.z) / long, (this.q.x - this.p.x) / long];
         for (const e of [0, 1]) {
           const k = (n * POINTS + i) * 2 + e;
           const side = e === 0 ? 1 : -1;
-          at[k * 3] = this.p.x; at[k * 3 + 1] = 0.9; at[k * 3 + 2] = this.p.z;
+          at[k * 3] = this.p.x; at[k * 3 + 1] = 0.9 + up; at[k * 3 + 2] = this.p.z;
           out[k * 3] = ox * side; out[k * 3 + 1] = oz * side; out[k * 3 + 2] = 6.5;
           along[k * 4] = s; along[k * 4 + 1] = -side; along[k * 4 + 2] = packed; along[k * 4 + 3] = 1;
           least[k * 2] = PATTERN[l.look.pattern]; least[k * 2 + 1] = l.look.least * (1 - 0.5 * high) + wide;

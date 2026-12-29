@@ -1,13 +1,13 @@
 // How each climate and each kind of works is shown with the models there are.
 // The climate says what grows, what lies on the land and what colour it has; how
 // people build is said apart from it, since two peoples may share one sky.
-import type { Growth, Plan } from '../../render/lay';
-import { WASHES } from '../../render/models/homes';
-import type { TreeName } from '../../render/models/trees';
-import type { PieceKey } from '../../render/models/pieces';
-import type { ModelKey } from '../../render/registry';
-import type { Crop } from '../../render/plain/parcels';
-import type { GroundProfile, Homes } from '..';
+import type { Growth, Plan } from '../../lay';
+import { WASHES } from '../../models/homes';
+import type { TreeName } from '../../models/trees';
+import type { PieceKey } from '../../models/pieces';
+import type { ModelKey } from '../../registry';
+import type { Crop } from '../../plain/parcels';
+import type { GroundProfile, Homes } from '../../../ground';
 
 /** What is sown: of a hundred parcels, how many bear it, and in what colours. Without a colour the renderer's own season paints it. */
 export interface Sown { crop: Crop; share: number; colours?: readonly string[]; height?: number }
