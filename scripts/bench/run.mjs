@@ -3,6 +3,7 @@
 //   node --expose-gc scripts/bench/run.mjs <part> <regions> [minutes] [ring|mesh]
 // Parts: parts (a round without bots), bots (each bot's decision), play (rounds with bots), long (state after 40 and 160 rounds),
 // profile (where the time of a whole bot game goes), hashes (of a bot game, to compare two versions of the sim),
+// game (whole games between bots: the real grain line at 4 regions, five seeds; time, longest turn and hashes),
 // same (how many replays start from a world already replayed), touch (how much of the world one act changes),
 // kernel (the proof: one inner loop on flat arrays and in WebAssembly, from the folder BENCH_KERNELS).
 import { createHash } from 'node:crypto';
@@ -55,7 +56,7 @@ if (placed.size !== MARKS.length) throw new Error('a mark did not find its place
 const m = await import(pathToFileURL(join(out, 'measure.js')).href);
 rmSync(out, { recursive: true });
 
-const s = part === 'profile' && regions === '4' ? m.grainLine : m.madeWorld({ ...m.SIZES[regions], links, ...(part === 'long' ? { years: 40 } : {}) });
+const s = (part === 'profile' || part === 'game') && regions === '4' ? m.grainLine : m.madeWorld({ ...m.SIZES[regions], links, ...(part === 'long' ? { years: 40 } : {}) });
 const until = performance.now() + Number(minutes) * 60000;
 say({
   what: 'world', cpu: cpus()[0]?.model.trim(), cores: cpus().length, node: process.version, links, seats: s.seats.length, goods: s.goods.length, processes: s.processes.length, sites: s.sites.length,
@@ -78,6 +79,8 @@ if (part === 'parts') {
 } else if (part === 'play' || part === 'hashes' || part === 'same') {
   m.playOn(s, null, part === 'play' ? 16 : 1000, until, part !== 'play', (seen, sim) => sayRow(part === 'hashes' ? { what: 'hash', round: seen.round, hash: sim.hash() } : { what: 'round', ...seen }));
   say({ what: 'done', cut: performance.now() >= until, ...(process.env.BENCH_SAME || part === 'same' ? { replays: asked.size + same, same } : {}) });
+} else if (part === 'game') {
+  m.playGames(s, regions === '4' ? [1, 2, 3, 4, 5] : [1], until, sayRow);
 } else if (part === 'long') {
   // Heap is what a copy read back from its bytes holds, as a peer that joins would have it: the mean of enough copies to stand out.
   const heap = (sim) => {
