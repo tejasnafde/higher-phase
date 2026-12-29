@@ -20,7 +20,7 @@ describe('the choice of a crop', () => {
     p.state!.conditions!.find((x) => p.scenario!.conditions![x.condition]!.key === 'monsoon')!.weights = [0, 0.5, 0.5].map(fx);
     p.changed(p.state!);
     expect(p.text).toMatch(/What to plant in round II/);
-    for (const row of [/Plant and flood the paddy as planned 4\.3 3\.6 0\.42 0\.49 16/, /Plant maize and pulses instead 2\.75 2\.5 0\.13 0\.15 18/, /Half of each 3\.53 3\.05 0\.2[78] 0\.32 17/]) expect(p.text).toMatch(row);
+    for (const row of [/Plant and flood the paddy as planned 4\.3 at worst 3\.6 0\.42 at worst 0\.49 16/, /Plant maize and pulses instead 2\.75 at worst 2\.5 0\.13 at worst 0\.15 18/, /Half of each 3\.53 at worst 3\.05 0\.2[78] at worst 0\.32 17/]) expect(p.text).toMatch(row);
     expect(p.text).toMatch(/after 2 loads of grain pledged to other cities\. The pledge and what each crop gives are invented/);
   });
   it('is made in one step, which the simulation takes, and warns when the rota has too few shifts', () => {

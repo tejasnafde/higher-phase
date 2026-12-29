@@ -20,6 +20,9 @@ function mixes(env: Game, site: SiteId): Mix[] {
   return [...all.map((p) => [{ process: p, runs: cap(p) }]), ...all.flatMap((a, i) => all.slice(i + 1).map((b) => [half(a), half(b)]))];
 }
 
+/** What the forecast makes of a figure, and under it what the worst weather that may still come would. */
+const figure = (likely: Fixed, worst: Fixed): VNode => h('td.n', null, fig(likely), fig(worst) === fig(likely) ? null : h('small', null, ` at worst ${fig(worst)}`));
+
 export function cropChoice(env: Game, m: Model, site: SiteId, y: number, on: string | null): VNode[] {
   const { scenario, state } = env;
   const all = cropsAt(scenario, site);
@@ -43,12 +46,12 @@ export function cropChoice(env: Game, m: Model, site: SiteId, y: number, on: str
   return [
     h('h4', null, `What to plant in round ${roman(i + 1)}`),
     h('table.kind.crops', null,
-      h('thead', null, h('tr', null, h('th', null, ''), h('th.n', null, 'Loads left'), h('th.n', null, 'at worst'), ...stocks.flatMap((s) => [h('th.n', null, `${s.name.split(',')[0]}, ${s.unit}s`), h('th.n', null, 'at worst')]), h('th.n', null, 'Shifts a week'))),
+      h('thead', null, h('tr', null, h('th', null, ''), h('th.n', null, 'Loads left'), ...stocks.map((s) => h('th.n', null, `${s.name.split(',')[0]}, ${s.unit}s`)), h('th.n', null, 'Shifts'))),
       h('tbody', null, ...rows.map(({ mix, x }, n) => h('tr.sub', { class: is(w, mix) ? 'chosen' : '' },
         own ? cell('th', { class: is(w, mix) && !is(state, mix) ? 'changed' : '' }, { id: `plant:${n}`, x: 0, y: y + n * 0.1, hint: mix.map((q) => scenario.processes[q.process]!.note).join(' '), confirm: (mm) => plant(mm, mix) }, on, name(mix), is(w, mix) ? h('small', null, 'as planned') : null)
           : h('th', null, name(mix), is(w, mix) ? h('small', null, 'as planned') : null),
-        h('td.n', null, fig(sum(x.loads.map((l) => l.kept)))), h('td.n', null, fig(sum(x.loads.map((l) => l.keptAtWorst)))),
-        ...x.draws.flatMap((d) => [h('td.n', null, fig(d.amount)), h('td.n', null, fig(d.atWorst))]), h('td.n', null, fig(x.shifts)))))),
+        figure(sum(x.loads.map((l) => l.kept)), sum(x.loads.map((l) => l.keptAtWorst))),
+        ...x.draws.map((d) => figure(d.amount, d.atWorst)), h('td.n', null, fig(x.shifts)))))),
     ...owed.map((l) => h('p.note', null, `What is left is after ${fig(l.owed)} loads of ${goodName(env, l.good).toLocaleLowerCase()} pledged to other cities. The pledge and what each crop gives are invented for this scenario.`)),
     now.shifts > here ? h('p.warn', null, `The plan wants ${fig(now.shifts)} shifts a week here and the rota gives ${fig(here)}. What nobody plants is not brought in.`) : null,
     why ? h('p.note', null, kitOrCropReason(env, why)) : null,
