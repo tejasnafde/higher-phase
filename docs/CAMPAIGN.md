@@ -179,7 +179,7 @@ success. This is where the branches sit.
 | North America | Grain, machines, research | Trust, public transport, labour it no longer imports | Use less while giving land back |
 | Europe | Machine tools, lithography, rail | Power, hands | Its good life was partly paid for by others |
 | Northern Eurasia | Metals, energy, planning experience | Homes and towns not built on oil and gas | It knows planning best, bad habits included |
-| China and Mongolia | The largest works, solar, rail builders | Clean power, rest | Workshop of the world: lead or level? |
+| China and Mongolia | The largest works, solar, rail builders, chips from Taiwan | Clean power, rest | Workshop of the world: lead or level? |
 | South Asia | Hands, science, peasant organisation | Water, homes, kitchens | Women's hours and Dalit skill locked away |
 | Pacific Arc | Chips, ships, rice | Safe coasts, land for food | Core and periphery in one seat |
 | West Asia and North Africa | Energy skill, sun, ports | Water, food | It must be the first to leave what it lives on |

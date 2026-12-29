@@ -219,10 +219,12 @@ Types in `src/shared/works.ts`; rules that everyone must answer alike in
   number of regions is fixed.
 
 ## World data
-The real Earth: coastlines, rivers and borders from Natural Earth, elevation
-from ETOPO (both public domain), baked at build time into a hex globe of a few
-thousand cells grouped into planning regions. Every source is listed in
-`THIRD-PARTY.md`.
+The real Earth, cut into 315 planning regions in ten seats by `assets/map/world.py`, from Natural
+Earth, ETOPO 2022 (public domain) and Wikidata's population figures (CC0). It lives in
+`src/render/planet/`; `seats.ts` there is the only place that says which region belongs to which
+seat. Regions follow rivers, land and industry and are not states. When the simulation needs the
+facts of a region, `regions.json` and `seats.ts` move to `src/shared`. 63 population figures are
+marked as guesses. Every source is listed in `THIRD-PARTY.md`.
 
 ## Release
 **No public release until the owner has played several games of both modes, the scenarios
