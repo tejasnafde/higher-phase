@@ -30,11 +30,20 @@ async function next(dt) {
 }
 const real = () => next(null);
 const send = (act) => session.send({ seat: s.seats[0].id, round: state.clock.round, ...act });
-const until = async (test, step = () => next(0.2)) => { const seen = []; while (!test()) seen.push(await step()); return seen; };
+/** Frames until one more turn has been played, so that every command falls in the same turn whoever plays them. */
+async function turn() {
+  const { turn: was } = state.clock;
+  const seen = [await next(0.2)];
+  while (state.clock.turn === was) seen.push(await next(0));
+  return seen;
+}
+const until = async (test, step = turn) => { const seen = []; while (!test()) seen.push(...[await step()].flat()); return seen; };
 const worst = (list) => list.reduce((a, b) => Math.max(a, b), 0);
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0;
 
 const out = { regions: Number(regions), worker: worker !== null, close: [], think: [], quiet: [], applied: [], previews: {} };
+// The first turn is due at once. A worker has it a few frames later, and nothing may be asked before.
+while (state.clock.turn === 0) await next(0);
 // How far it is, for whoever waits.
 window.at = () => ({ ...state.clock, close: out.close.length, applied: out.applied.length });
 await until(() => state.clock.turn > 2);
@@ -46,7 +55,7 @@ for (let n = 0; n < rounds && state.clock.phase !== 'ended'; n += 1) {
   while (state.clock.phase !== 'dispatch' && state.clock.phase !== 'ended') {
     // Said again when a new draft has opened the floor once more.
     if (state.seats[s.seats[0].id].readyStage !== state.clock.stage) send({ type: 'ready', stage: state.clock.stage });
-    thinking.push(await next(0.2));
+    thinking.push(...await turn());
   }
   if (thinking.length > 0) out.think.push(worst(thinking.map((x) => Math.max(x.held, x.gap))));
   const seen = [...await until(() => state.clock.round !== round || state.clock.phase === 'ended'), await next(0), await next(0)];
@@ -54,8 +63,11 @@ for (let n = 0; n < rounds && state.clock.phase !== 'ended'; n += 1) {
   out.close.push(worst(last5.map((x) => Math.max(x.held, x.gap))));
   out.quiet.push(worst(seen.map((x) => x.held)));
 }
+// Both versions stand at the same turn here, with the same commands behind them.
+const { hash, replay } = session.save('');
+Object.assign(out, { hash, turns: replay.turns });
 // From a command to the frame that shows it, on the real clock, asked at uneven moments.
-await until(() => state.clock.phase === 'dispatch' || state.clock.phase === 'ended', () => { send({ type: 'ready', stage: state.clock.stage }); return next(0.2); });
+await until(() => state.clock.phase === 'dispatch' || state.clock.phase === 'ended', () => { send({ type: 'ready', stage: state.clock.stage }); return turn(); });
 for (let n = 0; n < 24; n += 1) {
   for (let k = 0; k < 7 + ((n * 5) % 13); k += 1) await real();
   const speed = n % 2 === 0 ? 1 : 0;
@@ -81,8 +93,5 @@ for (const [name, kind, call] of [['cards', 'plan', 'previewPlan'], ['building',
   }
   out.previews[name] = { held: worst(held), heldMedian: middle(held), answered: middle(answered), answeredWorst: worst(answered) };
 }
-const { hash, replay } = session.save('');
-out.hash = hash;
-out.turns = replay.turns;
 out.runs = worker?.runs ?? null;
 window.result = out;
