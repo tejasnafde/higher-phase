@@ -1,11 +1,12 @@
 // The bench for made grounds: a kind and a seed, the ground as the present
 // renderer draws it, and a plain map beside it. For pictures:
-// ?kind=andeanMine&seed=3&view=low&bare, or &at=x,z,distance,heading,slant in
+// ?kind=andeanMine&seed=3&view=low&hour=night&bare, or &at=x,z,distance,heading,slant in
 // metres from the north-west corner. window.ready is set when all of it stands.
 import { BufferAttribute, BufferGeometry, Mesh, SphereGeometry, type Vector3, type Vector4 } from 'three';
 import { clearSlant } from '../../render/headroom';
 import { eyeOf, slantAt, type Pose } from '../../render/camera';
 import { District } from '../../render/district';
+import { isHour, setHour } from '../../render/hours';
 import { Land } from '../../render/land';
 import { skyMaterial, waterMaterial } from '../../render/material';
 import { Palette } from '../../render/palette';
@@ -39,6 +40,9 @@ sky.frustumCulled = false;
 sky.renderOrder = 10;
 stage.ground.add(sky);
 const palette = new Palette(stage);
+// Without one it is the renderer's own morning.
+const hour = query.get('hour');
+if (isHour(hour)) setHour(stage, hour);
 const sea = waterMaterial(stage.light, { flow: 0.35, colour: [0.06, 0.11, 0.105] });
 const river = waterMaterial(stage.light, { flow: 0.7, colour: [0.095, 0.12, 0.085] });
 
@@ -65,7 +69,7 @@ const sheet = (pos: readonly number[], uv: readonly number[], index?: readonly n
 
 function show(kind: ProfileName, seed: number): void {
   away();
-  Object.assign(window, { ready: false });
+  Object.assign(window, { ready: false, bench: { stage } });
   const t = performance.now();
   const made = generateGround(PROFILES[kind], seed, { ground: 0 as GroundId, region: 0 as RegionId, at: AT, plot: 0, site: 0, stretch: 0, paths: [0 as PathId, 1 as PathId], groups: {} });
   const ms = performance.now() - t;
