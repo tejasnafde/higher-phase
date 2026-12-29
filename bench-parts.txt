@@ -1,0 +1,6 @@
+parts ring 4
+bots ring 6
+play ring 6
+profile ring 4
+long ring 4
+play mesh 4

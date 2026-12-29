@@ -1,0 +1,37 @@
+# Times the sim on made-up worlds of several sizes, three machines for each. Push a branch named bench/<anything> to run it, and delete it after.
+name: Sim scale
+
+on:
+  push:
+    branches: ['bench/**']
+
+permissions:
+  contents: read
+
+jobs:
+  time:
+    strategy:
+      fail-fast: false
+      matrix:
+        regions: [4, 16, 64, 152, 300]
+        run: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # What a slow world has not finished in its time is cut, and what it printed until then is kept.
+      - run: |
+          cat bench-parts.txt | while read part links minutes; do
+            timeout -k 10 "$((minutes + 2))m" node --expose-gc --max-old-space-size=12000 scripts/bench/run.mjs "$part" ${{ matrix.regions }} "$minutes" "$links" < /dev/null >> out.txt 2>&1 || echo "BENCH {\"part\":\"$part\",\"links\":\"$links\",\"regions\":${{ matrix.regions }},\"what\":\"stopped\",\"code\":$?}" >> out.txt
+          done
+          grep '^BENCH' out.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-${{ matrix.regions }}-${{ matrix.run }}
+          path: out.txt
