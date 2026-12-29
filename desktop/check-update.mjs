@@ -190,6 +190,10 @@ try {
     // The new one is opened by the installer, without our switches and so with the real profile.
     const real = path.join(process.env.APPDATA, productName, 'higher-phase.log');
     await start(there);
+    // Over 100 MB, on a machine that also draws the title page without a graphics card.
+    const from = Date.now();
+    const answered = await until(() => /Update: (\S+ is ready|not this time)/.test(text()), 300_000);
+    console.log(`The updater ${answered ? 'answered' : 'was silent'} after ${Math.round((Date.now() - from) / 1000)} s`);
     report('the new application is offered', await offered('A new version is ready. Restart to install it.'));
     await shoot('update-4-install');
     await press('update');
