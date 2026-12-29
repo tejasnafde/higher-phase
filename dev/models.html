@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Higher Phase: buildings and machines of the campaign</title>
+    <link rel="icon" href="data:," />
+    <style>
+      @font-face { font-family: "PT Sans Narrow"; font-weight: 700; src: url(/src/ui/fonts/PTSansNarrow-Bold.ttf); }
+      @font-face { font-family: "PT Sans Narrow"; font-weight: 400; src: url(/src/ui/fonts/PTSansNarrow-Regular.ttf); }
+      html, body { margin: 0; height: 100%; background: #10161d; color: #e6e5dc; overflow: hidden; font: 15px/1.3 "PT Sans Narrow", "Helvetica Neue", sans-serif; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+      nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 8px 12px; background: #11161c; }
+      nav div { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+      button { font: inherit; color: #e6e5dc; background: transparent; border: 1px solid #43484c; padding: 4px 10px; cursor: pointer; }
+      button:hover { border-color: #e6e5dc; }
+      button[aria-pressed="true"] { background: #a3121a; border-color: #a3121a; }
+      button:focus-visible, input:focus-visible { outline: 2px solid #d8a92e; outline-offset: 2px; }
+      input { width: 260px; accent-color: #a3121a; }
+      output { min-width: 230px; font-weight: 700; }
+      #names { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+      #names span { position: absolute; left: 0; top: 0; white-space: nowrap; background: #e6e0d0; color: #1a1816; padding: 1px 6px 2px; font-weight: 700; }
+      #names small { font-size: 13px; font-weight: 400; margin-left: 6px; }
+      #names .over { border-bottom: 2px solid #a3121a; }
+      pre { position: fixed; right: 12px; top: 12px; margin: 0; padding: 4px 8px; background: #11161c; font: inherit; }
+      .bare nav, .bare pre { display: none; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <canvas id="models"></canvas>
+    <div id="names"></div>
+    <nav>
+      <div id="views"></div>
+      <div id="hours"></div>
+      <div id="journey"><button data-plant="hall">Machine hall</button><button data-plant="cement">Cement works</button><input id="stage" type="range" min="0" max="6" step="1" value="0" aria-label="Stage of the move" /><output id="said" for="stage"></output></div>
+    </nav>
+    <pre id="cost"></pre>
+    <script type="module" src="/src/render/dev/models.ts"></script>
+  </body>
+</html>
