@@ -55,6 +55,8 @@ void placed(out vec4 world, out vec3 n, out float foot) {
   m = m * instanceMatrix;
   float limb = floor(bend.y * 255.0 + 0.5);
   // 5 is the body of a person. Whoever stands does it in a way of their own: the head turned, the weight on one leg, the arms not alike.
+  // 6 is what turns round its own z: a rotor, a fan. With no strokes it stands as it was left.
+  if (limb > 5.5) { mat2 r = spin(uTime * iWalk.y + iWalk.z * 6.2832); p.xy = r * p.xy; n.xy = r * n.xy; limb = 0.0; }
   bool body_ = limb > 4.5;
   if ((limb > 0.5 || body_) && iWalk.x <= 0.0 && iWalk.y <= 0.0) {
     float h1 = fract(iTint.a * 5.17 + m[3].x * 0.713), h2 = fract(h1 * 7.7 + m[3].z * 0.331), h3 = fract(h2 * 9.1 + h1);

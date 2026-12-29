@@ -510,9 +510,29 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     }
     for (let i = far.length - 1; i >= 0; i -= 1) { const p = far[i]!; if (p.x0 - ox < r.x1 && p.x1 - ox > r.x0 && p.z0 - oz < r.z1 && p.z1 - oz > r.z0) far.splice(i, 1); }
   }
+  // Where the wind comes over open land, some wind turbines: near the edge of the ground and 450 metres from any home.
+  const windy = { riverWorks: 4, islandChips: 5, coalHighveld: 3 }[profile.key as string] ?? 0;
+  const homes = windy === 0 ? [] : [...kit.stands].filter(([name]) => name.startsWith('ho')).flatMap(([, list]) => list.map((q): P2 => [(q.x - ox) / CELL, (q.z - oz) / CELL]));
+  const spots: { x: number; y: number; from: number }[] = [];
+  for (let y = -9; y < DEEP + 9 && windy > 0; y += 1) for (let x = -9; x < WIDE + 9; x += 1) {
+    if (wide.hill(x, y) || 'jqtmu'.includes(wide.mark(x, y) || '-') || m.plots.some((p) => x > p.x - 3 && y > p.y - 3 && x < p.x + p.w + 2 && y < p.y + p.d + 2)) continue;
+    if (![-1, 0, 1].every((b) => [-1, 0, 1].every((a) => 'f.'.includes(wide.letter(x + a, y + b))))) continue;
+    if (homes.some(([a, b]) => Math.hypot(a - x - 0.5, b - y - 0.5) < 4.5)) continue;
+    spots.push({ x, y, from: Math.hypot(x - WIDE / 2, y - DEEP / 2) + lot(x, y, m.seed + 71) });
+  }
+  spots.sort((a, b) => a.from - b.from || a.y - b.y || a.x - b.x);
+  const wind: { x: number; y: number }[] = [];
+  // They stand together in the wind and not one in every corner.
+  for (const s of spots) if (wind.length < windy && wind.every((w) => Math.hypot(w.x - s.x, w.y - s.y) > 3.4) && (wind.length === 0 || Math.hypot(wind[0]!.x - s.x, wind[0]!.y - s.y) < 14)) wind.push(s);
+  wind.forEach((w, i) => {
+    const [x, z] = [w.x * CELL + 50, w.y * CELL + 50];
+    kit.piece('power.turbine', { x, z, turn: 34, own: lot(w.x, w.y, m.seed + 72), idle: i === 2 });
+    map.disc(x + ox, z + oz, 16, 'trodden', 0.85, 10);
+  });
   const layout: Layout = { stands: kit.stands, bodies: [yards, big, dykes, roads, rail, bridges], water: [], ponds: [], parcels: { near, far }, spans: kit.spans, puffs, map, towns: kit.towns };
   layout.ponds = ponds;
   ponds = [];
+  if (wind.length > 0) for (const [name, list] of layout.stands) if (name.startsWith('tree')) layout.stands.set(name, list.filter((q) => wind.every((w) => Math.hypot(q.x - ox - w.x * CELL - 50, q.z - oz - w.y * CELL - 50) > 24)));
   // Nothing grows or stands in the roads.
   for (const [name, list] of layout.stands) {
     if (!name.startsWith('tree') && !name.startsWith('yard')) continue;

@@ -16,6 +16,8 @@ import type { RenderQuality } from '../shared/render';
 
 /** Above this distance people and carts are too small for their shadows to be seen to move. */
 export const MOVERS_SEEN = 650;
+/** The shadow of a great rotor is seen to turn from much further. */
+const ROTORS_SEEN = 2600;
 const AO_VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 /** What a frame cost, for the measuring page. */
@@ -105,6 +107,8 @@ export class Stage {
   readonly shades = [new Scene(), new Scene()] as const;
   /** What walks and drives throws its shadow apart from what stands still. */
   readonly movers = new Scene();
+  /** How many sorts of great rotors there are. */
+  rotors = 0;
   readonly camera = new PerspectiveCamera(LENS, 1, 1, 40000);
   readonly shadows = [new ShadowMap(GRADES.medium.shadow), new ShadowMap(GRADES.medium.shadow)] as const;
   /** The land of grounds that have hills. */
@@ -400,7 +404,7 @@ export class Stage {
     const near = this.shadows[0];
     const slot = this.light.uniforms.uShadow0 as { value: Texture | null };
     slot.value = near.target.depthTexture;
-    if (this.distance > MOVERS_SEEN) return;
+    if (this.distance > (this.rotors > 0 ? ROTORS_SEEN : MOVERS_SEEN)) return;
     renderer.setRenderTarget(live);
     renderer.clear(true, true, false);
     const gl = renderer.getContext() as WebGL2RenderingContext;

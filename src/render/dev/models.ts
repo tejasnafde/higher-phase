@@ -6,9 +6,11 @@ import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mes
 import type { Pose } from '../camera';
 import { slantAt } from '../camera';
 import { Glow } from '../lamps';
+import { shored } from '../district';
+import { Land } from '../land';
 import { HOURS, isHour, setHour, type HourName } from '../hours';
 import { skyMaterial } from '../material';
-import type { Dress, Plume } from '../models/campaign';
+import { stirred, type Dress, type Plume } from '../models/campaign';
 import { wires } from '../models/landmarks';
 import { STAGES } from '../models/moving';
 import { pieceOf, PIECE_KEYS, type PieceKey } from '../models/pieces';
@@ -58,6 +60,8 @@ let laid: Mesh[] = [];
 const lay = (g: BufferGeometry, material: ShaderMaterial, order = 0, casts = false): void => {
   for (const [scene, m] of casts ? [[stage.ground, material], [stage.shades[0], palette.pair('solid').shadow]] as const : [[stage.ground, material]] as const) { const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh); laid.push(mesh); }
 };
+/** The land of a scene that has hills. */
+let land: Land | null = null;
 /** Puts the lamps of the scene out. */
 let dark: (() => void) | null = null;
 let tags: { el: HTMLElement; x: number; y: number; z: number }[] = [];
@@ -81,14 +85,14 @@ function show(scene: Scene): void {
     // What belongs to a piece turns with it.
     const a = ((s.turn ?? 0) * Math.PI) / 180;
     const to = (x: number, z: number): { x: number; z: number } => ({ x: s.x + x * Math.cos(a) - z * Math.sin(a), z: s.z + x * Math.sin(a) + z * Math.cos(a) });
-    for (const d of (piece.dress ?? []) as readonly Dress[]) add(d.key as ModelKey, { ...to(d.x, d.z), y: (s.y ?? 0) + (d.y ?? 0), turn: (d.turn ?? 0) + (s.turn ?? 0), size: d.size ?? 1, colour: d.colour ?? '#ffffff', own: Math.abs(Math.sin(d.x * 12.9 + d.z * 7.1)), ...(d.walk ? { walk: d.walk } : {}) });
-    for (const p of piece.plumes ?? []) smoke.push({ ...p, ...to(p.x, p.z), y: p.y + (s.y ?? 0) });
+    for (const d of (piece.dress ?? []) as readonly Dress[]) add(d.key as ModelKey, { ...to(d.x, d.z), y: (s.y ?? 0) + (d.y ?? 0), turn: (d.turn ?? 0) + (s.turn ?? 0), size: d.size ?? 1, colour: d.colour ?? '#ffffff', own: Math.abs(Math.sin(d.x * 12.9 + d.z * 7.1)), ...stirred(d, s) });
+    if (!s.idle) for (const p of piece.plumes ?? []) smoke.push({ ...p, ...to(p.x, p.z), y: p.y + (s.y ?? 0) });
     if (s.tag === false) continue;
     const el = document.createElement('span');
     const n = triangles(s.key, 0);
     el.textContent = piece.name;
     const small = document.createElement('small');
-    small.textContent = `${n.toLocaleString('en')} / ${triangles(s.key, 1).toLocaleString('en')} far`;
+    small.textContent = `${modelOf(s.key).lods.map((_, i) => triangles(s.key, i).toLocaleString('en')).join(' / ')}`;
     el.append(small);
     if (n > 3000) el.className = 'over';
     names.append(el);
@@ -101,6 +105,16 @@ function show(scene: Scene): void {
   const ground = new Solid();
   scene.ground(ground);
   lay(ground.build(), palette.pair('solid').picture, 0, true);
+  land?.dispose();
+  land = null;
+  if (scene.valley) {
+    const v = scene.valley;
+    land = new Land(stage);
+    land.paint(0, v.map);
+    land.raise(0, v.hills);
+    land.reach(0, { x0: -4800, z0: -4800, x1: 4800, z1: 4800 });
+    for (const w of v.sheets) lay(shored(w), w.kind === 'sea' ? palette.deep : palette.river, 6);
+  }
   if (scene.water) { const g = new Solid(); scene.water(g); lay(g.build(), palette.sea, 1); }
   if (scene.spans && scene.spans.length > 0) lay(wires(scene.spans), palette.wire, 20);
   if (smoke.length > 0) lay(plumes(smoke), palette.puff, 21);
@@ -161,6 +175,7 @@ function frame(now: number): void {
   (u.uTime as { value: number }).value = t;
   (u.uWind as { value: number }).value = t;
   stage.aim(pose, 0, 0);
+  land?.see(false);
   scatter.fill(stage.camera, 1);
   stage.draw();
   for (const t of tags) {

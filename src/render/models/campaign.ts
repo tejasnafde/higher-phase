@@ -25,6 +25,12 @@ export interface Dress {
   colour?: string;
   walk?: readonly [number, number, number, number];
 }
+/** How a part of a piece moves: what turns has its own place in the turn, and stands still when the piece is out of use. */
+export function stirred(d: Dress, s: { own?: number; idle?: boolean }): { walk?: Dress['walk'] & {} } {
+  if (!d.walk) return {};
+  const wheel = d.key.startsWith('power.');
+  return { walk: wheel ? [0, s.idle ? 0 : d.walk[1], ((s.own ?? 0) * 7.3 + d.walk[2]) % 1, 0] : d.walk };
+}
 /** Smoke, steam or dust that rises from a piece. */
 export interface Plume { x: number; y: number; z: number; size: number; rise: number; thick: number; life: number; many: number; ink: readonly [number, number, number] }
 
@@ -44,6 +50,8 @@ export interface Piece {
   /** Draws it: in full or cheaply, with the panes that burn at night into `lit`. */
   draw(g: Solid, fine: boolean, lit: Solid): void;
   dress?: readonly Dress[];
+  /** It turns where it stands. */
+  turns?: boolean;
   plumes?: readonly Plume[];
 }
 
@@ -53,7 +61,7 @@ export function pieceModel(p: Piece): Model {
   const [near, far] = [new Solid(), new Solid()];
   p.draw(near, true, new Solid());
   p.draw(far, false, new Solid());
-  return { finish: 'solid', shade: 1, lods: [{ geometry: near.build(), until: p.near }, { geometry: far.build(), until: p.far ?? FAR }] };
+  return { finish: 'solid', shade: 1, ...(p.turns ? { turns: true } : {}), lods: [{ geometry: near.build(), until: p.near }, { geometry: far.build(), until: p.far ?? FAR }] };
 }
 /** What burns in it after dark. It throws no shadow. */
 export function pieceLights(p: Piece): Model {

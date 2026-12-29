@@ -24,6 +24,8 @@ export interface Model {
   hides?: number;
   /** Too small for its shadow to be seen from afar. */
   small?: boolean;
+  /** It turns where it stands, and its shadow with it. */
+  turns?: boolean;
 }
 
 /** One thing standing somewhere. */
@@ -57,6 +59,8 @@ export interface Stand {
   held?: boolean;
   /** It is a part of something larger that stands there, and is turned round that point with it. */
   about?: readonly [x: number, z: number];
+  /** It is out of use: nothing in it turns or smokes. */
+  idle?: boolean;
   /** The cell of ground it dresses. It makes way when something is built there. */
   cell?: number;
 }
@@ -158,6 +162,7 @@ class Flock {
   /** The depth of those near by, drawn before all else. */
   private readonly veil: InstancedMesh | null;
   private readonly moves: boolean;
+  private readonly leave: (() => void) | null = null;
   private readonly counts: Int32Array;
   private readonly until: Float64Array;
   private readonly rooms: Room[];
@@ -168,7 +173,8 @@ class Flock {
     const sorted = [...stands].sort((a, b) => block(a) - block(b));
     const n = sorted.length;
     this.n = n;
-    this.moves = sorted.some((s) => (s.walk?.[0] ?? 0) > 0);
+    this.moves = model.turns === true || sorted.some((s) => (s.walk?.[0] ?? 0) > 0);
+    if (model.turns) { stage.rotors += 1; this.leave = () => { stage.rotors -= 1; }; }
     this.mat = new Float32Array(n * 16);
     this.tint = new Uint8Array(n * 4);
     this.walk = new Float32Array(n * 4);
@@ -347,6 +353,7 @@ class Flock {
   }
   hide(): void { for (const m of [...this.meshes, ...this.shade, this.veil]) if (m) { m.count = 0; m.visible = false; } }
   dispose(): void {
+    this.leave?.();
     for (const m of [...this.meshes, ...this.shade, this.veil]) if (m) disband(m);
   }
 }

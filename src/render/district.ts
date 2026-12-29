@@ -168,7 +168,8 @@ function flat(x0: number, z0: number, x1: number, z1: number, y: number, way: 'x
   return g;
 }
 
-function shored(w: Sheet): BufferGeometry {
+/** Water with a shore of its own form. */
+export function shored(w: Sheet): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(w.pos), 3));
   g.setAttribute('uv', new BufferAttribute(new Float32Array(w.uv), 2));

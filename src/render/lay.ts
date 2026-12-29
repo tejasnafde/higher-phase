@@ -11,6 +11,7 @@ import { CLOTH } from './models/people';
 import { WASHES } from './models/village';
 import { COATS, type CountryName } from './models/country';
 import { WASHES as FLAT_WASHES, type HomeName } from './models/homes';
+import { stirred } from './models/campaign';
 import { pieceOf, type PieceKey } from './models/pieces';
 import type { TreeName } from './models/trees';
 import type { Rect } from './place';
@@ -163,8 +164,8 @@ export function kitFor(ground: Pick<GroundDef, 'at' | 'cell' | 'rows'>, seed: nu
     put(key, s);
     const a = ((s.turn ?? 0) * Math.PI) / 180;
     const to = (x: number, z: number): { x: number; z: number } => ({ x: s.x + x * Math.cos(a) - z * Math.sin(a), z: s.z + x * Math.sin(a) + z * Math.cos(a) });
-    for (const d of p.dress ?? []) put(d.key as ModelKey, { ...to(d.x, d.z), y: (s.y ?? 0) + (d.y ?? 0), turn: (d.turn ?? 0) + (s.turn ?? 0), size: d.size ?? 1, colour: d.colour ?? '#ffffff', own: rnd.next(), about: [s.x + ox, s.z + oz], ...(d.walk ? { walk: d.walk } : {}), ...(s.cell === undefined ? {} : { cell: s.cell }) });
-    for (const u of p.plumes ?? []) { const q = to(u.x, u.z); puffs.push({ x: q.x + ox, y: u.y + (s.y ?? 0), z: q.z + oz, about: [s.x + ox, s.z + oz], life: u.life, size: u.size, rise: u.rise, thick: u.thick, ink: u.ink, many: u.many }); }
+    for (const d of p.dress ?? []) put(d.key as ModelKey, { ...to(d.x, d.z), y: (s.y ?? 0) + (d.y ?? 0), turn: (d.turn ?? 0) + (s.turn ?? 0), size: d.size ?? 1, colour: d.colour ?? '#ffffff', own: rnd.next(), about: [s.x + ox, s.z + oz], ...stirred(d, s), ...(s.cell === undefined ? {} : { cell: s.cell }) });
+    if (!s.idle) for (const u of p.plumes ?? []) { const q = to(u.x, u.z); puffs.push({ x: q.x + ox, y: u.y + (s.y ?? 0), z: q.z + oz, about: [s.x + ox, s.z + oz], life: u.life, size: u.size, rise: u.rise, thick: u.thick, ink: u.ink, many: u.many }); }
   };
   const taken: Rect[] = [];
   const free = (x0: number, z0: number, x1: number, z1: number): boolean => taken.every((t) => x1 < t.x0 || x0 > t.x1 || z1 < t.z0 || z0 > t.z1);
