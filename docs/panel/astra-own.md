@@ -9,25 +9,22 @@ I can change her answer by changing what I do at home.
 I run the coastal motor works. Inland, two irrigation pumps need motors each round.
 Our regular deliveries just cover them. Two spare motors sit inland.
 My winding crew can go inland to teach before sowing takes the trainees away.
-For two rounds only one motor arrives each round. Then both shops can wind.
-The inland shop can take over both pumps. Our crew can finally drop nights.
+Two deliveries fall to one each. Then the inland shop takes over. We drop nights.
 Miss this train and we do another year of nights. Send them and we spend both spares.
 
 Now the rail council wants one spare for the hoist that unloads roof panels.
-Refuse and families spend another rain on the slope. Agree and a pump misses sowing.
-I pin a third offer on our tram depot. Take its spare and run fewer cars.
-The women coming off nights miss the last connection. Can we change the rota?
+Refuse and families face the rain. Agree and we must keep the teachers home.
+I pin a third offer on our tram depot. Send its spare if a wagon comes back.
+One less tram strands women coming off nights. Can we change the rota?
 The housing player can instead send builders up the slope to mend roofs.
 That takes them off the inland workshop. Now when can the teachers go?
 
-Change one fact. The rail gang already got the empty wagons back.
-The depot motor can now arrive before sowing. Yesterday it could not.
-That is what a friend's clever move should buy me. My old answer is wrong.
+The rail gang gets a wagon back a round early. Now the spare can beat sowing.
+My friend just made my old answer wrong.
 
 ## What has to persist
 
-Keep goods by place, paths by departure, skilled shifts by crew and weeks by group.
-Keep water and soil apart. A shipment cannot buy back a missed growing season.
+Track local stocks, departures, skilled shifts, weeks by group, water and soil.
 At the pin show the first people hurt if I act and the last departure if I wait.
 Mark what rests on a report. An actual count may come too late to catch the train.
 Let me hold a path for the count. Show the load I just bumped.
@@ -59,4 +56,4 @@ It does not prove a new class rules. Let the night shift change the order.
 Mao, On the Correct Handling of Contradictions Among the People, I, pairs
 "persuasion and education" with administrative orders. Check the actual ride home.
 Mao, Some Questions Concerning Methods of Leadership, 4, says to "test the
-correctness of these ideas in such action". The train and the test are my design.
+correctness of these ideas in such action". The rules are mine.
