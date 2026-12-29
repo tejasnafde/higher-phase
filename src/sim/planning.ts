@@ -162,6 +162,15 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       delete row.why;
       return null;
     }
+    case 'setSpare': {
+      const { spare } = w.planned;
+      if (!s.spare || !spare || !oneOf(a.to, 'cities', 'store')) return 'notPossible';
+      if (!own(at(s.sites, s.spare.from).region)) return 'notYourSeat';
+      const most = a.to === 'cities' ? at(s.paths, s.spare.path).freightSlots : s.spare.store.holds;
+      if (!isAmount(a.amount) || a.amount > most) return 'badAmount';
+      spare[a.to] = a.amount;
+      return null;
+    }
     case 'setRota': return setRota(c, seat, a);
     case 'train': {
       if (!known(s.groups, a.group) || !known(s.skills, a.skill) || !known(s.sites, a.site)) return 'unknownId';
@@ -276,6 +285,8 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       if (!o) return 'unknownId';
       if (seat !== o.giver) return 'notYourSeat';
       if (o.terms.kind !== 'kit' || o.status === 'ended') return 'notPossible';
+      // A reason goes with the choice it was given for.
+      delete o.why;
       return setKit(c, seat, o, {
         kind: 'kit', kitType: o.terms.kitType, site: a.site, technique: a.technique, way: a.way, custody: a.custody, service: a.service,
         ...(a.project === undefined ? {} : { project: a.project }),

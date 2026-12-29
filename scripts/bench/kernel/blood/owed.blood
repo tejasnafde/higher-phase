@@ -1,0 +1,140 @@
+/// `flat` of tests/bench/kernel.ts, line for line. Every index and every sum is checked, as is the default.
+namespace owed
+
+@derive(Copy)
+struct At { shifts: u64, row_at: u64, rel_at: u64, edge_row: u64, edge_rel: u64, given: u64, by_row: u64, seen: u64 }
+
+@inline
+fn least(a: i32, b: i32) -> i32 { if a < b { a } else { b } }
+
+fn place(mut m: [i32], w: At, i: u64, want: i32, stamp: i32) -> i32 {
+    let left: i32 = want
+    let p: u64 = m[w.row_at + i].to_u64()
+    let end: u64 = m[w.row_at + i + 1].to_u64()
+    while p < end && left > 0 {
+        let e: u64 = m[w.by_row + p].to_u64()
+        let k: u64 = m[w.edge_rel + e].to_u64()
+        if m[w.seen + k] != stamp {
+            m[w.seen + k] = stamp
+            let got: i32 = least(left, m[w.shifts + k])
+            m[w.shifts + k] -= got
+            let f: u64 = m[w.rel_at + k].to_u64()
+            let last: u64 = m[w.rel_at + k + 1].to_u64()
+            while f < last && got < left {
+                let j: u64 = m[w.edge_row + f].to_u64()
+                let has: i32 = m[w.given + f]
+                if j != i && has != 0 {
+                    let moved: i32 = place(mut m, w, j, least(left - got, has), stamp)
+                    m[w.given + f] -= moved
+                    got += moved
+                }
+                f += 1
+            }
+            m[w.given + e] += got
+            left -= got
+        }
+        p += 1
+    }
+    want - left
+}
+
+/// The stamp of the last try is kept in the header, at 7.
+fn take(mut m: [i32], w: At, i: u64, want: i32) -> i32 {
+    let left: i32 = want
+    let got: i32 = left
+    while left > 0 && got > 0 {
+        m[7] += 1
+        let stamp: i32 = m[7]
+        got = place(mut m, w, i, left, stamp)
+        left -= got
+    }
+    left
+}
+
+@export("owed")
+pub fn owed(mut m: [i32]) {
+    let rows: u64 = m[0].to_u64()
+    let rels: u64 = m[1].to_u64()
+    let groups: u64 = m[2].to_u64()
+    let room: i32 = m[3]
+    let members: u64 = m[4].to_u64()
+    let edges: u64 = m[5].to_u64()
+    let answer: u64 = m[6].to_u64()
+    let key: u64 = 8
+    let def: u64 = key + rows
+    let now: u64 = def + rows
+    let from: u64 = now + rows
+    let till: u64 = from + groups
+    let rel_key: u64 = till + groups
+    let shifts: u64 = rel_key + rels
+    let list: u64 = shifts + rels
+    let member: u64 = list + rels + 1
+    let row_at: u64 = member + members
+    let rel_at: u64 = row_at + rows + 1
+    let edge_row: u64 = rel_at + rels + 1
+    let edge_rel: u64 = edge_row + edges
+    let given: u64 = edge_rel + edges
+    let by_row: u64 = given + edges
+    let seen: u64 = by_row + edges
+    for z: u64 in row_at..answer { m[z] = 0 }
+    let n: u64 = 0
+    for k: u64 in 0..rels {
+        let first: u64 = n
+        m[rel_at + k] = n.to_i32()
+        let p: u64 = m[list + k].to_u64()
+        let p_end: u64 = m[list + k + 1].to_u64()
+        while p < p_end {
+            let g: u64 = m[member + p].to_u64()
+            let i: i32 = m[from + g]
+            let i_end: i32 = m[till + g]
+            while i < i_end {
+                if m[key + i.to_u64()] == m[rel_key + k] {
+                    let q: u64 = n
+                    while q > first && m[edge_row + q - 1] > i {
+                        m[edge_row + q] = m[edge_row + q - 1]
+                        q -= 1
+                    }
+                    if q > first && m[edge_row + q - 1] == i {
+                        while q < n {
+                            m[edge_row + q] = m[edge_row + q + 1]
+                            q += 1
+                        }
+                    } else {
+                        m[edge_row + q] = i
+                        n += 1
+                    }
+                }
+                i += 1
+            }
+            p += 1
+        }
+        for e: u64 in first..n {
+            m[edge_rel + e] = k.to_i32()
+            m[row_at + m[edge_row + e].to_u64() + 1] += 1
+        }
+    }
+    m[rel_at + rels] = n.to_i32()
+    for i: u64 in 0..rows { m[row_at + i + 1] += m[row_at + i] }
+    for e: u64 in 0..n {
+        let i: u64 = m[edge_row + e].to_u64()
+        m[by_row + m[row_at + i].to_u64()] = e.to_i32()
+        m[row_at + i] += 1
+    }
+    let b: u64 = rows
+    while b > 0 {
+        m[row_at + b] = m[row_at + b - 1]
+        b -= 1
+    }
+    m[row_at] = 0
+    let w = At { shifts, row_at, rel_at, edge_row, edge_rel, given, by_row, seen }
+    for i: u64 in 0..rows {
+        let want: i32 = m[def + i] - m[now + i]
+        m[answer + i] = if want > 0 { take(mut m, w, i, want) } else { 0 }
+    }
+    if room != 0 {
+        for i: u64 in 0..rows {
+            let has: i32 = m[now + i]
+            m[answer + i] = has - take(mut m, w, i, has)
+        }
+    }
+}

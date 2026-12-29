@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fx } from '../../src/shared/fixed';
 import { averageOpeningWeek, openingState, weekPerCrew, weeksOver } from '../../src/shared/opening';
 import type { SeatId } from '../../src/shared/ids';
+import type { Scenario } from '../../src/shared/scenario';
 import { KIT, PROCESS } from '../../src/shared/scenarios/grain-line-ids';
 import { checkBuilding, validSpots } from '../../src/shared/ground';
 import { openings } from '../../src/sim/planner';
@@ -14,10 +15,16 @@ describe('whose week may grow', () => {
     const week = weekPerCrew(g.week, g.crews);
     return { id: g.id, weekPerCrew: g.id === group ? { ...week, [sex]: fx(shifts) } : week };
   });
-  it('up to the average of all crews at the opening, unpaid work counted', () => {
+  /** The same line where a short week may grow to relieve a long one. */
+  const shared: Scenario = { ...s, win: { ...s.win, conditions: s.win.conditions.map((k) => (k.kind === 'groupWeekCut' ? { ...k, nobodyWorse: false } : k)) } };
+  it('nobody\'s on the grain line: a week is too long as soon as it passes the opening', () => {
+    expect(weeksOver(s, weeks(GROUP.owners, 'men', 7))).toEqual([]);
+    expect(weeksOver(s, weeks(GROUP.owners, 'men', 7.5))).toMatchObject([{ group: GROUP.owners, sex: 'men', most: fx(7), over: fx(0.5) }]);
+  });
+  it('elsewhere up to the average of all crews at the opening, unpaid work counted', () => {
     expect(averageOpeningWeek(s)).toBe(9805);
-    expect(weeksOver(s, weeks(GROUP.owners, 'men', 9.805))).toEqual([]);
-    expect(weeksOver(s, weeks(GROUP.owners, 'men', 10))).toEqual([{ group: GROUP.owners, sex: 'men', opening: fx(7), now: fx(10), most: 9805, over: 195 }]);
+    expect(weeksOver(shared, weeks(GROUP.owners, 'men', 9.805))).toEqual([]);
+    expect(weeksOver(shared, weeks(GROUP.owners, 'men', 10))).toEqual([{ group: GROUP.owners, sex: 'men', opening: fx(7), now: fx(10), most: 9805, over: 195 }]);
   });
   it('and not at all where it opened above the average', () => {
     expect(weeksOver(s, weeks(GROUP.labourers, 'women', 12))).toEqual([]);

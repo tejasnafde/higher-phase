@@ -26,7 +26,7 @@ export interface Term {
 
 export type FromGuest =
   /** Asks for a place, or for what was missed. `have` is null when it has no world, or a wrong one. */
-  | { t: 'hello'; protocol: number; name: string; ask: number; have: { term: string; turn: number } | null }
+  | { t: 'hello'; protocol: number; version?: string; name: string; ask: number; have: { term: string; turn: number } | null }
   | { t: 'seat'; seat: SeatId | null }
   | { t: 'line'; line: number }
   | { t: 'ready'; ready: boolean }
@@ -48,7 +48,7 @@ export type FromHost =
   | { t: 'members'; members: Member[] }
   /** Your hash after n turns is wrong: ask for the game. */
   | { t: 'desync'; n: number }
-  | { t: 'refuse'; problem: SessionProblem }
+  | { t: 'refuse'; problem: SessionProblem; version?: string }
   | { t: 'bye' };
 
 /** Longest message a host reads from a guest. */
@@ -86,7 +86,7 @@ export const isSaveFile = obj<SaveFile>({
 
 const fromGuest = tagged<FromGuest, 't'>('t', {
   hello: {
-    protocol: count, name: textUpTo(200), ask: count,
+    protocol: count, version: optional(textUpTo(40)), name: textUpTo(200), ask: count,
     have: orNull(obj<{ term: string; turn: number }>({ term: textUpTo(64), turn: count })),
   },
   seat: { seat: countOrNull },
@@ -111,8 +111,10 @@ const fromHost = tagged<FromHost, 't'>('t', {
   refuse: {
     problem: word<SessionProblem>({
       roomNotFound: true, roomFull: true, cannotConnect: true, signallingDown: true, versionDiffers: true,
+      olderThanHost: true, newerThanHost: true, saveOtherVersion: true,
       saveUnreadable: true, hostLost: true, removed: true,
     }),
+    version: optional(textUpTo(40)),
   },
   bye: {},
 });

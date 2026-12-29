@@ -19,4 +19,4 @@ export const TURNS_PER_ROUND = 600; // tuning
 /** Shared clock speeds, as progress per turn. 0 is paused. */
 export const SPEEDS = [0, 1, 2, 4] as const; // tuning
 /** Raised whenever an old save or an old peer can no longer be read. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 5;

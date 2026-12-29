@@ -1,0 +1,8 @@
+/// The proof kernel of docs/research/12 for WebAssembly.
+Package {
+    name: "owed"
+    toolchain: "0.0.26"
+    caps: []
+    deps: []
+    ffi: Ffi { symbols: ["owed"] }
+}

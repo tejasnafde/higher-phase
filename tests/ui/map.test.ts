@@ -381,7 +381,7 @@ describe('alerts', () => {
     }
   });
   it('begin at the opening with the trouble of today, then what may come over one\'s own loads, then who goes hungry elsewhere', () => {
-    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.', expect.stringMatching(/^Round II: /), 'The Harbour: meals short by 2 in round II']);
+    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.', expect.stringMatching(/^Round II: /), 'The Harbour: meals short by 1 in year 2, round I']);
     expect(alertsOf(game(play()))[0]).toMatchObject({ kind: 'full', urgency: 'now', at: { kind: 'site', site: SITE.mandi } });
   });
   it('name the project that stands still, the train that is held, and the building without a crew', () => {

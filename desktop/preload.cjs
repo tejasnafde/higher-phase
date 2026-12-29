@@ -1,9 +1,24 @@
-// Runs beside the page, which knows nothing of it: watches frames for the log,
-// and shows what the shell has to say.
-const { ipcRenderer } = require('electron');
+// Runs beside the page: watches frames for the log, shows what the shell has to
+// say, and tells the page when a new version can be had.
+const { contextBridge, ipcRenderer } = require('electron');
 
 const tell = (kind, data) => ipcRenderer.send('page', kind, data);
 const STATS_MS = 10_000;
+
+// All that the page knows of the shell. A game may be newer than the shell it
+// runs in, so it has to do without this, and what is here stays as it is.
+let update = null;
+let heard = () => {};
+contextBridge.exposeInMainWorld('shell', {
+  /** null, or how the new version is had: 'reload', 'install' or 'page'. */
+  update: () => update,
+  onUpdate: (fn) => void (heard = fn),
+  restart: () => tell('restart'),
+});
+ipcRenderer.on('update', (_event, how) => {
+  update = how;
+  heard();
+});
 
 /** The card this very picture is drawn on. The game made the context already, so this only asks for its name. */
 function cardOf(canvas) {
@@ -29,7 +44,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const started = () => document.querySelector('.ui-host') !== null;
   if (!canvas) return tell('broken');
   // The game puts itself up a moment after the page is read. An error before that is the end of it.
-  for (const type of ['error', 'unhandledrejection']) window.addEventListener(type, () => started() || tell('broken'));
+  // A script that cannot be fetched. What a script throws is not heard here, in a world of its own: the shell reads it off the console.
+  window.addEventListener('error', (event) => event.target?.tagName === 'SCRIPT' && !started() && tell('broken'), true);
   canvas.addEventListener('webglcontextlost', () => tell('contextLost'));
   canvas.addEventListener('webglcontextrestored', () => tell('contextBack'));
 
@@ -40,6 +56,7 @@ window.addEventListener('DOMContentLoaded', () => {
   let first = true;
   let loaded = false;
   let shown = false;
+  let inGame = false;
   let drawn;
   let last = 0;
   let since = 0;
@@ -67,6 +84,7 @@ window.addEventListener('DOMContentLoaded', () => {
     times.push(took);
     // The bar at the foot belongs to a running game.
     const playing = document.querySelector('.ui-host .foot') !== null;
+    if (playing !== inGame) tell('playing', { on: (inGame = playing) });
     if (playing && !shown) tell('mapShown', { at: Date.now(), wait: Math.round(took) });
     shown ||= playing;
     if (now - since < STATS_MS) return;

@@ -30,7 +30,7 @@ describe('a railhead that the Plain proposes', () => {
     const g = proposed(true);
     const act = botActs(g.w, fair, SEAT.works).find((x) => x.command.type === 'setKit');
     expect(act?.command).toMatchObject({ order: ORDER.kitYear1, site: SITE.mandi, technique: TECHNIQUE.railhead });
-    expect(act?.reason).toMatchObject({ decidedBy: 'unmetNeeds', row: 'needsMissed' });
+    expect(act?.reason).toMatchObject({ decidedBy: 'kit', railhead: SITE.mandi, sent: true, because: { decidedBy: 'unmetNeeds', row: 'needsMissed' } });
   });
   it('is not backed while it could not be ready to take the kit', () => {
     const g = proposed(false);

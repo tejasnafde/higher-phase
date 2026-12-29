@@ -20,6 +20,7 @@ import { forecastPanel } from './views/forecast';
 import { bar, MENU_NAMES, open, slip, strip } from './views/strip';
 import { loadingPanel, thingPanel } from './views/things';
 import { timetableSheet } from './views/timetable';
+import { recordPanel } from './views/record';
 import { rotaPanel, weeksSheet } from './views/weeks';
 
 export interface Page {
@@ -151,6 +152,7 @@ function paper(env: Env, m: Model, on: string | null): VNode | null {
     case 'power': return powerPanel(env, m, p, on);
     case 'forecast': return forecastPanel(env, m, p, on);
     case 'desk': return deskPanel(env, m, on);
+    case 'record': return recordPanel(env, on);
   }
 }
 

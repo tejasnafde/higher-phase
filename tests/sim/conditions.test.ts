@@ -125,6 +125,8 @@ describe('rain at the harvest', () => {
   };
   it('halves what is carried by hand and spoils what stands in the open', () => {
     const [dry, wet] = [ground(4, [RAIN, 0]), ground(4, [RAIN, 2])];
+    // Nothing goes on to other cities, so that all the grain is still to be counted.
+    for (const g of [dry, wet]) g.w.planned.spare = { cities: fx(0), store: fx(0) };
     const [a, b] = [sent(dry), sent(wet)];
     expect([a, b]).toEqual([fx(2), fx(1)]);
     expect(stock(dry) - stock(wet)).toBe(fx(0.75));

@@ -27,7 +27,7 @@ export interface Replay { c: Ctx; trace: Trace; from: number; rounds: number }
 /** Replays the plan from reported stocks. `prepare` changes the copy first: a draft, an amendment, a kit. */
 export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void = () => {}, bump: Bump | null = null): Replay {
   // The minutes and old receipts have no part in a forecast.
-  const w = copy({ ...state, minutes: [], shortages: [], receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)) });
+  const w = copy({ ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)) });
   w.actual.stock = copy(state.reported.stock);
   const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
   const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };

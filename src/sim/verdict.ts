@@ -42,6 +42,8 @@ function holdsNow(c: Ctx, rw: RoundWork, k: WinCondition, atTheEnd: boolean): bo
       // Seed is wanted when it is sown, and only then.
       return at(at(rw.sowing, site.region), k.good) === 0 || at(at(rw.sown, k.site), k.good) >= k.amount;
     }
+    // It is owed by the end, not in any one round.
+    case 'othersFed': return !atTheEnd || (w.sentOn ?? []).reduce((n, x) => n + x.amount, 0) >= (s.spare?.need ?? 0);
     case 'insideLimits': return k.stocks.every((x) => at(w.stocks, x).insideLimit);
     case 'longestWeekCut':
       return longestWeek(w).perCrew <= w.verdict.openingLongestWeek - k.shifts && w.groups.every((g) => g.freeTime.women >= 0 && g.freeTime.men >= 0);

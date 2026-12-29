@@ -3,13 +3,16 @@
 import type { Act, Command, PlanningAct } from '../shared/commands';
 import type { DraftId, PathId, RegionId, SeatId, ServiceId, SiteId } from '../shared/ids';
 import type { Scenario } from '../shared/scenario';
-import type { BotReason, Comparison, DraftTerms, SowingReason, WorldState } from '../shared/state';
+import type { BotReason, Comparison, DraftTerms, KitReason, SowingNeed, SowingReason, WorldState } from '../shared/state';
 import { at, copy, F, indexOf, legsOf, ONE, type Ctx } from './base';
 import { comparisonOf, missedIn, replay, replayDraft, type Replay } from './planner';
 import { applyPlanning } from './planning';
 
-/** A command, and for a vote, a change of crop or help with a railhead what decided it. */
-export interface BotAct { command: Command; reason?: BotReason | SowingReason }
+/** What decided a bot. */
+export type Reason = BotReason | SowingReason | SowingNeed | KitReason;
+
+/** A command, and for a vote, a change of crop, a kit or help with a railhead what decided it. */
+export interface BotAct { command: Command; reason?: Reason }
 
 // Judging.
 
@@ -40,18 +43,34 @@ export function firstDifference(s: Scenario, line: number, a: Judged, b: Judged)
 export class Desk {
   readonly acts: BotAct[] = [];
   readonly c: Ctx;
+  /** What the plan sends on to other cities in a round, as the bot found it. */
+  readonly sends: number;
   constructor(state: WorldState, readonly s: Scenario, readonly seat: SeatId) {
     this.c = { s, ix: indexOf(s), w: copy(state), ev: [], trace: null, bump: null };
+    this.sends = this.w.planned.spare?.cities ?? 0;
+    this.setAside();
+  }
+  /**
+   * Spare grain decides nothing else. A bot plans as if none went on to other cities, or it would cut the trains that feed people
+   * for them, and as if nothing were in the store that opens by itself, so that it is full when a bad round comes.
+   */
+  private setAside(): void {
+    const { w, s: { spare } } = this;
+    if (!spare || !w.planned.spare) return;
+    w.planned.spare = { cities: F(0), store: F(0) };
+    const kept = new Set(w.receipts.flatMap((r) => (r.store === undefined ? [] : [r.id])));
+    w.actual.transit = w.actual.transit.filter((t) => !kept.has(t.receipt));
+    for (const { stock } of [w.actual, w.reported]) for (const q of at(stock, spare.store.site)) if (q.good === spare.good) q.amount = F(0);
   }
   get w(): WorldState { return this.c.w; }
   get regions(): readonly RegionId[] { return this.w.regions.filter((r) => r.seat === this.seat).map((r) => r.id); }
   /** Tries a planning act, and keeps it if it would be worked. */
-  plan(act: PlanningAct, reason?: BotReason | SowingReason): boolean {
+  plan(act: PlanningAct, reason?: Reason): boolean {
     if (applyPlanning(this.c, this.seat, act) !== null) return false;
     this.send(act, reason);
     return true;
   }
-  send(act: Act, reason?: BotReason | SowingReason): void {
+  send(act: Act, reason?: Reason): void {
     const command = { seat: this.seat, round: this.w.clock.round, ...act };
     this.acts.push(reason ? { command, reason } : { command });
   }

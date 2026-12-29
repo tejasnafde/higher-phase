@@ -62,6 +62,10 @@ describe('remedies on the ground', () => {
     const g = new Ground();
     g.w.paths[0]!.freightSlots = fx(1);
     g.works.stretches.forEach((x) => { if (x.id === STRETCH.ambalaSaharanpur) x.loops = 0; });
+    // With one round's grain at the docks and none at Borivali, the second round goes short, for want of what the first could load.
+    g.w.actual.stock[SITE.borivali] = [];
+    g.empty(SITE.docks, GOOD.grain);
+    g.give(SITE.docks, GOOD.grain, 2.5);
     const card = look(g).cards.find((x) => x.region === 1)!;
     // The first round is worked on the slots there are; the stretch is what sets them.
     expect(card.chain.slice(-2)).toMatchObject([{ kind: 'path', path: 0 }, { kind: 'stretch', stretch: STRETCH.ambalaSaharanpur }]);

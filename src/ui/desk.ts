@@ -18,6 +18,7 @@ function subject(c: PlanningAct, scenario: Scenario): string {
     case 'setReserve': return `${c.type}:${c.site}:${c.good}:${c.purpose}`;
     case 'setRuns': return `${c.type}:${c.site}:${c.process}`;
     case 'setRota': return `${c.type}:${c.group}`;
+    case 'setSpare': return `${c.type}:${c.to}`;
     case 'train': return `${c.type}:${c.group}:${c.skill}`;
     case 'setOrder': case 'signOrder': case 'setKit': return `order:${c.order}`;
     case 'offerOrder': return `${c.type}:${c.title}:${c.recipient}`;
@@ -65,6 +66,8 @@ export function applyPlanning(state: WorldState, scenario: Scenario, c: Planning
     case 'setRuns': {
       const row = state.planned.runs.find((r) => r.site === c.site && r.process === c.process);
       if (row) row.byRound = [...c.byRound]; else state.planned.runs.push({ site: c.site, process: c.process, byRound: [...c.byRound] });
+      // A reason goes with the choice it was given for.
+      if (row) delete row.why;
       break;
     }
     case 'setRota': {
@@ -117,10 +120,12 @@ export function applyPlanning(state: WorldState, scenario: Scenario, c: Planning
       if (!order || order.terms.kind !== 'kit') break;
       order.terms = { kind: 'kit', kitType: order.terms.kitType, site: c.site, technique: c.technique, way: c.way, custody: c.custody, service: c.service, ...(c.project === undefined ? {} : { project: c.project }) };
       order.status = 'running';
+      delete order.why;
       order.signedBy = [c.seat];
       break;
     case 'setTechnique': { const s = state.sites[c.site]; if (s) s.technique = c.technique; break; }
     case 'setGovernance': { const s = state.sites[c.site]; if (s) s.governance = c.governance; break; }
+    case 'setSpare': if (state.planned.spare) state.planned.spare[c.to] = c.amount; break;
     case 'setSocialProduct': state.planned.socialProduct = c.cut; break;
     case 'freeGood': {
       const g = state.goods[c.good];
