@@ -171,6 +171,12 @@ export const corridor: Scenario = {
       id: SEAT.plain, key: 'plain', name: 'The Plain', regions: [REGION.plain], openingLine: id<LineId>(2),
       gives: 'Grain.',
       contradiction: 'The harvest that feeds others is grown from the seed it must keep back.',
+      firstYear: [
+        ['Ten loads are scheduled, eight can be spared', 'Of 20 loads in the barn, two rot in the old shed, six are your own meals and four are seed.'],
+        ['Four loads of seed are sown', 'Each gives five loads at the harvest. Seed that was sent to the Harbour is not sown.'],
+        ['Sign for eight loads', 'An order you sign is no longer compulsory. The Harbour cooks ten loads a year at home.'],
+        ['One machine kit, four sites', 'It can repair your drying shed and save two loads a year. The Harbour\'s kitchen would save two as well.'],
+      ],
       earlySuccess: 'To start: keep the seed in reserve, then sign the grain order at eight loads, so that it stops being compulsory.',
       firstSite: SITE.barn,
     },
@@ -178,6 +184,12 @@ export const corridor: Scenario = {
       id: SEAT.harbour, key: 'harbour', name: 'The Harbour', regions: [REGION.harbour], openingLine: id<LineId>(1),
       gives: 'The school that trains crews for the whole line.',
       contradiction: 'It ate from a claim it no longer has, and its women work the longest week on the line.',
+      firstYear: [
+        ['Ten loads are eaten, eight can come', 'The Harbour cooks ten loads of grain a year. The Plain can spare eight.'],
+        ['The longest week is worked here', 'Women of the fish and net crews work 12 shifts a week. Seven of them are unpaid.'],
+        ['The school trains one crew a year', 'Its instructor comes from the Works, on the only seat of the branch line.'],
+        ['One machine kit, four sites', 'A common kitchen would feed the same people on eight loads, and take 6 shifts of cooking a week off women here.'],
+      ],
       earlySuccess: 'To start: get everyone fed through the first year on eight loads.',
       firstSite: SITE.quay,
     },
@@ -185,6 +197,12 @@ export const corridor: Scenario = {
       id: SEAT.works, key: 'works', name: 'The Works', regions: [REGION.works], openingLine: id<LineId>(0),
       gives: 'One machine kit a year, and the fitter who knows it.',
       contradiction: 'Every kit it sends makes someone depend on its parts and its drawings.',
+      firstYear: [
+        ['One kit is built in a year', 'It takes three rounds and 20 shifts a week. Trained crews work 5 of them.'],
+        ['Four sites could use it', 'The Plain\'s drying shed, the Harbour\'s kitchen, the school, or a jig in your own shop.'],
+        ['One seat on the branch line', 'In any round it carries the fitter or the instructor. It cannot carry both.'],
+        ['Choose where the kit goes', 'That site then depends on your parts and your drawings. The others wait a year.'],
+      ],
       earlySuccess: 'To start: choose the site for the first kit, and see who gains and who waits.',
       firstSite: SITE.kitShop,
     },
@@ -192,6 +210,12 @@ export const corridor: Scenario = {
       id: SEAT.junction, key: 'junction', name: 'The Junction', regions: [REGION.junction], openingLine: id<LineId>(4),
       gives: 'The timetable, and a trained unloading crew to spare.',
       contradiction: 'Whichever train it lets through first, another one waits.',
+      firstYear: [
+        ['Four loads in the first round', 'The line to the Harbour has five freight slots, so one is left over.'],
+        ['You decide which train goes first', 'The morning passenger train has the right of way. A grain train sent in the same part of the day can leave its last wagon behind.'],
+        ['A trained crew to spare', 'Lent to the Harbour, it brings the grain ashore in half the shifts.'],
+        ['The kit comes by your line', 'It takes one freight slot and its fitter takes a seat. The instructor needs the same seat.'],
+      ],
       earlySuccess: 'To start: get the grain, the trainees and the fitter onto trains in one round.',
       firstSite: SITE.yard,
     },
@@ -291,13 +315,13 @@ export const corridor: Scenario = {
   ],
 
   goods: [
-    { id: GOOD.grain, key: 'grain', name: 'Grain', unit: 'wagon load', sector: 'land', lasts: 'stored', source: 'process', onSheet: true, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
-    { id: GOOD.meals, key: 'meals', name: 'Meals', unit: 'share of a district\'s meals for a round', sector: 'consumption', lasts: 'round', source: 'process', onSheet: true, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
-    { id: GOOD.kits, key: 'kits', name: 'Machine kits', unit: 'kit', sector: 'machineBuilding', lasts: 'stored', source: 'process', onSheet: true, freeAtStart: false, meansOfProduction: true, tradedAtStart: false },
-    { id: GOOD.freight, key: 'freight', name: 'Freight slots', unit: 'wagon for a round', sector: 'services', lasts: 'round', source: 'freightSlots', onSheet: true, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
-    { id: GOOD.seats, key: 'seats', name: 'Passenger seats', unit: 'party of travellers', sector: 'services', lasts: 'round', source: 'passengerSeats', onSheet: true, freeAtStart: true, meansOfProduction: false, tradedAtStart: false },
-    { id: GOOD.trained, key: 'trained', name: 'Trained crew shifts', unit: 'shift a week', sector: 'services', lasts: 'round', source: 'trainedShifts', onSheet: true, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
-    { id: GOOD.crop, key: 'crop', name: 'Crop in the ground', unit: 'field sown with one load', sector: 'land', lasts: 'stored', source: 'process', onSheet: false, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
+    { id: GOOD.grain, key: 'grain', name: 'Grain', unit: 'trainload', short: 'load', sector: 'land', lasts: 'stored', source: 'process', onSheet: true, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
+    { id: GOOD.meals, key: 'meals', name: 'Meals', unit: 'share of a district\'s meals for a round', short: 'share', sector: 'consumption', lasts: 'round', source: 'process', onSheet: true, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
+    { id: GOOD.kits, key: 'kits', name: 'Machine kits', unit: 'kit', short: 'kit', sector: 'machineBuilding', lasts: 'stored', source: 'process', onSheet: true, freeAtStart: false, meansOfProduction: true, tradedAtStart: false },
+    { id: GOOD.freight, key: 'freight', name: 'Freight slots', unit: 'room for one load for a round', short: 'slot', sector: 'services', lasts: 'round', source: 'freightSlots', onSheet: true, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
+    { id: GOOD.seats, key: 'seats', name: 'Passenger seats', unit: 'party of travellers', short: 'seat', sector: 'services', lasts: 'round', source: 'passengerSeats', onSheet: true, freeAtStart: true, meansOfProduction: false, tradedAtStart: false },
+    { id: GOOD.trained, key: 'trained', name: 'Trained crew shifts', unit: 'shift a week', short: 'shift', sector: 'services', lasts: 'round', source: 'trainedShifts', onSheet: true, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
+    { id: GOOD.crop, key: 'crop', name: 'Crop in the ground', unit: 'field sown with one load', short: 'field', sector: 'land', lasts: 'stored', source: 'process', onSheet: false, freeAtStart: false, meansOfProduction: false, tradedAtStart: false },
   ],
 
   processes: [
@@ -582,7 +606,7 @@ export const corridor: Scenario = {
 
   stocks: [
     {
-      id: FREIGHT_CARBON, key: 'freightCarbon', name: 'Freight budget', unit: 'wagon over one stretch of line', regions: [],
+      id: FREIGHT_CARBON, key: 'freightCarbon', name: 'Freight budget', unit: 'load over one stretch of line', regions: [],
       counts: 'yearlyBudget', opening: FIXED_ZERO, limit: fx(24), dangerIs: 'above', irreversible: null, recovery: FIXED_ZERO, // tuning
       byFinalUse: true, source: 'invented',
     },
@@ -597,7 +621,7 @@ export const corridor: Scenario = {
   powers: [
     {
       id: id<PowerId>(0), name: 'Emergency dispatch', functions: ['compulsoryDelivery', 'requisition'],
-      delayedCost: 'The next sowing shrinks and the next voluntary call is soured.', coerciveReach: FIXED_ONE, openingMandate: null, // tuning
+      delayedCost: 'When a train would leave short, it is filled from the reserves and then from the seed. Each load of seed taken means 5 loads less at the next harvest, unless other grain is sown.', coerciveReach: FIXED_ONE, openingMandate: null, // tuning
     },
   ],
   forces: [],

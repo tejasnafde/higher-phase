@@ -9,9 +9,9 @@ const KEYS: Record<string, Intent> = {
   PageUp: { type: 'changeScale', by: 1 }, PageDown: { type: 'changeScale', by: -1 }, Comma: { type: 'speed', by: -1 }, Period: { type: 'speed', by: 1 },
 };
 const NAMES: Record<InputDevice, Partial<Record<IntentType, string>>> = {
-  keyboard: { navigate: 'Arrows', confirm: 'Enter', back: 'Esc', inspect: 'I', adjust: '- +', page: 'Q E', radialOpen: 'R', ready: 'Space' },
-  mouse: { confirm: 'Click', radialOpen: 'Right click', adjust: '- +' },
-  gamepad: { navigate: 'D-pad', confirm: 'A', back: 'B', inspect: 'X', adjust: 'Right stick', page: 'LB RB', radialOpen: 'Y', ready: 'View' },
+  keyboard: { navigate: 'Arrows', confirm: 'Enter', back: 'Esc', inspect: 'I', adjust: '- +', page: 'Q E', radialOpen: 'R', radialAim: 'Arrows', radialClose: 'Enter', ready: 'Space' },
+  mouse: { confirm: 'Click', radialOpen: 'Right click', radialAim: 'Mouse', radialClose: 'Click', adjust: '- +' },
+  gamepad: { navigate: 'D-pad', confirm: 'A', back: 'B', inspect: 'X', adjust: 'Right stick', page: 'LB RB', radialOpen: 'Y', radialAim: 'Left stick', radialClose: 'A', ready: 'View' },
 };
 
 export function devInput(): InputSource & { setContext(context: InputContext, items?: number): void } {

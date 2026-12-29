@@ -31,7 +31,7 @@ export const crewCount = (n: Fixed): string => `${fig(n)} ${n === FIXED_ONE ? 'c
 
 export const WORK: Record<WorkKind, string> = { assigned: 'Paid work', household: 'Housework', care: 'Care' };
 export const ROWS: Record<ComparisonRow, string> = {
-  needsMissed: 'Needs missed', longestWeek: 'Longest week, in shifts', reserves: 'Reserves at the end', carbon: 'Carbon',
+  needsMissed: 'Needs missed', longestWeek: 'Longest week', reserves: 'Reserves at the end', carbon: 'Carbon',
 };
 export const STAGES: Record<CongressStage, { name: string; task: string }> = {
   readback: { name: 'Promises', task: 'What each delegation promised last session, and what was received.' },
@@ -85,12 +85,29 @@ export function workName(n: Names, w: WorkWhat): string {
   }
 }
 export const projectName = (n: Names, id: number): string => { const p = n.state?.works?.projects.find((x) => x.id === id); return p ? workName(n, p.what) : 'a project'; };
-/** An amount with its counting word: "2 loads of grain", "1 share of meals".
- * ponytail: the word is read off the start of the scenario's unit text (load, share); a good whose unit starts otherwise prints as "2 machine kits". Give goods a short unit of their own if more are needed. */
+/** The word a good is counted in, for a given amount: "loads", "share". Empty for a good without one. */
+export function unitOf(n: Names, good: number, amount: Fixed): string {
+  const unit = n.scenario.goods[good]?.short;
+  return unit ? amount === FIXED_ONE ? unit : `${unit}s` : '';
+}
+/** An amount with its counting word: "2 loads of grain", "1 share of meals", "1 machine kit". */
 export function goods(n: Names, amount: Fixed, good: number): string {
   const name = goodName(n, good).toLocaleLowerCase();
-  const unit = /^(?:wagon )?(load|share)\b/.exec(n.scenario.goods[good]?.unit ?? '')?.[1];
-  return unit ? `${fig(amount)} ${amount === FIXED_ONE ? unit : `${unit}s`} of ${name}` : `${fig(amount)} ${name}`;
+  const { short } = n.scenario.goods[good] ?? {};
+  // A name that ends in its own unit is not told twice.
+  if (short && name.endsWith(`${short}s`)) return `${fig(amount)} ${amount === FIXED_ONE ? name.slice(0, -1) : name}`;
+  return short ? `${fig(amount)} ${unitOf(n, good, amount)} of ${name}` : `${fig(amount)} ${name}`;
+}
+/** Several goods in one line, amounts of the same good added up. */
+export function goodsList(n: Names, all: readonly { good: number; amount: Fixed }[]): string {
+  const by = new Map<number, number>();
+  for (const q of all) by.set(q.good, (by.get(q.good) ?? 0) + q.amount);
+  return list([...by].filter(([, amount]) => amount > 0).map(([good, amount]) => goods(n, amount as Fixed, good)));
+}
+/** What the carbon of a comparison is counted in: "loads over one line". */
+export function carbonUnit(n: Names): string {
+  const unit = n.scenario.stocks.find((s) => s.counts === 'yearlyBudget')?.unit ?? '';
+  return unit.replace(/^\S+/, (word) => `${word}s`);
 }
 
 /** What an order commits its giver to, in one line. */

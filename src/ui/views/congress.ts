@@ -11,7 +11,7 @@ import { showOnMap } from '../modes';
 import { changePanel, closePanel, openPanel, refuse, send, type Game, type Model, type Panel, type Result } from '../model';
 import { h, type Kid, type VNode } from '../vnode';
 import {
-  cap, fallbackLine, fig, goods, goodName, groupName, list, measureLine, orderTitle, plural, reasonLine, regionName, roman, roundName, ROWS, seatName,
+  cap, carbonUnit, fallbackLine, fig, goods, goodName, groupName, list, measureLine, orderTitle, plural, reasonLine, regionName, roman, roundName, ROWS, seatName,
   siteName, STAGES, techniqueName, termsLine, thingLine, uncap,
 } from '../words';
 import { button, caption, cell, choice, setting, stepped } from './parts';
@@ -123,12 +123,14 @@ export function comparison(env: Game, cols: { title: Kid; c: Comparison | null; 
   const view = env.seat === null ? null : env.scenario.lines[env.state.seats[env.seat]!.line]?.view;
   const line = (row: Row): VNode => {
     const base = now && value(now, row);
+    const unit = (c: Comparison, v: Fixed): string => (row === 'needsMissed' ? needUnit(env, v) : row === 'longestWeek' ? v === FIXED_ONE ? 'shift' : 'shifts' : row === 'carbon' ? carbonUnit(env)
+      : c.reserves.length === 1 ? goods(env, v, c.reserves[0]!.good).replace(/^\S+ /, '') : 'in all');
     return h('tr', { class: view === row ? 'view' : '' }, h('th', null, ROWS[row], view === row ? h('small', null, 'your line puts this first') : null), ...cols.map((x, n) => {
       if (!x.c) return worked();
       const v = value(x.c, row);
       const d = (base === null ? 0 : v - base) as Fixed;
       const good = row === 'reserves' ? d > 0 : d < 0;
-      return h('td', null, h('b.big', null, fig(v as Fixed)), row === 'reserves' && x.c.reserves.length > 1 ? h('small', null, ` ${x.c.reserves.map((q) => goods(env, q.amount, q.good)).join(', ')}`) : null,
+      return h('td', null, h('b.big', null, fig(v as Fixed)), h('span.unit', null, ` ${unit(x.c, v as Fixed)}`), row === 'reserves' && x.c.reserves.length > 1 ? h('small', null, ` ${x.c.reserves.map((q) => goods(env, q.amount, q.good)).join(', ')}`) : null,
         n > 0 && d !== 0 ? h('small', { class: good ? 'better' : 'worse' }, ` ${fig(Math.abs(d) as Fixed)} ${d > 0 ? 'more' : 'less'}`) : null);
     }));
   };
@@ -136,8 +138,13 @@ export function comparison(env: Game, cols: { title: Kid; c: Comparison | null; 
     h('thead', null, h('tr', null, h('th', null, `Over the next ${plural(env.scenario.rules.previewRounds, 'round')}`), ...cols.map((x) => h('th', null, x.mark ? h('small', null, x.mark) : null, x.title)))),
     h('tbody', null, line('needsMissed'), line('longestWeek'), line('reserves'), line('carbon'),
       h('tr.loses', null, h('th', null, 'Whose week gets longer'), ...cols.map((x) => !x.c ? worked() : h('td', null, x.c.losesShift.length === 0 ? h('span.none', null, 'Nobody')
-        : x.c.losesShift.map((l) => h('div.lit', null, h('b', null, signedShifts(l.shifts)), ` ${groupName(env, l.group)}, ${l.sex}`))))),
+        : x.c.losesShift.map((l) => h('div.longer', null, h('b.big', null, signedShifts(l.shifts)), h('span.unit', null, l.shifts === FIXED_ONE ? ' shift a week' : ' shifts a week'), h('p', null, `${groupName(env, l.group)}, ${l.sex}`)))))),
       focusCells ? h('tr.acts', null, h('th', null, ''), ...cols.map((_, n) => h('td', null, focusCells(n)))) : null));
+}
+/** What the needs that are looked at are counted in: shares of meals, or shares alone where they differ. */
+function needUnit(env: Game, v: Fixed): string {
+  const all = [...new Set(env.scenario.groups.flatMap((g) => g.needs.map((x) => x.good)))];
+  return all.length === 1 ? goods(env, v, all[0]!).replace(/^\S+ /, '') : 'in all';
 }
 /** Stands where a figure will be that the simulation still works out. */
 const worked = (): VNode => h('td', null, h('span.none', null, 'Still being worked out'));

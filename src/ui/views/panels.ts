@@ -154,9 +154,9 @@ export function powerPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'power
   const t = p.mandate;
   const set = (mm: Model, change: Partial<typeof t>): Result => changePanel(mm, { ...p, mandate: { ...t, ...change } });
   const rules = env.scenario.win.conditions.some((c) => c.kind === 'noEmergencyOrders');
-  return h('div.panel.forced', { key: 'power' }, caption(def.name, `It takes effect at once. Later: ${uncap(def.delayedCost)}`),
+  return h('div.panel.forced', { key: 'power' }, caption(def.name, `It takes effect at once. ${def.delayedCost}`),
     setting('Where', regionName(env, t.region), { id: 'region', x: 0, y: 0, ...choice(env.scenario.regions.map((r) => r.id), t.region, (mm, region) => set(mm, { region })) }, on),
-    setting('How much', fig(t.size), { id: 'size', x: 0, y: 1, adjust: (mm, n, large) => set(mm, { size: stepped(t.size, n, large, 1, 5, 1000) }) }, on),
+    setting('How much', `${plural(t.size / 1000, 'load')} a round`, { id: 'size', x: 0, y: 1, adjust: (mm, n, large) => set(mm, { size: stepped(t.size, n, large, 1, 5, 1000) }) }, on),
     setting('Last round in force', roundName(env.scenario.length, t.endRound), { id: 'end', x: 0, y: 2, adjust: (mm, n) => set(mm, { endRound: Math.max(env.state.clock.round, t.endRound + n) }) }, on),
     setting('Who takes over the work after', seatName(env, t.successor), { id: 'successor', x: 0, y: 3, ...choice(env.state.seats.map((s) => s.id), t.successor, (mm, successor: SeatId) => set(mm, { successor })) }, on),
     rules ? h('p.warn', null, 'To win, no emergency order may be used. This is an emergency order.') : null,

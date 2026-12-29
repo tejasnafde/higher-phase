@@ -8,7 +8,9 @@
     <style>
       html, body { margin: 0; height: 100%; background: #11161c; overflow: hidden; }
       #ui { position: fixed; inset: 0 0 28px; } .bare #ui { bottom: 0; }
-      .dev { position: fixed; inset: auto 0 0; height: 28px; display: flex; gap: 20px; align-items: center; padding: 0 24px; background: #fff; color: #000; font: 13px sans-serif; box-sizing: border-box; }
+      .dev { position: fixed; inset: auto 0 0; height: 28px; display: flex; gap: 18px; align-items: center; padding: 0 18px; background: #c6c7be; color: #11161c; border-top: 1px solid #11161c; font: 13px 'PT Sans Narrow', sans-serif; box-sizing: border-box; white-space: nowrap; }
+      .dev span { overflow: hidden; text-overflow: ellipsis; color: #43484c; } .dev label { display: flex; gap: 6px; align-items: center; flex: none; }
+      .dev select { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; border-bottom: 1px solid #11161c; border-radius: 0; padding: 0 2px; max-width: 300px; }
       .bare .dev { display: none; }
     </style>
   </head>
