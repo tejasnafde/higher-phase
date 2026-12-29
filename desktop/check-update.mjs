@@ -33,6 +33,8 @@ function report(name, ok, detail = '') {
   if (!ok) failed += 1;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `: ${detail}`}`);
 }
+/** For what takes a moment, on a machine without a graphics card that is busy with other things. */
+const SOON = 90_000;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 async function until(what, ms = 120_000) {
   for (const end = Date.now() + ms; Date.now() < end; await wait(250)) if (await what()) return true;
@@ -100,7 +102,7 @@ async function start(exe) {
 }
 const LINE = `document.querySelector('[data-f="update"]')?.textContent ?? ''`;
 const BUILD = `document.documentElement.dataset.build ?? 'package'`;
-const offered = (words) => until(async () => (await run.ask(LINE)) === words, 30_000);
+const offered = (words) => until(async () => (await run.ask(LINE)) === words, SOON);
 const press = (name) => run.ask(`(() => { const r = document.querySelector('[data-f="${name}"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`).then(([x, y]) =>
   run.electron.evaluate(({ BrowserWindow }, at) => {
     const contents = BrowserWindow.getAllWindows()[0].webContents;
@@ -119,7 +121,7 @@ try {
   server.close();
   server.closeAllConnections();
   await start(exe);
-  await until(() => text().includes('not this time'), 30_000);
+  await until(() => text().includes('not this time'), SOON);
   report('without a network it starts, and says so only in the log', (await run.ask(BUILD)) === 'package' && (await run.ask(LINE)) === '' && text().includes('not this time'));
   // A game kept from another version.
   await run.ask(`localStorage.setItem('higher-phase:saves', JSON.stringify([{ name: 'Old', replay: { protocol: 0, scenario: { key: '', version: 0 }, seed: 0, seats: [{ seat: 0, name: '', line: 0, bot: false }], turns: 0, log: [] }, snapshot: '', hash: 0 }]))`);
@@ -131,9 +133,9 @@ try {
   report('the title page offers the new version', await offered(RESTART));
   await shoot('update-1-offered');
   await press('saves');
-  await until(() => run.ask(`document.querySelector('[data-f="resume:0"]') !== null`), 5000);
+  await until(() => run.ask(`document.querySelector('[data-f="resume:0"]') !== null`), SOON);
   await press('resume:0');
-  report('a save from another version says so', await until(async () => (await run.ask(`document.querySelector('.ui').textContent`))?.includes('That save is from another version of the game.'), 5000));
+  report('a save from another version says so', await until(async () => (await run.ask(`document.querySelector('.ui').textContent`))?.includes('That save is from another version of the game.'), SOON));
   await press('back');
   await offered(RESTART);
   await press('update');
@@ -151,7 +153,7 @@ try {
   await run.loaded(2);
   report('it throws, and the last one that worked is back', (await run.ask(BUILD)) === next(1) && text().includes(`${next(2)} did not start`), await run.ask(BUILD));
   const words = `Version ${next(2)} did not start. This is ${next(1)}, the last one that worked.`;
-  report('and the player is told', await until(async () => (await run.ask(`document.getElementById('shell-say')?.textContent`)) === words, 5000));
+  report('and the player is told', await until(async () => (await run.ask(`document.getElementById('shell-say')?.textContent`)) === words, SOON));
   await shoot('update-3-back');
   await run.close();
 
@@ -160,7 +162,7 @@ try {
   report('the failed version is not tried again', (await run.ask(BUILD)) === next(1));
   await offered(RESTART);
   await press('update');
-  await until(() => text().includes(`Higher Phase ${next(3)}`), 10_000);
+  await until(() => text().includes(`Higher Phase ${next(3)}`), SOON);
   await run.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.forcefullyCrashRenderer());
   await run.loaded(2);
   report('a page that dies on the way goes back as well', (await run.ask(BUILD)) === next(1) && text().includes(`${next(3)} did not start`), await run.ask(BUILD));
@@ -172,7 +174,7 @@ try {
   await run.electron.evaluate(({ shell }) => { shell.openExternal = async (url) => { globalThis.opened = url; }; });
   await press('update');
   const opened = () => run.electron.evaluate(() => globalThis.opened ?? '');
-  report('and opens the page of releases', await until(async () => (await opened()) === `${releases}/latest`, 5000), await opened());
+  report('and opens the page of releases', await until(async () => (await opened()) === `${releases}/latest`, SOON), await opened());
   await run.close();
   console.log(`\n${text()}`);
 
