@@ -224,7 +224,7 @@ function legend(H: number): VNode[] {
   const y = H - 12;
   const items: [string, VNode, number][] = [
     ['compulsory load, struck through', h('g', null, h('rect.wagon.forced', { x: 0, y: y - 9, width: 11, height: 9 }), h('line.notch', { x1: 1, y1: y, x2: 10, y2: y - 9 })), 206],
-    ['load both sides signed for', h('rect.wagon', { x: 0, y: y - 9, width: 11, height: 9 }), 140],
+    ['load both sides signed for', h('rect.wagon', { x: 0, y: y - 9, width: 11, height: 9 }), 170],
     ['machine kit', h('rect.wagon.kit', { x: 0, y: y - 9, width: 11, height: 9 }), 100],
     ['travellers', h('circle.wagon.people', { cx: 5, cy: y - 4.5, r: 5 }), 92],
     ['removed in your draft', h('rect.wagon.gone', { x: 0, y: y - 9, width: 11, height: 9 }), 150],

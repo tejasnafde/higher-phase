@@ -119,21 +119,45 @@ export const grainLine: Scenario = {
     {
       id: SEAT.plain, key: 'plain', name: 'The Plain', regions: [REGION.plain], openingLine: id<LineId>(2), gives: 'Grain.',
       contradiction: 'It feeds the port with its own water, and those who load the grain do not own the land.',
+      firstYear: [
+        ['Ten loads are scheduled, eight can leave', 'Landless labourers carry the sacks to the wagons by hand, two loads a round. A siding of 700 metres is the first step to a railhead.'],
+        ['Choose what to plant', 'Paddy gives 7 loads and lowers the water table by 0.35 metres. Maize and pulses give 5 loads and lower it by 0.1.'],
+        ['Two loads of seed are sown', 'Each can give 6.75 loads of wheat in the spring. Seed that was sent to Mumbai is not sown.'],
+        ['One machine kit, two sites', 'Your railhead needs it to load five loads a round. The Harbour needs it for a common kitchen.'],
+      ],
       earlySuccess: 'To start: build a siding at the mandi, then sign the grain order at eight loads, so that it stops being compulsory.', firstSite: SITE.mandi,
     },
     {
       id: SEAT.harbour, key: 'harbour', name: 'The Harbour', regions: [REGION.harbour], openingLine: id<LineId>(1), gives: 'The school that trains crews for the whole line.',
       contradiction: 'Its people have a right to eat. Until now the Schedule made the Plain pay for it.',
+      firstYear: [
+        ['The longest week is worked here', 'Women of the informal settlements work 14 shifts a week, paid and unpaid. A creche in the lanes can be built in one round.'],
+        ['The creche can open', 'It takes 5 shifts of care a week off the families near it. It needs 2 shifts a week from public crews.'],
+        ['Grain comes in slower than it is eaten', 'Homes here cook 2.5 loads a round. The Plain can load 2 until it has a railhead.'],
+        ['One machine kit, two sites', 'A common kitchen on the old mill land needs it, and takes up to 7.5 shifts of cooking a week off the women of the settlements. The Plain wants it for a railhead.'],
+      ],
       earlySuccess: 'To start: build a creche on the ground between the lanes, and see whose week gets shorter.', firstSite: SITE.millLand,
     },
     {
       id: SEAT.works, key: 'works', name: 'The Works', regions: [REGION.works], openingLine: id<LineId>(0), gives: 'One machine kit a year, the fitter who knows it, and steel.',
       contradiction: 'Every kit it sends makes someone depend on its parts and its drawings.',
+      firstYear: [
+        ['Steel is made here and nowhere else', 'You have one load in store and make 1.5 a round. Offer it to a delegation whose site is short.'],
+        ['The Plain needs steel for a railhead', 'It takes one load for the frame. Your train to the Plain can carry one load a round.'],
+        ['The kit is nearly built', 'It takes three rounds and 20 shifts a week. Trained crews work 5 of them.'],
+        ['Choose where the kit goes', 'The Plain wants it for a railhead, the Harbour for a kitchen. One of them waits a year.'],
+      ],
       earlySuccess: 'To start: offer steel to a delegation whose building site is short of it.', firstSite: SITE.kitShop,
     },
     {
       id: SEAT.junction, key: 'junction', name: 'The Junction', regions: [REGION.junction], openingLine: id<LineId>(4), gives: 'The timetable, and the gangs who build the line.',
       contradiction: 'Two lines meet here. Whichever train it lets through first, another one waits.',
+      firstYear: [
+        ['Three loads a round, and no more', 'That is all the single line can carry between Ambala and Saharanpur. You decide which train goes first.'],
+        ['The rains reach the line', 'Water can close that stretch until midday, or wash out its bank and leave one slot of three. Your gangs repair it.'],
+        ['A passing loop can be ready', 'Begun in the first round, it takes two loads of steel and two rounds. It adds one slot on its own stretch.'],
+        ['Fog on the main line', 'It can hold trains between Ludhiana and Ambala until the afternoon. The older line by Bathinda is clear and carries two loads.'],
+      ],
       earlySuccess: 'To start: build a passing loop on the stretch of the single line that carries the fewest loads.', firstSite: SITE.yard,
     },
   ],
@@ -175,15 +199,15 @@ export const grainLine: Scenario = {
   ],
 
   goods: [
-    good({ id: GOOD.grain, key: 'grain', name: 'Grain', unit: 'load of 50,000 tonnes of wheat, rice or maize and pulses', sector: 'land' }),
-    good({ id: GOOD.meals, key: 'meals', name: 'Meals', unit: 'share of a district\'s meals for a round', sector: 'consumption', lasts: 'round' }),
-    good({ id: GOOD.kits, key: 'kits', name: 'Machine kits', unit: 'a year of the Works\' spare capacity', sector: 'machineBuilding', meansOfProduction: true }),
-    good({ id: GOOD.freight, key: 'freight', name: 'Freight slots', unit: 'room for one load for a round', sector: 'services', lasts: 'round', source: 'freightSlots' }),
-    good({ id: GOOD.seats, key: 'seats', name: 'Passenger seats', unit: 'party of travellers', sector: 'services', lasts: 'round', source: 'passengerSeats', freeAtStart: true }),
-    good({ id: GOOD.trained, key: 'trained', name: 'Trained crew shifts', unit: 'shift a week', sector: 'services', lasts: 'round', source: 'trainedShifts' }),
-    good({ id: GOOD.crop, key: 'crop', name: 'Wheat in the ground', unit: 'fields sown with one load', sector: 'land', onSheet: false }),
-    good({ id: GOOD.steelwork, key: 'steelwork', name: 'Steelwork', unit: 'load of rails, frames and sheeting', sector: 'basicIndustry', onSheet: false, meansOfProduction: true }),
-    good({ id: GOOD.masonry, key: 'masonry', name: 'Masonry', unit: 'load of brick, stone and cement', sector: 'basicIndustry', onSheet: false }),
+    good({ id: GOOD.grain, key: 'grain', name: 'Grain', unit: 'load of 50,000 tonnes of wheat, rice or maize and pulses', short: 'load', sector: 'land' }),
+    good({ id: GOOD.meals, key: 'meals', name: 'Meals', unit: 'share of a district\'s meals for a round', short: 'share', sector: 'consumption', lasts: 'round' }),
+    good({ id: GOOD.kits, key: 'kits', name: 'Machine kits', unit: 'a year of the Works\' spare capacity', short: 'kit', sector: 'machineBuilding', meansOfProduction: true }),
+    good({ id: GOOD.freight, key: 'freight', name: 'Freight slots', unit: 'room for one load for a round', short: 'slot', sector: 'services', lasts: 'round', source: 'freightSlots' }),
+    good({ id: GOOD.seats, key: 'seats', name: 'Passenger seats', unit: 'party of travellers', short: 'seat', sector: 'services', lasts: 'round', source: 'passengerSeats', freeAtStart: true }),
+    good({ id: GOOD.trained, key: 'trained', name: 'Trained crew shifts', unit: 'shift a week', short: 'shift', sector: 'services', lasts: 'round', source: 'trainedShifts' }),
+    good({ id: GOOD.crop, key: 'crop', name: 'Wheat in the ground', unit: 'fields sown with one load', short: 'field', sector: 'land', onSheet: false }),
+    good({ id: GOOD.steelwork, key: 'steelwork', name: 'Steelwork', unit: 'load of rails, frames and sheeting', short: 'load', sector: 'basicIndustry', onSheet: false, meansOfProduction: true }),
+    good({ id: GOOD.masonry, key: 'masonry', name: 'Masonry', unit: 'load of brick, stone and cement', short: 'load', sector: 'basicIndustry', onSheet: false }),
   ],
 
   processes: [
@@ -343,7 +367,7 @@ export const grainLine: Scenario = {
   powers: [
     {
       id: id<PowerId>(0), name: 'Emergency dispatch', functions: ['compulsoryDelivery', 'requisition'],
-      delayedCost: 'The next sowing shrinks and the next voluntary call is soured.', coerciveReach: FIXED_ONE, openingMandate: null,
+      delayedCost: 'When a train would leave short, it is filled from the reserves and then from the seed. Each load of seed taken means 6.75 loads less at the next wheat harvest.', coerciveReach: FIXED_ONE, openingMandate: null,
     },
   ],
   forces: [],

@@ -70,7 +70,7 @@ describe('sheets', () => {
   });
   it('count seed in the ground as kept', () => {
     const { scenario, state } = PLANNER.find((c) => c.key === 'waiting')!.make(1 as SeatId);
-    expect(new Player(scenario, state, 1 as SeatId, 'plan').text).toMatch(/Seed 4 of 4 Barn and drying shed , 4 in the ground/);
+    expect(new Player(scenario, state, 1 as SeatId, 'plan').text).toMatch(/Seed 4 of 4 loads, 4 in the ground/);
   });
 });
 

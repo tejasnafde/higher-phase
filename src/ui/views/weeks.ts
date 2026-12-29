@@ -42,6 +42,8 @@ function bar(week: readonly RotaLine[], sex: Sex, crews: Fixed, opening: Fixed, 
     }
   }
   const tick = (opening / FIXED_ONE) * UNIT;
+  // Hours that are people's own again. Nothing else in the game is lamp yellow.
+  if (tick - x > 2) out.push(h('rect.freed', { x: x + 1, y: 2, width: tick - x - 2, height: 14 }));
   out.push(h('path.opening', { d: `M${tick} 0 V18 M${tick - 4} 0 H${tick + 4}` }));
   return h('svg', { class: 'week', width, height: 18, viewBox: `0 0 ${width} 18`, 'aria-hidden': 'true' }, ...out);
 }
@@ -88,7 +90,8 @@ export function weeksSheet(env: Game, m: Model, on: string | null): VNode {
       h('div.key', null,
         h('svg', { width: 0, height: 0, 'aria-hidden': 'true' }, h('defs', null, h('pattern', { id: 'hatch-week', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, h('rect', { width: 2, height: 5, fill: '#11161c' })))),
         ...KINDS.map((k) => h('span', null, h('svg', { width: 24, height: 18, 'aria-hidden': 'true' }, h('rect', { class: `shift ${k}`, x: 1, y: 2, width: 22, height: 14 })), WORK[k])),
-        h('span', null, h('svg', { width: 12, height: 20, 'aria-hidden': 'true' }, h('path.opening', { d: 'M6 0 V20 M2 0 H10' })), 'how long the week was at the start')),
+        h('span', null, h('svg', { width: 12, height: 20, 'aria-hidden': 'true' }, h('path.opening', { d: 'M6 0 V20 M2 0 H10' })), 'how long the week was at the start'),
+        h('span', null, h('svg', { width: 24, height: 18, 'aria-hidden': 'true' }, h('rect.freed', { x: 1, y: 2, width: 22, height: 14 })), 'shifts freed since')),
       h('div.scroll', null, h('table.weektable', null,
         h('thead', null, h('tr', null, h('th', null, 'Group'), h('th', null, ''), h('th.n', null, 'Crews'), h('th', null, 'Work in a week'), h('th.n', null, 'Shifts'), h('th.n', null, 'Since the start'), h('th', null, ''))),
         h('tbody', null, ...rows)))),

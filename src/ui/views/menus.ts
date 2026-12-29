@@ -4,7 +4,7 @@ import { GAME_NAME } from '../../shared/constants';
 import { sum, type Fixed } from '../../shared/fixed';
 import { averageOpeningWeek, nobodyWorse } from '../../shared/opening';
 import type { MinuteEntry, WorldState } from '../../shared/state';
-import type { Scenario, WinCondition } from '../../shared/scenario';
+import type { Scenario, SeatDef, WinCondition } from '../../shared/scenario';
 import { deskOf } from '../look';
 import { go, inGame, looking, openPanel, refuse, SHEETS, type Sheet, type Env, type Game, type Model, type Result, type Settings } from '../model';
 import { h, type VNode } from '../vnode';
@@ -51,22 +51,34 @@ export function titleScreen(env: Env, m: Model, on: string | null): VNode {
       /Electron/.test(globalThis.navigator?.userAgent ?? '') ? button('Quit', { id: 'shut', x: 0, y: 5, confirm: (mm) => ({ model: mm, effects: [{ type: 'shut' }] }) }, on) : null));
 }
 
+/** The delegation under the cursor, so that its year can be read before it is chosen. */
+const aimed = (s: Scenario, on: string | null): SeatDef | undefined => (on?.startsWith('seat:') ? s.seats[Number(on.slice(5))] : undefined);
+const ROMAN = ['I', 'II', 'III', 'IV'];
+/** The foot of the page: the four rounds of the first year, one wagon each, with what every round holds for this delegation. */
+function firstYear(s: Scenario, seat: SeatDef): VNode | null {
+  if (!seat.firstYear) return null;
+  return h('section.firstyear', { key: 'firstyear' },
+    h('header', null, h('h3', null, 'The first ten minutes'), h('p', null, h('b', null, `${seat.name}, year 1.`), ' The clock stands still while you plan. Each round then takes two minutes.')),
+    h('div.rake', { 'aria-hidden': 'true' }, ...seat.firstYear.map((_, n) => h('b', null, ROMAN[n] ?? String(n + 1))), h('svg.engine', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMinYMax meet' }, h('path', { d: 'M0 100 V0 H78 V26 H300 V100 Z' }))),
+    h('ol', null, ...seat.firstYear.map(([fact, detail]) => h('li', null, h('b', null, fact), h('p', null, detail)))));
+}
+
 export function soloScreen(env: Env, m: Model, on: string | null): VNode {
   const s = scenarioOf(env, m);
   if (!s) return h('section.sheet.page', { key: 'solo' }, caption('No scenario is installed'), back(0, on));
   const seat = s.seats[m.setup.seat % s.seats.length]!;
   const line = s.lines[m.setup.line ?? seat.openingLine]!;
   const set = (mm: Model, setup: Partial<Model['setup']>): Result => go(mm, { setup: { ...mm.setup, ...setup } }, 'move');
-  return h('section.sheet.page.solo', { key: 'solo' }, h('div.main', null, caption(s.title, s.premise),
-    env.scenarioKeys.length > 1 ? setting('Scenario', s.title, { id: 'scenario', x: 0, y: 0, ...choice(env.scenarioKeys.map((_, i) => i), m.setup.scenario, (mm, scenario) => set(mm, { scenario, seat: 0, line: null })) }, on) : null,
+  return h('section.sheet.page.solo.footed', { key: 'solo' }, h('div.main', null, caption(s.title, s.premise),
+    env.scenarioKeys.length > 1 ? setting('Scenario', `${s.title}, ${m.setup.scenario + 1} of ${env.scenarioKeys.length}`, { id: 'scenario', x: 0, y: 0, ...choice(env.scenarioKeys.map((_, i) => i), m.setup.scenario, (mm, scenario) => set(mm, { scenario, seat: 0, line: null })) }, on) : null,
     h('div.seats', null, ...s.seats.map((x, n) => {
       const chosen = x === seat;
       const f = { id: `seat:${n}`, x: (n % 5) * 20, y: 1 + Math.floor(n / 5), hint: x.earlySuccess, confirm: (mm: Model) => set(mm, { seat: n, line: null }) };
       return button([h('b', null, x.name), h('span', null, x.gives), h('small', null, x.contradiction), chosen ? h('em', null, 'You play this') : null], f, on, chosen ? 'seat.chosen' : 'seat');
     })),
-    setting('Your line', line.name, { id: 'line', x: 0, y: 10, hint: 'The argument your delegation makes in public about what to do first. It gives no bonus. You can change it at a Congress.', ...choice(s.lines.map((l) => l.id), line.id, (mm, l) => set(mm, { line: l })) }, on),
-    h('p.argument', null, line.argument),
-    h('div.row', null, button('Start', { id: 'begin', x: 0, y: 11, confirm: (mm) => ({ model: mm, effects: [{ type: 'playOffline', scenarioKey: s.key, seat: seat.id, line: mm.setup.line }], sound: 'stamp' }) }, on, 'strong'), button('Back', { id: 'back', x: 20, y: 11, confirm: (mm) => go(mm, { screen: 'title' }, 'back') }, on))));
+    h('div.last', null, h('div', null, setting('Your line', line.name, { id: 'line', x: 0, y: 10, hint: 'The argument your delegation makes in public about what to do first. It gives no bonus. You can change it at a Congress.', ...choice(s.lines.map((l) => l.id), line.id, (mm, l) => set(mm, { line: l })) }, on),
+    h('p.argument', null, line.argument)),
+    h('div.row', null, button('Start', { id: 'begin', x: 0, y: 11, confirm: (mm) => ({ model: mm, effects: [{ type: 'playOffline', scenarioKey: s.key, seat: seat.id, line: mm.setup.line }], sound: 'stamp' }) }, on, 'strong'), button('Back', { id: 'back', x: 20, y: 11, confirm: (mm) => go(mm, { screen: 'title' }, 'back') }, on)))), firstYear(s, aimed(s, on) ?? seat));
 }
 
 export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
@@ -77,9 +89,9 @@ export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
   const host = l.selfId === l.hostId;
   const act = (run: (lobby: NonNullable<Env['lobby']>) => void, sound: Result['sound'] = 'confirm') => (mm: Model): Result => ({ model: mm, effects: [{ type: 'lobby', act: run }], sound });
   const waiting = l.seats.filter((x) => x.peer !== null && !x.ready);
-  return h('section.sheet.page.lobby', { key: 'lobby' }, h('div.main', null,
+  return h('section.sheet.page.lobby.footed', { key: 'lobby' }, h('div.main', null,
     h('header.caption', null, h('h2', null, s?.title ?? l.scenarioKey), h('p.code', null, 'Room ', h('b', null, l.code))),
-    host && env.scenarioKeys.length > 1 ? setting('Scenario', s?.title ?? '', { id: 'scenario', x: 0, y: 0, ...choice(env.scenarioKeys, l.scenarioKey, (mm, key) => act((x) => x.setScenario(key))(mm)) }, on) : null,
+    host && env.scenarioKeys.length > 1 ? setting('Scenario', `${s?.title ?? ''}, ${env.scenarioKeys.indexOf(l.scenarioKey) + 1} of ${env.scenarioKeys.length}`, { id: 'scenario', x: 0, y: 0, ...choice(env.scenarioKeys, l.scenarioKey, (mm, key) => act((x) => x.setScenario(key))(mm)) }, on) : null,
     h('table.lobbyseats', null, h('thead', null, h('tr', null, ...['Delegation', 'Played by', 'Its line', ''].map((x) => h('th', null, x)))),
       h('tbody', null, ...l.seats.map((x, n) => {
         const free = x.peer === null;
@@ -94,7 +106,8 @@ export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
     h('div.row', null,
       mine ? button(mine.ready ? 'Not ready' : 'Ready', { id: 'ready', x: 0, y: 60, confirm: act((y) => y.setReady(!mine.ready), 'ready') }, on, 'strong') : null,
       host ? button('Start', { id: 'begin', x: 20, y: 60, hint: 'Bots play the delegations nobody took.', confirm: (mm) => (waiting.length > 0 ? refuse(mm, `Waiting for ${list(waiting.map((w) => w.name))}.`) : act((y) => y.start(), 'stamp')(mm)) }, on, 'strong') : h('p.plain', null, 'The host starts the game when everyone is ready.'),
-      button('Leave the room', { id: 'leave', x: 40, y: 60, confirm: (mm) => ({ model: { ...mm, screen: 'title' }, effects: [{ type: 'leaveLobby' }], sound: 'back' }) }, on))));
+      button('Leave the room', { id: 'leave', x: 40, y: 60, confirm: (mm) => ({ model: { ...mm, screen: 'title' }, effects: [{ type: 'leaveLobby' }], sound: 'back' }) }, on))),
+    s ? firstYear(s, aimed(s, on) ?? s.seats[(mine ?? l.seats.find((x) => x.peer === null) ?? l.seats[0]!).seat]!) : null);
 }
 
 export function savesScreen(env: Env, m: Model, on: string | null): VNode {

@@ -191,6 +191,11 @@ export interface SeatDef {
   contradiction: string;
   /** Something it can achieve early. */
   earlySuccess: string;
+  /**
+   * What the first year holds, one entry for each round: the fact, then what it means. Shown before a game starts, and for
+   * display only: no rule reads it.
+   */
+  firstYear?: readonly (readonly [fact: string, detail: string])[];
   /** What the camera opens on: the first decision. */
   firstSite: SiteId;
 }
@@ -316,6 +321,8 @@ export interface GoodDef {
   name: string;
   /** What one whole unit is. */
   unit: string;
+  /** The word an amount is counted in on screen, for one: 'load', 'share'. For display only: no rule reads it. Left out, amounts print with the name alone. */
+  short?: string;
   /** Its sector. */
   sector: Sector;
   /** Kept in store, or gone at the end of the round like a seat on a train. */

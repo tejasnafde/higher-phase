@@ -40,7 +40,7 @@ export const isSheet = (s: Model['screen']): s is Sheet => (SHEETS as readonly s
 export const placeOf = (m: Model): string => { const p = m.panels[m.panels.length - 1]; return p ? `${m.screen}/${m.panels.length}:${p.kind}` : m.screen; };
 
 /** What the radial menu shows: the build menu on the map, and the full tables where there is nothing to build. */
-export function radialItems(env: Env, m: Model): { word: string; note?: string; act: (m: Model) => Result }[] {
+export function radialItems(env: Env, m: Model): { word: string; note?: string; /** Nothing under it can be used here. */ none?: boolean; act: (m: Model) => Result }[] {
   if (!inGame(env)) return [];
   const game = env;
   const desk = { word: deskOf(m).commands.length > 0 ? 'Send draft' : 'Your draft', act: (mm: Model): Result => (deskOf(mm).commands.length > 0 ? adopt(mm, game) : openPanel(mm, { kind: 'desk' })) };
@@ -54,13 +54,13 @@ export function radialItems(env: Env, m: Model): { word: string; note?: string; 
   const ground = plot === null ? groundUnder(game, env.cursor) : env.scenario.map.plots[plot]!.ground;
   const rows = (menu: Menu): BuildRow[] => buildRows(game, m, menu, plot, ground);
   const menu = m.radial?.menu;
-  if (menu) return rows(menu).map((r) => ({ word: r.name, note: r.against ?? costLine(game, r.cost), act: (mm) => take(mm, game, r.what, env.cursor, plot) }));
+  if (menu) return rows(menu).map((r) => ({ word: r.name, none: r.against !== null, note: r.against ?? costLine(game, r.cost), act: (mm) => take(mm, game, r.what, env.cursor, plot) }));
   return [...MENUS.map((x) => {
     const all = rows(x);
     const fit = all.filter((r) => r.against === null).length;
     // One thing under an entry needs no second ring.
     const act = (mm: Model): Result => (all.length === 1 ? take(mm, game, all[0]!.what, env.cursor, plot) : all.length === 0 ? refuse(mm, 'Nothing of this kind fits here.') : { model: { ...mm, radial: { ...m.radial, aim: null, menu: x } }, sound: 'paper' as const });
-    return { word: MENU_NAMES[x], note: fit === 0 ? 'nothing fits here' : `${fit} ${fit === 1 ? 'fits' : 'fit'}`, act };
+    return { word: MENU_NAMES[x], note: fit === 0 ? 'nothing fits here' : `${fit} ${fit === 1 ? 'fits' : 'fit'}`, none: fit === 0, act };
   }), desk];
 }
 /** The entry a direction points at. */
@@ -159,9 +159,12 @@ function paper(env: Env, m: Model, on: string | null): VNode | null {
 function radial(env: Env, m: Model): VNode | null {
   if (!m.radial) return null;
   const items = radialItems(env, m);
-  return h('div.radial', null, h('ol', null, ...items.map((it, n) => {
+  const build = inGame(env) && m.screen === 'map' && env.scenario.map && env.state.works;
+  const about = m.radial.menu ? MENU_NAMES[m.radial.menu] : build ? 'Build' : 'Full tables';
+  const where = build && m.radial.plot != null ? plotName(env, m.radial.plot) : build ? 'on open ground' : '';
+  return h('div.radial', null, h('div.middle', null, h('b', null, about), where ? h('small', null, where) : null), h('ol', null, ...items.map((it, n) => {
     const a = (n / items.length) * 2 * Math.PI;
-    return h('li', { class: m.radial?.aim === n ? 'on' : '', style: `left:${(50 + Math.sin(a) * 38).toFixed(2)}%;top:${(50 - Math.cos(a) * 44).toFixed(2)}%;transform:translateY(${(Math.cos(a) * 50 - 50).toFixed(1)}%)` }, h('small', null, String(n + 1)), it.word, it.note ? h('small', null, it.note) : null);
+    return h('li', { class: `${m.radial?.aim === n ? 'on' : ''} ${it.none ? 'none' : ''}`, style: `left:${(50 + Math.sin(a) * 37).toFixed(2)}%;top:${(50 - Math.cos(a) * 44).toFixed(2)}%;transform:translateY(${(Math.cos(a) * 50 - 50).toFixed(1)}%)` }, h('small.key', null, String(n + 1)), it.word, it.note ? h('small', null, it.note) : null);
   })), m.radial.aim === null ? null : h('i.hand', { style: `transform:rotate(${(m.radial.aim / items.length) * 360}deg)` }));
 }
 

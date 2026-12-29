@@ -164,7 +164,7 @@ describe('Congress, promises and the clock', () => {
     expect(p.sent).toEqual([]);
   });
   it('lights who loses a shift', () => {
-    expect(made(CONGRESS, 'compared', SEAT.harbour, 'congress').text).toMatch(/Whose week gets longer .*\+2 Fitters, men/);
+    expect(made(CONGRESS, 'compared', SEAT.harbour, 'congress').text).toMatch(/Whose week gets longer .*\+2 shifts a week Fitters, men/);
   });
   it('changes line in public, during a session', () => {
     expect(made(CONGRESS, 'dispute', SEAT.harbour, 'congress').press('line').turnBy('line', 1).press('take').taken()).toMatchObject([{ type: 'changeLine' }]);

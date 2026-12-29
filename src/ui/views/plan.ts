@@ -11,7 +11,7 @@ import {
 } from '../look';
 import { go, openPanel, refuse, send, type Game, type Model, type Result } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, fig, goods, linkLine, list, plural, regionName, remedyLine, roman, roundName, seatName, siteName } from '../words';
+import { cap, fig, goods, linkLine, list, plural, regionName, remedyLine, roman, roundName, seatName, siteName, theSeat } from '../words';
 import { enterBuild, enterLine, select } from '../modes';
 import { button, cell, lay, stepped } from './parts';
 
@@ -37,6 +37,16 @@ export function basisWord(o: OrderState): string {
 }
 export const forced = (o: OrderState): boolean => o.basis === 'compulsory' || o.basis === 'emergency';
 
+/** Goods that are room on a train or a trained crew's time: what is used stands against what there is. */
+const ROOM: readonly GoodDef['source'][] = ['freightSlots', 'passengerSeats', 'trainedShifts'];
+/** What a good is counted in, beside its name. A name that already says it stands alone. */
+const counted = (g: GoodDef): VNode | null => (g.short && !g.name.toLocaleLowerCase().endsWith(`${g.short}s`) ? h('small', null, `in ${g.short}s`) : null);
+/** Under the table, as in a yearbook: how large a load or a share is, and what the hatching means. */
+function notes(env: Game, shown: readonly GoodDef[]): string {
+  const sizes = shown.flatMap((g) => (g.short && g.unit.startsWith(`${g.short} `) && counted(g) ? [`${g.name}: ${g.short}s${g.unit.slice(g.short.length)}.`] : []));
+  return [env.state.planned.runs.length > 0 ? 'Hatched: out of season.' : '', ...sizes].filter(Boolean).join(' ');
+}
+
 export function planSheet(env: Game, m: Model, on: string | null): VNode {
   const w = planned(env, m);
   const regions = localRegions(env);
@@ -50,7 +60,9 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
 
   for (const region of regions) {
     if (regions.length > 1) body.push(h('tr.region', null, h('th', { colspan: 7 + rows.length }, regionName(env, region))));
+    let room = false;
     for (const g of shown) {
+      if (!room && ROOM.includes(g.source)) { room = true; body.push(h('tr.region', null, h('th', { colspan: 7 + rows.length }, 'Trains and trained crews, used / room'))); }
       const main = goodRow(env, m, w, region, g, start, y, on);
       body.push(main); y += 1;
       for (const s of env.scenario.sites.filter((x) => x.region === region)) {
@@ -93,7 +105,7 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
           },
           confirm: (mm) => go(mm, { yearAhead: mm.yearAhead === 0 && (lastYear === null || nowYear < lastYear) ? 1 : 0 }, 'move'),
         }, on, `Year ${year}`)),
-      h('div.scroll', null, table),
+      h('div.scroll', null, table, h('p.sizes', null, notes(env, shown))),
       powers(env, m, on)),
     dock(env, m, on));
 }
@@ -178,7 +190,7 @@ function goodRow(env: Game, m: Model, w: WorldState, region: RegionId, g: GoodDe
     use ? cell('th', null, {
       id: `free:${region}:${g.id}`, x: 0, y, hint: free ? 'Free to all here. Confirm to share it by work done again.' : 'Shared by work done. Confirm to make it free to all here.',
       confirm: (mm) => lay(mm, env, { type: 'freeGood', region, good: g.id, free: !free }),
-    }, on, g.name, h('small', null, g.unit)) : h('th', null, g.name, h('small', null, g.unit)),
+    }, on, g.name, counted(g)) : h('th', null, g.name, counted(g)),
     h('td.n', null, g.lasts === 'stored' ? fig(stock) : ''), h('td.n', null, held > 0 ? fig(held) : ''),
     edit('setFinalUse', use?.perRound, wasUse, 26, 'How much people here get in each round.'),
     edit('setFloor', floor?.perRound, wasFloor, 32, 'This much is given to people here before any other use.'),
@@ -198,7 +210,7 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
   const name = cell('th', null, {
     id: `order:${o.id}${again}`, x: 0, y, hint: 'Open the order: who gives, who has signed, and whether it is compulsory.',
     confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }), inspect: (mm) => openPanel(mm, { kind: 'order', order: o.id }), target: { kind: 'order', order: o.id },
-  }, on, o.title, h('small', null, other === null ? 'nobody receives it yet' : `${env.seat === o.giver ? 'to' : 'from'} ${seatName(env, other)}`));
+  }, on, o.title, h('small', null, other === null ? 'nobody receives it yet' : `${env.seat === o.giver ? 'to' : 'from'} ${theSeat(env, other)}`));
   const basis = h('td.standing', { class: forced(o) ? 'forced' : '' }, basisWord(o));
   const attrs = { class: forced(o) ? 'forced' : '' };
   if (t.kind === 'delivery' || t.kind === 'travel') {
@@ -235,7 +247,7 @@ export function runRow(env: Game, site: number, process: number, byRound: readon
       return open ? cell('td.n.edit', { class: v !== was[i] ? 'changed' : '' }, {
         id: `runs:${site}:${process}:${i}`, x: 40 + i * 6, y, hint: p.note || 'How many times this work is done in the round.', target: { kind: 'site', site: s.id },
         adjust: (mm, n, large) => lay(mm, env, { type: 'setRuns', site: s.id, process: p.id, byRound: byRound.map((b, at) => (at === i ? stepped(b, n, large, 1, 4) : b)) }),
-      }, on, fig(v)) : h('td.n.none', null, 'x');
+      }, on, fig(v)) : h('td.off', { title: 'Out of season', 'aria-label': 'Out of season' });
     }), h('td.n', null, fig(sum(byRound))), h('td.standing', null, ''));
 }
 
@@ -251,7 +263,7 @@ function powers(env: Game, m: Model, on: string | null): VNode | null {
       confirm: (mm) => (region === undefined || env.seat === null ? { model: mm }
         : mine ? send(mm, env, [{ type: 'retirePower', power: p.id }], { notice: `${p.name} is ended.` })
           : openPanel(mm, { kind: 'power', power: p.id, mandate: { region, size: fx(1), endRound: env.state.clock.round, successor: env.seat, functions: [...p.functions] } })),
-    }, on, h('b', null, p.name), h('span', null, mine ? ' is in force. Confirm to end it.' : ` is not in use. If you use it: ${p.delayedCost}`));
+    }, on, h('b', null, p.name), h('span', null, mine ? ' is in force. Confirm to end it.' : ` is not in use. ${p.delayedCost}`));
   }));
 }
 
