@@ -25,10 +25,23 @@ export function hereOf(c: Ctx, g: GroupDef, amount: number): number {
 
 /** Shares out what there is: floors first, then the rest of each need, by need. */
 function serve(c: Ctx, rw: RoundWork): void {
-  const { s, w, ix } = c;
-  for (let i = 0; i < w.groups.length; i += 1) { w.groups[i]!.served = []; w.groups[i]!.missed = []; }
-  for (let i = 0; i < w.goods.length; i += 1) w.goods[i]!.uptake = { attended: F(0), unmet: F(0), leftOver: F(0) };
-  for (let r = 0; r < s.regions.length; r += 1) {
+  const { s, w, ix, scope, rec } = c;
+  const dirtyList = scope?.dirtyList ?? null;
+  if (dirtyList) {
+    for (let i = 0; i < dirtyList.length; i += 1) {
+      for (const gid of ix.groupsOf[dirtyList[i]!]!) {
+        const g = w.groups[gid]!;
+        g.served = [];
+        g.missed = [];
+      }
+    }
+  } else {
+    for (let i = 0; i < w.groups.length; i += 1) { w.groups[i]!.served = []; w.groups[i]!.missed = []; }
+    for (let i = 0; i < w.goods.length; i += 1) w.goods[i]!.uptake = { attended: F(0), unmet: F(0), leftOver: F(0) };
+  }
+  const regionCount = dirtyList ? dirtyList.length : s.regions.length;
+  for (let ri = 0; ri < regionCount; ri += 1) {
+    const r = dirtyList ? dirtyList[ri]! : ri;
     const regionId = r as RegionId;
     const regionNeeds = ix.needsOf[r]!;
     let below = false;
@@ -87,7 +100,9 @@ function serve(c: Ctx, rw: RoundWork): void {
         if (served < floors[i]!) below = true;
         if (short <= 0) continue;
         state.missed.push({ good: goodId, amount: F(short) });
-        if (w.missedByYear) {
+        if (rec) rec.missedByRegion[r] = rec.missedByRegion[r]! + short;
+        if (scope) scope.dirtyMissed += short;
+        else if (w.missedByYear) {
           const year = Math.floor(rw.round / s.length.roundsPerYear);
           while (w.missedByYear.length <= year) w.missedByYear.push(F(0));
           w.missedByYear[year] = F(at(w.missedByYear, year) + short);
@@ -97,9 +112,27 @@ function serve(c: Ctx, rw: RoundWork): void {
       }
       const row = at(w.goods, goodId);
       if (row.freeIn.includes(regionId)) {
-        row.uptake.attended = F(row.uptake.attended + eaten);
-        row.uptake.unmet = F(row.uptake.unmet + totalNeeds - eaten);
-        row.uptake.leftOver = F(row.uptake.leftOver + Math.max(0, pool - eaten));
+        const att = eaten;
+        const unm = totalNeeds - eaten;
+        const left = Math.max(0, pool - eaten);
+        if (scope) {
+          if (scope.dirtyUptake) {
+            const du = scope.dirtyUptake[goodId]!;
+            du.attended += att;
+            du.unmet += unm;
+            du.leftOver += left;
+          }
+        } else {
+          row.uptake.attended = F(row.uptake.attended + att);
+          row.uptake.unmet = F(row.uptake.unmet + unm);
+          row.uptake.leftOver = F(row.uptake.leftOver + left);
+          if (rec?.uptakeByGoodRegion) {
+            const ru = rec.uptakeByGoodRegion[goodId]![r]!;
+            ru.attended += att;
+            ru.unmet += unm;
+            ru.leftOver += left;
+          }
+        }
       }
       // What people drew and could not reach goes back to the store.
       if (entry.stored && pool > eaten) addStock(w, depotOf(c, regionId, goodId, null), goodId, pool - eaten);
@@ -111,11 +144,13 @@ function serve(c: Ctx, rw: RoundWork): void {
 
 /** Finished work goes into store, and is there when the next round opens. */
 function post(c: Ctx, rw: RoundWork): void {
-  const { s, w } = c;
+  const { s, w, scope } = c;
+  const dirty = scope?.dirty ?? null;
   const done: typeof w.actual.runs = [];
   const keep: typeof w.actual.runs = [];
   for (let i = 0; i < w.actual.runs.length; i += 1) {
     const r = w.actual.runs[i]!;
+    if (dirty && !dirty[at(s.sites, r.site).region]) { keep.push(r); continue; }
     if (r.postsRound <= rw.round + 1) done.push(r);
     else keep.push(r);
   }
@@ -180,18 +215,19 @@ const harvestsOf = (c: Ctx, round: number): HarvestRecord[] => c.ix.crops.filter
 
 /** Keeps one kit in the books for each whole kit in a store. */
 export function countKits(c: Ctx): void {
-  const { s, w } = c;
+  const { s, w, scope } = c;
   const stocks = w.actual.stock;
+  const dirtyList = scope?.dirtyList ?? null;
   for (let ti = 0; ti < s.kitTypes.length; ti += 1) {
     const type = s.kitTypes[ti]!;
     const good = type.good;
-    for (let si = 0; si < s.sites.length; si += 1) {
+    const checkSite = (si: number) => {
       const rows = stocks[si]!;
       let amount = 0;
       for (let qi = 0; qi < rows.length; qi += 1) {
         if (rows[qi]!.good === good) { amount = rows[qi]!.amount; break; }
       }
-      if (amount < ONE) continue;
+      if (amount < ONE) return;
       const whole = Math.floor(amount / ONE);
       let booked = 0;
       for (let ki = 0; ki < w.kits.length; ki += 1) {
@@ -205,17 +241,29 @@ export function countKits(c: Ctx): void {
         });
         w.nextIds.kit += 1;
       }
+    };
+    if (dirtyList) {
+      for (let i = 0; i < dirtyList.length; i += 1) {
+        for (const si of c.ix.sitesOf[dirtyList[i]!]!) checkSite(si);
+      }
+    } else {
+      for (let si = 0; si < s.sites.length; si += 1) checkSite(si);
     }
   }
 }
 
 /** Trained crews leave the class: first those who were sent first. */
 function graduate(c: Ctx, rw: RoundWork): void {
+  const scope = c.scope;
   for (const k of rw.classes) {
     let left = k.crews;
     for (const g of c.w.groups) {
       for (const row of g.away) {
         if (left <= 0 || row.where !== 'training' || row.class?.site !== k.site || row.class.skill !== k.skill) continue;
+        if (scope && !scope.dirty[at(c.s.groups, g.id).region]) {
+          scope.addRegion(at(c.s.groups, g.id).region);
+          return;
+        }
         const crews = Math.min(left, row.crews);
         row.crews = F(row.crews - crews);
         left -= crews;
@@ -297,7 +345,10 @@ export function settlePledge(c: Ctx, p: PledgeState, as: 'kept' | 'missed' | 'ma
   c.ev.push({ type: 'pledgeSettled', pledge: p.id, as });
   if (as !== 'madeGood') minute(c, p.terms.giver, { kind: as === 'kept' ? 'pledgeKept' : as === 'missed' ? 'pledgeMissed' : 'pledgeReleased', pledge: p.id });
   if (as !== 'missed') return;
-  c.trace?.broken.push({ seat: p.terms.giver });
+  if (c.trace) {
+    c.trace.broken.push({ seat: p.terms.giver });
+    if (c.rec) c.rec.brokenOwners.push({ kind: 'pledge', key: '', id: p.id });
+  }
   // The creditor is always first for the next appeal.
   bringAppeal(c, p.terms.recipient, { pledge: p.id }, true);
   const f = p.terms.fallback;
@@ -330,9 +381,20 @@ export function bringAppeal(c: Ctx, seat: SeatId, about: AppealState['about'], f
 }
 
 function pledges(c: Ctx, rw: RoundWork): void {
+  const { scope, rec } = c;
   for (const p of c.w.pledges) {
+    if (scope) {
+      if (p.status === 'open' && p.terms.dueRound <= rw.round) {
+        const nextStatus = kept(c, p, rw) ? 'kept' : 'missed';
+        if (nextStatus !== scope.baseRound.pledgeStatusAfter.get(p.id)) { scope.fallbackFull = true; return; }
+      } else if (p.status === 'missed' && kept(c, p, rw)) {
+        if ('madeGood' !== scope.baseRound.pledgeStatusAfter.get(p.id)) { scope.fallbackFull = true; return; }
+      }
+      continue;
+    }
     if (p.status === 'open' && p.terms.dueRound <= rw.round) settlePledge(c, p, kept(c, p, rw) ? 'kept' : 'missed');
     else if (p.status === 'missed' && kept(c, p, rw)) settlePledge(c, p, 'madeGood');
+    if (rec) rec.pledgeStatusAfter.set(p.id, p.status);
   }
 }
 
@@ -388,9 +450,11 @@ export function takeUp(c: Ctx, site: SiteId): boolean {
 
 /** Kits that are ready come into use, once a site has as many as the card asks for. */
 function readyKits(c: Ctx): void {
-  const { s, w } = c;
+  const { s, w, scope } = c;
+  const dirty = scope?.dirty ?? null;
   const sites = new Set<SiteId>();
   for (const k of w.kits) {
+    if (dirty && !dirty[at(s.sites, k.site).region]) continue;
     if (k.status !== 'fitting' || k.readyRound === null || k.readyRound > w.clock.round) continue;
     k.status = 'inUse';
     c.ev.push({ type: 'kitMoved', kit: k.id, site: k.site, status: 'inUse' });
@@ -465,7 +529,7 @@ function propose(c: Ctx): void {
 
 /** Closes the round that was worked and opens the next. In the real world it also judges the game. */
 export function closeRound(c: Ctx, rw: RoundWork): void {
-  const { s, w } = c;
+  const { s, w, scope } = c;
   const prevSnap = c.snap;
   c.snap = rw.snap;
   try {
@@ -473,9 +537,11 @@ export function closeRound(c: Ctx, rw: RoundWork): void {
     serve(c, rw);
     post(c, rw);
     graduate(c, rw);
+    if (scope && (scope.restart || scope.fallbackFull)) return;
     master(c, rw);
-    limits(c);
+    if (!scope) limits(c);
     pledges(c, rw);
+    if (scope && (scope.restart || scope.fallbackFull)) return;
     if (!c.trace) {
       judge(c, rw.round);
       judgeGame(c, rw);
@@ -500,19 +566,35 @@ export function closeRound(c: Ctx, rw: RoundWork): void {
     if (!c.trace) minute(c, o.giver, { kind: 'orderEnded', order: o.id });
   }
   for (const p of w.powers) if (p.status === 'inForce' && p.mandate && p.mandate.endRound < round) p.status = 'expired';
-  for (const g of w.groups) {
-    g.away = g.away.filter((a) => a.until === null || a.until >= round);
-    if (g.goodwill < ONE) g.goodwill = F(Math.min(ONE, g.goodwill + 50));
+  if (scope) {
+    for (let i = 0; i < scope.dirtyList.length; i += 1) {
+      for (const gid of c.ix.groupsOf[scope.dirtyList[i]!]!) {
+        const g = w.groups[gid]!;
+        g.away = g.away.filter((a) => a.until === null || a.until >= round);
+        if (g.goodwill < ONE) g.goodwill = F(Math.min(ONE, g.goodwill + 50));
+      }
+    }
+  } else {
+    for (const g of w.groups) {
+      g.away = g.away.filter((a) => a.until === null || a.until >= round);
+      if (g.goodwill < ONE) g.goodwill = F(Math.min(ONE, g.goodwill + 50));
+    }
   }
   for (const p of w.paths) p.reserved = p.reserved.filter((r) => r.round >= round);
   if (newYear) {
     w.commonRules.startsSuspended = false;
-    for (const x of w.stocks) {
-      x.byRegion = x.byRegion.map(() => F(0));
-      const def = at(s.stocks, x.id);
-      if (def.counts !== 'yearlyBudget') continue;
-      x.level = def.opening as Fixed;
-      x.insideLimit = def.dangerIs === 'above' ? x.level <= def.limit : x.level >= def.limit;
+    if (scope) {
+      for (const x of w.stocks) {
+        for (let i = 0; i < scope.dirtyList.length; i += 1) x.byRegion[scope.dirtyList[i]!] = F(0);
+      }
+    } else {
+      for (const x of w.stocks) {
+        x.byRegion = x.byRegion.map(() => F(0));
+        const def = at(s.stocks, x.id);
+        if (def.counts !== 'yearlyBudget') continue;
+        x.level = def.opening as Fixed;
+        x.insideLimit = def.dangerIs === 'above' ? x.level <= def.limit : x.level >= def.limit;
+      }
     }
   }
   const period = planPeriodOf(s.length, round);

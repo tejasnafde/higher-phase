@@ -44,7 +44,8 @@ const held = (c: Ctx, p: ProjectState): boolean => c.w.commonRules.startsSuspend
 export function workProjects(c: Ctx, rw: RoundWork): void {
   const { works } = c.w;
   if (!works) return;
-  const list = works.projects.filter((p) => p.status === 'building' || p.status === 'stalled')
+  const dirty = c.scope?.dirty ?? null;
+  const list = works.projects.filter((p) => (p.status === 'building' || p.status === 'stalled') && (!dirty || dirty[regionOf(c, p.site)]))
     .sort((a, b) => regionOf(c, a.site) - regionOf(c, b.site) || a.rank - b.rank || a.id - b.id);
   for (const p of list) {
     const reason = advance(c, rw, p);
@@ -101,12 +102,18 @@ function advance(c: Ctx, rw: RoundWork, p: ProjectState): StallReason | null {
 
 /** At the close: stages that are done give way to the next, and what is finished is in use when the round opens. */
 export function finishWorks(c: Ctx, rw: RoundWork): void {
-  const { s, w } = c;
+  const { s, w, scope } = c;
   const { works } = w;
   if (!works) return;
+  const dirty = scope?.dirty ?? null;
   const changed = new Set<number>();
-  for (const b of works.buildings) b.idle = idleNow(c, rw, b);
+  let stretchChanged = false;
+  for (const b of works.buildings) {
+    if (dirty && !dirty[regionOf(c, b.site)]) continue;
+    b.idle = idleNow(c, rw, b);
+  }
   for (const p of [...works.projects]) {
+    if (dirty && !dirty[regionOf(c, p.site)]) continue;
     const stages = stagesOf(c, p.what);
     const stage = at(stages, p.stage);
     if (!begun(p) || p.status === 'paused' || p.stalled !== null || p.done < stage.rounds * ONE) continue;
@@ -120,25 +127,42 @@ export function finishWorks(c: Ctx, rw: RoundWork): void {
       c.ev.push({ type: 'constructionStage', project: p.id, site: p.site, stage: p.stage });
       continue;
     }
+    if (p.what.kind === 'line' && p.what.place.kind === 'stretch') {
+      stretchChanged = true;
+      if (scope) {
+        scope.trainsDirty = true;
+        const stDef = at(s.map!.stretches, p.what.place.stretch);
+        scope.dirtyPaths[stDef.path] = 1;
+      }
+    }
     complete(c, p);
     changed.add(regionOf(c, p.site));
     c.trace?.finished.push({ round: w.clock.round, project: p.id });
   }
-  measureLines(c);
-  for (const g of s.groups) if (g.comes) at(w.groups, g.id).here = F(expectedCrews(c, g.id, w.clock.round));
+  if (!scope || stretchChanged || scope.trainsDirty) measureLines(c);
+  for (const g of s.groups) {
+    if (!g.comes) continue;
+    if (dirty && !dirty[g.region]) continue;
+    at(w.groups, g.id).here = F(expectedCrews(c, g.id, w.clock.round));
+  }
   const prevSnap = c.snap;
-  c.snap = buildWorksSnap(c, true);
+  c.snap = buildWorksSnap(c, true, dirty);
   try {
     // A creche that shut, or that nobody staffed, leaves the children at home again; so does a kitchen its cooking.
-    for (const x of homeOwed(c, (g) => at(w.groups, g).week, null)) {
+    const owed = scope ? homeOwed(c, (g) => at(w.groups, g).week, null, false, undefined, scope.dirtyList) : homeOwed(c, (g) => at(w.groups, g).week, null);
+    for (const x of owed) {
       const { week } = at(w.groups, x.group);
       const sex = at(s.groups, x.group).crews.women > 0 ? 'women' : 'men';
       const line = week.find((l) => l.sex === sex && l.kind === x.work && l.process === x.process);
       if (line) setWeek(c, x.group, week.map((l) => (l === line ? { ...l, shifts: F(l.shifts + x.shifts) } : l)));
       else setWeek(c, x.group, [...week, { sex, kind: x.work, site: null, process: x.process, shifts: F(x.shifts) }]);
     }
-    works.trains = [];
-    timetable(c);
+    if (scope && !scope.trainsDirty) {
+      works.trains = scope.baseNextTrains;
+    } else {
+      works.trains = [];
+      timetable(c);
+    }
     if (!c.trace) return;
     // Nobody can set a rota for what does not stand yet, so a forecast staffs it from the work it ends.
     for (const region of changed) for (const m of balanceRota(c, at(s.regions, region).id)) setWeek(c, m.group, m.week);

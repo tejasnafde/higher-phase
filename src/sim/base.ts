@@ -11,7 +11,7 @@ import { averageOpeningWeek, relievedTo, weekPerCrew } from '../shared/opening';
 import type { EcologyLine, GroupDef, ProcessDef, Scenario } from '../shared/scenario';
 import type { MinuteEntry, OrderState, WorldState } from '../shared/state';
 import type { OrderTerms, Quantity, RotaLine } from '../shared/terms';
-import type { BuildingState, PlotDef, StallReason, StretchDef } from '../shared/works';
+import type { BuildingState, PlotDef, StallReason, StretchDef, TrainState } from '../shared/works';
 import { built, builtKey, expectedCrews } from './buildings';
 
 /** The row at an index that must exist. */
@@ -50,11 +50,14 @@ function cloneOrderTerms(t: OrderTerms): OrderTerms {
   return copy(t);
 }
 
-/** Fast deep clone of WorldState tailored for replay: drops minutes/shortages/harvests, resets readyStage, starts actual.stock from reported.stock. */
-export function cloneWorldForReplay(state: WorldState): WorldState {
+/** Fast deep clone of WorldState tailored for replay: drops minutes/shortages/harvests, resets readyStage, and when `fromReported` is true starts actual.stock from reported.stock. */
+export function cloneWorldForReplay(state: WorldState, fromReported = true): WorldState {
   const transitIds = state.actual.transit.length > 0 ? new Set(state.actual.transit.map((t) => t.receipt)) : null;
-  const receipts = transitIds ? state.receipts.filter((r) => transitIds.has(r.id)).map((r) => ({ ...r })) : [];
-  const stock = state.reported.stock.map((rows) => {
+  const receipts = fromReported
+    ? (transitIds ? state.receipts.filter((r) => transitIds.has(r.id)).map((r) => ({ ...r })) : [])
+    : state.receipts.map((r) => ({ ...r }));
+  const srcStock = fromReported ? state.reported.stock : state.actual.stock;
+  const stock = srcStock.map((rows) => {
     const out = new Array<Quantity>(rows.length);
     for (let i = 0; i < rows.length; i += 1) {
       const q = rows[i]!;
@@ -528,6 +531,107 @@ export type Bump =
   | { kind: 'loading'; region: RegionId }
   | { kind: 'mastery'; site: SiteId };
 
+/** One shipment recorded during a base or partial round for exact cross-region propagation checks. */
+export interface RecordedShipment {
+  key: string;
+  kind: 'departed' | 'seasonal' | 'order' | 'pledge' | 'kit' | 'spareStore';
+  order: number | null;
+  pledge: number | null;
+  service: ServiceId;
+  from: RegionId;
+  to: RegionId;
+  good: GoodId;
+  legs: PathId[];
+  ordered: number;
+  there: number;
+  fits: number;
+  left: number;
+  slotsUsed: number;
+  seatsUsed: number;
+  received: number;
+  waits: number;
+  kitId: number | null;
+  handlingFromDelta: number;
+  handlingToDelta: number;
+  people: boolean;
+}
+
+/** Records per-round base replay data so incremental replays can reuse unchanged regions. */
+export interface BaseRecorder {
+  roundIdx: number;
+  late: ServiceId[];
+  handlingAfterLoaders: number[];
+  handlingAfterShipments: number[];
+  slotsOpen: number[];
+  seatsOpen: number[];
+  serviceSlotsOpen: number[][];
+  serviceSeatsOpen: number[][];
+  shipments: RecordedShipment[];
+  sendOnAmount: number;
+  sendOnSlots: number;
+  fitterSeats: { order: number; service: ServiceId; legs: PathId[]; seats: number }[];
+  clearedServices: ServiceId[];
+  stockByRegion: number[][];
+  stockByPath: number[][];
+  carbonByRegion: number[];
+  carbonByPath: number[];
+  missedByRegion: number[];
+  uptakeByGoodRegion: { attended: number; unmet: number; leftOver: number }[][] | null;
+  /** Trace array lengths at round start for per-round slicing. */
+  traceStart: { idle: number; loads: number; held: number; missed: number; spare: number; broken: number; stalls: number; finished: number };
+  /** Parallel region/shipment tags for trace entries emitted in this round. */
+  loadShipKeys: string[];
+  brokenOwners: { kind: 'ship' | 'pledge'; key: string; id: number }[];
+  pledgeStatusAfter: Map<number, string>;
+}
+
+/** Active scope for a region-scoped incremental round. */
+export interface RoundScope {
+  roundIdx: number;
+  isLastRound: boolean;
+  dirty: Uint8Array;
+  dirtyList: RegionId[];
+  dirtyServices: Uint8Array;
+  dirtyPaths: Uint8Array;
+  trainsDirty: boolean;
+  baseRound: BaseRecorder;
+  baseStart: WorldState;
+  baseNextTrains: TrainState[];
+  /** Shipments executed in this partial round. */
+  actualShipments: RecordedShipment[];
+  actualSendOnAmount: number;
+  actualSendOnSlots: number;
+  actualFitterSeats: { order: number; service: ServiceId; legs: PathId[]; seats: number }[];
+  actualCleared: ServiceId[];
+  /** Which base shipments are clean in this round (not re-executed). */
+  cleanBaseShipments: Set<string>;
+  /** True when clean shipments also ran on this path in baseRound. */
+  cleanPathTraffic: Uint8Array;
+  cleanSlots: number[];
+  cleanSeats: number[];
+  cleanServiceSlots: number[][];
+  cleanServiceSeats: number[][];
+  cleanHandling: number[];
+  sendOnTouched: boolean;
+  /** Deltas accumulated by dirty regions/paths in this round. */
+  dirtyStockDelta: number[];
+  dirtyCarbon: number;
+  dirtyMissed: number;
+  dirtyUptake: { attended: number; unmet: number; leftOver: number }[] | null;
+  /** Set to true when a new region/path/service is added mid-round and round k must restart. */
+  restart: boolean;
+  /** Set to true when a global condition requires falling back to full replay. */
+  fallbackFull: boolean;
+  /** Current shipment key being executed (for tagging trace.loads / trace.broken). */
+  curShipKey: string;
+  addRegion(r: RegionId): void;
+  addService(v: ServiceId): void;
+  addPath(p: PathId): void;
+  isOrderDirty(orderId: number): boolean;
+  isPledgeDirty(pledgeId: number): boolean;
+  isKitDirty(kitId: number): boolean;
+}
+
 /** What the rules work on. A forecast has a trace; the real world has none. */
 export interface Ctx {
   s: Scenario;
@@ -538,6 +642,10 @@ export interface Ctx {
   bump: Bump | null;
   /** Transient per-round lookup snapshot; cleared before any mutation to works or planned.runs. */
   snap?: WorksSnap | null;
+  /** Transient base-replay recorder; set only while building a BaseReplay. */
+  rec?: BaseRecorder | null;
+  /** Transient region-scoped incremental round state; set only during incremental replay. */
+  scope?: RoundScope | null;
 }
 
 /** A context for the real world. */

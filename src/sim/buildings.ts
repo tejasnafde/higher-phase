@@ -84,21 +84,34 @@ export const isOpenBuilding = (b: BuildingState): boolean => b.use !== null && b
 /** What a building does in its present use. */
 export const effectsOf = (c: Pick<Ctx, 's'>, b: BuildingState): BuildingEffect[] => (isOpenBuilding(b) ? at(typeOf(c, b).uses, b.use as number).effects : []);
 
-/** Builds an O(sites + buildings + tracks + projects) lookup snapshot for one round phase. */
-export function buildWorksSnap(c: Ctx, withPlanned = false): WorksSnap {
+/** Builds an O(sites + buildings + tracks + projects) lookup snapshot for one round phase. When `dirty` is set, only indexes dirty regions. */
+export function buildWorksSnap(c: Ctx, withPlanned = false, dirty: Uint8Array | null = null): WorksSnap {
   const { s, w } = c;
   const { works } = w;
   const siteCount = s.sites.length;
-  const buildingsBySite: BuildingState[][] = Array.from({ length: siteCount }, () => []);
+  const buildingsBySite: BuildingState[][] = new Array(siteCount);
   const lostBySite: (Map<ProcessId, number> | null)[] = new Array<Map<ProcessId, number> | null>(siteCount).fill(null);
   const loadingByGround: number[] = [];
+  if (dirty) {
+    for (let r = 0; r < dirty.length; r += 1) {
+      if (!dirty[r]) continue;
+      const sites = c.ix.sitesOf[r]!;
+      for (let i = 0; i < sites.length; i += 1) buildingsBySite[sites[i]!] = [];
+    }
+  } else {
+    for (let i = 0; i < siteCount; i += 1) buildingsBySite[i] = [];
+  }
   if (works && s.map) {
     const map = s.map;
-    for (let i = 0; i < map.grounds.length; i += 1) loadingByGround[i] = map.grounds[i]!.loading;
+    for (let i = 0; i < map.grounds.length; i += 1) {
+      const g = map.grounds[i]!;
+      if (!dirty || dirty[g.region]) loadingByGround[i] = g.loading;
+    }
     const addLost = (spot: { ground: GroundId; x: number; y: number }, cells: number) => {
       const yields = plotOf(c, spot).yields;
       for (let i = 0; i < yields.length; i += 1) {
         const y = yields[i]!;
+        if (dirty && !dirty[at(s.sites, y.site).region]) continue;
         let m = lostBySite[y.site];
         if (!m) { m = new Map(); lostBySite[y.site] = m; }
         m.set(y.process, (m.get(y.process) ?? 0) + y.runs * cells);
@@ -106,6 +119,8 @@ export function buildWorksSnap(c: Ctx, withPlanned = false): WorksSnap {
     };
     for (let i = 0; i < works.buildings.length; i += 1) {
       const b = works.buildings[i]!;
+      const bRegion = at(s.sites, b.site).region;
+      if (dirty && !dirty[bRegion]) continue;
       buildingsBySite[b.site]!.push(b);
       const t = at(map.buildingTypes, b.type);
       addLost(b.spot, t.size.w * t.size.d);
@@ -119,6 +134,7 @@ export function buildWorksSnap(c: Ctx, withPlanned = false): WorksSnap {
     }
     for (let i = 0; i < works.tracks.length; i += 1) {
       const t = works.tracks[i]!;
+      if (dirty && !dirty[at(map.grounds, t.spot.ground).region]) continue;
       addLost(t.spot, t.spot.length);
       const lw = map.lineWorks[t.work];
       if (lw && lw.loading > 0) loadingByGround[t.spot.ground] = loadingByGround[t.spot.ground]! + lw.loading;
@@ -126,6 +142,7 @@ export function buildWorksSnap(c: Ctx, withPlanned = false): WorksSnap {
     for (let i = 0; i < works.projects.length; i += 1) {
       const p = works.projects[i]!;
       if (!begun(p)) continue;
+      if (dirty && !dirty[at(s.sites, p.site).region]) continue;
       if (p.what.kind === 'building') {
         const t = at(map.buildingTypes, p.what.type);
         addLost(p.what.spot, t.size.w * t.size.d);
@@ -136,10 +153,24 @@ export function buildWorksSnap(c: Ctx, withPlanned = false): WorksSnap {
   }
   let plannedBySite: { process: ProcessId; byRound: (typeof w.planned.runs)[number]['byRound'] }[][] | null = null;
   if (withPlanned) {
-    plannedBySite = Array.from({ length: siteCount }, () => []);
-    for (let i = 0; i < w.planned.runs.length; i += 1) {
-      const r = w.planned.runs[i]!;
-      plannedBySite[r.site]!.push(r);
+    plannedBySite = new Array(siteCount);
+    if (dirty) {
+      for (let r = 0; r < dirty.length; r += 1) {
+        if (!dirty[r]) continue;
+        const sites = c.ix.sitesOf[r]!;
+        for (let i = 0; i < sites.length; i += 1) plannedBySite[sites[i]!] = [];
+      }
+      for (let i = 0; i < w.planned.runs.length; i += 1) {
+        const r = w.planned.runs[i]!;
+        const bucket = plannedBySite[r.site];
+        if (bucket) bucket.push(r);
+      }
+    } else {
+      for (let i = 0; i < siteCount; i += 1) plannedBySite[i] = [];
+      for (let i = 0; i < w.planned.runs.length; i += 1) {
+        const r = w.planned.runs[i]!;
+        plannedBySite[r.site]!.push(r);
+      }
     }
   }
   return {
@@ -291,16 +322,28 @@ export interface Owed { group: GroupId; work: 'household' | 'care'; process: Pro
  * Unpaid work that a week leaves out though nobody has taken it over. Whoever is asked about last gets what the
  * others have left. `room` instead says how much of each group's work could still be handed over.
  */
-export function homeOwed(c: Ctx, weekOf: (g: GroupId) => readonly RotaLine[], last: GroupId | null, room = false, onlyRegion?: RegionId): Owed[] {
+export function homeOwed(c: Ctx, weekOf: (g: GroupId) => readonly RotaLine[], last: GroupId | null, room = false, onlyRegion?: RegionId, onlyRegions?: readonly RegionId[]): Owed[] {
   const hook = (globalThis as { __owed?: (rows: unknown[], all: Relief[], room: boolean) => Owed[] | null }).__owed;
-  if (hook && onlyRegion === undefined) {
+  if (hook && onlyRegion === undefined && onlyRegions === undefined) {
     const all = reliefs(c).map((r) => ({ ...r }));
     const order = [...c.s.groups].sort((a, b) => Number(a.id === last) - Number(b.id === last) || a.id - b.id);
     const rows = order.flatMap((g) => at(c.ix.homeRows, g.id).map((k) => ({ group: g.id, work: k.work, process: k.process, def: k.def, now: homeWork(weekOf(g.id), k.work, k.process) })));
     const other = hook(rows, all, room);
     if (other) return other;
   }
-  const comps = onlyRegion !== undefined ? at(c.ix.reliefCompsOfRegion, onlyRegion) : c.ix.reliefGroupsOfComp.map((_, i) => i);
+  let comps: number[];
+  if (onlyRegion !== undefined) comps = at(c.ix.reliefCompsOfRegion, onlyRegion);
+  else if (onlyRegions !== undefined) {
+    const seen = new Set<number>();
+    comps = [];
+    for (let i = 0; i < onlyRegions.length; i += 1) {
+      const list = at(c.ix.reliefCompsOfRegion, onlyRegions[i]!);
+      for (let j = 0; j < list.length; j += 1) {
+        const comp = list[j]!;
+        if (!seen.has(comp)) { seen.add(comp); comps.push(comp); }
+      }
+    }
+  } else comps = c.ix.reliefGroupsOfComp.map((_, i) => i);
   const out: Owed[] = [];
   for (let ci = 0; ci < comps.length; ci += 1) {
     const comp = comps[ci]!;

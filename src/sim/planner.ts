@@ -17,6 +17,7 @@ import { isOpen } from './check';
 import { closeRound, setWeek, useTechnique } from './close';
 import { openForecasts } from './conditions';
 import { enactDraft } from './enact';
+import { buildBaseReplay, incremental, incrementalReplay, sameReplayInput, type BaseReplay } from './incremental';
 import { applyPlanning } from './planning';
 import { balanceRota } from './rota';
 import { workRound } from './round';
@@ -26,8 +27,13 @@ export interface Replay { c: Ctx; trace: Trace; from: number; rounds: number }
 
 /** A test turns it off, to see that the game is the same without it. */
 export const reuse = { on: true };
-/** The last replay of a plan as it stands, keyed by scenario and the full replay-relevant state text (everything except minutes, shortages, harvests, seat readyStage, actual.stock, and non-transit receipts). Kept isolated so no reader can mutate what the next one gets. */
-let last: { s: Scenario; text: string; w: WorldState; trace: Trace; from: number; rounds: number } | null = null;
+export { incremental };
+/**
+ * The last base replay of a plan as it stands, keyed by scenario and every replay-relevant field
+ * of WorldState (checked structurally via sameReplayInput: everything except minutes, shortages,
+ * harvests, seat readyStage, actual.stock [compared via reported.stock], non-transit receipts, and works.stalls).
+ */
+let lastBase: BaseReplay | null = null;
 /** Changes nothing first: the plan as it stands. */
 export const asItStands = (): void => {};
 
@@ -36,20 +42,51 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
   // The minutes and old receipts have no part in a forecast.
   // Nor has who is ready, so that the next bot finds the replay of the one before.
   const plain = reuse.on && prepare === asItStands && !bump;
-  let text = '';
+  const baseHit = reuse.on && lastBase !== null && lastBase.s === s && sameReplayInput(state, lastBase.input);
   if (plain) {
-    text = JSON.stringify({
-      ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), seats: state.seats.map((x) => ({ ...x, readyStage: -1 })),
-      actual: { ...state.actual, stock: state.reported.stock }, receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)),
-    });
-    // Everything below follows from the scenario and this text, unless something is changed first or a limit is raised.
-    if (last?.s === s && last.text === text) {
-      const w = copy(last.w);
-      const trace = copy(last.trace);
-      return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from: last.from, rounds: last.rounds };
+    if (baseHit) {
+      const w = cloneWorldForReplay(lastBase!.endState, false);
+      const trace = copy(lastBase!.endTrace);
+      return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from: lastBase!.from, rounds: lastBase!.rounds };
+    }
+    if (incremental.on) {
+      const built = buildBaseReplay(state, s);
+      lastBase = built;
+      const w = cloneWorldForReplay(built.endState, false);
+      const trace = copy(built.endTrace);
+      return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from: built.from, rounds: built.rounds };
     }
   }
-  const w = cloneWorldForReplay(state);
+  const w = cloneWorldForReplay(state, true);
+  const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
+  const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
+  if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
+  prepare(c);
+  const from = w.clock.round;
+  if (incremental.on && reuse.on && !plain) {
+    const base = baseHit ? lastBase! : (lastBase = buildBaseReplay(state, s));
+    const inc = incrementalReplay(base, state, w, s, prepare, bump);
+    if (inc) return inc;
+    return fullReplay(state, s, prepare, bump);
+  }
+  const end = s.length.years === null ? Infinity : s.length.years * s.length.roundsPerYear;
+  const rounds = w.end ? 0 : Math.min(s.rules.previewRounds, end - from);
+  for (let i = 0; i < rounds; i += 1) {
+    c.ev.length = 0;
+    closeRound(c, workRound(c));
+  }
+  if (plain && !incremental.on) {
+    lastBase = {
+      s, input: cloneWorldForReplay(state, true), from, rounds, roundData: [], roundTrace: [], projectRegion: new Map(),
+      nextTrains: [], roundTotalStockDelta: [], endState: cloneWorldForReplay(w, false), endTrace: copy(trace),
+    };
+  }
+  return { c, trace, from, rounds };
+}
+
+/** Full uncached replay over all regions: the permanent oracle for incrementalReplay. */
+export function fullReplay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void = asItStands, bump: Bump | null = null): Replay {
+  const w = cloneWorldForReplay(state, true);
   const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
   const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
   if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
@@ -61,7 +98,6 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
     c.ev.length = 0;
     closeRound(c, workRound(c));
   }
-  if (plain) last = { s, text, w: copy(w), trace: copy(trace), from, rounds };
   return { c, trace, from, rounds };
 }
 
