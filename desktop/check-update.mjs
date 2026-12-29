@@ -122,7 +122,7 @@ try {
   await until(() => text().includes('not this time'), 30_000);
   report('without a network it starts, and says so only in the log', (await run.ask(BUILD)) === 'package' && (await run.ask(LINE)) === '' && text().includes('not this time'));
   // A game kept from another version.
-  await run.ask(`localStorage.setItem('higher-phase:saves', JSON.stringify([{ name: 'Old', replay: { protocol: 0, scenario: { key: '', version: 0 }, seed: 0, seats: [], turns: 0, log: [] }, snapshot: '', hash: 0 }]))`);
+  await run.ask(`localStorage.setItem('higher-phase:saves', JSON.stringify([{ name: 'Old', replay: { protocol: 0, scenario: { key: '', version: 0 }, seed: 0, seats: [{ seat: 0, name: '', line: 0, bot: false }], turns: 0, log: [] }, snapshot: '', hash: 0 }]))`);
   await run.close();
   await new Promise((done) => server.listen(Number(new URL(releases).port), '127.0.0.1', done));
 
