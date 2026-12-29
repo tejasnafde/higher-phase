@@ -5,6 +5,12 @@ a theory of their own before opening it, and then attacked it (`docs/panel/`). T
 says who proposed what, what was dropped and why. Astra attacks this version next. What the owner has ruled is marked
 (owner). DESIGN.md describes each system. This file is about what runs between them. Where the two differ, this one is not yet decided.
 
+**Tested and not yet sound (2026-12-30).** The toy world (`docs/research/17-toy-world.md`) ran this version: a plan written before the
+game does as well as a careful player, and moving existing plant, the owner's central decision, changes almost nothing. Two of
+the eleven tests below pass. The likely cause is that the goals say what must stand everywhere, so all good players build the
+same world. Changes are being tried in the model. Version three follows from what they show and from Astra's review. Build
+nothing on the rules below that these results touch.
+
 ## The theory in one sentence
 **The world's working day is divided again, until nobody's day is spent to keep another's short.**
 
