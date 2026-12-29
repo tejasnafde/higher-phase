@@ -70,7 +70,7 @@ export function measureParts(s: Scenario, state: WorldState, say: Say): void {
   say(rowOf('late trains', time(context, (c) => { lateTrains(c); })));
   say(rowOf('books', time(context, (c) => { settleConditions(c, 'close'); closeRound(c, workRound(c)); if (!c.w.end) openConditions(c); }), 'one round worked and closed, without the forecast'));
   let rounds = 0;
-  say(rowOf('one replay', time(() => 0, () => { rounds = replay(start, s).rounds; }), `${rounds} rounds ahead`));
+  say(rowOf('one replay', time(() => 0, () => { rounds = replay(start, s, () => {}).rounds; }), `${rounds} rounds ahead`));
   let cards = 0;
   const seen = time(() => 0, () => { cards = outlook(start, s, () => {}).cards.length; });
   say(rowOf('forecast', seen, `${cards} cards`));
