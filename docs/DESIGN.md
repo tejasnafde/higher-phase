@@ -52,6 +52,9 @@ pressure.
    and builds the means to do it (owner, 2026-12-29). So the obstacle is always
    a real one that work can remove, the cost is shown, and the game never says
    that it cannot be afforded.
+   The hard trade-offs are between people and people, and between now and
+   later: help some today, or build what helps far more in five years (owner,
+   2026-12-29). Both sides are shown in people, with who carries the cost.
 
 ## Who the players are
 Each player leads a **delegation** to the Congress: a group of planning
