@@ -69,7 +69,8 @@ export function careful(k: Knobs = KNOBS): Player {
       const lost = (c: number) => s.lost[i * K + c]!
       for (let b = 0; b <= CLOTH; b++) {
         const gain = div(F.save[b]! * 1000, F.siteWork[b]!)
-        o.w[row + b] = full ? 0 : first * gain
+        // once the long days are gone, whatever keeps a need from being free comes first
+        o.w[row + b] = full ? 0 : first * gain * (mean < 480 && s.cover[row + b]! < F.goalNeed + 50 ? 4 : 1)
       }
       const wires = gapOf(s, i, POWER), rails = gapOf(s, i, RAIL)
       o.w[row + POWER] = div(first * k.base * (wires ? 1 + div(lost(2) * 4, wires * 100) : 0), 1) * 2

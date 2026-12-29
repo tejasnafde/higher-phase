@@ -90,6 +90,7 @@ export function makeWorld(seed: number): World {
   s.powers.fill(1)
   s.carbon[0] = div(burn(s) * ROUNDS, 1000) * F.carbonRoom
   openingDay(s)
+  s.open.set(s.cell)
   const rolls = new Uint16Array(ROUNDS * S * N)
   for (let k = 0; k < rolls.length; k++) rolls[k] = d.below(1000)
   const hard: World['hard'] = []
@@ -128,7 +129,7 @@ export type Player = (s: State, o: Orders) => void
 export const cut = { track: 0, wire: 0, air: 0, people: 0, promises: 0 }
 
 // ---- one round ---------------------------------------------------------------------------------
-const FIRST = [RAIL, CARE, FOOD, HOUSE, HOMES, CHIPS, STEEL, MACH, CLOTH] // people are fed and nursed first
+const FIRST = [RAIL, CARE, FOOD, HOUSE, HOMES, CLOTH, CHIPS, STEEL, MACH] // what people live on runs first
 const LIGHT_FIRST = [gCHIPS, gGRAIN, gSTEEL, gCEMENT, gCLOTH]
 const WIRES = [0, 9, 1, 2, 1, 6, 2, 3, 3, 5, 4, 6, 6, 8, 7, 8, 6, 7] // seats joined by a wire
 const RIVER = [-1, 2, 6, 5, 5, -1, 8, 6, -1, -1] // who lies downstream or downwind of a seat
@@ -682,7 +683,7 @@ export function meanDay(s: State): number {
   for (let i = 0; i < S; i++) { n += s.day[i]! * s.adults[i]!; p += s.adults[i]! }
   return div(n, p)
 }
-/** `mark` is what a search climbs: the score, a tenth of an hour for each goal never held for five years, and for a lost
+/** `mark` is what a search climbs: the score, a tenth of an hour for each goal never held five years, half that if never ten, and for a lost
  * game how early it was lost, so that a search among losers still finds its way.
  * Plays from `from` (or the opening) to the end. The score is the longest day over the last ten years: less is better. */
 export function play(world: World, player: Player, from?: State, until = ROUNDS, watch?: (s: State, o: Orders) => void): Result {
@@ -698,6 +699,6 @@ export function play(world: World, player: Player, from?: State, until = ROUNDS,
   }
   const score = div(sum, Math.max(1, n))
   let open = 0
-  for (let k = 0; k < GOALS.length; k++) if (s.best[k]! < PERIOD) open++
-  return { end: s, score, mark: s.lostAt[0] ? 1300 + ROUNDS - s.lostAt[0] : score + 10 * open, worst, mean }
+  for (let k = 0; k < GOALS.length; k++) open += s.best[k]! < PERIOD ? 2 : s.best[k]! < 2 * PERIOD ? 1 : 0
+  return { end: s, score, mark: s.lostAt[0] ? 1300 + ROUNDS - s.lostAt[0] : score + 5 * open, worst, mean }
 }

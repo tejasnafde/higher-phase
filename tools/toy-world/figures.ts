@@ -74,7 +74,7 @@ const table = {
   uncrewed: sourced(30, 'brief 14: a new line gives 30 percent'),
   wearPer10000: invented(50, 'works lost to wear a round: a life of about 50 years'),
   yard: invented(8, 'rounds of building work a council lets stand before it refuses more kits'),
-  siteWork: invented([400, 400, 360, 600, 320, 500, 500, 700, 650, 1150], 'crew work to finish one works, in hours times blocks'),
+  siteWork: invented([350, 350, 320, 530, 280, 440, 440, 620, 570, 1000], 'crew work to finish one works, in hours times blocks'),
   studyWork: invented([250, 250, 700, 200, 280, 480, 420, 500, 700, 1700], 'learning to make one trained crew'),
   teacherGain: sourced(2, 'brief 14: sixteen rounds alone, eight with teachers'),
   teacherReach: invented(3, 'crews one visiting crew can bring on in a round'),

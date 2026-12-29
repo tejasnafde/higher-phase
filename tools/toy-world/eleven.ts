@@ -192,7 +192,7 @@ function helping(x: Hands): Verdict {
   const k = x.knobs, a = all(x.worlds, careful({ ...k, level: Math.max(1, k.level), teachers: Math.max(2, k.teachers) })), none = all(x.worlds, selfish(k)), alone = all(x.worlds, careful({ ...k, teachers: 0, moves: 0, level: 0 }))
   const early = careful({ ...k, level: 4, teachers: 6, moves: 4 }), p = careful(k), wrong = all(x.worlds, (s, o) => { if (s.t < 40) early(s, o); else p(s, o) })
   const lost = a.filter((r, i) => won(r) && !won(wrong[i]!)).length, early10 = (r: Result) => mean([...r.mean.subarray(4, 24)])
-  const core = (pl: Player) => mean(x.worlds.slice(0, 12).map(w => { let n = 0; play(w, pl, undefined, 24, s => { n += s.day[0]! + s.day[1]! }); return n / 48 }))
+  const core = (pl: Player) => mean(x.worlds.slice(0, 12).map(w => { let n = 0; play(w, pl, undefined, 24, s => { n += s.work[0]! + s.work[1]! }); return n / 48 }))
   const price = core(careful({ ...k, level: Math.max(1, k.level), teachers: Math.max(2, k.teachers) })) - core(careful({ ...k, teachers: 0, moves: 0, level: 0 }))
   const right = mean(alone.map(r => r.score)) - mean(a.map(r => r.score))
   return { n: 7, name: 'Helping is right and never free', verdict: say(right > 0 && price > 0 && lost > 0), number: `helping shortens the last longest day by ${h(right)} h against no teachers, no plant and no favour, and by ${h(mean(none.map(r => r.score)) - mean(a.map(r => r.score)))} h against seats that keep all at home (they win ${pct(none.filter(won).length, none.length)}%). In the first six years it costs the core ${h(price)} h a day. Everything given in the first ten years loses ${lost} of ${a.filter(won).length} games otherwise won. World day early ${h(mean(a.map(early10)))} h` }
