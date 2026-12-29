@@ -75,14 +75,14 @@ export function ghostCard(env: Game, m: Model): VNode | null {
   if (reasons.length > 0) return box(false, h('b', null, `${reasons[0]}.`), reasons.length > 1 ? h('ul', null, ...reasons.slice(1, 3).map((r) => h('li', null, r))) : null, length && m.laid ? h('p', null, length) : null);
   const crews = n.region === null ? [] : crewsAt(env, m, n.region).slice(0, 2);
   const ready = readyIf(env, m, trialOf(env, m, what));
-  const waits = !env.calm && ready === undefined && env.sim.previewWorks !== undefined;
+  const waits = ready === undefined && env.sim.previewWorks !== undefined;
   return box(true,
     h('b', null, what.kind === 'line' && what.place.kind === 'stretch' ? stretchName(env, what.place.stretch) : length ?? n.plot?.name ?? ''),
     h('ul', null, ...needLines(env, n), n.kit ? h('li', null, 'The year\'s kit, for the last stage') : null,
       h('li', null, h('b', null, fig(n.shifts)), ` shifts a week, ${n.rounds === 1 ? 'for a round' : `over ${plural(n.rounds, 'round')}`}`)),
     crews.length > 0 ? h('p', null, 'Shortest weeks here: ', crews.map((c) => `${uncap(groupName(env, c.group))}, ${c.sex}, ${fig(c.week)}`).join('; ')) : null,
     n.plot ? h('p', null, `${holderLine(env, n.plot.holder)}.`, ...n.loses.map((x) => ` It gives ${fig(x.runs)} runs of "${uncap(env.scenario.processes[x.process]!.name)}" now.`)) : null,
-    waits ? h('p', null, 'Hold it still to see when it is ready.') : ready === undefined ? null : h('p', null, ready === null ? notYet(env, n) : `Ready ${roundName(env.scenario.length, ready)}, if its crews are found.`));
+    waits ? h('p', null, env.calm ? 'When it would be ready is being worked out.' : 'Hold it still to see when it is ready.') : ready === undefined ? null : h('p', null, ready === null ? notYet(env, n) : `Ready ${roundName(env.scenario.length, ready)}, if its crews are found.`));
 }
 
 export function placePanel(env: Game, m: Model, p: Extract<Panel, { kind: 'place' }>, on: string | null): VNode {

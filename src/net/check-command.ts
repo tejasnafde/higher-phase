@@ -3,9 +3,10 @@
 // to say.
 import type { Act, Command, CommandHeader, HostAct, ProjectCrew } from '../shared/commands';
 import type { PathId, ProjectId } from '../shared/ids';
-import type { AppealState, AmendmentTerms, DraftTerms, PlanLimit, Ruling, TrainWish } from '../shared/state';
+import type { BotAct } from '../shared/sim';
+import type { AppealState, AmendmentTerms, BotReason, DraftTerms, KitReason, PlanLimit, Ruling, SowingNeed, SowingReason, TrainWish } from '../shared/state';
 import type {
-  Burden, Custody, Direction, Fallback, FittingWay, ForceInstrument, Governance, MandateTerms, Measure, OrderChange,
+  Burden, ComparisonRow, Custody, Direction, Fallback, FittingWay, ForceInstrument, Governance, MandateTerms, Measure, OrderChange,
   OrderTerms, PlanningAccess, PlanningReach, PledgeTerms, PledgeThing, PowerFunction, Quantity, RotaLine, SettlementOffer, Sex,
   SocialProductCut, SupplyMode, ThesisTerms, VotingRule, WorkKind,
 } from '../shared/terms';
@@ -197,3 +198,19 @@ export const isCommand: Check<Command> = (v): v is Command => header(v) && act(v
 
 /** Whether only the host may send it. */
 export const isHostAct = (c: Command): c is CommandHeader & HostAct => c.type === 'closeStage' || c.type === 'setControl';
+
+const botReason = obj<BotReason>({
+  decidedBy: word<BotReason['decidedBy']>({ unmetNeeds: true, brokenObligations: true, linePriority: true, draftOrder: true }),
+  row: orNull(word<ComparisonRow>({ needsMissed: true, longestWeek: true, reserves: true, carbon: true })), difference: whole,
+});
+const reason = either(botReason, either(
+  obj<KitReason>({ decidedBy: word<'kit'>({ kit: true }), railhead: count, sent: flag, because: botReason }),
+  either(
+    obj<SowingReason>({ decidedBy: word<'ecology'>({ ecology: true }), stock: count, process: count, instead: count, before: whole, after: whole, shifts: whole }),
+    obj<SowingNeed>({ decidedBy: word<SowingNeed['decidedBy']>({ needs: true, others: true }), process: count, instead: count, before: whole, after: whole, shifts: whole }),
+  ),
+));
+
+/** Whether this is something a bot can do. A bot never hands out seats or closes a stage. */
+export const isBotAct: Check<BotAct> = (v): v is BotAct => botAct(v) && !isHostAct(v.command);
+const botAct = obj<BotAct>({ command: isCommand, reason: optional(reason) });

@@ -6,7 +6,8 @@ import type { FindScenario, Lobby, SaveFile, Session, SessionEvent } from '../..
 import type { Scenario } from '../../src/shared/scenario';
 import { corridor } from '../../src/shared/scenarios/corridor';
 import type { Sim } from '../../src/shared/sim';
-import { createFakeSim } from '../../src/net/dev/fake-sim';
+import { playHere, type CreateEngine, type TurnInput } from '../../src/shared/turns';
+import { markedSim } from '../../src/net/dev/fake-sim';
 import { GuestLobby, HostLobby, type LobbyDeps } from '../../src/net/lobby';
 import { MemoryNetwork, type MemoryOptions, type MemoryTransport } from '../../src/net/memory';
 
@@ -40,16 +41,33 @@ export class Table {
   code = '';
 
   /** With a clock the sessions go on by themselves when nobody draws them, as in a browser. */
-  constructor(options: MemoryOptions = {}, private readonly clock = false) {
+  constructor(options: MemoryOptions = {}, private readonly clock = false, private readonly engineMs = 0) {
     this.net = new MemoryNetwork(options);
   }
+
+  /** Plays turns only when `engineMs` have gone by for each of them, as a worker on a slow machine. */
+  private readonly late: CreateEngine = (sim, scenario, done) => {
+    const here = playHere(sim, scenario, done);
+    let away: { turns: TurnInput[]; at: number } | null = null;
+    return {
+      play: (turns) => { away = { turns, at: this.net.now + this.engineMs * turns.length }; },
+      take: () => {
+        if (!away || this.net.now < away.at) return null;
+        here.play(away.turns);
+        away = null;
+        return here.take();
+      },
+      close: () => { away = null; },
+    };
+  };
 
   /** Remembers the sim that a lobby makes last. */
   private deps(player: Player): LobbyDeps {
     return {
       clock: this.clock ? () => this.net.now : undefined,
       findScenario: find,
-      createSim: (scenario, seed) => (player.sim = createFakeSim(scenario, seed)),
+      engine: this.engineMs > 0 ? this.late : undefined,
+      createSim: (scenario, seed) => (player.sim = markedSim(player.name)(scenario, seed)),
     };
   }
   private blank(name: string, transport: MemoryTransport): Player {

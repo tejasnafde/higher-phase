@@ -2,12 +2,12 @@
 // network here. A replay is the seed, the seats as they opened and the log.
 import type { Command } from '../shared/commands';
 import { PROTOCOL_VERSION } from '../shared/constants';
-import type { SimEvent } from '../shared/events';
 import type { SeatId } from '../shared/ids';
 import { type FindScenario, NetError, type Replay, type SaveFile, type TurnCommands } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
 import type { CreateSim, Sim } from '../shared/sim';
 import type { SeatState } from '../shared/state';
+import { type CreateEngine, type Engine, playHere, type TurnInput, type TurnResult } from '../shared/turns';
 import { fromBase64, toBase64 } from './bytes';
 import { isSaveFile } from './messages';
 
@@ -15,6 +15,16 @@ import { isSaveFile } from './messages';
 export interface GameDeps {
   createSim: CreateSim;
   findScenario: FindScenario;
+  /** Where turns are played. Left out, they are played at once, in this thread. */
+  engine?: CreateEngine | undefined;
+}
+
+/** A turn that has been played. */
+export interface Played extends TurnResult {
+  turn: number;
+  commands: Command[];
+  /** Whether this peer worked out what the bots do. */
+  own: boolean;
 }
 
 type SeatSetup = Replay['seats'][number];
@@ -45,13 +55,18 @@ function opened(deps: GameDeps, replay: Replay): ReturnType<typeof open> {
 }
 
 export class Game {
+  private engine: Engine | null = null;
+  /** Turns given to the engine and not yet taken back. */
+  private away: TurnInput[] = [];
+
   private constructor(
+    private readonly create: CreateEngine,
     readonly scenario: Scenario,
     readonly sim: Sim,
     /** Turns played, which is also the number of the next turn. */
     public turns: number,
     private readonly opening: Omit<Replay, 'log' | 'turns'>,
-    /** Turns that carried commands. */
+    /** Turns in which somebody did something. */
     readonly log: TurnCommands[],
   ) {}
 
@@ -60,7 +75,7 @@ export class Game {
     if (!scenario) throw new NetError('versionDiffers');
     const opening = { protocol: PROTOCOL_VERSION, scenario: { key, version: scenario.version }, seed, seats };
     const made = open(deps, { ...opening, log: [], turns: 0 });
-    return new Game(made.scenario, made.sim, 0, opening, []);
+    return new Game(deps.engine ?? playHere, made.scenario, made.sim, 0, opening, []);
   }
 
   /** Resumes from the snapshot. Throws a NetError when the save is damaged, or belongs to another version. */
@@ -76,25 +91,59 @@ export class Game {
       throw new NetError('saveUnreadable');
     }
     if (sim.hash() !== save.hash) throw new NetError('saveUnreadable');
-    return new Game(scenario, sim, turns, opening, [...log]);
+    return new Game(deps.engine ?? playHere, scenario, sim, turns, opening, [...log]);
   }
 
-  /** Plays a replay from its seed to its last turn. */
+  /** Plays a replay from its seed to its last turn, at once. No bot is asked: what they did is in the log. */
   static replay(deps: GameDeps, replay: Replay): Game {
     const { log, turns, ...opening } = replay;
     const { sim, scenario } = open(deps, replay);
-    const game = new Game(scenario, sim, 0, opening, []);
-    let next = 0;
-    while (game.turns < turns) game.step(log[next]?.turn === game.turns ? log[next++]!.commands : []);
+    const game = new Game(playHere, scenario, sim, 0, opening, []);
+    for (let next = 0; game.turns < turns; game.take()) {
+      const said: TurnCommands = log[next]?.turn === game.turns ? log[next++]! : { turn: game.turns, commands: [] };
+      game.play([{ commands: said.commands, bots: said.bots ?? [], hash: false }]);
+    }
     return game;
   }
 
-  /** Plays the next turn. The commands must have been through JSON, as they are on every other machine. */
-  step(commands: Command[]): SimEvent[] {
-    if (commands.length > 0) this.log.push({ turn: this.turns, commands });
-    this.turns++;
-    // A copy: the sim may keep a command's terms in its state and change them there, and the log must not change with it.
-    return this.sim.step(structuredClone(commands));
+  /** Makes the engine ready. `done` is called when turns can be taken; with playHere they can be at once, and it is not. */
+  open(done: () => void): void {
+    this.engine ??= this.create(this.sim, this.scenario, done);
+  }
+  close(): void {
+    this.engine?.close();
+    this.engine = null;
+    this.away = [];
+  }
+
+  /** The number of the first turn that has not been given to the engine. */
+  get next(): number {
+    return this.turns + this.away.length;
+  }
+  /** Commands of turns that are being played. */
+  get underway(): readonly Command[] {
+    return this.away.flatMap((t) => t.commands);
+  }
+
+  /** Begins to play the next turns. The commands must have been through JSON, as they are on every other machine. */
+  play(turns: TurnInput[]): void {
+    if (this.away.length > 0) throw new Error('turns are still being played');
+    this.open(() => {});
+    this.away = turns;
+    this.engine!.play(turns);
+  }
+
+  /** The turns that have been played since, each once. Until then state, log and `turns` stand where they stood. */
+  take(): Played[] {
+    const results = this.away.length > 0 ? this.engine?.take() : null;
+    if (!results) return [];
+    return this.away.splice(0).map((t, i) => {
+      const r = results[i]!;
+      const { turns: turn } = this;
+      if (t.commands.length > 0 || r.bots.length > 0) this.log.push({ turn, commands: t.commands, ...(r.bots.length > 0 ? { bots: [...r.bots] } : {}) });
+      this.turns++;
+      return { ...r, turn, commands: t.commands, own: t.bots === null };
+    });
   }
 
   control(seat: SeatId): SeatState['control'] | undefined {

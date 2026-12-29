@@ -5,6 +5,7 @@ import type { Command } from './commands';
 import type { SimEvent } from './events';
 import type { LineId, SeatId } from './ids';
 import type { Scenario } from './scenario';
+import type { BotAct } from './sim';
 import type { WorldState } from './state';
 
 /** Names a peer for the length of a session. */
@@ -76,12 +77,14 @@ export interface Lobby {
   leave(): void;
 }
 
-/** All commands of one lockstep turn, in seat order and then in the order they were sent. */
+/** One lockstep turn: the players' commands, in seat order and then in the order they were sent, and the acts of the bots. */
 export interface TurnCommands {
   /** The turn. */
   turn: number;
   /** Its commands. */
   commands: Command[];
+  /** What the bots did after them, as the host of that turn worked it out. Missing when they did nothing. */
+  bots?: BotAct[];
 }
 
 /** A replay: the seed and the command log give back the whole game. */
@@ -94,7 +97,7 @@ export interface Replay {
   seed: number;
   /** Seats as the game began. */
   seats: { seat: SeatId; name: string; line: LineId; bot: boolean }[];
-  /** Turns that carried commands; the others were empty. */
+  /** Turns in which somebody did something; the others were empty. */
   log: TurnCommands[];
   /** Turns played. */
   turns: number;
