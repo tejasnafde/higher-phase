@@ -158,15 +158,59 @@ function open(c: Ctx): RoundWork {
     home = table(s.regions.length, s.processes.length);
   }
 
+  const loan: { any: number; trained: number[] }[] = new Array(s.regions.length);
+  if (dirtyList) {
+    for (let i = 0; i < dirtyList.length; i += 1) {
+      loan[dirtyList[i]!] = { any: 0, trained: zeros(s.skills.length) };
+    }
+  } else {
+    for (let r = 0; r < s.regions.length; r += 1) {
+      loan[r] = { any: 0, trained: zeros(s.skills.length) };
+    }
+  }
+
+  let slots: number[];
+  let seats: number[];
+  let serviceSlots: number[][];
+  let serviceSeats: number[][];
+  if (scope && !scope.trainsDirty) {
+    const br = scope.baseRound;
+    slots = br.slotsOpen.slice();
+    seats = br.seatsOpen.slice();
+    for (let p = 0; p < s.paths.length; p += 1) {
+      if (scope.dirtyPaths[p]) {
+        slots[p] = Math.max(0, w.paths[p]!.freightSlots - slotsExpectedLost(c, p as PathId));
+        seats[p] = w.paths[p]!.passengerSeats;
+      }
+    }
+    serviceSlots = new Array(s.services.length);
+    serviceSeats = new Array(s.services.length);
+    for (let v = 0; v < s.services.length; v += 1) {
+      if (scope.dirtyServices[v]) {
+        const sv = s.services[v]!;
+        const len = routeOf(c, sv.id).length;
+        serviceSlots[v] = new Array<number>(len).fill(sv.freightSlots);
+        serviceSeats[v] = new Array<number>(len).fill(sv.passengerSeats);
+      } else {
+        serviceSlots[v] = br.serviceSlotsOpen[v]!.slice();
+        serviceSeats[v] = br.serviceSeatsOpen[v]!.slice();
+      }
+    }
+  } else {
+    slots = w.paths.map((p) => Math.max(0, p.freightSlots - slotsExpectedLost(c, p.id)));
+    seats = w.paths.map((p) => p.passengerSeats);
+    serviceSlots = s.services.map((v) => new Array<number>(routeOf(c, v.id).length).fill(v.freightSlots));
+    serviceSeats = s.services.map((v) => new Array<number>(routeOf(c, v.id).length).fill(v.passengerSeats));
+  }
+
   const rw: RoundWork = {
     round, free, seed, kept, pool, drawn, used, sown, sowing,
     staff: zeros(s.sites.length), trained,
-    loan: s.regions.map(() => ({ any: 0, trained: zeros(s.skills.length) })), home,
-    slots: w.paths.map((p) => Math.max(0, p.freightSlots - slotsExpectedLost(c, p.id))), seats: w.paths.map((p) => p.passengerSeats),
-    serviceSlots: s.services.map((v) => routeOf(c, v.id).map(() => v.freightSlots)),
-    serviceSeats: s.services.map((v) => routeOf(c, v.id).map(() => v.passengerSeats)),
+    loan, home,
+    slots, seats,
+    serviceSlots, serviceSeats,
     loads: [], fitters: [], cleared: [], worked: [], levy: zeros(s.regions.length), classes: [],
-    manifest: [], late, handling: s.regions.map(() => LARGE), crews: new Map(), still: new Map(), runs: new Map(), snap: c.snap ?? null,
+    manifest: [], late, handling: new Array<number>(s.regions.length).fill(LARGE), crews: new Map(), still: new Map(), runs: new Map(), snap: c.snap ?? null,
   };
   const seedCache = new Map<number, boolean>();
   const goodCount = goods;
@@ -222,16 +266,22 @@ function open(c: Ctx): RoundWork {
   }
   if (scope) {
     for (let p = 0; p < s.paths.length; p += 1) {
-      rw.slots[p] = Math.max(0, rw.slots[p]! - scope.cleanSlots[p]!);
-      rw.seats[p] = Math.max(0, rw.seats[p]! - scope.cleanSeats[p]!);
+      const cs = scope.cleanSlots[p]!;
+      if (cs > 0) rw.slots[p] = Math.max(0, rw.slots[p]! - cs);
+      const ct = scope.cleanSeats[p]!;
+      if (ct > 0) rw.seats[p] = Math.max(0, rw.seats[p]! - ct);
     }
     for (let v = 0; v < s.services.length; v += 1) {
-      const ss = rw.serviceSlots[v]!;
-      const cs = scope.cleanServiceSlots[v]!;
-      for (let l = 0; l < ss.length; l += 1) ss[l] = Math.max(0, ss[l]! - (cs[l] ?? 0));
-      const st = rw.serviceSeats[v]!;
-      const ct = scope.cleanServiceSeats[v]!;
-      for (let l = 0; l < st.length; l += 1) st[l] = Math.max(0, st[l]! - (ct[l] ?? 0));
+      const cs = scope.cleanServiceSlots[v];
+      if (cs) {
+        const ss = rw.serviceSlots[v]!;
+        for (let l = 0; l < ss.length; l += 1) ss[l] = Math.max(0, ss[l]! - (cs[l] ?? 0));
+      }
+      const ct = scope.cleanServiceSeats[v];
+      if (ct) {
+        const st = rw.serviceSeats[v]!;
+        for (let l = 0; l < st.length; l += 1) st[l] = Math.max(0, st[l]! - (ct[l] ?? 0));
+      }
     }
   }
   if (w.works) {
@@ -311,78 +361,151 @@ function travel(c: Ctx, rw: RoundWork, o: OrderState, shipKind: RecordedShipment
 function staffSites(c: Ctx, rw: RoundWork): void {
   const { s, w, scope } = c;
   const dirty = scope?.dirty ?? null;
+  const limits = w.planned.limits;
+  const hasLimits = limits.length > 0;
+  let hasCrewLoans = false;
+  for (let i = 0; i < w.orders.length; i += 1) {
+    if (w.orders[i]!.terms.kind === 'crewLoan') { hasCrewLoans = true; break; }
+  }
   const staffGroup = (g: WorldState['groups'][number]) => {
     const def = at(s.groups, g.id);
     const { here, all } = homeShare(c, g.id);
     if (all === 0) return;
-    const limit = w.planned.limits.find((l) => l.kind === 'week' && l.group === g.id);
+    let limitShifts = -1;
+    if (hasLimits) {
+      for (let i = 0; i < limits.length; i += 1) {
+        const l = limits[i]!;
+        if (l.kind === 'week' && l.group === g.id) { limitShifts = l.shifts; break; }
+      }
+    }
     const lines: { site: SiteId; shifts: number; project?: ProjectId }[] = [];
-    for (const sex of ['women', 'men'] as const) {
-      const own = g.week.filter((l) => l.sex === sex);
-      const asked = own.reduce((n, l) => n + (l.kind === 'assigned' ? l.shifts : 0), 0);
-      const most = limit?.kind === 'week' ? Math.floor((limit.shifts * def.crews[sex]) / ONE) : asked;
-      for (const l of own) {
+    const week = g.week;
+    const wLen = week.length;
+    let askedW = 0;
+    let askedM = 0;
+    for (let i = 0; i < wLen; i += 1) {
+      const l = week[i]!;
+      if (l.kind === 'assigned') {
+        if (l.sex === 'women') askedW += l.shifts;
+        else askedM += l.shifts;
+      }
+    }
+    const mostW = limitShifts >= 0 ? Math.floor((limitShifts * def.crews.women) / ONE) : askedW;
+    const mostM = limitShifts >= 0 ? Math.floor((limitShifts * def.crews.men) / ONE) : askedM;
+    const regionDirty = !dirty || dirty[def.region] === 1;
+    const homeRow = regionDirty ? at(rw.home, def.region) : null;
+    let hasProjects = false;
+    for (let sIdx = 0; sIdx < 2; sIdx += 1) {
+      const sex = sIdx === 0 ? 'women' : 'men';
+      const asked = sIdx === 0 ? askedW : askedM;
+      const most = sIdx === 0 ? mostW : mostM;
+      for (let i = 0; i < wLen; i += 1) {
+        const l = week[i]!;
+        if (l.sex !== sex) continue;
         if (l.kind === 'assigned' && l.site !== null) {
           let shifts = Math.floor((l.shifts * here) / all);
           if (most < asked) shifts = Math.floor((shifts * most) / asked);
-          lines.push(l.project === undefined ? { site: l.site, shifts } : { site: l.site, shifts, project: l.project });
-        } else if (l.kind === 'household' && l.process !== null && (!dirty || dirty[def.region])) {
-          const row = at(rw.home, def.region);
-          row[l.process] = at(row, l.process) + hereOf(c, def, l.shifts);
+          if (l.project === undefined) lines.push({ site: l.site, shifts });
+          else { lines.push({ site: l.site, shifts, project: l.project }); hasProjects = true; }
+        } else if (l.kind === 'household' && l.process !== null && homeRow) {
+          homeRow[l.process] = homeRow[l.process]! + hereOf(c, def, l.shifts);
         }
       }
     }
-    lines.sort((a, b) => a.site - b.site);
-    const wants = (l: (typeof lines)[number], skill: number) => tradeOf(c, l.project, skill);
-    for (const l of lines) {
-      if (l.project === undefined) {
-        if (!dirty || dirty[at(s.sites, l.site).region]) rw.staff[l.site] = at(rw.staff, l.site) + l.shifts;
-      } else if (!dirty || dirty[at(s.sites, l.site).region]) {
-        crewAt(c, rw, l.project).any += l.shifts;
+    if (lines.length > 1) lines.sort((a, b) => a.site - b.site);
+    for (let i = 0; i < lines.length; i += 1) {
+      const l = lines[i]!;
+      if (!dirty || dirty[at(s.sites, l.site).region]) {
+        if (l.project === undefined) rw.staff[l.site] = rw.staff[l.site]! + l.shifts;
+        else crewAt(c, rw, l.project).any += l.shifts;
       }
     }
-    for (const k of g.skills) {
-      const lent = w.orders.reduce((n, o) => n + (o.terms.kind === 'crewLoan' && o.terms.group === g.id && o.terms.skill === k.skill
-        && holds(o, rw.round) ? o.terms.crews : 0), 0);
+    const skills = g.skills;
+    for (let si = 0; si < skills.length; si += 1) {
+      const k = skills[si]!;
+      let lent = 0;
+      if (hasCrewLoans) {
+        for (let oi = 0; oi < w.orders.length; oi += 1) {
+          const o = w.orders[oi]!;
+          if (o.terms.kind === 'crewLoan' && o.terms.group === g.id && o.terms.skill === k.skill && holds(o, rw.round)) lent += o.terms.crews;
+        }
+      }
       let left = Math.floor((Math.max(0, k.crews - lent) * at(s.skills, k.skill).shiftsPerCrew) / ONE);
+      if (left <= 0) continue;
       // Those with a trade go to the building site that waits for it, then to their posts.
-      const inTurn = lines.some((l) => l.project !== undefined) ? [...lines.filter((l) => wants(l, k.skill) > 0), ...lines.filter((l) => l.project === undefined)] : lines;
-      for (const l of inTurn) {
-        const give = Math.min(left, l.shifts);
-        if (!dirty || dirty[at(s.sites, l.site).region]) {
-          const row = l.project === undefined ? at(rw.trained, l.site) : crewAt(c, rw, l.project).trained;
-          row[k.skill] = at(row, k.skill) + give;
+      if (hasProjects) {
+        for (let i = 0; i < lines.length && left > 0; i += 1) {
+          const l = lines[i]!;
+          if (l.project === undefined || tradeOf(c, l.project, k.skill) <= 0) continue;
+          const give = Math.min(left, l.shifts);
+          if (!dirty || dirty[at(s.sites, l.site).region]) {
+            const row = crewAt(c, rw, l.project).trained;
+            row[k.skill] = row[k.skill]! + give;
+          }
+          left -= give;
         }
-        left -= give;
+        for (let i = 0; i < lines.length && left > 0; i += 1) {
+          const l = lines[i]!;
+          if (l.project !== undefined) continue;
+          const give = Math.min(left, l.shifts);
+          if (!dirty || dirty[at(s.sites, l.site).region]) {
+            const row = rw.trained[l.site]!;
+            row[k.skill] = row[k.skill]! + give;
+          }
+          left -= give;
+        }
+      } else {
+        for (let i = 0; i < lines.length && left > 0; i += 1) {
+          const l = lines[i]!;
+          const give = Math.min(left, l.shifts);
+          if (!dirty || dirty[at(s.sites, l.site).region]) {
+            const row = rw.trained[l.site]!;
+            row[k.skill] = row[k.skill]! + give;
+          }
+          left -= give;
+        }
       }
     }
   };
   if (dirty) {
     for (let i = 0; i < scope!.dirtyList.length; i += 1) {
-      for (const gid of c.ix.groupsOf[scope!.dirtyList[i]!]!) staffGroup(at(w.groups, gid));
+      const gids = c.ix.groupsOf[scope!.dirtyList[i]!]!;
+      for (let j = 0; j < gids.length; j += 1) staffGroup(w.groups[gids[j]!]!);
     }
     // Check if any clean group staffs a project in a dirty region (railGangs).
     if (w.works && w.works.projects.length > 0) {
-      for (let gi = 0; gi < w.groups.length; gi += 1) {
-        const g = w.groups[gi]!;
-        if (dirty[at(s.groups, g.id).region]) continue;
-        if (g.week.some((l) => l.project !== undefined && l.site !== null && dirty[at(s.sites, l.site).region])) staffGroup(g);
+      let hasDirtyLineProject = false;
+      for (let i = 0; i < w.works.projects.length; i += 1) {
+        const p = w.works.projects[i]!;
+        if (p.what.kind === 'line' && dirty[at(s.sites, p.site).region]) { hasDirtyLineProject = true; break; }
+      }
+      if (hasDirtyLineProject) {
+        for (let gi = 0; gi < w.groups.length; gi += 1) {
+          const g = w.groups[gi]!;
+          if (dirty[at(s.groups, g.id).region]) continue;
+          for (let li = 0; li < g.week.length; li += 1) {
+            const l = g.week[li]!;
+            if (l.project !== undefined && l.site !== null && dirty[at(s.sites, l.site).region]) { staffGroup(g); break; }
+          }
+        }
       }
     }
   } else {
-    for (const g of w.groups) staffGroup(g);
+    for (let gi = 0; gi < w.groups.length; gi += 1) staffGroup(w.groups[gi]!);
   }
-  for (const o of w.orders) {
-    if (o.terms.kind !== 'crewLoan' || !holds(o, rw.round)) continue;
-    if (dirty && !dirty[o.terms.to]) continue;
-    const { group, skill, to, crews } = o.terms;
-    const { all } = homeShare(c, group);
-    const assigned = at(w.groups, group).week.reduce((n, l) => n + (l.kind === 'assigned' ? l.shifts : 0), 0);
-    const each = skill !== null ? at(s.skills, skill).shiftsPerCrew : all === 0 ? 0 : Math.floor((assigned * ONE) / all);
-    const shifts = Math.floor((crews * each) / ONE);
-    const pool = at(rw.loan, to);
-    pool.any += shifts;
-    if (skill !== null) pool.trained[skill] = at(pool.trained, skill) + shifts;
+  if (hasCrewLoans) {
+    for (const o of w.orders) {
+      if (o.terms.kind !== 'crewLoan' || !holds(o, rw.round)) continue;
+      if (dirty && !dirty[o.terms.to]) continue;
+      const { group, skill, to, crews } = o.terms;
+      const { all } = homeShare(c, group);
+      const assigned = at(w.groups, group).week.reduce((n, l) => n + (l.kind === 'assigned' ? l.shifts : 0), 0);
+      const each = skill !== null ? at(s.skills, skill).shiftsPerCrew : all === 0 ? 0 : Math.floor((assigned * ONE) / all);
+      const shifts = Math.floor((crews * each) / ONE);
+      const pool = at(rw.loan, to);
+      pool.any += shifts;
+      if (skill !== null) pool.trained[skill] = at(pool.trained, skill) + shifts;
+    }
   }
   if (c.bump?.kind === 'shifts') rw.staff[c.bump.site] = at(rw.staff, c.bump.site) + ONE;
 }
@@ -756,8 +879,14 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment, shipKind: RecordedShipment['ki
   if (left > 0) c.ev.push({ type: 'dispatched', receipt: receipt.id, good: m.good, amount: F(left), service: m.service });
   let recShip: RecordedShipment | undefined;
   if (rec || scope) {
+    let legIndices: number[] | undefined;
+    if (rec) {
+      const route = routeOf(c, m.service);
+      legIndices = new Array<number>(legs.length);
+      for (let li = 0; li < legs.length; li += 1) legIndices[li] = route.indexOf(legs[li]!);
+    }
     recShip = {
-      key: shipKey, kind: shipKind, order: m.order, pledge: m.pledge, service: m.service, from: m.from, to: m.to, good: m.good, legs,
+      key: shipKey, kind: shipKind, order: m.order, pledge: m.pledge, service: m.service, from: m.from, to: m.to, good: m.good, legs, legIndices,
       ordered: m.ordered, there, fits, left, slotsUsed: people ? 0 : usedUnits, seatsUsed: people ? usedUnits : 0,
       received: 0, waits: 0, kitId: m.kit?.id ?? null, handlingFromDelta, handlingToDelta, people,
     };
@@ -871,7 +1000,11 @@ function moveKit(c: Ctx, rw: RoundWork, o: OrderState, t: KitTerms, taken: KitId
       return;
     }
     occupy(c, rw, ride.v, ride.legs, 'seats', fitting.seats);
-    if (c.rec) c.rec.fitterSeats.push({ order: o.id, service: ride.v, legs: ride.legs, seats: fitting.seats });
+    if (c.rec) {
+      const route = routeOf(c, ride.v);
+      const legIndices = ride.legs.map((p) => route.indexOf(p));
+      c.rec.fitterSeats.push({ order: o.id, service: ride.v, legs: ride.legs, legIndices, seats: fitting.seats });
+    }
     if (c.scope) c.scope.actualFitterSeats.push({ order: o.id, service: ride.v, legs: ride.legs, seats: fitting.seats });
     if (w.works && c.ix.seats !== null) rw.manifest.push({ service: ride.v, order: o.id, good: c.ix.seats, amount: fitting.seats, ordered: fitting.seats, from, to: target.region });
   }

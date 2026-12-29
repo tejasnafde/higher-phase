@@ -11,7 +11,7 @@ import { TURNS_PER_ROUND } from '../shared/constants';
 import type { OrderId, ServiceId } from '../shared/ids';
 import type { Scenario } from '../shared/scenario';
 import type { TrainState } from '../shared/works';
-import { at, copy, F, ONE, routeOf, stopsOf, type Ctx, type JourneyLeg } from './base';
+import { at, cloneWorldForReplay, F, ONE, routeOf, stopsOf, type Ctx, type JourneyLeg } from './base';
 import { closures, isClosed } from './conditions';
 import { workRound } from './round';
 
@@ -187,7 +187,7 @@ export function lateTrains(c: Ctx): ServiceId[] {
   const key = lateKey(c);
   const before = known.get(key);
   if (before) return [...before];
-  const w = { ...c.w, works: { ...works, trains: copy(works.trains) }, services, clock };
+  const w = { ...c.w, works: { ...works, trains: works.trains.map((t) => ({ ...t, loads: t.loads.map((l) => ({ ...l })) })) }, services, clock };
   const d: Ctx = { ...c, w, ev: [] };
   timetable(d);
   const legs = journeys(d);
@@ -208,7 +208,7 @@ export function runTrains(c: Ctx, from: number, to: number): void {
     tick(c, t, legs, (train) => leaving.push(train));
     if (leaving.length === 0) continue;
     // What it carries is what the ledger would load now: the round is worked on a copy and the copy thrown away.
-    const w = copy({ ...c.w, minutes: [], shortages: [] });
+    const w = cloneWorldForReplay(c.w, false);
     for (const x of w.works?.trains ?? []) if (leaving.some((l) => l.service === x.service)) x.status = 'loading';
     w.clock.progress = t - 1;
     const books = workRound({ s: c.s, ix: c.ix, w, ev: [], trace: null, bump: null });

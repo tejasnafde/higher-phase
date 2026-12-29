@@ -4,7 +4,7 @@ import type { Act, Command, PlanningAct } from '../shared/commands';
 import type { DraftId, PathId, RegionId, SeatId, ServiceId, SiteId } from '../shared/ids';
 import type { Scenario } from '../shared/scenario';
 import type { BotReason, Comparison, DraftTerms, KitReason, SowingNeed, SowingReason, WorldState } from '../shared/state';
-import { at, copy, F, indexOf, legsOf, ONE, type Ctx } from './base';
+import { at, cloneWorld, F, indexOf, legsOf, ONE, type Ctx } from './base';
 import { comparisonOf, missedIn, replay, replayDraft, type Replay } from './planner';
 import { applyPlanning } from './planning';
 
@@ -46,7 +46,7 @@ export class Desk {
   /** What the plan sends on to other cities in a round, as the bot found it. */
   readonly sends: number;
   constructor(state: WorldState, readonly s: Scenario, readonly seat: SeatId) {
-    this.c = { s, ix: indexOf(s), w: copy(state), ev: [], trace: null, bump: null };
+    this.c = { s, ix: indexOf(s), w: cloneWorld(state), ev: [], trace: null, bump: null };
     this.sends = this.w.planned.spare?.cities ?? 0;
     this.setAside();
   }

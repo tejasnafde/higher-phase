@@ -4,10 +4,12 @@
 import type { Fixed } from '../shared/fixed';
 import type { PathId, RegionId, ServiceId, SiteId } from '../shared/ids';
 import type { Scenario } from '../shared/scenario';
-import type { WorldState } from '../shared/state';
-import type { TrainState } from '../shared/works';
+import type {
+  GroupState, KitState, OrderState, PathState, RegionState, ServiceState, SiteState, StockState, WorldState,
+} from '../shared/state';
+import type { BuildingState, ProjectState, StretchState, TrackState, TrainState } from '../shared/works';
 import {
-  at, cloneWorldForReplay, copy, F, indexOf, routeOf,
+  at, cloneTrace, cloneWorldForReplay, F, indexOf, routeOf,
   type BaseRecorder, type Bump, type Ctx, type RecordedShipment, type RoundScope, type Trace,
 } from './base';
 import { closeRound } from './close';
@@ -52,13 +54,29 @@ export interface BaseReplay {
   endTrace: Trace;
 }
 
+/** Fast O(1) header check: whether `base` is from the same scenario, round, turn, and clock state as `state`. */
+export function canUseBase(state: WorldState, s: Scenario, base: BaseReplay | null): boolean {
+  if (base === null || base.s !== s) return false;
+  const b = base.input;
+  if (state.rng !== b.rng || (state.end === null) !== (b.end === null)) return false;
+  if (state.end !== null && b.end !== null && !sameFlatObj(state.end, b.end)) return false;
+  if (state.scenario.key !== b.scenario.key || state.scenario.version !== b.scenario.version) return false;
+  if (!!state.works !== !!b.works) return false;
+  const ac = state.clock;
+  const bc = b.clock;
+  const aPhase = ac.phase === 'congress' ? 'dispatch' : ac.phase;
+  return ac.round === bc.round && ac.progress === bc.progress && ac.speed === bc.speed
+    && ac.stage === bc.stage && ac.turn === bc.turn && aPhase === bc.phase;
+}
+
 /**
  * Exact structural equality between a live WorldState `a` and a normalised BaseReplay input `b`.
  * Checks every replay-relevant field (all fields except minutes, shortages, harvests,
  * seat readyStage, actual.stock [compared against a.reported.stock], non-transit receipts, and works.stalls).
  */
 export function sameReplayInput(a: WorldState, b: WorldState): boolean {
-  if (a.rng !== b.rng || a.end !== b.end) return false;
+  if (a.rng !== b.rng || (a.end === null) !== (b.end === null)) return false;
+  if (a.end !== null && b.end !== null && !sameFlatObj(a.end, b.end)) return false;
   if (a.scenario.key !== b.scenario.key || a.scenario.version !== b.scenario.version) return false;
   const ac = a.clock;
   const bc = b.clock;
@@ -66,64 +84,348 @@ export function sameReplayInput(a: WorldState, b: WorldState): boolean {
   const bPhase = bc.phase === 'congress' ? 'dispatch' : bc.phase;
   if (ac.round !== bc.round || ac.progress !== bc.progress || ac.speed !== bc.speed || ac.stage !== bc.stage || ac.turn !== bc.turn || aPhase !== bPhase) return false;
   if (!sameFlatObj(a.nextIds, b.nextIds)) return false;
-  if (!sameFlatObj(a.commonRules, b.commonRules)) return false;
-
-  // actual.stock of b was cloned from reported.stock; compare a.reported.stock vs b.actual.stock.
+  if (!sameCommonRules(a.commonRules, b.commonRules)) return false;
   if (!sameStockTable(a.reported.stock, b.actual.stock)) return false;
-  if (!sameObjArray(a.actual.runs, b.actual.runs)) return false;
-  if (!sameObjArray(a.actual.transit, b.actual.transit)) return false;
-  if (a.actual.remainders.length !== b.actual.remainders.length) return false;
-  for (let i = 0; i < a.actual.remainders.length; i += 1) {
-    if (a.actual.remainders[i]!.key !== b.actual.remainders[i]!.key || a.actual.remainders[i]!.value !== b.actual.remainders[i]!.value) return false;
-  }
-
-  // Active receipts matching transit.
-  const transitLen = a.actual.transit.length;
-  if (transitLen === 0) {
-    if (b.receipts.length !== 0) return false;
-  } else {
-    const ids = new Set(a.actual.transit.map((t) => t.receipt));
-    let bi = 0;
-    for (let i = 0; i < a.receipts.length; i += 1) {
-      const r = a.receipts[i]!;
-      if (!ids.has(r.id)) continue;
-      if (bi >= b.receipts.length || !sameFlatObj(r, b.receipts[bi]!)) return false;
-      bi += 1;
-    }
-    if (bi !== b.receipts.length) return false;
-  }
-
+  if (!sameRuns(a.actual.runs, b.actual.runs)) return false;
+  if (!sameTransit(a.actual.transit, b.actual.transit)) return false;
+  if (!sameRemainders(a.actual.remainders, b.actual.remainders)) return false;
+  if (!sameActiveReceipts(a, b)) return false;
   if (!sameSeats(a.seats, b.seats)) return false;
   if (!samePlanned(a.planned, b.planned)) return false;
-  if (!sameDeep(a.regions, b.regions)) return false;
-  if (!sameDeep(a.sites, b.sites)) return false;
-  if (!sameDeep(a.groups, b.groups)) return false;
-  if (!sameDeep(a.paths, b.paths)) return false;
-  if (!sameDeep(a.services, b.services)) return false;
-  if (!sameDeep(a.stocks, b.stocks)) return false;
-  if (!sameDeep(a.goods, b.goods)) return false;
-  if (!sameDeep(a.orders, b.orders)) return false;
+  if (a.regions.length !== b.regions.length) return false;
+  for (let i = 0; i < a.regions.length; i += 1) if (!sameRegion(a.regions[i]!, b.regions[i]!)) return false;
+  if (a.sites.length !== b.sites.length) return false;
+  for (let i = 0; i < a.sites.length; i += 1) if (!sameSite(a.sites[i]!, b.sites[i]!)) return false;
+  if (a.groups.length !== b.groups.length) return false;
+  for (let i = 0; i < a.groups.length; i += 1) if (!sameGroup(a.groups[i]!, b.groups[i]!)) return false;
+  if (a.paths.length !== b.paths.length) return false;
+  for (let i = 0; i < a.paths.length; i += 1) if (!samePath(a.paths[i]!, b.paths[i]!)) return false;
+  if (a.services.length !== b.services.length) return false;
+  for (let i = 0; i < a.services.length; i += 1) if (!sameService(a.services[i]!, b.services[i]!)) return false;
+  if (!sameStocks(a.stocks, b.stocks)) return false;
+  if (!sameGoods(a.goods, b.goods)) return false;
+  if (a.orders.length !== b.orders.length) return false;
+  for (let i = 0; i < a.orders.length; i += 1) if (!sameOrder(a.orders[i]!, b.orders[i]!)) return false;
   if (!sameDeep(a.pledges, b.pledges)) return false;
-  if (!sameDeep(a.kits, b.kits)) return false;
+  if (a.kits.length !== b.kits.length) return false;
+  for (let i = 0; i < a.kits.length; i += 1) if (!sameKit(a.kits[i]!, b.kits[i]!)) return false;
   if (!sameDeep(a.claims, b.claims)) return false;
   if (!sameDeep(a.planning, b.planning)) return false;
   if (!sameDeep(a.proposals, b.proposals)) return false;
   if (!sameDeep(a.powers, b.powers)) return false;
   if (!sameDeep(a.conditions, b.conditions)) return false;
-  if (!sameDeep(a.sentOn, b.sentOn)) return false;
-  if (!sameDeep(a.missedByYear, b.missedByYear)) return false;
+  if (!sameSentOn(a.sentOn, b.sentOn)) return false;
+  if (!sameNumArrOpt(a.missedByYear, b.missedByYear)) return false;
   if (!sameDeep(a.waitingAppeals, b.waitingAppeals)) return false;
   if ((a.congress === null) !== (b.congress === null)) return false;
   if (a.congress && b.congress && !sameDeep(a.congress.appeals, b.congress.appeals)) return false;
-
   if (!!a.works !== !!b.works) return false;
   if (a.works && b.works) {
     if (!sameFlatObj(a.works.nextIds, b.works.nextIds)) return false;
-    if (!sameDeep(a.works.projects, b.works.projects)) return false;
-    if (!sameDeep(a.works.buildings, b.works.buildings)) return false;
-    if (!sameDeep(a.works.tracks, b.works.tracks)) return false;
-    if (!sameDeep(a.works.stretches, b.works.stretches)) return false;
-    if (!sameDeep(a.works.trains, b.works.trains)) return false;
+    if (a.works.projects.length !== b.works.projects.length) return false;
+    for (let i = 0; i < a.works.projects.length; i += 1) if (!sameProject(a.works.projects[i]!, b.works.projects[i]!)) return false;
+    if (a.works.buildings.length !== b.works.buildings.length) return false;
+    for (let i = 0; i < a.works.buildings.length; i += 1) if (!sameBuilding(a.works.buildings[i]!, b.works.buildings[i]!)) return false;
+    if (a.works.tracks.length !== b.works.tracks.length) return false;
+    for (let i = 0; i < a.works.tracks.length; i += 1) if (!sameTrack(a.works.tracks[i]!, b.works.tracks[i]!)) return false;
+    if (a.works.stretches.length !== b.works.stretches.length) return false;
+    for (let i = 0; i < a.works.stretches.length; i += 1) if (!sameStretch(a.works.stretches[i]!, b.works.stretches[i]!)) return false;
+    if (!sameTrains(a.works.trains, b.works.trains)) return false;
+  }
+  return true;
+}
+
+function sameNumArr(a: readonly number[], b: readonly number[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function sameNumArrOpt(a: readonly number[] | undefined, b: readonly number[] | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return sameNumArr(a, b);
+}
+
+function sameQtyArr(a: readonly { good: number; amount: number }[], b: readonly { good: number; amount: number }[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i]!.good !== b[i]!.good || a[i]!.amount !== b[i]!.amount) return false;
+  }
+  return true;
+}
+
+function sameCommonRules(a: WorldState['commonRules'], b: WorldState['commonRules']): boolean {
+  if (a === b) return true;
+  return a.votingRule === b.votingRule && a.workingDay === b.workingDay && a.custody === b.custody
+    && a.startsSuspended === b.startsSuspended && sameNumArr(a.noCollectionIn, b.noCollectionIn);
+}
+
+function sameRuns(a: WorldState['actual']['runs'], b: WorldState['actual']['runs']): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]!;
+    const y = b[i]!;
+    if (x.id !== y.id || x.site !== y.site || x.process !== y.process || x.runs !== y.runs
+      || x.startedRound !== y.startedRound || x.postsRound !== y.postsRound) return false;
+  }
+  return true;
+}
+
+function sameTransit(a: WorldState['actual']['transit'], b: WorldState['actual']['transit']): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]!;
+    const y = b[i]!;
+    if (x.receipt !== y.receipt || x.amount !== y.amount || x.arrivesRound !== y.arrivesRound || x.waits !== y.waits) return false;
+  }
+  return true;
+}
+
+function sameRemainders(a: WorldState['actual']['remainders'], b: WorldState['actual']['remainders']): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i]!.key !== b[i]!.key || a[i]!.value !== b[i]!.value) return false;
+  }
+  return true;
+}
+
+function sameActiveReceipts(a: WorldState, b: WorldState): boolean {
+  const transitLen = a.actual.transit.length;
+  if (transitLen === 0) return b.receipts.length === 0;
+  const ids = new Set<number>();
+  for (let i = 0; i < transitLen; i += 1) ids.add(a.actual.transit[i]!.receipt);
+  let bi = 0;
+  for (let i = 0; i < a.receipts.length; i += 1) {
+    const r = a.receipts[i]!;
+    if (!ids.has(r.id)) continue;
+    if (bi >= b.receipts.length) return false;
+    const br = b.receipts[bi]!;
+    if (r.id !== br.id || r.order !== br.order || r.pledge !== br.pledge || r.good !== br.good
+      || r.from !== br.from || r.to !== br.to || r.service !== br.service || r.round !== br.round
+      || r.ordered !== br.ordered || r.sent !== br.sent || r.received !== br.received
+      || r.receivedLate !== br.receivedLate || r.store !== br.store) return false;
+    bi += 1;
+  }
+  return bi === b.receipts.length;
+}
+
+function sameStocks(a: readonly StockState[], b: readonly StockState[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]!;
+    const y = b[i]!;
+    if (x.id !== y.id || x.level !== y.level || x.insideLimit !== y.insideLimit || x.crossed !== y.crossed
+      || !sameNumArr(x.byRegion, y.byRegion)) return false;
+  }
+  return true;
+}
+
+function sameGoods(a: WorldState['goods'], b: WorldState['goods']): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]!;
+    const y = b[i]!;
+    if (x.id !== y.id || x.traded !== y.traded || x.tokenPrice !== y.tokenPrice
+      || x.uptake.attended !== y.uptake.attended || x.uptake.unmet !== y.uptake.unmet || x.uptake.leftOver !== y.uptake.leftOver
+      || !sameNumArr(x.freeIn, y.freeIn)) return false;
+  }
+  return true;
+}
+
+function sameSentOn(a: WorldState['sentOn'], b: WorldState['sentOn']): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i]!.round !== b[i]!.round || a[i]!.amount !== b[i]!.amount) return false;
+  }
+  return true;
+}
+
+function sameRegion(a: RegionState, b: RegionState): boolean {
+  if (a === b) return true;
+  if (a.id !== b.id || a.seat !== b.seat || a.standing !== b.standing
+    || a.popularAuthority !== b.popularAuthority || a.coerciveReach !== b.coerciveReach
+    || a.roundsBelowFloor !== b.roundsBelowFloor || a.amnestyClosedUntil !== b.amnestyClosedUntil) return false;
+  if (a.dead.hunger !== b.dead.hunger || a.dead.fighting !== b.dead.fighting
+    || a.dead.disease !== b.dead.disease || a.dead.accident !== b.dead.accident) return false;
+  const ac = a.control;
+  const bc = b.control;
+  if (ac.disposesOfSurplus !== bc.disposesOfSurplus || ac.dismissesLabour !== bc.dismissesLabour
+    || ac.controlsSuccession !== bc.controlsSuccession || ac.tradesMeansOfProduction !== bc.tradesMeansOfProduction) return false;
+  if ((a.district === null) !== (b.district === null)) return false;
+  if (a.district && b.district) {
+    const ad = a.district;
+    const bd = b.district;
+    if (ad.state !== bd.state || ad.roundsWinning !== bd.roundsWinning || ad.mealsAtFloor !== bd.mealsAtFloor
+      || ad.councilSits !== bd.councilSits || ad.nothingTaken !== bd.nothingTaken || ad.outsideColumnGone !== bd.outsideColumnGone) return false;
+  }
+  if (a.tenure.length !== b.tenure.length) return false;
+  for (let i = 0; i < a.tenure.length; i += 1) {
+    if (a.tenure[i]!.form !== b.tenure[i]!.form || a.tenure[i]!.share !== b.tenure[i]!.share) return false;
+  }
+  return true;
+}
+
+function sameSite(a: SiteState, b: SiteState): boolean {
+  if (a === b) return true;
+  if (a.id !== b.id || a.technique !== b.technique || a.trouble !== b.trouble
+    || a.mastery.roundsWorked !== b.mastery.roundsWorked || a.mastery.rate !== b.mastery.rate) return false;
+  const ag = a.governance;
+  const bg = b.governance;
+  if (ag.direction !== bg.direction || ag.chosenBy !== bg.chosenBy || ag.recallable !== bg.recallable
+    || ag.floorShifts !== bg.floorShifts || ag.incentive !== bg.incentive || ag.pieceRates !== bg.pieceRates) return false;
+  if (a.reserves.length !== b.reserves.length) return false;
+  for (let i = 0; i < a.reserves.length; i += 1) {
+    const ar = a.reserves[i]!;
+    const br = b.reserves[i]!;
+    if (ar.good !== br.good || ar.amount !== br.amount || ar.purpose !== br.purpose) return false;
+  }
+  return true;
+}
+
+function sameGroup(a: GroupState, b: GroupState): boolean {
+  if (a === b) return true;
+  if (a.id !== b.id || a.here !== b.here || a.certificates !== b.certificates || a.goodwill !== b.goodwill
+    || a.weekPerCrew.women !== b.weekPerCrew.women || a.weekPerCrew.men !== b.weekPerCrew.men
+    || a.freeTime.women !== b.freeTime.women || a.freeTime.men !== b.freeTime.men) return false;
+  if (a.week.length !== b.week.length) return false;
+  for (let i = 0; i < a.week.length; i += 1) {
+    const x = a.week[i]!;
+    const y = b.week[i]!;
+    if (x.sex !== y.sex || x.kind !== y.kind || x.site !== y.site || x.process !== y.process
+      || x.shifts !== y.shifts || x.project !== y.project) return false;
+  }
+  if (a.skills.length !== b.skills.length) return false;
+  for (let i = 0; i < a.skills.length; i += 1) {
+    if (a.skills[i]!.skill !== b.skills[i]!.skill || a.skills[i]!.crews !== b.skills[i]!.crews) return false;
+  }
+  if (a.away.length !== b.away.length) return false;
+  for (let i = 0; i < a.away.length; i += 1) {
+    const x = a.away[i]!;
+    const y = b.away[i]!;
+    if (x.crews !== y.crews || x.where !== y.where || x.until !== y.until) return false;
+    if ((x.class === undefined) !== (y.class === undefined)) return false;
+    if (x.class && y.class && (x.class.skill !== y.class.skill || x.class.site !== y.class.site)) return false;
+  }
+  if (!sameQtyArr(a.served, b.served) || !sameQtyArr(a.missed, b.missed)) return false;
+  if (a.access.length !== b.access.length) return false;
+  for (let i = 0; i < a.access.length; i += 1) {
+    if (a.access[i]!.good !== b.access[i]!.good || a.access[i]!.share !== b.access[i]!.share) return false;
+  }
+  return true;
+}
+
+function samePath(a: PathState, b: PathState): boolean {
+  if (a === b) return true;
+  if (a.id !== b.id || a.freightSlots !== b.freightSlots || a.passengerSeats !== b.passengerSeats) return false;
+  if ((a.closedBy === null) !== (b.closedBy === null)) return false;
+  if (a.closedBy && b.closedBy) {
+    if (a.closedBy.kind !== b.closedBy.kind) return false;
+    if (a.closedBy.kind === 'band' && b.closedBy.kind === 'band' && a.closedBy.band !== b.closedBy.band) return false;
+  }
+  if (a.reserved.length !== b.reserved.length) return false;
+  for (let i = 0; i < a.reserved.length; i += 1) {
+    const x = a.reserved[i]!;
+    const y = b.reserved[i]!;
+    if (x.order !== y.order || x.pledge !== y.pledge || x.slots !== y.slots || x.seats !== y.seats || x.round !== y.round) return false;
+  }
+  return true;
+}
+
+function sameService(a: ServiceState, b: ServiceState): boolean {
+  if (a === b) return true;
+  if (a.id !== b.id || a.runs !== b.runs || a.window !== b.window || a.priority !== b.priority) return false;
+  if (!sameNumArrOpt(a.route, b.route)) return false;
+  if ((a.asks?.length ?? 0) !== (b.asks?.length ?? 0)) return false;
+  if (a.asks && b.asks && a.asks.length > 0 && !sameDeep(a.asks, b.asks)) return false;
+  return true;
+}
+
+function sameOrder(a: OrderState, b: OrderState): boolean {
+  if (a === b) return true;
+  if (a.id !== b.id || a.giver !== b.giver || a.recipient !== b.recipient || a.basis !== b.basis
+    || a.firstRound !== b.firstRound || a.lastRound !== b.lastRound || a.status !== b.status
+    || a.claim !== b.claim || a.title !== b.title) return false;
+  if (!sameNumArr(a.signedBy, b.signedBy)) return false;
+  const ta = a.terms;
+  const tb = b.terms;
+  if (ta.kind !== tb.kind) return false;
+  if (ta.kind === 'delivery' && tb.kind === 'delivery') {
+    return ta.good === tb.good && ta.from === tb.from && ta.to === tb.to && ta.service === tb.service && sameNumArr(ta.byRound, tb.byRound);
+  }
+  if (ta.kind === 'travel' && tb.kind === 'travel') {
+    return ta.from === tb.from && ta.to === tb.to && ta.service === tb.service && sameNumArr(ta.byRound, tb.byRound);
+  }
+  if (ta.kind === 'kit' && tb.kind === 'kit') {
+    return ta.kitType === tb.kitType && ta.site === tb.site && ta.technique === tb.technique
+      && ta.way === tb.way && ta.custody === tb.custody && ta.service === tb.service && ta.project === tb.project;
+  }
+  if (ta.kind === 'crewLoan' && tb.kind === 'crewLoan') {
+    return ta.group === tb.group && ta.skill === tb.skill && ta.to === tb.to && ta.crews === tb.crews;
+  }
+  return sameFlatObj(ta, tb);
+}
+
+function sameKit(a: KitState, b: KitState): boolean {
+  if (a === b) return true;
+  if (a.id !== b.id || a.kitType !== b.kitType || a.status !== b.status || a.site !== b.site
+    || a.technique !== b.technique || a.readyRound !== b.readyRound || a.way !== b.way
+    || a.custody !== b.custody || a.project !== b.project) return false;
+  const al = a.lamps;
+  const bl = b.lamps;
+  return al.noClaimRenewed === bl.noClaimRenewed && al.localNeedFirst === bl.localNeedFirst
+    && al.localCrew === bl.localCrew && al.localParts === bl.localParts && al.openDrawings === bl.openDrawings;
+}
+
+function sameStretch(a: StretchState, b: StretchState): boolean {
+  return a === b || (a.id === b.id && a.tracks === b.tracks && a.loops === b.loops && a.damage === b.damage);
+}
+
+function sameBuilding(a: BuildingState, b: BuildingState): boolean {
+  return a === b || (a.id === b.id && a.type === b.type && a.site === b.site && a.use === b.use
+    && a.builtRound === b.builtRound && a.idle === b.idle
+    && a.spot.ground === b.spot.ground && a.spot.x === b.spot.x && a.spot.y === b.spot.y && a.spot.turn === b.spot.turn);
+}
+
+function sameTrack(a: TrackState, b: TrackState): boolean {
+  return a === b || (a.id === b.id && a.work === b.work && a.builtRound === b.builtRound
+    && a.spot.ground === b.spot.ground && a.spot.x === b.spot.x && a.spot.y === b.spot.y
+    && a.spot.turn === b.spot.turn && a.spot.length === b.spot.length);
+}
+
+function sameProject(a: ProjectState, b: ProjectState): boolean {
+  if (a === b) return true;
+  if (a.id !== b.id || a.site !== b.site || a.seat !== b.seat || a.placedRound !== b.placedRound
+    || a.status !== b.status || a.stage !== b.stage || a.done !== b.done || a.kit !== b.kit
+    || a.shiftsLast !== b.shiftsLast || a.rank !== b.rank) return false;
+  if (!sameQtyArr(a.delivered, b.delivered) || !sameQtyArr(a.used, b.used)) return false;
+  if (!sameDeep(a.what, b.what)) return false;
+  return true;
+}
+
+function sameTrains(a: readonly TrainState[], b: readonly TrainState[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i]!;
+    const y = b[i]!;
+    if (x.service !== y.service || x.status !== y.status || x.leavesAt !== y.leavesAt || x.arrivesAt !== y.arrivesAt
+      || x.path !== y.path || x.stretch !== y.stretch || x.along !== y.along || x.behind !== y.behind || x.seats !== y.seats) return false;
+    if (x.loads.length !== y.loads.length) return false;
+    for (let j = 0; j < x.loads.length; j += 1) {
+      const lx = x.loads[j]!;
+      const ly = y.loads[j]!;
+      if (lx.order !== ly.order || lx.good !== ly.good || lx.amount !== ly.amount || lx.ordered !== ly.ordered
+        || lx.from !== ly.from || lx.to !== ly.to || lx.pledge !== ly.pledge || lx.store !== ly.store) return false;
+    }
   }
   return true;
 }
@@ -311,7 +613,7 @@ export function buildBaseReplay(state: WorldState, s: Scenario): BaseReplay {
   };
 }
 
-interface DirtyInit {
+export interface DirtyInit {
   dirty: Uint8Array;
   dirtyServices: Uint8Array;
   dirtyPaths: Uint8Array;
@@ -325,8 +627,12 @@ interface DirtyInit {
   anyDiff: boolean;
 }
 
-/** Diffs `w` (after `prepare(c)`) against `base0` (base.roundStart[0]) to find all touched regions, services, and paths. */
-function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | null): DirtyInit {
+/**
+ * Self-contained diff of `w` against `base0` (`base.input`) to find all touched regions,
+ * services, paths, orders, kits, or global changes. When `useReported` is true, compares
+ * `w.reported.stock` against `base0.actual.stock` (for pre-clone plain checks).
+ */
+export function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | null, useReported = false): DirtyInit {
   const ix = indexOf(s);
   const R = s.regions.length;
   const dirty = new Uint8Array(R);
@@ -358,17 +664,40 @@ function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | n
     }
   };
 
-  if (w.end !== base0.end || w.clock.round !== base0.clock.round || w.clock.progress !== base0.clock.progress) globalDirty = true;
-  if (!sameFlatObj(w.commonRules, base0.commonRules)) globalDirty = true;
-  if (!sameDeep(w.powers, base0.powers)) globalDirty = true;
-  if (!sameDeep(w.conditions, base0.conditions)) globalDirty = true;
-  if (!sameDeep(w.claims, base0.claims)) globalDirty = true;
-  if (!sameDeep(w.proposals, base0.proposals)) globalDirty = true;
-  if (!sameDeep(w.pledges, base0.pledges)) globalDirty = true;
-  if (!sameDeep(w.goods, base0.goods)) globalDirty = true;
-  if (!sameDeep(w.paths, base0.paths)) globalDirty = true;
-  if (!sameSeats(w.seats, base0.seats)) globalDirty = true;
-  if (!sameDeep(w.actual.transit, base0.actual.transit)) globalDirty = true;
+  // Global / round-level invariants: if any differ, mark globalDirty immediately.
+  if (w.rng !== base0.rng || (w.end === null) !== (base0.end === null) || !!w.works !== !!base0.works
+    || w.clock.round !== base0.clock.round || w.clock.progress !== base0.clock.progress
+    || w.clock.speed !== base0.clock.speed || w.clock.stage !== base0.clock.stage || w.clock.turn !== base0.clock.turn
+    || (w.clock.phase === 'congress' ? 'dispatch' : w.clock.phase) !== base0.clock.phase) globalDirty = true;
+  if (!globalDirty && w.end !== null && base0.end !== null && !sameFlatObj(w.end, base0.end)) globalDirty = true;
+  if (!globalDirty && !sameCommonRules(w.commonRules, base0.commonRules)) globalDirty = true;
+  if (!globalDirty && !sameRuns(w.actual.runs, base0.actual.runs)) globalDirty = true;
+  if (!globalDirty && !sameTransit(w.actual.transit, base0.actual.transit)) globalDirty = true;
+  if (!globalDirty && !sameRemainders(w.actual.remainders, base0.actual.remainders)) globalDirty = true;
+  if (!globalDirty && !sameActiveReceipts(w, base0)) globalDirty = true;
+  if (!globalDirty && !sameStocks(w.stocks, base0.stocks)) globalDirty = true;
+  if (!globalDirty && !sameGoods(w.goods, base0.goods)) globalDirty = true;
+  if (!globalDirty && !sameSeats(w.seats, base0.seats)) globalDirty = true;
+  if (!globalDirty && !sameSentOn(w.sentOn, base0.sentOn)) globalDirty = true;
+  if (!globalDirty && !sameNumArrOpt(w.missedByYear, base0.missedByYear)) globalDirty = true;
+  if (!globalDirty && !sameDeep(w.planned.socialProduct, base0.planned.socialProduct)) globalDirty = true;
+  if (!globalDirty && !sameDeep(w.powers, base0.powers)) globalDirty = true;
+  if (!globalDirty && !sameDeep(w.conditions, base0.conditions)) globalDirty = true;
+  if (!globalDirty && !sameDeep(w.claims, base0.claims)) globalDirty = true;
+  if (!globalDirty && !sameDeep(w.proposals, base0.proposals)) globalDirty = true;
+  if (!globalDirty && !sameDeep(w.pledges, base0.pledges)) globalDirty = true;
+  if (!globalDirty && !sameDeep(w.planning, base0.planning)) globalDirty = true;
+  if (!globalDirty && !sameDeep(w.waitingAppeals, base0.waitingAppeals)) globalDirty = true;
+  if (!globalDirty && ((w.congress === null) !== (base0.congress === null))) globalDirty = true;
+  if (!globalDirty && w.congress && base0.congress && !sameDeep(w.congress.appeals, base0.congress.appeals)) globalDirty = true;
+  if (!globalDirty) {
+    if (w.paths.length !== base0.paths.length) globalDirty = true;
+    else {
+      for (let i = 0; i < w.paths.length; i += 1) {
+        if (!samePath(w.paths[i]!, base0.paths[i]!)) { globalDirty = true; break; }
+      }
+    }
+  }
 
   if (globalDirty) {
     return { dirty, dirtyServices, dirtyPaths, dirtyOrderIds, dirtyPledgeIds, dirtyKitIds, trainsDirty, spareDirty, globalDirty: true, dirtyCount: R, anyDiff: true };
@@ -388,20 +717,21 @@ function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | n
 
   // Regions
   for (let r = 0; r < R; r += 1) {
-    if (!sameDeep(w.regions[r], base0.regions[r])) {
+    if (!sameRegion(w.regions[r]!, base0.regions[r]!)) {
       if (w.regions[r]!.seat !== base0.regions[r]!.seat) globalDirty = true;
       markRegion(r);
     }
   }
   // Sites & stocks
+  const wStock = useReported ? w.reported.stock : w.actual.stock;
   for (let i = 0; i < s.sites.length; i += 1) {
-    if (!sameDeep(w.sites[i], base0.sites[i]) || !sameObjArray(w.actual.stock[i]!, base0.actual.stock[i]!)) {
+    if (!sameSite(w.sites[i]!, base0.sites[i]!) || !sameQtyArr(wStock[i]!, base0.actual.stock[i]!)) {
       markRegion(at(s.sites, i).region);
     }
   }
   // Groups
   for (let i = 0; i < s.groups.length; i += 1) {
-    if (!sameDeep(w.groups[i], base0.groups[i])) {
+    if (!sameGroup(w.groups[i]!, base0.groups[i]!)) {
       markRegion(at(s.groups, i).region);
       for (const l of w.groups[i]!.week) if (l.site !== null) markRegion(at(s.sites, l.site).region);
       for (const l of base0.groups[i]!.week) if (l.site !== null) markRegion(at(s.sites, l.site).region);
@@ -409,20 +739,42 @@ function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | n
       for (const a of base0.groups[i]!.away) if (a.class) markRegion(at(s.sites, a.class.site).region);
     }
   }
-  // Planned runs, floors, finalUses, limits, spare
-  if (!sameObjArray(w.planned.floors, base0.planned.floors)) {
-    const map = new Map(base0.planned.floors.map((x) => [`${x.region}:${x.good}`, x.perRound]));
-    for (const x of w.planned.floors) if (map.get(`${x.region}:${x.good}`) !== x.perRound) markRegion(x.region);
-    const map2 = new Map(w.planned.floors.map((x) => [`${x.region}:${x.good}`, x.perRound]));
-    for (const x of base0.planned.floors) if (map2.get(`${x.region}:${x.good}`) !== x.perRound) markRegion(x.region);
+  // Planned floors, finalUses, limits, runs, spare
+  const wFloors = w.planned.floors;
+  const bFloors = base0.planned.floors;
+  if (wFloors.length === bFloors.length) {
+    for (let i = 0; i < wFloors.length; i += 1) {
+      const a = wFloors[i]!;
+      const b = bFloors[i]!;
+      if (a.region !== b.region || a.good !== b.good || a.perRound !== b.perRound) {
+        markRegion(a.region);
+        markRegion(b.region);
+      }
+    }
+  } else {
+    const map = new Map(bFloors.map((x) => [`${x.region}:${x.good}`, x.perRound]));
+    for (const x of wFloors) if (map.get(`${x.region}:${x.good}`) !== x.perRound) markRegion(x.region);
+    const map2 = new Map(wFloors.map((x) => [`${x.region}:${x.good}`, x.perRound]));
+    for (const x of bFloors) if (map2.get(`${x.region}:${x.good}`) !== x.perRound) markRegion(x.region);
   }
-  if (!sameObjArray(w.planned.finalUses, base0.planned.finalUses)) {
-    const map = new Map(base0.planned.finalUses.map((x) => [`${x.region}:${x.good}`, x.perRound]));
-    for (const x of w.planned.finalUses) if (map.get(`${x.region}:${x.good}`) !== x.perRound) markRegion(x.region);
-    const map2 = new Map(w.planned.finalUses.map((x) => [`${x.region}:${x.good}`, x.perRound]));
-    for (const x of base0.planned.finalUses) if (map2.get(`${x.region}:${x.good}`) !== x.perRound) markRegion(x.region);
+  const wUses = w.planned.finalUses;
+  const bUses = base0.planned.finalUses;
+  if (wUses.length === bUses.length) {
+    for (let i = 0; i < wUses.length; i += 1) {
+      const a = wUses[i]!;
+      const b = bUses[i]!;
+      if (a.region !== b.region || a.good !== b.good || a.perRound !== b.perRound) {
+        markRegion(a.region);
+        markRegion(b.region);
+      }
+    }
+  } else {
+    const map = new Map(bUses.map((x) => [`${x.region}:${x.good}`, x.perRound]));
+    for (const x of wUses) if (map.get(`${x.region}:${x.good}`) !== x.perRound) markRegion(x.region);
+    const map2 = new Map(wUses.map((x) => [`${x.region}:${x.good}`, x.perRound]));
+    for (const x of bUses) if (map2.get(`${x.region}:${x.good}`) !== x.perRound) markRegion(x.region);
   }
-  if (!sameDeep(w.planned.limits, base0.planned.limits)) {
+  if ((w.planned.limits.length > 0 || base0.planned.limits.length > 0) && !sameDeep(w.planned.limits, base0.planned.limits)) {
     const markLimit = (l: WorldState['planned']['limits'][number]) => {
       if (l.kind === 'week') markRegion(at(s.groups, l.group).region);
       else markRegion(l.region);
@@ -434,7 +786,7 @@ function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | n
     const map = new Map(base0.planned.runs.map((r) => [`${r.site}:${r.process}`, r]));
     for (const r of w.planned.runs) {
       const prev = map.get(`${r.site}:${r.process}`);
-      if (!prev || !sameDeep(r.byRound, prev.byRound)) markRegion(at(s.sites, r.site).region);
+      if (!prev || !sameNumArr(r.byRound, prev.byRound)) markRegion(at(s.sites, r.site).region);
     }
     const map2 = new Map(w.planned.runs.map((r) => [`${r.site}:${r.process}`, r]));
     for (const r of base0.planned.runs) if (!map2.has(`${r.site}:${r.process}`)) markRegion(at(s.sites, r.site).region);
@@ -442,13 +794,15 @@ function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | n
     for (let i = 0; i < w.planned.runs.length; i += 1) {
       const a = w.planned.runs[i]!;
       const b = base0.planned.runs[i]!;
-      if (a.site !== b.site || a.process !== b.process || !sameDeep(a.byRound, b.byRound)) {
+      if (a.site !== b.site || a.process !== b.process || !sameNumArr(a.byRound, b.byRound)) {
         markRegion(at(s.sites, a.site).region);
         markRegion(at(s.sites, b.site).region);
       }
     }
   }
-  if (!sameDeep(w.planned.spare, base0.planned.spare)) {
+  const ws = w.planned.spare;
+  const bs = base0.planned.spare;
+  if (ws !== bs && (!ws || !bs || ws.cities !== bs.cities || ws.store !== bs.store)) {
     spareDirty = true;
     anyDiff = true;
     if (s.spare) {
@@ -461,7 +815,7 @@ function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | n
 
   // Services
   for (let i = 0; i < s.services.length; i += 1) {
-    if (!sameDeep(w.services[i], base0.services[i])) {
+    if (!sameService(w.services[i]!, base0.services[i]!)) {
       trainsDirty = true;
       anyDiff = true;
       dirtyServices[i] = 1;
@@ -470,10 +824,8 @@ function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | n
     }
   }
 
-  // Orders
-  const baseOrders = new Map(base0.orders.map((o) => [o.id, o]));
-  const curOrders = new Map(w.orders.map((o) => [o.id, o]));
-  const markOrder = (o: WorldState['orders'][number]) => {
+  // Orders (fast path when index-aligned)
+  const markOrder = (o: OrderState) => {
     dirtyOrderIds.add(o.id);
     anyDiff = true;
     const t = o.terms;
@@ -492,30 +844,66 @@ function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | n
       globalDirty = true;
     }
   };
-  for (const o of w.orders) {
-    const prev = baseOrders.get(o.id);
-    if (!prev || !sameDeep(o, prev)) {
-      markOrder(o);
-      if (prev) markOrder(prev);
+  let ordersAligned = w.orders.length === base0.orders.length;
+  if (ordersAligned) {
+    for (let i = 0; i < w.orders.length; i += 1) {
+      if (w.orders[i]!.id !== base0.orders[i]!.id) { ordersAligned = false; break; }
     }
   }
-  for (const o of base0.orders) if (!curOrders.has(o.id)) markOrder(o);
+  if (ordersAligned) {
+    for (let i = 0; i < w.orders.length; i += 1) {
+      const a = w.orders[i]!;
+      const b = base0.orders[i]!;
+      if (!sameOrder(a, b)) { markOrder(a); markOrder(b); }
+    }
+  } else {
+    const baseOrders = new Map(base0.orders.map((o) => [o.id, o]));
+    const curOrders = new Map(w.orders.map((o) => [o.id, o]));
+    for (const o of w.orders) {
+      const prev = baseOrders.get(o.id);
+      if (!prev || !sameOrder(o, prev)) {
+        markOrder(o);
+        if (prev) markOrder(prev);
+      }
+    }
+    for (const o of base0.orders) if (!curOrders.has(o.id)) markOrder(o);
+  }
 
-  // Kits
-  const baseKits = new Map(base0.kits.map((k) => [k.id, k]));
-  for (const k of w.kits) {
-    const prev = baseKits.get(k.id);
-    if (!prev || !sameDeep(k, prev)) {
-      dirtyKitIds.add(k.id);
-      markRegion(at(s.sites, k.site).region);
-      if (prev) markRegion(at(s.sites, prev.site).region);
+  // Kits (fast path when index-aligned)
+  let kitsAligned = w.kits.length === base0.kits.length;
+  if (kitsAligned) {
+    for (let i = 0; i < w.kits.length; i += 1) {
+      if (w.kits[i]!.id !== base0.kits[i]!.id) { kitsAligned = false; break; }
+    }
+  }
+  if (kitsAligned) {
+    for (let i = 0; i < w.kits.length; i += 1) {
+      const a = w.kits[i]!;
+      const b = base0.kits[i]!;
+      if (!sameKit(a, b)) {
+        dirtyKitIds.add(a.id);
+        markRegion(at(s.sites, a.site).region);
+        markRegion(at(s.sites, b.site).region);
+      }
+    }
+  } else {
+    const baseKits = new Map(base0.kits.map((k) => [k.id, k]));
+    for (const k of w.kits) {
+      const prev = baseKits.get(k.id);
+      if (!prev || !sameKit(k, prev)) {
+        dirtyKitIds.add(k.id);
+        markRegion(at(s.sites, k.site).region);
+        if (prev) markRegion(at(s.sites, prev.site).region);
+      }
     }
   }
 
   // Works (buildings, tracks, projects, stretches, trains)
   if (w.works && base0.works) {
-    for (let i = 0; i < w.works.stretches.length; i += 1) {
-      if (!sameFlatObj(w.works.stretches[i]!, base0.works.stretches[i]!)) {
+    const ww = w.works;
+    const bw = base0.works;
+    for (let i = 0; i < ww.stretches.length; i += 1) {
+      if (!sameStretch(ww.stretches[i]!, bw.stretches[i]!)) {
         trainsDirty = true;
         anyDiff = true;
         const stDef = at(s.map!.stretches, i);
@@ -523,47 +911,101 @@ function diffDirty(base0: WorldState, w: WorldState, s: Scenario, bump: Bump | n
         markRegion(at(s.sites, stDef.site).region);
       }
     }
-    if (!sameDeep(w.works.trains, base0.works.trains)) {
+    if (!sameTrains(ww.trains, bw.trains)) {
       trainsDirty = true;
       anyDiff = true;
     }
-    const baseB = new Map(base0.works.buildings.map((b) => [b.id, b]));
-    const curB = new Map(w.works.buildings.map((b) => [b.id, b]));
-    for (const b of w.works.buildings) {
-      const prev = baseB.get(b.id);
-      if (!prev || !sameDeep(b, prev)) markRegion(at(s.sites, b.site).region);
-    }
-    for (const b of base0.works.buildings) if (!curB.has(b.id)) markRegion(at(s.sites, b.site).region);
 
-    const baseT = new Map(base0.works.tracks.map((t) => [t.id, t]));
-    const curT = new Map(w.works.tracks.map((t) => [t.id, t]));
-    for (const t of w.works.tracks) {
-      const prev = baseT.get(t.id);
-      if (!prev || !sameDeep(t, prev)) markRegion(at(s.map!.grounds, t.spot.ground).region);
+    // Buildings: fast prefix check (additions usually append at the end)
+    const bMin = Math.min(ww.buildings.length, bw.buildings.length);
+    let bAligned = true;
+    for (let i = 0; i < bMin; i += 1) {
+      if (ww.buildings[i]!.id !== bw.buildings[i]!.id) { bAligned = false; break; }
     }
-    for (const t of base0.works.tracks) if (!curT.has(t.id)) markRegion(at(s.map!.grounds, t.spot.ground).region);
+    if (bAligned) {
+      for (let i = 0; i < bMin; i += 1) {
+        if (!sameBuilding(ww.buildings[i]!, bw.buildings[i]!)) {
+          markRegion(at(s.sites, ww.buildings[i]!.site).region);
+          markRegion(at(s.sites, bw.buildings[i]!.site).region);
+        }
+      }
+      for (let i = bMin; i < ww.buildings.length; i += 1) markRegion(at(s.sites, ww.buildings[i]!.site).region);
+      for (let i = bMin; i < bw.buildings.length; i += 1) markRegion(at(s.sites, bw.buildings[i]!.site).region);
+    } else {
+      const baseB = new Map(bw.buildings.map((b) => [b.id, b]));
+      const curB = new Map(ww.buildings.map((b) => [b.id, b]));
+      for (const b of ww.buildings) {
+        const prev = baseB.get(b.id);
+        if (!prev || !sameBuilding(b, prev)) markRegion(at(s.sites, b.site).region);
+      }
+      for (const b of bw.buildings) if (!curB.has(b.id)) markRegion(at(s.sites, b.site).region);
+    }
 
-    const baseP = new Map(base0.works.projects.map((p) => [p.id, p]));
-    const curP = new Map(w.works.projects.map((p) => [p.id, p]));
-    for (const p of w.works.projects) {
-      const prev = baseP.get(p.id);
-      if (!prev || !sameDeep(p, prev)) markRegion(at(s.sites, p.site).region);
+    // Tracks: fast prefix check
+    const tMin = Math.min(ww.tracks.length, bw.tracks.length);
+    let tAligned = true;
+    for (let i = 0; i < tMin; i += 1) {
+      if (ww.tracks[i]!.id !== bw.tracks[i]!.id) { tAligned = false; break; }
     }
-    for (const p of base0.works.projects) if (!curP.has(p.id)) markRegion(at(s.sites, p.site).region);
+    if (tAligned) {
+      for (let i = 0; i < tMin; i += 1) {
+        if (!sameTrack(ww.tracks[i]!, bw.tracks[i]!)) {
+          markRegion(at(s.map!.grounds, ww.tracks[i]!.spot.ground).region);
+          markRegion(at(s.map!.grounds, bw.tracks[i]!.spot.ground).region);
+        }
+      }
+      for (let i = tMin; i < ww.tracks.length; i += 1) markRegion(at(s.map!.grounds, ww.tracks[i]!.spot.ground).region);
+      for (let i = tMin; i < bw.tracks.length; i += 1) markRegion(at(s.map!.grounds, bw.tracks[i]!.spot.ground).region);
+    } else {
+      const baseT = new Map(bw.tracks.map((t) => [t.id, t]));
+      const curT = new Map(ww.tracks.map((t) => [t.id, t]));
+      for (const t of ww.tracks) {
+        const prev = baseT.get(t.id);
+        if (!prev || !sameTrack(t, prev)) markRegion(at(s.map!.grounds, t.spot.ground).region);
+      }
+      for (const t of bw.tracks) if (!curT.has(t.id)) markRegion(at(s.map!.grounds, t.spot.ground).region);
+    }
+
+    // Projects: fast prefix check
+    const pMin = Math.min(ww.projects.length, bw.projects.length);
+    let pAligned = true;
+    for (let i = 0; i < pMin; i += 1) {
+      if (ww.projects[i]!.id !== bw.projects[i]!.id) { pAligned = false; break; }
+    }
+    if (pAligned) {
+      for (let i = 0; i < pMin; i += 1) {
+        if (!sameProject(ww.projects[i]!, bw.projects[i]!)) {
+          markRegion(at(s.sites, ww.projects[i]!.site).region);
+          markRegion(at(s.sites, bw.projects[i]!.site).region);
+        }
+      }
+      for (let i = pMin; i < ww.projects.length; i += 1) markRegion(at(s.sites, ww.projects[i]!.site).region);
+      for (let i = pMin; i < bw.projects.length; i += 1) markRegion(at(s.sites, bw.projects[i]!.site).region);
+    } else {
+      const baseP = new Map(bw.projects.map((p) => [p.id, p]));
+      const curP = new Map(ww.projects.map((p) => [p.id, p]));
+      for (const p of ww.projects) {
+        const prev = baseP.get(p.id);
+        if (!prev || !sameProject(p, prev)) markRegion(at(s.sites, p.site).region);
+      }
+      for (const p of bw.projects) if (!curP.has(p.id)) markRegion(at(s.sites, p.site).region);
+    }
   }
 
   // Pull in spare source region if spare path is dirty.
   if (s.spare && dirtyPaths[s.spare.path]) markRegion(at(s.sites, s.spare.from).region);
   // Pull in cross-region crewLoans / railGangs / away training originating from dirty regions.
-  for (let pass = 0; pass < 2; pass += 1) {
-    for (const o of w.orders) {
-      if (o.terms.kind === 'crewLoan' && dirty[at(s.groups, o.terms.group).region]) markRegion(o.terms.to);
-    }
-    for (let r = 0; r < R; r += 1) {
-      if (!dirty[r]) continue;
-      for (const g of ix.groupsOf[r]!) {
-        for (const l of w.groups[g]!.week) if (l.site !== null) markRegion(at(s.sites, l.site).region);
-        for (const a of w.groups[g]!.away) if (a.class) markRegion(at(s.sites, a.class.site).region);
+  if (anyDiff) {
+    for (let pass = 0; pass < 2; pass += 1) {
+      for (const o of w.orders) {
+        if (o.terms.kind === 'crewLoan' && dirty[at(s.groups, o.terms.group).region]) markRegion(o.terms.to);
+      }
+      for (let r = 0; r < R; r += 1) {
+        if (!dirty[r]) continue;
+        for (const g of ix.groupsOf[r]!) {
+          for (const l of w.groups[g]!.week) if (l.site !== null) markRegion(at(s.sites, l.site).region);
+          for (const a of w.groups[g]!.away) if (a.class) markRegion(at(s.sites, a.class.site).region);
+        }
       }
     }
   }
@@ -663,6 +1105,7 @@ export function incrementalReplay(
   s: Scenario,
   prepare: (c: Ctx) => void,
   bump: Bump | null,
+  preInit?: DirtyInit,
 ): { c: Ctx; trace: Trace; from: number; rounds: number } | null {
   const ix = indexOf(s);
   const { rounds, from } = base;
@@ -671,13 +1114,13 @@ export function incrementalReplay(
     return { c: { s, ix, w: wAfterPrepare, ev: [], trace, bump }, trace, from, rounds };
   }
 
-  const init = diffDirty(base.input, wAfterPrepare, s, bump);
+  const init = preInit ?? diffDirty(base.input, wAfterPrepare, s, bump);
   if (init.globalDirty) return null;
 
   // Fast path: prepare changed nothing at all.
   if (!init.anyDiff) {
     const w = cloneWorldForReplay(base.endState, false);
-    const trace = copy(base.endTrace);
+    const trace = cloneTrace(base.endTrace);
     return { c: { s, ix, w, ev: [], trace, bump }, trace, from, rounds };
   }
 
@@ -758,35 +1201,49 @@ export function incrementalReplay(
       const cleanPathTraffic = new Uint8Array(s.paths.length);
       const cleanSlots = new Array<number>(s.paths.length).fill(0);
       const cleanSeats = new Array<number>(s.paths.length).fill(0);
-      const cleanServiceSlots = s.services.map((v) => routeOf({ s, w }, v.id).map(() => 0));
-      const cleanServiceSeats = s.services.map((v) => routeOf({ s, w }, v.id).map(() => 0));
+      const cleanServiceSlots: (number[] | null)[] = new Array(s.services.length).fill(null);
+      const cleanServiceSeats: (number[] | null)[] = new Array(s.services.length).fill(null);
       const cleanHandling = new Array<number>(R).fill(0);
 
-      for (const sh of baseRound.shipments) {
-        const orderDirty = sh.order !== null && dirtyOrderIds.has(sh.order);
-        const pledgeDirty = sh.pledge !== null && dirtyPledgeIds.has(sh.pledge);
-        const kitDirty = sh.kitId !== null && dirtyKitIds.has(sh.kitId);
-        const isSpareStore = sh.kind === 'spareStore' && spareDirty;
-        const touched = dirty[sh.from] || dirty[sh.to] || dirtyServices[sh.service]
-          || sh.legs.some((p) => dirtyPaths[p]) || orderDirty || pledgeDirty || kitDirty || isSpareStore;
-        if (touched) continue;
-        cleanBaseShipments.add(sh.key);
-        const route = routeOf({ s, w }, sh.service);
-        for (const p of sh.legs) {
-          if (sh.people) cleanSeats[p] = cleanSeats[p]! + sh.seatsUsed;
-          else {
-            cleanSlots[p] = cleanSlots[p]! + sh.slotsUsed;
-            if (sh.slotsUsed > 0) cleanPathTraffic[p] = 1;
-          }
-          const leg = route.indexOf(p);
-          if (leg >= 0) {
-            if (sh.people) cleanServiceSeats[sh.service]![leg] = cleanServiceSeats[sh.service]![leg]! + sh.seatsUsed;
-            else cleanServiceSlots[sh.service]![leg] = cleanServiceSlots[sh.service]![leg]! + sh.slotsUsed;
-          }
+      for (let si = 0; si < baseRound.shipments.length; si += 1) {
+        const sh = baseRound.shipments[si]!;
+        if (dirty[sh.from] || dirty[sh.to] || dirtyServices[sh.service]) continue;
+        if (sh.order !== null && dirtyOrderIds.has(sh.order)) continue;
+        if (sh.pledge !== null && dirtyPledgeIds.has(sh.pledge)) continue;
+        if (sh.kitId !== null && dirtyKitIds.has(sh.kitId)) continue;
+        if (sh.kind === 'spareStore' && spareDirty) continue;
+        let pathHit = false;
+        for (let li = 0; li < sh.legs.length; li += 1) {
+          if (dirtyPaths[sh.legs[li]!]) { pathHit = true; break; }
         }
-        if (!sh.people) {
-          cleanHandling[sh.from] = cleanHandling[sh.from]! + sh.handlingFromDelta;
-          cleanHandling[sh.to] = cleanHandling[sh.to]! + sh.handlingToDelta;
+        if (pathHit) continue;
+        cleanBaseShipments.add(sh.key);
+        const legIdx = sh.legIndices;
+        if (sh.people) {
+          if (sh.seatsUsed > 0) {
+            let cs = cleanServiceSeats[sh.service];
+            if (!cs) { cs = new Array<number>(baseRound.serviceSeatsOpen[sh.service]!.length).fill(0); cleanServiceSeats[sh.service] = cs; }
+            for (let li = 0; li < sh.legs.length; li += 1) {
+              const p = sh.legs[li]!;
+              cleanSeats[p] = cleanSeats[p]! + sh.seatsUsed;
+              const leg = legIdx ? legIdx[li]! : -1;
+              if (leg >= 0) cs[leg] = cs[leg]! + sh.seatsUsed;
+            }
+          }
+        } else {
+          if (sh.slotsUsed > 0) {
+            let cs = cleanServiceSlots[sh.service];
+            if (!cs) { cs = new Array<number>(baseRound.serviceSlotsOpen[sh.service]!.length).fill(0); cleanServiceSlots[sh.service] = cs; }
+            for (let li = 0; li < sh.legs.length; li += 1) {
+              const p = sh.legs[li]!;
+              cleanSlots[p] = cleanSlots[p]! + sh.slotsUsed;
+              cleanPathTraffic[p] = 1;
+              const leg = legIdx ? legIdx[li]! : -1;
+              if (leg >= 0) cs[leg] = cs[leg]! + sh.slotsUsed;
+            }
+          }
+          if (sh.handlingFromDelta > 0) cleanHandling[sh.from] = cleanHandling[sh.from]! + sh.handlingFromDelta;
+          if (sh.handlingToDelta > 0) cleanHandling[sh.to] = cleanHandling[sh.to]! + sh.handlingToDelta;
         }
       }
       // Clean sendOn
@@ -798,14 +1255,20 @@ export function incrementalReplay(
         cleanPathTraffic[s.spare.path] = 1;
       }
       // Clean fitter seats
-      for (const f of baseRound.fitterSeats) {
-        const fTouched = dirtyOrderIds.has(f.order) || dirtyServices[f.service] === 1 || f.legs.some((p) => dirtyPaths[p] === 1);
-        if (fTouched) continue;
-        const route = routeOf({ s, w }, f.service);
-        for (const p of f.legs) {
+      for (let fi = 0; fi < baseRound.fitterSeats.length; fi += 1) {
+        const f = baseRound.fitterSeats[fi]!;
+        if (dirtyOrderIds.has(f.order) || dirtyServices[f.service] === 1) continue;
+        let pathHit = false;
+        for (let li = 0; li < f.legs.length; li += 1) if (dirtyPaths[f.legs[li]!]) { pathHit = true; break; }
+        if (pathHit) continue;
+        let cs = cleanServiceSeats[f.service];
+        if (!cs) { cs = new Array<number>(baseRound.serviceSeatsOpen[f.service]!.length).fill(0); cleanServiceSeats[f.service] = cs; }
+        const legIdx = f.legIndices;
+        for (let li = 0; li < f.legs.length; li += 1) {
+          const p = f.legs[li]!;
           cleanSeats[p] = cleanSeats[p]! + f.seats;
-          const leg = route.indexOf(p);
-          if (leg >= 0) cleanServiceSeats[f.service]![leg] = cleanServiceSeats[f.service]![leg]! + f.seats;
+          const leg = legIdx ? legIdx[li]! : -1;
+          if (leg >= 0) cs[leg] = cs[leg]! + f.seats;
         }
       }
 
@@ -861,6 +1324,8 @@ export function incrementalReplay(
           for (const g of ix.groupsOf[r]!) {
             for (const l of base.input.groups[g]!.week) if (l.site !== null) scope.addRegion(at(s.sites, l.site).region);
             for (const a of base.input.groups[g]!.away) if (a.class) scope.addRegion(at(s.sites, a.class.site).region);
+            for (const l of w.groups[g]!.week) if (l.site !== null) scope.addRegion(at(s.sites, l.site).region);
+            for (const a of w.groups[g]!.away) if (a.class) scope.addRegion(at(s.sites, a.class.site).region);
           }
         },
         addService(v: ServiceId) {

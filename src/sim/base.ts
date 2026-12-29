@@ -26,7 +26,11 @@ export const ONE: number = FIXED_ONE;
 /** A list of zeros. */
 export const zeros = (n: number): number[] => new Array<number>(n).fill(0);
 /** A table of zeros. */
-export const table = (rows: number, columns: number): number[][] => Array.from({ length: rows }, () => zeros(columns));
+export const table = (rows: number, columns: number): number[][] => {
+  const out = new Array<number[]>(rows);
+  for (let i = 0; i < rows; i += 1) out[i] = new Array<number>(columns).fill(0);
+  return out;
+};
 /** A deep copy with nothing shared. Plain JSON values only; undefined keys are dropped as JSON.stringify does. */
 export function copy<T>(value: T): T {
   if (value === null || typeof value !== 'object') return value;
@@ -47,7 +51,179 @@ export function copy<T>(value: T): T {
 
 function cloneOrderTerms(t: OrderTerms): OrderTerms {
   if (t.kind === 'delivery' || t.kind === 'travel') return { ...t, byRound: t.byRound.slice() };
+  if (t.kind === 'kit' || t.kind === 'crewLoan') return { ...t };
   return copy(t);
+}
+
+/** Shallow-clones a Trace so callers can mutate top-level arrays without touching a cached base trace. */
+export function cloneTrace(t: Trace): Trace {
+  return {
+    idle: t.idle.slice(),
+    loads: t.loads.slice(),
+    held: t.held.slice(),
+    missed: t.missed.slice(),
+    spare: t.spare.slice(),
+    carbon: t.carbon,
+    broken: t.broken.slice(),
+    stalls: t.stalls.slice(),
+    finished: t.finished.slice(),
+  };
+}
+
+/** Exact deep clone of WorldState without generic reflection (used by Desk, applyCommand, cutsFor, outlook). */
+export function cloneWorld(state: WorldState): WorldState {
+  const cloneStock = (rows: readonly (readonly Quantity[])[]) => {
+    const out = new Array<Quantity[]>(rows.length);
+    for (let i = 0; i < rows.length; i += 1) {
+      const src = rows[i]!;
+      const dst = new Array<Quantity>(src.length);
+      for (let j = 0; j < src.length; j += 1) {
+        const q = src[j]!;
+        dst[j] = { good: q.good, amount: q.amount };
+      }
+      out[i] = dst;
+    }
+    return out;
+  };
+  return {
+    scenario: { key: state.scenario.key, version: state.scenario.version },
+    clock: { ...state.clock },
+    rng: state.rng,
+    nextIds: { ...state.nextIds },
+    seats: state.seats.map((s) => ({
+      ...s,
+      lineHistory: s.lineHistory.map((h) => ({ ...h })),
+      record: {
+        confirmed: s.record.confirmed.slice(),
+        refuted: s.record.refuted.slice(),
+        void: s.record.void.slice(),
+        corrected: s.record.corrected.map((x) => ({ ...x })),
+        replicated: s.record.replicated.slice(),
+      },
+      trust: s.trust.map((t) => ({ ...t })),
+    })),
+    actual: {
+      stock: cloneStock(state.actual.stock),
+      runs: state.actual.runs.map((r) => ({ ...r })),
+      transit: state.actual.transit.map((t) => ({ ...t })),
+      remainders: state.actual.remainders.map((r) => ({ key: r.key, value: r.value })),
+    },
+    reported: {
+      asOfRound: state.reported.asOfRound,
+      stock: cloneStock(state.reported.stock),
+      sites: state.reported.sites.map((x) => ({
+        site: x.site,
+        canRun: x.canRun.map((r) => ({ ...r })),
+        needs: x.needs.map((q) => ({ good: q.good, amount: q.amount })),
+        shifts: x.shifts,
+        counteroffer: x.counteroffer ? { ...x.counteroffer } : null,
+      })),
+      served: cloneStock(state.reported.served),
+    },
+    planned: {
+      finalUses: state.planned.finalUses.map((x) => ({ ...x })),
+      floors: state.planned.floors.map((x) => ({ ...x })),
+      limits: state.planned.limits.map((x) => ({ ...x })),
+      runs: state.planned.runs.map((x) => (x.why ? { site: x.site, process: x.process, byRound: x.byRound.slice(), why: { ...x.why } } : { site: x.site, process: x.process, byRound: x.byRound.slice() })),
+      socialProduct: state.planned.socialProduct ? { ...state.planned.socialProduct } : null,
+      ...(state.planned.spare ? { spare: { ...state.planned.spare } } : {}),
+    },
+    regions: state.regions.map((r) => ({
+      ...r,
+      control: { ...r.control },
+      district: r.district ? { ...r.district } : null,
+      dead: { ...r.dead },
+      tenure: r.tenure.map((t) => ({ ...t })),
+    })),
+    sites: state.sites.map((x) => ({
+      ...x,
+      mastery: { ...x.mastery },
+      reserves: x.reserves.map((r) => ({ ...r })),
+      governance: { ...x.governance },
+    })),
+    groups: state.groups.map((g) => ({
+      ...g,
+      week: g.week.map((l) => ({ ...l })),
+      weekPerCrew: { ...g.weekPerCrew },
+      skills: g.skills.map((k) => ({ ...k })),
+      away: g.away.map((a) => (a.class ? { ...a, class: { ...a.class } } : { ...a })),
+      served: g.served.map((q) => ({ good: q.good, amount: q.amount })),
+      missed: g.missed.map((q) => ({ good: q.good, amount: q.amount })),
+      access: g.access.map((a) => ({ ...a })),
+      freeTime: { ...g.freeTime },
+    })),
+    paths: state.paths.map((p) => ({
+      ...p,
+      reserved: p.reserved.map((r) => ({ ...r })),
+      closedBy: p.closedBy ? { ...p.closedBy } : null,
+    })),
+    services: state.services.map((v) => ({
+      ...v,
+      ...(v.route ? { route: v.route.slice() } : {}),
+      ...(v.asks ? { asks: v.asks.map((a) => ({ ...a, wish: { ...a.wish, route: a.wish.route ? a.wish.route.slice() : null } })) } : {}),
+    })),
+    stocks: state.stocks.map((x) => ({ ...x, byRegion: x.byRegion.slice() })),
+    goods: state.goods.map((g) => ({ ...g, freeIn: g.freeIn.slice(), uptake: { ...g.uptake } })),
+    orders: state.orders.map((o) => ({
+      ...o,
+      terms: cloneOrderTerms(o.terms),
+      signedBy: o.signedBy.slice(),
+      author: o.author ? { ...o.author } : null,
+      ...(o.why ? { why: { ...o.why } } : {}),
+    })),
+    pledges: state.pledges.map((p) => ({ ...p, terms: { ...p.terms }, signedBy: p.signedBy.slice() })),
+    receipts: state.receipts.map((r) => ({ ...r })),
+    shortages: state.shortages.slice(),
+    theses: state.theses.length === 0 ? [] : copy(state.theses),
+    kits: state.kits.map((k) => ({ ...k, lamps: { ...k.lamps } })),
+    claims: state.claims.map((cl) => ({ ...cl, drawn: cl.drawn.map((q) => ({ good: q.good, amount: q.amount })) })),
+    planning: {
+      ...state.planning,
+      readersTrained: state.planning.readersTrained.slice(),
+      handover: state.planning.handover.map((h) => ({ ...h })),
+    },
+    proposals: state.proposals.map((p) => ({ ...p, replicatedAt: p.replicatedAt.slice() })),
+    congress: state.congress ? copy(state.congress) : null,
+    ...(state.waitingAppeals ? { waitingAppeals: state.waitingAppeals.map((a) => ({ ...a })) } : {}),
+    commonRules: { ...state.commonRules, noCollectionIn: state.commonRules.noCollectionIn.slice() },
+    powers: state.powers.map((p) => ({ ...p, mandate: p.mandate ? { ...p.mandate, functions: p.mandate.functions.slice() } : null })),
+    offices: state.offices.length === 0 ? [] : copy(state.offices),
+    forces: state.forces.length === 0 ? [] : copy(state.forces),
+    columns: state.columns.length === 0 ? [] : copy(state.columns),
+    bands: state.bands.length === 0 ? [] : copy(state.bands),
+    causes: state.causes.length === 0 ? [] : copy(state.causes),
+    accused: state.accused.length === 0 ? [] : copy(state.accused),
+    crises: state.crises.length === 0 ? [] : copy(state.crises),
+    ...(state.works ? {
+      works: {
+        nextIds: { ...state.works.nextIds },
+        projects: state.works.projects.map((p) => ({
+          ...p,
+          delivered: p.delivered.map((q) => ({ good: q.good, amount: q.amount })),
+          used: p.used.map((q) => ({ good: q.good, amount: q.amount })),
+          asks: p.asks.map((a) => ({ ...a })),
+          stalled: p.stalled ? { ...p.stalled } : null,
+        })),
+        buildings: state.works.buildings.map((b) => ({ ...b, spot: { ...b.spot } })),
+        tracks: state.works.tracks.map((t) => ({ ...t, spot: { ...t.spot } })),
+        stretches: state.works.stretches.map((x) => ({ ...x })),
+        trains: state.works.trains.map((t) => ({ ...t, loads: t.loads.map((l) => ({ ...l })) })),
+        stalls: state.works.stalls.slice(),
+      },
+    } : {}),
+    ...(state.conditions ? { conditions: state.conditions.map((x) => ({ ...x, weights: x.weights.slice() })) } : {}),
+    ...(state.harvests ? { harvests: state.harvests.map((h) => ({ ...h })) } : {}),
+    ...(state.sentOn ? { sentOn: state.sentOn.map((x) => ({ ...x })) } : {}),
+    ...(state.missedByYear ? { missedByYear: state.missedByYear.slice() } : {}),
+    verdict: {
+      win: state.verdict.win.map((x) => ({ ...x })),
+      defeat: state.verdict.defeat.map((x) => ({ ...x })),
+      openingLongestWeek: state.verdict.openingLongestWeek,
+      reconveneOffered: state.verdict.reconveneOffered,
+    },
+    minutes: state.minutes.slice(),
+    end: state.end ? { ...state.end } : null,
+  };
 }
 
 /** Fast deep clone of WorldState tailored for replay: drops minutes/shortages/harvests, resets readyStage, and when `fromReported` is true starts actual.stock from reported.stock. */
@@ -542,6 +718,7 @@ export interface RecordedShipment {
   to: RegionId;
   good: GoodId;
   legs: PathId[];
+  legIndices?: number[];
   ordered: number;
   there: number;
   fits: number;
@@ -569,7 +746,7 @@ export interface BaseRecorder {
   shipments: RecordedShipment[];
   sendOnAmount: number;
   sendOnSlots: number;
-  fitterSeats: { order: number; service: ServiceId; legs: PathId[]; seats: number }[];
+  fitterSeats: { order: number; service: ServiceId; legs: PathId[]; legIndices?: number[]; seats: number }[];
   clearedServices: ServiceId[];
   stockByRegion: number[][];
   stockByPath: number[][];
@@ -609,8 +786,8 @@ export interface RoundScope {
   cleanPathTraffic: Uint8Array;
   cleanSlots: number[];
   cleanSeats: number[];
-  cleanServiceSlots: number[][];
-  cleanServiceSeats: number[][];
+  cleanServiceSlots: (number[] | null)[];
+  cleanServiceSeats: (number[] | null)[];
   cleanHandling: number[];
   sendOnTouched: boolean;
   /** Deltas accumulated by dirty regions/paths in this round. */

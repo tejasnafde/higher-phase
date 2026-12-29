@@ -9,7 +9,7 @@ import type { Scenario } from '../shared/scenario';
 import type { KitValue } from '../shared/sim';
 import type { DeliveryTerms, KitTerms } from '../shared/terms';
 import type { ProjectState } from '../shared/works';
-import { at, copy, F, holds, ONE, seatOf } from './base';
+import { at, cloneWorld, F, holds, ONE, seatOf } from './base';
 import { checkDraft, refused } from './check';
 import { textOf } from './codec';
 import { amended, mustSign, qualifies, sessionAt } from './congress';
@@ -58,7 +58,7 @@ const loadIn = (s: Scenario, o: OrderState, t: DeliveryTerms, round: number) => 
 
 /** The deliveries a region would have to cut so that its own people eat, as new terms by order. */
 function cutsFor(state: WorldState, s: Scenario, regions: readonly RegionId[]): Map<number, DeliveryTerms> {
-  const w = copy(state);
+  const w = cloneWorld(state);
   const cuts = new Map<number, DeliveryTerms>();
   for (let turn = 0; turn < 16; turn += 1) {
     const { trace } = replay(w, s);
