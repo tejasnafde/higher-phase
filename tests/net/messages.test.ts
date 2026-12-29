@@ -136,9 +136,9 @@ test('a damaged or foreign save is refused with a reason', () => {
   expect(load((s) => (s.snapshot = '***'))).toThrow('saveUnreadable');
   expect(load((s) => s.replay.log.reverse())).toThrow('saveUnreadable');
   expect(load((s) => (s.replay.seats[0]!.line = 99 as never))).toThrow('saveUnreadable');
-  expect(load((s) => (s.replay.protocol = 0))).toThrow('versionDiffers');
-  expect(load((s) => (s.replay.scenario.key = 'none'))).toThrow('versionDiffers');
-  expect(load((s) => s.replay.scenario.version++)).toThrow('versionDiffers');
+  expect(load((s) => (s.replay.protocol = 0))).toThrow('saveOtherVersion');
+  expect(load((s) => (s.replay.scenario.key = 'none'))).toThrow('saveOtherVersion');
+  expect(load((s) => s.replay.scenario.version++)).toThrow('saveOtherVersion');
   expect(load((s) => delete (s as Partial<typeof save>).replay)).toThrow('saveUnreadable');
 });
 

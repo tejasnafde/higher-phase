@@ -91,20 +91,33 @@ manager.
 1. `node desktop/release.mjs key` puts the private half into the login keychain
    (`higher-phase-update-key`) and prints the public half.
 2. Put the public half into `desktop/updates.json` as `publicKey` and commit it.
-3. On GitHub: Settings, Environments, New environment, `release`. Under
-   "Deployment branches and tags" allow only the tag `v*`.
+3. The GitHub environment `release` holds the secrets. It lets in only tags `v*`
+   and branches `release-check/*`.
 4. Hand GitHub the private half without showing it:
    ```
    security find-generic-password -s higher-phase-update-key -w | gh secret set UPDATE_SIGNING_KEY --env release
    ```
 
 Never into a file, a chat or the repository. Only the two jobs that check and sign
-can read it, and they run nothing from npm.
+can read it, and they run nothing from npm. It has nothing to do with Apple's key below.
+
+### Signing on macOS
+A release is signed with the owner's Developer ID certificate, under the hardened
+runtime with one entitlement (`allow-jit`, which V8 needs), notarized and stapled
+by `sign-mac.mjs`, and checked with `codesign` and `spctl`. That runs in a job of
+its own with Apple's tools and Node alone, from six secrets in `release`:
+`MAC_CSC_LINK` (the .p12 in base64), `MAC_CSC_KEY_PASSWORD`, `APPLE_TEAM_ID`,
+`APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`. A tag without them
+fails in the first job. A build by hand or on your own Mac stays signed ad hoc and
+says so. To try the signing without a release, push a branch `release-check/<name>`
+and delete it afterwards. The signature in the app names the holder of the
+certificate, and anyone can read it there.
 
 ### Releases
 1. Set the same new version, three numbers, in `package.json` and
-   `desktop/package.json`. Raise `PROTOCOL_VERSION` in `src/shared/constants.ts`
-   if the rules, the scenario or the messages changed: the lobby compares nothing else.
+   `desktop/package.json`. Only players with the same version can share a room,
+   so nothing else has to be raised for that. `PROTOCOL_VERSION` is raised
+   when old saves or messages can no longer be read.
 2. Raise `minShell` in `updates.json` to this version only if the game needs
    something new from `main.mjs`, `preload.cjs` or Electron, or if Electron has a
    security fix that everyone should have. Then everybody downloads the large package.
@@ -116,17 +129,17 @@ can read it, and they run nothing from npm.
 
 The room server's address comes from the repository variable `VITE_SIGNAL_URL`.
 
-### Without paid certificates
-- **macOS** cannot replace the application by itself: "Your application must be
-  signed for automatic updates on macOS. This is a requirement of Squirrel.Mac."
+### What replaces what
+- **macOS:** Electron's own updater asks for a signed application: "Your
+  application must be signed for automatic updates on macOS. This is a requirement of Squirrel.Mac."
   ([Electron](https://www.electronjs.org/docs/latest/api/auto-updater)). New game
-  files are not part of the application, so they need no certificate.
+  files are not part of the application, so they need none of it, and for a new
+  application the page of releases opens.
 - **Windows** runs the installer without one. electron-updater is not used: with
   no certificate it has nobody's name to compare, so it would run an installer on
   the word of an unsigned file. Here the installer's hash stands in the signed manifest.
-- A certificate from Apple would let the application replace itself on a Mac and
-  open without the detour in `notes-mac.txt`. One for Windows would put a name in
-  place of "Unknown publisher"; SmartScreen may still warn for a while.
+- **Windows is not signed.** At the first start a blue box says "Windows protected
+  your PC". Click "More info", then "Run anyway".
 
 ## How it works
 - **Files:** `app://game/` answers with `dist/` from inside the package, or with
@@ -150,7 +163,7 @@ The room server's address comes from the repository variable `VITE_SIGNAL_URL`.
   anywhere. The shell's only request is the one for updates.
 - **F8** saves the logs, `report.json` and a picture as one zip on the desktop.
 - **Icon:** `node desktop/icon.mjs` draws it.
-- **Signature:** none that is paid for. The Mac apps get an ad-hoc one, because
-  Apple silicon refuses code without any. `notes-windows.txt` and
-  `notes-mac.txt` tell testers how to open the app; they are in the packages as
-  `READ ME FIRST.txt`.
+- **Signature:** on Windows none. On macOS a release is signed and notarized
+  (above), and any other build gets an ad-hoc one, because Apple silicon refuses
+  code without any. `notes-windows.txt` and `notes-mac.txt` tell testers how to
+  open the app; they are in the packages as `READ ME FIRST.txt`.

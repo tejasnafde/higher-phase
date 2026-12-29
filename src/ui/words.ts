@@ -53,7 +53,8 @@ export const REFUSED: Record<RefusalReason, string> = {
 export const PROBLEM: Record<SessionProblem, string> = {
   roomNotFound: 'No room answers to that code.', roomFull: 'Every seat in that room is taken.', cannotConnect: 'The other side cannot be reached.',
   signallingDown: 'The room service is not answering. A direct address still works.', versionDiffers: 'You and the host have different versions of the game.',
-  saveUnreadable: 'That save cannot be read.', hostLost: 'The host has gone.', removed: 'The host has given your seat to another.',
+  olderThanHost: 'You have an older version of the game than the host.', newerThanHost: 'The host has an older version of the game than you.',
+  saveUnreadable: 'That save cannot be read.', saveOtherVersion: 'That save is from another version of the game. This version cannot go on with it.', hostLost: 'The host has gone.', removed: 'The host has given your seat to another.',
 };
 /** When a newer game can be had, by what the press does. */
 export const UPDATE = {

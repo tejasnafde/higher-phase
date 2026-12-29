@@ -121,7 +121,7 @@ try {
   await start(exe);
   await until(() => text().includes('not this time'), 30_000);
   report('without a network it starts, and says so only in the log', (await run.ask(BUILD)) === 'package' && (await run.ask(LINE)) === '' && text().includes('not this time'));
-  // A game kept from another version, which is refused in the words of a room with another version.
+  // A game kept from another version.
   await run.ask(`localStorage.setItem('higher-phase:saves', JSON.stringify([{ name: 'Old', replay: { protocol: 0, scenario: { key: '', version: 0 }, seed: 0, seats: [], turns: 0, log: [] }, snapshot: '', hash: 0 }]))`);
   await run.close();
   await new Promise((done) => server.listen(Number(new URL(releases).port), '127.0.0.1', done));
@@ -130,12 +130,10 @@ try {
   await start(exe);
   report('the title page offers the new version', await offered(RESTART));
   await shoot('update-1-offered');
-  const DIFFERS = 'You and the host have different versions of the game.';
   await press('saves');
-  await until(() => run.ask(`document.querySelector('[data-f="host:0"]') !== null`), 5000);
-  await press('host:0');
-  report('a refused room mentions it', await until(async () => (await run.ask(`document.querySelector('.ui').textContent`))?.includes(`${DIFFERS} ${RESTART}`), 5000));
-  await shoot('update-1-room');
+  await until(() => run.ask(`document.querySelector('[data-f="resume:0"]') !== null`), 5000);
+  await press('resume:0');
+  report('a save from another version says so', await until(async () => (await run.ask(`document.querySelector('.ui').textContent`))?.includes('That save is from another version of the game.'), 5000));
   await press('back');
   await offered(RESTART);
   await press('update');
@@ -179,7 +177,8 @@ try {
   console.log(`\n${text()}`);
 
   if (withInstaller) {
-    rmSync(out, { recursive: true, force: true });
+    // Windows lets go of a program's files a moment after it has ended.
+    rmSync(out, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
     pack('--win', 'nsis', '--x64');
     const setup = (version) => path.join(out, `HigherPhase-${version}-win-x64-setup.exe`);
     const target = path.join(work, 'installed');
@@ -206,7 +205,13 @@ try {
   if (run && run.child.exitCode === null) run.child.kill('SIGKILL');
   server.close();
   server.closeAllConnections();
-  for (const folder of [work, out]) rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  for (const folder of [work, out]) {
+    try {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 500 });
+    } catch (error) {
+      console.log(`Left behind: ${folder} (${error.code})`);
+    }
+  }
   rmSync(path.join(here, 'build-info.json'), { force: true });
 }
 console.log(failed ? `${failed} failed` : 'all passed');

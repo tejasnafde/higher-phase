@@ -12,6 +12,7 @@ import { Game, type GameDeps } from './game';
 import { cleanName, decodeFromGuest, decodeFromHost, encode, type FromGuest, type FromHost, type Member, sameName } from './messages';
 import { NetSession } from './session';
 import { Hook, type RoomTransport } from './transport';
+import { GAME_VERSION, problemOf, sameGame } from './version';
 
 /** The host's list is asked for again after this. */
 const ASK_AGAIN_MS = 3000;
@@ -173,8 +174,8 @@ export class HostLobby extends BaseLobby {
 
   private fromGuest(from: PeerId, msg: FromGuest): void {
     if (msg.t === 'hello') {
-      if (msg.protocol !== PROTOCOL_VERSION) {
-        this.transport.send(from, encode({ t: 'refuse', problem: 'versionDiffers' }));
+      if (!sameGame(msg)) {
+        this.transport.send(from, encode({ t: 'refuse', problem: 'versionDiffers', version: GAME_VERSION }));
         return;
       }
       if (!this.people.some((p) => p.id === from)) {
@@ -268,7 +269,7 @@ export class GuestLobby extends BaseLobby {
   }
 
   private listen(): void {
-    const hello = (): void => this.toHost({ t: 'hello', protocol: PROTOCOL_VERSION, name: this.name, ask: 1, have: null });
+    const hello = (): void => this.toHost({ t: 'hello', protocol: PROTOCOL_VERSION, version: GAME_VERSION, name: this.name, ask: 1, have: null });
     const again = setInterval(() => {
       if (this.entered) hello();
     }, ASK_AGAIN_MS);
@@ -325,7 +326,7 @@ export class GuestLobby extends BaseLobby {
       this.begin(game, false, msg.members, msg.terms);
       this.enteredNow();
     } else if (msg.t === 'refuse') {
-      this.fail(msg.problem);
+      this.fail(problemOf(msg));
     } else if (msg.t === 'bye') {
       this.fail('hostLost');
     }

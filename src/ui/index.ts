@@ -1,5 +1,5 @@
 import type { InputContext } from '../shared/input';
-import type { Frame, Lobby, SaveFile, Session, SessionProblem } from '../shared/net';
+import { type Frame, type Lobby, NetError, type SaveFile, type Session, type SessionProblem } from '../shared/net';
 import type { SeatId } from '../shared/ids';
 import type { CreateUi, GameUi } from '../shared/ui';
 import type { HighlightReason, Insets, ScreenPoint, Target, ViewState } from '../shared/view';
@@ -124,7 +124,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     clear: { left: strips.left, top: strips.top, right: window.innerWidth - strips.right, bottom: window.innerHeight - strips.bottom },
   });
 
-  const fail = (p: SessionProblem): void => { problem = p === 'versionDiffers' && news() ? `${PROBLEM[p]} ${news()}` : PROBLEM[p]; dirty = true; };
+  const fail = (p: SessionProblem): void => { problem = (p === 'versionDiffers' || p === 'olderThanHost') && news() ? `${PROBLEM[p]} ${news()}` : PROBLEM[p]; dirty = true; };
   /** What a room's promise was refused with, if it is one of ours. */
   const failWith = (e: unknown): void => {
     const word = e instanceof Error ? e.message : String(e);
@@ -182,7 +182,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
         const save = saves[e.save];
         if (!save) break;
         const seat = save.replay.seats.find((s) => !s.bot) ?? save.replay.seats[0];
-        try { if (seat) begin(deps.net.resumeOffline(save, seat.seat)); } catch (error) { console.error(error); fail('saveUnreadable'); }
+        try { if (seat) begin(deps.net.resumeOffline(save, seat.seat)); } catch (error) { console.error(error); fail(error instanceof NetError ? error.problem : 'saveUnreadable'); }
         break;
       }
       case 'save':
