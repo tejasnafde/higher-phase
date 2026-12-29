@@ -1,0 +1,45 @@
+# Plays the grain line over many seeds, twelve parts at a time. Push a branch named sweep/<anything> to run it.
+name: Seed sweep
+
+on:
+  push:
+    branches: ['sweep/**']
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        seeds: ['1-5', '6-10', '11-15', '16-20', '21-25', '26-30', '31-35', '36-40', '41-45', '46-50', '51-55', '56-60']
+        part: [win, held]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      # Five seeds are too few to judge a target, so a missed one does not fail the part. No result does.
+      - run: |
+          pnpm exec vitest run tests/sim/grain-line-sweep.test.ts -t ${{ matrix.part }} --silent=false > out.txt 2>&1 || true
+          sed 's/\x1b\[[0-9;]*m//g' out.txt | grep '^SWEEP' > part.txt || { tail -50 out.txt; exit 1; }
+        env:
+          SWEEP: ${{ matrix.seeds }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}-${{ matrix.seeds }}
+          path: part.txt
+  sum:
+    needs: play
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - run: node scripts/sum-sweep.mjs parts | tee -a "$GITHUB_STEP_SUMMARY"

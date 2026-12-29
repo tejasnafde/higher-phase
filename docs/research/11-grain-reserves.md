@@ -211,8 +211,12 @@ Staples and limits below are general knowledge, not checked against a source for
 work on weather and summer crops was merged. On that branch (`a9acf75`) paddy already grows seven
 loads and maize and pulses five, two of either are pledged to other cities, and a hot March is
 already in the weather. So the yields in rule 1, and the sums that start from them, must be fitted
-to those rules before anything is built. The idea stands: a store that ages, and grain that other
-cities fetch with their own gang and wagons.
+to those rules before anything is built.
+
+**Rejected by the owner:** rule 4, the store that ages. It contradicts section 1: dry grain in a
+decent store keeps for longer than the scenario lasts. Keeping grain costs loading, a train,
+room, and the people elsewhere who go without it. Loss belongs to grain left in the open. What
+stands is that other cities fetch grain with their own gang and wagons, or the player keeps it.
 
 **Where the game stands.** In the code I read, neither summer crop yields any grain. Paddy costs 0.35 m of water, maize and pulses 0.10. So maize must win. The Harbour's emergency store at Borivali already holds two loads, which never age. I found no hot March in the weather rows.
 

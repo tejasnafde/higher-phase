@@ -52,6 +52,9 @@ pressure.
    and builds the means to do it (owner, 2026-12-29). So the obstacle is always
    a real one that work can remove, the cost is shown, and the game never says
    that it cannot be afforded.
+   The hard trade-offs are between people and people, and between now and
+   later: help some today, or build what helps far more in five years (owner,
+   2026-12-29). Both sides are shown in people, with who carries the cost.
 
 ## Who the players are
 Each player leads a **delegation** to the Congress: a group of planning
@@ -451,6 +454,11 @@ line is the first sign (brief 10, correction 3). A good is added to
    - *What it changes:* where it is low, sites hoard, reports lean and envelopes
      pass. As it rises these fade, counts come true, and voluntary work becomes
      habit. That is also what lets system 7 retire its powers.
+   - *An order need not breed distrust (owner).* One that was explained, whose
+     burden was shared and whose result people saw makes the next order less
+     needed. One without these does the damage. With study, criticism and
+     office by turns, ordering fades because people do the work as their own.
+     Fewer orders needed each period is a sign of progress and is shown.
    - *It can be lost again,* faster than it was won. Pressure without conviction
      buys the right words and more hiding, never trust.
    - *Workers' control is needed and is not enough.* It changes what is hidden and
@@ -666,6 +674,17 @@ intensity may not rise to pay for it (Economic Problems, Yaroshenko, I). The ope
 is the denominator throughout, and a region that has left still counts.
 Nobody wins by dropping a region or by letting people die.
 
+**Life must be measurably better (owner, 2026-12-29).** Not getting worse is
+not enough. By the end each measure of life stands clearly better than at the
+opening, for every tracked group and not only on average: combined week, free
+time, strain at work, schooling, care within reach, food, and the state of
+land, water and air. Each is kept as its opening figure beside today's, so
+anyone can see what the plan changed. A measure may dip on the way when those
+who bear it agreed, and the dip is minuted with a date for making it good.
+Some stocks, such as deep groundwater, cannot recover within a short scenario:
+there the test is that the fall is clearly slower than under the old order,
+and the screen says so.
+
 **Crises are played through.** The delegation that suffers one keeps playing,
 and the dead, the lost herds, the damaged soil and the Congress minutes stay.
 Trust is not capped for good: it returns through delivered restitution.
@@ -842,7 +861,7 @@ Where the lead followed the co-designer's review (05) and where not.
 | A kibbutz, if one ever appears | Only with the land taken, the outside finance and the hired workers in the same view (owner, brief 10) | It was a settlement inside a settler-colonial project, not a neutral model. |
 | How a scenario varies, and how hard it is | Weather, water and trains vary from game to game and are forecast; a team whose human does nothing should usually lose; every seat has decisions of its own (owner) | The first tuned version was won by four bots every time, and the Junction won by pressing ready. |
 | May a week grow | A shorter week may grow to relieve a longer one, never past the opening average (owner) | The strict rule made both winning routes lose. This one shares the work. |
-| Grain above what the city needs | It feeds other cities or is held in a store that ages; feeding the others is part of winning, not a line at the end (owner, brief 11) | Full stores beside hungry people is the failure of the old order. Over 60 games maize was always the best summer crop, because extra grain fed nobody. |
+| Grain above what the city needs | It feeds other cities or is held in a store, where dry grain keeps; feeding the others is part of winning, not a line at the end (owner, brief 11) | Full stores beside hungry people is the failure of the old order. Over 60 games maize was always the best summer crop, because extra grain fed nobody. |
 | Which crop is best | It differs from region to region and shifts as the climate changes (owner) | The answer for the Malwa in 2030 is not the answer for the Earth, or for 2060. |
 | Workshop and jig shop | Kept for the campaign, not in the grain line (owner) | Their gains come over years; in four they change nothing. |
 | Fronts and armed holdouts | A core system, in the campaign from the start, using the shared crews and stores (owner, against 05) | The old order does not leave quietly, and the withering of the state means nothing if nothing had to be defended. |
