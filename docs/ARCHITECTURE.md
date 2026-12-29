@@ -88,6 +88,11 @@ tuned, and it stays as the test of the fast version. Every step is chosen by mea
   compiled core come after those. The full replay stays as the test of the short one.
 - **The language of a fast part is open** (owner): Blood, Rust, C or C++, whichever
   measures best and gives the same bits on every peer.
+  Rust leads today. The proof loop is kept in Blood too and timed again on its new
+  releases, and what we learn goes back to Blood (owner, 2026-12-29).
+- **Far consequences are never cut off.** A replay of only what changed follows an effect
+  through trains, stocks, grid and people as far as it goes, and must give the same
+  state as the full replay. It leaves out only what the act did not reach.
 - **Every performance change comes with a before and an after** (owner): the same
   workload on the same machine, at least three runs each, median and worst, with the
   commits and the machine named, and the same state hash. The numbers go in the commit
