@@ -282,7 +282,7 @@ weakness:* the seat then joins the island to Japan, its former coloniser, along 
 > *In pencil, November:* Not returned. Asked three times.
 
 **5. Telegram, Rosario to Mombasa, October 2028.** *Sent by telegraph, the one line that had not been cut.*
-> MARIA ELENA SAILED TUESDAY 31000 TONNES WHEAT STOP NO INSURANCE NO PAYMENT NO ESCORT STOP CABLE WHEN SHE ARRIVES
+> MARIA ELENA SAILED TUESDAY 31000 TONNES WHEAT STOP NO INSURANCE NO PAYMENT NO ESCORT STOP COOK IS SEVENTEEN FEED HIM STOP CABLE WHEN SHE ARRIVES
 
 **6. Bridge log, Taiwan Strait, January 2029.** *Read out on the radio when the region is first opened.*
 > 0410 Many small craft, no lights, bearing 290. 0418 Hailed. Reply: ferry Min 7, coal and rice, forty aboard. 0421 Requested orders. 0440 Requested again. 0502 No orders received. Sea rising. 0505 Switched on all our lights so that they can see the channel.
@@ -294,7 +294,7 @@ weakness:* the seat then joins the island to Japan, its former coloniser, along 
 > Counted: 14 September. Rooms: two bedrooms. State: dry, water on. Last lived in: August last year. Locked until the Congress decides who needs it. If this is your only home, come to the parish hall. The lock comes off the same day.
 
 **9. Notice, irrigation office, Tainan, December 2029.** *Shown when the first dry year begins.*
-> Reservoir: 31 percent. Households are supplied first, hospitals second. What is left will not cover both the fabs and the second rice crop. The meeting is on Thursday at the temple. Interpreters for Tao, Hakka, Vietnamese and Tagalog. Bring last year's water figures.
+> Reservoir: 31 percent. Households are supplied first, hospitals second. What is left will not cover both the fabs and the second rice crop. The meeting is on Thursday at the temple. Interpreters for Hakka, Vietnamese, Indonesian and Tagalog. Bring last year's water figures.
 
 **10. Line from the minutes, first Congress, Dar es Salaam, March 2030.** *The first page of the player's own record.*
 > The delegate from Europe asked how long the old deliveries would continue. The chair said until the first of April. The delegate asked what happens then. The chair said that this was the first item.

@@ -198,8 +198,8 @@ Words in braces are filled from the world. Odds are guesses: *1 in n* is a round
 
 **12. Eleven engines** (G, story) "The ship from {port} brought forty-one engines. Thirty were promised. The workshop there writes that it finished early, and that the other eleven are for whoever still has to walk. Your yard has crews for thirty-four."
 - *Odds:* needs a kept promise from that seat within five years.
-- *Answers:* A*: Use the 34 you can crew, and store seven. B: Pass seven on to {neighbour}. C: Train drivers on the seven spare engines for a year.
-- *Later:* C moves the limit from drivers to track. B is remembered: that seat answers first when you call.
+- *Answers:* none. A line of news: every answer was nearly free (Fable). The council uses 34 and stores seven.
+- *Later:* that delegation is thanked in the minutes. The seven wait until you train crews.
 
 ### Science
 **13. Wheat that keeps its head** (G, story) "One plot of wheat at the seed station in {district} filled its grain at thirty-six degrees. The plots on each side of it did not. Dr Ndiaye has checked it four times and has not reported it yet. One plot in one summer is not proof."
@@ -289,7 +289,7 @@ Words in braces are filled from the world. Odds are guesses: *1 in n* is a round
 ### Joy
 **29. The first one** (G, story) "A girl was born at 3.40 this morning in the new birth house at {village}: three kilos two hundred, and loud. She is the first child here in living memory who was not born on a floor. The midwife has been awake for thirty hours and will not go home."
 - *Odds:* certain once, in the first round a place first has a birth house.
-- *Answers:* A*: Send the midwife home, and a colleague for the week. B: Ask her what she lacks. She will say a second lamp and a cart. C: Let the village name the house.
+- *Answers:* none. A line of news: a council would do all it could here, and nothing had a price (Fable).
 - *Later:* she is a person in the game. At ten she writes to the Congress about the school roof. At twenty-five she may be a pump fitter, a delegate, or gone to sea.
 
 **30. The comet** (G, date) "Halley's comet can be seen tonight without a telescope, low in the west after sunset. It was last here in 1986. Whole streets have carried chairs outside. People in {city} ask whether all the lamps could go off for one hour, at nine."
