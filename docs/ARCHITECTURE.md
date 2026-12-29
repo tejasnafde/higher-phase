@@ -142,8 +142,9 @@ thousand cells grouped into planning regions. Every source is listed in
 `THIRD-PARTY.md`.
 
 ## Release
-GitHub Actions builds a signed and notarized macOS installer and an unsigned
-Windows installer, the same way as voidstrike.
+`desktop/README.md` says how the Windows and macOS packages are made, here or by
+GitHub Actions. None is signed with a paid certificate yet, so both systems warn
+at the first start.
 
 ## Blood checkpoints
 Blood (github.com/anomalyco/blood) is pre-alpha; voidstrike already produced
