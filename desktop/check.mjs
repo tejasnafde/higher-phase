@@ -136,7 +136,9 @@ try {
   report('the page is closed in, with sockets open', Object.values(shut).every(Boolean) && page.url().startsWith('app://game/'), JSON.stringify(shut));
 
   // Playwright waits for the refused navigation, so its own click would hang here.
-  await page.evaluate(() => document.querySelector('[data-f="shut"]').click());
+  const at = await page.evaluate(() => { const r = document.querySelector('[data-f="shut"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  // The game listens for the mouse itself, and a closing page does not answer the click.
+  void page.mouse.click(at[0], at[1]).catch(() => {});
   const end = await run.ended();
   report('Quit closes it', end === 0, String(end));
   console.log(`\n${readFileSync(path.join(profile, 'higher-phase.log'), 'utf8')}`);
