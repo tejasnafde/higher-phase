@@ -12,7 +12,7 @@ const clear = (o: Orders) => { o.teachers.length = 0; o.moves.length = 0; o.home
 // standing teacher mission for every branch and two standing removals of plant. For all: asking or ordering, the size
 // of pledges, and the round each power goes. A schedule knows how a usual world opens. It never sees this one.
 export const PLAN = { w: 0, hours: S * B, share: S * B + S * 4, reserve: S * B + S * 5, open: S * B + S * 6, coal: S * B + S * 6 + 1, force: S * B + S * 6 + 2, teach: S * B + S * 6 + 3, move: S * B + S * 6 + 3 + B * 3 }
-export const MOVES = 6
+export const MOVES = 8
 export const WAY = PLAN.move + MOVES * 4, AIMS = WAY + S * WAYS
 export const PER = AIMS + S * B
 const LAST = 8 * PER
@@ -65,7 +65,7 @@ function ways(s: State, o: Orders, k: number): void {
   }
 }
 /** Shut plant goes first to whatever the kits would go to first. It is taken where most of it stands idle, unless it covers a neighbour there. */
-function strip(s: State, o: Orders, most: number, orders = 8): void {
+function strip(s: State, o: Orders, most: number, build: number, orders = 8): void {
   const list: [number, number, number][] = []
   for (let b = 0; b < B; b++) {
     if (b === HOMES) continue
@@ -83,7 +83,11 @@ function strip(s: State, o: Orders, most: number, orders = 8): void {
     }
   }
   list.sort((a, b) => b[0] - a[0] || a[1] - b[1])
-  for (const [, c, from] of list.slice(0, orders)) o.moves.push(from, div(c, B), c % B, most)
+  const sent = new Array<number>(S).fill(0) // two loads to a seat: its track takes no more
+  for (const [, c, from] of list.filter(x => sent[div(x[1], B)]!++ < 2).slice(0, orders)) {
+    o.moves.push(from, div(c, B), c % B, most)
+    o.hours[from * 4] = Math.max(o.hours[from * 4]!, build) // stripping is the source's own work
+  }
 }
 /** What a stoppage in a branch costs, roughly: people times hours. */
 const harm = (s: State, i: number, b: number) => (b <= CLOTH ? div(F.save[b]! * s.cover[i * B + b]!, 1000) : b === POWER ? 260 : b === RAIL ? 200 : 20) * div(s.adults[i]!, 100) * div(longest(s, i), 50)
@@ -102,9 +106,9 @@ function reply(s: State, o: Orders): void {
   }
 }
 /** What every reacting player does with the second round's new orders. */
-function news(s: State, o: Orders, k: Pick<Knobs, 'way' | 'stores' | 'answer' | 'moves'>): void {
+function news(s: State, o: Orders, k: Pick<Knobs, 'way' | 'stores' | 'answer' | 'moves' | 'build'>): void {
   if (variant.ways) ways(s, o, k.way)
-  if (variant.plant && k.moves) strip(s, o, k.moves)
+  if (variant.plant && k.moves) strip(s, o, k.moves, k.build)
   if (variant.spares) parts(s, o, k.stores)
   if (variant.question) { if (k.answer) reply(s, o); else o.answer.fill(0); for (let i = 0; i < S; i++) o.hours[i * 4 + 2] = 10 }
 }
@@ -238,7 +242,7 @@ export function rule(r: Rule): Player {
     }
     o.open = 3; o.ask = 1; o.pledge = 800; o.coal = 12
     for (let p = 0; p < POWERS; p++) o.retire[p] = s.quiet[p]! >= 4 ? 1 : 0
-    news(s, o, { way: 0, moves: 5, stores: 2, answer: 1 })
+    news(s, o, { way: 0, moves: 8, stores: 2, answer: 1, build: r.build })
   }
 }
 export const allRules = (): Rule[] => [0, 1, 2].flatMap(kind => [60, 100, 140].flatMap(build => [20, 40].flatMap(learn => [12, 24, 36].map(govern => ({ kind, build, learn, govern })))))

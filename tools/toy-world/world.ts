@@ -210,9 +210,10 @@ export function step(s: State, world: World, o: Orders): void {
   call(s, o)
   runWorks(s)
   if (variant.spares) sendSpares(s, o, t)
+  if (variant.plant) movePlant(s, o, t) // plant that is waited for goes on the first trains
   placeKits(s, o, t)
   carryGoods(s, o, t)
-  movePlant(s, o, t)
+  if (!variant.plant) movePlant(s, o, t)
   build(s, o)
   learn(s, o, t)
   liveADay(s, o, t)
