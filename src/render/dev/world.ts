@@ -101,7 +101,7 @@ for (const [id, name] of LAYERS) {
   by('layers').append(b);
 }
 show(LAYERS.find(([l]) => l === query.get('layer'))?.[0] ?? 'relief', true);
-const [lat = 22, lon = 78, far = 5.3] = (query.get('at') ?? '').split(',').filter(Boolean).map(Number);
+const [lat = 22, lon = 78, far = 4.9] = (query.get('at') ?? '').split(',').filter(Boolean).map(Number);
 orbit.look(lat, lon, far, true);
 if (query.has('bare')) document.body.classList.add('bare');
 

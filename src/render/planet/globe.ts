@@ -1,5 +1,5 @@
 // The world map on the GPU: a ball of sea, one sheet of land, the lines, the
-// towns or the people, and the names. Nine draws at most; nothing is made in a
+// towns or the people, and the names. Seven draws at most; nothing is made in a
 // frame, and a picture is drawn only when something has changed.
 import { BufferAttribute, BufferGeometry, DataTexture, FloatType, FrontSide, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, SphereGeometry, Texture, TextureLoader, Vector2, Vector3, WebGLRenderer, type IUniform } from 'three';
 import { ease, LENS } from '../camera';
@@ -225,7 +225,7 @@ export class Globe {
     this.towns.visible = l.x > 0.05;
     this.people.visible = l.z > 0.5;
     this.over.visible = all.uHover.value > NONE || all.uPicked.value > NONE;
-    this.names.place(orbit);
+    this.names.place(orbit, l.z > 0.5);
     this.renderer.render(this.scene, camera);
     this.cost.calls = this.renderer.info.render.calls;
     this.cost.triangles = this.renderer.info.render.triangles;

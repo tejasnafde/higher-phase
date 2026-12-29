@@ -20,7 +20,8 @@
       #layers button:hover { background: #d9cba9; }
       #layers button[aria-pressed="true"] { background: var(--red); color: var(--paper); }
       button:focus-visible { outline: 3px solid #f2b544; outline-offset: -3px; }
-      #key { position: fixed; left: 24px; top: 84px; width: 236px; color: var(--chalk); }
+      #key { position: fixed; left: 24px; top: 76px; width: 236px; padding: 8px 12px 10px; margin: 0; background: var(--night); color: var(--chalk); }
+      #key:empty { display: none; }
       #key li { display: flex; align-items: center; gap: 10px; list-style: none; padding: 3px 0; }
       #key canvas, #key i { flex: none; width: 34px; height: 20px; display: block; }
       #key b { font-weight: 400; flex: 1; }
@@ -40,7 +41,7 @@
       #card dd small { display: block; font-size: 13px; line-height: 1.25; color: #6a6251; }
       #card dd b { font-size: 19px; line-height: 1.1; }
       #card dd.guess small { color: var(--red); }
-      #cost { position: fixed; left: 24px; bottom: 18px; color: #7d8587; }
+      #cost { position: fixed; left: 24px; bottom: 18px; padding: 2px 8px; background: var(--night); color: #a6aaa8; }
       .bare #cost { display: none; }
     </style>
   </head>

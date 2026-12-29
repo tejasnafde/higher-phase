@@ -13,6 +13,8 @@ const SIDE = 2048;
 const FINE = 2;
 /** Degrees under a pixel at which plates give way to names. */
 const PLATES = 0.052;
+/** The same, at which names may stand among the figures of the people layer. */
+const CLOSE = 0.018;
 
 /** Long names stand in two rows. */
 export function rowsOf(name: string): string[] {
@@ -130,8 +132,8 @@ export class Names {
     this.size.needsUpdate = true;
     this.sheet.needsUpdate = true;
   }
-  /** Chooses the names there is room for. Only when the camera has moved. */
-  place(o: Orbit): void {
+  /** Chooses the names there is room for. Only when the camera has moved. With `figures` on the map the regions' names wait until there is room between them. */
+  place(o: Orbit, figures = false): void {
     const deg = o.degreesPerPixel;
     const far = deg > PLATES;
     const seats = SEATS.length;
@@ -145,6 +147,7 @@ export class Names {
       p.x = at[i * 3] as number; p.y = at[i * 3 + 1] as number; p.z = at[i * 3 + 2] as number;
       o.project(p, s);
       const w = box[i * 2] as number, h = box[i * 2 + 1] as number;
+      if (figures && !far) { if (deg > CLOSE) continue; s.y += 1 / deg + h + 2; }
       if (s.z < (far ? 0.16 : 0.1) || s.x < w || s.y < h || s.x > o.width - w || s.y > o.height - h) continue;
       // A name may stand out over its region, but not lie on three others.
       if (!far && w > ((this.room[i] as number) / deg) * 1.9) continue;

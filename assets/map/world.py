@@ -4,7 +4,7 @@ Out, all in src/render/planet/:
      regions.json  the facts of each region: id, name, centre, neighbours, sea, basin, terrain, people
      shapes.json   its outline as arcs, its face as small triangles, and the great rivers, packed as base64
      cities.json   the great cities, for the dots on the map
-     relief.webp   red: hills lit from the north-west, green: height and depth, blue: how dry
+     relief.webp   green: hills lit from the north-west, red: height and depth, blue: how dry
 In (a folder with, see THIRD-PARTY.md for sources and licences):
      ne_10m_{admin_1_states_provinces,admin_0_countries,lakes,populated_places,geography_regions_polys}.json
      ne_50m_{rivers_lake_centerlines,land}.json   Natural Earth
@@ -112,7 +112,7 @@ black-sea-steppe|Black Sea Steppe and Crimea|Dnieper|UKR:Odessa,Mykolayiv,Kherso
 transcaucasia|South Caucasus|Kura|GEO;ARM;AZE
 caspian-kazakhstan|Caspian Lowland and Mangystau|Ural|KAZ:Atyrau,Mangghystau,West Kazakhstan,Aqtöbe
 kazakh-steppe|Kazakh Steppe and Altai|Irtysh|KAZ:Qostanay,North Kazakhstan,Aqmola,Astana,Pavlodar,Qaraghandy,East Kazakhstan
-zhetysu-syr-darya|Zhetysu and Lower Syr Darya|Syr Darya and Ili|KAZ:*
+zhetysu-syr-darya|Zhetysu and Lower Syr Darya|Syr Darya and Ili|KAZ:*;KAB
 karakum-khorezm|Karakum, Khorezm and Aral|Amu Darya|TKM:*;UZB:Karakalpakstan,Khorezm
 zeravshan-tashkent|Zeravshan and Tashkent|Syr Darya and Zeravshan|UZB:*
 ferghana-pamir|Ferghana, Tian Shan and Pamir|Syr Darya and Amu Darya|UZB:Andijon,Ferghana,Namangan;KGZ;TJK
@@ -292,7 +292,7 @@ eastern-ethiopia|Bale, Harar and Ogaden|Shebelle and Jubba|ETH:Oromiya%rift.E,So
 somali-lands|Somali Coast, Jubba and Shebelle|Jubba and Shebelle|SOM:*;SOL
 south-sudan|White Nile and Sudd|White Nile|SDS
 northern-kenya|Turkana and Northern Kenya|Lake Turkana and Tana|KEN:Rift Valley%kenya.N,Eastern%kenya.N,North-Eastern
-southern-kenya|Kenya Highlands and Coast|Tana and Athi|KEN:*;KAB
+southern-kenya|Kenya Highlands and Coast|Tana and Athi|KEN:Rift Valley%kenya.S,Eastern%kenya.S,*
 uganda|Uganda|White Nile|UGA:*
 rwanda-burundi|Rwanda and Burundi|Kagera|RWA;BDI
 victoria-tanganyika|Victoria and Tanganyika Shores|Lakes Victoria and Tanganyika|TZA:Mwanza,Geita,Kagera,Mara,Simiyu,Shinyanga,Kigoma,Tabora,Katavi,Rukwa,Mbeya,Singida
@@ -427,7 +427,7 @@ RAD = math.pi / 180
 CELL = 3            # degrees; src/render/planet/planet.ts knows the same number
 ISLE = 0.004        # square degrees; a smaller island is dropped unless its unit has no larger one
 SPECK = 0.03        # square degrees; a lone island smaller than this is drawn a little larger
-EASE = 0.075        # degrees; how far an outline may be eased
+EASE = 0.064        # degrees; how far an outline may be eased
 load = lambda name: json.load(open(f'{IN}/{name}.json'))['features']
 parts = lambda g: [p for p in getattr(g, 'geoms', [g]) if p.geom_type == 'Polygon' and not p.is_empty] if g.geom_type != 'GeometryCollection' else [q for p in g.geoms for q in parts(p)]
 def km2(g): return sum(abs(p.area) * math.cos(p.centroid.y * RAD) * 111.32 ** 2 for p in parts(g))
@@ -493,6 +493,9 @@ for line in TABLE.strip().split('\n'):
                     if full in SHARES: share = SHARES[full]
                     else: share = 1 - sum(v for k, v in SHARES.items() if k.startswith(f'{c}:{name_}%'))
                 taken[key] = r; r['pieces'].append((u, shape_, share, bool(cuts)))
+for u in units:  # both sides of every cut have to be somewhere
+    own = [p for r in regions for p in r['pieces'] if p[0] is u]
+    if own and own[0][3] and (abs(sum(p[2] for p in own) - 1) > .01 or sum(p[1].area for p in own) < u['shape'].area * .999): missing.append(f"{u['c']}:{u['name']} is cut, and a part of it is in no region")
 assert not missing, '\n'.join(missing)
 for r, c, _ in rest:
     for u in by_country[c]:
@@ -658,7 +661,7 @@ for c in range((360 // CELL) * (180 // CELL)):
 rivers = []
 for f in load('ne_50m_rivers_lake_centerlines'):
     if f['properties']['scalerank'] > 5: continue
-    g = shape(f['geometry']).simplify(.05)
+    g = shape(f['geometry']).simplify(.03)
     for l in getattr(g, 'geoms', [g]):
         q = [step(*c[:2]) for c in l.coords]
         if l.length > .8: rivers.append(q)
@@ -680,19 +683,21 @@ small = lambda a: np.asarray(Image.fromarray(a).resize((W, H), Image.BOX))
 soft = nd.gaussian_filter(ground, 1.1, output='float32')
 dy = np.zeros_like(soft); dy[1:-1] = (soft[2:] - soft[:-2]) / 2
 dx = (np.roll(soft, -1, 1) - np.roll(soft, 1, 1)) / 2; dx /= np.maximum(np.cos(lat * RAD), .12).astype('float32')
-lit = small(np.tanh((dx + dy) / 140).astype('float32')) * .5 + .5
+lit = small(np.tanh((dx + dy) / 300).astype('float32')) * .5 + .5
 rough = small(np.hypot(dx, dy).astype('float32'))
 del dx, dy, soft
 level = small(high); del high, ground
+# The source counts the watered plains of the Indus and the Sutlej to the desert.
+WATERED = Polygon([(67, 24), (68.6, 24), (69.6, 27.2), (71.8, 28.7), (73.6, 29.4), (75.2, 29.1), (76.2, 28.2), (78, 28), (78, 33), (70, 33), (67, 28.5)])
 dry = Image.new('L', (W, H)); d = ImageDraw.Draw(dry)
 for f in load('ne_10m_geography_regions_polys'):
     if f['properties'].get('FEATURECLA') != 'Desert': continue
-    for p in parts(shape(f['geometry'])): d.polygon([((x + 180) / 360 * W, (90 - y) / 180 * H) for x, y in p.exterior.coords], fill=255)
+    for p in parts(shapely.make_valid(shape(f['geometry'])).difference(WATERED)): d.polygon([((x + 180) / 360 * W, (90 - y) / 180 * H) for x, y in p.exterior.coords], fill=255)
 desert = np.asarray(dry, 'float32') / 255
 blur = nd.gaussian_filter(desert, 9, mode=('nearest', 'wrap'))
 tone = np.where(level >= 0, .5 + .5 * np.sqrt(np.clip(level / 6000, 0, 1)), .5 - .5 * np.sqrt(np.clip(-level / 6500, 0, 1)))
-rgb = (np.stack([lit, tone, blur], -1) * 255 + .5).clip(0, 255).astype('uint8')
-Image.fromarray(rgb, 'RGB').save(f'{OUT}/relief.webp', quality=62, method=6)
+rgb = (np.stack([tone, lit, blur], -1) * 255 + .5).clip(0, 255).astype('uint8')
+Image.fromarray(rgb, 'RGB').save(f'{OUT}/relief.webp', quality=66, method=6)
 
 label = Image.new('I', (W, H), 0); d = ImageDraw.Draw(label)
 for v in range(0, len(tri), 3):

@@ -35,7 +35,7 @@ vec4 relief(sampler2D sheet, vec3 p) {
   // The seam at 180 would else be drawn from the smallest copy.
   float b = fract(a + 0.5) - 0.5;
   float u = fwidth(a) < fwidth(b) + 1e-5 ? a : b;
-  return texture2D(sheet, vec2(u, v));
+  return texture2D(sheet, vec2(u, v)).grba; // The finest detail is kept in green, which the file format spares most.
 }`;
 
 export const SEA_VERTEX = /* glsl */ `
@@ -104,19 +104,17 @@ void main() {
   float lat = degrees(asin(clamp(p.y, -1.0, 1.0)));
 
   // Relief: paper, laid in tones by height; the slope away from the light is hatched in brown.
-  vec3 low = mix(vec3(0.690, 0.655, 0.400), vec3(0.868, 0.770, 0.560), smoothstep(0.1, 0.65, dry));
+  vec3 low = mix(vec3(0.690, 0.655, 0.400), vec3(0.868, 0.770, 0.560), smoothstep(0.30, 0.55, dry));
   low = mix(low, vec3(0.640, 0.660, 0.520), smoothstep(50.0, 66.0, abs(lat)) * 0.8);
   float w = fwidth(high) + 0.012;
   vec3 land = low;
   land = mix(land, mix(vec3(0.800, 0.700, 0.420), vec3(0.878, 0.758, 0.530), dry), smoothstep(0.26 - w, 0.26 + w, high));
   land = mix(land, vec3(0.790, 0.612, 0.385), smoothstep(0.41 - w, 0.41 + w, high));
   land = mix(land, vec3(0.700, 0.490, 0.320), smoothstep(0.58 - w, 0.58 + w, high));
-  land = mix(land, vec3(0.835, 0.760, 0.640), smoothstep(0.84 - w, 0.84 + w, high));
+  land = mix(land, vec3(0.835, 0.760, 0.640), smoothstep(0.72, 1.0, high));
   float cold = nobody ? 1.0 : more.z;
   land = mix(land, vec3(0.850, 0.850, 0.790), cold);
-  float shade = clamp((0.5 - lit) * 2.6, 0.0, 1.0), sun = clamp((lit - 0.5) * 2.2, 0.0, 1.0);
-  float unit = 5.5 * uPixel;
-  vec2 s = gl_FragCoord.xy;
+  float shade = smoothstep(0.10, 1.0, clamp((0.5 - lit) * 3.6, 0.0, 1.0)), sun = smoothstep(0.05, 0.8, (lit - 0.5) * 2.2);
   // Where the paper is ruled for the seat, or for shade, the ruling keeps its place on the Earth and only its fineness follows the eye.
   float octave = log2(max(uDeg * 7.0, 1e-5));
   float fine = exp2(floor(octave));
@@ -125,8 +123,11 @@ void main() {
   vec3 mid = nobody || own.a < -0.5 ? vec3(0.0, 0.0, 1.0) : uMiddle[seat];
   vec3 east = normalize(vec3(mid.z, 0.0, -mid.x)), north = cross(mid, east);
   vec2 q = degrees(vec2(dot(p, east), dot(p, north)) * sqrt(2.0 / max(1.0 + dot(p, mid), 0.05)));
+  // Dry land is stippled, as on an old survey.
+  float sand = smoothstep(0.35, 0.6, dry) * (1.0 - smoothstep(0.3, 0.45, high)) * mix(spot(q / fine * 1.1, 0.10) + spot(q / fine * 1.1 + vec2(0.5), 0.10), spot(q / fine * 0.55, 0.10) + spot(q / fine * 0.55 + vec2(0.5), 0.10), over);
+  land = mix(land, vec3(0.560, 0.400, 0.250), sand * 0.55);
   float slope = mix(bar((q.x + q.y * 0.35) / fine * 1.5, shade * 0.62), bar((q.x + q.y * 0.35) / fine * 0.75, shade * 0.62), over);
-  slope = mix(slope * step(0.04, shade), shade * 0.62, 0.35);
+  slope = mix(slope * smoothstep(0.03, 0.09, shade), shade * 0.62, 0.35);
 
   // Seats: one ink each, with its own mark ruled in a darker cut of the same ink.
   vec3 ink = own.rgb;
@@ -142,7 +143,7 @@ void main() {
 
   vec3 c = land * uLayer.x + ofSeat * uLayer.y + ofPeople * uLayer.z;
   c = mix(c, vec3(0.330, 0.190, 0.120), slope * (0.78 * uLayer.x + 0.30 * uLayer.y + 0.12 * uLayer.z));
-  c = mix(c, vec3(0.950, 0.890, 0.740), sun * (0.42 * uLayer.x + 0.16 * uLayer.y));
+  c = mix(c, vec3(0.950, 0.890, 0.740), sun * (0.40 * uLayer.x + 0.16 * uLayer.y));
   if (!nobody && abs(vOwner - uHover) < 0.5) c = mix(c, vec3(1.0, 0.965, 0.86), 0.30);
   if (!nobody && abs(vOwner - uPicked) < 0.5) c = mix(c, vec3(1.0, 0.95, 0.82), 0.38);
   c += (grain(gl_FragCoord.xy / uPixel) - 0.5) * 0.030;
@@ -209,7 +210,8 @@ void main() {
 #ifdef TOWN
   float px = clamp(iAt.w * mix(2.2, 6.0, smoothstep(0.12, 0.02, uDeg)), 2.4, 17.0) * uPixel * uShow;
 #else
-  float px = iAt.w / uDeg * uPixel * mix(0.55, 1.0, clamp(vFace, 0.0, 1.0));
+  // Close up a figure stops growing, so that figures of neighbouring regions stand clear of each other and of the names.
+  float px = min(iAt.w / uDeg, 44.0) * uPixel * mix(0.55, 1.0, clamp(vFace, 0.0, 1.0));
 #endif
   vUv = aCorner; vPx = px;
   if (vFace < 0.05) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }

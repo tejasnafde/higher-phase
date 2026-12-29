@@ -87,6 +87,8 @@ export const stepsOfLon = (lon: number): number => ((((lon + 180) % 360) + 360) 
 export const stepsOfLat = (lat: number): number => (lat + 90) / 180 * 65535;
 const COLUMNS = 360 / SHAPES.cell;
 const ROWS = 180 / SHAPES.cell;
+/** Steps a point may lie outside a triangle and still be in it: corners are rounded to whole steps, which leaves cracks of half a step. */
+const SLACK = 0.75;
 
 /** The region at a place in degrees, or NONE. Nothing is made anew, so it may be asked in every frame. */
 export function regionAt(lat: number, lon: number): number {
@@ -98,9 +100,9 @@ export function regionAt(lat: number, lon: number): number {
   for (let i = (cells[cell] as number) * 3; i < end; i += 3) {
     const a = t[i] as number, b = t[i + 1] as number, c = t[i + 2] as number;
     const ax = v[a * 2] as number, ay = v[a * 2 + 1] as number, bx = v[b * 2] as number, by = v[b * 2 + 1] as number, cx = v[c * 2] as number, cy = v[c * 2 + 1] as number;
-    if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) < 0) continue;
-    if ((cx - bx) * (y - by) - (cy - by) * (x - bx) < 0) continue;
-    if ((ax - cx) * (y - cy) - (ay - cy) * (x - cx) < 0) continue;
+    if ((bx - ax) * (y - ay) - (by - ay) * (x - ax) < -SLACK * (Math.abs(bx - ax) + Math.abs(by - ay))) continue;
+    if ((cx - bx) * (y - by) - (cy - by) * (x - bx) < -SLACK * (Math.abs(cx - bx) + Math.abs(cy - by))) continue;
+    if ((ax - cx) * (y - cy) - (ay - cy) * (x - cx) < -SLACK * (Math.abs(ax - cx) + Math.abs(ay - cy))) continue;
     const own = owners[a] as number;
     return own === NOBODY ? NONE : own;
   }

@@ -77,7 +77,20 @@ describe('the seats', () => {
     expect(SEATS).toHaveLength(10);
     expect(new Set(SEATS.map((s) => s.mark)).size).toBe(10);
     for (const s of SEATS) { expect(MARKS).toContain(s.mark); expect(s.regions.length, s.id).toBeGreaterThanOrEqual(20); expect(s.regions.length, s.id).toBeLessThanOrEqual(40); }
-    expect(Object.fromEntries(SEATS.map((s) => [s.id, s.regions.length]))).toMatchInlineSnapshot();
+    expect(Object.fromEntries(SEATS.map((s) => [s.id, s.regions.length]))).toMatchInlineSnapshot(`
+      {
+        "china-mongolia": 33,
+        "eastern-southern-africa": 29,
+        "europe": 35,
+        "latin-america-caribbean": 35,
+        "north-america": 25,
+        "northern-eurasia": 29,
+        "pacific-arc": 35,
+        "south-asia": 38,
+        "west-asia-north-africa": 30,
+        "west-central-africa": 26,
+      }
+    `);
   });
   it('may be cut another way without a new map', () => {
     const own = (s: Seat): Seat[] => [{ ...s, regions: s.regions.slice(0, 12) }, { ...s, id: `${s.id}-2`, regions: s.regions.slice(12) }];
@@ -170,7 +183,8 @@ describe('the camera round the Earth', () => {
     while (o.step(0.016)) { n += 1; if (n > 1000) break; }
     expect(n).toBeLessThan(300);
     expect(o.lon).toBeCloseTo(-170, 2);
-    expect(placeOf(o.eye, { lat: 0, lon: 0 }).lat).toBeCloseTo(10, 2);
+    expect(o.lat).toBeCloseTo(10, 2);
+    expect(placeOf(pointOf(10, -170, { x: 0, y: 0, z: 0 }), { lat: 0, lon: 0 }).lon).toBeCloseTo(-170, 6);
   });
 });
 
