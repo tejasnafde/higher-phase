@@ -79,6 +79,13 @@ simulation core, the planner and the bots first. TypeScript is where a rule is f
 tuned, and it stays as the test of the fast version. Every step is chosen by measurement
 (docs/research/12-simulation-scale.md, under way).
 
+- **The language of a fast part is open** (owner): Blood, Rust, C or C++, whichever
+  measures best and gives the same bits on every peer.
+- **Every performance change comes with a before and an after** (owner): the same
+  workload on the same machine, at least three runs each, median and worst, with the
+  commits and the machine named, and the same state hash. The numbers go in the commit
+  message. A change that does not show a gain is not merged.
+
 ## Sim rules
 - No `Math.random()`, no `Date`, no DOM, no timers. One seeded generator.
 - Whole numbers or fixed point for anything that feeds back into state. No
