@@ -1,13 +1,13 @@
 // What stands on the ground and what follows from it: stages, what a site can
 // run, whose housework it takes over. Questions only; nothing here changes the
 // world, and every answer is nothing at all in a scenario without a map.
-import { loadingOf, plotAt } from '../shared/ground';
+import { loadingOf } from '../shared/ground';
 import { roundOfYear } from '../shared/calendar';
-import type { GoodId, GroundId, GroupId, PlotId, ProcessId, ProjectId, RegionId, SiteId, TechniqueId } from '../shared/ids';
+import type { GoodId, GroundId, GroupId, ProcessId, ProjectId, RegionId, SiteId, TechniqueId } from '../shared/ids';
 import type { ShiftNeed } from '../shared/scenario';
 import type { RotaLine } from '../shared/terms';
 import type { BuildingEffect, BuildingState, BuildingTypeDef, MapDef, PlotDef, ProjectState, StageDef, WorkWhat } from '../shared/works';
-import { at, F, inputsOf, ONE, rateOf, recipesAt, zeros, type Ctx, type Recipe } from './base';
+import { at, F, indexOf, inputsOf, ONE, rateOf, recipesAt, zeros, type Ctx, type Recipe } from './base';
 
 /** The map of a scenario that has one. */
 export function mapOf(c: Pick<Ctx, 's'>): MapDef {
@@ -20,7 +20,7 @@ export const typeOf = (c: Pick<Ctx, 's'>, b: Pick<BuildingState, 'type'>): Build
 export const railGangs = (c: Ctx, group: GroupId, p: ProjectState): boolean => p.what.kind === 'line' && c.s.timetable !== undefined && at(c.w.regions, at(c.s.groups, group).region).seat === c.s.timetable;
 
 export function plotOf(c: Pick<Ctx, 's'>, spot: { ground: GroundId; x: number; y: number }): PlotDef {
-  const plot = plotAt(c.s, spot.ground, spot.x, spot.y);
+  const plot = indexOf(c.s).plotsOn[spot.ground]?.find((p) => spot.x >= p.x && spot.x < p.x + p.w && spot.y >= p.y && spot.y < p.y + p.d);
   if (!plot) throw new RangeError('it stands in no plot');
   return plot;
 }
@@ -86,9 +86,10 @@ export const effectsOf = (c: Pick<Ctx, 's'>, b: BuildingState): BuildingEffect[]
 function lostAt(c: Ctx, site: SiteId): Map<ProcessId, number> {
   const lost = new Map<ProcessId, number>();
   const { works } = c.w;
-  if (!works || !mapOf(c).plots.some((p) => p.yields.some((y) => y.site === site))) return lost;
+  const grounds = c.ix.yieldsOn[site];
+  if (!works || !grounds?.length) return lost;
   const covers = (spot: { ground: GroundId; x: number; y: number }, cells: number) => {
-    for (const y of plotOf(c, spot).yields) if (y.site === site) lost.set(y.process, (lost.get(y.process) ?? 0) + y.runs * cells);
+    if (grounds.includes(spot.ground)) for (const y of plotOf(c, spot).yields) if (y.site === site) lost.set(y.process, (lost.get(y.process) ?? 0) + y.runs * cells);
   };
   const size = (t: BuildingTypeDef) => t.size.w * t.size.d;
   for (const b of works.buildings) covers(b.spot, size(typeOf(c, b)));
@@ -112,8 +113,8 @@ function bringers(c: Ctx, r: Pick<Recipe, 'site' | 'process' | 'technique'>): Bu
 }
 /** Groups that live near enough to some buildings. */
 const servedBy = (c: Ctx, list: readonly BuildingState[]): GroupId[] => {
-  const plots = new Set<PlotId>(list.map((b) => plotOf(c, b.spot).id));
-  return c.s.groups.map((g) => g.id).filter((g) => mapOf(c).plots.some((p) => plots.has(p.id) && p.serves.includes(g)));
+  const plots = list.map((b) => plotOf(c, b.spot));
+  return c.s.groups.map((g) => g.id).filter((g) => plots.some((p) => p.serves.includes(g)));
 };
 
 /** What a site can run, once what stands there is counted. */
