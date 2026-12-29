@@ -11,7 +11,7 @@ import { botCommands } from '../../src/sim/bots';
 import { contextOf } from '../../src/sim/base';
 import { createSim } from '../../src/sim/clock';
 import { lateTrains } from '../../src/sim/trains';
-import { grain, week, type Route, type Step } from '../fixtures/grain-line-worked-example';
+import { week, type Route, type Step } from '../fixtures/grain-line-worked-example';
 import { kitchenRoute, railheadRoute } from './grain-routes';
 import { BUILDING, GOOD, GROUND, GROUP, grainLine as s, LINE_WORK, SEAT, SITE } from './ground';
 
@@ -138,28 +138,46 @@ export const careful: [name: string, seat: SeatId, people: () => Person[]][] = [
     (sim) => (sim.state.clock.round === 1 && sim.state.services[SERVICE.worksNorth]!.route === undefined ? [byRewari] : [])]],
 ];
 
-/** What four people do beside their route, once a stage: the Junction its daily work, and the Plain sends on the grain that nobody at home misses, and in the last round the Harbour and the Works even out the weeks. */
-export const besides = (): ((sim: Sim) => Step[]) => {
+/** The acts of a person who is asked once a stage. */
+const onceAStage = (person: Person) => (): Person => {
   let done = -1;
   return (sim) => {
     const { stage } = sim.state.clock;
     if (stage === done) return [];
     done = stage;
-    return [...chores(SEAT.junction)(sim), ...chores(SEAT.plain)(sim).filter(({ act }) => act.type === 'setSpare'),
-      ...(sim.state.clock.round === 15 ? [SEAT.harbour, SEAT.works].flatMap((x) => chores(x)(sim)).filter(({ act }) => act.type === 'setRota') : [])];
+    return person(sim);
   };
+};
+/** The Junction does its daily work, the Plain sends on the grain that nobody at home misses, and in the last round the Harbour and the Works even out the weeks. */
+const besides: Person = (sim) => [...chores(SEAT.junction)(sim), ...chores(SEAT.plain)(sim).filter(({ act }) => act.type === 'setSpare'),
+  ...(sim.state.clock.round === 15 ? [SEAT.harbour, SEAT.works].flatMap((x) => chores(x)(sim)).filter(({ act }) => act.type === 'setRota') : [])];
+const isSummerCrop = ({ act }: Step): boolean => act.type === 'setRuns' && act.site === SITE.fields && act.process <= PROCESS.otherCrop;
+const everybody = (sim: Sim): Step[] => s.seats.flatMap((x) => chores(x.id)(sim)).filter((x) => !isSummerCrop(x));
+/** The fall of the groundwater, before each summer, up to which half the fields can still be paddy. In the second year all is maize. */
+const WATER_LEFT: Record<number, number> = { 5: 0, 9: 0.85, 13: 1.15 };
+/** Once the railhead stands all four do their daily work: a railhead alone frees hands and no grain, so they go on to the kitchen. */
+const afterRailhead: Person = (sim) => {
+  const { round } = sim.state.clock;
+  if (round < 5) return besides(sim);
+  const left = WATER_LEFT[round];
+  return [...everybody(sim), ...(left === undefined ? [] : sows(sim.state.stocks[STOCK.groundwater]!.level <= fx(left) ? 0.5 : 0))];
 };
 const sows = (part: number): Step[] => ([[PROCESS.paddy, part], [PROCESS.otherCrop, 1 - part]] as const).map(([process, n]) => ({ seat: SEAT.plain, act: { type: 'setRuns', site: SITE.fields, process, byRound: [0, n, 0, 0].map(fx) } }));
 /** In the third year half the fields are paddy, if the rains have left water for it: others need the grain. */
 const halfOnce: Route = { 8: (sim) => (sim.state.stocks[STOCK.groundwater]!.level <= fx(0.8) ? sows(0.5) : []), 12: () => sows(0) };
-const sends = (...byRound: number[]): Step[] => [{ seat: SEAT.plain, act: grain(...byRound) }, { seat: SEAT.harbour, act: { type: 'signOrder', order: 0 as never } }];
 
 const and = (a: Route, b: Route): Route => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, (sim: Sim) => [...(a[+k]?.(sim) ?? []), ...(b[+k]?.(sim) ?? [])]]));
-/** Four people on one route, the Junction doing its daily work. Each route has one precaution: a roof, or grain sent ahead. */
-export const teams: [name: string, route: Route][] = [
+/** Four people on one route, and what they do beside it. */
+export const teams: [name: string, route: Route, also: () => Person][] = [
   ['the kitchen', and(and(kitchenRoute, { 1: roof(6), 15: (sim) => [
     // The roof has ended the covering of the stacks. The labourers' hands it freed take a part of the fields from the households with land.
     week(sim, SEAT.plain, GROUP.labourers, ['women', SITE.mandi, -4], ['women', SITE.fields, 4]), week(sim, SEAT.plain, GROUP.owners, ['men', SITE.fields, -4]),
-  ] }), halfOnce)],
-  ['the railhead', and(and(railheadRoute, halfOnce), { 5: () => sends(3, 3, 3, 3), 9: () => sends(3, 2, 3, 2), 15: (sim) => chores(SEAT.plain)(sim).filter(({ act }) => act.type === 'setRota') })],
+  ] }), halfOnce), onceAStage(besides)],
+  ['the railhead', railheadRoute, onceAStage(afterRailhead)],
 ];
+
+/** Four people who do their daily work, put up nothing and mend nothing, and hold the fields to one crop: what the line gives as it stands. */
+export const asItStands = (part: number): Person => {
+  const crop = holds(part);
+  return onceAStage((sim) => [...everybody(sim).filter(({ act }) => act.type !== 'placeBuilding' && act.type !== 'placeLineWork' && act.type !== 'setKit'), ...crop(sim)])();
+};
