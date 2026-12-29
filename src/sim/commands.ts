@@ -4,7 +4,8 @@ import { SPEEDS } from '../shared/constants';
 import { isBuildAct, type Command, type DefenceAct, type PlanningAct, type RefusalReason, type WordAct } from '../shared/commands';
 import type { SeatId } from '../shared/ids';
 import { id, type ThesisId } from '../shared/ids';
-import type { BotReason, SowingReason } from '../shared/state';
+import type { BotReason } from '../shared/state';
+import type { Reason } from './desk';
 import { at, copy, F, homeShare, leads, minute, ONE, seatOf, type Ctx } from './base';
 import { checkMandate, checkPledge, checkThesis, isRound, isText, known, oneOf, refused } from './check';
 import { settlePledge } from './close';
@@ -143,7 +144,7 @@ function applyDefence(c: Ctx, seat: SeatId, a: DefenceAct): RefusalReason | null
   return null;
 }
 
-function apply(c: Ctx, m: Command, bot: BotReason | SowingReason | true | null): RefusalReason | null {
+function apply(c: Ctx, m: Command, bot: Reason | true | null): RefusalReason | null {
   const { s, w } = c;
   const { seat } = m;
   if (m.type === 'setControl') {
@@ -179,14 +180,17 @@ function apply(c: Ctx, m: Command, bot: BotReason | SowingReason | true | null):
   if (!isRound(m.round)) return 'badAmount';
   if (m.round < w.clock.round) return 'roundGone';
   if (m.round > w.clock.round) return 'wrongPhase';
-  const why = bot !== null && bot !== true && bot.decidedBy === 'ecology' ? bot : null;
+  const why = bot !== null && bot !== true && (bot.decidedBy === 'ecology' || bot.decidedBy === 'needs') ? bot : null;
+  const kit = bot !== null && bot !== true && bot.decidedBy === 'kit' ? bot : null;
   if (PLANNING.has(m.type) || isBuildAct(m)) {
     const refused = applyPlanning(c, seat, m as PlanningAct);
     const run = refused === null && why && m.type === 'setRuns' ? w.planned.runs.find((r) => r.site === m.site && r.process === m.process) : undefined;
     if (run && why) run.why = why;
+    const order = refused === null && kit && m.type === 'setKit' ? w.orders.find((o) => o.id === m.order) : undefined;
+    if (order && kit) order.why = kit;
     return refused;
   }
-  if (CONGRESS.has(m.type)) return applyCongress(c, seat, m as Extract<Command, { type: 'vote' }>, bot === true || why ? null : bot as BotReason | null);
+  if (CONGRESS.has(m.type)) return applyCongress(c, seat, m as Extract<Command, { type: 'vote' }>, bot === true || why || kit ? null : bot as BotReason | null);
   const word = applyWord(c, seat, m as WordAct);
   return word === 'notPossible' && !isWord(m.type) ? applyDefence(c, seat, m as DefenceAct) : word;
 }
@@ -196,7 +200,7 @@ const WORDS: ReadonlySet<string> = new Set<WordAct['type']>([
 const isWord = (type: string) => WORDS.has(type);
 
 /** Works a command. `bot` is null for one that came from a player, or what decided a bot. */
-export function applyCommand(c: Ctx, m: Command, bot: BotReason | SowingReason | true | null): RefusalReason | null {
+export function applyCommand(c: Ctx, m: Command, bot: Reason | true | null): RefusalReason | null {
   const quick = m.type === 'ready' || m.type === 'notReady' || m.type === 'setSpeed' || m.type === 'closeStage' || m.type === 'setControl';
   const before = quick ? null : copy(c.w);
   const events = c.ev.length;

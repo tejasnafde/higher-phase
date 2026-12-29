@@ -6,7 +6,7 @@ import type { BuildAct, PlanningAct, ProjectCrew } from '../shared/commands';
 import { checkLineWork, loadingOf, plotAt, tightestStretch, validSpots } from '../shared/ground';
 import type { BuildingTypeId, DraftId, GoodId, LineWorkId, RegionId, StockId, StretchId } from '../shared/ids';
 import type { ShiftNeed } from '../shared/scenario';
-import type { ShortageCard, SowingReason } from '../shared/state';
+import type { ShortageCard, SowingNeed, SowingReason } from '../shared/state';
 import type { KitValue } from '../shared/sim';
 import type { DeliveryTerms, Sex } from '../shared/terms';
 import type { ProjectState, StageDef, TrackSpot } from '../shared/works';
@@ -314,42 +314,61 @@ function better(d: Desk, a: Weighed, b: Weighed): boolean {
   return i >= 0 && at(a.home, i) < at(b.home, i);
 }
 
+/** What a way of sowing is judged by, in this order: meals missed, water past its limit with room for a bad year, the longest week, all shifts. */
+const sownFor = (x: Weighed): number[] => [x.rows.needsMissed, at(x.home, 0), at(x.home, 1), at(x.home, 2)];
+
 /**
- * Weighs one way of doing what is owed against another that asks more or less of the water: played ahead with the
- * weeks each would need, and judged in the order of everything else. It goes back when the forecast has room for it.
+ * Weighs the ways of doing what is owed on the fields: one crop, another, or half of each. Each is played ahead with the
+ * weeks it would need. It is weighed anew every year until the crop is in the ground, so a crop comes back when the forecast has room for it.
  */
 export function sow(d: Desk): void {
-  const { c, s } = d;
+  const { c } = d;
   for (const region of d.regions) for (const site of at(c.ix.sitesOf, region)) {
     const planned = (process: number) => d.w.planned.runs.find((r) => r.site === site && r.process === process)?.byRound ?? [];
-    const ways = recipesAt(c, site).filter((r) => r.def.kind === 'work' && r.def.owed !== undefined);
-    const from = ways.find((r) => planned(r.process).some((n) => n > 0));
-    if (!from) continue;
-    const draw = (r: typeof from, stock: StockId) => r.def.ecology.reduce((n, l) => n + (l.stock === stock ? l.amount : 0), 0);
-    const total = planned(from.process).reduce<number>((n, x) => n + x, 0);
-    for (const to of ways) {
-      const stock = watched(d).find((x) => draw(from, x.id) !== draw(to, x.id))?.id;
-      if (to.process === from.process || to.def.owed !== from.def.owed || stock === undefined || planned(to.process).some((n) => n > 0)) continue;
-      const open = (i: number) => to.def.season.length === 0 || to.def.season.includes(i + 1);
-      const acts: PlanningAct[] = [
-        { type: 'setRuns', site, process: from.process, byRound: planned(from.process).map(() => F(0)) },
-        // ponytail: as many runs in every round of its season; enough while such work has one round a year.
-        { type: 'setRuns', site, process: to.process, byRound: planned(from.process).map((_, i) => F(open(i) ? Math.min(to.cap, total) : 0)) },
-      ];
-      let shifts = 0;
-      const play = (list: readonly PlanningAct[]) => replay(d.w, s, (x) => {
-        for (const act of list) applyPlanning(x, d.seat, act);
-        shifts = siteNeeds(x, site).assigned - shifts;
-        for (const m of balanceRota(x, region)) setWeek(x, m.group, m.week);
-      });
-      const [now, then] = [play([]), play(acts)];
-      const [a, b] = [weigh(d, 0, then), weigh(d, null, now)];
-      if (a.undone > b.undone || !better(d, a, b)) continue;
-      const why: SowingReason = { decidedBy: 'ecology', stock, process: to.process, instead: from.process, before: F(forecast(d, now, stock)), after: F(forecast(d, then, stock)), shifts: F(shifts) };
-      for (const act of acts) d.plan(act, act === acts[1] ? why : undefined);
-      break;
+    const owed = recipesAt(c, site).filter((r) => r.def.kind === 'work' && r.def.owed !== undefined);
+    const from = owed.find((r) => planned(r.process).some((n) => n > 0));
+    const ways = owed.filter((r) => r.def.owed === from?.def.owed);
+    const draw = (r: typeof owed[number], stock: StockId) => r.def.ecology.reduce((n, l) => n + (l.stock === stock ? l.amount : 0), 0);
+    const stock = watched(d).find((x) => ways.some((r) => draw(r, x.id) !== draw(at(ways, 0), x.id)))?.id;
+    const thisRound = d.w.clock.round % d.s.length.roundsPerYear + 1;
+    // Once the year's crop is in the ground, the next one can wait until the year turns.
+    if (!from || ways.length < 2 || stock === undefined || ways.every((r) => r.def.season.length > 0 && r.def.season.every((n) => n < thisRound))) continue;
+    const total = ways.reduce((n, r) => n + planned(r.process).reduce<number>((m, x) => m + x, 0), 0);
+    // ponytail: as many runs in every round of its season; enough while such work has one round a year.
+    const plan = (r: typeof from, share: number) => planned(r.process).map((_, i) => F(r.def.season.length === 0 || r.def.season.includes(i + 1) ? Math.min(r.cap, Math.floor((total * share) / ONE)) : 0));
+    const mixes = ways.flatMap((a, i) => [[a], ...ways.slice(i + 1).map((b) => [a, b])]);
+    let shifts = 0;
+    const play = (list: readonly PlanningAct[]) => weighedRun(d, list, (x) => { shifts = siteNeeds(x, site).assigned; for (const m of balanceRota(x, region)) setWeek(x, m.group, m.week); });
+    const now = play([]);
+    const before = shifts;
+    let best: { seen: typeof now; acts: Extract<PlanningAct, { type: 'setRuns' }>[]; shifts: number } | null = null;
+    for (const mix of mixes) {
+      const acts = ways.map((r) => ({ type: 'setRuns' as const, site, process: r.process, byRound: plan(r, mix.includes(r) ? ONE / mix.length : 0) }));
+      if (acts.every((a) => a.byRound.every((n, i) => n === at(planned(a.process), i)))) continue;
+      const seen = play(acts);
+      const [a, b] = [sownFor(seen.weighed), sownFor((best?.seen ?? now).weighed)];
+      const i = a.findIndex((n, k) => n !== at(b, k));
+      if (seen.weighed.undone > now.weighed.undone || i < 0 || at(a, i) > at(b, i)) continue;
+      best = { seen, acts, shifts };
     }
+    if (!best) continue;
+    const { seen, acts } = best as NonNullable<typeof best>;
+    // Named by the crop there is more of now, and the one there is less of.
+    const gain = (x: typeof acts[number]) => x.byRound.reduce<number>((n, v, i) => n + v - at(planned(x.process), i), 0);
+    const order = [...acts].sort((a, b) => gain(b) - gain(a) || a.process - b.process);
+    const [most, least] = [at(order, 0), at(order, order.length - 1)];
+    const said = { process: most.process, instead: least.process, shifts: F((best as NonNullable<typeof best>).shifts - before) };
+    const why: SowingReason | SowingNeed = seen.weighed.rows.needsMissed !== now.weighed.rows.needsMissed
+      ? { decidedBy: 'needs', ...said, before: now.weighed.rows.needsMissed, after: seen.weighed.rows.needsMissed }
+      : { decidedBy: 'ecology', stock, ...said, before: F(forecast(d, now.run, stock)), after: F(forecast(d, seen.run, stock)) };
+    // The crop that shrinks goes first, so that the reason stays with the one that grows.
+    for (const act of [...order].reverse()) if (gain(act) !== 0) d.plan(act, act === most ? why : undefined);
   }
+}
+/** Plays some acts ahead and weighs what comes of them. */
+function weighedRun(d: Desk, acts: readonly PlanningAct[], then: (c: Ctx) => void): { run: Replay; weighed: Weighed } {
+  const run = replay(d.w, d.s, (x) => { for (const act of acts) applyPlanning(x, d.seat, act); then(x); });
+  return { run, weighed: weigh(d, null, run) };
 }
 
 /** Plays a plan ahead: goods another delegation can send are taken to come, and the next kit nobody has a claim on. */

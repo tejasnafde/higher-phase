@@ -2,10 +2,11 @@
 import type { SimEvent } from '../../shared/events';
 import { formatFixed, type Fixed } from '../../shared/fixed';
 import type { Scenario } from '../../shared/scenario';
-import type { BotReason, SowingReason, DraftState, DraftTerms, OrderState, Remedy, ShortageLink, WorldState } from '../../shared/state';
+import type { DraftState, DraftTerms, OrderState, Remedy, ShortageLink, WorldState } from '../../shared/state';
 import type { OrderTerms, PledgeTerms, Quantity } from '../../shared/terms';
 import type { StallReason, WorkWhat } from '../../shared/works';
 import { at } from '../base';
+import type { Reason } from '../desk';
 
 type Child = Node | string | null;
 /** An element with attributes and children. A function is listened to under its `on` name. */
@@ -109,8 +110,10 @@ export function words(s: Scenario) {
   }
 
   const ROWS = { needsMissed: 'needs missed', longestWeek: 'the longest week', reserves: 'reserves', carbon: 'the freight budget' } as const;
-  function reason(r: BotReason | SowingReason | null | undefined): string {
+  function reason(r: Reason | null | undefined): string {
     if (!r) return 'a player\'s vote';
+    if (r.decidedBy === 'kit') return `${r.sent ? 'sent to' : 'kept back from'} the railhead at ${site(r.railhead)}: ${reason(r.because)}`;
+    if (r.decidedBy === 'needs') return `needs missed ahead: ${num(r.before)} before, ${num(r.after)} with more "${s.processes[r.process]!.name}" and less "${s.processes[r.instead]!.name}"; ${num(r.shifts)} shifts a week more`;
     if (r.decidedBy === 'ecology') {
       const x = s.stocks[r.stock]!;
       const [is, was] = [s.processes[r.process]!, s.processes[r.instead]!];

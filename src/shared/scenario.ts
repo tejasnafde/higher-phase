@@ -123,6 +123,8 @@ export type ConditionEffect =
   | { kind: 'slowsLoading'; process: ProcessId; to: Fixed; while: ProcessId }
   /** A process draws this many times as much on a stock. */
   | { kind: 'draw'; process: ProcessId; stock: StockId; times: Fixed }
+  /** A crop gives this many times as much of a good as in an ordinary year. Counted in the round it is brought in. */
+  | { kind: 'yield'; process: ProcessId; good: GoodId; times: Fixed }
   /** What stands on the ground does this many times as much for a stock. */
   | { kind: 'recharge'; stock: StockId; times: Fixed }
   /** Nothing may enter a stretch between two moments of the round, counted in clock.progress. */
@@ -367,6 +369,11 @@ export interface ProcessDef {
    * was left undone is not a week cut: see 'groupWeekCut'.
    */
   owed?: string;
+  /**
+   * What is promised out of this crop to those outside the scenario, for all its site can run. It is taken before
+   * anything is stored. Ways of doing the same owed work share one promise. Only for work that takes one round.
+   */
+  pledged?: Quantity[];
 }
 
 /** A trade that takes training. */

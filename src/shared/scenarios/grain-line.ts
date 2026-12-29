@@ -17,10 +17,12 @@
 //   round 3  paddy comes in, wheat is sown          October to December
 //   round 4  the wheat stands; kits are fitted      January to March
 //
-// The Plain's year on this line, in loads: 17.25 harvested, 2 sown, 4.6 eaten at
-// home, 0.25 lost on the plinths, 10.4 to send. The grain is there. By hand the
-// mandi loads 2 a round, so 8 leave (in 2021-22, 0.79 of Punjab's planned trains
-// did). In the first round only 2 are on hand beside the seed.
+// The Plain's year on this line, in loads: 13.5 of wheat, and in the autumn 5 of
+// rice or 3 of maize and pulses after 2 are pledged to other cities. Of that 2 are
+// sown, 4.6 eaten at home and 0.25 lost on the plinths, so some 9.7 to 11.7 are
+// there to send in an ordinary year. By hand the mandi loads 2 a round, so 8 leave
+// (in 2021-22, 0.79 of Punjab's planned trains did). In the first round only 2 are
+// on hand beside the seed. How the year divides between the crops is invented.
 //
 // Every number is `tuning` unless a comment gives its source. Weeks follow brief
 // 09, section 6: they are guides, not measurements.
@@ -105,7 +107,7 @@ const publicLand: Scenario['regions'][number]['tenure'] = [{ form: 'public', sha
 /** Punjab to Mumbai. */
 export const grainLine: Scenario = {
   key: 'grainLine',
-  version: 1,
+  version: 2,
   title: 'The Last Compulsory Delivery',
   premise:
     'April 2030. The Schedule still draws ten loads of grain a year from the Malwa plain for Mumbai, whatever the harvest, the water or the trains. '
@@ -173,7 +175,7 @@ export const grainLine: Scenario = {
   ],
 
   goods: [
-    good({ id: GOOD.grain, key: 'grain', name: 'Grain', unit: 'load of 50,000 tonnes', sector: 'land' }),
+    good({ id: GOOD.grain, key: 'grain', name: 'Grain', unit: 'load of 50,000 tonnes of wheat, rice or maize and pulses', sector: 'land' }),
     good({ id: GOOD.meals, key: 'meals', name: 'Meals', unit: 'share of a district\'s meals for a round', sector: 'consumption', lasts: 'round' }),
     good({ id: GOOD.kits, key: 'kits', name: 'Machine kits', unit: 'a year of the Works\' spare capacity', sector: 'machineBuilding', meansOfProduction: true }),
     good({ id: GOOD.freight, key: 'freight', name: 'Freight slots', unit: 'room for one load for a round', sector: 'services', lasts: 'round', source: 'freightSlots' }),
@@ -191,12 +193,13 @@ export const grainLine: Scenario = {
       ecology: [{ stock: STOCK.groundwater, amount: fx(0.07) }], note: 'Takes the seed. What is not sown is not reaped.',
     }),
     process({
-      id: PROCESS.harvestWheat, key: 'harvestWheat', name: 'Bring in the wheat', inputs: [q(GOOD.crop, 1)], outputs: [q(GOOD.grain, 8.625)], shifts: [anyCrew(8)], season: [1],
-      note: 'What this line can count on after the pledges to other cities. The pledges are invented.',
+      id: PROCESS.harvestWheat, key: 'harvestWheat', name: 'Bring in the wheat', inputs: [q(GOOD.crop, 1)], outputs: [q(GOOD.grain, 6.75)], shifts: [anyCrew(8)], season: [1],
+      note: 'What this line can count on after the pledges to other cities. The pledges are invented, and heat in the spring takes a part of it.',
     }),
+    // What the summer crops give, what they owe and what each leaves is invented: brief 09 says that both are grown and that maize needs a guarantee, and gives no figure for this line.
     // Brief 09, section 7: the water table falls about 0.49 m a year (the cited page was read on 2026-12-28 and says so). Paddy takes most of it; the split is invented.
-    process({ id: PROCESS.paddy, key: 'paddy', name: 'Plant and flood the paddy', shifts: [anyCrew(16)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.35) }], note: 'Goes to other cities by pledge. This line pays for it in water.' }),
-    process({ id: PROCESS.otherCrop, key: 'otherCrop', name: 'Plant maize and pulses instead', shifts: [anyCrew(18)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.1) }], note: 'Only if the common plan guarantees to take the crop.' }),
+    process({ id: PROCESS.paddy, key: 'paddy', name: 'Plant and flood the paddy', outputs: [q(GOOD.grain, 7)], pledged: [q(GOOD.grain, 2)], shifts: [anyCrew(16)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.35) }], note: 'Gives the most to eat, and draws the most water. Weak rains take a part of it. Two loads go to other cities by pledge.' }),
+    process({ id: PROCESS.otherCrop, key: 'otherCrop', name: 'Plant maize and pulses instead', outputs: [q(GOOD.grain, 5)], pledged: [q(GOOD.grain, 2)], shifts: [anyCrew(18)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.1) }], note: 'Gives less to eat, for much less water. The common plan guarantees to take two loads of it for other cities.' }),
     process({ id: PROCESS.loadByHand, key: 'loadByHand', name: 'Carry sacks to the wagons', shifts: [anyCrew(11)], loads: fx(2), owed: 'loading', note: 'The heaviest work on the Plain, done by those with no land.' }),
     process({ id: PROCESS.coverStacks, key: 'coverStacks', name: 'Cover and uncover the stacks', shifts: [anyCrew(5)], owed: 'covering' }),
     process({ id: PROCESS.plinthLoss, key: 'plinthLoss', name: 'Rain on the plinths', kind: 'loss', inputs: [q(GOOD.grain, 0.25)], season: [2], note: 'Little is lost. What fails is despatch.' }),

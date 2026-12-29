@@ -120,6 +120,8 @@ export interface WorldState {
   works?: WorksState;
   /** Weather and the like, for this round and the next ones, by round and then by condition. Left out where the scenario has none. */
   conditions?: ConditionState[];
+  /** Every harvest since the opening, oldest first. Left out where the scenario has no crop that weather or a promise bears on, and before the first. */
+  harvests?: HarvestRecord[];
   /** Progress towards winning and towards defeat. */
   verdict: VerdictState;
   /** The minutes: append only. */
@@ -312,7 +314,7 @@ export interface PlannedState {
   runs: {
     site: SiteId; process: ProcessId; byRound: Fixed[];
     /** Why a bot chose it in place of another way of doing the same work; left out otherwise. */
-    why?: SowingReason;
+    why?: SowingReason | SowingNeed;
   }[];
   /** How the social product is cut, or null while no one has set it. */
   socialProduct: SocialProductCut | null;
@@ -541,6 +543,8 @@ export interface OrderState {
   claim: ClaimId | null;
   /** The delegation whose command last changed it, and when. */
   author: { seat: SeatId; round: number } | null;
+  /** For a kit that a bot settled while a railhead was proposed: why it went there or not. Left out otherwise. */
+  why?: KitReason;
 }
 
 /** A promise in play. */
@@ -911,6 +915,52 @@ export interface SowingReason {
   after: Fixed;
   /** Shifts a week it takes more in the busiest round, below zero for fewer. */
   shifts: Fixed;
+}
+
+/** What decided a bot to sow one thing in place of another when the water did not: how many meals would be missed over the rounds looked at. */
+export interface SowingNeed {
+  /** Tells it from the other reasons. */
+  decidedBy: 'needs';
+  /** What is sown most of now. */
+  process: ProcessId;
+  /** What there was most of before. */
+  instead: ProcessId;
+  /** Needs missed as things were sown before. */
+  before: Fixed;
+  /** Needs missed with the new choice. */
+  after: Fixed;
+  /** Shifts a week it takes more in the busiest round, below zero for fewer. */
+  shifts: Fixed;
+}
+
+/** Why a bot sent a kit to a railhead that somebody proposed, or kept it back from there and sent it elsewhere. */
+export interface KitReason {
+  /** Tells it from the other reasons. */
+  decidedBy: 'kit';
+  /** The site of the railhead that was proposed. */
+  railhead: SiteId;
+  /** Whether the kit goes there. */
+  sent: boolean;
+  /** What decided it. */
+  because: BotReason;
+}
+
+/** What one harvest gave, and where it went before anything was stored. */
+export interface HarvestRecord {
+  /** The round in which it was brought in. */
+  round: number;
+  /** Where it grew. */
+  site: SiteId;
+  /** What it gave. */
+  good: GoodId;
+  /** Each crop: how many runs, what they give in an ordinary year, and what they gave. The difference is the weather's. */
+  crops: { process: ProcessId; runs: Fixed; ordinary: Fixed; grown: Fixed }[];
+  /** What was promised out of it to those outside the scenario. */
+  owed: Fixed;
+  /** What of that was sent. Less than was owed is a promise missed. */
+  sent: Fixed;
+  /** What went into store. */
+  kept: Fixed;
 }
 
 /** The four rows every draft is compared on, against carrying on as now. */

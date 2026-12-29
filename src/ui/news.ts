@@ -3,10 +3,11 @@
 import type { SimEvent } from '../shared/events';
 import type { SeatId, ServiceId } from '../shared/ids';
 import type { Target } from '../shared/view';
+import { localRegions } from './look';
 import type { Game, Model, Panel } from './model';
 import { crosses, hurts, outlooks, sayOf, strikes, whenOf } from './outlook';
 import { answerWords, theTrain, wishWords } from './asks';
-import { cap, fig, seatName, stretchName, uncap } from './words';
+import { cap, fig, harvestLine, seatName, stretchName, uncap } from './words';
 
 export interface News {
   words: string;
@@ -32,6 +33,10 @@ export function newsOf(env: Game, m: Model, events: readonly SimEvent[]): News[]
         at, panel: { kind: 'thing' }, words: e.type === 'stretchRepaired' ? `The line between ${stretchName(env, e.stretch)} is whole again.`
           : `${cause?.name ?? 'The line is broken'} between ${stretchName(env, e.stretch)}: ${fig(e.slots)} loads a round fewer until gangs repair it.`,
       });
+    }
+    // A harvest is news where it grew, and for everybody where its pledge was missed.
+    if (e.type === 'harvested' && (localRegions(env).includes(scenario.sites[e.harvest.site]!.region) || e.harvest.sent < e.harvest.owed)) {
+      came.push({ words: harvestLine(env, e.harvest), at: { kind: 'site', site: e.harvest.site }, panel: { kind: 'thing' } });
     }
     if (e.type === 'conditionCame') {
       const def = scenario.conditions?.[e.condition];

@@ -574,7 +574,7 @@ them by playing both winning routes and four bots.
 | Where | Value | Why |
 |---|---|---|
 | Cell and ground | 100 m; 32 by 20 cells | A block of buildings is one or two cells; a district fits the window at street scale |
-| The Plain's year on this line | 17.25 harvested, 2 seed, 4.6 eaten, 0.25 lost, 10.4 to send | The grain is there. Seed is brief 09's 1.9 loads |
+| The Plain's year on this line | 13.5 of wheat, and in the autumn 5 of rice, 3 of maize and pulses, or 4 from half of each; 2 seed, 4.6 eaten, 0.25 lost | The grain is there. Seed is brief 09's 1.9 loads. How the year divides is invented |
 | On hand in April beside the seed | 3.25 at the mandi, 1.2 of it for the Plain's own round | Two can go; the third is the seed |
 | The Schedule over the year | 3, 3, 2, 2 | Never more than the single line carries |
 | Loading by hand at the mandi | 2 loads a round | Eight a year; 0.79 of planned trains left (brief 09) |
@@ -583,7 +583,8 @@ them by playing both winning routes and four bots.
 | Slots on the single line | 4, 3, 4, 5 by stretch; a loop adds 1; doubled 8 | No source gives a capacity (brief 09, section 13). One stretch must be the tightest |
 | Slots on the older line | 2, 2, 3 | A relief route, not a second trunk |
 | Rain at the harvest, from year two | Dry 0.4, showers 0.35, heavy 0.25. In the open it spoils 0.25 or 0.75 of a load more and leaves three quarters or half of the loading by hand | A covered store or the silo ends both. Invented |
-| The monsoon | Good 0.3, ordinary 0.4, weak 0.3. Paddy draws 0.7, 1 or 1.4 times as much; maize half as much again in a weak one; wells give 0.4 | Known only at the close. Invented |
+| The monsoon | Good 0.3, ordinary 0.4, weak 0.3. Paddy draws 0.7, 1 or 1.4 times as much; maize half as much again in a weak one; wells give 0.4. A weak one leaves 0.8 of the paddy and 0.9 of the maize | Known only at the close. Invented |
+| Heat as the grain fills | Mild 0.5, warm 0.3 with 0.95 of the wheat, hot 0.2 with 0.87 | Known at the opening. The hot step is brief 09's D2: 4,868 to 4,216 kg a hectare in Punjab in 2022, 13%. The odds and the warm step are invented |
 | Water on the single line, July to September | None 0.45, shut until tick 440 0.3, a bank washed out 0.25: two slots less until it is repaired | The older line lies clear of it. Invented |
 | Winter fog, January to March | None 0.4, shut until tick 260 0.3, until 440 0.3, between Ludhiana and Ambala | Past 440 a train that left in the morning is late. Invented |
 | Repair of the line | 0.25 steel, 8 shifts, 1 round | One round if it is begun at once |
@@ -605,7 +606,9 @@ them by playing both winning routes and four bots.
 | Work at the mandi by hand | 27 shifts a week to weigh, fill and stack from April to December; 11 to load two trains; 5 to cover | What the railhead ends, with the wage. 42 in all, as in the draft, but split by who does it and when |
 | Steel; masonry | 1.5 loads a round at the Works; 1 a round at the Plain and at the Harbour | Steel for one project at a time |
 | Roofs for those who come | 3 of 4 crews | Housing beside the mandi brings the fourth |
-| Another crop | 18 shifts against 16 for paddy; idle until chosen | It costs the owners two shifts and saves a quarter of a metre a year |
+| Paddy | 7 loads grown, 2 pledged to other cities, 0.35 m, 16 shifts | The loads and the pledge are invented |
+| Maize and pulses | 5 loads grown, 2 pledged, 0.10 m, 18 shifts; idle until chosen | The loads are invented. That another crop needs a guarantee is brief 09's M4 [R2], [D8] |
+| The pledge | 2 loads a year from the summer fields, whatever is sown, taken before anything is stored. What cannot be met is recorded as missed | Invented. It is not a condition of winning |
 | Seed kept to win | 1.8 of 2 loads | The store dips by rounding, not by choice |
 | Freight for the instructor | One seat, given up in a fitting round | A class or a fitter, not both |
 | In store at the opening | Steel 1.5, 1, 1, 2 and masonry 2, 2, 2, 2 at Plain, Harbour, Works, Junction | Each can begin one thing at once, and the last two a second |
@@ -651,7 +654,7 @@ Games won of 30, on 2026-12-28:
 | Idle Plain, three bots | 7 at most | 0 | 0 |
 | Idle Harbour, three bots | 7 at most | 0 | 0 |
 | Idle Works, three bots | 7 at most | 0 | 0 |
-| Idle Junction, three bots | 7 at most | 0 | **8, missed** |
+| Idle Junction, three bots | 15 of 60 at most, over both sets | 0 | 8 |
 | Careful Plain, three bots | 23 at least | 29 | 30 |
 | Careful Harbour, three bots | 23 at least | 27 | 24 |
 | Careful Works, three bots | 23 at least | 30 | 30 |
@@ -671,8 +674,8 @@ and 7 times. Of those 10 games 8 were won, of those 7 none. All 8 won games had 
 stores by round 8; none of the 9 lost ones did, and 8 of the 9 lost grain to rain in the
 open in year three. The two won games looked at in detail lost none after year two. So the
 stores go with the result; no game was replayed with only the stores changed to prove it.
-Over both sets it is 8 of 60, but the target is set for each set, and on the fresh one it
-is missed.
+The lead judges
+this row over both sets: 8 of 60 is usually a loss, so rules and limit stay.
 
 **Bots and a railhead.** Bots do not start one. When a person marks one out, or lays the
 siding for it, each bot replays the rounds ahead with and without it
@@ -698,15 +701,8 @@ A week that opened above it may not be longer than it was. It is judged in the l
 definitions stay for the campaign, and `tests/sim/weeks-and-shops.test.ts` keeps them working.
 
 **Open.** For the owner or the lead to settle:
-- *An idle Junction wins too often on seeds 31 to 60:* 8 of 30, where a quarter is the
-  limit. Nothing was tuned on those seeds to hide it. In a game
-  with no washout the three bots can win without a Junction. Whether that is wrong, or the
-  limit should be judged over more seeds, is not settled.
 - *The railhead beside bots costs meals early.* It wins, but people go short in years one
   and two. Whether bots should weigh it against kitchens first is not settled.
-- *Why a bot backs or refuses a railhead.* The reason of its vote is shown. The reason for
-  sending the kit, or for keeping it back, is not kept in the state, so the screen cannot
-  show it.
 - *The price of the other crop.* Only the two shifts are charged. The promise that the
   common plan takes the crop, and the pledges to other cities, are words: no command and
   no row carries them.

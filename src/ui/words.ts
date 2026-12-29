@@ -5,7 +5,7 @@ import { roundOfYear, yearOf, type Length } from '../shared/calendar';
 import { FIXED_ONE, formatFixed, type Fixed } from '../shared/fixed';
 import type { SessionProblem } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
-import type { BotReason, CongressStage, Remedy, ShortageLink, WorldState } from '../shared/state';
+import type { BotReason, CongressStage, HarvestRecord, KitReason, Remedy, ShortageLink, SowingNeed, SowingReason, WorldState } from '../shared/state';
 import type { Holder, PlacementReason, StallReason, Terrain, TouchRule, WorkWhat } from '../shared/works';
 import type { ComparisonRow, Fallback, Measure, OrderTerms, PledgeThing, WorkKind } from '../shared/terms';
 
@@ -244,4 +244,33 @@ export function measureLine(n: Names, m: Measure): string {
     case 'shiftsNeeded': return `Shifts needed at ${siteName(n, m.site)}`;
     case 'ecology': return `${n.scenario.stocks[m.stock]?.name ?? ''} used this year`;
   }
+}
+
+/** What one harvest gave: what grew, what the weather took of it, what the pledge took, and what was stored. */
+export function harvestLine(n: Names, x: HarvestRecord): string {
+  const [ordinary, grown] = (['ordinary', 'grown'] as const).map((k) => x.crops.reduce((a, c) => a + c[k], 0)) as [Fixed, Fixed];
+  const lost = (ordinary - grown) as Fixed;
+  const crops = list(x.crops.map((c) => `"${uncap(n.scenario.processes[c.process]?.name ?? '')}"`));
+  const parts = [
+    x.crops.length === 0 ? 'Nothing was sown, so nothing was brought in' : `${goods(n, grown, x.good)} from ${crops}`,
+    lost > 0 ? `the weather took ${fig(lost)}` : x.crops.length > 0 ? 'the weather took nothing' : '',
+    x.owed === 0 ? '' : x.sent >= x.owed ? `${fig(x.sent)} went to other cities by pledge` : `${fig(x.sent)} of the ${fig(x.owed)} pledged to other cities went, so the pledge is missed by ${fig((x.owed - x.sent) as Fixed)}`,
+    `${fig(x.kept)} went into store`,
+  ].filter(Boolean);
+  return `${cap(roundName(n.scenario.length, x.round))}: ${parts.join('; ')}.`;
+}
+/** Why a bot sowed as it did, or sent a kit where it did. */
+export function kitOrCropReason(n: Names, r: SowingReason | SowingNeed | KitReason): string {
+  if (r.decidedBy === 'kit') {
+    const site = siteName(n, r.railhead);
+    if (r.sent) return `It goes to the railhead at ${site}. ${reasonLine(r.because)}.`;
+    if (r.because.decidedBy === 'draftOrder') return `It was kept back from the railhead at ${site}, which would not be ready to take it.`;
+    const by = fig(r.because.difference);
+    return `It was kept back from the railhead at ${site}. ${r.because.row === 'longestWeek' ? `Weeks would pass the rule by ${by} shifts` : `${by} more needs would be missed by the end`}.`;
+  }
+  const [more, less] = [r.process, r.instead].map((p) => `"${uncap(n.scenario.processes[p]?.name ?? '')}"`);
+  const price = r.shifts === 0 ? 'The week stays as long.' : `It takes ${fig(Math.abs(r.shifts) as Fixed)} shifts a week ${r.shifts > 0 ? 'more' : 'fewer'}.`;
+  if (r.decidedBy === 'needs') return `Chosen: more of ${more}, less of ${less}. Needs missed in the rounds ahead: ${fig(r.after)}, and ${fig(r.before)} as it was. ${price}`;
+  const stock = n.scenario.stocks[r.stock];
+  return `Chosen: more of ${more}, less of ${less}. ${stock?.name ?? ''}, at the end: ${fig(r.after)}, and ${fig(r.before)} as it was. The limit is ${stock ? fig(stock.limit) : ''}. ${price}`;
 }

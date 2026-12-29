@@ -276,6 +276,8 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       if (!o) return 'unknownId';
       if (seat !== o.giver) return 'notYourSeat';
       if (o.terms.kind !== 'kit' || o.status === 'ended') return 'notPossible';
+      // A reason goes with the choice it was given for.
+      delete o.why;
       return setKit(c, seat, o, {
         kind: 'kit', kitType: o.terms.kitType, site: a.site, technique: a.technique, way: a.way, custody: a.custody, service: a.service,
         ...(a.project === undefined ? {} : { project: a.project }),

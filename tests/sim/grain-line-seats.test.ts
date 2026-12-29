@@ -6,6 +6,7 @@ import { fx } from '../../src/shared/fixed';
 import type { Scenario } from '../../src/shared/scenario';
 import { GROUP as G, PATH, PROCESS, REGION, SERVICE, STOCK } from '../../src/shared/scenarios/grain-line-ids';
 import type { Sim } from '../../src/shared/sim';
+import type { SowingNeed, SowingReason } from '../../src/shared/state';
 import { GOOD, fair as s, Ground, LINE_WORK, SEAT, SITE } from './ground';
 import { follow, railheadRoute, type Route } from './grain-routes';
 import { botGame, play } from './helpers';
@@ -35,36 +36,37 @@ describe('one person with three bots', () => {
 });
 
 describe('what is sown', () => {
-  /** What the bot at the Plain has chosen, by round, each time it changes. */
+  /** What the bot at the Plain has on its fields for the summer, by round, each time it changes, and why. */
   const chosen = (scenario: Scenario) => {
-    const seen: { round: number; process: number; before: number; after: number; shifts: number }[] = [];
+    const seen: { round: number; paddy: number; maize: number; why: SowingReason | SowingNeed }[] = [];
     botGame(scenario, 1, (sim) => {
-      for (const { why } of sim.state.planned.runs) if (why && seen.at(-1)?.process !== why.process && sim.state.planned.runs.find((r) => r.process === why.instead)!.byRound.every((n) => n === 0)) {
-        seen.push({ round: sim.state.clock.round, process: why.process, before: why.before, after: why.after, shifts: why.shifts });
-      }
+      const [paddy = 0, maize = 0] = [PROCESS.paddy, PROCESS.otherCrop].map((p) => sim.state.planned.runs.find((r) => r.process === p)!.byRound[1]);
+      const { why } = sim.state.planned.runs.find((r) => r.why) ?? {};
+      if (why && (seen.at(-1)?.paddy !== paddy || seen.at(-1)?.maize !== maize)) seen.push({ round: sim.state.clock.round, paddy, maize, why });
     });
     return seen;
   };
   const limit = (n: number): Scenario => ({ ...s, stocks: s.stocks.map((x) => (x.id === STOCK.groundwater ? { ...x, limit: fx(n) } : x)) });
 
-  it('changes when the water table would pass its limit, for two shifts, and changes back when there is room', () => {
+  it('is half of each when paddy alone would take the water past its limit, and paddy again when there is room', () => {
     const seen = chosen(s);
-    expect(seen[0]).toEqual({ round: 0, process: PROCESS.otherCrop, before: fx(1.96), after: fx(0.96), shifts: fx(2) });
-    expect(seen[1]).toMatchObject({ process: PROCESS.paddy, shifts: fx(-2) });
-    expect(seen[1]!.after).toBeLessThanOrEqual(fx(1.5));
-    expect(seen).toHaveLength(2);
+    expect(seen[0]).toEqual({ round: 0, paddy: fx(0.5), maize: fx(0.5), why: { decidedBy: 'ecology', stock: STOCK.groundwater, process: PROCESS.otherCrop, instead: PROCESS.paddy, before: fx(1.96), after: fx(1.46), shifts: fx(1) } });
+    expect(seen[1]).toMatchObject({ paddy: fx(1), maize: 0, why: { process: PROCESS.paddy, shifts: fx(-1) } });
+    expect(seen[1]!.why.after).toBeLessThanOrEqual(fx(1.5));
+    // It is settled before the crop goes in, and not turned over afterwards.
+    for (const x of seen) expect(x.round % 4).toBeLessThan(2);
   });
 
   it('stays with the paddy where the limit is far off', () => expect(chosen(limit(3))).toEqual([]));
 });
 
-it('two loads of wheat stand in the fields at the opening, and the first harvest is 17.25', () => {
+it('two loads of wheat stand in the fields at the opening, and the first harvest is 13.5', () => {
   const g = new Ground();
   expect(g.w.actual.stock[SITE.fields]).toContainEqual({ good: GOOD.crop, amount: fx(2) });
   expect(g.w.reported.stock[SITE.fields]).toContainEqual({ good: GOOD.crop, amount: fx(2) });
   const harvest = g.round().find((e) => e.type === 'worked' && e.process === PROCESS.harvestWheat);
   expect(harvest).toMatchObject({ runs: fx(2) });
-  expect(s.processes[PROCESS.harvestWheat]!.outputs).toEqual([{ good: GOOD.grain, amount: fx(8.625) }]);
+  expect(s.processes[PROCESS.harvestWheat]!.outputs).toEqual([{ good: GOOD.grain, amount: fx(6.75) }]);
 });
 
 describe('beside a winning route', () => {

@@ -13,17 +13,18 @@
 // The Plain's grain, mandi and seed store together, at the opening of each round.
 // Its people eat 4 shares of meals at a quarter load, 1 a round. While the harvest workers are here they eat
 // as well: 3 crews of their 4 have a roof and come, so 0.75 of a share, and the round takes 4.75 / 4 = 1.1875.
-// The harvest is 2 fields at 8.625 = 17.25. Half a thousandth of a load waits for the next round's cooking,
-// so 19.3125 stands in the books as 19.313.
+// The wheat harvest is 2 fields at 6.75 = 13.5. The summer crop is in when round III opens: of 7 loads of paddy 2 go
+// to other cities and 5 stay, of 5 of maize and pulses 2 go and 3 stay. Half a thousandth of a load waits for the
+// next round's cooking, so 15.5625 stands in the books as 15.563.
 //   round 0   3.25 + 2 of seed                          = 5.25
-//   round 1   5.25 - 1.1875 - 2 sent + 17.25 harvested  = 19.3125
-//   round 2   19.3125 - 1.1875 - 1 sent - 0.25 rained on = 16.875
-//   round 3   16.875 - 1.1875 - 2 sent - 2 sown         = 11.6875
-//   round 4   11.6875 - 1 - 1 sent                      = 9.6875
-//   round 5   9.6875 - 1.1875 - 3 sent + 17.25          = 22.75
-//   round 6   22.75 - 1.1875 - 3 sent                   = 18.5625   (the silo keeps the rain off)
-//   round 7   18.5625 - 1.1875 - 2 sent - 2 sown        = 13.375
-//   round 8   13.375 - 1 - 2 sent                       = 10.375
+//   round 1   5.25 - 1.1875 - 2 sent + 13.5 harvested   = 15.5625
+//   round 2   15.5625 - 1.1875 - 1 sent - 0.25 rained on + 5 of paddy = 18.125
+//   round 3   18.125 - 1.1875 - 2 sent - 2 sown         = 12.9375
+//   round 4   12.9375 - 1 - 1 sent                      = 10.9375
+//   round 5   10.9375 - 1.1875 - 3 sent + 13.5          = 20.25
+//   round 6   20.25 - 1.1875 - 3 sent + 3 of maize      = 19.0625   (the silo keeps the rain off)
+//   round 7   19.0625 - 1.1875 - 2 sent - 2 sown        = 13.875
+//   round 8   13.875 - 1 - 2 sent                       = 10.875
 // The Harbour's, docks and Borivali together. It eats 10 shares, 2.5 loads, a round.
 //   round 0   2.5 + 2 in Borivali                       = 4.5
 //   round 1   4.5 - 2.5 + 2                             = 4
@@ -112,7 +113,7 @@ export const railheadRoute: Route = {
 const all = (...n: number[]): Fixed[] => n.map(fx);
 export const expected = {
   /** At the opening of rounds 0 to 8. */
-  grain: { plain: all(5.25, 19.313, 16.875, 11.688, 9.688, 22.75, 18.563, 13.375, 10.375), harbour: all(4.5, 4, 2.5, 2, 1, 3, 3.5, 3, 2.5) },
+  grain: { plain: all(5.25, 15.563, 18.125, 12.938, 10.938, 20.25, 19.063, 13.875, 10.875), harbour: all(4.5, 4, 2.5, 2, 1, 3, 3.5, 3, 2.5) },
   sent: all(2, 1, 2, 1, 3, 3, 2, 2),
   /** Shares of meals missed in the Harbour, by round. */
   missed: all(0, 0, 0, 2, 6, 0, 0, 0),

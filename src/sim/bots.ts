@@ -133,13 +133,13 @@ function clearSeat(d: Desk, o: OrderState): void {
   }
 }
 
-/** The railheads that wait for a kit and that this delegation backs, with what decided it. */
-function proposals(d: Desk): { project: ProjectState; technique: number; reason: BotReason }[] {
+/** The railheads that wait for a kit, with what this delegation thinks of each: those it backs first. */
+function proposals(d: Desk): { project: ProjectState; technique: number; backs: boolean; reason: BotReason }[] {
   return (d.w.works?.projects ?? []).flatMap((project) => {
     const technique = project.what.kind === 'building' && project.kit === null ? proposedBy(d.c, project)?.technique ?? null : null;
     const view = technique === null ? null : backingOf(d, project);
-    return technique !== null && view?.backs ? [{ project, technique, reason: view.reason }] : [];
-  });
+    return technique !== null && view ? [{ project, technique, ...view }] : [];
+  }).sort((a, b) => Number(b.backs) - Number(a.backs));
 }
 
 /** Settles a kit, unless a Congress will: to a site it was promised to, or where it meets most need. */
@@ -160,11 +160,12 @@ function settleKits(d: Desk): void {
     // A promise is kept first. Then a railhead that somebody has proposed, if it stands up to being played ahead.
     const kept = promised?.kind === 'kit' ? values.find((v) => v.site === promised.site) : undefined;
     const railhead = kept ? null : proposals(d)[0];
-    const pick = kept ?? values.find((v) => v.site === railhead?.project.site && v.technique === railhead.technique) ?? values[0];
+    const pick = kept ?? values.find((v) => railhead?.backs && v.site === railhead.project.site && v.technique === railhead.technique) ?? values[0];
     if (!pick) continue;
     const train = trainFor(d.c, d.seat, pick.site, o.firstRound);
     if (!train) continue;
-    if (d.plan({ type: 'setKit', order: o.id, site: pick.site, technique: pick.technique, way: 'fitter', custody: w.commonRules.custody, service: train.service }, pick.site === railhead?.project.site ? railhead.reason : undefined)) {
+    const sent = pick.site === railhead?.project.site && pick.technique === railhead.technique;
+    if (d.plan({ type: 'setKit', order: o.id, site: pick.site, technique: pick.technique, way: 'fitter', custody: w.commonRules.custody, service: train.service }, railhead && sent === railhead.backs ? { decidedBy: 'kit', railhead: railhead.project.site, sent, because: railhead.reason } : undefined)) {
       const settled = d.w.orders.find((x) => x.id === o.id);
       if (settled) clearSeat(d, settled);
     }

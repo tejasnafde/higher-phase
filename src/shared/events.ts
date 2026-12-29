@@ -8,7 +8,7 @@ import type {
   LineId, OrderId, PathId, PledgeId, PowerId, ProcessId, ProjectId, ProposalId, ReceiptId, RegionId, SeatId, ServiceId,
   SiteId, StockId, StretchId, TechniqueId, ThesisId, TrackId,
 } from './ids';
-import type { CongressStage, DistrictState, EndState, Phase, Ruling } from './state';
+import type { CongressStage, DistrictState, EndState, HarvestRecord, Phase, Ruling } from './state';
 import type { CauseKind } from './scenario';
 import type { SettlementOffer } from './terms';
 import type { StallReason, WorkWhat } from './works';
@@ -84,6 +84,8 @@ export type SimEvent =
   | { type: 'forecastNarrowed'; condition: number; round: number }
   /** A condition has come, as this step of it. */
   | { type: 'conditionCame'; condition: number; round: number; step: number }
+  /** A crop was brought in, or was not there to meet its promise. The same record is added to WorldState.harvests. */
+  | { type: 'harvested'; harvest: HarvestRecord }
   /** A stretch was damaged and has fewer slots until it is repaired. */
   | { type: 'stretchDamaged'; stretch: StretchId; slots: Fixed }
   /** Gangs have repaired a stretch. */

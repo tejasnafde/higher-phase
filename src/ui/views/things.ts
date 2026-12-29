@@ -18,6 +18,7 @@ import {
   metres,
 } from '../words';
 import { menuRows } from './build';
+import { cropChoice, harvests } from './crops';
 import { statusLine } from './legend';
 import { orderPanel, receiptPanel } from './panels';
 import { button, caption, choice, lay, setting, stepped, swap } from './parts';
@@ -59,6 +60,7 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
     stock.length > 0 || s.reserves.length > 0 ? h('p', null, 'In store: ', stock.length === 0 ? 'nothing' : list(stock.map((q) => goods(env, q.amount, q.good))), '.') : null,
     runs.length > 0 || w.sites[id]!.reserves.length > 0 ? h('table.kind', null, h('thead', null, h('tr', null, h('th', { colspan: 5 }, 'Work, in runs a round'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, ''))),
       h('tbody', null, ...w.sites[id]!.reserves.map((r) => reserveRow(env, m, id, r, y++, on)), ...runs.map((r) => runRow(env, r.site, r.process, r.byRound, y++, on)))) : null,
+    ...cropChoice(env, m, id, y++, on), ...harvests(env, id),
     crews.length > 0 ? h('h4', null, 'Who works here') : null,
     ...crews.map((c) => button([h('span', null, `${groupName(env, c.g)}, ${c.sex}`), h('b', null, `${fig(c.shifts)} shifts`)], { id: `crew:${c.g}:${c.sex}`, x: 0, y: y++, hint: 'Open this group\'s week.', target: { kind: 'group', group: c.g }, confirm: (mm) => openPanel(mm, { kind: 'rota', group: c.g }) }, on, 'line')),
     ground && main && w.works ? button([h('span', null, 'Loading and unloading'), h('b', null, `${fig(loadingOf(env.scenario, w.works, ground.id))} loads a round`)], { id: 'loading', x: 0, y: y++, hint: 'What is booked against what can be handled.', confirm: (mm) => openPanel(mm, { kind: 'loading', ground: ground.id }) }, on, 'line') : null,
