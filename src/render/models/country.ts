@@ -358,11 +358,25 @@ const patio: Piece = {
   },
 };
 
-export const COUNTRY = { adobe, balcony, stilts, plinth, izba, onPiles, row, gabled, farmstead, court, cube, rounds, yard, matchbox, stoep, lanai, fale, tiled, shophouse, joglo, patio } as const satisfies Record<string, Piece>;
+/** Felt over a lattice, bound with rope, its door to the south; round it the fence of boards of a town yard. */
+const ger: Piece = {
+  name: 'Felt tent in its yard, Mongolia', w: 17, d: 18, near,
+  draw(g, fine, lit) {
+    const n = fine ? 16 : 9;
+    g.paint('#ffffff', 'plaster', { tint: 1 }).lathe(-1, 0, -1, [[3.1, 0], [3.15, 1.65], [0.62, 2.75]], n);
+    g.paint('#7f7768', 'plaster').lathe(-1, 0, -1, [[0.64, 2.75], [0, 2.95]], n);
+    if (fine) g.paint('#8c7a5e', 'plaster').lathe(-1, 0, -1, [[3.19, 0.5], [3.19, 0.62]], n).lathe(-1, 0, -1, [[3.2, 1.2], [3.2, 1.32]], n);
+    g.paint('#b0562c', 'wood').box(-1.6, 0, 1.9, -0.4, 1.6, 2.25, 'n'); face(lamp(lit, 3), -1.3, 0.9, -0.7, 1.4, 2.3);
+    g.paint(INK.iron, 'enamel').bar([-0.6, 2.6, -1], [-0.6, 4.1, -1], 0.09, fine ? 5 : 3);
+    g.paint('#8a7356', 'wood').box(-8.2, 0, 8.3, 0.6, 1.8, 8.4, 'd').box(4, 0, 8.3, 8.2, 1.8, 8.4, 'd').box(-8.2, 0, -8.4, 8.2, 1.8, -8.3, 'd').box(-8.3, 0, -8.4, -8.2, 1.8, 8.4, 'd').box(8.2, 0, -8.4, 8.3, 1.8, 8.4, 'd');
+    g.paint('#6d5340', 'wood').box(4, 0, -7.4, 7.6, 2.2, -4.4, 'du'); lean(g, 3.8, -7.6, 7.8, -4.2, 2.5, 2.1, '#7a746a', 'sheet');
+  },
+};
+export const COUNTRY = { ger, adobe, balcony, stilts, plinth, izba, onPiles, row, gabled, farmstead, court, cube, rounds, yard, matchbox, stoep, lanai, fale, tiled, shophouse, joglo, patio } as const satisfies Record<string, Piece>;
 export type CountryName = keyof typeof COUNTRY;
 /** What each is washed or painted with, for the colour of the single house. */
 export const COATS: Readonly<Partial<Record<CountryName, readonly string[]>>> = {
-  balcony: ['#ded3bb', '#d6c4a0', '#c99a6c', '#e2dac8', '#b9785a'], onPiles: ['#c8783f', '#4f7f94', '#c9a849', '#a4503f', '#6f9180'], row: ['#8a5d4e', '#93654f', '#7f5548', '#96705c'], izba: ['#6f5238', '#8a7a5a', '#5f4a36', '#7a6a50'],
+  ger: ['#eae6da', '#e2ddcf', '#d8d2c2'], balcony: ['#ded3bb', '#d6c4a0', '#c99a6c', '#e2dac8', '#b9785a'], onPiles: ['#c8783f', '#4f7f94', '#c9a849', '#a4503f', '#6f9180'], row: ['#8a5d4e', '#93654f', '#7f5548', '#96705c'], izba: ['#6f5238', '#8a7a5a', '#5f4a36', '#7a6a50'],
   gabled: ['#d3b27a', '#b9705a', '#8fa39a', '#d9cdb0', '#c28f5e', '#a9b3b0', '#c9a08a'], farmstead: ['#ded6c4', '#d6cdb8', '#a86a54', '#e0d2ae'], court: ['#cdb185', '#c4a678', '#d3bb92', '#d8c6a4'], cube: ['#bf9e70', '#c8aa7c', '#b59266', '#cfb58c'],
   yard: ['#c99a70', '#d6b78c', '#9fb0a0', '#bf8a62', '#d9c8a4'], matchbox: ['#a8604a', '#b06a50', '#cbb894', '#9f5a48', '#b9a68a'], stoep: ['#e2dac8', '#d9cdb0', '#cdbb9a'], lanai: ['#dfe0d2', '#9dbab0', '#d9c58f', '#c7d0cc', '#c98f76'],
   tiled: ['#ded8ca', '#d3ccbc', '#cfc3ac'], shophouse: ['#cfa468', '#8fae9f', '#d8cfb8', '#c58670', '#a9bcc2', '#d6b98a'], joglo: ['#ded6c2', '#cfd6c4', '#d9c79e', '#c9d3d0'], patio: ['#d9a860', '#c9785a', '#e0d6c0', '#8fa9a0', '#cf9a7a'], stilts: ['#8a6e50', '#6f8a86', '#9a7f5c', '#7a6a58'],

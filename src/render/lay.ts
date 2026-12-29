@@ -46,7 +46,7 @@ export interface Layout {
   towns?: readonly Town[];
 }
 /** Water as triangles: places, and how near the bank. */
-export interface Sheet { pos: readonly number[]; uv: readonly number[]; index?: readonly number[]; kind: 'sea' | 'river' | 'canal' }
+export interface Sheet { pos: readonly number[]; uv: readonly number[]; index?: readonly number[]; /** Of a reef: uv.x says how shallow it is, from 0 to 1. */ kind: 'sea' | 'reef' | 'river' | 'canal' }
 /** Land with height: its surface, the corner it is measured from, and what it is made of. */
 export interface Hilly {
   relief: Relief;

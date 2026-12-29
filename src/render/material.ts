@@ -709,11 +709,11 @@ export function veilOf(light: Light): ShaderMaterial {
 }
 
 /** Water that moves along x of its own frame. uv is in metres: along, and across from -1 to 1. */
-export function waterMaterial(light: Light, look: { flow: number; colour: readonly [number, number, number]; under?: boolean }): ShaderMaterial {
+export function waterMaterial(light: Light, look: { flow: number; colour: readonly [number, number, number]; under?: boolean; reef?: boolean }): ShaderMaterial {
   return new ShaderMaterial({
     // The land is drawn a little further off than it is. Seen from high up that is more than the sea lies below it, so the sea goes further still.
     name: 'water', polygonOffset: look.under === true, polygonOffsetFactor: 3, polygonOffsetUnits: 24,
-    uniforms: { ...light.uniforms, uFlow: { value: look.flow }, uDeep: { value: look.colour } },
+    uniforms: { ...light.uniforms, uFlow: { value: look.flow }, uDeep: { value: look.colour } }, defines: look.reef ? { REEF: 1 } : {},
     vertexShader: /* glsl */ `
       varying vec3 vAt; varying vec2 vUv;
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vAt = w.xyz; vUv = uv; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -736,13 +736,25 @@ export function waterMaterial(light: Light, look: { flow: number; colour: readon
         // Silt stays in the slow water by the bank.
         vec3 deep = uDeep * (0.75 + 0.5 * texture2D(uClouds, (vAt.xz - run) / vec2(180.0, 40.0)).g);
         deep = mix(deep, vec3(0.2, 0.17, 0.1), smoothstep(0.7, 1.0, side) * 0.5);
+        #ifdef REEF
+        // Pale sand under a few metres of clear water, darker where coral heads and weed stand in it.
+        vec2 turned = vec2(vAt.x * 0.8 - vAt.z * 0.6, vAt.x * 0.6 + vAt.z * 0.8);
+        float heads = texture2D(uClouds, vAt.xz / 5300.0).g * 0.45 + texture2D(uClouds, turned / 1900.0).g * 0.4 + texture2D(uClouds, vAt.zx / 430.0).g * 0.15;
+        float shoal = clamp(vUv.x, 0.0, 1.0);
+        vec3 clear_ = mix(vec3(0.05, 0.2, 0.2), vec3(0.2, 0.42, 0.36), smoothstep(0.35, 1.0, shoal)) * mix(0.7, 1.06, smoothstep(0.36, 0.6, heads));
+        deep = mix(uDeep, clear_, smoothstep(0.05, 0.5, shoal));
+        #endif
         vec3 c = deep * (uSunColour * uSun.y * shade + ambientOn(vec3(0.0, 1.0, 0.0)));
         // The banks and their trees stand in it.
         vec3 mirror = skyAlong(back) * mix(1.0, 0.45, smoothstep(0.35, 0.95, side) * (1.0 - smoothstep(0.1, 0.5, back.y)));
         c = mix(c, mirror, clamp(edge, 0.0, 0.85));
         float glint = pow(max(dot(back, uSun), 0.0), 260.0) * 14.0 + pow(max(dot(back, uSun), 0.0), 30.0) * 0.35;
         c += uSunColour * glint * shade * edge * 2.4;
+        #ifdef REEF
+        c = mix(c, mix(deepSea(vAt.xz), deep * 0.95, smoothstep(0.05, 0.5, shoal)), smoothstep(2000.0, 9000.0, far));
+        #else
         c = mix(c, deepSea(vAt.xz), smoothstep(2000.0, 9000.0, far));
+        #endif
         gl_FragColor = vec4(throughAir(quiet(c), vAt), 1.0);
       }`,
   });

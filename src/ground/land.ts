@@ -31,13 +31,16 @@ export function shape(s: Sheet, p: GroundProfile, d: Dice): Lay {
 
   // ---------------------------------------------------------------- height
   if (p.water === 'coast' || p.water === 'delta') {
-    lay.sea = p.water === 'delta' ? d.of([1, 1, 0, 2] as const) : d.of([0, 1, 2, 3] as const);
+    lay.sea = p.water === 'delta' ? d.of([1, 1, 0, 2] as const) : p.strip ? d.of([1, 3] as const) : d.of([0, 1, 2, 3] as const);
     lay.high = across(lay.sea);
     const long = lay.sea % 2 === 0;
     const [base, reach] = p.water === 'delta' ? [1, 4] : long ? [4, 9] : [2, 6];
     for (const i of ALL) {
       const shore = base + ((swell(along(i, lay.sea), 0, 11, seed + 1) * reach) >> 10) + ((swell(along(i, lay.sea), 0, 4, seed + 2) * 3) >> 10);
       const up = fromSide(i, lay.sea) - shore;
+      // The lagoon on the far side of a strip of coral, which is no more than what the waves have thrown up.
+      const back = p.strip ? p.strip + ((swell(along(i, lay.sea), 0, 10, seed + 6) * 6) >> 10) - 3 : FAR;
+      if (up > back) { height[i] = -6 - Math.min(up - back, 6) * 3; continue; }
       const plain = (long ? 12 : 11) + ((swell(along(i, lay.sea), 0, 9, seed + 3) * 9) >> 10);
       if (up <= 0) height[i] = up * 12 - 8;
       else if (p.terrain === 'hills' && up > plain) height[i] = plain * 5 + (up - plain) * (70 + n(i, 6, 110)) + n(i, 4, 90, 5);
@@ -86,7 +89,7 @@ export function shape(s: Sheet, p: GroundProfile, d: Dice): Lay {
     const { sea } = lay;
     const shore = where((i) => (height[i] as number) < 0);
     // What lies low behind the shore and is not reached by the sea is only low land.
-    const reached = spread(edgeOf(sea).filter((i) => (height[i] as number) < 0), (i) => (height[i] as number) < 0);
+    const reached = spread([...edgeOf(sea), ...(p.strip ? edgeOf(across(sea)) : [])].filter((i) => (height[i] as number) < 0), (i) => (height[i] as number) < 0);
     for (const i of shore) if (get(reached, i) === FAR) height[i] = 3; else s.terrain[i] = 'water';
   }
   if (p.water === 'river') {
@@ -174,21 +177,31 @@ export function shape(s: Sheet, p: GroundProfile, d: Dice): Lay {
     s.flood[i] = (p.water === 'delta' ? h < 13 : p.water === 'coast' ? (w <= 3 && h < 16) || get(creek, i) <= 2 : p.terrain === 'valley' ? w <= 2 && h < 14 : (w <= 4 && h < 34) || (st <= 1 && h < 22)) ? 1 : 0;
     const rich = n(i, 8, 100, 41);
     s.soil[i] = most > STEEP ? 0
+      // In a desert the water goes as far as the ditches can carry it, and there the green ends.
+      : p.climate === 'desert' ? (p.water === 'canal' ? (c <= 5 ? 3 : 0) : st <= 1 || w <= 1 ? 1 : 0)
       : p.water === 'canal' ? (c <= 6 ? 3 : 2)
       : p.water === 'delta' ? (lay.sea !== null && fromSide(i, lay.sea) < 7 ? 1 : 3)
+      : p.climate === 'polar' ? 0
       : p.climate === 'cold' ? (w <= 5 && rich > 40 ? 2 : rich > 72 ? 1 : 0)
       : p.climate === 'savanna' ? (st <= 2 ? 3 : rich > 52 ? 2 : 1)
       : p.climate === 'highland' ? (p.terrain === 'valley' ? (w <= 5 ? 3 : most > 60 ? 2 : 1) : st <= 2 ? 3 : rich > 44 ? 2 : 1)
       : p.climate === 'temperate' ? (w <= 6 ? 3 : rich > 30 ? 2 : 1)
+      : p.climate === 'rainforest' ? (w <= 3 ? 2 : rich > 70 ? 1 : 0)
       : p.terrain === 'hills' ? (most > 40 ? 1 : 3)
       : rich > 50 ? 2 : 1;
     const wild = n(i, 7, 100, 51);
     const dry = s.flood[i] === 0;
     s.mark[i] = p.climate === 'cold' ? (h < 38 && w > 2 && wild < 44 ? 'b' : wild > 42 ? 'j' : ' ')
-      : p.terrain === 'hills' ? (most > 40 || (h > 110) ? 'j' : ' ')
+      // The ground is frozen to a great depth, and where it lies low its top turns to mire every summer.
+      : p.climate === 'polar' ? (h < 70 && w > 1 && wild < 50 ? 'b' : ' ')
+      : p.climate === 'desert' ? ' '
+      : p.terrain === 'hills' ? (p.climate !== 'dry' && (most > 40 || (h > 110)) ? 'j' : ' ')
       : p.terrain === 'valley' ? ' '
       : p.climate === 'temperate' ? (dry && wild > 66 ? 'j' : ' ')
       : p.climate === 'savanna' ? (dry && wild > 66 ? 'j' : ' ')
+      : p.climate === 'rainforest' ? (h < 26 && w > 1 && wild < 30 ? 'b' : wild > 34 ? 'j' : ' ')
+      // Coconuts everywhere, and in the middle the pit where taro stands in its sweet water.
+      : p.strip ? (wild > 40 ? 'j' : ' ')
       : p.water === 'delta' ? (lay.sea !== null && fromSide(i, lay.sea) < 9 && w <= 2 && wild > 40 ? 'b' : h < 7 && wild > 52 ? 'b' : ' ')
       : get(creek, i) <= 2 ? 'b' : ' ';
     if (s.mark[i] === 'b') { s.flood[i] = 1; s.soil[i] = Math.min(1, s.soil[i] as number); }

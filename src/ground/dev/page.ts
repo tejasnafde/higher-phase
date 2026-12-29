@@ -1,6 +1,7 @@
 // The bench for made grounds: a kind and a seed, the ground as the present
 // renderer draws it, and a plain map beside it. For pictures:
-// ?kind=andeanMine&seed=3&view=low&hour=night&bare, or &at=x,z,distance,heading,slant in
+// ?kind=andeanMine&seed=3&view=low&hour=night&bare, ?region=tarim for the ground of
+// one region of the world map, or &at=x,z,distance,heading,slant in
 // metres from the north-west corner. window.ready is set when all of it stands.
 import { Mesh, SphereGeometry, type Vector3, type Vector4 } from 'three';
 import { clearSlant } from '../../render/headroom';
@@ -16,7 +17,7 @@ import { ParcelMap } from '../../render/plain/parcels';
 import { meanOf } from '../../render/season';
 import { Stage } from '../../render/stage';
 import type { GroundId, PathId, RegionId } from '../../shared/ids';
-import { generateGround, PROFILES, type MadeGround, type ProfileName } from '..';
+import { ATLAS, generateGround, kindIn, PROFILES, type GroundProfile, type MadeGround, type ProfileName } from '..';
 import { layMade, reachOf } from '../../render/grounds/made';
 import type { Laid } from '../../render/grounds/made/lay';
 import { drawPlan, tell } from './plan';
@@ -25,6 +26,7 @@ const canvas = document.getElementById('ground') as HTMLCanvasElement;
 const plan = document.getElementById('plan') as HTMLCanvasElement;
 const words = document.getElementById('words') as HTMLElement;
 const kindOf = document.getElementById('kind') as HTMLSelectElement;
+const regionOf = document.getElementById('region') as HTMLSelectElement;
 const seedOf = document.getElementById('seed') as HTMLInputElement;
 const views = document.getElementById('views') as HTMLElement;
 const query = new URLSearchParams(location.search);
@@ -56,11 +58,16 @@ function away(): void {
   shown.crop.dispose();
   shown = null;
 }
-function show(kind: ProfileName, seed: number): void {
+/** The kind that is chosen, or the region if one is: its kind with its own houses and sky. */
+function chosen(): GroundProfile {
+  const own = ATLAS.get(regionOf.value);
+  return own ? kindIn(own.kind, own.homes, own.climate) : PROFILES[kindOf.value as ProfileName];
+}
+function show(profile: GroundProfile, seed: number): void {
   away();
   Object.assign(window, { ready: false, bench: { stage } });
   const t = performance.now();
-  const made = generateGround(PROFILES[kind], seed, { ground: 0 as GroundId, region: 0 as RegionId, at: AT, plot: 0, site: 0, stretch: 0, paths: [0 as PathId, 1 as PathId], groups: {} });
+  const made = generateGround(profile, seed, { ground: 0 as GroundId, region: 0 as RegionId, at: AT, plot: 0, site: 0, stretch: 0, paths: [0 as PathId, 1 as PathId], groups: {} });
   const ms = performance.now() - t;
   drawPlan(plan, made, query.has('plan') ? innerWidth - 24 : 624, Math.min(2, devicePixelRatio));
   words.replaceChildren(tell(made, ms));
@@ -137,14 +144,18 @@ function frame(): void {
 }
 
 for (const p of Object.values(PROFILES)) kindOf.add(new Option(p.name, p.key));
+regionOf.add(new Option('Any region', ''));
+for (const id of [...ATLAS.keys()].sort()) regionOf.add(new Option(id.replaceAll('-', ' '), id));
 for (const [key, [name]] of Object.entries(VIEWS)) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => jump(key); views.append(b); }
 const go = (): void => {
-  const [kind, seed] = [kindOf.value as ProfileName, Math.max(0, Math.floor(Number(seedOf.value) || 0))];
-  query.set('kind', kind); query.set('seed', String(seed)); query.delete('at');
+  const seed = Math.max(0, Math.floor(Number(seedOf.value) || 0));
+  query.set('kind', kindOf.value); query.set('seed', String(seed)); query.delete('at');
+  if (regionOf.value) query.set('region', regionOf.value); else query.delete('region');
   history.replaceState(null, '', `?${query}`);
-  show(kind, seed);
+  show(chosen(), seed);
 };
-kindOf.onchange = go;
+kindOf.onchange = () => { regionOf.value = ''; go(); };
+regionOf.onchange = () => { kindOf.value = ATLAS.get(regionOf.value)?.kind ?? kindOf.value; go(); };
 seedOf.onchange = go;
 (document.getElementById('next') as HTMLButtonElement).onclick = () => { seedOf.value = String(Number(seedOf.value) + 1); go(); };
 canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId);
@@ -165,5 +176,8 @@ stage.setQuality(grade === 'low' || grade === 'medium' ? grade : 'high');
 stage.prime();
 kindOf.value = query.get('kind') ?? 'irrigatedPlain';
 if (!(kindOf.value in PROFILES)) kindOf.value = 'irrigatedPlain';
+regionOf.value = query.get('region') ?? '';
+if (regionOf.selectedIndex < 0) regionOf.value = '';
+if (regionOf.value) kindOf.value = ATLAS.get(regionOf.value)?.kind ?? kindOf.value;
 seedOf.value = query.get('seed') ?? '3';
-void document.fonts.load('700 12px "PT Sans Narrow"').then(() => { show(kindOf.value as ProfileName, Number(seedOf.value)); frame(); });
+void document.fonts.load('700 12px "PT Sans Narrow"').then(() => { show(chosen(), Number(seedOf.value)); frame(); });

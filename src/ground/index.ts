@@ -9,13 +9,14 @@ import { farm } from './country';
 import { diceOf, hashOf, mix } from './dice';
 import { shape, type Course } from './land';
 import { boxesOf, cutPlots, dilemmasOf, optionsOf, type Cut, type Dilemma, type Place, type Where } from './plots';
-import { PROFILES, type GroundProfile, type Homes, type ProfileName } from './profiles';
+import { kindIn, PROFILES, type GroundProfile, type Homes, type ProfileName } from './profiles';
 import { ALL, at, cellsOf, DEEP, emptySheet, get, leastOf, LETTER, ofTerrain, spread, WIDE, xOf, yOf, type Sheet } from './sheet';
 import { KEPT, settle, Unfit, type Town } from './town';
 import { fromRoads, netOf, pave } from './ways';
 
-export { kindOf, profileFor, type RegionFacts } from './regions';
-export { PROFILES, type GroundProfile, type Homes, type Industry, type ProfileName } from './profiles';
+export { guessOf, kindOf, profileFor, type RegionFacts } from './regions';
+export { ATLAS, NAMED, type Entry } from './atlas';
+export { kindIn, PROFILES, type GroundProfile, type Homes, type Industry, type ProfileName } from './profiles';
 export { WIDE, DEEP, type Mark } from './sheet';
 export type { Dilemma, Option, Place, Price, Where } from './plots';
 export type { Folk } from './town';
@@ -58,13 +59,16 @@ export interface MadeGround {
 export const NOWHERE: Where = { ground: 0 as GroundId, region: 0 as RegionId, at: { x: 0, y: 0 }, plot: 0, site: 0, stretch: 0, paths: [0 as PathId, 1 as PathId], groups: {} };
 const CELL = 100;
 const TRIES = 40;
-/** The name of a ground, from which it can be made again: its kind, how people build there when that is not what is usual for the kind, and the seed. */
-export const keyOf = (p: GroundProfile, seed: number): string => `${p.key}${PROFILES[p.key as ProfileName]?.homes === p.homes ? '' : `-${p.homes}`}.${seed}`;
+/** The name of a ground, from which it can be made again: its kind, how people build there and the climate when they are not what is usual for the kind, and the seed. */
+export function keyOf(p: GroundProfile, seed: number): string {
+  const own: GroundProfile | undefined = PROFILES[p.key as ProfileName];
+  const climate = own?.climate === p.climate ? '' : `-${p.climate}`;
+  return `${p.key}${own?.homes === p.homes && climate === '' ? '' : `-${p.homes}`}${climate}.${seed}`;
+}
 /** The profile and the seed that a name stands for, or null when it is not the name of a made ground. */
 export function madeFrom(key: string): { profile: GroundProfile; seed: number } | null {
-  const [, kind = '', homes, seed = ''] = /^(\w+)(?:-(\w+))?\.(\d+)$/.exec(key) ?? [];
-  const profile = PROFILES[kind as ProfileName];
-  return profile && seed !== '' ? { profile: homes ? { ...profile, homes: homes as Homes } : profile, seed: Number(seed) } : null;
+  const [, kind = '', homes, climate, seed = ''] = /^(\w+)(?:-(\w+))?(?:-(\w+))?\.(\d+)$/.exec(key) ?? [];
+  return kind in PROFILES && seed !== '' ? { profile: kindIn(kind as ProfileName, homes as Homes | undefined, climate as GroundProfile['climate'] | undefined), seed: Number(seed) } : null;
 }
 
 /** Makes the ground of a region. The same profile and seed give the same ground on every machine. */

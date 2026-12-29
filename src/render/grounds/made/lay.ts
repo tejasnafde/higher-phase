@@ -12,7 +12,7 @@ import { split, type Parcel } from '../../plain/parcels';
 import { turnAlong } from '../../rails';
 import { Solid, type P3 } from '../../solid';
 import { DEEP, WIDE, type MadeGround } from '../../../ground';
-import { DWELL, GRASSLAND, LOOKS, TRAIN, type Blocks, type Dwell, type Look } from './looks';
+import { CORAL, DWELL, GRASSLAND, LOOKS, REEF, TRAIN, type Blocks, type Dwell, type Look } from './looks';
 import { carriedOn, trackOf } from './line';
 import { DYKE, heighten, type High } from './high';
 import { bend } from './bend';
@@ -22,7 +22,9 @@ import { lot, OUT, smooth, widen, type P2, type WideGround } from './wide';
 
 const CELL = 100;
 export interface Laid { layout: Layout; look: Look; wide: WideGround; high: High; /** Metres of country drawn beyond the ground's edge. */ reach: number; /** Water as triangles: places and how near the bank. */ water: { pos: number[]; uv: number[] }; canal: { pos: number[]; uv: number[]; index: number[] } }
-export const lookOf = (m: MadeGround): Look => ({ ...LOOKS[m.profile.climate], ...(m.profile.key === 'coalHighveld' ? GRASSLAND : {}) });
+export const lookOf = (m: MadeGround): Look => ({ ...LOOKS[m.profile.climate], ...(onGrass(m) ? GRASSLAND : m.profile.key === 'atoll' ? CORAL : {}) });
+/** The high grassland of southern Africa, where somebody else's trees were planted in rows. */
+function onGrass(m: MadeGround): boolean { return m.profile.key === 'coalHighveld' && m.profile.climate === 'highland' && m.profile.homes === 'southernAfrica'; }
 
 interface Box { x: number; y: number; w: number; d: number }
 /** Rectangles of cells that cover all for which a test holds, the wide ones first. */
@@ -86,8 +88,8 @@ function ribbon(g: Solid, kit: Kit, pts: readonly P2[], y: readonly number[], st
 /** `lines` are the stretches of the map it lies in: then the line outside of the ground is theirs to draw. */
 export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Laid {
   const { ground, profile, survey } = m;
-  const dwell = DWELL[profile.homes];
-  const look: Look = { ...lookOf(m), ...(dwell.trees && profile.climate !== 'cold' && profile.key !== 'coalHighveld' ? { trees: dwell.trees } : {}) };
+  const dwell: Dwell = profile.key === 'atoll' ? { ...DWELL[profile.homes], ...REEF } : DWELL[profile.homes];
+  const look: Look = { ...lookOf(m), ...(dwell.trees && !['cold', 'polar', 'desert', 'rainforest'].includes(profile.climate) && !onGrass(m) && profile.key !== 'atoll' ? { trees: dwell.trees } : {}) };
   const wide = widen(m);
   const kit = kitFor(ground, m.seed + 11);
   const { rnd, ox, oz, W, D, map, put, puffs } = kit;
@@ -198,7 +200,8 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     });
     end();
   }
-  for (const row of poles) for (const [i, s] of row.entries()) { put(look.snow || profile.climate === 'savanna' ? 'power.poleWood' : 'power.poleConcrete', s); const list = kit.stands.get(look.snow || profile.climate === 'savanna' ? 'power.poleWood' : 'power.poleConcrete')!; row[i] = list[list.length - 1]!; }
+  const pole = look.snow || ['savanna', 'steppe', 'rainforest'].includes(profile.climate) || profile.key === 'atoll' ? 'power.poleWood' : 'power.poleConcrete';
+  for (const row of poles) for (const [i, s] of row.entries()) { put(pole, s); const list = kit.stands.get(pole)!; row[i] = list[list.length - 1]!; }
   const nearRoad = new Map<string, Rect[]>();
   for (const r of roadsNear) { const k = `${Math.floor((r.x0 + r.x1) / 200)},${Math.floor((r.z0 + r.z1) / 200)}`; const list = nearRoad.get(k); if (list) list.push(r); else nearRoad.set(k, [r]); }
 
@@ -317,7 +320,7 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     for (let x = Math.floor(r.x0 / 25) * 25; x < r.x1; x += 25) for (let z = Math.floor(r.z0 / 25) * 25; z < r.z1; z += 25) if (wide.wet(x + 12, z + 12) > 0.36) kit.taken.push({ x0: x, z0: z, x1: x + 25, z1: z + 25 });
   };
   const each = (mark: string, most: number, then: (b: Box, r: Rect, n: number) => void, on = 'h'): void => ('mtq'.includes(mark) ? largest : rectsOf)(0, 0, WIDE, DEEP, (x, y) => M(x, y) === mark && (on === '' || on.includes(L(x, y))), most).forEach((b, n) => { const r = metres(b); guard(r); then(b, r, n); });
-  const cold = profile.climate === 'temperate' || profile.climate === 'cold';
+  const cold = ['temperate', 'cold', 'polar'].includes(profile.climate);
   const lanes = ['port.lanesA', 'port.lanesB', 'port.lanesC'] as const;
   /** How deep a row has to be for the deepest of its houses. */
   const deep = (plans: readonly Plan[]): number => Math.max(...plans.map((p) => lotOf(p).d)) + 0.2;
@@ -418,7 +421,7 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     const h = (a: number, b: number): number => survey.height[Math.min(DEEP - 1, Math.max(0, b)) * WIDE + Math.min(WIDE - 1, Math.max(0, a))] ?? 0;
     return [[1, 0], [0, 1], [-1, 0], [0, -1]].some(([a, b]) => Math.abs(h(x + a!, y + b!) - h(x, y)) >= 100);
   };
-  const wall2 = profile.climate === 'highland' || profile.climate === 'savanna';
+  const wall2 = ['highland', 'savanna', 'dry', 'steppe'].includes(profile.climate);
   for (let y = -OUT; y < DEEP + OUT; y += 1) for (let x = -OUT; x < WIDE + OUT; x += 1) {
     const inside = x >= 0 && y >= 0 && x < WIDE && y < DEEP;
     const away = Math.max(-x, x - WIDE + 1, -y, y - DEEP + 1, 0);
@@ -433,6 +436,8 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     else if (k === 'b') { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 1, 30); if (lot(x, y, 21) < 0.13) ponds.push({ x: x * CELL + 100 * lot(x, y, 24) + ox, z: y * CELL + 100 * lot(x, y, 25) + oz, rx: 18 + 60 * lot(x, y, 22) ** 2, rz: 14 + 44 * lot(x, y, 23) ** 2, y: 0.06 }); for (let i = 0; i < 30; i += 1) tree(x * CELL + rnd.span(0, 100), y * CELL + rnd.span(0, 100), rnd.span(0.5, 1.3), 0, 'bush'); }
     else if (c === '.' && !'qtdnu'.includes(k || '-')) { wild(x, y, look.open * thin * patch); if (inside && rnd.odds(0.16)) { const [a, b] = [x * CELL + rnd.span(10, 90), y * CELL + rnd.span(10, 90)]; if (!look.snow && dwell.beasts.length > 0) for (let i = 0; i < 4; i += 1) put(rnd.of(dwell.beasts), { x: a + rnd.span(-14, 14), z: b + rnd.span(-14, 14), turn: rnd.span(0, 360), size: rnd.span(0.75, 1) }); } }
     else if (c === 'c') { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 0.9, 6); wild(x, y, look.open * 0.7); for (let i = 0; i < 3 && !look.snow && dwell.beasts.length > 0; i += 1) put(rnd.of(dwell.beasts), { x: x * CELL + rnd.span(10, 90), z: y * CELL + rnd.span(10, 90), turn: rnd.span(0, 360), size: 0.85 }); }
+    // The upper storey of an oasis: date palms along the ditches, fodder and fruit under them.
+    else if (c === 'f' && profile.climate === 'desert') { if (lot(x >> 1, y, m.seed + 8) < 0.45) for (let i = 0; i < 26 * thin; i += 1) tree(x * CELL + rnd.span(0, 100), y * CELL + 25 * rnd.of([0, 1, 2, 3]) + rnd.span(-2, 2), rnd.span(0.7, 1.05)); }
     else if (c === 'f' && rnd.odds(0.35 * thin * Math.min(1, look.open / 3))) tree(x * CELL + rnd.of([1, 99]), y * CELL + rnd.span(0, 100), 0.85);
     if (look.snow && 'hyr'.includes(c) && inside) map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'trodden', 0.7, 25);
   }
@@ -511,7 +516,7 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     for (let i = far.length - 1; i >= 0; i -= 1) { const p = far[i]!; if (p.x0 - ox < r.x1 && p.x1 - ox > r.x0 && p.z0 - oz < r.z1 && p.z1 - oz > r.z0) far.splice(i, 1); }
   }
   // Where the wind comes over open land, some wind turbines: near the edge of the ground and 450 metres from any home.
-  const windy = { riverWorks: 4, islandChips: 5, coalHighveld: 3 }[profile.key as string] ?? 0;
+  const windy = { riverWorks: 4, islandChips: 5, coalHighveld: 3, grainSteppe: 5, hillHarbour: 3 }[profile.key as string] ?? 0;
   const homes = windy === 0 ? [] : [...kit.stands].filter(([name]) => name.startsWith('ho')).flatMap(([, list]) => list.map((q): P2 => [(q.x - ox) / CELL, (q.z - oz) / CELL]));
   const spots: { x: number; y: number; from: number }[] = [];
   for (let y = -9; y < DEEP + 9 && windy > 0; y += 1) for (let x = -9; x < WIDE + 9; x += 1) {
@@ -597,7 +602,7 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
   for (const row of poles) for (let i = 1; i < row.length; i += 1) { const [a, b] = [row[i - 1]!, row[i]!]; if (Math.hypot(b.x - a.x, b.z - a.z) < 90) kit.spans.push(...strung(POLE_HANGS, a, b, 0.02)); }
   for (const p of layout.puffs) p.y += p.way ? high.way(p.x - ox, p.z - oz) : land(p.x, p.z);
   for (const q of layout.ponds) q.y += Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => land(q.x + Math.cos((k * Math.PI) / 4) * q.rx * 0.9, q.z + Math.sin((k * Math.PI) / 4) * q.rz * 0.9)), land(q.x, q.z) + 1);
-  layout.hills = { relief, ox, oz, bent, way: high.way, rail: high.rail, over: { x0: -300, z0: -300, x1: W + 300, z1: D + 300 }, rock: look.snow ? '#7d7a76' : profile.climate === 'highland' ? '#94705a' : look.lush > 0.5 ? '#6f6a58' : '#97805f', bare: look.lush > 0.5 && !look.snow ? 0.3 : 0.9, ...(look.snow ? { snow: { from: -20, to: -10, roofs: 0.85 } } : profile.key === 'andeanMine' ? { snow: { from: 400, to: 520, roofs: 0 } } : {}) };
+  layout.hills = { relief, ox, oz, bent, way: high.way, rail: high.rail, over: { x0: -300, z0: -300, x1: W + 300, z1: D + 300 }, rock: look.snow ? '#7d7a76' : profile.climate === 'desert' ? '#a98660' : profile.climate === 'highland' ? '#94705a' : look.lush > 0.5 ? '#6f6a58' : '#97805f', bare: look.lush > 0.5 && !look.snow ? 0.3 : 0.9, ...(look.snow ? { snow: { from: -20, to: -10, roofs: 0.85 } } : profile.key === 'andeanMine' && profile.climate !== 'monsoon' ? { snow: { from: 400, to: 520, roofs: 0 } } : {}) };
   return { layout, look, wide, high, reach, water, canal };
 }
 let ponds: Layout['ponds'] = [];
@@ -647,14 +652,24 @@ function works(m: MadeGround, kit: Kit, look: Look, dwell: Dwell, s: Site): void
       const end = great('heavy.steel', 2);
       for (let i = 0; i < 4; i += 1) { const u = end + ((1 - end) * (i + 0.5)) / 4; const [x, z] = at(u, 0.2); chimney(x, z, key === 'siberianCompany' ? 110 : 72, 4.4, 0.24); }
       const q = at(end + 0.01, 0.34); const e = at(1, 0.98); fill({ x0: Math.min(q[0], e[0]), z0: Math.min(q[1], e[1]), x1: Math.max(q[0], e[0]), z1: Math.max(q[1], e[1]) }, 'works.sawHall', 24, 40);
-    } else if (key === 'andeanMine') {
+    } else if (key === 'andeanMine' || key === 'plateauMine') {
       for (let i = 0; i < 5; i += 1) hall(0.06 + i * 0.09, 0.1, 0.145 + i * 0.09, 0.58, 38 - i * 7, i % 2 ? '#8f9a98' : '#a07a5c');
       for (let i = 0; i < 4; i += 1) { const [x, z] = at(0.64 + (i % 2) * 0.2, 0.26 + Math.floor(i / 2) * 0.4); big.paint('#9a958a', 'concrete').lathe(x + ox, 0, z + oz, [[24, 0], [24, 3], [23, 3], [23, 2], [0, 1.6]], 30); big.paint('#5e6a66', 'enamel').beam([x - 23 + ox, 3.6, z + oz], [x + 23 + ox, 3.6, z + oz], 1.6, 0.8); }
       const [x, z] = at(0.2, 0.75); chimney(x, z, 60, 4);
+    } else if (key === 'hillHarbour') {
+      // Slipways under a crane and the long roof where fish is packed.
+      hall(0.04, 0.08, 0.5, 0.46, 17, '#8d9896'); hall(0.54, 0.08, 0.96, 0.36, 9, '#c9bfa8', 'plaster');
+      for (let i = 0; i < 3; i += 1) { const [x, z] = at(0.16 + i * 0.28, 0.8); put('port.crane', { x, z, turn: wideWay ? 0 : 90 }); }
+      const [x, z] = at(0.74, 0.56); chimney(x, z, 26, 1.8, 0.12);
+    } else if (key === 'atoll' || key === 'polar') {
+      fill({ ...r, z1: r.z1 - 34 }, 'port.shed', 60, 26, 0.8);
+      const roof = key === 'polar' ? '#8f9a98' : '#cfc7b4';
+      for (let i = 0; i < 4; i += 1) { const [x, z] = at(0.14 + i * 0.13, 0.9); big.paint(roof, 'enamel').lathe(x + ox, 0, z + oz, [[7, 0], [7, 8], [0, 9.2]], 18); }
+      const [x, z] = at(0.84, 0.88); put('works.office', { x, z, y: 0.05 });
     } else if (key === 'megacityEdge') {
       fill(r, 'port.shed', 60, 26, 0.9);
       for (let i = 0; i < 6; i += 1) { const [x, z] = at(0.08 + i * 0.17, 0.97); put('port.crane', { x, z, turn: wideWay ? 0 : 90 }); }
-    } else if (key === 'riceDelta') {
+    } else if (key === 'riceDelta' || key === 'forestRiver') {
       const q = { ...r, z1: r.z1 - 60 }; fill(q, 'works.sawHall', 24, 40);
       for (const u of [0.2, 0.8]) { const [x, z] = at(u, 0.86); chimney(x, z, 44, 2.6); }
       put('works.office', { x: (r.x0 + r.x1) / 2, z: r.z1 - 26, y: 0.05 });
@@ -675,11 +690,11 @@ function works(m: MadeGround, kit: Kit, look: Look, dwell: Dwell, s: Site): void
       return;
     }
     pave(kit, yards, r.x0, r.z0, r.x1, r.z1, look.snow ? '#94938f' : '#a3917d');
-    const heap = key === 'coalHighveld' ? '#2b2927' : key === 'andeanMine' ? '#8d6f55' : key === 'siberianCompany' ? '#54463e' : null;
+    const heap = key === 'coalHighveld' ? '#2b2927' : key === 'andeanMine' || key === 'plateauMine' ? '#8d6f55' : key === 'siberianCompany' ? '#54463e' : null;
     for (let z = r.z0 + 20; z < r.z1 - 12; z += 30) for (let x = r.x0 + 22; x < r.x1 - 16; x += 38) {
       if (!kit.free(x - 18, z - 12, x + 18, z + 12) || rnd.odds(0.16)) continue;
       if (heap) { const h = rnd.span(5, 9); big.paint(heap, 'ballast').lathe(x + ox, 0, z + oz, [[h * 1.8, 0], [h * 0.9, h * 0.62], [0, h]], 12); continue; }
-      put(key === 'riverWorks' ? rnd.of(['works.steelBayA', 'works.steelBayB']) : key === 'megacityEdge' || key === 'islandChips' ? 'port.shed' : rnd.of(['mandi.stackBlack', 'mandi.stackBlue', 'mandi.stackOpen', 'mandi.heap']), { x, z, y: 0.05, turn: rnd.of([0, 180]), ...(key === 'megacityEdge' || key === 'islandChips' ? { size: [0.6, 0.55, 0.8] as const } : {}) });
+      put(key === 'forestRiver' ? 'yard.woodpile' : key === 'riverWorks' ? rnd.of(['works.steelBayA', 'works.steelBayB']) : key === 'megacityEdge' || key === 'islandChips' ? 'port.shed' : rnd.of(['mandi.stackBlack', 'mandi.stackBlue', 'mandi.stackOpen', 'mandi.heap']), { x, z, y: 0.05, turn: rnd.of([0, 180]), ...(key === 'megacityEdge' || key === 'islandChips' ? { size: [0.6, 0.55, 0.8] as const } : {}) });
     }
     // The yard is worked at night too, under masts.
     for (let z = r.z0 + 45; z < r.z1 - 20; z += 95) for (let x = r.x0 + 41; x < r.x1 - 20; x += 95) if (kit.free(x - 3, z - 3, x + 3, z + 3)) put('mandi.mast', { x, z, y: 0.05 });

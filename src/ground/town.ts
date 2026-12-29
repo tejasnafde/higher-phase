@@ -30,7 +30,7 @@ export interface Station { /** The cell in its middle. */ mid: number; /** 0 whe
 export interface Town { lay: Lay; centre: number; station: Station | null; line: Course | null; spots: Spot[]; halls: number[]; /** Halls, tips and pits: smoke, poison and ground that may sink. */ foul: number[] }
 
 /** Numbers of the pieces of land that are kept whole. */
-export const KEPT = { goods: 1, water: 2, road: 3, ruin: 4 } as const;
+export const KEPT = { goods: 1, water: 2, road: 3, ruin: 4, landing: 5 } as const;
 
 /** Something about this ground does not come out; it is made again from another seed. */
 export class Unfit extends Error {}
@@ -204,6 +204,12 @@ export function settle(s: Sheet, p: GroundProfile, d: Dice, lay: Lay): Town {
   const byWater = room([[7, 5], [6, 5], [5, 4]], (i) => (bounded(i) === null ? null : (mark[i] === 'b' ? 0 : 2) + get(soil, i)), (b) => (leastOf(b, wet) <= 2 ? Math.max(0, 7 - apart(middleOf(b), centre)) * 7 + Math.max(0, apart(middleOf(b), centre) - 13) * 2 + Math.max(0, leastOf(b, roads) - 2) * 3 + chance(middleOf(b), 16) : null));
   if (!byWater) throw new Unfit('no room by the water');
   for (const i of cellsOf(byWater)) kept[i] = KEPT.water;
+  if (p.climate === 'polar') {
+    // Everything here comes by sea in two months of the year, so a second beach was always kept clear for the boats.
+    const beach = room([[8, 4], [4, 8], [7, 3], [3, 7], [6, 3], [3, 6]], (i) => bounded(i), (b) => (leastOf(b, wet) <= 2 ? Math.max(0, apart(middleOf(b), centre) - 6) * 3 + chance(middleOf(b), 9) : null));
+    if (!beach) throw new Unfit('no second beach');
+    for (const i of cellsOf(beach)) kept[i] = KEPT.landing;
+  }
   // The larger the town, the further out its last free ground.
   const out = 9 + Math.floor(p.settlement.density / 4);
   const byRoad = room([[7, 5], [6, 4], [5, 4]], (i) => (bounded(i) === null ? null : get(flood, i) * 30 + get(soil, i) * 4 + Math.floor(get(slope, i) / 4)), (b) => (leastOf(b, roads) <= 1 && !atEdge(b) ? Math.max(0, out - apart(middleOf(b), centre)) * 9 + Math.max(0, apart(middleOf(b), centre) - out - 6) * 2 + chance(middleOf(b), 16) : null));

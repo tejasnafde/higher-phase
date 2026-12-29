@@ -227,12 +227,16 @@ seat. Regions follow rivers, land and industry and are not states. When the simu
 facts of a region, `regions.json` and `seats.ts` move to `src/shared`. 63 population figures are
 marked as guesses. Every source is listed in `THIRD-PARTY.md`.
 
-**Made grounds.** `src/ground/` turns a region's facts and a seed into a `GroundDef` in whole
-numbers, so every machine makes the same one (tested by repeat runs on one machine only). See
-`dev/ground.html`. Not yet in the game. Before it is: `Land` must take grounds of different sizes
-(made ones are 48 by 32 cells, the drawn ones 32 by 20), `src/ground/dev/lay.ts` moves to
-`src/render/grounds/`, and homes are chosen by region from `src/render/models/homes.ts`.
-`regions.ts` there is a rough first match of region to kind; Polynesia comes out as savanna.
+**Made grounds.** `src/ground/` turns a region and a seed into a `GroundDef` in whole numbers, so
+every machine makes the same one (tested by repeat runs on one machine only).
+- `profiles.ts` has sixteen kinds of country. `atlas.ts` names the kind, the houses and the sky of
+  each of the 315 regions. `guessOf` in `regions.ts` answers only for a region the atlas does not know.
+- `src/render/grounds/made/` lays one out for the renderer: relief (`high.ts`), houses, trees and
+  works (`looks.ts`, `lay.ts`), the land beyond the edge (`wide.ts`). `Land` takes grounds of
+  different sizes, so `World` can show any made ground. Land that can be built on stays level.
+- The key of a ground (`keyOf`, `madeFrom`) carries its kind, seed, houses and sky, and nothing else is needed to make it again.
+- To look at them: `dev/ground.html?kind=atoll&seed=3` or `?region=tarim`, and `dev/map.html?made=atoll.3` in the real `World`.
+- Not yet in a scenario of the game. A map holds at most four grounds.
 
 ## Release
 **No public release until the owner has played several games of both modes, the scenarios

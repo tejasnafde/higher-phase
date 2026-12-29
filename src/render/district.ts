@@ -329,7 +329,7 @@ export class District {
       if (body.index) this.room.body((body.attributes.position as BufferAttribute).array, body.index.array, this.high < 0 ? undefined : (x, z) => this.stage.heights.at(x, z));
     }
     for (const w of plan.water) this.show(flat(w.x0, w.z0, w.x1, w.z1, w.y, w.way, w.sea ? 24 : 60, w.sea), w.sea ? p.sea : p.canal, undefined, 6);
-    for (const w of plan.sheets ?? []) this.show(shored(w), { sea: p.deep, river: p.river, canal: p.canal }[w.kind], undefined, 6);
+    for (const w of plan.sheets ?? []) this.show(shored(w), { sea: p.deep, reef: p.reef, river: p.river, canal: p.canal }[w.kind], undefined, 6);
     for (const q of plan.ponds) this.show(pool(q), p.still);
     yield;
     const glow = this.stage.lamps.burn ? new Glow(plan.map.area) : null;

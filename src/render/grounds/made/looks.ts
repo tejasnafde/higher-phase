@@ -61,6 +61,29 @@ export const LOOKS: Readonly<Record<GroundProfile['climate'], Look>> = {
     year: [2.9, 0, 0, 0], far: [2.0, 2.75, 5.0], lush: 0, green: 0.2, trees: ['spruce', 'spruce', 'spruce', 'birchBare', 'birchBare', 'larch', 'pine'], wood: 74, open: 6, hill: '#dfe4e6', earth: false, snow: true,
     sown: [{ crop: 'fodder', share: 70, colours: ['#dde3e6', '#e4e8ea', '#d3dadd'], height: 0.08 }, { crop: 'stubble', share: 30, colours: ['#d8d5c8', '#cfcab8'] }],
   },
+  // Grass to the edge of sight, grain where it was broken, and trees only where somebody planted a belt of them.
+  steppe: {
+    year: [0.2, 0, 0, 1], far: [0.94, 0.94, 0.72], lush: 0.12, green: 0.6, trees: ['poplar', 'poplar', 'bush', 'birch'], wood: 30, open: 0.9, leaf: '#e6e4bc', hill: '#97905a', earth: true,
+    sown: [{ crop: 'fodder', share: 56, colours: ['#d0b061', '#c8a657', '#d8bb70', '#bfa055'], height: 0.8 }, { crop: 'stubble', share: 20, colours: ['#cbb27c', '#c0a46c'] }, { crop: 'ploughed', share: 14, colours: ['#4f4136', '#5b4a3c'] }, { crop: 'fodder', share: 10, colours: ['#8b9150', '#d9c23c'], height: 1.3 }],
+  },
+  // Sand and gravel; green only where the ditch goes, and there it stands in three storeys: palms, fruit, fodder.
+  desert: {
+    year: [0.3, 0, 0, 0], far: [1.5, 1.2, 0.98], lush: 0, green: 0.02, trees: ['datePalm', 'datePalm', 'datePalm', 'kikar', 'bush'], wood: 60, open: 0.35, hill: '#b08d62', earth: true,
+    sown: [{ crop: 'fodder', share: 58, colours: ['#6f8a48', '#5f7d42', '#7f9450'], height: 0.6 }, { crop: 'fodder', share: 22, colours: ['#93a05a', '#a7a45e'], height: 0.9 }, { crop: 'ploughed', share: 20, colours: ['#a5805a', '#97724e'] }],
+  },
+  polar: {
+    year: [2.9, 0, 0, 0], far: [2.0, 2.75, 5.0], lush: 0, green: 0.12, trees: ['bush'], wood: 0, open: 0, hill: '#dfe4e6', earth: false, snow: true,
+    sown: [{ crop: 'fodder', share: 100, colours: ['#dde3e6'], height: 0.08 }],
+  },
+  rainforest: {
+    year: [1.9, 1, 0, 0], far: [0.24, 0.42, 0.3], lush: 1, green: 1, trees: ['pipal', 'pipal', 'neem', 'shisham', 'pipal', 'coconut', 'bush'], wood: 118, open: 16, leaf: '#c2dcae', hill: '#3f5a30', earth: true,
+    sown: [{ crop: 'fodder', share: 62, colours: ['#6f8a45', '#7b9654', '#5f7d42'], height: 1.1 }, { crop: 'ploughed', share: 14, colours: ['#8a5a3c', '#7a4f36'] }, { crop: 'cane', share: 24, colours: ['#6f8a45'] }],
+  },
+};
+/** An atoll is coral sand under palms: what grows there grows in its own shade. */
+export const CORAL: Partial<Look> = {
+  green: 0.5, lush: 0.7, trees: ['coconut', 'coconut', 'coconut', 'coconut', 'banana', 'bush'], wood: 96, open: 26,
+  sown: [{ crop: 'fodder', share: 80, colours: ['#6d8a4a', '#5f7d42', '#7b9654'], height: 0.7 }, { crop: 'ploughed', share: 20, colours: ['#c9b78e', '#bba981'] }],
 };
 /** The Highveld is grass, and the Andes stone: one climate word, two countries. */
 export const GRASSLAND: Partial<Look> = {
@@ -68,7 +91,7 @@ export const GRASSLAND: Partial<Look> = {
   sown: [{ crop: 'fodder', share: 46, colours: ['#b9a763', '#ad9c5a', '#c2b172'], height: 1.6 }, { crop: 'fodder', share: 14, colours: ['#7f8d4c'], height: 1.9 }, { crop: 'ploughed', share: 22, colours: ['#7f4f38', '#8a583e'] }, { crop: 'stubble', share: 18 }],
 };
 
-export const TRAIN: Readonly<Record<string, ModelKey>> = { irrigatedPlain: 'rail.wagonGrain', megacityEdge: 'rail.wagonGoods', savannaRailTown: 'rail.wagonGoods', coalHighveld: 'rail.wagonMasonry', riverWorks: 'rail.wagonSteel', andeanMine: 'rail.wagonMasonry', siberianCompany: 'rail.wagonSteel', islandChips: 'rail.wagonKit' };
+export const TRAIN: Readonly<Record<string, ModelKey>> = { irrigatedPlain: 'rail.wagonGrain', megacityEdge: 'rail.wagonGoods', savannaRailTown: 'rail.wagonGoods', coalHighveld: 'rail.wagonMasonry', riverWorks: 'rail.wagonSteel', andeanMine: 'rail.wagonMasonry', siberianCompany: 'rail.wagonSteel', islandChips: 'rail.wagonKit', hillHarbour: 'rail.wagonGoods', grainSteppe: 'rail.wagonGrain', plateauMine: 'rail.wagonMasonry' };
 
 /** How people build: the houses along the lanes, the blocks, what is planted, what grazes. */
 export interface Dwell {
@@ -158,6 +181,19 @@ export const DWELL: Readonly<Record<Homes, Dwell>> = {
     town: ['home.balcony', 'home.balcony', 'home.adobe', 'home.selfBuilt'], village: ['home.adobe'], poor: ['home.adobe', 'home.selfBuilt', 'home.selfBuilt'], garden: ['home.patio', 'home.stoep'], company: { ...QUARTERS, paint: ['#d9c8a8', '#c08a64', '#cbb090'] }, walls: ['#c08a64', '#b57c58', '#d9c8a8', '#cbb090', '#a8745a'],
     growth: PUNA, avenue: ['eucalyptus', 'eucalyptus', 'poplar'], beasts: ['yard.llama', 'yard.llama', 'yard.sheep', 'yard.sheep'], hall: 'civic.council',
   },
+  innerAsia: {
+    town: ['home.court', 'home.court', 'home.cube'], village: ['home.court', 'home.cube'], poor: ['home.cube'], garden: ['home.court', 'home.stoep'], flats: flats('panel', 57, 16, 16, 24, ['#d8cbb0', '#cdbd9e', '#d3c8b4']), company: { ...QUARTERS, paint: ['#d6c39c', '#cbb48a', '#c9b79a'] }, walls: ['#d6c39c', '#cbb48a', '#dccba8', '#c4a87c'],
+    trees: ['poplar', 'poplar', 'bush', 'kikar'], growth: { square: ['poplar', 'lime'], yard: ['poplar', 'poplar', 'bush', 'lime'], lot: ['poplar', 'bush'], low: 'bush', heaps: ['yard.brickStack', 'yard.strawRick', 'yard.woodpile'] }, avenue: ['poplar', 'poplar', 'poplar'], beasts: ['yard.sheep', 'yard.sheep', 'yard.sheep', 'yard.camel'], hall: 'civic.council',
+  },
+  // Felt tents stand in fenced yards round the town as they do on the grass; the flats came with the works.
+  mongol: {
+    town: ['home.ger', 'home.izba', 'home.ger'], village: ['home.ger'], poor: ['home.ger'], garden: ['home.izba', 'home.timber'], flats: flats('panel', 57, 16, 18, 26), company: flats('panel', 57, 16, 18, 26), walls: PALE,
+    trees: ['larch', 'poplar', 'bush'], growth: { square: ['poplar', 'larch'], yard: ['bush', 'bush', 'poplar'], lot: ['poplar'], low: 'bush', heaps: ['yard.woodpile', 'yard.fuelStack'] }, avenue: ['poplar', 'poplar'], beasts: ['yard.sheep', 'yard.sheep', 'yard.sheep', 'yard.cow', 'yard.camel'], hall: 'civic.council',
+  },
+  polar: {
+    town: ['home.timber', 'home.timber', 'home.gabled'], village: ['home.timber'], poor: ['home.timber'], garden: ['home.timber'], flats: flats('onPiles', 41, 19, 16, 22, ['#c8783f', '#4f7f94', '#c9a849', '#a4503f']), company: flats('onPiles', 41, 19, 16, 22, ['#c8783f', '#4f7f94', '#c9a849', '#a4503f']), walls: PALE,
+    trees: ['bush'], growth: { square: ['bush'], yard: ['bush'], lot: ['bush'], low: 'bush', heaps: ['yard.woodpile', 'yard.brickStack'] }, avenue: ['bush'], beasts: [], hall: 'civic.council',
+  },
   latin: {
     town: ['home.patio', 'home.selfBuilt', 'home.balcony'], village: ['home.patio', 'home.lanai'], poor: ['home.selfBuilt'], garden: ['home.stoep', 'home.patio'], flats: flats('walkupSouth', 47, 19), company: { ...QUARTERS, paint: ['#d9a860', '#c9785a', '#8fa9a0', '#e0d6c0'] }, walls: ['#d9a860', '#c9785a', '#e0d6c0', '#8fa9a0'],
     growth: { ...TROPIC, square: ['pipal', 'coconut', 'shisham'], yard: ['shisham', 'banana', 'coconut', 'neem'] }, avenue: ['coconut', 'shisham', 'pipal'], beasts: ['yard.zebu', 'yard.cow'], hall: 'civic.council',
@@ -170,4 +206,9 @@ export const DWELL: Readonly<Record<Homes, Dwell>> = {
     town: ['home.lanai', 'home.shophouse', 'home.lanai'], village: ['home.lanai', 'home.fale', 'home.lanai'], poor: ['home.lanai', 'home.fale'], garden: ['home.lanai', 'home.stoep'], flats: flats('walkupSouth', 47, 19), company: { keys: ['home.lanai'], w: 14, d: 14, street: 10, court: 9, paint: ['#dfe0d2', '#9dbab0', '#d9c58f', '#c98f76'] }, walls: ['#dfe0d2', '#9dbab0', '#d9c58f', '#c7d0cc'],
     trees: ['coconut', 'coconut', 'coconut', 'banana', 'pipal', 'bush'], growth: TROPIC, avenue: ['coconut', 'coconut', 'banana'], beasts: ['yard.cow', 'yard.sheep'], hall: 'civic.council',
   },
+};
+/** On an atoll nobody builds high: there is no stone but coral, and every sack of cement comes by ship. */
+export const REEF: Partial<Dwell> = {
+  town: ['home.lanai', 'home.fale', 'home.lanai'], village: ['home.fale', 'home.fale', 'home.lanai'], poor: ['home.fale'], garden: ['home.lanai', 'home.fale'], flats: { keys: ['home.lanai'], w: 14, d: 14, street: 10, court: 9, paint: ['#dfe0d2', '#9dbab0', '#d9c58f', '#c7d0cc'] },
+  growth: { ...TROPIC, square: ['coconut', 'coconut', 'pipal'], yard: ['coconut', 'coconut', 'coconut', 'banana'], lot: ['coconut'] },
 };

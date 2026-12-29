@@ -51,11 +51,19 @@ export function widen(m: MadeGround): WideGround {
   const rivers = new Set(m.survey.courses.filter((c) => ['river', 'channel', 'creek'].includes(c.kind)).flatMap((c) => c.cells.map((q) => `${q.x},${q.y}`)));
   const letter = (x: number, y: number): string => {
     if (inside(x, y)) return own(x, y);
+    // The reef goes on under water where the strip of an atoll ends.
+    if (m.profile.strip && (x < -9 - 6 * lot(0, y, m.seed) || x > WIDE + 8 + 6 * lot(1, y, m.seed))) return 'w';
     const [a, b] = near(x, y);
     const at = own(a, b);
     if (at === 'r' && rivers.has(`${a},${b}`)) return 'w';
     if (at === 'w' || at === 'k' || at === 'r' || at === 'l') return at;
     if (hill(x, y)) return '.';
+    // An oasis ends where its ditches end: a belt along each of them, and then sand.
+    if (m.profile.climate === 'desert' && m.profile.water === 'canal') {
+      const out = Math.max(-x, x - WIDE + 1, -y, y - DEEP + 1);
+      const ditch = Array.from({ length: 7 }, (_, i) => (x < 0 || x >= WIDE ? own(a, b + i - 3) : own(a + i - 3, b))).includes('k');
+      return out <= (ditch ? 6 : 2) + 3 * lot(x >> 1, y >> 1, m.seed + 6) ? 'f' : '.';
+    }
     // Pieces of some cells each, sown or left as the region sows.
     const [px, py] = [Math.floor(x / 4), Math.floor(y / 3)];
     return lot(px, py, m.seed + 5) * 100 < m.profile.sown ? 'f' : '.';

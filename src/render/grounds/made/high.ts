@@ -223,7 +223,7 @@ export function heighten(m: MadeGround, wide: WideGround, s: Shape): High {
   const shore = paint(s.look.bank);
   const forest = paint(s.look.snow ? '#4c5a50' : s.look.lush > 0.5 ? '#3f5a2c' : '#76704a');
   const pit = { coalHighveld: ['#8c6a4a', '#54473c', '#262422'] }[profile.key as string] ?? ['#b0906c', '#96785c', '#77675a'];
-  const tip = paint({ coalHighveld: '#3b3733', andeanMine: '#b7a184', riverWorks: '#5d534c' }[profile.key as string] ?? '#6a625c');
+  const tip = paint({ coalHighveld: '#3b3733', andeanMine: '#b7a184', plateauMine: '#9c8a74', riverWorks: '#5d534c' }[profile.key as string] ?? '#6a625c');
   const pits = pit.map(paint);
   const range = paint('#6d6646');
   const none: Skin = { colour: [128, 128, 128], share: 0, benches: 0 };
