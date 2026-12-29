@@ -72,6 +72,13 @@ down, LAN and direct connect still work.
 | `signal/` | Room codes and the relay; voidstrike's Worker is the model |
 | `desktop/` | Electron shell and installers |
 
+## How large we aim
+The aim is a world as deep as the large studios' strategy games or deeper, on an ordinary
+laptop (owner, 2026-12-29). We write our own engine parts where they decide that: the
+simulation core, the planner and the bots first. TypeScript is where a rule is found and
+tuned, and it stays as the test of the fast version. Every step is chosen by measurement
+(docs/research/12-simulation-scale.md, under way).
+
 ## Sim rules
 - No `Math.random()`, no `Date`, no DOM, no timers. One seeded generator.
 - Whole numbers or fixed point for anything that feeds back into state. No

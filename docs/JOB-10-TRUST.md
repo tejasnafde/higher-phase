@@ -66,6 +66,18 @@ One can be open at a place, so talk cannot be piled up.
 power is given up and a pledge of the same good is kept; the week goes back; four rounds
 pass without a missed meal. The rest is won by new work.
 
+**An order is judged by what it did (owner, 2026-12-29).** This goes before the rows above
+wherever they differ. An order costs trust at once, because nobody has seen its result yet.
+The game then compares the lives of the very people who were ordered, before it and up to
+four rounds after: meals missed, longest week, carrying by hand, child care, using only
+measures of section 3 that the state keeps.
+- *Clearly better, and nothing worse:* the whole loss comes back at once, with the gain of
+  a kept word on top. A council that led well and was right is trusted sooner, not later.
+- *As before:* half comes back, by the mending above.
+- *Worse:* the loss stays, and only the mending above and new work win it back.
+A meeting beforehand makes the first loss smaller; a good result repays it either way. Others gaining
+is not enough for the full return: the panel then says who gained and who carried it.
+
 **What it changes:**
 
 | Level | The panel says | Effect |
@@ -213,8 +225,9 @@ Scripts in `tests/sim/people.ts`; tune on seeds 1 to 30, check on 31 to 60. Firs
 | Player, with three bots | What it does | Wins of 30 |
 |---|---|---|
 | Persuading, each seat | Today's careful script, a meeting for each project, burdens shared | 23 or more |
-| Coercive Plain | The same buildings; levies in years one and two, longest weeks lengthened, no meetings; gives the power up before year three | 5 or fewer |
+| Coercive Plain | Orders that leave the ordered people no better off. The same buildings; levies in years one and two, longest weeks lengthened, no meetings; gives the power up before year three | 5 or fewer |
 | Repairing Plain | Coercive in year one, then mends every cause | 12 or more |
+| Leading Plain | Orders in year one that make the ordered people's own lives better, then persuades | 20 or more |
 | Quiet Plain | Careful, no meetings | 16 or more: a meeting is no toll |
 | Talking Plain | Meetings, and nothing finished | Never reaches level 500 |
 | Idle seats; four bots | As Job 8 | Job 8's limits |
@@ -255,7 +268,8 @@ held; each cause, mending and refusal has a test; stock and held goods add up.
 
 For the owner:
 1. May a team win if it fed everyone and cut the weeks, but by ordering people about?
-   *Proposed:* yes, and the end page says plainly how it was done.
+   *Answered:* yes. If the orders made the lives of those ordered better, trust comes back
+   easily; if they did not, it is hard. The end page says how it was done.
 2. In this first hour, must every group's life end better, or may some rows say "as before"?
    *Proposed:* they may, if nobody ends worse. In the campaign everyone must gain.
 3. May a meeting turn down a council it does not trust? *Proposed:* no. People come, name
