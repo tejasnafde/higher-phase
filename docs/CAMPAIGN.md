@@ -236,7 +236,8 @@ This is also how uneven development evens out over decades, which it cannot do w
   fires, with no reason to improve anything (owner). Proposed instead: **each goal keeps its own clock.** Free food may prove itself from year 12 while the grid is
   still being built. Goals already met go on proving themselves while you work on the rest. The hardest goals come last, and they are acts, not upkeep:
   voting away the last power, freeing the last good. The last clock is one plan period and not two. A table that is ahead finishes early, and the ending tells how far past
-  the goals it went. Not decided.
+  the goals it went. The clocks are not decided. **After the ending a table can keep going in the same world (owner),** as in Hearts of Iron 4 and
+  Civilization 6. The account is already written, and nothing done later can take the win away.
 
 **A quiet map is not a win.** Quiet can mean that people run things themselves, that nobody dares to speak, or that a rich region has turned its back. The
 difference can be seen. In a healthy region rival plans are tabled, recalls are used, posts change hands, and the worst-off propose things. A region with none of
@@ -374,6 +375,7 @@ except where the row says otherwise.
 | Powers retired from the first decade | Opus | DESIGN.md, winning conditions | Version one could not be won in time |
 | Moving existing plant: whose surplus, whose labour, and how each side answers | Owner | | The central kind of decision in a round |
 | The siege lives on in habits after it ends on the ground | Owner | DESIGN.md, system 5 | Corrects the lead, who had declared it over |
+| Keep playing after the ending | Owner | | Ruled |
 | Each goal keeps its own clock | Lead, after the owner's objection | | Proposed, not decided |
 | The big share is set eight times, the round is about places | Opus | Its toy model, with invented figures | Otherwise one recipe wins |
 | Harder tests, and "no recipe" first | Opus; test 11 from Fable | | The old ones could be passed by cheating |
