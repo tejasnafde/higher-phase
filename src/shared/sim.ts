@@ -5,8 +5,16 @@ import type { SimEvent } from './events';
 import type { Fixed } from './fixed';
 import type { DraftId, ProjectId, SeatId, SiteId, TechniqueId } from './ids';
 import type { Scenario } from './scenario';
-import type { BotReason, Comparison, DraftTerms, ShortageCard, WorldState } from './state';
+import type { BotReason, Comparison, DraftTerms, KitReason, ShortageCard, SowingNeed, SowingReason, WorldState } from './state';
 import type { WorkWhat } from './works';
+
+/** What one bot does in a turn, and for some acts what decided it. The state keeps the reason, so it travels with the act. */
+export interface BotAct {
+  /** The command, from the bot's own seat. */
+  command: Command;
+  /** What decided it, for a vote, a change of crop, a kit or help with a railhead. */
+  reason?: BotReason | SowingReason | SowingNeed | KitReason;
+}
 
 /** A running world. */
 export interface Sim {
@@ -15,10 +23,15 @@ export interface Sim {
   /**
    * Advances one lockstep turn. Applies the commands in seat order and then in
    * the order given, moves the clock at the shared speed, and works a dispatch
-   * round when it is full or every seat is ready. Seats held by a bot act by
-   * themselves inside the step, so their commands are never passed in.
+   * round when it is full or every seat is ready.
+   *
+   * Without `bots` the sim works out what the bots do, and `acted` tells it. Only
+   * the host of a game does that. With `bots`, the acts the host sent, it
+   * applies those and asks no bot; the state is then the same as the host's.
    */
-  step(commands: readonly Command[]): SimEvent[];
+  step(commands: readonly Command[], bots?: readonly BotAct[]): SimEvent[];
+  /** What the bots did in the last step, as it was before it was worked. */
+  readonly acted: readonly BotAct[];
   /** The whole state as bytes, equal for equal states. */
   snapshot(): Uint8Array;
   /** Replaces the whole state. Afterwards the same commands give the same results as before the snapshot. */

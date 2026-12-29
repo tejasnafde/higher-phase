@@ -253,9 +253,9 @@ function dice(seed: number): (n: number) => number {
   };
 }
 
-test.each([1, 2, 3, 4, 5, 6, 7, 8])('breaks at random, hosts among them: every command arrives once and in order (seed %i)', async (seed) => {
+test.each([1, 2, 3, 4, 5, 6, 7, 8].flatMap((seed) => [[seed, 0], [seed, 120]]))('breaks at random, hosts among them: every command arrives once and in order (seed %i, %i ms for a turn)', async (seed, ms) => {
   const roll = dice(seed);
-  const t = new Table({ delay: 90, jitter: 150, seed });
+  const t = new Table({ delay: 90, jitter: 150, seed }, false, ms);
   await t.open(['Ada', 'Bela', 'Cora', 'Dov']);
   t.start();
   const given: string[][] = t.players.map(() => []);

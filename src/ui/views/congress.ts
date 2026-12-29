@@ -117,15 +117,16 @@ function dispute(env: Game, m: Model, c: CongressState, on: string | null): VNod
 // Drafts and amendments.
 
 /** The four rows for carrying on and for each draft, with the best figure in each row marked by a word and not by colour alone. */
-export function comparison(env: Game, cols: { title: Kid; c: Comparison; mark?: string }[], focusCells?: (col: number) => Kid): VNode {
+export function comparison(env: Game, cols: { title: Kid; c: Comparison | null; mark?: string }[], focusCells?: (col: number) => Kid): VNode {
   const now = cols[0]!.c;
   const value = (c: Comparison, row: Row): number => (row === 'reserves' ? sum(c.reserves.map((q) => q.amount)) : c[row]);
   const view = env.seat === null ? null : env.scenario.lines[env.state.seats[env.seat]!.line]?.view;
   const line = (row: Row): VNode => {
-    const base = value(now, row);
+    const base = now && value(now, row);
     return h('tr', { class: view === row ? 'view' : '' }, h('th', null, ROWS[row], view === row ? h('small', null, 'your line looks here first') : null), ...cols.map((x, n) => {
+      if (!x.c) return worked();
       const v = value(x.c, row);
-      const d = (v - base) as Fixed;
+      const d = (base === null ? 0 : v - base) as Fixed;
       const good = row === 'reserves' ? d > 0 : d < 0;
       return h('td', null, h('b.big', null, fig(v as Fixed)), row === 'reserves' && x.c.reserves.length > 1 ? h('small', null, ` ${x.c.reserves.map((q) => goods(env, q.amount, q.good)).join(', ')}`) : null,
         n > 0 && d !== 0 ? h('small', { class: good ? 'better' : 'worse' }, ` ${fig(Math.abs(d) as Fixed)} ${d > 0 ? 'more' : 'less'}`) : null);
@@ -134,13 +135,15 @@ export function comparison(env: Game, cols: { title: Kid; c: Comparison; mark?: 
   return h('table.compare', null,
     h('thead', null, h('tr', null, h('th', null, `Over the next ${plural(env.scenario.rules.previewRounds, 'round')}`), ...cols.map((x) => h('th', null, x.mark ? h('small', null, x.mark) : null, x.title)))),
     h('tbody', null, line('needsMissed'), line('longestWeek'), line('reserves'), line('carbon'),
-      h('tr.loses', null, h('th', null, 'Who loses a shift of rest'), ...cols.map((x) => h('td', null, x.c.losesShift.length === 0 ? h('span.none', null, 'No one')
+      h('tr.loses', null, h('th', null, 'Who loses a shift of rest'), ...cols.map((x) => !x.c ? worked() : h('td', null, x.c.losesShift.length === 0 ? h('span.none', null, 'No one')
         : x.c.losesShift.map((l) => h('div.lit', null, h('b', null, signedShifts(l.shifts)), ` ${groupName(env, l.group)}, ${l.sex}`))))),
       focusCells ? h('tr.acts', null, h('th', null, ''), ...cols.map((_, n) => h('td', null, focusCells(n)))) : null));
 }
+/** Stands where a figure will be that the simulation still works out. */
+const worked = (): VNode => h('td', null, h('span.none', null, 'Being worked out'));
 const signedShifts = (v: Fixed): string => `+${fig(v)}`;
 
-const columns = (env: Game, c: CongressState): { title: Kid; c: Comparison; mark?: string; draft: DraftState | null }[] => [
+const columns = (env: Game, c: CongressState): { title: Kid; c: Comparison | null; mark?: string; draft: DraftState | null }[] => [
   { title: 'Carrying on as now', c: compare(env, null), draft: null },
   ...c.drafts.map((d) => ({ title: d.terms.title, c: d.comparison, draft: d, mark: `${d.role === 'repair' ? 'The council\'s repair' : 'The alternative'}, ${seatName(env, d.sponsor)}, version ${d.version}` })),
 ];
@@ -219,7 +222,7 @@ function botsLine(env: Game, c: CongressState, hypothetical: { draft: DraftId; t
   return h('table.bots', null, h('thead', null, h('tr', null, h('th', { colspan: 3 }, hypothetical ? 'If this amendment were accepted, the bots would vote' : 'How the bots would vote now'))),
     h('tbody', null, ...bots.map((s, n) => {
       const v = voteIf(env, s.id, which, hypothetical?.draft ?? null, hypothetical?.terms ?? null);
-      return h('tr', null, cell('th', null, { id: `bot:${s.id}`, x: 45, y: 40 + (hypothetical ? 0 : 200) + n, hint: 'Its first difference between the choices, in the order its line puts them.' }, on, seatName(env, s.id)), h('td', null, choiceName(c, v.choice, which)), h('td', null, reasonLine(v.reason)));
+      return h('tr', null, cell('th', null, { id: `bot:${s.id}`, x: 45, y: 40 + (hypothetical ? 0 : 200) + n, hint: 'Its first difference between the choices, in the order its line puts them.' }, on, seatName(env, s.id)), ...(v ? [h('td', null, choiceName(c, v.choice, which)), h('td', null, reasonLine(v.reason))] : [worked(), h('td', null)]));
     })));
 }
 const choiceName = (c: CongressState, id: DraftId | null, which: 'draftVote' | 'finalVote'): string =>
