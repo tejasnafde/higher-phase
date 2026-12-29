@@ -300,7 +300,7 @@ function carryGoods(s: State, o: Orders, t: number): void {
     for (let i = 0; i < S; i++) {
       const over = s.stock[i * G + g]! - target[i * G + g]!, most = div(roomLeft[i]! * 100, w)
       give[i] = over > 0 ? Math.min(most, div(div(over * (1000 - s.guard[i]!), 1000) * (1000 - o.home), 1000)) : 0
-      take[i] = over < 0 ? clamp(-over - s.goodsOut[next + i * G + g]!, 0, most) : 0
+      take[i] = over < 0 ? clamp(-over - s.goodsOut[next + i * G + g]!, 0, div(most * F.oneGood, 1000)) : 0
       supply += give[i]!; asked += div(take[i]! * o.share[i]!, 1000)
     }
     if (!supply || !asked) continue

@@ -14,7 +14,8 @@ const FILE = new URL('./found.json', import.meta.url)
 type Kept = Record<string, { fixed: Found; player: Found }>
 const kept: Kept = existsSync(FILE) ? (JSON.parse(readFileSync(FILE, 'utf8')) as Kept) : {}
 const [what = 'tests', which = 'base', from = '0', to = '9999'] = process.argv.slice(2)
-if (which !== 'base') variant[which as keyof typeof variant] = 1
+if (which === 'all') variant.sharp = variant.scarce = variant.blows = 1
+else if (which !== 'base') variant[which as keyof typeof variant] = 1
 const row = (f: Found) => Int32Array.from(f.row)
 const hands = (n: number, think = 0): Hands => {
   const k = kept[which]

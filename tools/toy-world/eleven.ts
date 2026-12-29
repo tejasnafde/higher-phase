@@ -1,5 +1,5 @@
 // The eleven tests of docs/CAMPAIGN.md. Each returns a verdict and the number behind it.
-import { B, CARE, PERIOD, POWER, RAIL, ROUNDS, S, SEATS, STEEL, YEAR } from './figures.ts'
+import { B, CARE, F, PERIOD, POWER, RAIL, ROUNDS, S, SEATS, STEEL, YEAR } from './figures.ts'
 import { allMachines, allToday, careful, handsOff, oneRule, roads, selfish } from './players.ts'
 import type { Knobs } from './players.ts'
 import { CAUSES, CELLS, copy, cut, div, freshOrders, GOALS, longest, makeWorld, meanDay, play, step, worstDay } from './world.ts'
@@ -9,6 +9,7 @@ export interface Verdict { n: number; name: string; verdict: 'pass' | 'fail' | '
 export interface Hands { fixed: Player; knobs: Knobs; worlds: World[]; think: number }
 const K = CAUSES.length
 const mean = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0)
+const mid = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0
 const pct = (n: number, of: number) => (of ? Math.round((n * 100) / of) : 0)
 const h = (x: number) => (x / 100).toFixed(2)
 const won = (r: Result) => r.end.wonApart[0]! > 0
@@ -69,9 +70,11 @@ export function noRecipe(x: Hands): Verdict & { gap: number; fixed: number; play
   const a = all(x.worlds, x.fixed), b = all(x.worlds, k), c = all(x.worlds, oneRule), score = (r: Result[]) => mean(r.map(g => g.score)), wins = (r: Result[]) => `${pct(r.filter(won).length, r.length)}%`
   const t1 = all(some, thinker(k, dream)), t2 = all(some, thinker(x.fixed, dream)), fixed = score(a)
   // The best of the three who react, against the schedule in the same worlds.
-  const gaps = [fixed - score(b), ...(some.length ? [score(a.slice(0, x.think)) - score(t1), score(a.slice(0, x.think)) - score(t2)] : [])], gap = Math.max(...gaps)
+  // It must be clear on average and in the middle game: a few collapses on one side are not a gap.
+  const first = a.slice(0, x.think), middle = (r: Result[]) => mid(r.map(g => g.score))
+  const pairs = [[a, b], ...(some.length ? [[first, t1], [first, t2]] : [])] as [Result[], Result[]][], gaps = pairs.map(([p, q]) => Math.min(score(p) - score(q), middle(p) - middle(q))), gap = Math.max(...gaps)
   return { n: 1, name: 'No recipe', verdict: say(gap >= 50), gap, fixed, player: score(b),
-    number: `longest day of the last ten years, ${x.worlds.length} unseen worlds: schedule ${h(fixed)} h (wins ${wins(a)}), careful player ${h(score(b))} h (wins ${wins(b)})${some.length ? `; in the first ${some.length}, schedule ${h(score(a.slice(0, x.think)))} h, careful player who also thinks ten years ahead each spring ${h(score(t1))} h (${wins(t1)}), schedule corrected once a year ${h(score(t2))} h (${wins(t2)})` : ''}. Best gap ${h(gap)} h, asked 0.50. One rule of thumb: ${h(score(c))} h` }
+    number: `longest day of the last ten years, ${x.worlds.length} unseen worlds: schedule ${h(fixed)} h (middle game ${h(mid(a.map(r => r.score)))}, wins ${wins(a)}), careful player ${h(score(b))} h (middle game ${h(mid(b.map(r => r.score)))}, wins ${wins(b)})${some.length ? `; in the first ${some.length}, schedule ${h(score(a.slice(0, x.think)))} h, careful player who also thinks ten years ahead each spring ${h(score(t1))} h (${wins(t1)}), schedule corrected once a year ${h(score(t2))} h (${wins(t2)})` : ''}. The best gap that holds on average and in the middle game: ${h(gap)} h, asked 0.50. One rule of thumb: ${h(score(c))} h` }
 }
 
 /** The part of all works that would have to stand somewhere else to turn one end into the other. */
@@ -83,15 +86,16 @@ export function apart(a: State, b: State): number {
 function severalRoads(x: Hands): Verdict {
   const some = x.worlds.slice(0, 20), ends = [...roads(x.knobs).map(([n, k]) => [n, all(some, careful(k))] as const), ['the schedule', all(some, x.fixed)] as const]
   const good = ends.filter(([, r]) => r.filter(won).length * 2 >= some.length)
+  const near = ends.filter(([, r]) => mid(r.map(g => g.score)) <= F.goalDay)
   const far = (a: Result[], b: Result[]) => mean(a.map((r, k) => apart(r.end, b[k]!.end)))
   let widest = 0, pair = '', most = good.length ? 1 : 0
-  for (let i = 0; i < good.length; i++) for (let j = i + 1; j < good.length; j++) { const d = far(good[i]![1], good[j]![1]); if (d > widest) { widest = d; pair = `${good[i]![0]} and ${good[j]![0]}` } }
+  for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) { const d = far(near[i]![1], near[j]![1]); if (d > widest) { widest = d; pair = `${near[i]![0]} and ${near[j]![0]}` } }
   for (let mask = 1; mask < 1 << good.length; mask++) {
     const set = good.filter((_, i) => mask & (1 << i))
     if (set.length > most && set.every((a, i) => set.every((b, j) => j <= i || far(a[1], b[1]) >= 1 / 3))) most = set.length
   }
   const m = pct(all(some, allMachines).filter(won).length, some.length), t = pct(all(some, allToday).filter(won).length, some.length)
-  return { n: 2, name: 'Several roads', verdict: say(most >= 3 && m < 50 && t < 50), number: `${good.length} of ${ends.length} leanings win half their games; the largest set that differs in a third of its works has ${most}. Widest: ${pair || 'none'}, ${pct(widest, 1)}%. All for machines wins ${m}%, all for today ${t}%. Wins: ${ends.map(([n, r]) => `${n} ${pct(r.filter(won).length, some.length)}%`).join(', ')}` }
+  return { n: 2, name: 'Several roads', verdict: say(most >= 3 && m < 50 && t < 50), number: `${good.length} of ${ends.length} leanings win half their games; the largest set that differs in a third of its works has ${most}. ${near.length} reach four hours in the middle game, and the two furthest apart (${pair || 'none'}) differ in ${pct(widest, 1)}% of their works. All for machines wins ${m}%, all for today ${t}%. Wins: ${ends.map(([n, r]) => `${n} ${pct(r.filter(won).length, some.length)}%`).join(', ')}` }
 }
 
 const LIMITS = ['machine shops', 'builders', 'crews', 'power', 'freight', 'spare parts', 'grain']

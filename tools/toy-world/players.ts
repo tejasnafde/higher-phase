@@ -154,7 +154,7 @@ export const oneRule: Player = (s, o) => {
   for (let i = 0; i < S; i++) {
     const day = longest(s, i)
     for (let b = 0; b < B; b++) o.w[i * B + b] = b <= CLOTH ? F.save[b]! * day : b <= RAIL ? 300 * day : 20 * day
-    o.hours[i * 4] = 60; o.hours[i * 4 + 1] = 20; o.hours[i * 4 + 2] = 8; o.hours[i * 4 + 3] = 3; o.reserve[i] = 1; o.share[i] = day
+    o.hours[i * 4] = 60; o.hours[i * 4 + 1] = 20; o.hours[i * 4 + 2] = 24; o.hours[i * 4 + 3] = 10; o.reserve[i] = 1; o.share[i] = day
   }
   o.open = 3; o.ask = 1; o.coal = 8
 }

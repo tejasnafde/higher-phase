@@ -59,6 +59,7 @@ const table = {
   usesRoom: invented([100, 50, 20, 50, 150, 30, 0, 400, 100, 20], 'freight room for one works'),
   makesRoom: invented(1000, 'one rail works'),
   throughRoom: invented(200, 'of 1000 room, kept for what comes from other seats'),
+  oneGood: invented(600, 'of 1000 room, the most one good may take; otherwise grain keeps cement out for ever'),
   carts: invented(120, 'freight room without a railway, for each 100 people-units'),
   partsBite: invented(120, 'of 1000 works, how many stop each round when no spare parts come at all'),
   partsMend: invented(100, 'how many run again each round once parts come'),
