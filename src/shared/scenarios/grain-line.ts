@@ -334,6 +334,7 @@ export const grainLine: Scenario = {
     {
       id: STOCK.groundwater, key: 'groundwater', name: 'Water table, metres fallen since 2030', unit: 'metre', regions: [REGION.plain], counts: 'level',
       opening: FIXED_ZERO, limit: fx(1.5), dangerIs: 'above', irreversible: null, recovery: FIXED_ZERO, byFinalUse: false,
+      before: { perYear: fx(0.49), source: 'About 0.49 m a year in the central and southern districts of Punjab (docs/research/09, section 7).' },
       source: 'The limit is the scenario\'s own. The present fall is from docs/research/09, section 7.',
     },
   ],

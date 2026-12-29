@@ -54,6 +54,11 @@ function serve(c: Ctx, rw: RoundWork): void {
         if (served < at(floors, i)) below = true;
         if (short <= 0) return;
         state.missed.push({ good: good.id, amount: F(short) });
+        if (w.missedByYear) {
+          const year = Math.floor(rw.round / s.length.roundsPerYear);
+          while (w.missedByYear.length <= year) w.missedByYear.push(F(0));
+          w.missedByYear[year] = F(at(w.missedByYear, year) + short);
+        }
         c.ev.push({ type: 'shortage', group: g.id, region: region.id, good: good.id, short: F(short) });
         c.trace?.missed.push({ round: rw.round, group: g.id, region: region.id, good: good.id, short });
       });

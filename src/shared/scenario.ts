@@ -623,6 +623,8 @@ export interface StockDef {
   recovery: Fixed;
   /** Counted by final use, so that importing hides nothing. */
   byFinalUse: boolean;
+  /** For a level: by how much it moved in a year before the game opened, and where that is from. The end of the game is held against it. */
+  before?: { perYear: Fixed; source: string };
   /** Where the limit is published, or 'invented' in an invented place. */
   source: string;
 }

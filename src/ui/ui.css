@@ -454,3 +454,8 @@
 @keyframes rise { from { transform: translateY(24px); } }
 .ui.still .leaf { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .leaf { animation: none !important; } }
+
+/* At the start, and now */
+.then { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 36px; align-items: start; padding: 10px 0 18px; }
+.then th, .then td { padding: 3px 8px 3px 0; } .then thead th { position: static; } .then td { white-space: nowrap; } .then .n { text-align: right; } .then .total { font-weight: 700; } .then tbody tr { border-bottom: var(--hair); }
+.end h2 { font: 800 28px/1.1 var(--head); padding: 26px 0 6px; } .record .then { grid-template-columns: 1fr; }

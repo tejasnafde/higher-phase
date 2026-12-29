@@ -191,7 +191,7 @@ export function openingState(scenario: Scenario, seed: number, players: readonly
     },
     minutes: [], end: null,
     // Left out, and so out of the bytes and the hash, in a scenario without a map.
-    ...(scenario.map ? { works: openingWorks(scenario) } : {}),
+    ...(scenario.map ? { works: openingWorks(scenario), missedByYear: [] } : {}),
     ...(scenario.spare ? { sentOn: [] } : {}),
   };
   // A deep copy with nothing shared: a step changes the state in place, and must reach neither the

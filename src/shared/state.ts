@@ -124,6 +124,8 @@ export interface WorldState {
   harvests?: HarvestRecord[];
   /** What was sent on to other cities, by round. Only where the scenario has Scenario.spare. */
   sentOn?: { round: number; amount: Fixed }[];
+  /** What people went without, all goods of a round together, by year from the first. Only where the scenario has a map. */
+  missedByYear?: Fixed[];
   /** Progress towards winning and towards defeat. */
   verdict: VerdictState;
   /** The minutes: append only. */
