@@ -26,21 +26,8 @@ export const ONE: number = FIXED_ONE;
 export const zeros = (n: number): number[] => new Array<number>(n).fill(0);
 /** A table of zeros. */
 export const table = (rows: number, columns: number): number[][] => Array.from({ length: rows }, () => zeros(columns));
-/** A deep copy with nothing shared. The state is plain JSON by contract, and the copy is what JSON would give: keys in their order, those without a value left out. */
-export function copy<T>(value: T): T {
-  if (typeof value !== 'object' || value === null) return value;
-  if (Array.isArray(value)) {
-    const list = new Array<unknown>(value.length);
-    for (let i = 0; i < value.length; i += 1) list[i] = copy(value[i] as unknown);
-    return list as T;
-  }
-  const row: Record<string, unknown> = {};
-  for (const key of Object.keys(value)) {
-    const x = (value as Record<string, unknown>)[key];
-    if (x !== undefined) row[key] = copy(x);
-  }
-  return row as T;
-}
+/** A deep copy with nothing shared. The state is plain JSON by contract. */
+export const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 /** One input, output or effect of a run: amount * runs / per. */
 export interface Line<Key> { key: Key; amount: number; per: number }
