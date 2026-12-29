@@ -282,7 +282,7 @@ export function buildRows(env: Game, m: Model, menu: Menu | null, plot: PlotId |
       const seat = env.state.regions[w.kind === 'siding' ? mapOf(env).grounds[p?.ground ?? ground]!.region : env.scenario.sites[mapOf(env).stretches[broken[0] ?? 0]!.site]!.region]!.seat;
       rows.push({
         id: `line:${w.id}`, what: { kind: 'line', work: w.id }, name: w.name, note: w.note, cost: costOf(w.stages, false, w.kind === 'siding' ? w.minCells : 1),
-        against: fits ? null : seat !== env.seat ? placementLine(env, { kind: 'notYourRegion', seat }) : w.kind === 'siding' ? 'No free run of ground meets the line here' : w.kind === 'repair' ? 'The gangs are there already' : 'No stretch has room for it',
+        against: fits ? null : seat !== env.seat ? placementLine(env, { kind: 'notYourRegion', seat }) : w.kind === 'siding' ? 'No free strip of ground joins the railway line here' : w.kind === 'repair' ? 'Track gangs are already repairing it' : 'No stretch has room for it',
       });
     }
     for (const t of buildingTypes) {
@@ -312,7 +312,7 @@ export function stagesOf(env: Game, state: Game['state'], what: WorkWhat): Stage
       return lineWorks[what.work]!.stages.map((s) => ({ ...s, goods: s.goods.map((q) => ({ ...q, amount: mul(q.amount, fx(cells)) })) }));
     }
     case 'demolish': { const b = state.works?.buildings.find((x) => x.id === what.building); return [{ key: 'down', name: 'Taking it down', goods: [], shifts: b ? buildingTypes[b.type]!.demolition : [], rounds: 1, season: [] }]; }
-    case 'lift': return [{ key: 'down', name: 'Lifting it', goods: [], shifts: [], rounds: 1, season: [] }];
+    case 'lift': return [{ key: 'down', name: 'Removing it', goods: [], shifts: [], rounds: 1, season: [] }];
   }
 }
 export function regionOfWork(env: Game, state: Game['state'], what: WorkWhat): RegionId | null {
@@ -403,7 +403,7 @@ export function checkDemolish(env: Game, m: Model, t: Target | null): string | n
   if (region === null) return 'There is nothing here to take down';
   const seat = w.regions[region]!.seat;
   if (seat !== env.seat) return placementLine(env, { kind: 'notYourRegion', seat });
-  if (w.works!.projects.some((p) => (p.what.kind === 'demolish' && what.kind === 'demolish' && p.what.building === what.building) || (p.what.kind === 'lift' && what.kind === 'lift' && p.what.track === what.track))) return 'It is coming down already';
+  if (w.works!.projects.some((p) => (p.what.kind === 'demolish' && what.kind === 'demolish' && p.what.building === what.building) || (p.what.kind === 'lift' && what.kind === 'lift' && p.what.track === what.track))) return 'It is already being taken down';
   return null;
 }
 /** Buildings and sidings that this council could take down. */

@@ -54,7 +54,7 @@ export function wishWords(env: Game, w: WorldState, service: ServiceId, wish: Tr
   const now = w.services[service]!;
   const way = routeOf(env, w, service);
   const parts: ((x: string) => string)[] = [];
-  if (!wish.runs) { if (now.runs) parts.push((x) => `let ${x} stand this year`); } else {
+  if (!wish.runs) { if (now.runs) parts.push((x) => `cancel ${x} for this year`); } else {
     if (!now.runs) parts.push((x) => `run ${x} this year`);
     if (wish.route && !same(wish.route, way)) parts.push((x) => `send ${x} by ${wayName(env, wish.route!, way)}`);
     if (wish.window !== now.window) parts.push((x) => `move ${x} to the ${uncap(env.scenario.rules.windows[wish.window] ?? '')}`);
@@ -66,7 +66,7 @@ export function wishWords(env: Game, w: WorldState, service: ServiceId, wish: Tr
 /** The same change as something that is so: the grain train goes by the older line. Null when there is none. */
 function thenWords(env: Game, now: Omit<TrainWish, 'route'>, way: readonly PathId[], service: ServiceId, wish: TrainWish): string | null {
   const parts: string[] = [];
-  if (!wish.runs) { if (now.runs) parts.push('stands this year'); } else {
+  if (!wish.runs) { if (now.runs) parts.push('does not run this year'); } else {
     if (!now.runs) parts.push('runs this year');
     if (wish.route && !same(wish.route, way)) parts.push(`goes by ${wayName(env, wish.route, way)}`);
     if (wish.window !== now.window) parts.push(`leaves in the ${uncap(env.scenario.rules.windows[wish.window] ?? '')}`);
@@ -95,7 +95,7 @@ export function answerWords(env: Game, m: Model, service: ServiceId): string | n
   const { route } = ask.wish;
   const now = env.state.services[service]!;
   const way = route && waysOf(env, service).find((x) => !same(x, route));
-  return `${who} agrees: ${way ? thenWords(env, now, way, service, { ...ask.wish, runs: now.runs, window: now.window, priority: now.priority }) : `${theTrain(env, service)} ${now.runs ? `leaves in the ${uncap(env.scenario.rules.windows[now.window] ?? '')} and ${now.priority ? 'goes first' : 'gives way'} on a shared line` : 'stands this year'}`}.`;
+  return `${who} agrees: ${way ? thenWords(env, now, way, service, { ...ask.wish, runs: now.runs, window: now.window, priority: now.priority }) : `${theTrain(env, service)} ${now.runs ? `leaves in the ${uncap(env.scenario.rules.windows[now.window] ?? '')} and ${now.priority ? 'goes first' : 'gives way'} on a shared line` : 'does not run this year'}`}.`;
 }
 
 /** Every way a train could take from where it starts to where it goes, the shortest first. */
@@ -120,19 +120,19 @@ export function askFor(m: Model, env: Game, service: ServiceId, wish: TrainWish 
   const tidy = wish && { ...wish, route: wish.route && !same(wish.route, routeOf(env, w, service)) ? [...wish.route] : null };
   const words = tidy && wishWords(env, w, service, tidy);
   const stood = openAsk(env.state, service, env.seat) !== undefined;
-  return lay(m, env, { type: 'askForTrain', service, wish: words ? tidy : null }, words ? `On the desk: ask ${theSeat(env, keeper(env))} to ${words}.` : stood ? 'On the desk: the ask is taken back.' : 'Nothing is asked for it now.');
+  return lay(m, env, { type: 'askForTrain', service, wish: words ? tidy : null }, words ? `In your draft: ask ${theSeat(env, keeper(env))} to ${words}.` : stood ? 'In your draft: the request is withdrawn.' : 'That is how the train runs already. Nothing is requested.');
 }
 /** Sends a train another way, or asks the one who may. */
 export function sendBy(m: Model, env: Game, service: ServiceId, route: readonly PathId[]): Result {
-  if (setsTrains(env)) return lay(m, env, { type: 'setRoute', service, route: [...route] }, `On the desk: ${serviceName(env, service)} goes another way.`);
-  if (!asksTrains(env)) return refuse(m, 'You are watching. A seat acts for itself.');
+  if (setsTrains(env)) return lay(m, env, { type: 'setRoute', service, route: [...route] }, `In your draft: ${serviceName(env, service)} takes another route.`);
+  if (!asksTrains(env)) return refuse(m, 'You are watching. Only a delegation can change things.');
   return askFor(m, env, service, { ...wishOf(env, m, service), route: [...route] });
 }
 
 /** The keeper's answer goes on the desk. Two wishes for one train cannot both be granted, so agreeing to one takes back an agreement to another. */
 export function answer(m: Model, env: Game, service: ServiceId, from: SeatId, agree: boolean): Result {
   const clear = agree ? without(m, (c) => c.type === 'answerTrain' && c.service === service && c.from !== from && c.agree) : m;
-  return lay(clear, env, { type: 'answerTrain', service, from, agree }, `On the desk: you ${agree ? 'agree to' : 'refuse'} what ${theSeat(env, from)} asks.`);
+  return lay(clear, env, { type: 'answerTrain', service, from, agree }, `In your draft: you ${agree ? 'agree to' : 'refuse'} the request from ${theSeat(env, from)}.`);
 }
 /** Takes changes off the open desk. */
 export function without(m: Model, drop: (c: PlanningCommand) => boolean): Model {
@@ -167,19 +167,19 @@ function trainsMoved(env: Game, before: WorldState, after: WorldState, service: 
   for (const s of env.scenario.services) {
     const more = rounds.filter((i) => waits(before, s.id, i) === null && waits(after, s.id, i) !== null);
     const less = rounds.filter((i) => waits(before, s.id, i) !== null && waits(after, s.id, i) === null);
-    if (more.length > 0) out.push(`${cap(theTrain(env, s.id))} would wait behind ${theTrain(env, waits(after, s.id, more[0]!)!)} ${when(more)}. Its last wagon comes in a round late.`);
+    if (more.length > 0) out.push(`${cap(theTrain(env, s.id))} would wait behind ${theTrain(env, waits(after, s.id, more[0]!)!)} ${when(more)}. Its last load arrives a round late.`);
     if (less.length > 0) out.push(`${cap(theTrain(env, s.id))} would no longer wait behind ${theTrain(env, waits(before, s.id, less[0]!)!)} ${when(less)}.`);
   }
   for (const p of env.scenario.paths) for (const kind of ['slots', 'seats'] as const) {
     const [was, is] = [before, after].map((w) => rounds.map((i) => { const b = booked(env, w, p.id, start, i); return kind === 'slots' ? { used: b.slots, open: b.openSlots } : { used: b.seats, open: b.openSeats }; })) as [{ used: Fixed; open: Fixed }[], { used: Fixed; open: Fixed }[]];
     const over = is.flatMap((b, k) => (b.used > b.open && b.used > was[k]!.used ? [k] : []));
     const worst = over.reduce((a, k) => (is[k]!.used > is[a]!.used ? k : a), over[0] ?? 0);
-    if (over.length > 0) out.push(`${cap(uncap(p.name))}: up to ${fig(is[worst]!.used)} ${kind === 'slots' ? 'loads' : 'seats'} booked ${when(over.map((k) => rounds[k]!))}, and ${fig(is[worst]!.open)} can pass.`);
+    if (over.length > 0) out.push(`${cap(uncap(p.name))}: up to ${fig(is[worst]!.used)} ${kind === 'slots' ? 'loads' : 'seats'} booked ${when(over.map((k) => rounds[k]!))}, and only ${fig(is[worst]!.open)} can pass.`);
   }
   const [old, next] = [routeOf(env, before, service), routeOf(env, after, service)];
   for (const o of outlooks(env)) {
     const hit = stretchesOf(o.worst.effects).find((s) => { const { path } = env.scenario.map!.stretches[s]!; return next.includes(path) && !old.includes(path); });
-    if (hit !== undefined) out.push(`On the new way: ${uncap(headline(env, o))}. ${sayOf(o)}.`);
+    if (hit !== undefined) out.push(`On the new route: ${uncap(headline(env, o))}. ${sayOf(o)}.`);
   }
   return out;
 }
@@ -198,7 +198,7 @@ function needsMoved(env: Game, m: Model, service: ServiceId, wish: TrainWish): E
   const every = [...is, ...was.filter((c) => !is.some((x) => x.region === c.region && x.good === c.good))];
   return every.flatMap((c) => {
     const by = of(is, c) - of(was, c);
-    return by === 0 ? [] : [{ worse: by > 0, words: `${goodName(env, c.good)} missing at ${regionName(env, c.region)}: ${fig(Math.abs(by) as Fixed)} ${by > 0 ? 'more' : 'less'} over the ${plural(env.scenario.rules.previewRounds, 'round')} looked at.` }];
+    return by === 0 ? [] : [{ worse: by > 0, words: `${goodName(env, c.good)} missing at ${regionName(env, c.region)}: ${fig(Math.abs(by) as Fixed)} ${by > 0 ? 'more' : 'less'} over the next ${plural(env.scenario.rules.previewRounds, 'round')}.` }];
   }).sort((a, b) => Number(b.worse) - Number(a.worse));
 }
 

@@ -1,0 +1,120 @@
+# Copy: how this game talks
+
+Every string a player can read is checked against this page. The measure is one
+reader: he reads plain English on a phone, has not opened any other screen, and
+says "didnt understand" when a line assumes he knows how the system works inside.
+
+## Voice
+- A clerk of the Congress reading out the record. Present tense, subject first,
+  one fact in a sentence.
+- Say what happens, to whom, how much and when. "Landless labourers, men: 12
+  shifts a week. That is 2 too many."
+- A number has a unit and an owner. Not "2 short" but "2 loads of grain short at
+  the Harbour".
+- Say the cost next to the gain, and who carries it. Never hide a hard fact
+  (people go without, a week grows, somebody dies) behind a softer word.
+- Political terms are used where they are the right word, and explained once by
+  what they do: "A line is a public argument. It gives no bonus."
+- The politics are meant. No irony, no jokes about repression, no "both sides".
+- A quotation is exact and carries author, work and chapter.
+- Sentence case everywhere. No full stop on a button or a label.
+
+## Fixed words
+One name for each thing. Do not swap in a synonym for variety.
+
+| Word | It means | Not |
+|---|---|---|
+| delegation | What a player or a bot plays | seat, side, player |
+| council | The body that decides in a district, in the fiction | authority, government |
+| the Congress | The meeting where delegations vote | parliament, assembly |
+| round | A quarter of a plan year | turn, season, quarter |
+| shift | One crew working one shift. Weeks are counted in shifts | hours (unless converted) |
+| load | One trainload of a good | wagon, wagon load, shipment |
+| slot | Room for one load on one railway line for one round | wagon place, capacity |
+| draft (A, B) | Your changes that are not sent yet | the desk, the plan on the desk |
+| send | Make a draft take effect | adopt, commit, apply |
+| adopt | What the Congress does to a draft by vote. Only that | pass, approve |
+| order | A standing delivery from one delegation to another | contract, deal |
+| promise | Something owed by a date, with what follows if missed | pledge |
+| request | Asking another delegation for goods or a train change | ask (as a noun), wish |
+| forecast | What the weather or the line may do in coming rounds | outlook |
+| prediction | A delegation's registered claim about what an order will do | forecast, thesis |
+| your line | Your delegation's public argument | doctrine, faction, strategy |
+| the railway line | Track between two places, when "line" could be misread | route, path |
+| kit | A machine kit: one a year, and it goes to one place | upgrade, tech |
+| stopped | A building project that cannot go on | stands still, stalled, blocked |
+| idle | A finished building nobody can work | stands idle, offline |
+| short | Less than was needed, with the amount | missing, lacking, deficit |
+| compulsory | Taken by order, without the giver's signature | forced, mandatory |
+| shared by work done | A good handed out by how much each person worked, until it is free to all | by labour, rationed |
+
+The game calls the screen with all changes "Draft A" and "Draft B". In the
+Congress a "draft" is a text put to the vote; there it always has its sponsor
+or its title beside it.
+
+## What each kind of line sounds like
+Before and after are from this repo.
+
+**A tooltip** says what the thing does or what pressing it will do. One or two
+sentences. It does not repeat the label.
+- Before: "Two plans can lie on the desk. Neither is sent before you adopt it."
+- After: "You can keep two drafts and compare them. Nothing takes effect until you send one."
+
+**A button** is a verb and its object, in sentence case, four words at most.
+- Before: "Put it away" / "Adopt 3 changes" / "Go on alone"
+- After: "Cancel" / "Send 3 changes" / "Play alone"
+
+**An alert** is the thing, what is wrong, the number, and when. It fits on a pin.
+- Before: "Old mill land stands idle: nothing to work with"
+- After: "Old mill land is idle: the goods it works with have not come"
+- Kept as it was: "Ten loads are scheduled. Eight can leave."
+
+**A refusal** says why not, and what would work if anything would. It does not
+scold and does not speak in proverbs.
+- Before: "You are watching. A seat acts for itself."
+- After: "You are watching. Only a delegation can change things."
+- Before: "This is not the time for it."
+- After: "That cannot be done at this stage."
+
+**An event** is what happened, where, and what it changes, in one sentence.
+- Before: "The line between Ambala and Saharanpur is whole again."
+- After: "The line between Ambala and Saharanpur is repaired."
+- Kept: "A bank washed out between Ambala and Saharanpur: 2 loads a round fewer until gangs repair it."
+
+**A confirmation** names what was just done and what happens next.
+- Before: "On the desk: the ask is taken back."
+- After: "In your draft: the request is withdrawn."
+
+## Tells to refuse
+A line with one of these is rewritten or cut.
+
+1. **Rhythm in threes.** "Seed, soil and sweat." List what is there, however many.
+2. **"Not X but Y."** Say Y. ("its own word, not a levy" became "a delivery it
+   has signed for".)
+3. **Empty intensifiers.** truly, deeply, very, simply, just, real, vital, key.
+4. **Headline metaphors.** "The plan holds its breath." Trains wait; plans do not breathe.
+5. **Aphorisms as closers.** "What is not sown is not reaped." End on the fact.
+6. **Vague verbs.** manage, handle, address, leverage, ensure, drive, impact,
+   settle (when it means "decide"). Name the act: load, sign, send, vote.
+7. **Title Case Labels.** "Map Quality". Sentence case: "Map quality".
+8. **Exclamation marks.** None.
+9. **False warmth.** "Great choice", "Welcome back, comrade", "Oops".
+10. **Slogans in place of facts.** "Forward to plenty" tells the player nothing.
+    "Meals: 9 of 10 shares" does.
+11. **Sentences nobody would say aloud.** "It stands idle: nobody works it." Read
+    the line out. If it sounds translated, rewrite it.
+12. **Stock archaisms.** stands (for is), lies, whole again, put away, go on,
+    give up, take back, by itself, what may come, of one's own.
+13. **Insider nouns.** the desk, the keeper, the planner, a wish, the sheet, a
+    card, the hall. Say what the player sees.
+14. **Unowned numbers.** "3.5 short". Short of what, for whom, by when.
+15. **Stacked hedges.** "It may possibly". If the game knows, say so. If it does
+    not, say that once: "Still being worked out."
+16. **Em dashes and emoji.** Not anywhere.
+
+## Checks before a string is merged
+- Can a first-time player act on it without opening another screen?
+- Does every number have a unit and an owner?
+- Is each thing called by its fixed word?
+- Read aloud, would a person say it?
+- Is it shorter than before, or clearer, or left alone?

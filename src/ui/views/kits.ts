@@ -38,9 +38,9 @@ function small(env: Game, t: TechniqueDef): { row: string; cell: Kid }[] {
   const grown = t.weeks.filter((x) => x.change > 0);
   return [
     { row: 'What it gives, and to whom', cell: t.makes.need },
-    { row: 'Shifts returned, net', cell: [h('b.big', null, fig(netHours(t))), h('small', null, ` a week: ${fig(t.hours.saved)} saved, ${fig(t.hours.staff)} to staff it. ${fig(t.hours.build)} once, to fit.`)] },
+    { row: 'Shifts saved, after staffing it', cell: [h('b.big', null, fig(netHours(t))), h('small', null, ` a week: ${fig(t.hours.saved)} saved, ${fig(t.hours.staff)} to staff it. ${fig(t.hours.build)} once, to fit.`)] },
     {
-      row: 'Whose week falls or rises', cell: t.weeks.length === 0 ? 'No group\'s week by itself. The rota decides who gets the hours.'
+      row: 'Whose week gets shorter or longer', cell: t.weeks.length === 0 ? 'Nobody\'s automatically. You decide who gets the shifts it saves.'
         : [...saved, ...grown].map((x) => h('div', null, h('b', null, signed(x.change)), ` ${groupName(env, x.group)}, ${x.sex}`)),
     },
     { row: 'Who can stop it', cell: t.upkeep.canStopIt.length === 0 ? 'No one outside' : [h('b', null, list(t.upkeep.canStopIt.map((s) => seatName(env, s)))), t.upkeep.partsAt === null ? '' : `, who hold the parts at ${siteName(env, t.upkeep.partsAt)}`] },
@@ -50,9 +50,9 @@ function small(env: Game, t: TechniqueDef): { row: string; cell: Kid }[] {
 export function settle(m: Model, env: Game, order: OrderId, terms: Partial<KitTerms>): Result {
   const o = planned(env, m).orders.find((x) => x.id === order);
   if (!o || o.terms.kind !== 'kit') return { model: m };
-  if (o.giver !== env.seat) return refuse(m, `${seatName(env, o.giver)} sends this kit. An appeal puts it before the Congress.`);
+  if (o.giver !== env.seat) return refuse(m, `${seatName(env, o.giver)} decides where this kit goes. You can appeal to the Congress.`);
   const t = { ...o.terms, ...terms };
-  if (t.site === null || t.technique === null) return refuse(m, 'Choose where it goes first.');
+  if (t.site === null || t.technique === null) return refuse(m, 'Choose where the kit goes first.');
   const trains = trainsFor(env, o.giver, t.site);
   if (!trains.includes(t.service)) t.service = trains[0] ?? null;
   return lay(m, env, { type: 'setKit', order, site: t.site, technique: t.technique, way: t.way, custody: t.custody, service: t.service });
@@ -79,28 +79,28 @@ export function kitsSheet(env: Game, m: Model, on: string | null): VNode {
       ...all.map((o, n) => {
         const t = o.terms as KitTerms;
         return cell('div.kitorder', { class: o === order ? 'chosen' : '' }, {
-          id: `kit:${o.id}`, x: 0, y: 100 + n, hint: 'Each kit goes to one place, and the others wait.', target: { kind: 'order', order: o.id },
+          id: `kit:${o.id}`, x: 0, y: 100 + n, hint: 'A kit goes to one place. Every other place waits for the next one.', target: { kind: 'order', order: o.id },
           confirm: (mm) => go(mm, { kit: o.id }, 'move'),
-        }, on, h('b', null, o.title), h('span', null, t.site === null ? 'No destination yet' : siteName(env, t.site)), h('small', null, `Ready ${roundName(env.scenario.length, o.firstRound)}`));
+        }, on, h('b', null, o.title), h('span', null, t.site === null ? 'Nobody has decided where it goes' : siteName(env, t.site)), h('small', null, `Ready in ${roundName(env.scenario.length, o.firstRound)}`));
       }),
       ...env.state.kits.map((k) => h('div.kitorder.fitted', null, h('b', null, siteName(env, k.site)),
-        h('span', null, { inStore: 'In store', moving: 'On its way', waitingForCrew: 'Waiting for a crew', fitting: 'Being fitted', inUse: 'In use', wornOut: 'Worn out' }[k.status]),
-        k.status === 'inUse' ? h('small', null, `Runs at ${Math.round(w.sites[k.site]!.mastery.rate / 10)}% of its rating`) : null)),
+        h('span', null, { inStore: 'In store', moving: 'On its way', waitingForCrew: 'Waiting for a trained crew', fitting: 'Being fitted', inUse: 'In use', wornOut: 'Worn out' }[k.status]),
+        k.status === 'inUse' ? h('small', null, `Gives ${Math.round(w.sites[k.site]!.mastery.rate / 10)}% of full output while the crew learns it`) : null)),
       bare.length > 0 ? h('h3', null, 'Without a kit') : null,
       ...bare.map((b, n) => cell('div.kitorder', null, {
-        id: `bare:${b.site.id}:${b.t.id}`, x: 0, y: 200 + n, hint: 'Confirm to work this way. Inspect opens the card.',
-        confirm: (mm) => lay(mm, env, { type: 'setTechnique', site: b.site.id, technique: b.t.id }, 'On the desk: the work is done another way.'),
+        id: `bare:${b.site.id}:${b.t.id}`, x: 0, y: 200 + n, hint: 'Confirm to work this way. Inspect shows the details.',
+        confirm: (mm) => lay(mm, env, { type: 'setTechnique', site: b.site.id, technique: b.t.id }, 'In your draft: the work is done another way.'),
         inspect: (mm) => openPanel(mm, { kind: 'technique', order: null, site: b.site.id, technique: b.t.id }),
-      }, on, h('b', null, b.t.name), h('span', null, b.site.name), h('small', null, `${fig(netHours(b.t))} shifts a week returned`)))),
+      }, on, h('b', null, b.t.name), h('span', null, b.site.name), h('small', null, `${fig(netHours(b.t))} shifts a week saved`)))),
     order && kit ? h('div.main', null,
-      caption(order.title, mine ? 'Yours to send. Where it goes, another place goes without.' : `${seatName(env, order.giver)} sends it. You can read the cards and bring an appeal.`),
+      caption(order.title, mine ? 'You decide where it goes. Every other place waits for the next kit.' : `${seatName(env, order.giver)} decides where it goes. You can compare the places and appeal to the Congress.`),
       order.why ? h('p.note', null, kitOrCropReason(env, order.why)) : null,
       h('div.scroll', null, h('table.places', null,
         h('thead', null, h('tr', null, h('th', null, ''), ...cols.map((c, n) => {
           const chosen = kit.site === c.site && kit.technique === c.technique.id;
           const changed = chosen && was?.kind === 'kit' && was.site !== kit.site;
           return cell('th', { class: `${chosen ? 'chosen' : ''} ${changed ? 'changed' : ''}` }, {
-            id: `place:${c.site}:${c.technique.id}`, x: 20 + n * 15, y: 100, hint: mine ? 'Confirm to send the kit here. Inspect opens all nine rows.' : 'Inspect opens all nine rows.',
+            id: `place:${c.site}:${c.technique.id}`, x: 20 + n * 15, y: 100, hint: mine ? 'Confirm to send the kit here. Inspect shows all the details.' : 'Inspect shows all the details.',
             target: { kind: 'site', site: c.site },
             confirm: (mm) => (mine ? settle(mm, env, order.id, { site: c.site, technique: c.technique.id }) : openPanel(mm, { kind: 'technique', order: order.id, site: c.site, technique: c.technique.id })),
             inspect: (mm) => openPanel(mm, { kind: 'technique', order: order.id, site: c.site, technique: c.technique.id }),
@@ -112,22 +112,22 @@ export function kitsSheet(env: Game, m: Model, on: string | null): VNode {
             const v = values?.find((x) => x.site === c.site && x.technique === c.technique.id);
             return h('td', { class: kit.site === c.site && kit.technique === c.technique.id ? 'chosen' : '' }, v ? [h('b.big', null, fig(v.needsMet)), h('small', null, ` needs met, ${fig(v.shifts)} shifts a week`)] : values ? 'Not valued' : 'Being worked out');
           }))))),
-      h('p.blind', null, 'The last row is the planner\'s. It cannot see who can stop the machine.'),
+      h('p.blind', null, 'The last row is calculated. The calculation does not count who could stop the machine.'),
       h('div.terms', null,
         setting('How it is fitted', kit.way === 'fitter' ? 'A fitter comes with it' : 'Drawings first', {
-          id: 'way', x: 20, y: 300, hint: kit.way === 'fitter' ? 'The fitter needs a seat on the train.' : 'A local crew is trained first. It takes longer, and the knowledge stays.',
+          id: 'way', x: 20, y: 300, hint: kit.way === 'fitter' ? 'The fitter needs a seat on the train.' : 'A local crew is trained first. It takes longer, and afterwards they can repair it themselves.',
           ...choice(['fitter', 'drawings'] as const, kit.way, (mm, way) => settle(mm, env, order.id, { way })),
         }, on),
         setting('Who holds it', kit.custody === 'commonPlan' ? 'The common plan' : 'The local council', {
-          id: 'custody', x: 35, y: 300, hint: kit.custody === 'commonPlan' ? 'The plan replaces it when it is worn, and can move it.' : 'The council decides its use and carries the cost of replacing it.',
+          id: 'custody', x: 35, y: 300, hint: kit.custody === 'commonPlan' ? 'The common plan replaces it when it wears out, and can move it elsewhere.' : 'The local council decides how it is used, and pays to replace it.',
           ...choice(['commonPlan', 'localCouncil'] as const, kit.custody, (mm, custody) => settle(mm, env, order.id, { custody })),
         }, on),
-        setting('It travels by', kit.site === null ? 'Not settled' : kit.service === null ? 'It stays in its region' : serviceName(env, kit.service), {
-          id: 'service', x: 50, y: 300, hint: 'It takes a wagon place on every line it crosses.',
+        setting('It travels by', kit.site === null ? 'Not decided' : kit.service === null ? 'It stays in its district' : serviceName(env, kit.service), {
+          id: 'service', x: 50, y: 300, hint: 'It uses one freight slot on every railway line it travels.',
           ...choice(kit.site === null ? [null] : trainsFor(env, order.giver, kit.site), kit.service, (mm, service) => settle(mm, env, order.id, { service })),
         }, on),
-        mine ? null : button('Bring an appeal about this kit', { id: 'appeal', x: 65, y: 300, hint: 'Heard at the next session, oldest first.', confirm: (mm) => send(mm, env, [{ type: 'appeal', about: { order: order.id } }], { notice: 'Your appeal is entered. The Congress hears the oldest first.' }) }, on)))
-      : h('div.main', null, caption('No kit is waiting to be sent')));
+        mine ? null : button('Appeal to the Congress', { id: 'appeal', x: 65, y: 300, hint: 'The Congress hears one appeal a session, the oldest first.', confirm: (mm) => send(mm, env, [{ type: 'appeal', about: { order: order.id } }], { notice: 'Your appeal is in. The Congress hears the oldest first.' }) }, on)))
+      : h('div.main', null, caption('No kit is waiting for a place')));
 }
 
 /** All nine rows, each a count or a named holder. */
@@ -140,14 +140,14 @@ export function techniquePanel(env: Game, m: Model, site: SiteId, technique: Tec
   const crews = (c: TechniqueDef['operators']['crews']): string => (c.length === 0 ? 'Any crew' : c.map((x) => `${fig(x.crews)} ${env.scenario.skills[x.skill]!.name.toLocaleLowerCase()}`).join(', '));
   const rows: [string, Kid][] = [
     ['Makes', [t.makes.need, t.makes.goods.length > 0 ? ` ${cap(list(t.makes.goods.map((g) => goodName(env, g).toLocaleLowerCase())))} for ${list(t.makes.forRegions.map((r) => regionName(env, r))) || 'all'}.` : '']],
-    ['Shifts returned', four[1]!.cell],
+    ['Shifts saved', four[1]!.cell],
     ['Weeks', [four[2]!.cell, h('small', null, ` The pace of the work: ${t.pace === 'same' ? 'as before' : t.pace}.`)]],
     ['Kits, energy, freight', `${plural(t.kits.count, 'kit')}. ${t.energy.length === 0 ? 'No energy from the plan' : t.energy.map((q) => goods(env, q.amount, q.good)).join(', ')}`],
     ['Time to master', t.mastery.rounds === 0 ? 'Full output from the first round' : `${Math.round(t.mastery.startRate / 10)}% at first, full after ${plural(t.mastery.rounds, 'round')} with ${crews(t.mastery.crews)}${t.mastery.fitterTeaches ? '. A visiting fitter counts for the first' : ''}`],
     ['Who can run it', `${crews(t.operators.crews)}${t.operators.trainedAt === null ? '' : `. Trained at ${siteName(env, t.operators.trainedAt)}`}`],
-    ['Repair and the switch', [t.upkeep.partsAt === null ? 'No parts from outside. ' : `Parts from ${siteName(env, t.upkeep.partsAt)}. `, t.upkeep.drawingsHeldBy === null ? 'Drawings open. ' : `Drawings held by ${seatName(env, t.upkeep.drawingsHeldBy)}. `, t.upkeep.canStopIt.length === 0 ? 'No one outside can stop it.' : h('b', null, `${list(t.upkeep.canStopIt.map((x) => seatName(env, x)))} can stop it.`)]],
-    ['Soil, water, carbon', t.ecology.length === 0 && t.materials.length === 0 ? 'Nothing the plan counts' : [...t.ecology.map((e) => `${env.scenario.stocks[e.stock]!.name} ${signed(e.amount)}`), ...t.materials.map((q) => goods(env, q.amount, q.good))].join(', ')],
-    ['Can the crew change it', t.crewMayChange ? 'Yes' : 'No'],
+    ['Repair, and who can stop it', [t.upkeep.partsAt === null ? 'No parts from outside. ' : `Parts from ${siteName(env, t.upkeep.partsAt)}. `, t.upkeep.drawingsHeldBy === null ? 'Drawings open. ' : `Drawings held by ${seatName(env, t.upkeep.drawingsHeldBy)}. `, t.upkeep.canStopIt.length === 0 ? 'No one outside can stop it.' : h('b', null, `${list(t.upkeep.canStopIt.map((x) => seatName(env, x)))} can stop it.`)]],
+    ['Soil, water, carbon', t.ecology.length === 0 && t.materials.length === 0 ? 'Nothing that the plan counts' : [...t.ecology.map((e) => `${env.scenario.stocks[e.stock]!.name} ${signed(e.amount)}`), ...t.materials.map((q) => goods(env, q.amount, q.good))].join(', ')],
+    ['May the crew alter it', t.crewMayChange ? 'Yes' : 'No'],
   ];
   const lamps = fitted ? ([
     ['No claim renewed', fitted.lamps.noClaimRenewed], ['Local need first', fitted.lamps.localNeedFirst], ['Local crew', fitted.lamps.localCrew],

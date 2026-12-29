@@ -22,7 +22,7 @@ describe('the choice of a crop', () => {
     expect(p.text).toMatch(/What to plant in round II/);
     for (const row of [/Plant and flood the paddy as planned 6\.3 at worst 5\.6 0\.42 at worst 0\.49 16/, /Plant maize and pulses instead 4\.75 at worst 4\.5 0\.13 at worst 0\.15 18/, /Half of each 5\.5[23] at worst 5\.05 0\.2[78] at worst 0\.32 17/]) expect(p.text).toMatch(row);
     expect(p.text).toMatch(/Water table falls, metres/);
-    expect(p.text).toMatch(/What each crop gives is invented/);
+    expect(p.text).toMatch(/The yields of these crops are invented/);
   });
   it('is made in one step, which the simulation takes, and warns when the rota has too few shifts', () => {
     const p = fields().press('plant:2');
@@ -30,9 +30,9 @@ describe('the choice of a crop', () => {
       { type: 'setRuns', process: PROCESS.paddy, byRound: [0, 0.5, 0, 0].map(fx) }, { type: 'setRuns', process: PROCESS.otherCrop, byRound: [0, 0.5, 0, 0].map(fx) },
     ]);
     expect(p.text).toMatch(/Half of each as planned/);
-    expect(p.text).toMatch(/for when all the shifts are filled\. This plan wants 17 a week here and the rota gives 16/);
+    expect(p.text).toMatch(/assume every shift is worked\. These crops need 17 shifts a week here and 16 are assigned/);
     while (p.model.panels.length > 0) p.give({ type: 'back' });
-    expect(p.ring('Adopt').play()).toEqual([]);
+    expect(p.ring('Send').play()).toEqual([]);
     expect(fields().press('plant:2').press('plant:0').model.desks[0].commands).toEqual([]);
   });
   it('can be read by the others and made by nobody but its own council', () => {
@@ -46,7 +46,7 @@ describe('the record of a harvest', () => {
   it('says what grew and what the weather took', () => {
     const p = fields();
     p.state!.harvests = [record({})];
-    expect(p.changed(p.state!).text).toMatch(/Year 2, round II: 5\.6 loads of grain from "plant and flood the paddy" went into store; the weather took 1\.4\./);
+    expect(p.changed(p.state!).text).toMatch(/Year 2, round II: 5\.6 loads of grain from "plant and flood the paddy" went into store\. The weather took 1\.4\./);
   });
   it('is news at home', () => {
     const say = (seat: SeatId) => newsOf(game(fields(seat)), openingModel(), [{ type: 'harvested', harvest: record({}) }]).map((n) => n.words);

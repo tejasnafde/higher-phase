@@ -20,7 +20,7 @@ export const overlaysOf = (env: Env): MapOverlay[] => (env.scenario?.map ? ['non
 interface Line { name: string; figure: string; bad?: boolean }
 
 export const statusLine = (env: Game, p: { status: string; stalled: Parameters<typeof stallLine>[1] | null; readyRound: number | null }): string =>
-  (p.stalled && p.status === 'stalled' ? stallLine(env, p.stalled) : p.status === 'paused' ? 'paused' : p.status === 'surveyed' ? 'marked out' : p.readyRound === null ? 'being built' : `ready ${roundName(env.scenario.length, p.readyRound)}`);
+  (p.stalled && p.status === 'stalled' ? stallLine(env, p.stalled) : p.status === 'paused' ? 'paused' : p.status === 'surveyed' ? 'marked out' : p.readyRound === null ? 'being built' : `ready in ${roundName(env.scenario.length, p.readyRound)}`);
 
 function lines(env: Game, m: Model): { note: string; all: Line[] } {
   const w = planned(env, m);
@@ -45,7 +45,7 @@ function lines(env: Game, m: Model): { note: string; all: Line[] } {
     }
     case 'needs': {
       const all = cards(env, m);
-      return { note: all.length === 0 ? `No one goes without in the ${plural(env.scenario.rules.previewRounds, 'round')} looked at` : 'Missed now, or in the rounds looked at', all: all.slice(0, 7).flatMap((c) => (c.goesWithout.length > 0 ? c.goesWithout.map((g) => ({ name: `${groupName(env, g.group)}, ${goodName(env, c.good).toLocaleLowerCase()}, ${roundName(env.scenario.length, c.round)}`, figure: fig(g.short), bad: true })) : [{ name: `${regionName(env, c.region)}, ${goodName(env, c.good).toLocaleLowerCase()}, ${roundName(env.scenario.length, c.round)}`, figure: fig(c.short), bad: true }])).slice(0, 8) };
+      return { note: all.length === 0 ? `Nobody goes without in the next ${plural(env.scenario.rules.previewRounds, 'round')}` : `Needs missed now, or in the next ${plural(env.scenario.rules.previewRounds, 'round')}`, all: all.slice(0, 7).flatMap((c) => (c.goesWithout.length > 0 ? c.goesWithout.map((g) => ({ name: `${groupName(env, g.group)}, ${goodName(env, c.good).toLocaleLowerCase()}, ${roundName(env.scenario.length, c.round)}`, figure: fig(g.short), bad: true })) : [{ name: `${regionName(env, c.region)}, ${goodName(env, c.good).toLocaleLowerCase()}, ${roundName(env.scenario.length, c.round)}`, figure: fig(c.short), bad: true }])).slice(0, 8) };
     }
     case 'freight': {
       const paths = env.scenario.paths.map((p) => {
@@ -54,13 +54,13 @@ function lines(env: Game, m: Model): { note: string; all: Line[] } {
         return { name: tight ? `${p.name.split(',')[0]}, tightest at ${map!.stretches[tight.stretch]!.name}` : p.name, figure: `${fig(b.slots)} of ${fig(b.openSlots)}`, bad: b.slots > b.openSlots };
       });
       const yards = env.scenario.regions.flatMap((r) => { const l = loadingAt(env, r.id, start, w); return l ? [{ name: `Loading at ${r.name}`, figure: `${fig(l.rounds[i]!)} of ${fig(l.can)}`, bad: l.rounds[i]! > l.can }] : []; });
-      return { note: 'Loads this round, against what can pass', all: [...paths, ...yards] };
+      return { note: 'Loads booked this round, of the loads that can pass', all: [...paths, ...yards] };
     }
     case 'water': {
       const all = env.scenario.stocks.filter((s) => s.counts === 'level').map((s) => ({ name: s.name, figure: `${fig(env.state.stocks[s.id]!.level)} of ${fig(s.limit)}`, bad: !env.state.stocks[s.id]!.insideLimit }));
       const kinds = map!.buildingTypes.filter((t) => t.menu === 'water').map((t) => ({ name: `${t.name}, in use`, figure: String(w.works!.buildings.filter((b) => b.type === t.id && b.use !== null).length) }));
       const draw = w.planned.runs.map((r) => ({ p: env.scenario.processes[r.process]!, v: r.byRound.reduce((a, b) => a + b, 0) })).flatMap(({ p, v }) => p.ecology.filter((e) => env.scenario.stocks[e.stock]!.counts === 'level').map((e) => ({ name: `${p.name}, a year`, v: (v * e.amount) / 1000 }))).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
-      return { note: 'Pumping more than the rain gives back lowers the wells', all: [...all, ...draw.slice(0, 3).map((x) => ({ name: x.name, figure: fig(x.v as Fixed) })), ...kinds] };
+      return { note: 'When more is pumped than the rain puts back, the water table falls', all: [...all, ...draw.slice(0, 3).map((x) => ({ name: x.name, figure: fig(x.v as Fixed) })), ...kinds] };
     }
     case 'land': {
       const names = { public: 'Public land', commons: 'Common land', cooperative: 'Held by a cooperative', households: 'Held by households' };

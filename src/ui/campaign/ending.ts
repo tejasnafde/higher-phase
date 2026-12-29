@@ -58,6 +58,6 @@ export function endingView(e: Ending, on: string | null, w: number): VNode {
           h('td.dayin', { class: is > was ? 'worse' : '' }, h('div.tens', null, smallDay({ id: g.id, name: g.name, place: g.place, at: [0, 0], year: e.year, days: [g.day] }, 'wedge', 28), h('span', null, h('s', null, hrs(was)), h('b', null, g.day.now ? hrs(is) : 'not counted')))),
           ...e.measures.map((x) => ten(g.life[x.id])));
       }))),
-    h('footer', null, h('p', null, 'Ten squares are ten people. A filled square has it.'),
-      focusable(h('div', { class: `go cell${on === 'goon' ? ' on' : ''}`, role: 'button' }, 'Keep going in this world'), { id: 'goon', x: 0, y: 90, hint: e.came === 'won' ? 'The account is written. Nothing done from here on can take it away.' : 'The account is written as it stands. The world goes on, and so can you.' })));
+    h('footer', null, h('p', null, 'Ten squares stand for ten people. A filled square is a person who has it.'),
+      focusable(h('div', { class: `go cell${on === 'goon' ? ' on' : ''}`, role: 'button' }, 'Keep playing this world'), { id: 'goon', x: 0, y: 90, hint: e.came === 'won' ? 'This result is recorded. Nothing you do from here on can undo it.' : 'This result is recorded as it is. You can keep playing.' })));
 }

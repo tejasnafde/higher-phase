@@ -57,7 +57,7 @@ export class MapPlayer extends Player {
     return this;
   }
   /** On the map the plan is adopted from the ring, with no table and no pointer. */
-  override adopt() { while (this.model.panels.length > 0) this.give({ type: 'back' }); return this.ring('Adopt').taken(); }
+  override adopt() { while (this.model.panels.length > 0) this.give({ type: 'back' }); return this.ring('Send').taken(); }
   /** Where a cell is, for the pointer. */
   cellAt(ground: number, x: number, y: number): ScreenPoint { return this.flat.projectCell!(ground as Parameters<NonNullable<typeof this.flat.projectCell>>[0], x, y)!; }
   at(t: Target): ScreenPoint { return this.flat.project(t)!; }

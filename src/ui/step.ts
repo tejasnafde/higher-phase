@@ -187,7 +187,7 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
       const { mode } = m;
       const t = !map ? page.on?.target ?? null : mode.kind === 'build' && mode.spot && inGame(env) ? plotTarget(env, mode.spot) : m.selection ?? env.pick(out.cursor).target;
       out.pin = t;
-      return t ? { model: { ...m, notice: 'Pinned here. The others do not see it yet.' }, sound: 'confirm' } : { model: m };
+      return t ? { model: { ...m, notice: 'Pinned here. Only you can see the pin so far.' }, sound: 'confirm' } : { model: m };
     }
     case 'menu':
       if (!inGame(env)) return m.screen === 'title' ? { model: m } : go(m, { screen: 'title', panels: [] }, 'back');

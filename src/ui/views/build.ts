@@ -42,7 +42,7 @@ function needLines(env: Game, n: Needs): VNode[] {
 /** What it would wait for, where that can be seen from the stores; else only that it is a long way off. */
 const notYet = (env: Game, n: Needs): string => {
   const waits = n.goods.filter((q) => q.store < q.amount).map((q) => goodName(env, q.good).toLocaleLowerCase());
-  return waits.length > 0 ? `It will wait for ${waits.join(' and ')}.` : 'Not ready in the rounds looked at.';
+  return waits.length > 0 ? `It will wait for ${waits.join(' and ')}.` : 'It would not be finished in the rounds the plan looks ahead.';
 };
 
 /** Beside the ghost: what it needs, whose week it lengthens, whose land it takes, and when it would be ready. */
@@ -51,18 +51,18 @@ export function ghostCard(env: Game, m: Model): VNode | null {
   if (m.screen !== 'map' || m.panels.length > 0 || mode.kind === 'inspect') return null;
   const box = (sound: boolean, ...kids: Kid[]): VNode => h(`aside.ghost${sound ? '' : '.bad'}`, { key: 'ghost', 'data-ghost': 'true' }, ...kids);
   if (mode.kind === 'route') {
-    return box(mode.joins, h('b', null, mode.joins ? 'It arrives' : 'It does not arrive yet'), h('ul', null, ...mode.route.map((p) => h('li', null, env.scenario.paths[p]!.name))));
+    return box(mode.joins, h('b', null, mode.joins ? 'The route is complete' : 'The route does not reach the end yet'), h('ul', null, ...mode.route.map((p) => h('li', null, env.scenario.paths[p]!.name))));
   }
   if (mode.kind === 'kit') {
     const p = mode.onto?.kind === 'project' ? planned(env, m).works!.projects.find((x) => x.id === (mode.onto as { project: number }).project) : undefined;
-    return box(mode.allowed, h('b', null, mode.allowed && p ? `The kit goes to the ${workName(env, p.what)}` : 'No kit is waited for here'), mode.allowed ? h('p', null, 'Every other place waits for another year.') : null);
+    return box(mode.allowed, h('b', null, mode.allowed && p ? `The kit goes to the ${workName(env, p.what)}` : 'Nothing here needs a kit'), mode.allowed ? h('p', null, 'Every other place waits a year for the next kit.') : null);
   }
   if (mode.kind === 'demolish') {
     const why = checkDemolish(env, m, mode.onto);
     const b = mode.onto?.kind === 'building' ? env.state.works!.buildings.find((x) => x.id === (mode.onto as { building: number }).building) : undefined;
     const def = b ? env.scenario.map!.buildingTypes[b.type]! : undefined;
-    return box(why === null, h('b', null, why ?? (def ? `${def.name} comes down` : 'The siding is lifted')),
-      why === null && def ? h('ul', null, h('li', null, `${fig(sum(def.demolition.map((s) => s.shifts)))} shifts a week for a round`), ...def.salvage.map((q) => h('li', null, `${goods(env, q.amount, q.good)} comes back`))) : null);
+    return box(why === null, h('b', null, why ?? (def ? `${def.name} will be taken down` : 'The siding will be removed')),
+      why === null && def ? h('ul', null, h('li', null, `${fig(sum(def.demolition.map((s) => s.shifts)))} shifts a week for a round`), ...def.salvage.map((q) => h('li', null, `Back into store: ${goods(env, q.amount, q.good)}`))) : null);
   }
   const what: Placing | null = mode.kind === 'build' ? (mode.spot ? { kind: 'building', building: mode.building, spot: mode.spot } : null) : mode.place ? { kind: 'line', work: mode.work, place: mode.place } : null;
   if (!what) return null;
@@ -82,7 +82,7 @@ export function ghostCard(env: Game, m: Model): VNode | null {
       h('li', null, h('b', null, fig(n.shifts)), ` shifts a week, ${n.rounds === 1 ? 'for a round' : `over ${plural(n.rounds, 'round')}`}`)),
     crews.length > 0 ? h('p', null, 'Shortest weeks here: ', crews.map((c) => `${uncap(groupName(env, c.group))}, ${c.sex}, ${fig(c.week)}`).join('; ')) : null,
     n.plot ? h('p', null, `${holderLine(env, n.plot.holder)}.`, ...n.loses.map((x) => ` It gives ${fig(x.runs)} runs of "${uncap(env.scenario.processes[x.process]!.name)}" now.`)) : null,
-    waits ? h('p', null, env.calm ? 'When it would be ready is being worked out.' : 'Hold it still to see when it is ready.') : ready === undefined ? null : h('p', null, ready === null ? notYet(env, n) : `Ready ${roundName(env.scenario.length, ready)}, if its crews are found.`));
+    waits ? h('p', null, env.calm ? 'Working out when it would be ready.' : 'Hold it still to see when it would be ready.') : ready === undefined ? null : h('p', null, ready === null ? notYet(env, n) : `Ready in ${roundName(env.scenario.length, ready)}, if you give it crews.`));
 }
 
 export function placePanel(env: Game, m: Model, p: Extract<Panel, { kind: 'place' }>, on: string | null): VNode {
@@ -103,7 +103,7 @@ export function placePanel(env: Game, m: Model, p: Extract<Panel, { kind: 'place
       const v = has(c.group, c.sex);
       const then = (c.week + div(v, c.crews)) as Fixed;
       return setting(`${groupName(env, c.group)}, ${c.sex}`, [fig(v), h('small', null, v === 0 ? `week of ${fig(c.week)}` : `week of ${fig(c.week)} becomes ${fig(then)}`)], {
-        id: `crew:${c.group}:${c.sex}`, x: 0, y: k, hint: 'Confirm gives them all that is still missing. Their week grows by it.', target: { kind: 'group', group: c.group },
+        id: `crew:${c.group}:${c.sex}`, x: 0, y: k, hint: 'Confirm gives this group all the shifts still missing. Their working week gets longer by that much.', target: { kind: 'group', group: c.group },
         adjust: (mm, steps, large) => set(mm, { group: c.group, sex: c.sex, shifts: stepped(v, steps, large, 1, 4) }),
         confirm: (mm) => set(mm, { group: c.group, sex: c.sex, shifts: (given < n.shifts ? v + n.shifts - given : 0) as Fixed }),
       }, on);
@@ -112,18 +112,18 @@ export function placePanel(env: Game, m: Model, p: Extract<Panel, { kind: 'place
       const more = (sex: 'women' | 'men'): Fixed => { const c = crews.find((x) => x.group === g.id && x.sex === sex); return (c ? g.weekPerCrew[sex] + div(has(g.id, sex), c.crews) : g.weekPerCrew[sex]) as Fixed; };
       return { id: g.id, weekPerCrew: { women: more('women'), men: more('men') } };
     }), p.crews.map((c) => c.group), ready),
-    setting('Work begins', p.start ? 'At once' : 'Later. It is only marked out', { id: 'start', x: 0, y: 40, hint: 'A place marked out is seen by all and draws nothing.', ...choice([true, false], p.start, (mm, start) => changePanel(mm, { ...p, start })) }, on),
-    h('p.when', null, given === 0 && n.shifts > 0 ? 'Nobody is on it yet.' : ready ? `Ready ${roundName(env.scenario.length, ready)}.` : ready === null || waits.length > 0 ? notYet(env, n) : `${cap(plural(n.rounds, 'round'))} of work, from round ${roundOfYear(env.scenario.length, env.state.clock.round)}.`),
+    setting('Work starts', p.start ? 'At once' : 'Later. The site is only marked out', { id: 'start', x: 0, y: 40, hint: 'A marked-out site shows on every delegation\'s map and uses no goods or crews.', ...choice([true, false], p.start, (mm, start) => changePanel(mm, { ...p, start })) }, on),
+    h('p.when', null, given === 0 && n.shifts > 0 ? 'No crew is on it yet.' : ready ? `Ready in ${roundName(env.scenario.length, ready)}.` : ready === null || waits.length > 0 ? notYet(env, n) : `${cap(plural(n.rounds, 'round'))} of work, from round ${roundOfYear(env.scenario.length, env.state.clock.round)}.`),
     h('div.row', null,
-      button('Lay it on the desk', {
-        id: 'lay', x: 0, y: 50, hint: 'Nothing is sent until you adopt the plan.',
+      button('Add to draft', {
+        id: 'lay', x: 0, y: 50, hint: 'Nothing takes effect until you send the draft.',
         confirm: (mm) => {
-          const r = lay(mm, env, act, 'On the desk. Adopt the plan to send it.');
+          const r = lay(mm, env, act, 'In your draft. Send the draft to start it.');
           if (r.sound === 'refuse') return r;
           const made = planned(env, r.model).works!.projects;
           return { ...r, model: { ...looking(r.model), panels: [], selection: { kind: 'project', project: made[made.length - 1]!.id } }, sound: 'stamp' };
         },
       }, on, 'strong'),
-      button('Send it now', { id: 'send', x: 20, y: 50, hint: 'Every council sees it at once.', confirm: (mm) => { const r = send(mm, env, [act], { notice: 'Sent. Every council can see it.' }); return r.commands ? { ...r, model: { ...looking(r.model), panels: [], selection: null } } : r; } }, on)),
-    button('Back to the ground', { id: 'close', x: 0, y: 51, confirm: closePanel }, on));
+      button('Send it now', { id: 'send', x: 20, y: 50, hint: 'It takes effect now and every delegation sees it.', confirm: (mm) => { const r = send(mm, env, [act], { notice: 'Sent. Every delegation can see it.' }); return r.commands ? { ...r, model: { ...looking(r.model), panels: [], selection: null } } : r; } }, on)),
+    button('Choose another place', { id: 'close', x: 0, y: 51, confirm: closePanel }, on));
 }

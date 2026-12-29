@@ -54,5 +54,5 @@ it('builds every page while nothing is answered', () => {
   w.step(grainLine.seats.slice(1).map((x) => ({ seat: 0 as SeatId, round: 0, type: 'setControl' as const, target: x.id, control: 'bot' as const })));
   for (let i = 0; i < 4000 && w.state.congress?.stage !== 'drafts'; i += 1) w.step([{ seat: 0 as SeatId, round: w.state.clock.round, type: 'ready', stage: w.state.clock.stage }]);
   expect(w.state.congress?.stage).toBe('drafts');
-  expect(new Player(grainLine, w.state, 0 as SeatId, 'congress', { sim, asker }).text).toContain('Being worked out');
+  expect(new Player(grainLine, w.state, 0 as SeatId, 'congress', { sim, asker }).text).toContain('Still being worked out');
 });

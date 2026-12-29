@@ -123,13 +123,13 @@ export function doesOf(env: Game, step: Step): string[] {
   const times = (t: Fixed): string => `${fig(t)} times as much as in an ordinary year`;
   return step.effects.map((e) => {
     switch (e.kind) {
-      case 'loss': return `Lost in the open: ${scenario.processes[e.process]!.inputs.map((q) => goods(env, mul(q.amount, e.more), q.good)).join(', ')}`;
-      case 'slowsLoading': return `Loading by hand moves ${e.to * 4 === FIXED_ONE * 3 ? 'three quarters' : e.to * 2 === FIXED_ONE ? 'half' : fig(e.to)} of its loads where sacks lie in the open`;
+      case 'loss': return `Lost from the open stacks: ${scenario.processes[e.process]!.inputs.map((q) => goods(env, mul(q.amount, e.more), q.good)).join(', ')}`;
+      case 'slowsLoading': return `Loading by hand moves ${e.to * 4 === FIXED_ONE * 3 ? 'three quarters' : e.to * 2 === FIXED_ONE ? 'half' : fig(e.to)} of its usual loads where sacks are stacked in the open`;
       case 'draw': return `${scenario.processes[e.process]!.name}: pumps ${times(e.times)}`;
       case 'yield': return `${scenario.processes[e.process]!.name}: gives ${fig(e.times)} of what it gives in an ordinary year`;
       case 'recharge': return `The wells take in ${times(e.times)}`;
-      case 'closes': return `Nothing passes between ${stretchName(env, e.stretch)} for about ${PART[Math.max(1, Math.round(((e.until - e.from) / TURNS_PER_ROUND) * 4))]} of the round`;
-      case 'damages': return `${fig(e.slots)} loads a round fewer between ${stretchName(env, e.stretch)}, until gangs repair it`;
+      case 'closes': return `No train passes between ${stretchName(env, e.stretch)} for about ${PART[Math.max(1, Math.round(((e.until - e.from) / TURNS_PER_ROUND) * 4))]} of the round`;
+      case 'damages': return `${fig(e.slots)} loads a round fewer between ${stretchName(env, e.stretch)}, until track gangs repair it`;
     }
   });
 }

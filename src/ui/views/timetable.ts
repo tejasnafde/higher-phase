@@ -61,7 +61,7 @@ export function pickUp(m: Model, env: Game, o: OrderState, i: number): Result {
   if (o.terms.kind !== 'delivery' && o.terms.kind !== 'travel') return go(m, { screen: 'kits', kit: o.id }, 'paper');
   if (env.seat !== o.giver && env.seat !== o.recipient) return refuse(m, `This order is between ${seatName(env, o.giver)} and ${seatName(env, o.recipient)}.`);
   const there = o.terms.byRound[i] ?? 0;
-  if (there === 0) return refuse(m, 'Nothing is loaded in this round.');
+  if (there === 0) return refuse(m, 'This order sends nothing in this round.');
   return go(m, { held: { order: o.id, from: i, over: i, amount: Math.min(there, FIXED_ONE) as Fixed }, notice: null }, 'confirm');
 }
 
@@ -105,7 +105,7 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
       const over = k.slots > k.openSlots || k.seats > k.openSeats;
       if (over) {
         svg.push(h('text.over', { x: LEFT + (i + 1) * colW - 4, y: b.y1 - 5, 'text-anchor': 'end' },
-          k.slots > k.openSlots ? `${fig(k.slots)} wagons on ${fig(k.openSlots)} places` : `${fig(k.seats)} parties on ${fig(k.openSeats)} seat${k.openSeats === FIXED_ONE ? '' : 's'}`));
+          k.slots > k.openSlots ? `${fig(k.slots)} loads for ${fig(k.openSlots)} slots` : `${fig(k.seats)} parties for ${fig(k.openSeats)} seat${k.openSeats === FIXED_ONE ? '' : 's'}`));
       }
     }
   }
@@ -140,7 +140,7 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
         if (k === (loads.some(({ l }) => l.slots > 0) || (loads.length === 0 && s.freightSlots > 0) ? 0 : route.length - 1)) {
           svg.push(...loadMarks(env, m, w, s.id, orders, start, i, { xa, ya, xb, yb }, on));
         }
-        if (wait && wait.path === path) svg.push(h('path.wait', { d: `M${xa} ${ya - 9} h${Math.min(winW * 1.4, W - xa - 4)}` }), h('text.waitname', { x: xa + 4, y: ya - 16 }, 'last wagon stands a round'));
+        if (wait && wait.path === path) svg.push(h('path.wait', { d: `M${xa} ${ya - 9} h${Math.min(winW * 1.4, W - xa - 4)}` }), h('text.waitname', { x: xa + 4, y: ya - 16 }, 'last load waits a round'));
         if (receipt && k === route.length - 1) svg.push(h('circle.gap', { cx: xb, cy: yb, r: 6 }));
         prev = { x: xb, y: yb };
         from = down ? b.bottom : b.top;
@@ -155,9 +155,9 @@ export function timetableSheet(env: Game, m: Model, on: string | null): VNode {
   if (carried) for (const i of rounds) if (holds(carried, start + i)) svg.push(h('rect.landing', { x: LEFT + i * colW, y: 0, width: colW, height: H - 30, 'data-f': `load:${carried.id}:${i}` }));
   return h('section.sheet.timetable', { key: 'timetable' },
     caption(`Timetable of year ${yearOf(env.scenario.length, start)}`, held
-      ? held.over === null ? 'The wagon is off the timetable. Put it down to leave it off.' : `One load of round ${roman(held.from + 1)}, over round ${roman(held.over + 1)}.`
-      : 'A slanted line is a train, a mark on it one load. Pick one up and carry it to another round.', !held && !setsTrains(env) ? `${seatName(env, keeper(env))} sets the windows and who goes first.${asksTrains(env) ? ' What you change in the table below, you ask it for.' : ''}` : null),
-    h('svg', { viewBox: `0 0 ${W} ${H}`, class: 'graph', role: 'img', 'aria-label': 'Railway graph' }, ...svg),
+      ? held.over === null ? 'The load is off the timetable. Put it down to leave it off.' : `One load of round ${roman(held.from + 1)}, over round ${roman(held.over + 1)}.`
+      : 'Each slanted line is a train. Each mark on it is one load. Pick a load up to move it to another round.', !held && !setsTrains(env) ? `${seatName(env, keeper(env))} sets when trains leave and which goes first.${asksTrains(env) ? ' A change you make in the table below is sent to it as a request.' : ''}` : null),
+    h('svg', { viewBox: `0 0 ${W} ${H}`, class: 'graph', role: 'img', 'aria-label': 'Train graph' }, ...svg),
     services(env, m, w, start, on));
 }
 
@@ -224,10 +224,10 @@ function legend(H: number): VNode[] {
   const y = H - 12;
   const items: [string, VNode, number][] = [
     ['compulsory load, struck through', h('g', null, h('rect.wagon.forced', { x: 0, y: y - 9, width: 11, height: 9 }), h('line.notch', { x1: 1, y1: y, x2: 10, y2: y - 9 })), 206],
-    ['load by agreement', h('rect.wagon', { x: 0, y: y - 9, width: 11, height: 9 }), 140],
+    ['load both sides signed for', h('rect.wagon', { x: 0, y: y - 9, width: 11, height: 9 }), 140],
     ['machine kit', h('rect.wagon.kit', { x: 0, y: y - 9, width: 11, height: 9 }), 100],
     ['travellers', h('circle.wagon.people', { cx: 5, cy: y - 4.5, r: 5 }), 92],
-    ['taken off by the desk', h('rect.wagon.gone', { x: 0, y: y - 9, width: 11, height: 9 }), 150],
+    ['removed in your draft', h('rect.wagon.gone', { x: 0, y: y - 9, width: 11, height: 9 }), 150],
     ['sent and received differ', h('circle.gap', { cx: 5, cy: y - 4.5, r: 5 }), 160],
   ];
   let x = LEFT;
@@ -243,7 +243,7 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
   const windows = env.scenario.rules.windows;
   const rounds = roundsOfYear(env);
   return h('div.scroll', null, h('table.services', null,
-    h('thead', null, h('tr', null, h('th', null, 'Train'), h('th', null, 'From, to'), h('th', null, 'Window'), h('th', null, 'Goes first'), h('th', null, 'Runs'),
+    h('thead', null, h('tr', null, h('th', null, 'Train'), h('th', null, 'From, to'), h('th', null, 'Leaves in the'), h('th', null, 'On a shared line'), h('th', null, 'This year'),
       ...rounds.map((i) => h('th.n.round', { class: start + i === env.state.clock.round ? 'now' : '' }, roman(i + 1))))),
     h('tbody', null, ...env.scenario.services.map((s, n) => {
       const now = w.services[s.id]!;
@@ -257,19 +257,19 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
         : lay(mm, env, { type: 'setService', service: s.id, runs: now.runs, window: now.window, priority: now.priority, ...change }));
       const line = askedLine(env, m, s.id);
       return h('tr', null,
-        cell('th', null, { id: `train:${s.id}`, x: 20, y, hint: `Open the train: its loads, its way${line === null ? '' : ', and what is asked'}.`, target: { kind: 'service', service: s.id }, confirm: (mm) => openPanel({ ...mm, selection: { kind: 'service', service: s.id } }, { kind: 'thing' }) }, on, s.name, line === null ? null : h('small.asked', null, line)), h('td.way', null, `${regionName(env, s.from)}, ${regionName(env, s.to)}`),
-        ...(!setsTrains(env) && !asks ? [h('td', null, windows[now.window] ?? ''), h('td', null, now.priority ? 'First' : 'Gives way'), h('td', null, now.runs ? 'Runs' : 'Stands')] : [cell('td.edit', { class: shown.window !== base.window ? 'changed' : '' }, {
-          id: `window:${s.id}`, x: 30, y, hint: 'Trains that share a line and a window get in each other\'s way.', target: { kind: 'service', service: s.id },
+        cell('th', null, { id: `train:${s.id}`, x: 20, y, hint: `Opens the train: its loads, its route${line === null ? '' : ', and what is requested'}.`, target: { kind: 'service', service: s.id }, confirm: (mm) => openPanel({ ...mm, selection: { kind: 'service', service: s.id } }, { kind: 'thing' }) }, on, s.name, line === null ? null : h('small.asked', null, line)), h('td.way', null, `${regionName(env, s.from)}, ${regionName(env, s.to)}`),
+        ...(!setsTrains(env) && !asks ? [h('td', null, windows[now.window] ?? ''), h('td', null, now.priority ? 'Goes first' : 'Gives way'), h('td', null, now.runs ? 'Runs' : 'Does not run')] : [cell('td.edit', { class: shown.window !== base.window ? 'changed' : '' }, {
+          id: `window:${s.id}`, x: 30, y, hint: 'Two trains that leave at the same time of day on one line block each other.', target: { kind: 'service', service: s.id },
           ...choice(windows.map((_, k) => k), shown.window, (mm, window) => set(mm, { window })),
         }, on, windows[shown.window] ?? ''),
         cell('td.edit', { class: shown.priority !== base.priority ? 'changed' : '' }, {
-          id: `first:${s.id}`, x: 40, y, hint: 'In a shared window the other train leaves its last wagon standing until the next round.', target: { kind: 'service', service: s.id },
+          id: `first:${s.id}`, x: 40, y, hint: 'When two trains leave at the same time on one line, the one that gives way delivers its last load a round late.', target: { kind: 'service', service: s.id },
           confirm: (mm) => set(mm, { priority: !shown.priority }), adjust: (mm) => set(mm, { priority: !shown.priority }),
-        }, on, shown.priority ? 'First' : 'Gives way'),
+        }, on, shown.priority ? 'Goes first' : 'Gives way'),
         cell('td.edit', { class: shown.runs !== base.runs ? 'changed' : '' }, {
-          id: `runs:${s.id}`, x: 48, y, hint: 'A train that does not run carries no one.', target: { kind: 'service', service: s.id },
+          id: `runs:${s.id}`, x: 48, y, hint: 'A train that does not run carries nothing this year.', target: { kind: 'service', service: s.id },
           confirm: (mm) => set(mm, { runs: !shown.runs }), adjust: (mm) => set(mm, { runs: !shown.runs }),
-        }, on, shown.runs ? 'Runs' : 'Stands')]),
+        }, on, shown.runs ? 'Runs' : 'Does not run')]),
         ...rounds.map((i) => {
           const orders = w.orders.filter((o) => serviceOf(o) === s.id);
           const receipts = orders.map((o) => receiptIn(env.state, o.id, start + i)).filter((r) => r !== undefined);
@@ -277,7 +277,7 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
             const gap = receipts.find((r) => gapOf(r) > 0);
             const r = gap ?? receipts[0]!;
             return cell('td.double', { class: gap ? 'gap' : '' }, {
-              id: `receipt:${r.id}`, x: 60 + i * 10, y, hint: gap ? 'Sender and user have entered different amounts. Open the entry.' : 'Sent and received agree.',
+              id: `receipt:${r.id}`, x: 60 + i * 10, y, hint: gap ? 'The sender and the receiver report different amounts. Open it to see both.' : 'What was sent and what was received agree.',
               confirm: (mm) => openPanel(mm, { kind: 'receipt', receipt: r.id, group: 0 }), inspect: (mm) => openPanel(mm, { kind: 'receipt', receipt: r.id, group: 0 }),
             }, on, h('span.sent', null, fig(r.sent)), h('span.got', null, fig(r.received)));
           }

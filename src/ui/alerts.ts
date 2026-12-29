@@ -11,7 +11,7 @@ import { booked, gapOf, holds, loadIn, localRegions, serviceOf } from './look';
 import type { Cell, StallReason, WorkWhat } from '../shared/works';
 import { theTrain } from './asks';
 import type { Env, Game, Panel } from './model';
-import { cap, count, fig, goodName, goods, pathName, plural, projectName, roman, roundName, seatName, serviceName, stallLine, standingName, stretchName, uncap } from './words';
+import { cap, count, fig, goods, pathName, plural, projectName, roman, roundName, seatName, serviceName, stallLine, standingName, stretchName, uncap } from './words';
 
 export const MOST_ALERTS = 8;
 export interface Alarm extends MapAlert {
@@ -56,7 +56,7 @@ function underWay(env: Game, ground: GroundId): string | null {
   if (!p) return null;
   const { length, map: { buildingTypes, lineWorks } } = { ...env.scenario, map };
   const name = p.what.kind === 'building' ? buildingTypes[p.what.type]!.name : p.what.kind === 'line' ? lineWorks[p.what.work]!.name : '';
-  if (p.status === 'stalled') return `${name} begun, and stands still`;
+  if (p.status === 'stalled') return `${name} begun, and stopped`;
   if (p.readyRound === null) return `${name} under way`;
   return `${name} under way, due in ${yearOf(length, p.readyRound) === yearOf(length, env.state.clock.round) ? `round ${roman(roundOfYear(length, p.readyRound))}` : roundName(length, p.readyRound)}`;
 }
@@ -105,13 +105,13 @@ export function alertsOf(env: Game): Alarm[] {
   const at = (round: number): string => (round === now ? 'now' : `in ${yearOf(scenario.length, round) === yearOf(scenario.length, now) ? `round ${roman(roundOfYear(scenario.length, round))}` : roundName(scenario.length, round)}`);
 
   for (const b of state.bands) if (b.status !== 'dissolved') {
-    add({ kind: 'band', place: b.id, at: { kind: 'band', band: b.id }, urgency: 'now', own: own.includes(b.region), words: b.holds === null ? `${b.name} are under arms` : `${b.name} hold the line shut` });
+    add({ kind: 'band', place: b.id, at: { kind: 'band', band: b.id }, urgency: 'now', own: own.includes(b.region), words: b.holds === null ? `${b.name} are armed` : `${b.name} are blocking the line` });
   }
   state.shortages.forEach((c, index) => {
     const first = c.goesWithout[0];
     add({
       kind: 'needMissed', place: `${c.region}:${c.good}`, at: first ? { kind: 'group', group: first.group } : { kind: 'region', region: c.region }, urgency: c.round <= now ? 'now' : 'soon',
-      own: own.includes(c.region), words: `${own.includes(c.region) ? cap(goodName(env, c.good)) : `${seatName(env, state.regions[c.region]!.seat)}: ${goodName(env, c.good).toLocaleLowerCase()}`} short by ${fig(c.short)} ${at(c.round)}`, card: { kind: 'shortage', index }, goods: [c.good],
+      own: own.includes(c.region), words: `${own.includes(c.region) ? cap(goods(env, c.short, c.good)) : `${seatName(env, state.regions[c.region]!.seat)}: ${goods(env, c.short, c.good)}`} short ${at(c.round)}`, card: { kind: 'shortage', index }, goods: [c.good],
     });
   });
   const works = state.works;
@@ -122,12 +122,12 @@ export function alertsOf(env: Game): Alarm[] {
       const mine = p.seat === env.seat;
       const card: Panel | undefined = index < 0 ? undefined : { kind: 'shortage', index: p.id, of: 'stalls' };
       const place = { kind: 'project', project: p.id } as const;
-      if (p.status === 'stalled' && p.stalled) add({ kind: 'projectStalled', place: p.id, at: place, urgency: 'now', own: mine, words: `${cap(projectName(env, p.id))} stands still: ${stallLine(env, p.stalled)}`, goods: waitsFor(p.stalled), ...(card ? { card } : {}) });
+      if (p.status === 'stalled' && p.stalled) add({ kind: 'projectStalled', place: p.id, at: place, urgency: 'now', own: mine, words: `${cap(projectName(env, p.id))} has stopped: ${stallLine(env, p.stalled)}`, goods: waitsFor(p.stalled), ...(card ? { card } : {}) });
       // What another council will wait for is its own to see to, until it asks.
       else if (mine && card && p.status !== 'paused' && p.status !== 'surveyed') {
         const c = works.stalls[index]!;
         const link = c.chain.find((l) => l.kind === 'project');
-        add({ kind: 'projectStalled', place: p.id, at: place, urgency: 'soon', own: mine, words: `${cap(projectName(env, p.id))} will stand still ${at(c.round)}: ${link?.kind === 'project' ? stallLine(env, link.reason) : `${goods(env, c.short, c.good)} short`}`, card, goods: link?.kind === 'project' ? waitsFor(link.reason) : [c.good] });
+        add({ kind: 'projectStalled', place: p.id, at: place, urgency: 'soon', own: mine, words: `${cap(projectName(env, p.id))} will stop ${at(c.round)}: ${link?.kind === 'project' ? stallLine(env, link.reason) : `${goods(env, c.short, c.good)} short`}`, card, goods: link?.kind === 'project' ? waitsFor(link.reason) : [c.good] });
       }
       for (const a of p.asks) if (a.seat === env.seat) add({ kind: 'asked', place: `project:${p.id}:${a.good}`, at: place, urgency: 'soon', own: true, words: `${seatName(env, p.seat)} asks you for ${goods(env, a.amount, a.good)}`, goods: [a.good] });
     }
@@ -143,12 +143,12 @@ export function alertsOf(env: Game): Alarm[] {
       const mending = works.projects.find((p) => p.what.kind === 'line' && p.what.place.kind === 'stretch' && p.what.place.stretch === s.id && scenario.map!.lineWorks[p.what.work]!.kind === 'repair');
       add({
         kind: 'full', place: `damage:${s.id}`, at: { kind: 'stretch', stretch: s.id }, urgency: 'now', own: left.some((i) => crosses(env, s.id, start + i)), goods: from('freightSlots'),
-        words: `The line is broken between ${stretchName(env, s.id)}. ${fig(s.damage)} loads fewer can pass.`,
-        under: !mending ? null : mending.readyRound === null || mending.status === 'stalled' ? 'The gangs are on it' : `The gangs are on it, due ${at(mending.readyRound)}`,
+        words: `The line is damaged between ${stretchName(env, s.id)}. ${fig(s.damage)} fewer loads a round can pass.`,
+        under: !mending ? null : mending.readyRound === null || mending.status === 'stalled' ? 'Track gangs are repairing it' : `Track gangs are repairing it, done ${at(mending.readyRound)}`,
       });
     }
     for (const b of works.buildings) if (b.idle === 'noCrew' || b.idle === 'noInputs') {
-      add({ kind: 'idle', place: `building:${b.id}`, at: { kind: 'building', building: b.id }, urgency: 'soon', own: own.includes(scenario.sites[b.site]!.region), words: `${standingName(env, b.id)} stands idle: ${b.idle === 'noCrew' ? 'nobody works it' : 'nothing to work with'}` });
+      add({ kind: 'idle', place: `building:${b.id}`, at: { kind: 'building', building: b.id }, urgency: 'soon', own: own.includes(scenario.sites[b.site]!.region), words: `${standingName(env, b.id)} is idle: ${b.idle === 'noCrew' ? 'no crew is assigned to it' : 'the goods it works with have not come'}` });
     }
     for (const region of scenario.regions) {
       const l = loadingAt(env, region.id, start);
@@ -189,18 +189,18 @@ export function alertsOf(env: Game): Alarm[] {
   }
   // What the keeper of the timetable is asked, at the train it is about.
   if (env.seat !== null && scenario.timetable === env.seat) for (const s of state.services) for (const a of s.asks ?? []) if (a.answer === undefined) {
-    add({ kind: 'asked', place: `train:${s.id}:${a.seat}`, at: { kind: 'service', service: s.id }, urgency: 'soon', own: true, words: `${seatName(env, a.seat)} asks for a change to ${theTrain(env, s.id)}` });
+    add({ kind: 'asked', place: `train:${s.id}:${a.seat}`, at: { kind: 'service', service: s.id }, urgency: 'soon', own: true, words: `${seatName(env, a.seat)} asks you to change ${theTrain(env, s.id)}` });
   }
   for (const r of state.receipts) if (gapOf(r) > 0) {
     add({
       kind: 'trainHeld', place: `receipt:${r.id}`, goods: [r.good], at: { kind: 'wagon', receipt: r.id, index: Math.max(0, Math.ceil(r.sent / 1000) - 1) }, urgency: 'soon', own: own.includes(r.from) || own.includes(r.to),
-      words: `${goods(env, gapOf(r), r.good)} sent and not received`, card: { kind: 'receipt', receipt: r.id, group: 0 },
+      words: `${cap(goods(env, gapOf(r), r.good))} sent and not received`, card: { kind: 'receipt', receipt: r.id, group: 0 },
     });
   }
   for (const o of state.orders) {
     const party = o.giver === env.seat || o.recipient === env.seat;
     if (!party || o.recipient === null || o.status === 'ended' || o.basis === 'compulsory' || o.basis === 'emergency' || o.signedBy.includes(env.seat!) || o.signedBy.length === 0 || !left.some((i) => holds(o, start + i))) continue;
-    add({ kind: 'asked', place: `order:${o.id}`, at: { kind: 'order', order: o.id }, urgency: 'soon', own: true, words: `"${o.title}" waits for your signature`, card: { kind: 'order', order: o.id } });
+    add({ kind: 'asked', place: `order:${o.id}`, at: { kind: 'order', order: o.id }, urgency: 'soon', own: true, words: `"${o.title}" needs your signature`, card: { kind: 'order', order: o.id } });
   }
   for (const s of scenario.stocks) {
     const level = state.stocks[s.id]!.level;

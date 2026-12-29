@@ -18,20 +18,20 @@ const aim = (degrees: number): Intent[] => [{ type: 'radialAim', degrees, reach:
 const ADOPT: Intent[] = [B, Y, ...aim(315)];
 
 const MINUTES: { name: string; intents: Intent[]; sent: object[]; says: RegExp }[] = [
-  { name: 'the pin and its card', intents: [stick(0), A], sent: [], says: /Ten loads are booked, eight can be handled.*What can be done Railhead 3 more a round\. Lay a siding first/ },
-  { name: 'the freight overlay, turned to behind the open card', intents: [{ type: 'page', by: 1 }, { type: 'page', by: 1 }, { type: 'page', by: 1 }, { type: 'page', by: 1 }], sent: [], says: /Freight Loads this round/ },
+  { name: 'the pin and its card', intents: [stick(0), A], sent: [], says: /Ten loads are booked this year, eight can be loaded.*What can be done Railhead 3 more a round\. Lay a siding first/ },
+  { name: 'the freight overlay, turned to behind the open card', intents: [{ type: 'page', by: 1 }, { type: 'page', by: 1 }, { type: 'page', by: 1 }, { type: 'page', by: 1 }], sent: [], says: /Freight Loads booked this round/ },
   { name: 'the railhead from the card, which begins with its siding: a whole train, where it fits', intents: [A], sent: [], says: /700 m.*1\.4 steelwork of 1\.5 in store/ },
   { name: 'who builds it', intents: [A, down, down, A], sent: [], says: /week of 10 becomes 14/ },
-  { name: 'on the desk, and nothing is sent', intents: [down, down, down, down, down, A], sent: [], says: /Adopt 1 change/ },
-  { name: 'the plan adopted', intents: ADOPT, sent: [{ type: 'placeLineWork', work: LINE_WORK.siding, start: true, crews: [{ group: GROUP.labourers, sex: 'men', shifts: fx(8) }] }], says: /Adopted: 1 change/ },
-  { name: 'ready: the clock starts', intents: [{ type: 'ready' }], sent: [{ type: 'ready' }], says: /Dispatch/ },
+  { name: 'on the desk, and nothing is sent', intents: [down, down, down, down, down, A], sent: [], says: /Send 1 change/ },
+  { name: 'the plan adopted', intents: ADOPT, sent: [{ type: 'placeLineWork', work: LINE_WORK.siding, start: true, crews: [{ group: GROUP.labourers, sex: 'men', shifts: fx(8) }] }], says: /Sent: 1 change/ },
+  { name: 'ready: the clock starts', intents: [{ type: 'ready' }], sent: [{ type: 'ready' }], says: /Trains are running/ },
   { name: 'faster, and held', intents: [{ type: 'speed', by: 1 }, { type: 'pause' }], sent: [{ type: 'setSpeed', speed: 2 }, { type: 'setSpeed', speed: 0 }], says: /Paused|round I/ },
   { name: 'round two: the siding lies there', intents: [{ type: 'speed', by: 1 }, { type: 'ready' }], sent: [{ type: 'setSpeed', speed: 1 }, { type: 'ready' }], says: /round II/ },
   { name: 'the railhead beside it', intents: [Y, ...aim(0), ...aim(0)], sent: [], says: /2 masonry of/ },
-  { name: 'who builds that', intents: [A, down, down, A, down, down, down, down, down, A], sent: [], says: /Adopt 1 change/ },
-  { name: 'adopted', intents: ADOPT, sent: [{ type: 'placeBuilding', building: BUILDING.railhead, start: true }], says: /Adopted/ },
-  { name: 'the pin above it, and the card', intents: [stick(0), A], sent: [], says: /0\.9 steelwork short.*Ask The Works for 0\.9 steelwork/ },
-  { name: 'the Works asked for steel', intents: [A, ...ADOPT], sent: [{ type: 'askForGoods', from: SEAT.works, good: GOOD.steelwork }], says: /Adopted/ },
+  { name: 'who builds that', intents: [A, down, down, A, down, down, down, down, down, A], sent: [], says: /Send 1 change/ },
+  { name: 'adopted', intents: ADOPT, sent: [{ type: 'placeBuilding', building: BUILDING.railhead, start: true }], says: /Sent: / },
+  { name: 'the pin above it, and the card', intents: [stick(0), A], sent: [], says: /0\.9 loads of steelwork short.*Ask The Works for 0\.9 loads of steelwork/ },
+  { name: 'the Works asked for steel', intents: [A, ...ADOPT], sent: [{ type: 'askForGoods', from: SEAT.works, good: GOOD.steelwork }], says: /Sent: / },
 ];
 it('plays from the pin to the ask without a table and without a pointer', () => {
   const p = new MapPlayer('opening', SEAT.plain);

@@ -174,7 +174,7 @@ export function dayView(groups: readonly GroupDay[], chosen: string, how: Treatm
       how === 'hours' ? h('div.years', null, h('b', null, '2030'), h('b', null, String(g.year)))
         : h('div.years', null, ...(g.days.length > 1 ? g.days.map((d) => h('b.who', null, d.who)) : [h('b.who', null, 'everyone')])),
       largeDay(g, how, width - 48, Math.max(260, ground.h - 262), only),
-      how === 'wedge' ? h('p.core', null, `The core is 2030, the ring is ${g.year}.`) : null,
+      how === 'wedge' ? h('p.core', null, `The inner disc is 2030. The outer ring is ${g.year}.`) : null,
       doubts.length > 0 ? h('p.doubt', null, `${doubts.join('. ')}.`) : null,
       h('ul.kinds', null, ...KINDS.map((k, n) => focusable(h('li', { class: `cell${on === `kind:${k}` ? ' on' : ''}` }, swatch(k), h('span', null, KIND_NAME[k]),
         h('small', null, h('s', null, hrs(hoursOf(g.days[0]?.then ?? null, k))), h('b', null, hrs(hoursOf(g.days[0]?.now ?? null, k))))),

@@ -30,8 +30,8 @@ export function newsOf(env: Game, m: Model, events: readonly SimEvent[]): News[]
       const at: Target = { kind: 'stretch', stretch: e.stretch };
       const cause = events.flatMap((x) => (x.type === 'conditionCame' ? scenario.conditions?.[x.condition]?.steps[x.step] ?? [] : [])).find((s) => s.effects.some((f) => f.kind === 'damages' && f.stretch === e.stretch));
       broken.push({
-        at, panel: { kind: 'thing' }, words: e.type === 'stretchRepaired' ? `The line between ${stretchName(env, e.stretch)} is whole again.`
-          : `${cause?.name ?? 'The line is broken'} between ${stretchName(env, e.stretch)}: ${fig(e.slots)} loads a round fewer until gangs repair it.`,
+        at, panel: { kind: 'thing' }, words: e.type === 'stretchRepaired' ? `The line between ${stretchName(env, e.stretch)} is repaired.`
+          : `${cause?.name ?? 'The line is broken'} between ${stretchName(env, e.stretch)}: ${fig(e.slots)} loads a round fewer until track gangs repair it.`,
       });
     }
     // A harvest is news where it grew.
@@ -39,7 +39,7 @@ export function newsOf(env: Game, m: Model, events: readonly SimEvent[]): News[]
       came.push({ words: harvestLine(env, e.harvest), at: { kind: 'site', site: e.harvest.site }, panel: { kind: 'thing' } });
     }
     if (e.type === 'sentOn' && scenario.spare) {
-      came.push({ words: `Other cities fetched ${fig(e.amount)} ${e.amount === 1000 ? 'load' : 'loads'}: ${peopleFed(env, e.total)} fed for a year so far.`, at: { kind: 'site', site: scenario.spare.from }, panel: { kind: 'thing' } });
+      came.push({ words: `Other cities collected ${fig(e.amount)} ${e.amount === 1000 ? 'load' : 'loads'} of spare grain. So far that feeds ${peopleFed(env, e.total)} for a year.`, at: { kind: 'site', site: scenario.spare.from }, panel: { kind: 'thing' } });
     }
     if (e.type === 'conditionCame') {
       const def = scenario.conditions?.[e.condition];
@@ -50,7 +50,7 @@ export function newsOf(env: Game, m: Model, events: readonly SimEvent[]): News[]
       came.push({ words: `${def.name}: ${uncap(step.name)}.`, at: strikes(env, def, e.round)?.at ?? null, panel: open ? { kind: 'forecast', condition: e.condition, round: e.round } : { kind: 'thing' } });
     }
     if (e.type === 'trainAsk' && e.seat === env.seat && (e.what === 'agreed' || e.what === 'refused')) {
-      answers.push({ words: answerWords(env, m, e.service) ?? `${seatName(env, scenario.timetable ?? null)} ${e.what === 'agreed' ? 'agrees to' : 'refuses'} what you asked for ${theTrain(env, e.service)}.`, at: { kind: 'service', service: e.service }, panel: { kind: 'thing' }, slip: { service: e.service, seat: e.seat, answered: true } });
+      answers.push({ words: answerWords(env, m, e.service) ?? `${seatName(env, scenario.timetable ?? null)} ${e.what === 'agreed' ? 'agrees to' : 'refuses'} your request about ${theTrain(env, e.service)}.`, at: { kind: 'service', service: e.service }, panel: { kind: 'thing' }, slip: { service: e.service, seat: e.seat, answered: true } });
     }
     if (e.type === 'trainAsk' && e.what === 'asked' && env.seat !== null && env.seat === scenario.timetable) {
       const ask = state.services[e.service]?.asks?.find((x) => x.seat === e.seat);

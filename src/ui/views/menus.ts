@@ -8,7 +8,7 @@ import type { Scenario, WinCondition } from '../../shared/scenario';
 import { deskOf } from '../look';
 import { go, inGame, looking, openPanel, refuse, SHEETS, type Sheet, type Env, type Game, type Model, type Result, type Settings } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, fig, goodName, groupName, list, orderTitle, peopleFed, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
+import { cap, fig, goodName, goods, groupName, list, orderTitle, peopleFed, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
 import { button, caption, cell, choice, setting } from './parts';
 import { openForecast } from './forecast';
 import { adopt, proposalLines } from './panels';
@@ -42,9 +42,9 @@ export function titleScreen(env: Env, m: Model, on: string | null): VNode {
     h('div.name', null, h('h1', null, GAME_NAME), s ? h('p', null, s.title) : null),
     h('nav', null,
       env.update ? button(env.update, { id: 'update', x: 0, y: -1, confirm: (mm) => ({ model: mm, effects: [{ type: 'update' }], sound: 'confirm' }) }, on) : null,
-      button('Play with bots', { id: 'solo', x: 0, y: 0, hint: 'One delegation is yours, bots lead the rest.', confirm: (mm) => go(mm, { screen: 'solo' }, 'paper') }, on),
-      button('Open a room', { id: 'host', x: 0, y: 1, hint: 'Friends join with a code.', confirm: (mm) => ({ model: { ...mm, notice: 'Opening a room.' }, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: env.scenarioKeys[mm.setup.scenario] ?? '', save: null }], sound: 'confirm' }) }, on),
-      button('Join a room', { id: 'join', x: 0, y: 2, confirm: (mm) => openPanel(mm, { kind: 'typing', field: 'code', value: mm.setup.code }) }, on),
+      button('Play with bots', { id: 'solo', x: 0, y: 0, hint: 'You play one delegation. Bots play the others.', confirm: (mm) => go(mm, { screen: 'solo' }, 'paper') }, on),
+      button('Host a game', { id: 'host', x: 0, y: 1, hint: 'You get a room code. Friends join with it.', confirm: (mm) => ({ model: { ...mm, notice: 'Opening a room.' }, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: env.scenarioKeys[mm.setup.scenario] ?? '', save: null }], sound: 'confirm' }) }, on),
+      button('Join a game', { id: 'join', x: 0, y: 2, hint: 'Enter the room code the host gave you.', confirm: (mm) => openPanel(mm, { kind: 'typing', field: 'code', value: mm.setup.code }) }, on),
       button('Saved games', { id: 'saves', x: 0, y: 3, confirm: (mm) => go(mm, { screen: 'saves' }, 'paper') }, on),
       button('Settings', { id: 'settings', x: 0, y: 4, confirm: (mm) => go(mm, { screen: 'settings' }, 'paper') }, on),
       // A web page is left by closing its tab. The packaged game has the whole screen.
@@ -62,11 +62,11 @@ export function soloScreen(env: Env, m: Model, on: string | null): VNode {
     h('div.seats', null, ...s.seats.map((x, n) => {
       const chosen = x === seat;
       const f = { id: `seat:${n}`, x: (n % 5) * 20, y: 1 + Math.floor(n / 5), hint: x.earlySuccess, confirm: (mm: Model) => set(mm, { seat: n, line: null }) };
-      return button([h('b', null, x.name), h('span', null, x.gives), h('small', null, x.contradiction), chosen ? h('em', null, 'Yours') : null], f, on, chosen ? 'seat.chosen' : 'seat');
+      return button([h('b', null, x.name), h('span', null, x.gives), h('small', null, x.contradiction), chosen ? h('em', null, 'You play this') : null], f, on, chosen ? 'seat.chosen' : 'seat');
     })),
-    setting('Your line', line.name, { id: 'line', x: 0, y: 10, hint: 'A public argument. It gives no bonus, and it can change at a Congress.', ...choice(s.lines.map((l) => l.id), line.id, (mm, l) => set(mm, { line: l })) }, on),
+    setting('Your line', line.name, { id: 'line', x: 0, y: 10, hint: 'The argument your delegation makes in public about what to do first. It gives no bonus. You can change it at a Congress.', ...choice(s.lines.map((l) => l.id), line.id, (mm, l) => set(mm, { line: l })) }, on),
     h('p.argument', null, line.argument),
-    h('div.row', null, button('Begin', { id: 'begin', x: 0, y: 11, confirm: (mm) => ({ model: mm, effects: [{ type: 'playOffline', scenarioKey: s.key, seat: seat.id, line: mm.setup.line }], sound: 'stamp' }) }, on, 'strong'), button('Back', { id: 'back', x: 20, y: 11, confirm: (mm) => go(mm, { screen: 'title' }, 'back') }, on))));
+    h('div.row', null, button('Start', { id: 'begin', x: 0, y: 11, confirm: (mm) => ({ model: mm, effects: [{ type: 'playOffline', scenarioKey: s.key, seat: seat.id, line: mm.setup.line }], sound: 'stamp' }) }, on, 'strong'), button('Back', { id: 'back', x: 20, y: 11, confirm: (mm) => go(mm, { screen: 'title' }, 'back') }, on))));
 }
 
 export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
@@ -80,56 +80,56 @@ export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
   return h('section.sheet.page.lobby', { key: 'lobby' }, h('div.main', null,
     h('header.caption', null, h('h2', null, s?.title ?? l.scenarioKey), h('p.code', null, 'Room ', h('b', null, l.code))),
     host && env.scenarioKeys.length > 1 ? setting('Scenario', s?.title ?? '', { id: 'scenario', x: 0, y: 0, ...choice(env.scenarioKeys, l.scenarioKey, (mm, key) => act((x) => x.setScenario(key))(mm)) }, on) : null,
-    h('table.lobbyseats', null, h('thead', null, h('tr', null, ...['Delegation', 'Who leads it', 'Line', ''].map((x) => h('th', null, x)))),
+    h('table.lobbyseats', null, h('thead', null, h('tr', null, ...['Delegation', 'Played by', 'Its line', ''].map((x) => h('th', null, x)))),
       h('tbody', null, ...l.seats.map((x, n) => {
         const free = x.peer === null;
         const isMine = x === mine;
         return h('tr', { class: isMine ? 'mine' : '' }, h('th', null, s?.seats[x.seat]?.name ?? String(x.seat + 1)),
-          h('td', null, free || isMine ? button(isMine ? `${x.name}. Give it up` : 'A bot. Take the seat', { id: `seat:${x.seat}`, x: 30, y: 10 + n, hint: s?.seats[x.seat]?.gives ?? '', confirm: act((y) => y.takeSeat(isMine ? null : x.seat)) }, on) : x.name),
+          h('td', null, free || isMine ? button(isMine ? `${x.name}. Leave it` : 'A bot. Play it yourself', { id: `seat:${x.seat}`, x: 30, y: 10 + n, hint: s?.seats[x.seat]?.gives ?? '', confirm: act((y) => y.takeSeat(isMine ? null : x.seat)) }, on) : x.name),
           h('td', null, isMine && s ? button(s.lines[x.line]?.name ?? '', { id: 'line', x: 60, y: 10 + n, ...choice(s.lines.map((q) => q.id), x.line, (mm, line) => act((y) => y.setLine(line), 'move')(mm)) }, on) : s?.lines[x.line]?.name ?? ''),
           h('td.verdict', null, free ? 'Bot' : x.ready ? 'Ready' : 'Not ready'));
       }))),
     l.watching.length > 0 ? h('p', null, `Watching: ${list(l.watching.map((w) => w.name))}.`) : null,
     env.problem ? h('p.warn', null, env.problem) : null,
     h('div.row', null,
-      mine ? button(mine.ready ? 'Not ready after all' : 'Ready', { id: 'ready', x: 0, y: 60, confirm: act((y) => y.setReady(!mine.ready), 'ready') }, on, 'strong') : null,
-      host ? button('Begin', { id: 'begin', x: 20, y: 60, hint: 'Bots lead the empty seats.', confirm: (mm) => (waiting.length > 0 ? refuse(mm, `Waiting for ${list(waiting.map((w) => w.name))}.`) : act((y) => y.start(), 'stamp')(mm)) }, on, 'strong') : h('p.plain', null, 'The host begins when everyone is ready.'),
+      mine ? button(mine.ready ? 'Not ready' : 'Ready', { id: 'ready', x: 0, y: 60, confirm: act((y) => y.setReady(!mine.ready), 'ready') }, on, 'strong') : null,
+      host ? button('Start', { id: 'begin', x: 20, y: 60, hint: 'Bots play the delegations nobody took.', confirm: (mm) => (waiting.length > 0 ? refuse(mm, `Waiting for ${list(waiting.map((w) => w.name))}.`) : act((y) => y.start(), 'stamp')(mm)) }, on, 'strong') : h('p.plain', null, 'The host starts the game when everyone is ready.'),
       button('Leave the room', { id: 'leave', x: 40, y: 60, confirm: (mm) => ({ model: { ...mm, screen: 'title' }, effects: [{ type: 'leaveLobby' }], sound: 'back' }) }, on))));
 }
 
 export function savesScreen(env: Env, m: Model, on: string | null): VNode {
-  return h('section.sheet.page', { key: 'saves' }, h('div.main', null, caption('Saved games', 'A save holds the whole game. Any seat can keep one.'),
-    env.saves.length === 0 ? h('p.plain', null, 'Nothing is saved on this machine yet.') : h('table.lobbyseats', null, h('tbody', null, ...env.saves.map((s, n) => h('tr', null, h('th', null, s.name), h('td', null, s.scenario), h('td', null, s.seats),
-      h('td', null, button('Go on alone', { id: `resume:${n}`, x: 40, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'resume', save: n }], sound: 'confirm' }) }, on)),
-      h('td', null, button('Open a room with it', { id: `host:${n}`, x: 60, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: '', save: n }], sound: 'confirm' }) }, on)),
-      h('td', null, button('Erase', { id: `erase:${n}`, x: 80, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'eraseSave', save: n }], sound: 'back' }) }, on)))))),
+  return h('section.sheet.page', { key: 'saves' }, h('div.main', null, caption('Saved games', 'A save holds the whole game, for every delegation. Any player can make one.'),
+    env.saves.length === 0 ? h('p.plain', null, 'No games are saved on this computer yet.') : h('table.lobbyseats', null, h('tbody', null, ...env.saves.map((s, n) => h('tr', null, h('th', null, s.name), h('td', null, s.scenario), h('td', null, s.seats),
+      h('td', null, button('Play alone', { id: `resume:${n}`, x: 40, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'resume', save: n }], sound: 'confirm' }) }, on)),
+      h('td', null, button('Host it', { id: `host:${n}`, x: 60, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: '', save: n }], sound: 'confirm' }) }, on)),
+      h('td', null, button('Delete', { id: `erase:${n}`, x: 80, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'eraseSave', save: n }], sound: 'back' }) }, on)))))),
     env.problem ? h('p.warn', null, env.problem) : null, back(90, on)));
 }
 
 export function settingsLines(m: Model, on: string | null, y = 0): VNode[] {
   const set = (mm: Model, change: Partial<Settings>): Result => { const settings = { ...mm.settings, ...change }; return { model: { ...mm, settings }, effects: [{ type: 'settings', settings }], sound: 'move' }; };
   const volume = (label: string, key: 'master' | 'score' | 'effects', at: number): VNode => setting(label, `${m.settings[key]} of 10`, { id: key, x: 0, y: y + at, adjust: (mm, n) => set(mm, { [key]: Math.max(0, Math.min(10, mm.settings[key] + n)) }) }, on);
-  return [volume('Volume', 'master', 0), volume('Music', 'score', 1), volume('Effects', 'effects', 2),
-    setting('Size of type', m.settings.largeText ? 'Large' : 'Normal', { id: 'text', x: 0, y: y + 3, ...choice([false, true], m.settings.largeText, (mm, largeText) => set(mm, { largeText })) }, on),
-    setting('Movement on the page', m.settings.stillness ? 'None' : 'As drawn', { id: 'still', x: 0, y: y + 4, ...choice([false, true], m.settings.stillness, (mm, stillness) => set(mm, { stillness })) }, on),
-    ...(m.settings.quality === null ? [] : [setting('Map quality', cap(m.settings.quality), { id: 'quality', x: 0, y: y + 5, hint: 'Lower it if the map moves in jerks.', ...choice(['low', 'medium', 'high'] as const, m.settings.quality, (mm, quality) => set(mm, { quality })) }, on)])];
+  return [volume('Volume', 'master', 0), volume('Music', 'score', 1), volume('Sound effects', 'effects', 2),
+    setting('Text size', m.settings.largeText ? 'Large' : 'Normal', { id: 'text', x: 0, y: y + 3, ...choice([false, true], m.settings.largeText, (mm, largeText) => set(mm, { largeText })) }, on),
+    setting('Animation', m.settings.stillness ? 'Off' : 'On', { id: 'still', x: 0, y: y + 4, ...choice([false, true], m.settings.stillness, (mm, stillness) => set(mm, { stillness })) }, on),
+    ...(m.settings.quality === null ? [] : [setting('Map quality', cap(m.settings.quality), { id: 'quality', x: 0, y: y + 5, hint: 'Lower it if the map stutters.', ...choice(['low', 'medium', 'high'] as const, m.settings.quality, (mm, quality) => set(mm, { quality })) }, on)])];
 }
 export const settingsScreen = (_env: Env, m: Model, on: string | null): VNode => h('section.sheet.page', { key: 'settings' }, h('div.main.narrow', null, caption('Settings'),
   setting('Your name', m.setup.name, { id: 'name', x: 0, y: -1, confirm: (mm) => openPanel(mm, { kind: 'typing', field: 'name', value: mm.setup.name }) }, on), ...settingsLines(m, on), back(10, on)));
 
 export function menuPanel(env: Env, m: Model, on: string | null): VNode {
   const top = (y: number, word: string, id: string, confirm: (mm: Model) => Result): VNode => button(word, { id, x: 0, y, confirm }, on);
-  return h('div.panel', { key: 'menu' }, caption('Menu', 'The shared clock runs on while this is open.'),
-    top(0, 'Go on', 'close', (mm) => ({ model: { ...mm, panels: mm.panels.slice(0, -1) }, sound: 'back' })),
+  return h('div.panel', { key: 'menu' }, caption('Menu', 'The game does not pause while this is open.'),
+    top(0, 'Back to the game', 'close', (mm) => ({ model: { ...mm, panels: mm.panels.slice(0, -1) }, sound: 'back' })),
     top(1, 'Save this game', 'save', (mm) => openPanel(mm, { kind: 'typing', field: 'save', value: env.scenario && env.state ? cap(roundName(env.scenario.length, env.state.clock.round)).replace(/,/g, '') : '' })),
     top(1.5, 'Leave the game', 'quit', (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' })),
     ...(inGame(env) ? [
       h('h4', null, 'Full tables'),
       h('div.row', null, ...SHEETS.map((s, n) => button(SHEET_NAMES[s], { id: `table:${s}`, x: (n % 3) * 10, y: 2 + Math.floor(n / 3), confirm: (mm) => go({ ...looking(mm), panels: [], held: null }, { screen: s }, 'paper') }, on))),
-      h('h4', null, 'The desk'),
-      h('div.row', null, button('What is on it', { id: 'desk', x: 0, y: 4, confirm: (mm) => openPanel({ ...mm, panels: [] }, { kind: 'desk' }) }, on),
-        deskOf(m).commands.length > 0 ? button(`Adopt ${plural(deskOf(m).commands.length, 'change')}`, { id: 'adopt', x: 10, y: 4, hint: 'Now it is sent, and it binds.', confirm: (mm) => adopt(mm, env) }, on, 'strong') : null,
-        (env.state.conditions?.length ?? 0) > 0 ? button('What may come', { id: 'forecast', x: 20, y: 4, hint: 'The forecast for this round and the two ahead.', confirm: (mm) => openForecast(mm, env) }, on) : null),
+      h('h4', null, 'Your draft'),
+      h('div.row', null, button('See changes', { id: 'desk', x: 0, y: 4, confirm: (mm) => openPanel({ ...mm, panels: [] }, { kind: 'desk' }) }, on),
+        deskOf(m).commands.length > 0 ? button(`Send ${plural(deskOf(m).commands.length, 'change')}`, { id: 'adopt', x: 10, y: 4, hint: 'The changes take effect and every delegation sees them.', confirm: (mm) => adopt(mm, env) }, on, 'strong') : null,
+        (env.state.conditions?.length ?? 0) > 0 ? button('Forecast', { id: 'forecast', x: 20, y: 4, hint: 'What the weather may do in this round and the next two.', confirm: (mm) => openForecast(mm, env) }, on) : null),
     ] : []),
     h('h4', null, 'Settings'), ...settingsLines(m, on, 5));
 }
@@ -146,19 +146,19 @@ export function minuteLine(env: Game, e: MinuteEntry): string {
     case 'draftAdopted': case 'draftFell': return `"${w.title}" ${w.kind === 'draftAdopted' ? 'was adopted' : 'fell'}. For it: ${list(w.votes.filter((v) => v.choice === w.draft).map((v) => seatName(env, v.seat))) || 'no one'}.`;
     case 'pledgeMade': return `Promised, ${pledge(w.pledge)}.`;
     case 'pledgeKept': return `Kept: the promise of ${pledge(w.pledge)}.`;
-    case 'pledgeMissed': return `Missed: the promise of ${pledge(w.pledge)}. The fallback runs.`;
+    case 'pledgeMissed': return `Missed: the promise of ${pledge(w.pledge)}. What was agreed for that case now happens.`;
     case 'pledgeReleased': return `Released: the promise of ${pledge(w.pledge)}.`;
-    case 'thesisFrozen': return 'A forecast was frozen.';
-    case 'thesisJudged': return `A forecast was judged: ${env.state.theses.find((t) => t.id === w.thesis)?.verdict ?? ''}.`;
-    case 'thesisCorrected': return 'A forecast was corrected in public. The first verdict stays.';
+    case 'thesisFrozen': return 'A prediction was registered.';
+    case 'thesisJudged': return `A prediction was judged: ${env.state.theses.find((t) => t.id === w.thesis)?.verdict ?? ''}.`;
+    case 'thesisCorrected': return 'A prediction was corrected in public. The first verdict stays on record.';
     case 'lineChanged': return `Changed its line from "${env.scenario.lines[w.from]?.name}" to "${env.scenario.lines[w.to]?.name}". ${w.reason}`;
     case 'goodFreed': return `${goodName(env, w.good)} became free to all.`;
-    case 'powerInvoked': return `${env.scenario.powers[w.power]?.name} was invoked.`;
-    case 'powerRetired': return `${env.scenario.powers[w.power]?.name} was retired. Nothing it did is still done.`;
-    case 'powerNotRetired': return `${env.scenario.powers[w.power]?.name} was retired in name only.`;
+    case 'powerInvoked': return `${env.scenario.powers[w.power]?.name} was put in force.`;
+    case 'powerRetired': return `${env.scenario.powers[w.power]?.name} was ended. Nothing it did is still being done.`;
+    case 'powerNotRetired': return `${env.scenario.powers[w.power]?.name} was ended in name only. What it did is still being done.`;
     case 'forceRaised': return `A force was raised, against State and Revolution, ch. 3, which puts the armed people in the place of a standing army. It disbands after ${roundName(env.scenario.length, w.endRound)}.`;
     case 'forceRetired': return 'A force was disbanded.';
-    case 'ruling': return 'A ruling was made on people accused.';
+    case 'ruling': return 'A ruling was made on people who were accused.';
     case 'exoneration': return 'People wrongly accused were cleared, as publicly as they had been charged.';
     case 'settlementOffered': return `Terms were offered to the people of ${regionName(env, w.region)}.`;
     case 'settlementBroken': return `The terms offered at ${regionName(env, w.region)} were broken.`;
@@ -168,7 +168,7 @@ export function minuteLine(env: Game, e: MinuteEntry): string {
     case 'deaths': return `${w.people} people died at ${regionName(env, w.region)}, of ${w.cause}.`;
     case 'workBegun': case 'workFinished': case 'workGivenUp': {
       const land = w.landOf === null ? '' : `, on land held by ${groupName(env, w.landOf)}`;
-      return `${{ workBegun: 'Begun', workFinished: 'Finished', workGivenUp: 'Given up' }[w.kind]} at ${siteName(env, w.site)}: ${workName(env, w.work)}${land}.`;
+      return `${{ workBegun: 'Begun', workFinished: 'Finished', workGivenUp: 'Abandoned' }[w.kind]} at ${siteName(env, w.site)}: ${workName(env, w.work)}${land}.`;
     }
   }
 }
@@ -177,34 +177,34 @@ export function minutesSheet(env: Game, _m: Model, on: string | null): VNode {
   const entries = [...env.state.minutes].reverse();
   const open = env.state.proposals.filter((p) => p.status === 'open');
   let round = -1;
-  return h('section.sheet.minutes', { key: 'minutes' }, h('div.main', null, caption('The minutes', 'Entries are added and never changed.'),
-    entries.length === 0 ? h('p.plain', null, 'Nothing has been entered yet.') : h('div.scroll', null, h('dl.entries', null, ...entries.flatMap((e, n) => {
+  return h('section.sheet.minutes', { key: 'minutes' }, h('div.main', null, caption('The minutes', 'Every decision, newest first. An entry is never changed afterwards.'),
+    entries.length === 0 ? h('p.plain', null, 'Nothing has been decided yet.') : h('div.scroll', null, h('dl.entries', null, ...entries.flatMap((e, n) => {
       const head = e.round !== round; round = e.round;
       return [head ? h('dt', null, cap(roundName(env.scenario.length, e.round))) : null, cell('dd', null, { id: `entry:${n}`, x: 0, y: 100 + n }, on, h('b', null, e.seat === null ? 'The Congress' : seatName(env, e.seat)), h('span', null, minuteLine(env, e)))].filter((x) => x !== null);
     })))),
-  h('aside.dock', null, h('h3', null, 'The word of each council'), h('table.trust', null, h('thead', null, h('tr', null, h('th', null, ''), h('th.n', null, 'Kept'), h('th.n', null, 'Broken'), h('th.n', null, 'Made good'))),
+  h('aside.dock', null, h('h3', null, 'Promises, by delegation'), h('table.trust', null, h('thead', null, h('tr', null, h('th', null, ''), h('th.n', null, 'Kept'), h('th.n', null, 'Broken'), h('th.n', null, 'Made good'))),
     h('tbody', null, ...env.state.seats.map((s) => h('tr', null, h('th', null, seatName(env, s.id)), ...(['kept', 'broken', 'madeGood'] as const).map((k) => h('td.n', null, String(s.trust.reduce((a, t) => a + t[k], 0)))))))),
-  open.length > 0 ? h('h4', null, 'Proposals waiting') : null, ...open.flatMap((p, n) => proposalLines(env, p.id, 100 + n, on))));
+  open.length > 0 ? h('h4', null, 'Proposals waiting for an answer') : null, ...open.flatMap((p, n) => proposalLines(env, p.id, 100 + n, on))));
 }
 
 /** What holds for every other week. */
-const rest = (n: { scenario: Scenario }): string => nobodyWorse(n.scenario) ? 'nobody works more than at the start' : `no other has grown past ${fig(averageOpeningWeek(n.scenario))}, or past where it opened if that was more`;
+const rest = (n: { scenario: Scenario }): string => nobodyWorse(n.scenario) ? 'nobody works more than at the start' : `no other week is longer than ${fig(averageOpeningWeek(n.scenario))} shifts, or than it was at the start if that was more`;
 export function conditionLine(n: { scenario: Scenario; state?: WorldState }, c: WinCondition): string {
   switch (c.kind) {
     case 'needMet': return `Everyone has their ${goodName(n, c.good).toLocaleLowerCase()}`;
     case 'goodsFree': return `Free everywhere: ${list(c.goods.map((g) => goodName(n, g).toLocaleLowerCase()))}`;
-    case 'reserveKept': return `${fig(c.amount)} ${goodName(n, c.good).toLocaleLowerCase()} kept whole at ${siteName(n, c.site)}`;
+    case 'reserveKept': return `${cap(goods(n, c.amount, c.good))} still in reserve at ${siteName(n, c.site)}`;
     case 'othersFed': return `Other cities have had what they need: food for ${peopleFed(n, n.scenario.spare?.need ?? (0 as Fixed))} for a year`;
     case 'insideLimits': return `Inside its limit: ${list(c.stocks.map((s) => n.scenario.stocks[s]?.name.toLocaleLowerCase() ?? ''))}`;
-    case 'longestWeekCut': return `The longest week is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and ${rest(n)}`;
+    case 'longestWeekCut': return `The longest week is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} a week shorter, and ${rest(n)}`;
     case 'groupWeekCut': return `The week of ${c.groups.map((g) => `${uncap(groupName(n, g.group))} (${g.sex})`).join(' or ')} is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and ${rest(n)}`;
     case 'hoursPerDay': return `No more than ${fig(c.hours)} hours of work a day, paid and unpaid`;
-    case 'deliveriesVoluntary': return 'Every delivery runs on its giver\'s word';
+    case 'deliveriesVoluntary': return 'Every delivery is signed by the delegation that gives it';
     case 'noEmergencyOrders': return 'No emergency order is used';
-    case 'equalAccess': return `Equal reach of ${list(c.goods.map((g) => goodName(n, g).toLocaleLowerCase()))}`;
+    case 'equalAccess': return `Everyone has the same access to ${list(c.goods.map((g) => goodName(n, g).toLocaleLowerCase()))}`;
     case 'noPowerOverPersons': return 'No compulsory power over persons remains';
     case 'noArmedBodyApart': return 'No armed body stands apart from the people';
-    case 'administrationInTurn': return 'Administration is done in turn';
+    case 'administrationInTurn': return 'Everyone takes a turn at administration';
     case 'districtWon': return `${regionName(n, c.region)} is won`;
     case 'neverBelowFloor': return `${regionName(n, c.region)} never goes ${plural(c.rounds, 'round')} below its floor`;
   }
@@ -215,14 +215,14 @@ export function endScreen(env: Game, _m: Model, on: string | null): VNode {
   const won = e?.outcome === 'won';
   const honour = e?.honour;
   return h('section.sheet.end', { key: 'end' }, h('div.main', null,
-    h('h1', { class: won ? 'won' : 'lost' }, won ? env.scenario.win.conditions.some((c) => c.kind === 'deliveriesVoluntary') ? 'Nothing here is taken by order' : 'The plan holds' : 'The mandate was not met'),
-    h('p.lead', null, won ? 'All of it held together to the end of the fourth year.' : 'The years ran out, and what follows still did not hold.'),
-    env.scenario.spare ? h('p.lead.fed', null, `Beyond this line ${peopleFed(env, (env.state.sentOn ?? []).reduce((n, x) => n + x.amount, 0) as Fixed)} were fed for a year with grain that nobody here needed.`) : null,
-    h('ol.conditions', null, ...env.scenario.win.conditions.map((c, n) => { const v = env.state.verdict.win[n]!; return h('li', { class: v.holds ? 'holds' : 'fails' }, h('span', null, conditionLine(env, c)), h('b', null, v.holds ? 'Holds' : 'Does not hold')); })),
-    h('div.row', null, button('Read the minutes', { id: 'minutes', x: 0, y: 0, confirm: (mm) => go(mm, { screen: 'minutes' }, 'paper') }, on), button('Take another seat', { id: 'again', x: 20, y: 0, hint: 'The same opening, from the other side of a promise.', confirm: (mm) => ({ model: { ...mm, panels: [], screen: 'solo' }, effects: [{ type: 'quit' }], sound: 'paper' }) }, on, 'strong'),
+    h('h1', { class: won ? 'won' : 'lost' }, won ? env.scenario.win.conditions.some((c) => c.kind === 'deliveriesVoluntary') ? 'Nothing here is taken by order' : 'The plan worked' : 'The plan fell short'),
+    h('p.lead', null, won ? 'Every condition below was met when the last year ended.' : 'The last year ended with at least one condition below unmet.'),
+    env.scenario.spare ? h('p.lead.fed', null, `In other cities ${peopleFed(env, (env.state.sentOn ?? []).reduce((n, x) => n + x.amount, 0) as Fixed)} were fed for a year with grain that nobody here needed.`) : null,
+    h('ol.conditions', null, ...env.scenario.win.conditions.map((c, n) => { const v = env.state.verdict.win[n]!; return h('li', { class: v.holds ? 'holds' : 'fails' }, h('span', null, conditionLine(env, c)), h('b', null, v.holds ? 'Met' : 'Not met')); })),
+    h('div.row', null, button('Read the minutes', { id: 'minutes', x: 0, y: 0, confirm: (mm) => go(mm, { screen: 'minutes' }, 'paper') }, on), button('Play another delegation', { id: 'again', x: 20, y: 0, hint: 'The same start, seen from another district.', confirm: (mm) => ({ model: { ...mm, panels: [], screen: 'solo' }, effects: [{ type: 'quit' }], sound: 'paper' }) }, on, 'strong'),
       button('Leave', { id: 'leave', x: 40, y: 0, confirm: (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' }) }, on)),
     h('h2', null, 'At the start, and now'), ...thenAndNow(env),
     h('div', null,
-      h('div', null, h('h3', null, 'Forecasts, on the record'), h('table.trust', null, h('tbody', null, ...env.state.seats.map((s) => h('tr', null, h('th', null, seatName(env, s.id)), h('td', null, `${s.record.confirmed.length} confirmed, ${s.record.refuted.length} refuted, ${s.record.corrected.length} corrected`))))),
-        h('p', null, honour ? `The honour: ${seatName(env, honour.originator)} began it, ${honour.critic === null ? 'no critic changed it' : `${seatName(env, honour.critic)} improved it`}, ${seatName(env, honour.replicator)} made it work again.` : 'No improvement was reproduced elsewhere, so there is no honour to give.')))));
+      h('div', null, h('h3', null, 'Predictions, by delegation'), h('table.trust', null, h('tbody', null, ...env.state.seats.map((s) => h('tr', null, h('th', null, seatName(env, s.id)), h('td', null, `${s.record.confirmed.length} confirmed, ${s.record.refuted.length} refuted, ${s.record.corrected.length} corrected`))))),
+        h('p', null, honour ? `Credit for the improvement that spread: ${seatName(env, honour.originator)} began it, ${honour.critic === null ? 'nobody changed it' : `${seatName(env, honour.critic)} improved it`}, and ${seatName(env, honour.replicator)} made it work in a second place.` : 'No improvement was made to work in a second place, so no credit is given for one.')))));
 }
