@@ -354,6 +354,7 @@ function sameOrder(a: OrderState, b: OrderState): boolean {
   if (a.id !== b.id || a.giver !== b.giver || a.recipient !== b.recipient || a.basis !== b.basis
     || a.firstRound !== b.firstRound || a.lastRound !== b.lastRound || a.status !== b.status
     || a.claim !== b.claim || a.title !== b.title) return false;
+  if (a.author?.seat !== b.author?.seat || a.author?.round !== b.author?.round) return false;
   if (!sameNumArr(a.signedBy, b.signedBy)) return false;
   const ta = a.terms;
   const tb = b.terms;
