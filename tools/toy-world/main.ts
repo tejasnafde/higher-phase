@@ -1,4 +1,4 @@
-// node tools/toy-world/main.ts search|tests|endings|ahead|flips|figures [base|sharp|scarce|blows] [from] [to]
+// node tools/toy-world/main.ts search|tests|endings|ahead|flips|again|figures [base|sharp|scarce|blows] [from] [to]
 // Everything it finds is kept in found.json, so the tests can be read again without searching again.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { FIGURES, resetFigures, scaleFigure, variant } from './figures.ts'
@@ -6,7 +6,7 @@ import type { FigureName } from './figures.ts'
 import { eleven, endings, noRecipe } from './eleven.ts'
 import type { Hands, Verdict } from './eleven.ts'
 import { careful, KNOBS, oneRule, schedule } from './players.ts'
-import { carefuls, judgingWorlds, schedules, search, toKnobs, TUNE, tuningWorlds } from './search.ts'
+import { carefuls, judgingWorlds, schedules, search, toKnobs, TUNE, tuningWorlds, writeDown } from './search.ts'
 import type { Found } from './search.ts'
 import { play } from './world.ts'
 
@@ -51,10 +51,20 @@ if (what === 'search') {
   if (from === '0') console.log(`unchanged (10 worlds): ${before.map(v => `${v.n} ${v.verdict}`).join(', ')}; gap ${(before[0] as ReturnType<typeof noRecipe>).gap.toFixed(0)}`)
   for (const n of names.slice(Number(from), Number(to))) for (const [up, num] of [['+', 4], ['-', 2]] as const) {
     scaleFigure(n, num, 3)
-    const worlds = tuningWorlds(6), fixed = search(bare, worlds, 700, 7, [row(k.fixed)]), player = search(carefuls, worlds, 250, 7, [row(k.player)])
+    const worlds = tuningWorlds(6), player = search(carefuls, worlds, 250, 7, [row(k.player)]), written = [0, 8, 16].map(n => writeDown(careful(toKnobs(player.row)), worlds, n)), fixed = search(bare, worlds, 700, 7, [row(k.fixed), ...written])
     const after = eleven({ fixed: schedule(fixed.row), knobs: toKnobs(player.row), worlds: judgingWorlds(10), think: 0 }, 1), one = after[0] as ReturnType<typeof noRecipe>
     const flipped = after.filter((v, i) => v.verdict !== before[i]!.verdict).map(v => `${v.n} to ${v.verdict}`)
     console.log(`${n} ${up}third | gap ${one.gap.toFixed(0)} | player ${one.player.toFixed(0)} | ${flipped.join(', ') || 'none'}`)
+    resetFigures()
+  }
+} else if (what === 'again') {
+  // The settings that flipped test 1, judged once more after a longer search from every start: name+ name- ...
+  for (const arg of process.argv.slice(4)) {
+    const n = arg.slice(0, -1) as FigureName, k = kept[which]!
+    scaleFigure(n, arg.endsWith('+') ? 4 : 2, 3)
+    const worlds = tuningWorlds(8), player = search(carefuls, worlds, 800, 7, [row(k.player)]), knobs = toKnobs(player.row)
+    const fixed = search(schedules(worlds, knobs), worlds, 5000, 7, [row(k.fixed)]), v = noRecipe({ fixed: schedule(fixed.row), knobs, worlds: judgingWorlds(20), think: 0 })
+    console.log(`${arg} | ${v.verdict} | gap ${v.gap.toFixed(0)} | schedule ${v.fixed.toFixed(0)}, player ${v.player.toFixed(0)}`)
     resetFigures()
   }
 } else if (what === 'figures') {

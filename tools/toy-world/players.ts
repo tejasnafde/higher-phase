@@ -1,7 +1,7 @@
 // Who plays. A schedule is written before the game and never looks at it. The others look, in different ways.
 import { B, CHIPS, CLOTH, F, HOMES, MACH, PERIOD, POWER, RAIL, ROUNDS, S, STEEL } from './figures.ts'
 import { CAUSES, div, gapOf, longest, meanDay, need, POWERS } from './world.ts'
-import type { Orders, Player, State } from './world.ts'
+import type { Orders, Player } from './world.ts'
 
 const K = CAUSES.length
 const clear = (o: Orders) => { o.teachers.length = 0; o.moves.length = 0; o.home = 0; o.force = 0 }

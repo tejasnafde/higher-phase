@@ -135,7 +135,7 @@ const WIRES = [0, 9, 1, 2, 1, 6, 2, 3, 3, 5, 4, 6, 6, 8, 7, 8, 6, 7] // seats jo
 const RIVER = [-1, 2, 6, 5, 5, -1, 8, 6, -1, -1] // who lies downstream or downwind of a seat
 // With `sharp`, a kit of a kind can be begun only where that kind is made.
 const MAKERS = [[0, 3, 9], [1, 3, 4], [0, 1, 5], [1, 2, 3], [3, 4, 5], [1, 3], [0, 1, 3], [2, 3, 5], [1, 3, 5], [1, 5]]
-const hit = new Int32Array(S * N), powerLeft = new Int32Array(S), roomLeft = new Int32Array(S), wire = new Int32Array(S), sick = new Int32Array(S)
+const hit = new Int32Array(S * N), powerLeft = new Int32Array(S), roomLeft = new Int32Array(S), wire = new Int32Array(S)
 const target = new Int32Array(S * G), give = new Int32Array(S), take = new Int32Array(S), kits = new Int32Array(S), cap = new Int32Array(S * B), builders = new Int32Array(S)
 
 /** A whole number out of a fraction, spread evenly over the rounds and never random. */
