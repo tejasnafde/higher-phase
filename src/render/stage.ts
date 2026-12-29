@@ -2,9 +2,9 @@
 // scene goes to a target with depth, the corners are darkened from that depth,
 // and one last pass sets the tones the way ink would.
 import {
-  BufferAttribute, BufferGeometry, Camera, Color, DepthTexture, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
+  BufferAttribute, BufferGeometry, Camera, Color, DepthTexture, Group, LessEqualCompare, LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, NearestFilter,
   NoBlending, OrthographicCamera, PerspectiveCamera, RedFormat, RGBFormat, Scene, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, UnsignedIntType, Vector2, Vector3,
-  WebGLRenderer, WebGLRenderTarget, type InstancedMesh, type Texture, type Vector4,
+  WebGLRenderer, WebGLRenderTarget, type InstancedBufferGeometry, type InstancedMesh, type LineSegments, type Texture, type Vector4,
 } from 'three';
 import { eyeOf, LENS, type Pose } from './camera';
 import { followFold, type Fold } from './fold';
@@ -96,6 +96,8 @@ export class Stage {
   readonly light: Light;
   /** What is seen, and what only throws its shadow. */
   readonly scene = new Scene();
+  /** The land, all that stands on it and the sky over it. */
+  readonly ground = new Group();
   readonly shades = [new Scene(), new Scene()] as const;
   /** What walks and drives throws its shadow apart from what stands still. */
   readonly movers = new Scene();
@@ -129,7 +131,9 @@ export class Stage {
   /** Metres from the eye to what it looks at. */
   distance = 1;
   readonly pace = new Pace();
+  /** The grade it draws at, which can be lower than the one that was picked. */
   quality: RenderQuality = 'medium';
+  picked: RenderQuality = 'medium';
   private ratio = 1;
   private live: WebGLRenderTarget | null = null;
   private held = false;
@@ -150,6 +154,7 @@ export class Stage {
     this.renderer.setClearColor(new Color(0, 0, 0), 1);
     this.light = createLight(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
     for (const s of [this.scene, ...this.shades, this.movers, this.flat]) s.matrixWorldAutoUpdate = false;
+    this.scene.add(this.ground);
     this.cornerPass = new ShaderMaterial({
       name: 'corners', depthTest: false, depthWrite: false, blending: NoBlending, vertexShader: AO_VERTEX,
       uniforms: { uDepth: { value: null }, uBack: { value: new Matrix4() }, uRange: { value: new Vector2() }, uScale: { value: new Vector2() }, uTexel: { value: new Vector2() }, uShare: { value: new Vector2() } },
@@ -231,16 +236,75 @@ export class Stage {
     this.expose();
   }
   setQuality(level: RenderQuality): void {
-    if (level === this.quality && this.film) return;
+    if (level === this.picked && this.film) return;
+    this.picked = level;
     this.quality = level;
+    this.pace.reset();
+    this.expose();
+  }
+  /** Draws at a grade for a while without anybody having picked it: to have it ready. */
+  tryAt(level: RenderQuality): void { this.quality = level; this.expose(); }
+  /** Gives the sun's maps something to be read from before the first picture: a shader that reads a map which is not there yet is not drawn at all. */
+  prime(): void {
+    for (const t of [this.shadows[0].target, this.shadows[1].target, this.live]) { this.renderer.setRenderTarget(t); this.renderer.clear(true, true, false); }
+    this.renderer.setRenderTarget(null);
+    (this.light.uniforms.uShadow0 as { value: Texture | null }).value = this.shadows[0].target.depthTexture;
+  }
+  /** Waits until the GPU has done all it was given. */
+  finish(): void {
+    const gl = this.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
+  /** Pictures that may be with the GPU at once. The bench changes it to see what it costs. */
+  ahead = 3;
+  /** Pictures handed over that the GPU has not finished, the oldest first. */
+  private readonly under: WebGLSync[] = [];
+  /** Pictures drawn since the start, for the bench: a frame in which the GPU was behind draws none. */
+  drawn = 0;
+  /**
+   * The GPU has as many pictures as it may have. A browser goes on taking them, hundreds if it is let, and each new one
+   * is shown only when all before it are done: a cheap place would leave its queue to the next, dear one.
+   */
+  get behind(): boolean {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    let first = this.under[0];
+    while (first && gl.clientWaitSync(first, 0, 0) !== gl.TIMEOUT_EXPIRED) {
+      gl.deleteSync(first);
+      this.under.shift();
+      first = this.under[0];
+    }
+    return this.under.length >= this.ahead;
+  }
+  /** Marks the end of a picture, to see later whether the GPU has come that far. */
+  private mark(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) this.under.push(sync);
+    gl.flush();
+    this.drawn += 1;
+  }
+  /** The canvas was emptied, so a picture has to follow in this frame whatever the GPU is at. */
+  emptied = false;
+  /** Takes the time of a frame. What is too slow at medium with the fewest pixels goes on at low, until the player picks a grade again: to and fro would be worse than either. */
+  keep(ms: number): void {
+    this.pace.feed(ms);
+    if (this.quality !== 'medium' || !this.pace.beaten) return;
+    this.quality = 'low';
+    this.pace.reset();
     this.expose();
   }
   /** Makes the film for the size and the grade. The film keeps its size while the pace changes; only less of it is used. */
   private expose(): void {
     const grade = GRADES[this.quality];
     const r = Math.min(this.ratio, grade.ratio);
-    this.renderer.setPixelRatio(r);
-    this.renderer.setSize(this.width, this.height, false);
+    // The canvas goes by the grade that was picked. When the pace goes to low by itself only the film gets smaller and the last pass draws it larger: to resize a canvas can stop the picture.
+    const shown = Math.min(this.ratio, GRADES[this.picked].ratio);
+    const { domElement: canvas } = this.renderer;
+    if (this.renderer.getPixelRatio() !== shown || canvas.width !== Math.floor(this.width * shown) || canvas.height !== Math.floor(this.height * shown)) {
+      this.renderer.setPixelRatio(shown);
+      this.renderer.setSize(this.width, this.height, false);
+      this.emptied = true;
+    }
     const w = Math.max(1, Math.floor(this.width * r));
     const h = Math.max(1, Math.floor(this.height * r));
     this.film?.depthTexture?.dispose();
@@ -259,6 +323,7 @@ export class Stage {
     const u = this.light.uniforms;
     (u.uShadow1 as { value: Texture | null }).value = this.shadows[1].target.depthTexture;
     (u.uShadowSize as { value: number }).value = grade.shadow;
+    (u.uSpare as { value: number }).value = grade.spare ? 1 : 0;
     this.camera.aspect = this.width / this.height;
   }
 
@@ -327,21 +392,21 @@ export class Stage {
 
   /** What has been handed to the GPU already. */
   private readonly warmed = new WeakSet<object>();
-  /** While the first picture is made nobody can wait for a shader: the driver answers only between frames. */
-  rush = false;
+  /** Shaders are on their way, and nothing can be done until the driver has them. */
+  waiting = false;
   /**
    * Hands everything that stands on the stage, seen or not, to the GPU before it is needed: shaders are made beside the
    * frames, then buffers go over a few at a time, each drawn once into a corner nobody sees. Without this the first look
    * at a new place stops the picture.
    */
   *warm(): Generator<void> {
-    if (this.rush || !this.film) return;
+    if (!this.film) return;
     const { renderer } = this;
     const scenes: readonly (readonly [Scene, Camera])[] = [[this.scene, this.camera], [this.shades[0], this.shadows[0].camera], [this.shades[1], this.shadows[1].camera], [this.movers, this.shadows[0].camera]];
     const all: { mesh: Mesh; camera: Camera }[] = [];
     for (const [scene, camera] of scenes) scene.traverse((o) => {
       const mesh = o as Mesh;
-      if (mesh.isMesh && !this.warmed.has(mesh) && mesh.geometry.attributes.position) all.push({ mesh, camera });
+      if ((mesh.isMesh || (o as LineSegments).isLineSegments) && !this.warmed.has(mesh) && mesh.geometry.attributes.position) all.push({ mesh, camera });
     });
     if (all.length === 0) return;
     // Shaders first, one for each sort of material. The driver makes them on threads of its own where it can.
@@ -369,7 +434,8 @@ export class Stage {
       mesh.visible = was;
       yield;
     }
-    while (waiting > 0) yield;
+    while (waiting > 0) { this.waiting = true; yield; }
+    this.waiting = false;
     // Then the buffers. Each mesh is drawn by itself, so that nobody has to walk through the whole scene for it.
     for (const { mesh, camera } of all) {
       this.warmed.add(mesh);
@@ -379,12 +445,17 @@ export class Stage {
       mesh.visible = true;
       mesh.frustumCulled = false;
       if (crowd.isInstancedMesh && count === 0) crowd.count = 1;
+      // Nothing of none is drawn, and a shader is only finished when something is.
+      const many = mesh.geometry as InstancedBufferGeometry;
+      const none = many.isInstancedBufferGeometry && many.instanceCount === 0;
+      if (none) many.instanceCount = 1;
       renderer.setRenderTarget(targetFor(camera));
       renderer.render(mesh, camera);
       renderer.setRenderTarget(null);
       mesh.visible = seen;
       mesh.frustumCulled = culled;
       if (crowd.isInstancedMesh) crowd.count = count;
+      if (none) many.instanceCount = 0;
       yield;
     }
     for (const t of [small, shade]) { t.depthTexture?.dispose(); t.dispose(); }
@@ -434,9 +505,13 @@ export class Stage {
     renderer.render(this.flat, this.flatCamera);
     this.cost.calls = renderer.info.render.calls;
     this.cost.triangles = renderer.info.render.triangles;
+    this.emptied = false;
+    this.mark();
   }
 
   dispose(): void {
+    for (const s of this.under) (this.renderer.getContext() as WebGL2RenderingContext).deleteSync(s);
+    this.under.length = 0;
     this.film?.depthTexture?.dispose();
     this.film?.dispose();
     this.corners?.dispose();

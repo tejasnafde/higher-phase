@@ -165,6 +165,7 @@ export class Skies {
   private readonly mended = { value: 0 };
   private closing = 0;
   private readonly wash: ShaderMaterial;
+  private readonly speck: Mesh;
   private readonly spot: Flat & { turn: number } = { x: 0, z: 0, turn: 0 };
   /** The year of the fields: where it is by the state, and as it is drawn, which goes there without a jump. */
   private fields: Year | null = null;
@@ -184,6 +185,10 @@ export class Skies {
     this.flood.renderOrder = 7;
     this.flood.visible = false;
     stage.scene.add(this.flood);
+    // Never seen: it is there so that the shader is made with the others, long before a bank is washed out.
+    this.speck = new Mesh(this.channel, this.wash);
+    this.speck.visible = false;
+    stage.scene.add(this.speck);
   }
   /** The low place of a stretch and the way the line runs there. */
   private low(stretch: number, loops: number): Flat & { turn: number } {
@@ -298,7 +303,7 @@ export class Skies {
     for (const m of this.breaches.splice(n)) m.removeFromParent();
   }
   dispose(): void {
-    for (const m of [this.rain, this.flood, ...this.breaches]) m.removeFromParent();
+    for (const m of [this.rain, this.flood, this.speck, ...this.breaches]) m.removeFromParent();
     this.rain.geometry.dispose(); this.rain.material.dispose(); this.flood.geometry.dispose(); this.channel.dispose(); this.wash.dispose();
   }
 }

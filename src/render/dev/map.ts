@@ -143,6 +143,25 @@ canvas.addEventListener('wheel', (e) => { drag.zoom -= e.deltaY; e.preventDefaul
 
 const cost = document.getElementById('cost') as HTMLElement;
 const level = query.get('quality');
+// ?visit goes to one place after another, as many seconds at each as it says, and writes down how long frames took there.
+const VISIT = ['lanes', 'wide', 'mandi', 'village', 'field', 'corridor', 'lanes', 'lanes'];
+const visit = query.has('visit') ? { stay: Number(query.get('visit')) || 6, at: -1, since: 0, sum: 0, n: 0, worst: 0, gap: 0, drawn: 0, out: [] as string[] } : null;
+function goRound(now: number, ms: number): void {
+  if (!visit || !map.whole || visit.at >= VISIT.length) return;
+  // From picture to picture: a frame that drew none belongs to the next.
+  visit.gap += ms;
+  if (map.stage.drawn !== visit.drawn) {
+    visit.drawn = map.stage.drawn;
+    if (visit.at >= 0) { visit.sum += visit.gap; visit.n += 1; visit.worst = Math.max(visit.worst, visit.gap); }
+    visit.gap = 0;
+  }
+  if (visit.at >= 0 && now - visit.since < visit.stay * 1000) return;
+  if (visit.at >= 0) visit.out.push(`${(VISIT[visit.at] as string).padEnd(9)} mean ${(visit.sum / Math.max(1, visit.n)).toFixed(1).padStart(6)}   worst ${visit.worst.toFixed(0).padStart(5)}`);
+  Object.assign(visit, { at: visit.at + 1, since: now, sum: 0, n: 0, worst: 0 });
+  const next = VISIT[visit.at];
+  if (next) jump(next); else Object.assign(window, { visited: visit.out });
+  cost.textContent = visit.out.join('\n');
+}
 if (level === 'low' || level === 'medium' || level === 'high') map.setQuality?.(level satisfies RenderQuality);
 if (query.has('lock')) map.stage.pace.locked = true;
 const flight = query.has('measure') ? createFlight(map, Number(query.get('measure')) || 60, (m: Measured) => {
@@ -157,6 +176,7 @@ const key = (a: string, b: string): number => (held.has(a) ? 1 : 0) - (held.has(
 function step(now: number): void {
   const dt = Math.min(0.1, Math.max(0, now - last) / 1000) || 0.016;
   times[n % 120] = now - last;
+  goRound(now, now - last);
   last = now;
   const reach = (map.camera?.metresPerPixel ?? 1) / ((map.camera ? distance() : 1000) * dt * 0.62);
   nudge.x = key('d', 'a') + drag.x * reach;
@@ -176,7 +196,7 @@ function step(now: number): void {
   if (map.camera) view.scale = map.camera.scale;
   if (n === 0) document.title = `first picture after ${Math.round(performance.now() - started)} ms`;
   n += 1;
-  if (n % 30 === 0 && !flight) {
+  if (n % 30 === 0 && !flight && !visit) {
     const sorted = Array.from(times.slice(0, Math.min(n, 120))).sort((a, b) => a - b);
     cost.textContent = `${sorted[sorted.length >> 1]?.toFixed(1)} ms   ${map.cost.calls} calls   ${Math.round(map.cost.triangles / 1000)}k triangles`;
   }

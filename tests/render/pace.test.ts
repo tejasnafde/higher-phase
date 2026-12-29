@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { sunDirection, SUN } from '../../src/render/light';
 import { Pace, SHARES } from '../../src/render/pace';
-import { ShadowMap } from '../../src/render/stage';
+import { ShadowMap, Stage } from '../../src/render/stage';
 
 const run = (p: Pace, ms: number, seconds: number): void => { for (let t = 0; t < seconds * 1000; t += ms) p.feed(ms); };
 
@@ -39,11 +39,27 @@ describe('pace', () => {
     }
     expect(turns).toBeLessThan(8);
   });
-  it('is not misled by a tab that slept', () => {
+  it('is not misled by a tab that slept or a level that loaded', () => {
     const p = new Pace();
-    for (let i = 0; i < 500; i += 1) p.feed(100);
+    for (let i = 0; i < 500; i += 1) p.feed(i % 40 < 3 ? 100 : 16.7);
     expect(p.step).toBe(0);
+    expect(p.beaten).toBe(false);
     expect(SHARES[0]).toBe(1);
+  });
+  it('believes frames of a tenth of a second when they do not stop', () => {
+    const p = new Pace();
+    let spent = 0;
+    while (!p.beaten && spent < 60000) { const ms = Math.min(100, 30 + 90 * p.share ** 2); p.feed(ms); spent += ms; }
+    expect(p.step).toBeGreaterThan(0);
+    expect(spent).toBeLessThan(10000);
+  });
+  it('says so when the fewest pixels are still too slow, and not when they are enough', () => {
+    const [slow, fair] = [new Pace(), new Pace()];
+    for (let i = 0; i < 400; i += 1) { slow.feed(25 + 25 * slow.share ** 2); fair.feed(6 + 25 * fair.share ** 2); }
+    expect(slow.beaten).toBe(true);
+    expect(fair.beaten).toBe(false);
+    slow.reset();
+    expect([slow.step, slow.beaten]).toEqual([0, false]);
   });
 });
 
@@ -68,5 +84,20 @@ describe('a shadow map', () => {
       const p = new Vector3(-3000 + Math.cos(a) * 300, 0, 900 + Math.sin(a) * 300).applyMatrix4(from);
       for (const v of [p.x, p.y]) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThan(1); }
     }
+  });
+});
+
+describe('the queue to the GPU', () => {
+  it('is full at three pictures and has room again when the oldest is done', () => {
+    const done = new Set<object>();
+    const gl = { TIMEOUT_EXPIRED: 1, clientWaitSync: (s: object) => (done.has(s) ? 2 : 1), deleteSync: () => undefined };
+    const [a, b, c] = [{}, {}, {}];
+    const under: object[] = [a, b];
+    const stage = Object.assign(Object.create(Stage.prototype) as object, { ahead: 3, under, renderer: { getContext: () => gl } }) as unknown as Stage;
+    expect(stage.behind).toBe(false);
+    under.push(c);
+    expect(stage.behind).toBe(true);
+    done.add(a);
+    expect(stage.behind).toBe(false);
   });
 });

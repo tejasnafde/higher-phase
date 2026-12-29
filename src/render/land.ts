@@ -58,7 +58,7 @@ export class Land {
     this.wet = finish(stage.light, 'land', extra, { SEA: '' });
     this.mesh = new Mesh(base, this.dry);
     this.shore = new Mesh(base, this.wet);
-    for (const m of [this.mesh, this.shore]) { m.renderOrder = 5; m.frustumCulled = false; stage.scene.add(m); }
+    for (const m of [this.mesh, this.shore]) { m.renderOrder = 5; m.frustumCulled = false; stage.ground.add(m); }
     this.shore.visible = false;
   }
   /** Takes the picture of a ground. All of them are of one size. */

@@ -52,7 +52,7 @@ export class NearCrop {
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.mesh.visible = false;
-    stage.scene.add(this.mesh);
+    stage.ground.add(this.mesh);
   }
   /** Takes the fields of one more ground. */
   sow(map: ParcelMap): void { this.maps.push(map); this.lastX = Number.NaN; }

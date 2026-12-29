@@ -258,7 +258,7 @@ void main() {
   float layer = vLayer;
   #endif
   vec3 q0 = dFdx(vAt), q1 = dFdy(vAt);
-  if (nearby > 0.0) {
+  if (nearby > 0.0 && uSpare < 0.5) {
     vec4 lean = textureGrad(uRelief, vec3(at_, layer), gx, gy);
     face = leaned(n, q0, q1, gx, gy, (lean.xy * 2.0 - 1.0) * nearby);
     rough = mix(0.9, lean.b, nearby);
@@ -377,8 +377,10 @@ void main() {
     fine = textureGrad(uClouds, vAt.xz / 3.1, gx / 3.1, gy / 3.1).b;
     grass = mix(grass, textureGrad(uSurfaces, vec3(vAt.xz / 4.0, 14.0), gx / 4.0, gy / 4.0).rgb, seen);
     soil = mix(soil, textureGrad(uSurfaces, vec3(vAt.xz / 7.0, 11.0), gx / 7.0, gy / 7.0).rgb, seen);
+    if (uSpare < 0.5) {
     leanG = mix(leanG, textureGrad(uRelief, vec3(vAt.xz / 4.0, 14.0), gx / 4.0, gy / 4.0), seen);
     leanS = mix(leanS, textureGrad(uRelief, vec3(vAt.xz / 7.0, 11.0), gx / 7.0, gy / 7.0), seen);
+    }
   }
   float green = smoothstep(0.22, 0.78, map.r + (near.g - 0.5) * 0.42 + (close.b - 0.5) * 0.5 + (fine - 0.5) * 0.4);
   green = max(green, uLush * smoothstep(0.1, 0.4, map.r + (near.g - 0.5) * 0.3) * 0.85);
@@ -549,6 +551,11 @@ export function shadowOf(light: Light, kind: Finish): ShaderMaterial {
   });
 }
 
+/** Only the depth of a thing, a hair further off than it is: drawn first, it spares the GPU from painting what stands behind. */
+export function veilOf(light: Light): ShaderMaterial {
+  return new ShaderMaterial({ name: 'veil', vertexShader: SHADOW_VERTEX, fragmentShader: SHADOW_FRAGMENT, uniforms: light.uniforms, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 });
+}
+
 /** Water that moves along x of its own frame. uv is in metres: along, and across from -1 to 1. */
 export function waterMaterial(light: Light, look: { flow: number; colour: readonly [number, number, number]; under?: boolean }): ShaderMaterial {
   return new ShaderMaterial({
@@ -694,9 +701,11 @@ export function puffMaterial(light: Light): ShaderMaterial {
         vec3 u = cross(r, v);
         vUv = position.xy;
         vSeed = iFrom.w;
-        vAt = at + (r * position.x + u * position.y) * size;
         vThick = iPuff.w * smoothstep(0.0, 0.08, t) * (1.0 - t) * (1.0 - t);
+        // Near the eye they lie many deep over the whole picture. The low grade draws every other one, and thicker.
+        if (uSpare > 0.5) { vThick *= 1.8; if (gl_InstanceID % 2 == 1) vThick = size = 0.0; }
         vInk = iInk;
+        vAt = at + (r * position.x + u * position.y) * size;
         gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
       }`,
     fragmentShader: /* glsl */ `

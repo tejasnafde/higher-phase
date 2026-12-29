@@ -1,7 +1,7 @@
 // Every material there is, made once and shared by all districts, so that a
 // surface looks the same wherever it is and shaders are compiled once.
 import type { ShaderMaterial } from 'three';
-import { finish, puffMaterial, shadowOf, waterMaterial, wireMaterial, type Finish } from './material';
+import { finish, puffMaterial, shadowOf, veilOf, waterMaterial, wireMaterial, type Finish } from './material';
 import { paintSigns } from './models/signs';
 import type { Stage } from './stage';
 
@@ -19,6 +19,8 @@ export class Palette {
   readonly mud: ShaderMaterial;
   readonly wire: ShaderMaterial;
   readonly puff: ShaderMaterial;
+  /** Depth alone, for what hides much of what is behind it. */
+  readonly veil: ShaderMaterial;
   constructor(private readonly stage: Stage) {
     const { light } = stage;
     this.crop = finish(light, 'standing');
@@ -29,6 +31,7 @@ export class Palette {
     this.mud = waterMaterial(light, { flow: 0.35, colour: [0.2, 0.145, 0.085] });
     this.wire = wireMaterial(light, stage.pixel);
     this.puff = puffMaterial(light);
+    this.veil = veilOf(light);
   }
   /** The material of a finish and the one that throws its shadow. */
   pair(kind: Finish): Pair {
@@ -41,7 +44,7 @@ export class Palette {
   }
   dispose(): void {
     for (const m of this.pairs.values()) { m.picture.dispose(); m.shadow.dispose(); }
-    for (const m of [this.crop, this.cropShadow, this.canal, this.still, this.sea, this.mud, this.wire, this.puff]) m.dispose();
+    for (const m of [this.crop, this.cropShadow, this.canal, this.still, this.sea, this.mud, this.wire, this.puff, this.veil]) m.dispose();
     this.signs.dispose();
   }
 }

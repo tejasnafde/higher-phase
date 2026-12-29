@@ -41,6 +41,8 @@ export interface GameRenderer {
   readonly quality?: RenderQuality;
   /** Sets the level; it takes effect with the next frame. */
   setQuality?(level: RenderQuality): void;
+  /** How far the map has got with loading, from 0 to 1. Below 1 `update` goes on loading and draws nothing. Missing in the stub and in tests, which need no loading. */
+  readonly loaded?: number;
   /** Fits a new size, in CSS pixels. */
   resize(width: number, height: number, pixelRatio: number): void;
   /** Frees everything. */
