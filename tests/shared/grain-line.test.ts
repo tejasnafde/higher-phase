@@ -118,9 +118,9 @@ describe('the grain line', () => {
     expect(all.slice(0, 2)).toEqual([{ g: GROUP.settlement, sex: 'women', week: fx(14) }, { g: GROUP.labourers, sex: 'women', week: fx(12) }]);
   });
 
-  it('is on the menu, in its first version', () => {
+  it('is on the menu, in its second version', () => {
     expect(findScenario('grainLine')).toBe(s);
-    expect(s.version).toBe(1);
+    expect(s.version).toBe(2);
   });
 
   it('can be opened and stepped by the sim as it is', () => {
