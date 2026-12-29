@@ -12,7 +12,6 @@ import type { DeliveryTerms, Sex } from '../shared/terms';
 import type { ProjectState, StageDef, TrackSpot } from '../shared/works';
 import { addStock, at, depotOf, F, legsOf, longestWeek, ONE, recipesAt, routeOf, stockIn, type Ctx } from './base';
 import { buildsFor, crewOf, goesUp, groundIn, mapOf, railGangs, regionOf, stagesOf, waitingFor } from './buildings';
-import { averageOpeningWeek, relievedTo } from '../shared/opening';
 import { asIfSent, backingOf, proposedBy, stagesAhead } from './backing';
 import { badYear } from './conditions';
 import { isRepair, suits } from './projects';
@@ -74,9 +73,9 @@ export function crewFor(d: Pick<Desk, 'c' | 's' | 'w'>, region: RegionId, shifts
   const week = (g: (typeof groups)[number], sex: Sex) => Math.floor((at(w.groups, g).week.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0) * ONE) / at(s.groups, g).crews[sex]);
   const people = groups.flatMap((group) => (['women', 'men'] as const).filter((sex) => at(s.groups, group).crews[sex] > 0).map((sex) => ({ group, sex })));
   const longest = longestWeek(w).perCrew;
-  const average = averageOpeningWeek(s);
+  const average = c.ix.averageOpeningWeek;
   // Those whose week the congress wants shorter are asked last, if it would take back what they have gained.
-  const tooMuch = (p: { group: GroupId; sex: Sex; after: number }) => Number(p.after > (relievedTo(s, p.group, p.sex) ?? p.after));
+  const tooMuch = (p: { group: GroupId; sex: Sex; after: number }) => Number(p.after > (at(c.ix.relievedTo, p.group)[p.sex] ?? p.after));
   const best = people.map((p) => ({ ...p, after: week(p.group, p.sex) + Math.ceil((need * ONE) / at(s.groups, p.group).crews[p.sex]) }))
     .filter((p) => repair || p.after <= longest).sort((a, b) => tooMuch(a) - tooMuch(b) || Number(a.after > average) - Number(b.after > average) || a.after - b.after || a.group - b.group)[0];
   return best ? [{ group: best.group, sex: best.sex, shifts: F(need) }] : null;
@@ -132,12 +131,19 @@ function heldBack(c: Ctx, region: RegionId, place: number, coming: number): Extr
 }
 /** What people go without because of an act, over the rounds played ahead: a machine that comes sooner is worth a lean round. */
 function cost(d: Desk, act: PlanningAct): number {
-  const missed = (then: PlanningAct | null) => missedIn(replay(d.w, d.s, (c) => {
-    if (then) applyPlanning(c, d.seat, then);
-    for (const p of [...(c.w.works?.projects ?? [])]) {
-      if (p.kit === null && goesUp(c, p)?.kit && !c.w.orders.some((o) => o.status === 'running' && o.terms.kind === 'kit' && o.terms.site === p.site)) promise(c, p);
-    }
-  }).trace);
+  const needsPromise = (d.w.works?.projects ?? []).some((p) => p.kit === null && goesUp(d.c, p)?.kit
+    && !d.w.orders.some((o) => o.status === 'running' && o.terms.kind === 'kit' && o.terms.site === p.site));
+  const missed = (then: PlanningAct | null) => {
+    if (!then && !needsPromise) return missedIn(d.replay().trace);
+    return missedIn(replay(d.w, d.s, (c) => {
+      if (then) applyPlanning(c, d.seat, then);
+      if (needsPromise) {
+        for (const p of [...(c.w.works?.projects ?? [])]) {
+          if (p.kit === null && goesUp(c, p)?.kit && !c.w.orders.some((o) => o.status === 'running' && o.terms.kind === 'kit' && o.terms.site === p.site)) promise(c, p);
+        }
+      }
+    }).trace);
+  };
   return missed(act) - missed(null);
 }
 /** Holds grain back in the round a kit or goods for a building are due at home, when hands are too few for both. */

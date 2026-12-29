@@ -53,7 +53,7 @@ export function shareGrain(d: Desk): void {
   const put = (n: number) => ({ type: 'setSpare' as const, to: 'cities' as const, amount: F(n) });
   const play = (n: number) => d.play((c) => { applyPlanning(c, d.seat, put(n)); });
   const leanest = (run: Replay) => run.trace.spare.filter((x) => x.region === region && x.good === spare.good).reduce((n, x) => Math.min(n, x.amount), Infinity);
-  const none = play(0);
+  const none = plan.cities === 0 ? d.replay() : play(0);
   const inHand = d.w.clock.round + d.s.length.roundsPerYear < total(d) ? Math.min(IN_HAND, leanest(none)) : 0;
   let n: number = at(d.s.paths, spare.path).freightSlots;
   for (; n > 0; n -= STEP) {

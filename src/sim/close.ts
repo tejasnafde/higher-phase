@@ -2,12 +2,12 @@
 // posted to the stores, what falls due, and what is new when the year turns.
 import { inSeason, planPeriodOf, roundOfYear, yearOf } from '../shared/calendar';
 import { shareOut, type Fixed } from '../shared/fixed';
-import { id, type AppealId, type GoodId, type KitId, type ProcessId, type ProposalId, type SeatId, type SiteId, type TechniqueId } from '../shared/ids';
+import { id, type AppealId, type GoodId, type KitId, type ProcessId, type ProposalId, type RegionId, type SeatId, type SiteId, type TechniqueId } from '../shared/ids';
 import { weekPerCrew } from '../shared/opening';
 import type { AppealState, HarvestRecord, PledgeState, SiteReport } from '../shared/state';
 import type { GroupDef } from '../shared/scenario';
 import type { RotaLine } from '../shared/terms';
-import { addStock, at, copy, depotOf, F, holds, homeShare, isCrop, minute, ONE, recipesAt, shiftsOf, stockAt, stopsOf, trainedCrews, type Ctx } from './base';
+import { addStock, at, copy, depotOf, F, holds, homeShare, minute, ONE, recipesAt, shiftsOf, stockAt, stopsOf, trainedCrews, type Ctx } from './base';
 import { isOpenBuilding, needsBuilding, typeOf } from './buildings';
 import { yieldTimes } from './conditions';
 import { judge } from './measure';
@@ -25,53 +25,86 @@ export function hereOf(c: Ctx, g: GroupDef, amount: number): number {
 
 /** Shares out what there is: floors first, then the rest of each need, by need. */
 function serve(c: Ctx, rw: RoundWork): void {
-  const { s, w } = c;
-  for (const g of w.groups) { g.served = []; g.missed = []; }
-  for (const g of w.goods) g.uptake = { attended: F(0), unmet: F(0), leftOver: F(0) };
-  for (const region of s.regions) {
-    const groups = at(c.ix.groupsOf, region.id).map((g) => at(s.groups, g));
+  const { s, w, ix } = c;
+  for (let i = 0; i < w.groups.length; i += 1) { w.groups[i]!.served = []; w.groups[i]!.missed = []; }
+  for (let i = 0; i < w.goods.length; i += 1) w.goods[i]!.uptake = { attended: F(0), unmet: F(0), leftOver: F(0) };
+  for (let r = 0; r < s.regions.length; r += 1) {
+    const regionId = r as RegionId;
+    const regionNeeds = ix.needsOf[r]!;
     let below = false;
-    for (const good of s.goods) {
-      const pool = at(at(good.lasts === 'round' ? rw.pool : rw.drawn, region.id), good.id);
-      const needs = groups.map((g) => hereOf(c, g, g.needs.filter((n) => n.good === good.id).reduce((n, x) => n + x.perRound, 0)));
-      const floors = groups.map((g, i) => Math.min(at(needs, i), hereOf(c, g, g.needs.filter((n) => n.good === good.id).reduce((n, x) => n + x.floor, 0))));
-      if (needs.every((n) => n === 0)) continue;
-      const reach = groups.map((g, i) => {
-        const share = at(w.groups, g.id).access.find((a) => a.good === good.id)?.share ?? ONE;
-        return Math.floor((at(needs, i) * share) / ONE);
-      });
-      const total = (list: readonly number[]) => list.reduce((n, x) => n + x, 0);
-      const first = shareOut(F(Math.min(pool, total(floors))), floors.map(F));
-      const rest = needs.map((n, i) => n - at(floors, i));
-      const second = shareOut(F(Math.min(Math.max(0, pool - total(floors)), total(rest))), rest.map(F));
+    for (let ni = 0; ni < regionNeeds.length; ni += 1) {
+      const entry = regionNeeds[ni]!;
+      const goodId = entry.good;
+      const gs = entry.groups;
+      const nGroups = gs.length;
+      const pool = at(entry.stored ? rw.drawn : rw.pool, r)[goodId]!;
+      let totalNeeds = 0;
+      let totalFloors = 0;
+      const needs = new Array<number>(nGroups);
+      const floors = new Array<number>(nGroups);
+      for (let i = 0; i < nGroups; i += 1) {
+        const g = gs[i]!;
+        const need = g.comes && w.works ? hereOf(c, g.def, g.perRound) : g.perRound;
+        const fl = g.comes && w.works ? Math.min(need, hereOf(c, g.def, g.floor)) : Math.min(need, g.floor);
+        needs[i] = need;
+        floors[i] = fl;
+        totalNeeds += need;
+        totalFloors += fl;
+      }
+      if (totalNeeds === 0) continue;
+      let first: number[];
+      let second: number[];
+      if (pool >= totalNeeds) {
+        first = floors;
+        second = new Array<number>(nGroups);
+        for (let i = 0; i < nGroups; i += 1) second[i] = needs[i]! - floors[i]!;
+      } else if (pool >= totalFloors) {
+        first = floors;
+        const rest = new Array<Fixed>(nGroups);
+        for (let i = 0; i < nGroups; i += 1) rest[i] = F(needs[i]! - floors[i]!);
+        second = shareOut(F(pool - totalFloors), rest);
+      } else {
+        const flFixed = new Array<Fixed>(nGroups);
+        for (let i = 0; i < nGroups; i += 1) flFixed[i] = F(floors[i]!);
+        first = shareOut(F(pool), flFixed);
+        second = new Array<number>(nGroups).fill(0);
+      }
       let eaten = 0;
-      groups.forEach((g, i) => {
-        const served = Math.min(at(first, i) + at(second, i), at(reach, i));
-        const short = at(needs, i) - served;
+      for (let i = 0; i < nGroups; i += 1) {
+        const g = gs[i]!;
+        const need = needs[i]!;
         const state = at(w.groups, g.id);
+        let share = ONE;
+        for (let ai = 0; ai < state.access.length; ai += 1) {
+          if (state.access[ai]!.good === goodId) { share = state.access[ai]!.share; break; }
+        }
+        const reach = share === ONE ? need : Math.floor((need * share) / ONE);
+        const alloc = first[i]! + second[i]!;
+        const served = alloc < reach ? alloc : reach;
+        const short = need - served;
         eaten += served;
-        if (served > 0) state.served.push({ good: good.id, amount: F(served) });
-        if (served < at(floors, i)) below = true;
-        if (short <= 0) return;
-        state.missed.push({ good: good.id, amount: F(short) });
+        if (served > 0) state.served.push({ good: goodId, amount: F(served) });
+        if (served < floors[i]!) below = true;
+        if (short <= 0) continue;
+        state.missed.push({ good: goodId, amount: F(short) });
         if (w.missedByYear) {
           const year = Math.floor(rw.round / s.length.roundsPerYear);
           while (w.missedByYear.length <= year) w.missedByYear.push(F(0));
           w.missedByYear[year] = F(at(w.missedByYear, year) + short);
         }
-        c.ev.push({ type: 'shortage', group: g.id, region: region.id, good: good.id, short: F(short) });
-        c.trace?.missed.push({ round: rw.round, group: g.id, region: region.id, good: good.id, short });
-      });
-      const row = at(w.goods, good.id);
-      if (row.freeIn.includes(region.id)) {
+        c.ev.push({ type: 'shortage', group: g.id, region: regionId, good: goodId, short: F(short) });
+        c.trace?.missed.push({ round: rw.round, group: g.id, region: regionId, good: goodId, short });
+      }
+      const row = at(w.goods, goodId);
+      if (row.freeIn.includes(regionId)) {
         row.uptake.attended = F(row.uptake.attended + eaten);
-        row.uptake.unmet = F(row.uptake.unmet + total(needs) - eaten);
+        row.uptake.unmet = F(row.uptake.unmet + totalNeeds - eaten);
         row.uptake.leftOver = F(row.uptake.leftOver + Math.max(0, pool - eaten));
       }
       // What people drew and could not reach goes back to the store.
-      if (good.lasts === 'stored' && pool > eaten) addStock(w, depotOf(c, region.id, good.id, null), good.id, pool - eaten);
+      if (entry.stored && pool > eaten) addStock(w, depotOf(c, regionId, goodId, null), goodId, pool - eaten);
     }
-    const state = at(w.regions, region.id);
+    const state = at(w.regions, r);
     state.roundsBelowFloor = below ? state.roundsBelowFloor + 1 : 0;
   }
 }
@@ -79,10 +112,17 @@ function serve(c: Ctx, rw: RoundWork): void {
 /** Finished work goes into store, and is there when the next round opens. */
 function post(c: Ctx, rw: RoundWork): void {
   const { s, w } = c;
-  const done = w.actual.runs.filter((r) => r.postsRound <= rw.round + 1);
-  const harvests = harvestsOf(c, rw.round);
-  w.actual.runs = w.actual.runs.filter((r) => r.postsRound > rw.round + 1);
-  for (const run of done) {
+  const done: typeof w.actual.runs = [];
+  const keep: typeof w.actual.runs = [];
+  for (let i = 0; i < w.actual.runs.length; i += 1) {
+    const r = w.actual.runs[i]!;
+    if (r.postsRound <= rw.round + 1) done.push(r);
+    else keep.push(r);
+  }
+  w.actual.runs = keep;
+  const harvests = c.trace ? null : harvestsOf(c, rw.round);
+  for (let di = 0; di < done.length; di += 1) {
+    const run = done[di]!;
     const def = at(s.processes, run.process);
     const recipe = recipesAt(c, run.site).find((r) => r.process === run.process)
       ?? { site: run.site, region: at(s.sites, run.site).region, process: run.process, def, cap: 0, technique: false, inputs: [], ecology: [] };
@@ -90,28 +130,46 @@ function post(c: Ctx, rw: RoundWork): void {
       if (at(s.goods, o.good).lasts !== 'stored') continue;
       const depot = depotOf(c, recipe.region, o.good, run.site);
       const ordinary = yieldOf(c, recipe, o.good, o.amount, run.runs);
-      const harvest = harvests.find((h) => h.site === run.site && h.good === o.good);
       let made = ordinary;
-      if (harvest && isCrop(s, def.id, o.good)) {
-        const grown = Math.floor((ordinary * yieldTimes(c, def.id, o.good)) / ONE);
-        harvest.crops.push({ process: def.id, runs: run.runs, ordinary: F(ordinary), grown: F(grown) });
-        made = grown;
+      if (c.ix.isCrop[def.id]?.[o.good]) {
+        if (harvests) {
+          const harvest = harvests.find((h) => h.site === run.site && h.good === o.good);
+          if (harvest) {
+            const grown = Math.floor((ordinary * yieldTimes(c, def.id, o.good)) / ONE);
+            harvest.crops.push({ process: def.id, runs: run.runs, ordinary: F(ordinary), grown: F(grown) });
+            made = grown;
+          }
+        } else if (c.ix.crops.some((x) => x.site === run.site && x.good === o.good && x.seasons.some((n) => inSeason(s.length, n, rw.round)))) {
+          made = Math.floor((ordinary * yieldTimes(c, def.id, o.good)) / ONE);
+        }
       }
       // The next seed is laid by from the harvest first, where it is kept in a store of its own.
       for (const x of at(c.ix.sitesOf, recipe.region)) {
-        const wants = at(w.sites, x).reserves.reduce((n, q) => n + (q.good === o.good && q.purpose === 'seed' ? q.amount : 0), 0);
-        const lay = x === depot ? 0 : Math.min(made, Math.max(0, wants - stockAt(w, x, o.good)));
-        addStock(w, x, o.good, lay);
-        made -= lay;
+        if (x === depot) continue;
+        const res = at(w.sites, x).reserves;
+        if (res.length === 0) continue;
+        let wants = 0;
+        for (let ri = 0; ri < res.length; ri += 1) {
+          const q = res[ri]!;
+          if (q.good === o.good && q.purpose === 'seed') wants += q.amount;
+        }
+        if (wants <= 0) continue;
+        const lay = Math.min(made, Math.max(0, wants - stockAt(w, x, o.good)));
+        if (lay > 0) {
+          addStock(w, x, o.good, lay);
+          made -= lay;
+        }
       }
       addStock(w, depot, o.good, made);
     }
     if (def.takes > 1) for (const t of def.trains) rw.classes.push({ site: run.site, skill: t.skill, crews: Math.floor((t.crews * run.runs) / ONE) });
   }
-  for (const harvest of harvests) {
-    if (harvest.crops.length === 0) continue;
-    if (!c.trace) (w.harvests ??= []).push(harvest);
-    c.ev.push({ type: 'harvested', harvest });
+  if (harvests) {
+    for (const harvest of harvests) {
+      if (harvest.crops.length === 0) continue;
+      (w.harvests ??= []).push(harvest);
+      c.ev.push({ type: 'harvested', harvest });
+    }
   }
   countKits(c);
 }
@@ -123,14 +181,30 @@ const harvestsOf = (c: Ctx, round: number): HarvestRecord[] => c.ix.crops.filter
 /** Keeps one kit in the books for each whole kit in a store. */
 export function countKits(c: Ctx): void {
   const { s, w } = c;
-  for (const type of s.kitTypes) for (const site of s.sites) {
-    const booked = w.kits.filter((k) => k.kitType === type.id && k.status === 'inStore' && k.site === site.id).length;
-    for (let n = booked; n < Math.floor(stockAt(w, site.id, type.good) / ONE); n += 1) {
-      w.kits.push({
-        id: id<KitId>(w.nextIds.kit), kitType: type.id, status: 'inStore', site: site.id, technique: null, readyRound: null, way: 'fitter',
-        custody: w.commonRules.custody, lamps: { noClaimRenewed: null, localNeedFirst: null, localCrew: null, localParts: null, openDrawings: null },
-      });
-      w.nextIds.kit += 1;
+  const stocks = w.actual.stock;
+  for (let ti = 0; ti < s.kitTypes.length; ti += 1) {
+    const type = s.kitTypes[ti]!;
+    const good = type.good;
+    for (let si = 0; si < s.sites.length; si += 1) {
+      const rows = stocks[si]!;
+      let amount = 0;
+      for (let qi = 0; qi < rows.length; qi += 1) {
+        if (rows[qi]!.good === good) { amount = rows[qi]!.amount; break; }
+      }
+      if (amount < ONE) continue;
+      const whole = Math.floor(amount / ONE);
+      let booked = 0;
+      for (let ki = 0; ki < w.kits.length; ki += 1) {
+        const k = w.kits[ki]!;
+        if (k.kitType === type.id && k.status === 'inStore' && k.site === si) booked += 1;
+      }
+      for (let n = booked; n < whole; n += 1) {
+        w.kits.push({
+          id: id<KitId>(w.nextIds.kit), kitType: type.id, status: 'inStore', site: si as SiteId, technique: null, readyRound: null, way: 'fitter',
+          custody: w.commonRules.custody, lamps: { noClaimRenewed: null, localNeedFirst: null, localCrew: null, localParts: null, openDrawings: null },
+        });
+        w.nextIds.kit += 1;
+      }
     }
   }
 }
@@ -334,7 +408,7 @@ export function setWeek(c: Ctx, group: number, week: RotaLine[]): void {
   const def = at(c.s.groups, group);
   g.week = week;
   g.weekPerCrew = weekPerCrew(week, def.crews);
-  const opening = weekPerCrew(def.week, def.crews);
+  const opening = at(c.ix.openingWeekPerCrew, group);
   g.freeTime = { women: F(opening.women - g.weekPerCrew.women), men: F(opening.men - g.weekPerCrew.men) };
 }
 
@@ -392,17 +466,23 @@ function propose(c: Ctx): void {
 /** Closes the round that was worked and opens the next. In the real world it also judges the game. */
 export function closeRound(c: Ctx, rw: RoundWork): void {
   const { s, w } = c;
-  for (const p of w.powers) if (p.status === 'inForce') p.uses += 1;
-  serve(c, rw);
-  post(c, rw);
-  graduate(c, rw);
-  master(c, rw);
-  limits(c);
-  pledges(c, rw);
-  if (!c.trace) {
-    judge(c, rw.round);
-    judgeGame(c, rw);
-    if (w.end) return;
+  const prevSnap = c.snap;
+  c.snap = rw.snap;
+  try {
+    for (const p of w.powers) if (p.status === 'inForce') p.uses += 1;
+    serve(c, rw);
+    post(c, rw);
+    graduate(c, rw);
+    master(c, rw);
+    limits(c);
+    pledges(c, rw);
+    if (!c.trace) {
+      judge(c, rw.round);
+      judgeGame(c, rw);
+      if (w.end) return;
+    }
+  } finally {
+    c.snap = prevSnap;
   }
 
   w.clock.round += 1;

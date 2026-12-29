@@ -10,9 +10,9 @@ import type { KitTerms } from '../shared/terms';
 import type { TrainState } from '../shared/works';
 import {
   addStock, at, behindOn, carry, depotOf, F, holds, homeShare, legsOf, nextYear, ONE, rateOf, recipesAt, remainder, routeOf, seatOf, seedHeld,
-  shiftsOf, stockAt, table, wantedRuns, zeros, type Cause, type Ctx, type Recipe,
+  shiftsOf, stockAt, table, wantedRuns, zeros, type Cause, type Ctx, type Recipe, type WorksSnap,
 } from './base';
-import { effectsOf, expectedCrews, groundIn, needsBuilding, projectOf, stagesOf, waitingFor } from './buildings';
+import { buildWorksSnap, effectsOf, expectedCrews, groundIn, needsBuilding, projectOf, stagesOf, waitingFor } from './buildings';
 import { hereOf } from './close';
 import { drawTimes, extraLoss, loadingShare, rechargeTimes, slotsExpectedLost } from './conditions';
 import { atFitting, workProjects } from './projects';
@@ -79,6 +79,8 @@ export interface RoundWork {
   still: Map<string, 'noCrew' | 'noInputs'>;
   /** Runs worked, by site and process. */
   runs: Map<string, number>;
+  /** Round works snapshot, reusable in closeRound before finishWorks mutates works. */
+  snap: WorksSnap | null;
 }
 
 const LARGE = Number.MAX_SAFE_INTEGER;
@@ -97,20 +99,31 @@ function open(c: Ctx): RoundWork {
     serviceSlots: s.services.map((v) => routeOf(c, v.id).map(() => v.freightSlots)),
     serviceSeats: s.services.map((v) => routeOf(c, v.id).map(() => v.passengerSeats)),
     loads: [], fitters: [], cleared: [], worked: [], levy: zeros(s.regions.length), classes: [],
-    manifest: [], late: lateTrains(c), handling: s.regions.map(() => LARGE), crews: new Map(), still: new Map(), runs: new Map(),
+    manifest: [], late: lateTrains(c), handling: s.regions.map(() => LARGE), crews: new Map(), still: new Map(), runs: new Map(), snap: c.snap ?? null,
   };
+  const seedCache = new Map<number, boolean>();
+  const goodCount = goods;
   for (const site of w.sites) {
     const region = at(s.sites, site.id).region;
-    for (const q of at(w.actual.stock, site.id)) at(rw.free, site.id)[q.good] = q.amount;
+    const freeRow = at(rw.free, site.id);
+    for (const q of at(w.actual.stock, site.id)) freeRow[q.good] = q.amount;
+    if (site.reserves.length === 0) continue;
     for (const r of site.reserves) {
       const isSeed = r.purpose === 'seed';
-      if (isSeed && !seedHeld(c, region, r.good, round) && !recipesAtRegion(c, region).some((x) => x.def.seedOnly)) continue;
-      const held = Math.min(r.amount, at(at(rw.free, site.id), r.good));
+      if (isSeed) {
+        const ck = region * goodCount + r.good;
+        let hold = seedCache.get(ck);
+        if (hold === undefined) {
+          hold = seedHeld(c, region, r.good, round) || recipesAtRegion(c, region).some((x) => x.def.seedOnly);
+          seedCache.set(ck, hold);
+        }
+        if (!hold) continue;
+      }
+      const held = Math.min(r.amount, freeRow[r.good]!);
       if (held <= 0) continue;
-      const free = at(rw.free, site.id);
-      free[r.good] = at(free, r.good) - held;
+      freeRow[r.good] = freeRow[r.good]! - held;
       const into = at(isSeed ? rw.seed : rw.kept, site.id);
-      into[r.good] = at(into, r.good) + held;
+      into[r.good] = into[r.good]! + held;
       c.trace?.held.push({ round, region, site: site.id, good: r.good, amount: held, purpose: r.purpose });
     }
   }
@@ -129,7 +142,7 @@ function open(c: Ctx): RoundWork {
   if (w.works) {
     for (const r of s.regions) {
       const ground = groundIn(c, r.id);
-      if (ground !== null) rw.handling[r.id] = loadingOf(s, w.works, ground);
+      if (ground !== null) rw.handling[r.id] = c.snap ? c.snap.loadingByGround[ground]! : loadingOf(s, w.works, ground);
     }
     departed(c, rw);
     seasonal(c, rw);
@@ -931,68 +944,87 @@ function fitKits(c: Ctx, rw: RoundWork): void {
 
 /** Works the open round. The round is not over until closeRound has been called with what this returns. */
 export function workRound(c: Ctx): RoundWork {
-  const { s, w } = c;
-  for (const x of w.sites) x.trouble = null;
-  const rw = open(c);
-  const all = w.sites.flatMap((x) => recipesAt(c, x.id));
-
-  // Accepted proposals take their shifts first: the cost shows in what else the site leaves undone.
-  for (const p of w.proposals) {
-    const def = s.proposals.find((d) => d.key === p.key);
-    if (p.status !== 'accepted' || def?.effect.kind !== 'clearsWaitingWagon') continue;
-    if ((w.works ? !rw.late.includes(def.effect.service) : behindOn(c, def.effect.service).length === 0) || at(rw.staff, p.site) < def.shifts) continue;
-    rw.staff[p.site] = at(rw.staff, p.site) - def.shifts;
-    rw.cleared.push(def.effect.service);
-  }
-
-  losses(c, rw, all);
-
-  const final = (r: Recipe) => r.def.outputs.some((o) => c.ix.servedInRound[o.good]);
-  const place = (r: Recipe) => [final(r) ? 1 : 0, r.def.kind === 'household' ? 1 : 0, at(c.ix.depth, r.process), r.site, r.process];
-  const inOrder = (key: (r: Recipe) => number[]) => (a: Recipe, b: Recipe) => {
-    const x = key(a);
-    const y = key(b);
-    for (let i = 0; i < x.length; i += 1) if (at(x, i) !== at(y, i)) return at(x, i) - at(y, i);
-    return 0;
-  };
-  // Cooking and what it runs on, the common kitchen before the homes.
-  for (const r of all.filter((x) => c.ix.cooks[x.process]).sort(inOrder(place))) {
-    const need = runsToServe(c, rw, r);
-    const planned = wantedRuns(c, r, rw.round);
-    work(c, rw, r, need === null ? planned : Math.min(planned, need));
-  }
-  drawNeeds(c, rw, 'floors');
-  // Where loading is somebody's work, no more leaves or lands than those hands can move.
-  const loaders = w.works ? all.filter((r) => r.def.kind === 'work' && r.def.loads && r.cap > 0) : [];
-  if (loaders.length > 0) {
-    const moved = new Map<RegionId, number>();
-    for (const r of loaders) {
-      const runs = work(c, rw, r, wantedRuns(c, r, rw.round));
-      moved.set(r.region, (moved.get(r.region) ?? 0) + Math.floor((Math.floor((Math.floor((runs * rateOf(c, r)) / ONE) * (r.def.loads ?? 0)) / ONE) * loadingShare(c, r)) / ONE));
+  const prevSnap = c.snap;
+  c.snap = buildWorksSnap(c, true);
+  try {
+    const { s, w } = c;
+    for (const x of w.sites) x.trouble = null;
+    const rw = open(c);
+    const all: Recipe[] = [];
+    for (let i = 0; i < w.sites.length; i += 1) {
+      const list = recipesAt(c, w.sites[i]!.id);
+      for (let k = 0; k < list.length; k += 1) all.push(list[k]!);
     }
-    for (const [region, most] of moved) {
-      const used = rw.manifest.reduce((n, l) => n + (l.good !== c.ix.seats && (l.from === region || l.to === region) ? l.amount : 0), 0);
-      rw.handling[region] = Math.min(at(rw.handling, region), Math.max(0, most - used));
+
+    // Accepted proposals take their shifts first: the cost shows in what else the site leaves undone.
+    for (const p of w.proposals) {
+      const def = s.proposals.find((d) => d.key === p.key);
+      if (p.status !== 'accepted' || def?.effect.kind !== 'clearsWaitingWagon') continue;
+      if ((w.works ? !rw.late.includes(def.effect.service) : behindOn(c, def.effect.service).length === 0) || at(rw.staff, p.site) < def.shifts) continue;
+      rw.staff[p.site] = at(rw.staff, p.site) - def.shifts;
+      rw.cleared.push(def.effect.service);
     }
-  }
-  if (c.bump?.kind === 'loading') rw.handling[c.bump.region] = at(rw.handling, c.bump.region) + ONE;
-  shipments(c, rw);
-  sendOn(c, rw);
-  drawNeeds(c, rw, 'finalUses');
-  carryOn(c, rw);
-  const rest = all.filter((r) => r.def.kind !== 'loss' && !c.ix.cooks[r.process] && !loaders.includes(r));
-  for (const r of rest.sort(inOrder((x) => [at(c.ix.depth, x.process), x.site, x.process]))) work(c, rw, r, wantedRuns(c, r, rw.round));
-  services(c, rw);
-  fitKits(c, rw);
-  // A well or a watercourse does its work by standing there.
-  for (const b of w.works?.buildings ?? []) {
-    for (const e of effectsOf(c, b)) if (e.kind === 'ecology') affect(c, e.stock, `built:${b.id}:${e.stock}`, Math.trunc((e.amount * rechargeTimes(c, e.stock)) / ONE), 1, at(s.sites, b.site).region);
-  }
-  workProjects(c, rw);
-  if (c.trace) {
-    for (const region of s.regions) for (const g of s.goods) {
-      if (g.lasts === 'stored') c.trace.spare.push({ round: rw.round, region: region.id, good: g.id, amount: available(c, rw, region.id, g.id, false) });
+
+    losses(c, rw, all);
+
+    const isFinal = (r: Recipe) => r.def.outputs.some((o) => c.ix.servedInRound[o.good]);
+    const cooks: Recipe[] = [];
+    const loaders: Recipe[] = [];
+    const rest: Recipe[] = [];
+    for (let i = 0; i < all.length; i += 1) {
+      const r = all[i]!;
+      if (c.ix.cooks[r.process]) cooks.push(r);
+      else if (w.works && r.def.kind === 'work' && r.def.loads && r.cap > 0) loaders.push(r);
+      else if (r.def.kind !== 'loss') rest.push(r);
     }
+    const depth = c.ix.depth;
+    cooks.sort((a, b) => (isFinal(a) ? 1 : 0) - (isFinal(b) ? 1 : 0)
+      || (a.def.kind === 'household' ? 1 : 0) - (b.def.kind === 'household' ? 1 : 0)
+      || depth[a.process]! - depth[b.process]! || a.site - b.site || a.process - b.process);
+    // Cooking and what it runs on, the common kitchen before the homes.
+    for (let i = 0; i < cooks.length; i += 1) {
+      const r = cooks[i]!;
+      const need = runsToServe(c, rw, r);
+      const planned = wantedRuns(c, r, rw.round);
+      work(c, rw, r, need === null ? planned : Math.min(planned, need));
+    }
+    drawNeeds(c, rw, 'floors');
+    // Where loading is somebody's work, no more leaves or lands than those hands can move.
+    if (loaders.length > 0) {
+      const moved = new Map<RegionId, number>();
+      for (const r of loaders) {
+        const runs = work(c, rw, r, wantedRuns(c, r, rw.round));
+        moved.set(r.region, (moved.get(r.region) ?? 0) + Math.floor((Math.floor((Math.floor((runs * rateOf(c, r)) / ONE) * (r.def.loads ?? 0)) / ONE) * loadingShare(c, r)) / ONE));
+      }
+      for (const [region, most] of moved) {
+        const used = rw.manifest.reduce((n, l) => n + (l.good !== c.ix.seats && (l.from === region || l.to === region) ? l.amount : 0), 0);
+        rw.handling[region] = Math.min(at(rw.handling, region), Math.max(0, most - used));
+      }
+    }
+    if (c.bump?.kind === 'loading') rw.handling[c.bump.region] = at(rw.handling, c.bump.region) + ONE;
+    shipments(c, rw);
+    sendOn(c, rw);
+    drawNeeds(c, rw, 'finalUses');
+    carryOn(c, rw);
+    rest.sort((a, b) => depth[a.process]! - depth[b.process]! || a.site - b.site || a.process - b.process);
+    for (let i = 0; i < rest.length; i += 1) {
+      const r = rest[i]!;
+      work(c, rw, r, wantedRuns(c, r, rw.round));
+    }
+    services(c, rw);
+    fitKits(c, rw);
+    // A well or a watercourse does its work by standing there.
+    for (const b of w.works?.buildings ?? []) {
+      for (const e of effectsOf(c, b)) if (e.kind === 'ecology') affect(c, e.stock, `built:${b.id}:${e.stock}`, Math.trunc((e.amount * rechargeTimes(c, e.stock)) / ONE), 1, at(s.sites, b.site).region);
+    }
+    workProjects(c, rw);
+    if (c.trace) {
+      for (const region of s.regions) for (const g of s.goods) {
+        if (g.lasts === 'stored') c.trace.spare.push({ round: rw.round, region: region.id, good: g.id, amount: available(c, rw, region.id, g.id, false) });
+      }
+    }
+    return rw;
+  } finally {
+    c.snap = prevSnap;
   }
-  return rw;
 }

@@ -7,7 +7,7 @@ import type { GoodId, GroundId, GroupId, ProcessId, ProjectId, RegionId, SiteId,
 import type { ShiftNeed } from '../shared/scenario';
 import type { RotaLine } from '../shared/terms';
 import type { BuildingEffect, BuildingState, BuildingTypeDef, MapDef, PlotDef, ProjectState, StageDef, WorkWhat } from '../shared/works';
-import { at, F, indexOf, inputsOf, ONE, rateOf, recipesAt, zeros, type Ctx, type Recipe } from './base';
+import { at, F, indexOf, inputsOf, ONE, rateOf, recipesAt, zeros, type Ctx, type Recipe, type WorksSnap } from './base';
 
 /** The map of a scenario that has one. */
 export function mapOf(c: Pick<Ctx, 's'>): MapDef {
@@ -19,8 +19,10 @@ export const typeOf = (c: Pick<Ctx, 's'>, b: Pick<BuildingState, 'type'>): Build
 /** Whether a group is of the delegation that keeps the timetable and a project is track to be laid: its gangs may work on it anywhere. */
 export const railGangs = (c: Ctx, group: GroupId, p: ProjectState): boolean => p.what.kind === 'line' && c.s.timetable !== undefined && at(c.w.regions, at(c.s.groups, group).region).seat === c.s.timetable;
 
-export function plotOf(c: Pick<Ctx, 's'>, spot: { ground: GroundId; x: number; y: number }): PlotDef {
-  const plot = indexOf(c.s).plotsOn[spot.ground]?.find((p) => spot.x >= p.x && spot.x < p.x + p.w && spot.y >= p.y && spot.y < p.y + p.d);
+export function plotOf(c: Pick<Ctx, 's'> & { ix?: ReturnType<typeof indexOf> }, spot: { ground: GroundId; x: number; y: number }): PlotDef {
+  const ix = c.ix ?? indexOf(c.s);
+  const g = ix.plotGrid[spot.ground];
+  const plot = g && spot.x >= 0 && spot.x < g.width && spot.y >= 0 && spot.y < g.height ? g.grid[spot.y * g.width + spot.x] : null;
   if (!plot) throw new RangeError('it stands in no plot');
   return plot;
 }
@@ -82,8 +84,76 @@ export const isOpenBuilding = (b: BuildingState): boolean => b.use !== null && b
 /** What a building does in its present use. */
 export const effectsOf = (c: Pick<Ctx, 's'>, b: BuildingState): BuildingEffect[] => (isOpenBuilding(b) ? at(typeOf(c, b).uses, b.use as number).effects : []);
 
+/** Builds an O(sites + buildings + tracks + projects) lookup snapshot for one round phase. */
+export function buildWorksSnap(c: Ctx, withPlanned = false): WorksSnap {
+  const { s, w } = c;
+  const { works } = w;
+  const siteCount = s.sites.length;
+  const buildingsBySite: BuildingState[][] = Array.from({ length: siteCount }, () => []);
+  const lostBySite: (Map<ProcessId, number> | null)[] = new Array<Map<ProcessId, number> | null>(siteCount).fill(null);
+  const loadingByGround: number[] = [];
+  if (works && s.map) {
+    const map = s.map;
+    for (let i = 0; i < map.grounds.length; i += 1) loadingByGround[i] = map.grounds[i]!.loading;
+    const addLost = (spot: { ground: GroundId; x: number; y: number }, cells: number) => {
+      const yields = plotOf(c, spot).yields;
+      for (let i = 0; i < yields.length; i += 1) {
+        const y = yields[i]!;
+        let m = lostBySite[y.site];
+        if (!m) { m = new Map(); lostBySite[y.site] = m; }
+        m.set(y.process, (m.get(y.process) ?? 0) + y.runs * cells);
+      }
+    };
+    for (let i = 0; i < works.buildings.length; i += 1) {
+      const b = works.buildings[i]!;
+      buildingsBySite[b.site]!.push(b);
+      const t = at(map.buildingTypes, b.type);
+      addLost(b.spot, t.size.w * t.size.d);
+      if (isOpenBuilding(b)) {
+        const effects = at(t.uses, b.use as number).effects;
+        for (let k = 0; k < effects.length; k += 1) {
+          const e = effects[k]!;
+          if (e.kind === 'loading') loadingByGround[b.spot.ground] = loadingByGround[b.spot.ground]! + e.slots;
+        }
+      }
+    }
+    for (let i = 0; i < works.tracks.length; i += 1) {
+      const t = works.tracks[i]!;
+      addLost(t.spot, t.spot.length);
+      const lw = map.lineWorks[t.work];
+      if (lw && lw.loading > 0) loadingByGround[t.spot.ground] = loadingByGround[t.spot.ground]! + lw.loading;
+    }
+    for (let i = 0; i < works.projects.length; i += 1) {
+      const p = works.projects[i]!;
+      if (!begun(p)) continue;
+      if (p.what.kind === 'building') {
+        const t = at(map.buildingTypes, p.what.type);
+        addLost(p.what.spot, t.size.w * t.size.d);
+      } else if (p.what.kind === 'line' && p.what.place.kind === 'ground') {
+        addLost(p.what.place.spot, p.what.place.spot.length);
+      }
+    }
+  }
+  let plannedBySite: { process: ProcessId; byRound: (typeof w.planned.runs)[number]['byRound'] }[][] | null = null;
+  if (withPlanned) {
+    plannedBySite = Array.from({ length: siteCount }, () => []);
+    for (let i = 0; i < w.planned.runs.length; i += 1) {
+      const r = w.planned.runs[i]!;
+      plannedBySite[r.site]!.push(r);
+    }
+  }
+  return {
+    loadingByGround,
+    lostBySite,
+    buildingsBySite,
+    recipesBySite: new Array<Recipe[] | undefined>(siteCount),
+    plannedBySite,
+  };
+}
+
 /** Runs a round that a site loses to what stands on its plots. */
 function lostAt(c: Ctx, site: SiteId): Map<ProcessId, number> {
+  if (c.snap) return c.snap.lostBySite[site] ?? new Map();
   const lost = new Map<ProcessId, number>();
   const { works } = c.w;
   const grounds = c.ix.yieldsOn[site];
@@ -103,28 +173,43 @@ function lostAt(c: Ctx, site: SiteId): Map<ProcessId, number> {
 }
 
 /** The ground of a region, or null. */
-export const groundIn = (c: Pick<Ctx, 's'>, region: RegionId): GroundId | null => c.s.map?.grounds.find((g) => g.region === region)?.id ?? null;
+export const groundIn = (c: Pick<Ctx, 's'> & { ix?: ReturnType<typeof indexOf> }, region: RegionId): GroundId | null => (c.ix ?? indexOf(c.s)).groundOf[region] ?? null;
 
 /** Buildings through which a site runs a process: those that brought its card, or that carry it themselves. */
 function bringers(c: Ctx, r: Pick<Recipe, 'site' | 'process' | 'technique'>): BuildingState[] {
   const technique = at(c.w.sites, r.site).technique;
-  return (c.w.works?.buildings ?? []).filter((b) => b.site === r.site && isOpenBuilding(b)
-    && (r.technique ? technique !== null && typeOf(c, b).technique === technique : effectsOf(c, b).some((e) => e.kind === 'process' && e.process === r.process)));
+  const list = c.snap ? c.snap.buildingsBySite[r.site]! : (c.w.works?.buildings ?? []);
+  const out: BuildingState[] = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const b = list[i]!;
+    if (b.site === r.site && isOpenBuilding(b)
+      && (r.technique ? technique !== null && typeOf(c, b).technique === technique : effectsOf(c, b).some((e) => e.kind === 'process' && e.process === r.process))) {
+      out.push(b);
+    }
+  }
+  return out;
 }
 /** Groups that live near enough to some buildings. */
 const servedBy = (c: Ctx, list: readonly BuildingState[]): GroupId[] => {
+  if (list.length === 1) return plotOf(c, list[0]!.spot).serves;
   const plots = list.map((b) => plotOf(c, b.spot));
-  return c.s.groups.map((g) => g.id).filter((g) => plots.some((p) => p.serves.includes(g)));
+  const seen = new Set<GroupId>();
+  for (const p of plots) for (const g of p.serves) seen.add(g);
+  return [...seen].sort((a, b) => a - b);
 };
 
 /** What a site can run, once what stands there is counted. */
 export function built(c: Ctx, site: SiteId, base: readonly Recipe[]): Recipe[] {
   const { works } = c.w;
   if (!works) return [...base];
+  const own = c.snap ? c.snap.buildingsBySite[site]! : works.buildings.filter((b) => b.site === site);
+  const snapLost = c.snap ? c.snap.lostBySite[site] : undefined;
+  const ground = groundIn(c, regionOf(c, site));
+  // Fast path: no buildings at this site, no yield loss, no loading process.
+  if (c.snap && own.length === 0 && !snapLost && !base.some((r) => r.def.loads)) return [...base];
   const list = base.map((r) => ({ ...r }));
-  const off = lostAt(c, site);
-  for (const b of works.buildings) {
-    if (b.site !== site) continue;
+  const off = snapLost ? new Map(snapLost) : lostAt(c, site);
+  for (const b of own) {
     for (const e of effectsOf(c, b)) {
       if (e.kind === 'takesOver') off.set(e.process, (off.get(e.process) ?? 0) + e.runs);
       if (e.kind !== 'process') continue;
@@ -134,9 +219,9 @@ export function built(c: Ctx, site: SiteId, base: readonly Recipe[]): Recipe[] {
       list.push({ site, region: regionOf(c, site), process: e.process, def, cap: e.runs, technique: false, ...inputsOf(def) });
     }
   }
-  const ground = groundIn(c, regionOf(c, site));
+  const loading = ground === null ? 0 : c.snap ? c.snap.loadingByGround[ground]! : loadingOf(c.s, works, ground);
   for (const r of list) {
-    if (r.def.loads && r.cap > 0 && ground !== null) r.cap = Math.max(r.cap, Math.ceil((loadingOf(c.s, works, ground) * ONE) / r.def.loads));
+    if (r.def.loads && r.cap > 0 && ground !== null) r.cap = Math.max(r.cap, Math.ceil((loading * ONE) / r.def.loads));
     r.cap = Math.max(0, r.cap - (off.get(r.process) ?? 0));
     // A kitchen feeds those who live near it.
     const plate = r.def.kind === 'work' ? r.def.outputs.find((o) => c.ix.servedInRound[o.good] && o.amount > 0) : undefined;
@@ -162,26 +247,34 @@ export function builtKey(c: Ctx, site: SiteId): string {
 /** Unpaid work that no longer has to be done at home, shared by the groups who live near. */
 interface Relief { groups: GroupId[]; work: 'household' | 'care'; process: ProcessId | null; shifts: number }
 
-/** Everything that takes work off homes now. A creche that nobody staffs takes none. */
-function reliefs(c: Ctx): Relief[] {
+/** Everything that takes work off homes now, optionally limited to buildings serving one relief component. */
+function reliefs(c: Ctx, comp: number | null = null): Relief[] {
   const { works } = c.w;
   const out: Relief[] = [];
-  for (const b of works?.buildings ?? []) {
+  if (!works || works.buildings.length === 0) return out;
+  const sites = new Set<SiteId>();
+  const compOfPlot = c.ix.reliefCompOfPlot;
+  for (let i = 0; i < works.buildings.length; i += 1) {
+    const b = works.buildings[i]!;
+    const plot = plotOf(c, b.spot);
+    if (comp !== null && compOfPlot[plot.id] !== comp) continue;
+    sites.add(b.site);
     if (b.idle !== null) continue;
-    for (const e of effectsOf(c, b)) if (e.kind === 'relieves') out.push({ groups: servedBy(c, [b]), work: e.work, process: e.process, shifts: e.shifts });
+    for (const e of effectsOf(c, b)) if (e.kind === 'relieves') out.push({ groups: plot.serves, work: e.work, process: e.process, shifts: e.shifts });
   }
   // Meals cooked in common need no cooking at home.
-  for (const site of new Set((works?.buildings ?? []).map((b) => b.site))) {
+  for (const site of sites) {
     for (const r of recipesAt(c, site)) {
       const plate = r.def.kind === 'work' ? r.def.outputs.find((o) => c.ix.servedInRound[o.good]) : undefined;
       const from = plate ? bringers(c, r) : [];
       if (!plate || from.length === 0) continue;
       const meals = Math.floor((Math.floor((r.cap * rateOf(c, r)) / ONE) * plate.amount) / ONE);
+      const groups = servedBy(c, from);
       for (const p of c.s.processes) {
         const same = p.kind === 'household' ? p.outputs.find((o) => o.good === plate.good && o.amount > 0) : undefined;
         if (!same) continue;
         const each = p.shifts.reduce((n, x) => n + (x.kind === 'household' ? x.shifts : 0), 0);
-        out.push({ groups: servedBy(c, from), work: 'household', process: p.id, shifts: Math.ceil((meals * each) / same.amount) });
+        out.push({ groups, work: 'household', process: p.id, shifts: Math.ceil((meals * each) / same.amount) });
       }
     }
   }
@@ -198,50 +291,126 @@ export interface Owed { group: GroupId; work: 'household' | 'care'; process: Pro
  * Unpaid work that a week leaves out though nobody has taken it over. Whoever is asked about last gets what the
  * others have left. `room` instead says how much of each group's work could still be handed over.
  */
-export function homeOwed(c: Ctx, weekOf: (g: GroupId) => readonly RotaLine[], last: GroupId | null, room = false): Owed[] {
-  const all = reliefs(c).map((r) => ({ ...r }));
-  const out: Owed[] = [];
-  const order = [...c.s.groups].sort((a, b) => Number(a.id === last) - Number(b.id === last) || a.id - b.id);
-  const rows = order.flatMap((g) => {
-    const keys: [Owed['work'], ProcessId | null][] = [['care', null], ['household', null],
-      ...[...new Set(g.week.flatMap((l) => (l.kind === 'household' && l.process !== null ? [l.process] : [])))].map((p): [Owed['work'], ProcessId | null] => ['household', p])];
-    return keys.map(([work, process]) => ({ group: g.id, work, process, def: homeWork(g.week, work, process), now: homeWork(weekOf(g.id), work, process) }));
-  });
-  const given = rows.map(() => all.map(() => 0));
-  /** Finds takers for a group's work; those served already make way where another building near them has room. */
-  const place = (i: number, want: number, seen: Set<number>): number => {
-    const x = at(rows, i);
-    let left = want;
-    all.forEach((r, k) => {
-      if (left <= 0 || seen.has(k) || r.work !== x.work || r.process !== x.process || !r.groups.includes(x.group)) return;
-      seen.add(k);
-      const free = Math.min(left, r.shifts);
-      r.shifts -= free;
-      let got = free;
-      given.forEach((row, j) => {
-        if (got >= left || j === i || at(row, k) === 0) return;
-        const moved = place(j, Math.min(left - got, at(row, k)), seen);
-        row[k] = at(row, k) - moved;
-        got += moved;
-      });
-      const mine = at(given, i);
-      mine[k] = at(mine, k) + got;
-      left -= got;
-    });
-    return want - left;
-  };
-  const take = (x: (typeof rows)[number], want: number): number => {
-    let left = want;
-    for (let got = left; left > 0 && got > 0; left -= got) got = place(rows.indexOf(x), left, new Set());
-    return left;
-  };
-  for (const x of rows) {
-    const left = take(x, Math.max(0, x.def - x.now));
-    if (!room && left > 0) out.push({ group: x.group, work: x.work, process: x.process, shifts: left });
+export function homeOwed(c: Ctx, weekOf: (g: GroupId) => readonly RotaLine[], last: GroupId | null, room = false, onlyRegion?: RegionId): Owed[] {
+  const hook = (globalThis as { __owed?: (rows: unknown[], all: Relief[], room: boolean) => Owed[] | null }).__owed;
+  if (hook && onlyRegion === undefined) {
+    const all = reliefs(c).map((r) => ({ ...r }));
+    const order = [...c.s.groups].sort((a, b) => Number(a.id === last) - Number(b.id === last) || a.id - b.id);
+    const rows = order.flatMap((g) => at(c.ix.homeRows, g.id).map((k) => ({ group: g.id, work: k.work, process: k.process, def: k.def, now: homeWork(weekOf(g.id), k.work, k.process) })));
+    const other = hook(rows, all, room);
+    if (other) return other;
   }
-  if (room) for (const x of rows) {
-    const could = x.now - take(x, x.now);
-    if (could > 0) out.push({ group: x.group, work: x.work, process: x.process, shifts: could });
+  const comps = onlyRegion !== undefined ? at(c.ix.reliefCompsOfRegion, onlyRegion) : c.ix.reliefGroupsOfComp.map((_, i) => i);
+  const out: Owed[] = [];
+  for (let ci = 0; ci < comps.length; ci += 1) {
+    const comp = comps[ci]!;
+    const compGroups = c.ix.reliefGroupsOfComp[comp]!;
+    // Build rows for this connected component in exact group order (with `last` at the end).
+    const rows: { group: GroupId; work: 'household' | 'care'; process: ProcessId | null; def: number; now: number }[] = [];
+    let anyDeficit = false;
+    let anyNow = false;
+    let hasLast = false;
+    for (let gi = 0; gi < compGroups.length; gi += 1) {
+      const g = compGroups[gi]!;
+      if (g === last) { hasLast = true; continue; }
+      const w = weekOf(g);
+      const keys = at(c.ix.homeRows, g);
+      for (let ki = 0; ki < keys.length; ki += 1) {
+        const k = keys[ki]!;
+        const now = homeWork(w, k.work, k.process);
+        if (k.def > now) anyDeficit = true;
+        if (now > 0) anyNow = true;
+        rows.push({ group: g, work: k.work, process: k.process, def: k.def, now });
+      }
+    }
+    if (hasLast && last !== null) {
+      const w = weekOf(last);
+      const keys = at(c.ix.homeRows, last);
+      for (let ki = 0; ki < keys.length; ki += 1) {
+        const k = keys[ki]!;
+        const now = homeWork(w, k.work, k.process);
+        if (k.def > now) anyDeficit = true;
+        if (now > 0) anyNow = true;
+        rows.push({ group: last, work: k.work, process: k.process, def: k.def, now });
+      }
+    }
+    if (!room && !anyDeficit) continue;
+    if (room && !anyNow) continue;
+    const all = reliefs(c, comp);
+    const R = rows.length;
+    const M = all.length;
+    if (M === 0) {
+      if (!room) {
+        for (let i = 0; i < R; i += 1) {
+          const x = rows[i]!;
+          if (x.def > x.now) out.push({ group: x.group, work: x.work, process: x.process, shifts: x.def - x.now });
+        }
+      }
+      continue;
+    }
+    const rem = new Int32Array(M);
+    for (let k = 0; k < M; k += 1) rem[k] = all[k]!.shifts;
+    // Precompute matching reliefs for each row so DFS only touches valid edges.
+    const adj: number[][] = new Array(R);
+    for (let i = 0; i < R; i += 1) {
+      const x = rows[i]!;
+      const list: number[] = [];
+      for (let k = 0; k < M; k += 1) {
+        const r = all[k]!;
+        if (r.work === x.work && r.process === x.process && r.groups.includes(x.group)) list.push(k);
+      }
+      adj[i] = list;
+    }
+    const given = new Int32Array(R * M);
+    const seen = new Int32Array(M);
+    let stamp = 0;
+    const place = (i: number, want: number): number => {
+      let left = want;
+      const edges = adj[i]!;
+      for (let ei = 0; ei < edges.length && left > 0; ei += 1) {
+        const k = edges[ei]!;
+        if (seen[k] === stamp) continue;
+        seen[k] = stamp;
+        const free = Math.min(left, rem[k]!);
+        rem[k] = rem[k]! - free;
+        let got = free;
+        if (got < left) {
+          for (let j = 0; j < R && got < left; j += 1) {
+            if (j === i) continue;
+            const gij = given[j * M + k]!;
+            if (gij === 0) continue;
+            const moved = place(j, Math.min(left - got, gij));
+            given[j * M + k] = gij - moved;
+            got += moved;
+          }
+        }
+        given[i * M + k] = given[i * M + k]! + got;
+        left -= got;
+      }
+      return want - left;
+    };
+    const take = (i: number, want: number): number => {
+      let left = want;
+      let got = left;
+      while (left > 0 && got > 0) {
+        stamp += 1;
+        got = place(i, left);
+        left -= got;
+      }
+      return left;
+    };
+    for (let i = 0; i < R; i += 1) {
+      const x = rows[i]!;
+      const left = take(i, Math.max(0, x.def - x.now));
+      if (!room && left > 0) out.push({ group: x.group, work: x.work, process: x.process, shifts: left });
+    }
+    if (room) {
+      for (let i = 0; i < R; i += 1) {
+        const x = rows[i]!;
+        const could = x.now - take(i, x.now);
+        if (could > 0) out.push({ group: x.group, work: x.work, process: x.process, shifts: could });
+      }
+    }
   }
   return out;
 }

@@ -8,7 +8,7 @@ import type { Quantity } from '../shared/terms';
 import type { BuildingState, ProjectState, StallReason } from '../shared/works';
 import { addStock, at, depotOf, F, ONE, type Ctx } from './base';
 import { enterWork, openRuns, sendHome } from './build';
-import { begun, crewOf, effectsOf, expectedCrews, goesUp, homeOwed, regionOf, stagesOf, typeOf } from './buildings';
+import { begun, buildWorksSnap, crewOf, effectsOf, expectedCrews, goesUp, homeOwed, regionOf, stagesOf, typeOf } from './buildings';
 import { planRuns, setWeek, takeUp } from './close';
 import { textOf } from './codec';
 import { balanceRota } from './rota';
@@ -126,19 +126,25 @@ export function finishWorks(c: Ctx, rw: RoundWork): void {
   }
   measureLines(c);
   for (const g of s.groups) if (g.comes) at(w.groups, g.id).here = F(expectedCrews(c, g.id, w.clock.round));
-  // A creche that shut, or that nobody staffed, leaves the children at home again; so does a kitchen its cooking.
-  for (const x of homeOwed(c, (g) => at(w.groups, g).week, null)) {
-    const { week } = at(w.groups, x.group);
-    const sex = at(s.groups, x.group).crews.women > 0 ? 'women' : 'men';
-    const line = week.find((l) => l.sex === sex && l.kind === x.work && l.process === x.process);
-    if (line) setWeek(c, x.group, week.map((l) => (l === line ? { ...l, shifts: F(l.shifts + x.shifts) } : l)));
-    else setWeek(c, x.group, [...week, { sex, kind: x.work, site: null, process: x.process, shifts: F(x.shifts) }]);
+  const prevSnap = c.snap;
+  c.snap = buildWorksSnap(c, true);
+  try {
+    // A creche that shut, or that nobody staffed, leaves the children at home again; so does a kitchen its cooking.
+    for (const x of homeOwed(c, (g) => at(w.groups, g).week, null)) {
+      const { week } = at(w.groups, x.group);
+      const sex = at(s.groups, x.group).crews.women > 0 ? 'women' : 'men';
+      const line = week.find((l) => l.sex === sex && l.kind === x.work && l.process === x.process);
+      if (line) setWeek(c, x.group, week.map((l) => (l === line ? { ...l, shifts: F(l.shifts + x.shifts) } : l)));
+      else setWeek(c, x.group, [...week, { sex, kind: x.work, site: null, process: x.process, shifts: F(x.shifts) }]);
+    }
+    works.trains = [];
+    timetable(c);
+    if (!c.trace) return;
+    // Nobody can set a rota for what does not stand yet, so a forecast staffs it from the work it ends.
+    for (const region of changed) for (const m of balanceRota(c, at(s.regions, region).id)) setWeek(c, m.group, m.week);
+  } finally {
+    c.snap = prevSnap;
   }
-  works.trains = [];
-  timetable(c);
-  if (!c.trace) return;
-  // Nobody can set a rota for what does not stand yet, so a forecast staffs it from the work it ends.
-  for (const region of changed) for (const m of balanceRota(c, at(s.regions, region).id)) setWeek(c, m.group, m.week);
 }
 
 /** Sets what each path can carry by its tightest stretch. */

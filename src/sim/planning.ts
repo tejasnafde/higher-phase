@@ -77,7 +77,7 @@ export function setRota(c: Ctx, seat: SeatId, a: Extract<PlanningAct, { type: 's
   // Cooking can move into a common kitchen. The rest of the housework, and care, only change hands.
   if (w.works) {
     // On a map a building nearby takes some of it over, and only that much may leave the week.
-    if (homeOwed(c, (g) => (g === a.group ? week : at(w.groups, g).week), a.group).some((x) => x.group === a.group)) return 'badAmount';
+    if (homeOwed(c, (g) => (g === a.group ? week : at(w.groups, g).week), a.group, false, def.region).some((x) => x.group === a.group)) return 'badAmount';
   } else if (total(week, 'household') < total(def.week, 'household') || total(week, 'care') < total(def.week, 'care')) return 'badAmount';
   for (const sex of ['women', 'men'] as const) {
     const all = week.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0);

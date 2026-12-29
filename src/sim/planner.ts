@@ -10,7 +10,7 @@ import type { KitValue, WorksPreview } from '../shared/sim';
 import type { KitTerms, Quantity } from '../shared/terms';
 import type { ProjectState, StallReason } from '../shared/works';
 import {
-  addStock, at, copy, depotOf, F, indexOf, longestWeek, nextYear, ONE, recipesAt, recipesOf, seatOf, stockIn, stopsOf, type Bump, type Ctx, type Trace,
+  addStock, at, cloneWorldForReplay, copy, depotOf, F, indexOf, longestWeek, nextYear, ONE, recipesAt, recipesOf, seatOf, stockIn, stopsOf, type Bump, type Ctx, type Trace,
 } from './base';
 import { buildsFor, crewOf, goesUp, needsBuilding, readyBy, regionOf, stagesOf, waitingFor } from './buildings';
 import { isOpen } from './check';
@@ -26,8 +26,8 @@ export interface Replay { c: Ctx; trace: Trace; from: number; rounds: number }
 
 /** A test turns it off, to see that the game is the same without it. */
 export const reuse = { on: true };
-/** The last replay of a plan as it stands, with the whole text of the world it began from: one bot after another asks the same. Kept as text, so no reader can change what the next one gets. */
-let last: { s: Scenario; text: string; answer: string } | null = null;
+/** The last replay of a plan as it stands, keyed by scenario and the full replay-relevant state text (everything except minutes, shortages, harvests, seat readyStage, actual.stock, and non-transit receipts). Kept isolated so no reader can mutate what the next one gets. */
+let last: { s: Scenario; text: string; w: WorldState; trace: Trace; from: number; rounds: number } | null = null;
 /** Changes nothing first: the plan as it stands. */
 export const asItStands = (): void => {};
 
@@ -35,17 +35,21 @@ export const asItStands = (): void => {};
 export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void = asItStands, bump: Bump | null = null): Replay {
   // The minutes and old receipts have no part in a forecast.
   // Nor has who is ready, so that the next bot finds the replay of the one before.
-  const text = JSON.stringify({
-    ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), seats: state.seats.map((x) => ({ ...x, readyStage: -1 })),
-    actual: { ...state.actual, stock: state.reported.stock }, receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)),
-  });
-  // Everything below follows from the scenario and this text, unless something is changed first or a limit is raised.
   const plain = reuse.on && prepare === asItStands && !bump;
-  if (plain && last?.s === s && last.text === text) {
-    const { w, trace, from, rounds } = JSON.parse(last.answer) as Omit<Replay, 'c'> & { w: WorldState };
-    return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from, rounds };
+  let text = '';
+  if (plain) {
+    text = JSON.stringify({
+      ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), seats: state.seats.map((x) => ({ ...x, readyStage: -1 })),
+      actual: { ...state.actual, stock: state.reported.stock }, receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)),
+    });
+    // Everything below follows from the scenario and this text, unless something is changed first or a limit is raised.
+    if (last?.s === s && last.text === text) {
+      const w = copy(last.w);
+      const trace = copy(last.trace);
+      return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from: last.from, rounds: last.rounds };
+    }
   }
-  const w = JSON.parse(text) as WorldState;
+  const w = cloneWorldForReplay(state);
   const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
   const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
   if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
@@ -57,7 +61,7 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
     c.ev.length = 0;
     closeRound(c, workRound(c));
   }
-  if (plain) last = { s, text, answer: JSON.stringify({ w, trace, from, rounds }) };
+  if (plain) last = { s, text, w: copy(w), trace: copy(trace), from, rounds };
   return { c, trace, from, rounds };
 }
 
@@ -379,8 +383,8 @@ export function outlook(state: WorldState, s: Scenario, prepare: (c: Ctx) => voi
   }
   keys.sort((a, b) => a.round - b.round || a.region - b.region || a.good - b.good);
   // The state the remedies speak of is the one with the draft in it.
-  const desk: Ctx = { ...run.c, w: copy(state), ev: [], trace: null };
-  if (keys.length > 0 || state.works) prepare(desk);
+  const desk: Ctx = prepare === asItStands ? { ...run.c, w: state, ev: [], trace: null } : { ...run.c, w: copy(state), ev: [], trace: null };
+  if (prepare !== asItStands && (keys.length > 0 || state.works)) prepare(desk);
   const cards = keys.map((k): ShortageCard => {
     const now = run.trace.missed.filter((m) => m.round === k.round && m.region === k.region && m.good === k.good);
     const short = now.reduce((n, m) => n + m.short, 0);
