@@ -639,25 +639,55 @@ ahead of time, since a train is late or it is not. What is worked by hand
 the way a train takes. Its gangs may lay a siding in another district, and repair a
 damaged stretch even after a Congress that agreed nothing.
 
-**Who can win.** Seeds 1 to 30, from `SWEEP=30 corepack pnpm exec vitest run
-tests/sim/grain-line-sweep.test.ts --silent=false`; the suite plays a small sample. The scripts of the
-careful people are in `tests/sim/people.ts`: each does the daily work as a bot would, and
-adds the one or two things that a bot does not settle with the others.
+**Who can win.** From `SWEEP=30 corepack pnpm exec vitest run
+tests/sim/grain-line-sweep.test.ts --silent=false`; the suite plays a small sample. The
+scripts of the careful people are in `tests/sim/people.ts`: each does the daily work as a
+bot would, and adds the one or two things that a bot does not settle with the others. The
+game was tuned on seeds 1 to 30. Seeds 31 to 60 (`SWEEP_FROM=31`) are for checking only.
+Games won of 30, on 2026-12-28:
 
-| Seat | Idle person, three bots | Careful person, three bots |
-|---|---|---|
-| Plain | 0 of 30 | 29 of 30 |
-| Harbour | 0 of 30 | 27 of 30 |
-| Works | 0 of 30 | 30 of 30 |
-| Junction | 0 of 30 | 25 of 30 |
+| Who plays | Target | Seeds 1 to 30 | Seeds 31 to 60 |
+|---|---|---|---|
+| Idle Plain, three bots | 7 at most | 0 | 0 |
+| Idle Harbour, three bots | 7 at most | 0 | 0 |
+| Idle Works, three bots | 7 at most | 0 | 0 |
+| Idle Junction, three bots | 7 at most | 0 | **8, missed** |
+| Careful Plain, three bots | 23 at least | 29 | 30 |
+| Careful Harbour, three bots | 23 at least | 27 | 24 |
+| Careful Works, three bots | 23 at least | 30 | 30 |
+| Careful Junction, three bots | 23 at least | 25 | 28 |
+| Careful Plain by the railhead, three bots | 16 at least | 30 | 30 |
+| Four bots | 6 to 12 | 8 | 7 |
+| Four scripted people, the kitchens | 16 at least | 30 | 30 |
+| Four scripted people, the railhead | 16 at least | 23 | 23 |
 
-Four bots alone win 8 of 30. Four scripted people win 30 of 30 by the kitchens and 23 of
-30 by the railhead. No careful person with three bots won by the railhead: that route
-needs several people to agree.
+**Why an idle Junction wins 8 of 30 on the fresh seeds.** It is the weather drawn, and the
+rules work as written. The code before the bots learned to back a railhead and to answer
+asks wins the same 8 games. Every stretch of line is the Junction's, so only that seat may
+repair one. The bank washes out in one summer of four (invented odds); with nobody at the
+Junction it stays down to the end, and every game with a washout was lost: 20 of 20 here, 23
+of 23 on seeds 1 to 30. No washout in four summers has a chance of 32 in 100, and came 10
+and 7 times. Of those 10 games 8 were won, of those 7 none. All 8 won games had two covered
+stores by round 8; none of the 9 lost ones did, and 8 of the 9 lost grain to rain in the
+open in year three. The two won games looked at in detail lost none after year two. So the
+stores go with the result; no game was replayed with only the stores changed to prove it.
+Over both sets it is 8 of 60, but the target is set for each set, and on the fresh one it
+is missed.
 
-The game was tuned on seeds 1 to 30. On seeds 31 to 60 (`SWEEP_FROM=31`), not used for
-tuning, the careful person won 30 (Plain), 25 (Harbour), 30 (Works) and 28 (Junction) of
-30, four bots 7, the kitchens 30 and the railhead 23. The idle person was not run on them.
+**Bots and a railhead.** Bots do not start one. When a person marks one out, or lays the
+siding for it, each bot replays the rounds ahead with and without it
+(`src/sim/backing.ts`) and backs it with the kit, masonry, steel, gangs, votes and
+signatures, unless it cannot be ready for its kit, a week would pass the rule, or people
+would miss more meals than under the plan as it stands. "By the railhead" in the table
+means won, with the railhead at work in round 4; the second kit then gives a kitchen in
+round 8, so it is a win with both. It costs meals first: about 11 to 17 district shares
+are missed in years one and two, where kitchens first miss few. The bots compare with
+sending no kit, not with kitchens first.
+
+**Bots and asks for trains** (`src/sim/dispatch.ts`). The Junction bot answers every open
+ask in its round, and the other bots may ask a Junction that a person plays. Where asks
+contradict each other, the one that feeds people best goes first, then the one with fewer
+late trains, then the lower seat; the rest are refused.
 
 **The week, as ruled.** A shorter week may grow to relieve a longer one, up to the average
 of the opening weeks: 9.8 shifts, over all crews, women and men together, paid and unpaid.
@@ -668,8 +698,15 @@ A week that opened above it may not be longer than it was. It is judged in the l
 definitions stay for the campaign, and `tests/sim/weeks-and-shops.test.ts` keeps them working.
 
 **Open.** For the owner or the lead to settle:
-- *The railhead needs more than one person.* Beside three bots nobody has won by it in our
-  scripts: the bots at the Harbour and the Works send the first two kits to kitchens.
+- *An idle Junction wins too often on seeds 31 to 60:* 8 of 30, where a quarter is the
+  limit. Nothing was tuned on those seeds to hide it. In a game
+  with no washout the three bots can win without a Junction. Whether that is wrong, or the
+  limit should be judged over more seeds, is not settled.
+- *The railhead beside bots costs meals early.* It wins, but people go short in years one
+  and two. Whether bots should weigh it against kitchens first is not settled.
+- *Why a bot backs or refuses a railhead.* The reason of its vote is shown. The reason for
+  sending the kit, or for keeping it back, is not kept in the state, so the screen cannot
+  show it.
 - *The price of the other crop.* Only the two shifts are charged. The promise that the
   common plan takes the crop, and the pledges to other cities, are words: no command and
   no row carries them.
