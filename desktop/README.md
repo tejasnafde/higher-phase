@@ -11,7 +11,8 @@ corepack pnpm desktop:install  # once: Electron and the packager
 corepack pnpm desktop:mac      # Apple silicon and Intel
 corepack pnpm desktop:win      # Windows x64, works from a Mac too
 ```
-Both build the game first. The files land in `release/`, which git ignores:
+Both build the game first. The compression level is in `electron-builder.env`.
+The files land in `release/`, which git ignores:
 
 | File | What it is |
 |---|---|
