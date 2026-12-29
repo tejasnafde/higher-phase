@@ -150,9 +150,9 @@ function makeRoom(d: Desk): void {
     const goods = due.reduce<number>((n, o) => n + (o.terms.kind === 'delivery' && o.terms.to === region ? at(o.terms.byRound, place) : 0), 0);
     const act = heldBack(d.c, region, place, kits + goods);
     if (!act) continue;
-    // A kit was weighed when the building was begun. A building can wait a round for its goods; people cannot wait for theirs.
-    const costs = kits > 0 ? 0 : cost(d, act);
-    if (costs <= 0) d.plan(act);
+    // A kit was weighed when the building was begun. In the first year a roof or a frame comes before a full train: it stands
+    // for all the years after, and there is grain in store. Later a building can wait a round for its goods; people cannot wait for theirs.
+    if (kits > 0 || round < d.s.length.roundsPerYear || cost(d, act) <= 0) d.plan(act);
   }
 }
 

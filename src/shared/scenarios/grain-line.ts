@@ -380,7 +380,7 @@ export const grainLine: Scenario = {
   // The people whom a load feeds are computed in brief 09, section 4: 50,000 t at the 60 kg a year of the ration. The need and
   // what stands in the plan at the opening are invented. A store of two loads is what Borivali opens with.
   spare: {
-    good: GOOD.grain, from: SITE.mandi, path: PATH.oldLine, need: fx(14), opening: { cities: fx(0.5), store: fx(2) }, peoplePerLoad: 833000,
+    good: GOOD.grain, from: SITE.mandi, path: PATH.oldLine, need: fx(15), opening: { cities: fx(0.5), store: fx(2) }, peoplePerLoad: 833000,
     store: { site: SITE.borivali, service: SERVICE.grainTrain, holds: fx(2) },
     source: 'The need of other cities is invented for this scenario. The people a load feeds: 50,000 tonnes at 60 kg a person a year, the ration of the National Food Security Act (docs/research/09, section 4).',
   },
