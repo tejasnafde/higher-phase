@@ -13,7 +13,7 @@ import { closeRound, countKits } from './close';
 import { decode, encode, hashBytes } from './codec';
 import { applyCommand } from './commands';
 import { leaveCongressStage, openCongress, sessionAt } from './congress';
-import { outlook } from './planner';
+import { asItStands, outlook } from './planner';
 import { workRound } from './round';
 import { runTrains, timetable } from './trains';
 import { openConditions, settleConditions } from './conditions';
@@ -37,7 +37,7 @@ function beforeDispatch(c: Ctx): void {
 /** The cards for the plan as it stands. */
 function refresh(c: Ctx): void {
   const { works } = c.w;
-  const seen = c.w.clock.phase === 'ended' ? { cards: [], stalls: [], ready: [] } : outlook(c.w, c.s, () => {});
+  const seen = c.w.clock.phase === 'ended' ? { cards: [], stalls: [], ready: [] } : outlook(c.w, c.s, asItStands);
   c.w.shortages = seen.cards;
   if (!works) return;
   works.stalls = seen.stalls;

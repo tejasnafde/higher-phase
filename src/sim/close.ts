@@ -7,7 +7,7 @@ import { weekPerCrew } from '../shared/opening';
 import type { AppealState, HarvestRecord, PledgeState, SiteReport } from '../shared/state';
 import type { GroupDef } from '../shared/scenario';
 import type { RotaLine } from '../shared/terms';
-import { addStock, at, copy, depotOf, F, holds, homeShare, minute, ONE, recipesAt, shiftsOf, stockAt, stopsOf, trainedCrews, type Ctx } from './base';
+import { addStock, at, copy, depotOf, F, holds, homeShare, isCrop, minute, ONE, recipesAt, shiftsOf, stockAt, stopsOf, trainedCrews, type Ctx } from './base';
 import { isOpenBuilding, needsBuilding, typeOf } from './buildings';
 import { yieldTimes } from './conditions';
 import { judge } from './measure';
@@ -92,7 +92,7 @@ function post(c: Ctx, rw: RoundWork): void {
       const ordinary = yieldOf(c, recipe, o.good, o.amount, run.runs);
       const harvest = harvests.find((h) => h.site === run.site && h.good === o.good);
       let made = ordinary;
-      if (harvest && isCrop(c, def.id, o.good)) {
+      if (harvest && isCrop(s, def.id, o.good)) {
         const grown = Math.floor((ordinary * yieldTimes(c, def.id, o.good)) / ONE);
         harvest.crops.push({ process: def.id, runs: run.runs, ordinary: F(ordinary), grown: F(grown) });
         made = grown;
@@ -116,16 +116,9 @@ function post(c: Ctx, rw: RoundWork): void {
   countKits(c);
 }
 
-/** Whether what a process makes of a good is a crop: the weather bears on it. */
-const isCrop = (c: Ctx, process: ProcessId, good: GoodId): boolean => (c.s.conditions ?? []).some((d) => d.steps.some((x) => x.effects.some((e) => e.kind === 'yield' && e.process === process && e.good === good)));
 /** An empty record for every crop that could be brought in this round. */
-function harvestsOf(c: Ctx, round: number): HarvestRecord[] {
-  const { s } = c;
-  return s.sites.flatMap((x) => s.goods.flatMap((g): HarvestRecord[] => (x.capacity.some(({ process }) => {
-    const p = at(s.processes, process);
-    return inSeason(s.length, p.season, round) && isCrop(c, process, g.id) && p.outputs.some((q) => q.good === g.id);
-  }) ? [{ round, site: x.id, good: g.id, crops: [] }] : [])));
-}
+const harvestsOf = (c: Ctx, round: number): HarvestRecord[] => c.ix.crops.filter((x) => x.seasons.some((n) => inSeason(c.s.length, n, round)))
+  .map(({ site, good }) => ({ round, site, good, crops: [] }));
 
 /** Keeps one kit in the books for each whole kit in a store. */
 export function countKits(c: Ctx): void {

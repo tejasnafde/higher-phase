@@ -102,6 +102,23 @@ With both prototypes in, 152 regions gained 1.73 to 1.77x on three EPYC 9V74 mac
 
 **2. Copy the state without writing it as text** (139da03 to f6b5176). Not proposed. It gained 7 to 9% at 4 regions. At 16 the three machines gave 0%, 3% slower and 1% faster; at 64, 11% slower, 0% and 0%. It is reverted on this branch.
 
+## Steps 2 and 3, before and after
+
+73eb02f to 0a75b5d, bots in every seat, three runs of each version on each machine, versions taking turns. State hashes are equal in every round both reached: all 75 of five whole games of the real grain line, and the first 97 to 130 of 160 at 16 regions, where the old version ran out of its 12 minutes.
+
+| Workload | Processor | Before, median / worst | After, median / worst | Gain | Longest turn, median before / after |
+|---|---|---|---|---|---|
+| Grain line, five games | Xeon 6975P-C | 12.90 / 12.90 s | 9.38 / 9.49 s | 1.38x | 259 / 211 ms |
+| same | Xeon 6975P-C, second machine | 12.85 / 13.07 s | 9.32 / 9.34 s | 1.38x | 260 / 208 ms |
+| same | EPYC 9V45 | 10.89 / 10.93 s | 8.09 / 8.28 s | 1.34x | 238 / 204 ms |
+| 16 regions, 130 rounds | Xeon 6975P-C | 717 / 722 s | 306 / 311 s | 2.34x | 5.4 / 2.4 s |
+| 16 regions, 97 rounds | EPYC 7763 | 718 / 724 s | 316 / 316 s | 2.27x | 7.1 / 3.4 s |
+| 16 regions, 118 rounds | EPYC 9V74 | 704 / 721 s | 312 / 313 s | 2.26x | 5.8 / 2.7 s |
+
+- **What is looked up:** which crops a site can bring in, plots by ground, sites that lose work to buildings, and once for each call what stands on a ground.
+- **What is reused:** only the last replay of the plan as it stands. At 4 regions half of those questions repeat, and one kept answer catches nearly all of them. Keeping every replay was 3 to 5% slower at 4 regions and 1% faster at 16.
+- **What is left:** about three quarters of the replays still played try an act first, and only about one in ten of those repeats. Only step 6 makes them cheaper.
+
 ## The ladder
 
 In order of gain for effort. All gains are estimates unless marked.
@@ -109,8 +126,7 @@ In order of gain for effort. All gains are estimates unless marked.
 | Step | Gain | Effort | Before the campaign? |
 |---|---|---|---|
 | 1. Remember late trains | 1.85x at 16 regions, 2.1 to 2.3x at 64 (**measured**) | done, 21 lines | **Yes** |
-| 2. Look up buildings, reliefs and lost shares by index | 1.3x at 64, about 2x at 300 | days | **Yes** |
-| 3. Reuse a replay already made from the same world | 1.4 to 1.8x (32 to 46% repeat) | days | **Yes** |
+| 2 and 3. Look up by index; reuse a replay already made from the same world | together 1.34 to 1.38x at 4 regions, 2.3x at 16 (**measured**) | done | **Yes** |
 | 4. Sim in one Web Worker behind `Session` | no speed; removes the freeze | about a week | **Yes** |
 | 5. Only the host runs the bots and sends their commands | no speed; the slowest peer no longer sets the pace | about a week, with host migration | **Yes** |
 | 6. Replay only the regions an act touches | about 15x at 16, more above | weeks; the hard one | **Yes: it shapes the state** |
