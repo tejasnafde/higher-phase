@@ -25,7 +25,8 @@ export function livesOf(env: Game): { group: number; sex: Sex; was: Week; now: W
   })).sort((a, b) => b.was.all - a.was.all || a.group - b.group);
 }
 
-const than = (change: Fixed): string => (change === 0 ? 'as before' : `${fig(Math.abs(change) as Fixed)} ${change < 0 ? 'shorter' : 'longer'}`);
+/** Less than a hundredth of a shift off a week shows as no change. Any more on it is said. */
+const than = (change: Fixed): string => (change <= 0 && change > -10 ? 'as before' : `${fig(Math.abs(change) as Fixed)} ${change < 0 ? 'shorter' : 'longer'}`);
 
 /** Unpaid work at home of all women or all men, in shifts a week. */
 const atHome = (weeks: readonly (readonly RotaLine[])[], sex: Sex): Fixed => sum(weeks.flatMap((w) => w.filter((l) => l.sex === sex && l.kind !== 'assigned').map((l) => l.shifts)));
