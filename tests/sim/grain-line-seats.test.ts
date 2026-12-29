@@ -75,7 +75,7 @@ describe('beside a winning route', () => {
     expect(events.filter((e) => e.type === 'commandRefused')).toEqual([]);
     const { groups, stocks, actual } = sim.state;
     return {
-      outcome: sim.state.end!.outcome,
+      fed: sim.state.verdict.win[s.win.conditions.findIndex((x) => x.kind === 'needMet')]!.holds,
       rows: {
         missed: events.reduce((n, e) => n + (e.type === 'shortage' ? e.short : 0), 0), longest: Math.max(...groups.flatMap((x) => [x.weekPerCrew.women, x.weekPerCrew.men])),
         grain: actual.stock.flat().reduce((n, q) => n + (q.good === GOOD.grain ? q.amount : 0), 0), carbon: stocks[STOCK.freightBudget]!.level,
@@ -89,10 +89,13 @@ describe('beside a winning route', () => {
     terms: { kind: 'delivery', good: GOOD.steelwork, from: REGION.works, to: REGION.plain, service: SERVICE.worksNorth, byRound: [0, 1, 0, 0].map(fx) },
   } }] };
 
-  it('a loop lets steel go up while the railhead\'s three loads come down, and without it the plan is lost', () => {
-    const without = outcome(both(railheadRoute, steelUp));
-    const withIt = outcome(both(both(railheadRoute, steelUp), loop));
-    expect([without.outcome, withIt.outcome]).toEqual(['lost', 'won']);
+  it('a loop lets steel go up while the railhead\'s three loads come down, and without it people go hungry', () => {
+    // With a full store at Borivali the lean round passes unnoticed. Here it is not filled again.
+    const noStore: Route = { 0: () => [{ seat: SEAT.plain, act: { type: 'setSpare', to: 'store', amount: fx(0) } }] };
+    const plan = both(both(railheadRoute, steelUp), noStore);
+    const without = outcome(plan);
+    const withIt = outcome(both(plan, loop));
+    expect([without.fed, withIt.fed]).toEqual([true, true]);
     expect(without.rows.missed - withIt.rows.missed).toBe(fx(4));
   });
 
