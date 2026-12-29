@@ -146,9 +146,12 @@ vec3 hazeAlong(vec3 d) {
 float fogAt(vec3 at) {
   vec2 run = uFogOn.zw - uFogOn.xy, to = at.xz - uFogOn.xy;
   float off = length(to - run * clamp(dot(to, run) / dot(run, run), 0.0, 1.0));
-  if (off > 2300.0) return 0.0;
-  float ragged = texture2D(uClouds, at.xz / 2900.0 - vec2(uWind * 0.0016, 0.0)).g;
-  return uFog * smoothstep(2300.0, 700.0, off + (ragged - 0.5) * 1300.0) * exp(-max(at.y, 0.0) / 90.0);
+  float fog = 0.0;
+  if (off <= 2300.0) {
+    float ragged = texture2D(uClouds, at.xz / 2900.0 - vec2(uWind * 0.0016, 0.0)).g;
+    fog = uFog * smoothstep(2300.0, 700.0, off + (ragged - 0.5) * 1300.0) * exp(-max(at.y, 0.0) / 90.0);
+  }
+  return fog;
 }
 // Dust hangs low: the higher the eye, the thinner the air it looks through.
 vec3 throughAir(vec3 c, vec3 at) {
@@ -165,23 +168,29 @@ vec3 throughAir(vec3 c, vec3 at) {
 float taps(sampler2DShadow map, vec3 p) {
   float e = 1.0 / uShadowSize;
   float a = texture(map, p);
-  if (uSpare > 0.5) return a;
-  a += texture(map, p + vec3(1.3 * e, 0.5 * e, 0.0));
-  a += texture(map, p + vec3(-0.5 * e, 1.3 * e, 0.0));
-  a += texture(map, p + vec3(-1.3 * e, -0.5 * e, 0.0));
-  a += texture(map, p + vec3(0.5 * e, -1.3 * e, 0.0));
-  return a * 0.2;
+  if (uSpare <= 0.5) {
+    a += texture(map, p + vec3(1.3 * e, 0.5 * e, 0.0));
+    a += texture(map, p + vec3(-0.5 * e, 1.3 * e, 0.0));
+    a += texture(map, p + vec3(-1.3 * e, -0.5 * e, 0.0));
+    a += texture(map, p + vec3(0.5 * e, -1.3 * e, 0.0));
+    a *= 0.2;
+  }
+  return a;
 }
+// One way out: Direct3D takes a value returned from within a branch for one that may be missing.
 float sunOn(vec3 at, vec3 n) {
+  float lit = 1.0;
   float slope = 1.0 - clamp(dot(n, uSun), 0.0, 1.0);
   vec3 p = (uShadowFrom0 * vec4(at + n * uShadowTexel.x * (0.6 + 1.6 * slope), 1.0)).xyz;
   vec2 e = abs(p.xy - 0.5);
-  if (max(e.x, e.y) < 0.49 && p.z < 1.0) return taps(uShadow0, p);
-  p = (uShadowFrom1 * vec4(at + n * uShadowTexel.y * (0.6 + 1.6 * slope), 1.0)).xyz;
-  e = abs(p.xy - 0.5);
-  float edge = smoothstep(0.42, 0.495, max(e.x, e.y));
-  if (edge >= 1.0 || p.z >= 1.0) return 1.0;
-  return mix(texture(uShadow1, p), 1.0, edge);
+  if (max(e.x, e.y) < 0.49 && p.z < 1.0) lit = taps(uShadow0, p);
+  else {
+    p = (uShadowFrom1 * vec4(at + n * uShadowTexel.y * (0.6 + 1.6 * slope), 1.0)).xyz;
+    e = abs(p.xy - 0.5);
+    float edge = smoothstep(0.42, 0.495, max(e.x, e.y));
+    if (edge < 1.0 && p.z < 1.0) lit = mix(texture(uShadow1, p), 1.0, edge);
+  }
+  return lit;
 }
 // Thin cloud passes over the plain; the land under it is a shade cooler.
 float cloudOver(vec3 at) {

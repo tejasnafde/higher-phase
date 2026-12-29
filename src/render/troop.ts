@@ -3,7 +3,7 @@
 // they run.
 import type { InstancedBufferAttribute, InstancedMesh, Vector4 } from 'three';
 import type { Palette } from './palette';
-import { crowd, inside, send, type Model } from './scatter';
+import { crowd, disband, inside, send, type Model } from './scatter';
 import { MOVERS_SEEN, type Stage } from './stage';
 
 export class Troop {
@@ -58,5 +58,5 @@ export class Troop {
     for (let l = 0; l < this.meshes.length; l += 1) send(this.meshes[l] as InstancedMesh, this.counts[l] as number);
     if (this.shade) send(this.shade, this.shaded);
   }
-  dispose(): void { for (const m of [...this.meshes, this.shade]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.dispose(); } }
+  dispose(): void { for (const m of [...this.meshes, this.shade]) if (m) disband(m); }
 }

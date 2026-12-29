@@ -161,7 +161,7 @@ export class Stage {
       fragmentShader: /* glsl */ `
         varying vec2 vUv;
         uniform sampler2D uDepth; uniform mat4 uBack; uniform vec2 uRange; uniform vec2 uScale; uniform vec2 uTexel; uniform vec2 uShare;
-        float away(vec2 uv) { float d = texture2D(uDepth, clamp(uv, 0.0, 1.0) * uShare).r * 2.0 - 1.0; return 2.0 * uRange.x * uRange.y / (uRange.y + uRange.x - d * (uRange.y - uRange.x)); }
+        float away(vec2 uv) { float d = textureLod(uDepth, clamp(uv, 0.0, 1.0) * uShare, 0.0).r * 2.0 - 1.0; return 2.0 * uRange.x * uRange.y / (uRange.y + uRange.x - d * (uRange.y - uRange.x)); }
         vec3 point(vec2 uv) { float z = away(uv); vec4 p = uBack * vec4(uv * 2.0 - 1.0, 1.0, 1.0); return p.xyz / -p.z * z; }
         void main() {
           // From the middle of a pixel of the full picture; between two, neighbours fall together and draw lines.

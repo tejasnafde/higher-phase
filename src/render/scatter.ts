@@ -71,6 +71,16 @@ export function crowd(name: string, kind: Finish, geometry: BufferGeometry, mate
   scene.add(mesh);
   return mesh;
 }
+/** What a crowd has to itself. The rest of its form belongs to the model, and others of the same model are drawn from it. */
+const OWN: ReadonlySet<string> = new Set(['iTint', 'iWalk']);
+/** Takes a crowd down and frees what is its own. To free the whole form would take the corners away from every other crowd of the model. */
+export function disband(mesh: InstancedMesh): void {
+  mesh.removeFromParent();
+  for (const key of Object.keys(mesh.geometry.attributes)) if (!OWN.has(key)) mesh.geometry.deleteAttribute(key);
+  mesh.geometry.setIndex(null);
+  mesh.geometry.dispose();
+  mesh.dispose();
+}
 /** Sends the first `count` of a crowd to the GPU. */
 export function send(mesh: InstancedMesh, count: number): void {
   mesh.count = count;
@@ -319,12 +329,7 @@ class Flock {
   }
   hide(): void { for (const m of [...this.meshes, ...this.shade, this.veil]) if (m) { m.count = 0; m.visible = false; } }
   dispose(): void {
-    for (const m of [...this.meshes, ...this.shade, this.veil]) {
-      if (!m) continue;
-      m.removeFromParent();
-      m.geometry.dispose();
-      m.dispose();
-    }
+    for (const m of [...this.meshes, ...this.shade, this.veil]) if (m) disband(m);
   }
 }
 
