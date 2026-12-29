@@ -28,3 +28,8 @@ where these were missing.
   Socialism.
 - (2026-12-29) Xi Jinping, The Governance of China, and the recent five-year plans. Allende's speeches on the
   nationalised plants. The campaign theory cites both cases from general knowledge only.
+- (2026-12-30, for brief 19) Marx, Grundrisse, MIA chapters 13 and 14 (the "Fragment on Machines"; the corpus has only chapter
+  9), and Capital vol. 3, ch. 13 to 15, 23 and 48. Braverman, Labor and Monopoly Capital. Noble, Forces of Production.
+  Pasquinelli, The Eye of the Master. Dyer-Witheford, Kjosen and Steinhoff, Inhuman Power. Benanav, Automation and the Future of
+  Work, and his 2025 essays in New Left Review. Bastani, Fully Automated Luxury Communism. Glushkov's own writings on OGAS.
+  Gray and Suri, Ghost Work. A Chinese Marxist book on AI and labour.
