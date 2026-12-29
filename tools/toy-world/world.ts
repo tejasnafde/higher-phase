@@ -618,7 +618,7 @@ function splitDay(s: State, i: number, paid: number, unpaid: number, equal: numb
 function needHours(s: State, i: number): [number, number] {
   let paid = 0, unpaid = 0
   for (let b = 0; b <= CLOTH; b++) {
-    let h = F.hand[b]! - div(F.save[b]! * s.cover[i * B + b]!, 1000)
+    let h = div(F.hand[b]! * pace.hand, 1000) - div(F.save[b]! * s.cover[i * B + b]!, 1000)
     if (b === CARE) h = div(h * need(s, i, CARE), s.adults[i]!)
     const free = div(h * F.unpaidPart[b]!, 1000)
     unpaid += free; paid += h - free

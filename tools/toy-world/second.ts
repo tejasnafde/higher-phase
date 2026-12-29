@@ -51,24 +51,24 @@ if (what === 'search') {
   if (which !== 'base') {
     const aim = kept.base!.hard
     for (let turn = 0; turn < 2; turn++) { // set the pace, tune the player at that pace, set it again
-      let lo = 400, hi = 3200
-      while (hi - lo > 20) { pace.kits = (lo + hi) >> 1; if (at(careful(toKnobs(player.row))) > aim) lo = pace.kits; else hi = pace.kits }
-      pace.kits = hi
+      let lo = 700, hi = 1300
+      while (hi - lo > 2) { pace.hand = (lo + hi) >> 1; if (at(careful(toKnobs(player.row))) > aim) hi = pace.hand; else lo = pace.hand }
+      pace.hand = lo
       player = search(carefuls, tune, 1500, 5 + turn, [fit(player.row)])
     }
   }
   const hard = at(careful(toKnobs(player.row)))
-  console.log(`${which} ${JSON.stringify(flags)}: pace ${pace.kits}, player on pace worlds ${h(hard)} h (base ${h(kept.base?.hard ?? hard)}), knobs ${JSON.stringify(toKnobs(player.row))}`)
+  if (which !== 'base' && Math.abs(hard - kept.base!.hard) > 15) throw new Error(`${which} is not as hard as base: ${h(hard)} against ${h(kept.base!.hard)} at hand ${pace.hand}`)
+  console.log(`${which} ${JSON.stringify(flags)}: hours by hand ${pace.hand}, player on pace worlds ${h(hard)} h (base ${h(kept.base?.hard ?? hard)}), knobs ${JSON.stringify(toKnobs(player.row))}`)
   const best = allRules().map(r => ({ r, v: mean(all(tune, rule(r)).map(g => g.mark)) })).sort((a, b) => a.v - b.v)[0]!.r
   const fixed = search(schedules(tune, toKnobs(player.row)), tune, games, 11, [fit(first.fixed.row)], s => console.log('  schedule', s))
-  const now = { ...read() }
-  now[which] = { pace: pace.kits, hard, fixed, player, rule: best }
-  if (variant.plant) now[which].still = search({ ...carefuls, tops: carefuls.tops.map((t, k) => (k === 9 ? 1 : t)), starts: () => [Int32Array.from(player.row, (x, k) => (k === 9 ? 0 : x))] }, tune, 1500, 9)
-  writeFileSync(FILE, JSON.stringify(now))
+  const mine: Kept = { pace: pace.hand, hard, fixed, player, rule: best }
+  if (variant.plant) mine.still = search({ ...carefuls, tops: carefuls.tops.map((t, k) => (k === 9 ? 1 : t)), starts: () => [Int32Array.from(player.row, (x, k) => (k === 9 ? 0 : x))] }, tune, 1500, 9)
+  writeFileSync(FILE, JSON.stringify({ ...read(), [which]: mine })) // read again now: another search may have written meanwhile
   console.log(`${which}: schedule ${fixed.score} (${fixed.games} games, ${fixed.rows} plans, ${fixed.starts} starts), player ${player.score}, rule ${RULES[best.kind]} ${JSON.stringify(best)}`)
 } else {
   const k = read()[which]!, knobs = toKnobs(k.player.row), worlds = judgingWorlds(40), p = careful(knobs), fixed = schedule(fit(k.fixed.row)), simple = rule(k.rule)
-  pace.kits = k.pace
+  pace.hand = k.pace
   const x: Hands = { fixed, knobs, worlds, think: 24 }
   if (what === 'tests') {
     for (const v of eleven(x, 6)) console.log(`${v.n} ${v.name}: ${v.verdict.toUpperCase()}. ${v.number}`)
@@ -79,7 +79,7 @@ if (what === 'search') {
     const a = all(worlds, fixed), b = all(worlds, p), c = all(worlds, simple), t = all(worlds, thinker(p, makeWorld(9001)))
     const line = (n: string, r: Result[], w = '') => console.log(`${n}: average ${h(mean(scores(r)))}, middle ${h(mid(scores(r)))}, wins own clocks ${pct(r.filter(g => g.end.wonApart[0]).length, 40)}, together ${pct(r.filter(g => g.end.wonTogether[0]).length, 40)}, one year ${pct(r.filter(g => g.end.wonYear[0]).length, 40)}, lost ${pct(r.filter(g => g.end.lostAt[0]).length, 40)}${w}`)
     const wa = waited(worlds, fixed), wb = waited(worlds, p), wc = waited(worlds, simple), ws = (w: typeof wa) => `; waited ${h(w.all)} h a day (${NAMES.map((n, i) => `${n} ${h(w.groups[i]!)}`).join(', ')})`
-    console.log(`== ${which}, pace ${k.pace}, player on pace worlds ${h(k.hard)}`)
+    console.log(`== ${which}, hours by hand ${k.pace}, player on pace worlds ${h(k.hard)}`)
     line('fixed plan', a, ws(wa)); line('careful player', b, ws(wb)); line('player who thinks ahead', t); line(`simple rule (${RULES[k.rule.kind]}, ${k.rule.build}/${k.rule.learn}/${k.rule.govern})`, c, ws(wc)); line('hands off', all(worlds, handsOff))
     const strong = gap(scores(a), scores(t)).both > gap(scores(a), scores(b)).both ? t : b
     const g1 = [gap(scores(a), scores(b)), gap(scores(a), scores(t))], g2 = [gap(scores(c), scores(b)), gap(scores(c), scores(t))]

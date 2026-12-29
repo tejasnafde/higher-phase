@@ -173,5 +173,5 @@ export function scaleFigure(name: FigureName, num: number, den: number): void {
 
 /** Three cures to try if a recipe wins, one at a time. All off in the base world. */
 export const variant = { sharp: 0, scarce: 0, blows: 0, ways: 0, differ: 0, plant: 0, spares: 0, question: 0 }
-/** Output of machine shops in 1000 of the figure. Set for each variant so that all are equally hard. */
-export const pace = { kits: 1000 }
+/** In 1000 of the figures: output of machine shops, and hours by hand. Hours by hand are set for each variant so that all are equally hard. */
+export const pace = { kits: 1000, hand: 1000 }

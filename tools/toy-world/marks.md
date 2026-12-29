@@ -21,3 +21,9 @@ averages the same as in the base world, within 0.15 h, on the pace worlds. It is
 | A+B+C | Test 1 and test 1b |
 
 **The third ending.** Every goal must have held for one full year, all at once. No mark: it is reported, not judged.
+
+---
+**Note added 2026-12-30, after the first searches and before any variant was judged. The marks above stand as written.**
+Output of machine shops cannot set the difficulty: the longest day is shortest near 1000 and gets longer on both sides. The first searches of
+A to E ran at 3200, were harder than base by up to 1.5 h, and were thrown away unjudged. Hours by hand set it instead, and
+a search now stops if a variant misses base by more than 0.15 h. Machine shops stay at 1000 everywhere.
