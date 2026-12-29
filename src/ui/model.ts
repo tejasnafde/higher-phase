@@ -112,7 +112,9 @@ export type Effect =
   | { type: 'lobby'; act: (lobby: Lobby) => void }
   | { type: 'leaveLobby' }
   | { type: 'settings'; settings: Settings }
-  | { type: 'quit' };
+  | { type: 'quit' }
+  /** Closes the packaged game itself. */
+  | { type: 'shut' };
 
 export interface Result {
   model: Model;

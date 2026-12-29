@@ -44,7 +44,9 @@ export function titleScreen(env: Env, m: Model, on: string | null): VNode {
       button('Open a room', { id: 'host', x: 0, y: 1, hint: 'Friends join with a code.', confirm: (mm) => ({ model: { ...mm, notice: 'Opening a room.' }, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: env.scenarioKeys[mm.setup.scenario] ?? '', save: null }], sound: 'confirm' }) }, on),
       button('Join a room', { id: 'join', x: 0, y: 2, confirm: (mm) => openPanel(mm, { kind: 'typing', field: 'code', value: mm.setup.code }) }, on),
       button('Saved games', { id: 'saves', x: 0, y: 3, confirm: (mm) => go(mm, { screen: 'saves' }, 'paper') }, on),
-      button('Settings', { id: 'settings', x: 0, y: 4, confirm: (mm) => go(mm, { screen: 'settings' }, 'paper') }, on)));
+      button('Settings', { id: 'settings', x: 0, y: 4, confirm: (mm) => go(mm, { screen: 'settings' }, 'paper') }, on),
+      // A web page is left by closing its tab. The packaged game has the whole screen.
+      /Electron/.test(globalThis.navigator?.userAgent ?? '') ? button('Quit', { id: 'shut', x: 0, y: 5, confirm: (mm) => ({ model: mm, effects: [{ type: 'shut' }] }) }, on) : null));
 }
 
 export function soloScreen(env: Env, m: Model, on: string | null): VNode {
@@ -118,6 +120,7 @@ export function menuPanel(env: Env, m: Model, on: string | null): VNode {
   return h('div.panel', { key: 'menu' }, caption('Menu', 'The shared clock runs on while this is open.'),
     top(0, 'Go on', 'close', (mm) => ({ model: { ...mm, panels: mm.panels.slice(0, -1) }, sound: 'back' })),
     top(1, 'Save this game', 'save', (mm) => openPanel(mm, { kind: 'typing', field: 'save', value: env.scenario && env.state ? cap(roundName(env.scenario.length, env.state.clock.round)).replace(/,/g, '') : '' })),
+    top(1.5, 'Leave the game', 'quit', (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' })),
     ...(inGame(env) ? [
       h('h4', null, 'Full tables'),
       h('div.row', null, ...SHEETS.map((s, n) => button(SHEET_NAMES[s], { id: `table:${s}`, x: (n % 3) * 10, y: 2 + Math.floor(n / 3), confirm: (mm) => go({ ...looking(mm), panels: [], held: null }, { screen: s }, 'paper') }, on))),
@@ -126,8 +129,7 @@ export function menuPanel(env: Env, m: Model, on: string | null): VNode {
         deskOf(m).commands.length > 0 ? button(`Adopt ${plural(deskOf(m).commands.length, 'change')}`, { id: 'adopt', x: 10, y: 4, hint: 'Now it is sent, and it binds.', confirm: (mm) => adopt(mm, env) }, on, 'strong') : null,
         (env.state.conditions?.length ?? 0) > 0 ? button('What may come', { id: 'forecast', x: 20, y: 4, hint: 'The forecast for this round and the two ahead.', confirm: (mm) => openForecast(mm, env) }, on) : null),
     ] : []),
-    h('h4', null, 'Settings'), ...settingsLines(m, on, 5),
-    top(12, 'Leave the game', 'quit', (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' })));
+    h('h4', null, 'Settings'), ...settingsLines(m, on, 5));
 }
 
 // The minutes and the end.

@@ -33,10 +33,9 @@ again for full screen. It remembers what you chose.
 
 
 QUIT
-On the title page, click "Quit" at the bottom right.
+On the title page, choose "Quit", the last line of the menu.
 In a game, click "Menu" at the bottom right, or press M. "Save this game" keeps
-it. Scroll down in the menu to "Leave the game": it goes to the title page, and
-"Quit" is there.
+it. "Leave the game" goes to the title page, and "Quit" is there.
 Cmd+Q closes the game at any time, without saving.
 
 

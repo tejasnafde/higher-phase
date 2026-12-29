@@ -50,7 +50,7 @@ try {
   report('it is the packaged app', await app.evaluate(({ app: a }) => a.isPackaged));
   await wait(3000);
   await page.screenshot({ path: path.join(shots, '1-title.png') });
-  report('the title page has a way out', await page.locator('#shell-quit').isVisible());
+  report('the title page has a way out', await page.locator('[data-f="shut"]').isVisible());
 
   await page.click('[data-f="solo"]');
   await wait(500);
@@ -58,7 +58,7 @@ try {
   await page.click('[data-f="begin"]');
   await page.waitForSelector('.foot', { timeout: 60_000 });
   report('the grain line opens with its build menu', (await page.locator('.builds .entry').count()) > 3);
-  report('Quit is out of the way in a game', !(await page.locator('#shell-quit').isVisible()));
+  report('Quit is out of the way in a game', !(await page.locator('[data-f="shut"]').isVisible()));
   await wait(5000);
   await page.screenshot({ path: path.join(shots, '3-map.png') });
 
@@ -114,7 +114,7 @@ try {
   await wait(500);
   await page.screenshot({ path: path.join(shots, '8-menu.png') });
   await page.click('[data-f="quit"]');
-  report('leaving the game brings Quit back', await page.waitForSelector('#shell-quit', { timeout: 5000 }).then(() => true, () => false));
+  report('leaving the game brings Quit back', await page.waitForSelector('[data-f="shut"]', { timeout: 5000 }).then(() => true, () => false));
 
   // After the log was read, because each refusal writes to it.
   const shut = await page.evaluate(async () => {
@@ -136,7 +136,7 @@ try {
   report('the page is closed in, with sockets open', Object.values(shut).every(Boolean) && page.url().startsWith('app://game/'), JSON.stringify(shut));
 
   // Playwright waits for the refused navigation, so its own click would hang here.
-  await page.evaluate(() => document.getElementById('shell-quit').click());
+  await page.evaluate(() => document.querySelector('[data-f="shut"]').click());
   const end = await run.ended();
   report('Quit closes it', end === 0, String(end));
   console.log(`\n${readFileSync(path.join(profile, 'higher-phase.log'), 'utf8')}`);
@@ -153,7 +153,7 @@ try {
     await run.key('F11');
     await wait(3000);
     report('F11 makes it a window', !(await full()));
-    await run.page.click('#shell-quit', { noWaitAfter: true });
+    await run.page.click('[data-f="shut"]', { noWaitAfter: true });
     report('quits from the window', (await run.ended()) === 0);
     run = await start();
     await wait(3000);
@@ -161,7 +161,7 @@ try {
     await run.key('Enter', ['alt']);
     await wait(3000);
     report('Alt+Enter goes back to full screen', await full());
-    await run.page.click('#shell-quit', { noWaitAfter: true });
+    await run.page.click('[data-f="shut"]', { noWaitAfter: true });
     report('quits from full screen', (await run.ended()) === 0);
     report('full screen is remembered', JSON.parse(readFileSync(path.join(profile, 'window.json'), 'utf8')).fullScreen === true);
   }

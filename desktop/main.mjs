@@ -140,7 +140,6 @@ const HEARD = {
     log('The game did not start: no page was drawn');
     stop('Higher Phase could not start', 'The graphics card did not give the game a picture to draw on. Updating the graphics driver often helps.');
   },
-  quit: () => app.quit(),
 };
 
 /** Says in a window what went wrong, then closes the game. */

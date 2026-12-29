@@ -1,5 +1,5 @@
 // Runs beside the page, which knows nothing of it: watches frames for the log,
-// and adds the one thing a desktop game needs that a web page does not, a way out.
+// and shows what the shell has to say.
 const { ipcRenderer } = require('electron');
 
 const tell = (kind, data) => ipcRenderer.send('page', kind, data);
@@ -13,10 +13,7 @@ function cardOf(canvas) {
 }
 
 const STYLE = `
-  #shell-quit, #shell-say { position: fixed; z-index: 10; right: 52px; font: 400 24px/1.25 'PT Sans Narrow', sans-serif; color: #e6e5dc; background: #11161c; padding: 5px 12px; user-select: none; cursor: default; }
-  #shell-quit { bottom: 60px; }
-  #shell-quit:hover { background: #e6e5dc; color: #11161c; }
-  #shell-say { top: 70px; right: 24px; font-size: 18px; }
+  #shell-say { position: fixed; z-index: 10; top: 70px; right: 24px; font: 400 18px/1.25 'PT Sans Narrow', sans-serif; color: #e6e5dc; background: #11161c; padding: 5px 12px; user-select: none; cursor: default; }
 `;
 
 function add(id, text) {
@@ -36,13 +33,6 @@ window.addEventListener('DOMContentLoaded', () => {
   const style = document.createElement('style');
   style.textContent = STYLE;
   document.head.append(style);
-  const quit = add('shell-quit', 'Quit');
-  quit.setAttribute('role', 'button');
-  quit.addEventListener('click', () => tell('quit'));
-  // On the title page only. In a game the way out is Menu, Leave the game.
-  const showQuit = () => (quit.hidden = !document.querySelector('.ui-host .title'));
-  showQuit();
-  setInterval(showQuit, 200);
 
   let frames = 0;
   let shown = false;

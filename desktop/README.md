@@ -54,9 +54,8 @@ of the file and `npm install playwright-core@1.66.1` beside it are enough.
 - **Full screen** at the first start, then as it was left (`window.json`).
   F11 or Alt+Enter, on a Mac Ctrl+Cmd+F. Escape is the game's "back" and does not
   leave full screen.
-- **Way out:** `preload.cjs` puts "Quit" on the title page, because the game has
-  no such button. In a game: Menu, "Leave the game", then "Quit". A controller
-  cannot reach "Quit"; that needs a button in `src/ui/views/menus.ts`.
+- **Way out:** "Quit" on the title page (`src/ui/views/menus.ts`), shown only in the
+  packaged game. In a game: Menu, "Leave the game", then "Quit".
 - **Log:** `higher-phase.log`, with the run before in
   `higher-phase.previous.log`, at most 1 MB each, in `%APPDATA%\Higher Phase` or
   `~/Library/Application Support/Higher Phase`. Build, system, displays, the

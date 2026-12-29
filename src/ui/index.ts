@@ -190,6 +190,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       case 'leaveLobby': lobby?.leave(); leaveLobby(); break;
       case 'settings': applySettings(e.settings); break;
       case 'quit': session = null; frame = null; problem = null; waitingFor = []; deps.onQuit(); break;
+      case 'shut': window.close(); break;
     }
   }
 
