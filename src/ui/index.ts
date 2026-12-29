@@ -1,5 +1,5 @@
 import type { InputContext } from '../shared/input';
-import type { Frame, Lobby, SaveFile, Session, SessionProblem } from '../shared/net';
+import { type Frame, type Lobby, NetError, type SaveFile, type Session, type SessionProblem } from '../shared/net';
 import type { SeatId } from '../shared/ids';
 import type { CreateUi, GameUi } from '../shared/ui';
 import type { HighlightReason, Insets, ScreenPoint, Target, ViewState } from '../shared/view';
@@ -15,7 +15,7 @@ import { buildPage, isSheet, radialItems, type Page } from './page';
 import { readSaves, readSettings, rowOf, writeSaves, writeSettings } from './saves';
 import { addNews, newsOf } from './news';
 import { step } from './step';
-import { PROBLEM, REFUSED } from './words';
+import { PROBLEM, REFUSED, UPDATE } from './words';
 import type { VNode } from './vnode';
 import './ui.css';
 
@@ -97,6 +97,11 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   let brought = '';
   let strips: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
 
+  // Only the packaged game has a shell around it.
+  const { shell } = window as { shell?: { update(): keyof typeof UPDATE | null; onUpdate(fn: () => void): void; restart(): void } };
+  const news = (): string | null => { const how = shell?.update(); return how ? UPDATE[how] : null; };
+  shell?.onUpdate(() => { dirty = true; });
+
   const host = document.createElement('div');
   host.className = 'ui-host';
   root.append(host);
@@ -112,14 +117,14 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
-    saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, waitingFor, hit, cursor,
+    saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, update: news(), waitingFor, hit, cursor,
     pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
     project: (t) => deps.renderer.project(t), projectCell: (g, x, y) => deps.renderer.projectCell?.(g, x, y) ?? null, bearing: (t) => deps.renderer.bearing?.(t) ?? null,
     ground: deps.renderer.camera?.ground ?? null,
     clear: { left: strips.left, top: strips.top, right: window.innerWidth - strips.right, bottom: window.innerHeight - strips.bottom },
   });
 
-  const fail = (p: SessionProblem): void => { problem = PROBLEM[p]; dirty = true; };
+  const fail = (p: SessionProblem): void => { problem = (p === 'versionDiffers' || p === 'olderThanHost') && news() ? `${PROBLEM[p]} ${news()}` : PROBLEM[p]; dirty = true; };
   /** What a room's promise was refused with, if it is one of ours. */
   const failWith = (e: unknown): void => {
     const word = e instanceof Error ? e.message : String(e);
@@ -177,7 +182,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
         const save = saves[e.save];
         if (!save) break;
         const seat = save.replay.seats.find((s) => !s.bot) ?? save.replay.seats[0];
-        try { if (seat) begin(deps.net.resumeOffline(save, seat.seat)); } catch (error) { console.error(error); fail('saveUnreadable'); }
+        try { if (seat) begin(deps.net.resumeOffline(save, seat.seat)); } catch (error) { console.error(error); fail(error instanceof NetError ? error.problem : 'saveUnreadable'); }
         break;
       }
       case 'save':
@@ -191,6 +196,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       case 'settings': applySettings(e.settings); break;
       case 'quit': session = null; frame = null; problem = null; waitingFor = []; deps.onQuit(); break;
       case 'shut': window.close(); break;
+      case 'update': shell?.restart(); break;
     }
   }
 

@@ -40,6 +40,7 @@ export function titleScreen(env: Env, m: Model, on: string | null): VNode {
   return h('section.title', { key: 'title' }, poster(s),
     h('div.name', null, h('h1', null, GAME_NAME), s ? h('p', null, s.title) : null),
     h('nav', null,
+      env.update ? button(env.update, { id: 'update', x: 0, y: -1, confirm: (mm) => ({ model: mm, effects: [{ type: 'update' }], sound: 'confirm' }) }, on) : null,
       button('Play with bots', { id: 'solo', x: 0, y: 0, hint: 'One delegation is yours, bots lead the rest.', confirm: (mm) => go(mm, { screen: 'solo' }, 'paper') }, on),
       button('Open a room', { id: 'host', x: 0, y: 1, hint: 'Friends join with a code.', confirm: (mm) => ({ model: { ...mm, notice: 'Opening a room.' }, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: env.scenarioKeys[mm.setup.scenario] ?? '', save: null }], sound: 'confirm' }) }, on),
       button('Join a room', { id: 'join', x: 0, y: 2, confirm: (mm) => openPanel(mm, { kind: 'typing', field: 'code', value: mm.setup.code }) }, on),

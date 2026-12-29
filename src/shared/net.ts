@@ -117,7 +117,11 @@ export interface SaveFile {
 /** What can go wrong with a room or a session. The ui has the words. */
 export type SessionProblem =
   | 'roomNotFound' | 'roomFull' | 'cannotConnect' | 'signallingDown' | 'versionDiffers' | 'saveUnreadable'
-  | 'hostLost' | 'removed';
+  | 'hostLost' | 'removed'
+  /** The same as versionDiffers, where it is known which side has the older game. */
+  | 'olderThanHost' | 'newerThanHost'
+  /** A save from a version whose games this one cannot go on with. */
+  | 'saveOtherVersion';
 
 /** What the calls of NetApi throw or reject with, so that the ui can find the words. */
 export class NetError extends Error {
