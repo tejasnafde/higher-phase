@@ -274,3 +274,7 @@ For the owner:
    *Proposed:* they may, if nobody ends worse. In the campaign everyone must gain.
 3. May a meeting turn down a council it does not trust? *Proposed:* no. People come, name
    what must be mended first, and promise nothing.
+
+## Found on 2026-12-30: goodwill is written and never read
+Emergency powers lower `goodwill` (`src/sim/enact.ts`) and it grows back at the close of a round, but no rule reads it. So
+"the next voluntary call is soured" (DESIGN.md, system 7) is not true in the game yet. This job gives it that effect, or replaces it.
