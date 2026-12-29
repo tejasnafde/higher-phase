@@ -232,13 +232,17 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
   const scene = (): Scene | null => (frameNow ? { frame: frameNow, sight: stage, rails, scale: report.scale, signs: (at) => names.signUnder(at) } : null);
   const nothing = (at: ScreenPoint): PickResult => ({ target: null, snap: at, cell: null });
 
-  /** Draws one picture. */
-  function show(frame: Frame | null, view: ViewState, dt: number): void {
+  /** Seconds since the last picture. */
+  let since = 0;
+  /** Draws one picture. `dt` is the time of this frame, `passed` the time since the last picture. */
+  function show(frame: Frame | null, view: ViewState, dt: number, passed = dt): void {
     frameNow = frame;
     if (frame) map = frame.scenario.map;
     if (frame && frame.scenario.regions !== folded) unroll(frame.scenario.regions);
     if (frame && frame.scenario !== told) tell(frame.scenario);
     steer(view, dt);
+    // The hand on the camera goes by frames, all else by pictures.
+    dt = passed;
     stage.unfold(pose.distance);
     earth?.see();
     survey.see();
@@ -284,8 +288,16 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
       }
       // The stamp of a first frame can be older than the clock it is held against.
       const dt = Math.max(0, passed);
-      stage.keep(dt * 1000);
-      show(frame, view, dt);
+      since += dt;
+      if (stage.behind && !stage.emptied && (!frame || frame.scenario === told)) {
+        // No picture until the GPU has caught up. What was asked of the camera in this frame is not lost.
+        frameNow = frame;
+        steer(view, dt);
+        return;
+      }
+      stage.keep(since * 1000);
+      show(frame, view, dt, since);
+      since = 0;
     },
     pick(at, wanted) { const s = scene(); return s ? pickAt(s, at, wanted) : nothing(at); },
     pickToward(at, degrees, wanted) { const s = scene(); return s ? pickNext(s, at, degrees, wanted) : nothing(at); },

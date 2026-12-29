@@ -2,7 +2,7 @@ import { Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { sunDirection, SUN } from '../../src/render/light';
 import { Pace, SHARES } from '../../src/render/pace';
-import { ShadowMap } from '../../src/render/stage';
+import { ShadowMap, Stage } from '../../src/render/stage';
 
 const run = (p: Pace, ms: number, seconds: number): void => { for (let t = 0; t < seconds * 1000; t += ms) p.feed(ms); };
 
@@ -84,5 +84,20 @@ describe('a shadow map', () => {
       const p = new Vector3(-3000 + Math.cos(a) * 300, 0, 900 + Math.sin(a) * 300).applyMatrix4(from);
       for (const v of [p.x, p.y]) { expect(v).toBeGreaterThan(0); expect(v).toBeLessThan(1); }
     }
+  });
+});
+
+describe('the queue to the GPU', () => {
+  it('is full at three pictures and has room again when the oldest is done', () => {
+    const done = new Set<object>();
+    const gl = { TIMEOUT_EXPIRED: 1, clientWaitSync: (s: object) => (done.has(s) ? 2 : 1), deleteSync: () => undefined };
+    const [a, b, c] = [{}, {}, {}];
+    const under: object[] = [a, b];
+    const stage = Object.assign(Object.create(Stage.prototype) as object, { ahead: 3, under, renderer: { getContext: () => gl } }) as unknown as Stage;
+    expect(stage.behind).toBe(false);
+    under.push(c);
+    expect(stage.behind).toBe(true);
+    done.add(a);
+    expect(stage.behind).toBe(false);
   });
 });

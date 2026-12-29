@@ -145,12 +145,18 @@ const cost = document.getElementById('cost') as HTMLElement;
 const level = query.get('quality');
 // ?visit goes to one place after another, as many seconds at each as it says, and writes down how long frames took there.
 const VISIT = ['lanes', 'wide', 'mandi', 'village', 'field', 'corridor', 'lanes', 'lanes'];
-const visit = query.has('visit') ? { stay: Number(query.get('visit')) || 6, at: -1, since: 0, sum: 0, n: 0, worst: 0, out: [] as string[] } : null;
+const visit = query.has('visit') ? { stay: Number(query.get('visit')) || 6, at: -1, since: 0, sum: 0, n: 0, worst: 0, gap: 0, drawn: 0, out: [] as string[] } : null;
 function goRound(now: number, ms: number): void {
   if (!visit || !map.whole || visit.at >= VISIT.length) return;
-  if (visit.at >= 0) { visit.sum += ms; visit.n += 1; visit.worst = Math.max(visit.worst, ms); }
+  // From picture to picture: a frame that drew none belongs to the next.
+  visit.gap += ms;
+  if (map.stage.drawn !== visit.drawn) {
+    visit.drawn = map.stage.drawn;
+    if (visit.at >= 0) { visit.sum += visit.gap; visit.n += 1; visit.worst = Math.max(visit.worst, visit.gap); }
+    visit.gap = 0;
+  }
   if (visit.at >= 0 && now - visit.since < visit.stay * 1000) return;
-  if (visit.at >= 0) visit.out.push(`${(VISIT[visit.at] as string).padEnd(9)} mean ${(visit.sum / visit.n).toFixed(1).padStart(6)}   worst ${visit.worst.toFixed(0).padStart(5)}`);
+  if (visit.at >= 0) visit.out.push(`${(VISIT[visit.at] as string).padEnd(9)} mean ${(visit.sum / Math.max(1, visit.n)).toFixed(1).padStart(6)}   worst ${visit.worst.toFixed(0).padStart(5)}`);
   Object.assign(visit, { at: visit.at + 1, since: now, sum: 0, n: 0, worst: 0 });
   const next = VISIT[visit.at];
   if (next) jump(next); else Object.assign(window, { visited: visit.out });

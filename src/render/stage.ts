@@ -255,6 +255,36 @@ export class Stage {
     const gl = this.renderer.getContext();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   }
+  /** Pictures that may be with the GPU at once. The bench changes it to see what it costs. */
+  ahead = 3;
+  /** Pictures handed over that the GPU has not finished, the oldest first. */
+  private readonly under: WebGLSync[] = [];
+  /** Pictures drawn since the start, for the bench: a frame in which the GPU was behind draws none. */
+  drawn = 0;
+  /**
+   * The GPU has as many pictures as it may have. A browser goes on taking them, hundreds if it is let, and each new one
+   * is shown only when all before it are done: a cheap place would leave its queue to the next, dear one.
+   */
+  get behind(): boolean {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    let first = this.under[0];
+    while (first && gl.clientWaitSync(first, 0, 0) !== gl.TIMEOUT_EXPIRED) {
+      gl.deleteSync(first);
+      this.under.shift();
+      first = this.under[0];
+    }
+    return this.under.length >= this.ahead;
+  }
+  /** Marks the end of a picture, to see later whether the GPU has come that far. */
+  private mark(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) this.under.push(sync);
+    gl.flush();
+    this.drawn += 1;
+  }
+  /** The canvas was emptied, so a picture has to follow in this frame whatever the GPU is at. */
+  emptied = false;
   /** Takes the time of a frame. What is too slow at medium with the fewest pixels goes on at low, until the player picks a grade again: to and fro would be worse than either. */
   keep(ms: number): void {
     this.pace.feed(ms);
@@ -273,6 +303,7 @@ export class Stage {
     if (this.renderer.getPixelRatio() !== shown || canvas.width !== Math.floor(this.width * shown) || canvas.height !== Math.floor(this.height * shown)) {
       this.renderer.setPixelRatio(shown);
       this.renderer.setSize(this.width, this.height, false);
+      this.emptied = true;
     }
     const w = Math.max(1, Math.floor(this.width * r));
     const h = Math.max(1, Math.floor(this.height * r));
@@ -474,9 +505,13 @@ export class Stage {
     renderer.render(this.flat, this.flatCamera);
     this.cost.calls = renderer.info.render.calls;
     this.cost.triangles = renderer.info.render.triangles;
+    this.emptied = false;
+    this.mark();
   }
 
   dispose(): void {
+    for (const s of this.under) (this.renderer.getContext() as WebGL2RenderingContext).deleteSync(s);
+    this.under.length = 0;
     this.film?.depthTexture?.dispose();
     this.film?.dispose();
     this.corners?.dispose();
