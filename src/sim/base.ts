@@ -62,8 +62,13 @@ export interface Index {
   seats: GoodId | null;
   /** Regions a service passes, in order. */
   stops: RegionId[][];
+  /** Every crop a site could bring in, with the seasons of the work that gives it. */
+  crops: { site: SiteId; good: GoodId; seasons: number[][] }[];
   recipes: Map<string, Recipe[]>;
 }
+
+/** Whether what a process makes of a good is a crop: the weather bears on it. */
+export const isCrop = (s: Scenario, process: ProcessId, good: GoodId): boolean => (s.conditions ?? []).some((d) => d.steps.some((x) => x.effects.some((e) => e.kind === 'yield' && e.process === process && e.good === good)));
 
 const indexes = new WeakMap<Scenario, Index>();
 
@@ -118,6 +123,10 @@ export function indexOf(s: Scenario): Index {
       : p.inputs.map((i) => i.good).filter((g) => at(s.goods, g).lasts === 'stored' && (p.sows === true || leadsTo(p, g))))),
     seats: s.goods.find((g) => g.source === 'passengerSeats')?.id ?? null,
     stops: s.services.map((v) => stopsAlong(s, v.from, v.route) ?? [v.from]),
+    crops: s.sites.flatMap((x) => s.goods.flatMap((g) => {
+      const from = x.capacity.map((r) => at(s.processes, r.process)).filter((p) => isCrop(s, p.id, g.id) && makes(p, g.id));
+      return from.length > 0 ? [{ site: x.id, good: g.id, seasons: from.map((p) => p.season) }] : [];
+    })),
     recipes: new Map(),
   };
   indexes.set(s, index);
