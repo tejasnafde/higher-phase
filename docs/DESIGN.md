@@ -37,7 +37,7 @@ capitalist player. The antagonist is the inheritance, the privileges the
 transition itself creates, and the errors honest communists make under
 pressure.
 
-## Two goals the design is judged by
+## Three goals the design is judged by
 1. **A problem you cannot pose under capitalism.** A railway company could
    solve a routing puzzle. The Congress must use a common surplus to abolish
    the compulsory work that sustains its own privileged districts, and then
@@ -45,6 +45,13 @@ pressure.
 2. **Fun first.** If a system teaches but drags, it is cut or redesigned. The
    test of a build is the first hour: by minute five each player has made a
    decision that changes what another player can do.
+3. **Make the right choice possible.** Some choices look impossible only
+   because nobody profits from them: grain for a city that cannot pay, a store
+   kept for a bad year, a well left to fill. The player makes such a choice,
+   finds what really stands in its way (trains, hands, stores, water, habit)
+   and builds the means to do it (owner, 2026-12-29). So the obstacle is always
+   a real one that work can remove, the cost is shown, and the game never says
+   that it cannot be afforded.
 
 ## Who the players are
 Each player leads a **delegation** to the Congress: a group of planning
@@ -835,7 +842,7 @@ Where the lead followed the co-designer's review (05) and where not.
 | A kibbutz, if one ever appears | Only with the land taken, the outside finance and the hired workers in the same view (owner, brief 10) | It was a settlement inside a settler-colonial project, not a neutral model. |
 | How a scenario varies, and how hard it is | Weather, water and trains vary from game to game and are forecast; a team whose human does nothing should usually lose; every seat has decisions of its own (owner) | The first tuned version was won by four bots every time, and the Junction won by pressing ready. |
 | May a week grow | A shorter week may grow to relieve a longer one, never past the opening average (owner) | The strict rule made both winning routes lose. This one shares the work. |
-| Grain above what the city needs | It may feed other cities or be held as a stockpile (owner; the rule waits for brief 11) | Over 60 games maize was always the best summer crop, because extra grain fed nobody. |
+| Grain above what the city needs | It feeds other cities or is held in a store that ages; feeding the others is part of winning, not a line at the end (owner, brief 11) | Full stores beside hungry people is the failure of the old order. Over 60 games maize was always the best summer crop, because extra grain fed nobody. |
 | Which crop is best | It differs from region to region and shifts as the climate changes (owner) | The answer for the Malwa in 2030 is not the answer for the Earth, or for 2060. |
 | Workshop and jig shop | Kept for the campaign, not in the grain line (owner) | Their gains come over years; in four they change nothing. |
 | Fronts and armed holdouts | A core system, in the campaign from the start, using the shared crews and stores (owner, against 05) | The old order does not leave quietly, and the withering of the state means nothing if nothing had to be defended. |
