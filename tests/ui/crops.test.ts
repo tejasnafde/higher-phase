@@ -21,6 +21,7 @@ describe('the choice of a crop', () => {
     p.changed(p.state!);
     expect(p.text).toMatch(/What to plant in round II/);
     for (const row of [/Plant and flood the paddy as planned 4\.3 at worst 3\.6 0\.42 at worst 0\.49 16/, /Plant maize and pulses instead 2\.75 at worst 2\.5 0\.13 at worst 0\.15 18/, /Half of each 3\.53 at worst 3\.05 0\.2[78] at worst 0\.32 17/]) expect(p.text).toMatch(row);
+    expect(p.text).toMatch(/Water table falls, metres/);
     expect(p.text).toMatch(/after 2 loads of grain pledged to other cities\. The pledge and what each crop gives are invented/);
   });
   it('is made in one step, which the simulation takes, and warns when the rota has too few shifts', () => {
@@ -29,7 +30,7 @@ describe('the choice of a crop', () => {
       { type: 'setRuns', process: PROCESS.paddy, byRound: [0, 0.5, 0, 0].map(fx) }, { type: 'setRuns', process: PROCESS.otherCrop, byRound: [0, 0.5, 0, 0].map(fx) },
     ]);
     expect(p.text).toMatch(/Half of each as planned/);
-    expect(p.text).toMatch(/The plan wants 17 shifts a week here and the rota gives 16/);
+    expect(p.text).toMatch(/for when all the shifts are filled\. This plan wants 17 a week here and the rota gives 16/);
     p.adopt();
     expect(p.play()).toEqual([]);
     expect(fields().press('plant:2').press('plant:0').model.desks[0].commands).toEqual([]);
@@ -45,7 +46,7 @@ describe('the record of a harvest', () => {
   it('says what grew, what the weather took, what the pledge took and what was stored', () => {
     const p = fields();
     p.state!.harvests = [record({})];
-    expect(p.changed(p.state!).text).toMatch(/Year 2, round II: 5\.6 grain from "plant and flood the paddy"; the weather took 1\.4; 2 went to other cities by pledge; 3\.6 went into store\./);
+    expect(p.changed(p.state!).text).toMatch(/Year 2, round II: 5\.6 loads of grain from "plant and flood the paddy"; the weather took 1\.4; 2 went to other cities by pledge; 3\.6 went into store\./);
   });
   it('is news at home, and for everybody when the pledge is missed', () => {
     const say = (seat: SeatId, x: HarvestRecord) => newsOf(game(fields(seat)), openingModel(), [{ type: 'harvested', harvest: x }]).map((n) => n.words);
@@ -64,6 +65,7 @@ it('a kit says why it was sent to a railhead or kept back from it', () => {
     return p.text;
   };
   const because = { decidedBy: 'unmetNeeds', row: 'needsMissed', difference: fx(3) } as const;
-  expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: true, because })).toMatch(/It goes to the railhead at Mandi and railhead\. Fewer needs missed, by 3\./);
-  expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: false, because })).toMatch(/kept back from the railhead at Mandi and railhead\. 3 more needs would be missed by the end\./);
+  expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: true, because })).toMatch(/The kit goes to the railhead that The Plain is building\. Over the rest of the game 3 fewer shares of meals would be missing\./);
+  expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: false, because })).toMatch(/The kit was not sent to the railhead that The Plain is building, because 3 more shares of meals would be missing by the end of the game\./);
+  expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: false, because: { decidedBy: 'linePriority', row: 'longestWeek', difference: fx(2) } })).toMatch(/working weeks would go 2 shifts over the agreed limit/);
 });

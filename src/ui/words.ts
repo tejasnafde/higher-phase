@@ -252,25 +252,28 @@ export function harvestLine(n: Names, x: HarvestRecord): string {
   const lost = (ordinary - grown) as Fixed;
   const crops = list(x.crops.map((c) => `"${uncap(n.scenario.processes[c.process]?.name ?? '')}"`));
   const parts = [
-    x.crops.length === 0 ? 'Nothing was sown, so nothing was brought in' : `${goods(n, grown, x.good)} from ${crops}`,
+    x.crops.length === 0 ? 'Nothing was sown, so nothing was brought in' : `${fig(grown)} loads of ${uncap(goodName(n, x.good))} from ${crops}`,
     lost > 0 ? `the weather took ${fig(lost)}` : x.crops.length > 0 ? 'the weather took nothing' : '',
     x.owed === 0 ? '' : x.sent >= x.owed ? `${fig(x.sent)} went to other cities by pledge` : `${fig(x.sent)} of the ${fig(x.owed)} pledged to other cities went, so the pledge is missed by ${fig((x.owed - x.sent) as Fixed)}`,
     `${fig(x.kept)} went into store`,
   ].filter(Boolean);
   return `${cap(roundName(n.scenario.length, x.round))}: ${parts.join('; ')}.`;
 }
-/** Why a bot sowed as it did, or sent a kit where it did. */
+/** Why a bot sowed as it did, or sent a kit where it did, for somebody in a first game. */
 export function kitOrCropReason(n: Names, r: SowingReason | SowingNeed | KitReason): string {
+  const meals = (x: Fixed): string => (x === 0 ? 'nobody would go without meals' : `${fig(x)} shares of meals would be missing`);
   if (r.decidedBy === 'kit') {
-    const site = siteName(n, r.railhead);
-    if (r.sent) return `It goes to the railhead at ${site}. ${reasonLine(r.because)}.`;
-    if (r.because.decidedBy === 'draftOrder') return `It was kept back from the railhead at ${site}, which would not be ready to take it.`;
-    const by = fig(r.because.difference);
-    return `It was kept back from the railhead at ${site}. ${r.because.row === 'longestWeek' ? `Weeks would pass the rule by ${by} shifts` : `${by} more needs would be missed by the end`}.`;
+    const by = r.because.difference;
+    const to = `the railhead that ${regionName(n, n.scenario.sites[r.railhead]?.region ?? 0)} is building`;
+    if (r.sent) return `The kit goes to ${to}. ${by === 0 ? 'Over the rest of the game no more people would go without meals because of it' : `Over the rest of the game ${fig(by)} fewer shares of meals would be missing`}.`;
+    if (r.because.decidedBy === 'draftOrder') return `The kit was not sent to ${to}, because the building would not be ready to take it in time.`;
+    if (r.because.row === 'longestWeek') return `The kit was not sent to ${to}, because working weeks would go ${fig(by)} shifts over the agreed limit.`;
+    return `The kit was not sent to ${to}, because ${fig(by)} more shares of meals would be missing by the end of the game.`;
   }
-  const [more, less] = [r.process, r.instead].map((p) => `"${uncap(n.scenario.processes[p]?.name ?? '')}"`);
-  const price = r.shifts === 0 ? 'The week stays as long.' : `It takes ${fig(Math.abs(r.shifts) as Fixed)} shifts a week ${r.shifts > 0 ? 'more' : 'fewer'}.`;
-  if (r.decidedBy === 'needs') return `Chosen: more of ${more}, less of ${less}. Needs missed in the rounds ahead: ${fig(r.after)}, and ${fig(r.before)} as it was. ${price}`;
+  const name = (p: number): string => `"${uncap(n.scenario.processes[p]?.name ?? '')}"`;
+  const price = r.shifts === 0 ? 'The work in the fields stays the same.' : `It takes ${fig(Math.abs(r.shifts) as Fixed)} shifts a week ${r.shifts > 0 ? 'more' : 'fewer'} in the fields.`;
+  const what = `This council chose more of ${name(r.process)} and less of ${name(r.instead)}.`;
+  if (r.decidedBy === 'needs') return `${what} With this choice ${meals(r.after)} over the next rounds. Without it, ${meals(r.before)}. ${price}`;
   const stock = n.scenario.stocks[r.stock];
-  return `Chosen: more of ${more}, less of ${less}. ${stock?.name ?? ''}, at the end: ${fig(r.after)}, and ${fig(r.before)} as it was. The limit is ${stock ? fig(stock.limit) : ''}. ${price}`;
+  return `${what} ${stock?.name.split(',')[0] ?? ''}: ${fig(r.after)} ${stock?.unit ?? ''}s down by the end of the game with this choice, and ${fig(r.before)} without it. To win it may be ${stock ? fig(stock.limit) : ''} at most. ${price}`;
 }

@@ -76,8 +76,8 @@
 .clock li.cell.on { background: var(--chalk); color: var(--night); }
 .forecasts { display: flex; flex: 0 1 auto; min-width: 78px; border-left: 1px solid #3a4147; }
 .forecasts .all { flex: none; padding: 5px 10px 0; border-right: 1px solid #3a4147; line-height: 1.1; white-space: nowrap; } .forecasts .all small { display: block; font-size: 14px; } .forecasts .all b { font-size: 16px; }
-/* A first line of no width: where not even one cell fits, none is cut in half. */
-.outlook { display: flex; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; height: 43px; overflow: hidden; } .outlook .room { flex: 0 0 0; height: 43px; }
+/* A first line of no width: where not even one cell fits, none is cut in half. Clipped and not only hidden, so that nothing can scroll the second line half into view. */
+.outlook { display: flex; flex: 0 1 auto; flex-wrap: wrap; min-width: 0; height: 43px; overflow: clip; } .outlook .room { flex: 0 0 0; height: 43px; }
 .may { flex: 1 0 172px; max-width: 270px; min-width: 0; overflow: hidden; height: 43px; padding: 5px 12px 0; line-height: 1.1; white-space: nowrap; color: var(--dust); border-right: 1px solid #3a4147; }
 .may small { display: block; font-size: 14px; } .may small { overflow: hidden; text-overflow: ellipsis; } .may b { display: flex; font-size: 16px; font-weight: 400; } .may b span { overflow: hidden; text-overflow: ellipsis; } .may i { flex: none; font-style: normal; }
 .may.hurts b { color: var(--chalk); font-weight: 700; } .may.hurts { box-shadow: inset 0 -4px 0 var(--chalk); } .may.cell.on b { color: var(--night); }
@@ -197,6 +197,8 @@
 .kind tr.good th small { font-weight: 400; margin-left: 8px; }
 .kind tr.sub th { padding-left: 22px; }
 .kind th small { margin-left: 8px; }
+/* The worst weather stands under the figure, so that two of them fit a panel. */
+.crops td small { display: block; white-space: nowrap; }
 .kind .round, .kind td.n { min-width: 52px; }
 .kind .none { color: var(--soft); }
 .kind .past { color: var(--soft); }

@@ -46,14 +46,14 @@ export function cropChoice(env: Game, m: Model, site: SiteId, y: number, on: str
   return [
     h('h4', null, `What to plant in round ${roman(i + 1)}`),
     h('table.kind.crops', null,
-      h('thead', null, h('tr', null, h('th', null, ''), h('th.n', null, 'Loads left'), ...stocks.map((s) => h('th.n', null, `${s.name.split(',')[0]}, ${s.unit}s`)), h('th.n', null, 'Shifts'))),
+      h('thead', null, h('tr', null, h('th', null, ''), h('th.n', null, 'Loads left'), ...stocks.map((s) => h('th.n', null, s.dangerIs === 'above' ? `${s.name.split(',')[0]} falls, ${s.unit}s` : `${s.name.split(',')[0]}, ${s.unit}s`)), h('th.n', null, 'Shifts'))),
       h('tbody', null, ...rows.map(({ mix, x }, n) => h('tr.sub', { class: is(w, mix) ? 'chosen' : '' },
         own ? cell('th', { class: is(w, mix) && !is(state, mix) ? 'changed' : '' }, { id: `plant:${n}`, x: 0, y: y + n * 0.1, hint: mix.map((q) => scenario.processes[q.process]!.note).join(' '), confirm: (mm) => plant(mm, mix) }, on, name(mix), is(w, mix) ? h('small', null, 'as planned') : null)
           : h('th', null, name(mix), is(w, mix) ? h('small', null, 'as planned') : null),
         figure(sum(x.loads.map((l) => l.kept)), sum(x.loads.map((l) => l.keptAtWorst))),
         ...x.draws.map((d) => figure(d.amount, d.atWorst)), h('td.n', null, fig(x.shifts)))))),
     ...owed.map((l) => h('p.note', null, `What is left is after ${fig(l.owed)} loads of ${goodName(env, l.good).toLocaleLowerCase()} pledged to other cities. The pledge and what each crop gives are invented for this scenario.`)),
-    now.shifts > here ? h('p.warn', null, `The plan wants ${fig(now.shifts)} shifts a week here and the rota gives ${fig(here)}. What nobody plants is not brought in.`) : null,
+    now.shifts > here ? h('p.warn', null, `The figures above are for when all the shifts are filled. This plan wants ${fig(now.shifts)} a week here and the rota gives ${fig(here)}, so a part of the crop would not be planted.`) : null,
     why ? h('p.note', null, kitOrCropReason(env, why)) : null,
   ].filter((v): v is VNode => v !== null);
 }
