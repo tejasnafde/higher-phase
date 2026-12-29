@@ -123,7 +123,7 @@ test('a peer that floods the host with commands is put out, and the game goes on
 test('a damaged or foreign save is refused with a reason', () => {
   const seats = find('corridor')!.seats.map((s) => ({ seat: s.id, name: '', line: s.openingLine, bot: false }));
   const game = Game.start(deps, 'corridor', 1, seats);
-  for (let i = 0; i < 30; i++) game.step(i % 5 === 0 ? [speed(seat(0), i % 4)] : []);
+  for (let i = 0; i < 30; i++) { game.play([{ commands: i % 5 === 0 ? [speed(seat(0), i % 4)] : [], bots: null, hash: false }]); game.take(); }
   const save = game.toSave('s', []);
   expect(Game.load(deps, save).turns).toBe(30);
   const load = (change: (s: typeof save) => void) => (): unknown => {

@@ -5,9 +5,10 @@ import type { Command } from '../shared/commands';
 import { MAX_SEATS } from '../shared/constants';
 import type { SeatId } from '../shared/ids';
 import type { LobbySeat, PeerId, Replay, SaveFile, SessionProblem, TurnCommands } from '../shared/net';
+import type { BotAct } from '../shared/sim';
 import { fromUtf8, toUtf8 } from './bytes';
 import { type Check, count, countOrNull, flag, list, obj, optional, orNull, tagged, text, textUpTo, word } from './check';
-import { isCommand } from './check-command';
+import { isBotAct, isCommand } from './check-command';
 
 /** Someone in the game, here or away. The list is in join order, which is the order in which the host's place passes on. */
 export interface Member {
@@ -42,7 +43,8 @@ export type FromHost =
   | { t: 'game'; ask: number; terms: Term[]; members: Member[]; save: SaveFile }
   /** Only the turns missed, from `from` up to but not including `to`. Turns not in the log were empty. */
   | { t: 'missed'; ask: number; terms: Term[]; members: Member[]; from: number; to: number; log: TurnCommands[] }
-  | { t: 'turn'; n: number; c: Command[] }
+  /** Turn n: the players' commands, and what the bots do after them, which only the host works out. */
+  | { t: 'turn'; n: number; c: Command[]; b: BotAct[] }
   /** Also sent as a sign of life while the game waits. */
   | { t: 'wait'; seats: SeatId[] }
   | { t: 'members'; members: Member[] }
@@ -64,7 +66,8 @@ const MAX_TERMS = 1000;
 
 const peerId = textUpTo(64);
 const command: Check<Command> = isCommand;
-const turnCommands = obj<TurnCommands>({ turn: count, commands: list(command, 100_000) });
+const bots = list(isBotAct, 100_000);
+const turnCommands = obj<TurnCommands>({ turn: count, commands: list(command, 100_000), bots: optional(bots) });
 const member = obj<Member>({ id: peerId, name: text, seat: countOrNull, here: flag });
 const members = list(member, MAX_MEMBERS);
 const terms = list(obj<Term>({ id: textUpTo(64), start: count }), MAX_TERMS);
@@ -104,7 +107,7 @@ const fromHost = tagged<FromHost, 't'>('t', {
   },
   game: { ask: count, terms, members, save: isSaveFile },
   missed: { ask: count, terms, members, from: count, to: count, log: list(turnCommands, MAX_LOG) },
-  turn: { n: count, c: list(command, 100_000) },
+  turn: { n: count, c: list(command, 100_000), b: bots },
   wait: { seats },
   members: { members },
   desync: { n: count },

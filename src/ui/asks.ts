@@ -6,7 +6,7 @@ import { TURNS_PER_ROUND } from '../shared/constants';
 import type { Fixed } from '../shared/fixed';
 import type { PathId, SeatId, ServiceId, StretchId } from '../shared/ids';
 import type { ShortageCard, TrainAsk, TrainWish, WorldState } from '../shared/state';
-import { booked, cardsFor, deskOf, keeper, kept, loadIn, localRegions, planned, routeOf, serviceOf, setsTrains, thisRound, waitsBehind } from './look';
+import { booked, cardsFor, cardsIf, deskOf, keeper, kept, loadIn, localRegions, planned, routeOf, serviceOf, setsTrains, thisRound, waitsBehind } from './look';
 import { refuse, type Game, type Model, type Result } from './model';
 import { headline, outlooks, sayOf } from './outlook';
 import { otherEnd } from './route';
@@ -142,18 +142,19 @@ export function without(m: Model, drop: (c: PlanningCommand) => boolean): Model 
   return { ...m, desks: m.desk === 0 ? [next, m.desks[1]] : [m.desks[0], next] };
 }
 
-/** What a change to a train would do to others. `short` is null where it cannot be tried: the train is on its way. */
-export interface Effects { trains: string[]; short: { words: string; worse: boolean }[] | null }
+/** What a change to a train would do to others. `short` is null where it cannot be tried, as the train is on its way, and undefined while it is worked out. */
+export interface Effects { trains: string[]; short: { words: string; worse: boolean }[] | null | undefined }
 
 /** Works out what granting a wish would do, against the plan as this seat sees it. */
 export function effectsOf(env: Game, m: Model, service: ServiceId, wish: TrainWish): Effects {
-  return kept(env, m, `wish:${service}:${JSON.stringify(wish)}`, () => {
+  const left = hasLeft(env, service);
+  const trains = kept(env, m, `wish:${service}:${JSON.stringify(wish)}`, () => {
     const before = planned(env, m);
     const row = { ...before.services[service]!, runs: wish.runs, window: wish.window, priority: wish.priority, ...(wish.route ? { route: wish.route } : {}) };
     const after: WorldState = { ...before, services: before.services.map((s) => (s.id === service ? row : s)) };
-    const left = hasLeft(env, service);
-    return { trains: trainsMoved(env, before, after, service, left), short: left ? null : needsMoved(env, m, service, wish) };
+    return trainsMoved(env, before, after, service, left);
   });
+  return { trains, short: left ? null : needsMoved(env, m, service, wish) };
 }
 
 function trainsMoved(env: Game, before: WorldState, after: WorldState, service: ServiceId, left: boolean): string[] {
@@ -191,7 +192,8 @@ function needsMoved(env: Game, m: Model, service: ServiceId, wish: TrainWish): E
   const seat = keeper(env) ?? env.seat ?? (0 as SeatId);
   const desk = mine ? deskOf(m).commands : [];
   const trial = { seat, name: '', commands: [...desk, ...change.map((c) => ({ ...c, seat, round: env.state.clock.round }) as PlanningCommand)] };
-  const [was, is] = [mine ? cardsFor(env, deskOf(m)) : env.state.shortages, env.sim.previewPlan(env.state, env.scenario, trial)];
+  const [was, is] = [mine ? cardsFor(env, deskOf(m)) : env.state.shortages, cardsIf(env, trial)];
+  if (!is) return undefined;
   const of = (all: readonly ShortageCard[], c: ShortageCard): number => all.find((x) => x.region === c.region && x.good === c.good)?.shortInAll ?? 0;
   const every = [...is, ...was.filter((c) => !is.some((x) => x.region === c.region && x.good === c.good))];
   return every.flatMap((c) => {

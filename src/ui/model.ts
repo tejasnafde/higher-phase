@@ -9,6 +9,7 @@ import type { IntentType } from '../shared/input';
 import type { FindScenario, Lobby } from '../shared/net';
 import type { RenderQuality } from '../shared/render';
 import type { Scenario } from '../shared/scenario';
+import type { Asker } from '../shared/ask';
 import type { SimApi } from '../shared/sim';
 import type { AmendmentTerms, DraftTerms, WorldState } from '../shared/state';
 import type { MandateTerms, OrderTerms, ThesisTerms } from '../shared/terms';
@@ -146,6 +147,8 @@ export interface Env {
   /** Whether a costly trial of what is in the hand may be worked now. Not while the hand moves: what it held before is still known. */
   calm: boolean;
   sim: Omit<SimApi, 'createSim'>;
+  /** Asks the simulation without waiting for it. Without one, `sim` answers at once. */
+  asker?: Asker | undefined;
   label(intent: IntentType): string;
   scenarioKeys: readonly string[];
   findScenario: FindScenario;

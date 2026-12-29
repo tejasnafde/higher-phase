@@ -1,10 +1,11 @@
 // What the sheets read off the plan: the plan with the desk laid on it, the
 // planner's cards, and sums that need no planner. Costly answers are kept until
 // the world or the desk changes.
+import type { Answers, Question } from '../shared/ask';
 import type { PlanDraft, PlanningCommand } from '../shared/commands';
 import { roundAt, roundOfYear, yearOf } from '../shared/calendar';
 import { FIXED_ZERO, div, mul, sum, type Fixed } from '../shared/fixed';
-import type { GoodId, GroupId, OrderId, PathId, RegionId, SeatId, ServiceId } from '../shared/ids';
+import type { DraftId, GoodId, GroupId, OrderId, PathId, RegionId, SeatId, ServiceId } from '../shared/ids';
 import type { KitValue, WorksPreview } from '../shared/sim';
 import type { Comparison, DraftTerms, OrderState, ReceiptState, ShortageCard, WorldState } from '../shared/state';
 import type { Sex } from '../shared/terms';
@@ -17,6 +18,9 @@ class Memo {
   private answers = new Map<string, unknown>();
   private readonly names = new WeakMap<object, number>();
   private count = 0;
+  /** What is asked and not yet answered, by slot, and the last answer each slot had in this epoch. */
+  private readonly asked = new Map<string, string>();
+  private readonly last = new Map<string, unknown>();
   /** A desk or a draft is replaced when it changes, so the object itself names it. */
   name(o: object | null): number {
     if (o === null) return -1;
@@ -25,9 +29,35 @@ class Memo {
     return n;
   }
   has(env: Game, key: string): boolean { return `${env.epoch}|${this.name(env.sim)}` === this.epoch && this.answers.has(key); }
-  get<T>(env: Game, key: string, work: () => T): T {
+  private turn(env: Game): void {
     const epoch = `${env.epoch}|${this.name(env.sim)}`;
-    if (epoch !== this.epoch) { this.epoch = epoch; this.answers.clear(); }
+    if (epoch === this.epoch) return;
+    this.epoch = epoch;
+    for (const x of [this.answers, this.asked, this.last]) x.clear();
+  }
+  /**
+   * The answer of the simulation, or undefined while it works on it; the page is built again when it has come. A slot holds one
+   * question at a time. With nobody to ask, `work` answers at once.
+   */
+  ask<K extends Question['kind']>(env: Game, slot: string, key: string, question: Extract<Question, { kind: K }>, work: () => Answers[K]): Answers[K] | undefined {
+    if (!env.asker) return this.get(env, key, work);
+    this.turn(env);
+    if (this.answers.has(key)) return this.answers.get(key) as Answers[K];
+    if (this.asked.get(slot) === key) return undefined;
+    this.asked.set(slot, key);
+    const { epoch } = this;
+    env.asker.ask<K>(slot, question, (answer) => {
+      if (this.epoch !== epoch) return;
+      if (this.asked.get(slot) === key) this.asked.delete(slot);
+      this.answers.set(key, answer);
+      this.last.set(slot, answer);
+    });
+    return undefined;
+  }
+  /** What a slot said last, of the world as it still is. */
+  before<T>(slot: string): T | undefined { return this.last.get(slot) as T | undefined; }
+  get<T>(env: Game, key: string, work: () => T): T {
+    this.turn(env);
     if (!this.answers.has(key)) this.answers.set(key, work());
     return this.answers.get(key) as T;
   }
@@ -42,11 +72,16 @@ export function planned(env: Game, m: Model): WorldState {
   return memo.get(env, `planned:${memo.name(desk)}`, () => withDesk(env.state, env.scenario, desk));
 }
 
-/** The planner's cards for a desk. With nothing on the desk, those the state already carries. */
+/** The planner's cards for a desk. With nothing on the desk, those the state already carries. Until new ones have come the last ones stay. */
 export function cardsFor(env: Game, desk: PlanDraft): readonly ShortageCard[] {
   if (desk.commands.length === 0) return env.state.shortages;
-  return memo.get(env, `cards:${memo.name(desk)}`, () => env.sim.previewPlan(env.state, env.scenario, desk));
+  const slot = `cards:${desk.name}`;
+  return memo.ask<'plan'>(env, slot, `cards:${memo.name(desk)}`, { kind: 'plan', draft: desk }, () => env.sim.previewPlan(env.state, env.scenario, desk))
+    ?? memo.before<readonly ShortageCard[]>(slot) ?? env.state.shortages;
 }
+/** The cards with something tried on top of a desk, or undefined while they are worked out. */
+export const cardsIf = (env: Game, draft: PlanDraft): readonly ShortageCard[] | undefined =>
+  memo.ask<'plan'>(env, 'cards:trial', `trial:${JSON.stringify(draft)}`, { kind: 'plan', draft }, () => env.sim.previewPlan(env.state, env.scenario, draft));
 export const cards = (env: Game, m: Model): readonly ShortageCard[] => cardsFor(env, deskOf(m));
 
 /** Cards of projects that stand still or will. With building acts on the desk, those of the preview. */
@@ -55,12 +90,12 @@ export function stalls(env: Game, m: Model): readonly ShortageCard[] {
   if (!works) return [];
   return forecast(env, m)?.projects.flatMap((p) => (p.card ? [p.card] : [])) ?? works.stalls;
 }
-/** Every project with the desk adopted, by the sim's own preview; null while the desk is empty or the preview does not exist. */
+/** Every project with the desk adopted, by the sim's own preview; null while the desk is empty, the preview does not exist or is still worked out. */
 export function forecast(env: Game, m: Model, more: PlanningCommand | null = null): WorksPreview | null {
   const desk = deskOf(m);
   if (!env.sim.previewWorks || (desk.commands.length === 0 && more === null)) return null;
   const draft = more === null ? desk : { ...desk, commands: [...desk.commands, more] };
-  return memo.get(env, trialKey(desk, more), () => env.sim.previewWorks!(env.state, env.scenario, draft));
+  return memo.ask<'works'>(env, more === null ? 'works' : 'works:trial', trialKey(desk, more), { kind: 'works', draft }, () => env.sim.previewWorks!(env.state, env.scenario, draft)) ?? null;
 }
 const trialKey = (desk: PlanDraft, more: PlanningCommand | null): string => `works:${memo.name(desk)}:${more === null ? '' : JSON.stringify(more)}`;
 /** Whether a trial has an answer without working for it, or may be worked now. While the hand moves over new ground it has neither. */
@@ -68,23 +103,25 @@ export const answered = (env: Game, m: Model, more: PlanningCommand): boolean =>
 /** An answer kept for as long as the world and the desk stay as they are. */
 export const kept = <T>(env: Game, m: Model, key: string, work: () => T): T => memo.get(env, `${key}|${memo.name(deskOf(m))}`, work);
 
-export function compare(env: Game, draft: DraftTerms | null): Comparison {
-  return memo.get(env, `compare:${memo.name(draft)}`, () => env.sim.compareDraft(env.state, env.scenario, draft));
+/** The four rows, or null while they are worked out. */
+export function compare(env: Game, draft: DraftTerms | null): Comparison | null {
+  return memo.ask<'compare'>(env, draft === null ? 'compare:now' : 'compare', `compare:${memo.name(draft)}`, { kind: 'compare', terms: draft }, () => env.sim.compareDraft(env.state, env.scenario, draft)) ?? null;
 }
-export function kitValues(env: Game): readonly KitValue[] {
-  return memo.get(env, 'kits', () => env.sim.valueKits(env.state, env.scenario));
+/** What a kit is worth at each site, or null while it is worked out. */
+export function kitValues(env: Game): readonly KitValue[] | null {
+  return memo.ask<'kits'>(env, 'kits', 'kits', { kind: 'kits' }, () => env.sim.valueKits(env.state, env.scenario)) ?? null;
 }
-/** How a bot would vote if a draft on this table read as given. Nothing is sent: the bot reads a copy. */
-export function voteIf(env: Game, seat: number, ballot: 'draftVote' | 'finalVote', draftId: number | null, terms: DraftTerms | null) {
-  return memo.get(env, `vote:${seat}:${ballot}:${draftId}:${memo.name(terms)}`, () => {
+/** How a bot would vote if a draft on this table read as given. Nothing is sent: the bot reads a copy. Null while it is worked out. */
+export function voteIf(env: Game, seat: SeatId, ballot: 'draftVote' | 'finalVote', draftId: DraftId | null, terms: DraftTerms | null) {
+  return memo.ask<'vote'>(env, `vote:${seat}`, `vote:${seat}:${ballot}:${draftId}:${memo.name(terms)}`, { kind: 'vote', seat, ballot, draft: draftId, terms }, () => {
     let state = env.state;
     if (terms !== null && state.congress !== null) {
       state = JSON.parse(JSON.stringify(state)) as WorldState;
       const d = state.congress!.drafts.find((x) => x.id === draftId);
       if (d) { d.terms = terms; d.comparison = env.sim.compareDraft(env.state, env.scenario, terms); }
     }
-    return env.sim.previewVote(state, env.scenario, env.state.seats[seat]!.id, ballot);
-  });
+    return env.sim.previewVote(state, env.scenario, seat, ballot);
+  }) ?? null;
 }
 
 export const roundsOfYear = (env: Game): number[] => Array.from({ length: env.scenario.length.roundsPerYear }, (_, i) => i);

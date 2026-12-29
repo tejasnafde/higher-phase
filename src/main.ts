@@ -7,6 +7,7 @@ import { GAME_NAME } from './shared/constants';
 import type { Session } from './shared/net';
 import { findScenario, SCENARIOS } from './shared/scenarios';
 import { simApi } from './sim';
+import { openWorker } from './sim/worker-link';
 import { createUi } from './ui';
 
 // Wiring and the frame loop only. No game logic here. One frame runs:
@@ -24,10 +25,13 @@ const audio = createAudio();
 // Opening the sound device can take most of a second, so it is done here and not at the first click.
 audio.resume();
 let session: Session | null = null;
+// Turns and previews are worked in a thread of their own, or here where there can be none.
+const simWorker = openWorker();
 
 const ui = createUi(uiRoot, {
-  net: createNet(simApi.createSim, findScenario),
+  net: createNet(simApi.createSim, findScenario, { engine: simWorker.engine }),
   sim: simApi,
+  asker: simWorker.asker,
   input,
   audio,
   renderer,

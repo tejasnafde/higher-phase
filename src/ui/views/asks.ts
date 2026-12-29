@@ -18,6 +18,7 @@ function effects(env: Game, m: Model, id: ServiceId, wish: TrainWish): VNode {
   const e = effectsOf(env, m, id, wish);
   const all = [...e.trains.map((words) => ({ words, worse: true })), ...e.short ?? []];
   return h('ul.does', null, ...all.map((x) => h('li', null, x.words)),
+    e.short === undefined ? h('li', null, 'Who would go short is being worked out.') :
     e.short === null ? h('li', null, 'Who would go short can be worked out when the next round opens.') : e.short.length === 0 ? h('li', null, 'Nobody would go short by it.') : null);
 }
 

@@ -70,7 +70,7 @@ export function measureParts(s: Scenario, state: WorldState, say: Say): void {
   say(rowOf('late trains', time(context, (c) => { lateTrains(c); })));
   say(rowOf('books', time(context, (c) => { settleConditions(c, 'close'); closeRound(c, workRound(c)); if (!c.w.end) openConditions(c); }), 'one round worked and closed, without the forecast'));
   let rounds = 0;
-  say(rowOf('one replay', time(() => 0, () => { rounds = replay(start, s).rounds; }), `${rounds} rounds ahead`));
+  say(rowOf('one replay', time(() => 0, () => { rounds = replay(start, s, () => {}).rounds; }), `${rounds} rounds ahead`));
   let cards = 0;
   const seen = time(() => 0, () => { cards = outlook(start, s, () => {}).cards.length; });
   say(rowOf('forecast', seen, `${cards} cards`));
@@ -164,6 +164,62 @@ export function playOn(s: Scenario, from: WorldState | null, rounds: number, unt
     }
   }
   return sim;
+}
+
+/** Games between bots alone, one for each seed: the time of each round and of its longest turn, with the hashes of all its turns drawn into one. */
+export function playGames(s: Scenario, seeds: number[], until: number, say: (row: object) => void): void {
+  for (const seed of seeds) {
+    const sim = createSim(s, seed);
+    const first = s.seats[0]!.id;
+    let commands: Command[] = s.seats.map((x) => ({ seat: first, round: 0, type: 'setControl', target: x.id, control: 'bot' }));
+    const game = { ms: 0, longest: 0, turns: 0, digest: 0 };
+    for (let round = { ms: 0, longest: 0 }; sim.state.clock.phase !== 'ended' && now() < until; commands = []) {
+      const at = sim.state.clock.round;
+      const t = now();
+      sim.step(commands);
+      const took = now() - t;
+      for (const x of [game, round]) { x.ms += took; x.longest = Math.max(x.longest, took); }
+      game.turns += 1;
+      game.digest = (Math.imul(game.digest, 31) + sim.hash()) >>> 0;
+      if (sim.state.clock.round === at) continue;
+      say({ what: 'round', seed, round: at, ...round, digest: game.digest });
+      round = { ms: 0, longest: 0 };
+    }
+    say({ what: 'game', seed, ended: sim.state.clock.phase === 'ended', ...game });
+  }
+}
+
+/**
+ * Games between bots on two peers: the one that is host, and a guest that is sent what the bots did, through JSON as on the wire.
+ * With a sim that cannot be told, from before only the host asked the bots, the guest works them out itself, as it did then.
+ */
+export function playPeers(s: Scenario, seeds: number[], rounds: number, until: number, say: (row: object) => void): void {
+  for (const seed of seeds) {
+    const [host, guest] = [createSim(s, seed), createSim(s, seed)];
+    const first = s.seats[0]!.id;
+    let commands: Command[] = s.seats.map((x) => ({ seat: first, round: 0, type: 'setControl', target: x.id, control: 'bot' }));
+    const game = { hostMs: 0, hostLongest: 0, guestMs: 0, guestLongest: 0, turns: 0, acts: 0, bytes: 0, mostBytes: 0, same: true, digest: 0 };
+    for (; host.state.clock.phase !== 'ended' && host.state.clock.round < rounds && now() < until; commands = []) {
+      let t = now();
+      host.step(commands);
+      let took = now() - t;
+      game.hostMs += took;
+      game.hostLongest = Math.max(game.hostLongest, took);
+      const wire = JSON.stringify((host as Partial<Sim>).acted ?? null);
+      t = now();
+      const acts = (JSON.parse(wire) ?? undefined) as Sim['acted'] | undefined;
+      guest.step(commands, acts);
+      took = now() - t;
+      game.guestMs += took;
+      game.guestLongest = Math.max(game.guestLongest, took);
+      if (acts?.length) { game.acts += acts.length; game.bytes += wire.length; game.mostBytes = Math.max(game.mostBytes, wire.length); }
+      game.turns += 1;
+      const hash = host.hash();
+      game.same &&= hash === guest.hash();
+      game.digest = (Math.imul(game.digest, 31) + hash) >>> 0;
+    }
+    say({ what: 'peers', seed, ended: host.state.clock.phase === 'ended', ...game });
+  }
 }
 
 export { flatKernel, wasmKernel };
