@@ -313,7 +313,8 @@ function call(s: State, o: Orders): void {
     for (let k = 0; k < 4; k++) {
       const c = i * 4 + k, was = s.hours[c]!
       if (k === 2 && variant.question) { // settled once; a tired seat pays more, and further hours would give nothing
-        s.hours[c] = s.q[i] && o.hours[c]! > 0 ? F.askCost + div(Math.max(0, longest(s, i) - F.freeDay), 20) : 0
+        s.hours[c] = s.q[i] && s.qLeft[i] === 1 && o.hours[c]! > 0 ? // the round after it was raised, so that somebody can have looked
+          F.askCost + div(Math.max(0, longest(s, i) - F.freeDay), 20) : 0
         if (s.hours[c]) settle(s, o, i)
         continue
       }
@@ -836,6 +837,8 @@ function judge(s: State, o: Orders): void {
 }
 
 // ---- a whole game --------------------------------------------------------------------------------
+/** What a search climbs: the last ten years, the third ending, or the shortest day over all forty years. */
+export const aim: { by: 'end' | 'year' | 'wait' } = { by: 'end' }
 export interface Result { end: State; score: number; mark: number; worst: Int32Array; mean: Int32Array }
 /** The world's longest day: the longest day of any group in any seat, with a need unmet counted in hours. */
 export function worstDay(s: State): number {
@@ -854,17 +857,19 @@ export function meanDay(s: State): number {
  * Plays from `from` (or the opening) to the end. The score is the longest day over the last ten years: less is better. */
 export function play(world: World, player: Player, from?: State, until = ROUNDS, watch?: (s: State, o: Orders) => void): Result {
   const s = copy(from ?? world.open), o = freshOrders(), worst = new Int32Array(ROUNDS), mean = new Int32Array(ROUNDS)
-  let sum = 0, n = 0
+  let sum = 0, n = 0, most = 0
   while (s.t < until) {
     player(s, o)
     step(s, world, o)
     watch?.(s, o)
     const k = s.t - 1
     worst[k] = worstDay(s); mean[k] = meanDay(s)
+    if (aim.by === 'year') { let now = 0; for (let q = 0; q < GOALS.length; q++) if (s.goal[q]! > 0 && !s.lapse[q]) now++; most = Math.max(most, now) }
     if (k >= Math.min(until, ROUNDS) - 40) { sum += worst[k]!; n++ }
   }
   const score = div(sum, Math.max(1, n))
   let open = 0
   for (let k = 0; k < GOALS.length; k++) open += s.best[k]! < PERIOD ? 2 : s.best[k]! < 2 * PERIOD ? 1 : 0
-  return { end: s, score, mark: s.lostAt[0] ? 1300 + ROUNDS - s.lostAt[0] : score + 5 * open, worst, mean }
+  const mark = s.lostAt[0] ? 1300 + ROUNDS - s.lostAt[0] : aim.by === 'end' ? score + 5 * open : aim.by === 'year' ? (s.wonYear[0] ? 400 + s.wonYear[0] : 950 - 50 * most + div(score, 10)) : div(mean.reduce((a, b) => a + b, 0), ROUNDS)
+  return { end: s, score, mark, worst, mean }
 }

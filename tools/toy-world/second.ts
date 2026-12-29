@@ -1,14 +1,14 @@
-// The second round: node tools/toy-world/second.ts search|judge|tests <variant> [games]
+// The second round: node tools/toy-world/second.ts search|judge|tests|rules|aims <variant> [games]
 // Variants: base A B C D E ABC, or any letters together. Pass marks are in marks.md and were written first.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { apart, DULL, eleven, ending, thinker, weigh, worth } from './eleven.ts'
 import type { Hands } from './eleven.ts'
 import { F, pace, ROUNDS, S, variant, YEAR } from './figures.ts'
-import { allRules, careful, handsOff, roads, rule, RULES, schedule } from './players.ts'
+import { allRules, careful, handsOff, KNOBS, roads, rule, RULES, schedule } from './players.ts'
 import type { Knobs, Rule } from './players.ts'
 import { carefuls, fit, judgingWorlds, schedules, search, toKnobs, tuningWorlds } from './search.ts'
 import type { Found } from './search.ts'
-import { CELLS, copy, div, freshOrders, GOALS, makeWorld, play, says, step } from './world.ts'
+import { aim, CELLS, copy, div, freshOrders, GOALS, makeWorld, play, says, step } from './world.ts'
 import type { Orders, Player, Result, World } from './world.ts'
 
 const FILE = new URL('./found2.json', import.meta.url), FIRST = new URL('./found.json', import.meta.url)
@@ -42,7 +42,29 @@ function waited(worlds: World[], p: Player): { all: number; groups: number[]; ga
   return { all: mean(games), groups, games }
 }
 
-if (what === 'search') {
+const pickRule = (tune: World[]): Rule => allRules().map(r => ({ r, v: mean(all(tune, rule(r)).map(g => g.mark)) })).sort((a, b) => a.v - b.v)[0]!.r
+
+if (what === 'rules') {
+  const old = read()[which]!
+  pace.hand = old.pace
+  const best = pickRule(tuningWorlds()), r = all(judgingWorlds(40), rule(best)), b = all(judgingWorlds(40), careful(toKnobs(old.player.row)))
+  writeFileSync(FILE, JSON.stringify({ ...read(), [which]: { ...old, rule: best } }))
+  console.log(`${which}: ${RULES[best.kind]} ${JSON.stringify(best)}: average ${h(mean(scores(r)))}, middle ${h(mid(scores(r)))}; the player's gap over it ${gap(scores(r), scores(b)).text}`)
+  const plain = all(judgingWorlds(40), careful(KNOBS))
+  console.log(`  the careful player before any tuning: average ${h(mean(scores(plain)))}, middle ${h(mid(scores(plain)))}; the tuned one's gap over it ${gap(scores(plain), scores(b)).text}`)
+} else if (what === 'aims') {
+  // Is the player's lead in waiting and in the third ending real, or was the plan only never asked for them? Both sides search for each.
+  const k = read()[which]!, tune = tuningWorlds(), judged = judgingWorlds(40)
+  pace.hand = k.pace
+  for (const by of ['year', 'wait'] as const) {
+    aim.by = by
+    const player = search(carefuls, tune, 1500, 5, [fit(k.player.row)]), knobs = toKnobs(player.row), fixed = search(schedules(tune, knobs), tune, Number(size), 11, [fit(k.fixed.row)]), r = pickRule(tune)
+    for (const [n, p] of [['plan', schedule(fit(fixed.row))], ['player', careful(knobs)], [`rule ${RULES[r.kind]}`, rule(r)]] as [string, Player][]) {
+      const g = all(judged, p), w = waited(judged, p), when = g.filter(q => q.end.wonYear[0]).map(q => q.end.wonYear[0]! / 4)
+      console.log(`${which}, searched for ${by}, ${n}: third ending ${when.length} of 40 (middle year ${mid(when).toFixed(1)}), waited ${h(w.all)}, last day ${h(mean(scores(g)))} / ${h(mid(scores(g)))}, lost ${g.filter(q => q.end.lostAt[0]).length}`)
+    }
+  }
+} else if (what === 'search') {
   const games = Number(size), first = JSON.parse(readFileSync(FIRST, 'utf8')).base as { fixed: Found; player: Found }, tune = tuningWorlds(), paced = Array.from({ length: 24 }, (_, k) => 2001 + k)
   // How hard the base world is for a player tuned to it. The base variant is paced to itself, at 1000.
   const flags = { ...variant }, kept = read()
@@ -60,7 +82,7 @@ if (what === 'search') {
   const hard = at(careful(toKnobs(player.row)))
   if (which !== 'base' && Math.abs(hard - kept.base!.hard) > 15) throw new Error(`${which} is not as hard as base: ${h(hard)} against ${h(kept.base!.hard)} at hand ${pace.hand}`)
   console.log(`${which} ${JSON.stringify(flags)}: hours by hand ${pace.hand}, player on pace worlds ${h(hard)} h (base ${h(kept.base?.hard ?? hard)}), knobs ${JSON.stringify(toKnobs(player.row))}`)
-  const best = allRules().map(r => ({ r, v: mean(all(tune, rule(r)).map(g => g.mark)) })).sort((a, b) => a.v - b.v)[0]!.r
+  const best = pickRule(tune)
   const fixed = search(schedules(tune, toKnobs(player.row)), tune, games, 11, [fit(first.fixed.row)], s => console.log('  schedule', s))
   const mine: Kept = { pace: pace.hand, hard, fixed, player, rule: best }
   if (variant.plant) mine.still = search({ ...carefuls, tops: carefuls.tops.map((t, k) => (k === 9 ? 1 : t)), starts: () => [Int32Array.from(player.row, (x, k) => (k === 9 ? 0 : x))] }, tune, 1500, 9)
@@ -116,7 +138,7 @@ if (what === 'search') {
       let moved = 0, kits = 0
       for (const w of worlds.slice(0, 20)) { const s = play(w, p, undefined, 40).end; moved += s.moved[0]! / 20; kits += s.kitsMade[0]! / 20 }
       console.log(`  first ten years: ${moved.toFixed(0)} works moved, ${kits.toFixed(0)} new kits`)
-      const n = { years: 0, src: 0, dst: 0, srcBig: 0, dstBig: 0, late: 0, lateSrc: 0 }
+      const n = { none: 0, noneBig: 0, years: 0, src: 0, dst: 0, srcBig: 0, dstBig: 0, late: 0, lateSrc: 0 }
       for (const w of worlds.slice(0, 12)) {
         const s = copy(w.open), o = freshOrders()
         while (s.t < 80) {
@@ -127,6 +149,8 @@ if (what === 'search') {
             const v = list.map(value), best = v.indexOf(Math.min(...v)), second = Math.min(...v.filter((_, j) => j !== best)), m = list[best]!
             says.key = m[0]! * 1000 + m[1]! * 10 + m[2]!
             says.from = 1; const src = value(m); says.from = 0
+            const none = value([m[0]!, m[1]!, m[2]!, Math.max(1, m[3]! - 1)]) // nobody answers otherwise, one works fewer goes: how much is only noise
+            if (none > second) n.none++; if (none - second >= DULL) n.noneBig++
             says.to = 1; const dst = value(m); says.to = 0; says.key = -1
             n.years++; if (src > second) n.src++; if (dst > second) n.dst++; if (src - second >= DULL) n.srcBig++; if (dst - second >= DULL) n.dstBig++
             if (s.t >= 40) { n.late++; if (src > second) n.lateSrc++ }
@@ -134,7 +158,7 @@ if (what === 'search') {
           step(s, w, o)
         }
       }
-      console.log(`  answers: ${n.years} years; best move changes when the source answers otherwise in ${pct(n.src, n.years)} (by more than ${h(DULL)} h in ${pct(n.srcBig, n.years)}), the receiver ${pct(n.dst, n.years)} (${pct(n.dstBig, n.years)}); after year ten, source ${pct(n.lateSrc, n.late)} of ${n.late}`)
+      console.log(`  answers: ${n.years} years; best move changes when the source answers otherwise in ${pct(n.src, n.years)} (by more than ${h(DULL)} h in ${pct(n.srcBig, n.years)}), the receiver ${pct(n.dst, n.years)} (${pct(n.dstBig, n.years)}); control, one works fewer and the same answers: ${pct(n.none, n.years)} (${pct(n.noneBig, n.years)}); after year ten, source ${pct(n.lateSrc, n.late)} of ${n.late}`)
     }
     if (variant.spares) {
       for (const stores of [0, 1, 2, 3, 4]) other(`stores ${stores === 4 ? 'by judgement' : `all at ${stores}`}`, { stores })

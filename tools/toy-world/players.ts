@@ -113,6 +113,19 @@ function news(s: State, o: Orders, k: Pick<Knobs, 'way' | 'stores' | 'answer' | 
   if (variant.question) { if (k.answer) reply(s, o); else o.answer.fill(0); for (let i = 0; i < S; i++) o.hours[i * 4 + 2] = 10 }
 }
 
+/** Teachers go from the fullest crew to the emptiest. */
+function lend(s: State, o: Orders, crews: number, mean: number): void {
+  for (let b = 0; b < B; b++) {
+    if (b === HOMES) continue
+    let to = -1, from = -1, most = 1, best = 7
+    for (let i = 0; i < S; i++) {
+      const c = i * B + b, lacks = s.W[c]! + s.site[c]! - s.crew[c]! - s.teach[c]! * F.teacherReach, calm = longest(s, i) < mean + 150
+      if (lacks > most) { most = lacks; to = i }
+      if (calm && s.crew[c]! > best) { best = s.crew[c]!; from = i }
+    }
+    if (to >= 0 && from >= 0 && from !== to) o.teachers.push(from, to, b, Math.min(crews, div(most + F.teacherReach, F.teacherReach)))
+  }
+}
 /** Looks at each seat's tightest limit and answers that one. Keeps stores, finishes what is begun, asks first. */
 export function careful(k: Knobs = KNOBS): Player {
   return (s, o) => {
@@ -155,16 +168,7 @@ export function careful(k: Knobs = KNOBS): Player {
     o.coal = burns * (left + 40) > s.carbon[0]! && powerShort < 2000 ? k.coal : 0
     for (let p = 0; p < POWERS; p++) o.retire[p] = s.quiet[p]! >= 4 ? 1 : 0
     // teachers go from the fullest crew to the emptiest; plant goes from where it is more than enough
-    if (k.teachers) for (let b = 0; b < B; b++) {
-      if (b === HOMES) continue
-      let to = -1, from = -1, most = 1, best = 7
-      for (let i = 0; i < S; i++) {
-        const c = i * B + b, lacks = s.W[c]! + s.site[c]! - s.crew[c]! - s.teach[c]! * F.teacherReach, calm = longest(s, i) < mean + 150
-        if (lacks > most) { most = lacks; to = i }
-        if (calm && s.crew[c]! > best) { best = s.crew[c]!; from = i }
-      }
-      if (to >= 0 && from >= 0 && from !== to) o.teachers.push(from, to, b, Math.min(k.teachers, div(most + F.teacherReach, F.teacherReach)))
-    }
+    if (k.teachers) lend(s, o, k.teachers, mean)
     if (k.moves && !variant.plant) {
       let to = -1, from = -1, want = 2, more = 1
       for (let i = 0; i < S; i++) {
@@ -224,25 +228,35 @@ export const oneRule: Player = (s, o) => {
 }
 
 /** Rules a person could remember, with round numbers. `kind` 0: kits to whoever has least of a need. 1: the same, but only for the three
- *  seats with the longest days. 2: to each as much as is missing. All: power and track where they stop something, the vote when a power is no longer needed. */
-export const RULES = ['least covered first', 'the three longest days first', 'to each what is missing'] as const
+ *  seats with the longest days. 2: to each as much as is missing. 3: what saves most hours, the longest
+ *  day first. All: teachers from the fullest crew to the emptiest, power and track where they stop something, worn-out shops replaced,
+ *  each council the hours it lacks, the vote when a power is no longer needed. */
+export const RULES = ['least covered first', 'the three longest days first', 'to each what is missing', 'most hours saved, longest day first'] as const
 export interface Rule { kind: number; build: number; learn: number; govern: number }
 export function rule(r: Rule): Player {
   return (s, o) => {
     clear(o)
     const days = Array.from({ length: S }, (_, i) => longest(s, i)), third = [...days].sort((a, b) => b - a)[2]!
+    let partsShort = 0, steelShort = 0
+    for (let i = 0; i < S; i++) { partsShort += s.lost[i * K + 4]!; if (s.stock[i * 5 + 1]! < 400) steelShort++ }
     for (let i = 0; i < S; i++) {
       const on = r.kind === 1 && days[i]! < third ? 0 : 1
       for (let b = 0; b < B; b++) {
         const c = i * B + b, less = 1050 - (b <= CLOTH ? s.cover[c]! : 0)
-        o.w[c] = b <= CLOTH ? (r.kind === 2 ? gapOf(s, i, b) * 100 : on * div(less * less, 100)) : b <= RAIL ? (r.kind === 2 ? gapOf(s, i, b) * 100 : s.lost[i * K + (b === POWER ? 2 : 3)]! > 0 ? 8000 : 0) : 0
+        o.w[c] = b <= CLOTH ? (r.kind === 3 ? div(F.save[b]! * days[i]!, 10) : r.kind === 2 ? gapOf(s, i, b) * 100 : on * div(less * less, 100)) : b <= RAIL ? (r.kind === 2 ? gapOf(s, i, b) * 100 : s.lost[i * K + (b === POWER ? 2 : 3)]! > 0 ? 8000 : 0) : 0
       }
-      o.hours[i * 4] = r.build; o.hours[i * 4 + 1] = r.learn; o.hours[i * 4 + 2] = r.govern; o.hours[i * 4 + 3] = s.water[i]! < 500 ? 20 : 0
+      let sites = 0
+      for (let b = 0; b < B; b++) sites += s.site[i * B + b]! + s.coming[i * B + b]!
+      if (s.crew[i * B + CHIPS]! > 1 && partsShort) o.w[i * B + CHIPS] = 8000 // shops that wear out are replaced
+      if (s.crew[i * B + STEEL]! > 1 && steelShort > 5) o.w[i * B + STEEL] = 8000
+      const lacks = s.load[i]! + r.govern - div(Math.max(0, F.freeDay - days[i]!), 10) // every council gets the hours it lacks
+      o.hours[i * 4] = sites ? r.build : 5; o.hours[i * 4 + 1] = r.learn; o.hours[i * 4 + 2] = Math.max(0, Math.min(50, div(lacks * 500, 600 + div(s.trust[i]! * 2, 5)))); o.hours[i * 4 + 3] = s.water[i]! < 500 ? 20 : 0
       o.reserve[i] = 1; o.share[i] = 1000
     }
     o.open = 3; o.ask = 1; o.pledge = 800; o.coal = 12
     for (let p = 0; p < POWERS; p++) o.retire[p] = s.quiet[p]! >= 4 ? 1 : 0
+    lend(s, o, 5, meanDay(s))
     news(s, o, { way: 0, moves: 8, stores: 2, answer: 1, build: r.build })
   }
 }
-export const allRules = (): Rule[] => [0, 1, 2].flatMap(kind => [60, 100, 140].flatMap(build => [20, 40].flatMap(learn => [12, 24, 36].map(govern => ({ kind, build, learn, govern })))))
+export const allRules = (): Rule[] => [0, 1, 2, 3].flatMap(kind => [60, 100, 140].flatMap(build => [20, 40].flatMap(learn => [2, 6, 12].map(govern => ({ kind, build, learn, govern })))))
