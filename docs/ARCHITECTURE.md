@@ -67,6 +67,7 @@ down, LAN and direct connect still work.
 | `src/net` | Lockstep sessions (offline, host, client), lobby, desync check, migration, transports |
 | `src/input` | Keyboard, mouse and gamepad to commands and menu navigation |
 | `src/render` | The map, which fills the window: ground, buildings in their stages, trains, ghosts, overlays, picking, camera, weather, post-processing |
+| `src/ground` | Makes a ground for any region from its kind of country and a seed: nine kinds, each place with the reason it lies there |
 | `src/ui` | Everything drawn over the map: the clock, alerts, build menu, panels, plan tables; the full-screen Congress; the lobby |
 | `src/audio` | Procedural score and sound |
 | `src/main.ts` | Wiring and the frame loop only |
@@ -225,6 +226,13 @@ Earth, ETOPO 2022 (public domain) and Wikidata's population figures (CC0). It li
 seat. Regions follow rivers, land and industry and are not states. When the simulation needs the
 facts of a region, `regions.json` and `seats.ts` move to `src/shared`. 63 population figures are
 marked as guesses. Every source is listed in `THIRD-PARTY.md`.
+
+**Made grounds.** `src/ground/` turns a region's facts and a seed into a `GroundDef` in whole
+numbers, so every machine makes the same one (tested by repeat runs on one machine only). See
+`dev/ground.html`. Not yet in the game. Before it is: `Land` must take grounds of different sizes
+(made ones are 48 by 32 cells, the drawn ones 32 by 20), `src/ground/dev/lay.ts` moves to
+`src/render/grounds/`, and homes are chosen by region from `src/render/models/homes.ts`.
+`regions.ts` there is a rough first match of region to kind; Polynesia comes out as savanna.
 
 ## Release
 **No public release until the owner has played several games of both modes, the scenarios

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Higher Phase: a ground for any region</title>
+    <link rel="icon" href="data:," />
+    <style>
+      @font-face { font-family: "PT Sans Narrow"; font-weight: 700; src: url(/src/ui/fonts/PTSansNarrow-Bold.ttf); }
+      @font-face { font-family: "PT Sans Narrow"; font-weight: 400; src: url(/src/ui/fonts/PTSansNarrow-Regular.ttf); }
+      html, body { margin: 0; height: 100%; background: #10161d; color: #e6e5dc; overflow: hidden; font: 15px/1.4 "PT Sans Narrow", "Helvetica Neue", sans-serif; }
+      body { display: grid; grid-template-columns: minmax(0, 1fr) 648px; }
+      #ground { width: 100%; height: 100vh; display: block; touch-action: none; }
+      aside { height: 100vh; overflow-y: auto; padding: 12px; box-sizing: border-box; background: #11161c; }
+      form { display: flex; gap: 6px; margin: 0 0 10px; }
+      select, input, button { font: inherit; color: #e6e5dc; background: #11161c; border: 1px solid #43484c; padding: 4px 10px; border-radius: 0; }
+      select { flex: 1; }
+      input { width: 80px; }
+      button { cursor: pointer; }
+      button:hover, button:focus-visible { background: #a3121a; }
+      nav { position: fixed; left: 12px; bottom: 12px; display: flex; gap: 6px; }
+      #plan { display: block; }
+      h2 { font-size: 17px; margin: 14px 0 4px; }
+      p { margin: 0 0 5px; }
+      .poor { color: #e2646a; }
+      .legend span { display: inline-block; margin-right: 12px; white-space: nowrap; }
+      .legend i { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; }
+      .legend .flood { background: repeating-linear-gradient(135deg, #dcd5bf 0 3px, #346278 3px 4px); }
+      .facts { margin-top: 8px; }
+      .bare { display: block; }
+      .bare aside, .bare nav { display: none; }
+      .planonly { display: block; }
+      .planonly #ground, .planonly nav, .planonly form { display: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="ground"></canvas>
+    <nav id="views"></nav>
+    <aside>
+      <form onsubmit="return false">
+        <select id="kind" aria-label="Kind of country"></select>
+        <input id="seed" type="number" min="0" aria-label="Seed" />
+        <button id="next" type="button">Next seed</button>
+      </form>
+      <canvas id="plan"></canvas>
+      <div id="words"></div>
+    </aside>
+    <script type="module" src="/src/ground/dev/page.ts"></script>
+  </body>
+</html>
