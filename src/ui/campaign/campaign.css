@@ -41,7 +41,7 @@
 .useline { display: grid; grid-template-columns: minmax(0, 1.12fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.1fr); } .useline.top { padding-top: 14px; font: 800 20px/1.2 var(--head); border-bottom: 4px solid var(--ink); } .useline.top b { padding: 0 0 5px 12px; font-weight: 800; }
 .uses { flex: 1; display: grid; grid-auto-rows: 1fr; min-height: 0; max-height: 620px; } .uses .useline { border-bottom: 1px solid var(--ink); min-height: 0; position: relative; }
 .whose { padding: 11px 10px 8px 0; line-height: 1.15; } .whose i { float: left; margin-right: 10px; } .whose b { display: block; font: 700 18px/1.15 var(--head); } .whose span { display: block; padding-top: 3px; margin-left: 38px; }
-.use { padding: 12px 6px 4px 12px; border-left: 1px solid #11161c60; } .use > b { display: block; font: 800 24px/1 var(--head); padding-top: 6px; } .nought { color: var(--soft); } .ui .on .nought { color: var(--dust); }
+.use { padding: 12px 6px 4px 12px; border-left: 1px solid #11161c60; } .use > b { display: block; font: 800 24px/1 var(--head); padding-top: 6px; } .nought { color: var(--soft); } .ui .on .use.none { color: var(--dust); }
 .blocks { display: grid; grid-template-columns: repeat(4, minmax(0, 40px)); gap: 3px; } .block { aspect-ratio: 1; display: grid; place-items: center; }
 .u-rest { background: var(--lamp); color: var(--ink); } .u-building { background: var(--ink); color: var(--paper); } .u-learning { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); } .u-governing { background: var(--sound); color: var(--chalk); }
 .use.empty { display: flex; gap: 12px; background: var(--red); color: var(--chalk); align-items: center; padding: 6px 10px; } .use.empty b { padding: 0; font: 800 19px/1.1 var(--head); } .chair .glyph path { fill: none; stroke: var(--chalk); stroke-width: 1.3; }
@@ -64,7 +64,7 @@
 
 /* 4. Moving a plant */
 .site { position: absolute; z-index: 1; width: 262px; background: var(--paper); } .site h3 { padding: 5px 12px 4px; font: 900 21px/1.1 var(--head); display: flex; justify-content: space-between; align-items: baseline; } .site h3 small { font: 400 16px/1 var(--table); } .scene { background: #323b42; padding: 8px 10px 0; } .town { display: block; margin: 0 auto; }
-.giver { transform: translate(-282px, -32px); } .taker { transform: translate(-282px, -100%) translateY(22px); } .passed { transform: translate(20px, -20px); width: 236px; }
+.site.sw { transform: translate(-282px, -32px); } .site.nw { transform: translate(-282px, -100%) translateY(22px); } .site.se { transform: translate(20px, -8px); } .site.ne { transform: translate(20px, -100%) translateY(10px); } .passed { width: 236px; } .passed.sw, .passed.nw { margin-left: 26px; }
 .wall { fill: #8d9390; } .window { fill: var(--night); } .window.lit { fill: var(--lamp); } .hall { fill: var(--chalk); } .chimney { fill: var(--chalk); } .hall.gone { fill: none; stroke: var(--chalk); stroke-width: 2; stroke-dasharray: 5 4; } .inside { color: var(--ink); } .shop { fill: var(--lamp); } .door { fill: var(--night); } .floor { stroke: var(--chalk); stroke-width: 2; }
 .voice { padding: 6px 12px 8px; border-left: 8px solid var(--soft); line-height: 1.2; } .voice + .voice { border-top: 1px solid var(--ink); } .voice small { display: flex; justify-content: space-between; font-size: 15px; } .voice p { font-size: 18px; font-weight: 700; } .voice.is-with { border-left-color: var(--sound); } .voice.is-with small b { color: var(--sound); } .voice.is-against { border-left-color: var(--red); } .voice.is-against small b { color: var(--red); }
 .moving { position: absolute; z-index: 1; transform: translate(-50%, -50%); background: var(--night); color: var(--chalk); padding: 6px 10px 5px; text-align: center; } .moving small { display: block; color: var(--chalk); font-size: 17px; } .train { display: block; } .engine, .coach { fill: var(--red); } .wagon { fill: var(--dust); } .load { color: var(--chalk); } .aboard { color: var(--chalk); } .camp path.absent { fill: none; stroke: var(--chalk); stroke-width: 1.6; } .wheels { stroke: var(--dust); stroke-width: 5; stroke-dasharray: 5 6; }
@@ -85,3 +85,4 @@
 @media (min-height: 860px) { .ui .lives th, .ui .lives td { padding-top: 14px; padding-bottom: 14px; } .ui .lives thead th { padding: 8px 10px 5px 0; } .tenrow.is i { height: 22px; } }
 .empty { padding: 20px !important; }
 .years .who::first-letter { text-transform: uppercase; }
+.town .hall ~ path.absent { stroke: var(--ink); }

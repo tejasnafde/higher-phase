@@ -59,20 +59,18 @@ export function plantView(m: Move, { on, ground }: Look): VNode {
   const [a, b] = [m.places[m.choice.from], m.places[m.choice.to]];
   const r = m.result;
   const legs = r?.way.map((l) => ({ by: l.by, points: through(l.places.map((p) => ground.at(p))) })) ?? [];
-  const way = legs.flatMap((l) => l.points);
   const asked = m.choice.ask !== 'no';
   const passed = m.options.to.filter((o) => o.id !== m.choice.to).map((o) => m.places[o.id]).find((p) => p !== undefined);
   const stand = (p: { at: readonly [number, number] } | undefined): string => { const [x, y] = p ? ground.at(p.at) : [0, 0]; return at(x, y); };
-  // Sent, the train stands at the town it leaves.
-  const mid = way[Math.floor(way.length * (m.sent ? 0.3 : 0.5))];
+  const mid = r ? ground.at(r.train) : null;
   return h('section.camp.plantview', { key: 'plant' },
     mapOf(ground,
       ...legs.map((l) => h('path.bed', { d: path(l.points) })), ...legs.flatMap((l) => linkLines(l.by, l.points)),
       ...m.options.from.map((o) => m.places[o.id]).filter((p) => p !== undefined && p !== a).map((p) => { const [x, y] = ground.at(p!.at); return h('g', null, h('rect.spot.other', { x: x - 6, y: y - 6, width: 12, height: 12 }), h('text.placename', { x: x + 12, y: y + 5 }, p!.name)); }),
       ...[a, b, passed].filter((p) => p !== undefined).map((p) => { const [x, y] = ground.at(p!.at); return h('rect.spot', { x: x - 7, y: y - 7, width: 14, height: 14 }); })),
-    a && r ? h('div.site.giver', { style: stand(a) }, h('h3', null, a.name, h('small', null, m.sent ? 'taking it down' : 'afterwards')), h('div.scene', null, town('gone', r.left, r.left === 'shop' ? 4 : r.left === 'promise' ? 2 : 0)), voice(r.town), voice(r.crew, 'second')) : null,
-    b && r ? h('div.site.taker', { style: stand(b) }, h('h3', null, b.name, h('small', null, m.sent ? 'waiting for it' : 'afterwards')), h('div.scene', null, town(r.along >= 5 ? 'runs' : 'idle', null, 4)), voice(r.host)) : null,
-    passed && r ? h('div.site.passed', { style: stand(passed) }, h('h3', null, passed.name, h('small', null, 'not chosen')), voice(r.passed)) : null,
+    a && r ? h('div.site.giver', { class: a.corner, style: stand(a) }, h('h3', null, a.name, h('small', null, m.sent ? 'taking it down' : 'afterwards')), h('div.scene', null, town('gone', r.left, r.left === 'shop' ? 4 : r.left === 'promise' ? 2 : 0)), voice(r.town), voice(r.crew, 'second')) : null,
+    b && r ? h('div.site.taker', { class: b.corner, style: stand(b) }, h('h3', null, b.name, h('small', null, m.sent ? 'waiting for it' : 'afterwards')), h('div.scene', null, town(m.sent ? 'gone' : r.along >= 5 ? 'runs' : 'idle', null, 4)), voice(r.host)) : null,
+    passed && r ? h('div.site.passed', { class: passed.corner, style: stand(passed) }, h('h3', null, passed.name, h('small', null, 'not chosen')), voice(r.passed)) : null,
     mid && r ? h('div.moving', { style: at(mid[0], mid[1]) }, train(r.loads, r.along), h('small', null, r.along >= 5 ? 'Its best crew goes along' : r.along > 0 ? 'A few of its crew go along' : 'Machines, and nobody who knows them')) : null,
     h('div.decide', null,
       h('div.lines', null, ...SLOTS.map((s, n) => {

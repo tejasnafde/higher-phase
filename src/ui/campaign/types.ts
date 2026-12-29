@@ -66,7 +66,8 @@ export type Mood = 'with' | 'unsure' | 'against';
 export interface Voice { who: string; says: string; mood: Mood }
 export interface Move {
   options: Readonly<Record<Slot, readonly Option[]>>;
-  places: Readonly<Record<string, { name: string; at: Place }>>;
+  /** `corner` is where the place's card stands, seen from the place. */
+  places: Readonly<Record<string, { name: string; at: Place; corner: 'nw' | 'ne' | 'sw' | 'se' }>>;
   choice: Choice; sent: boolean;
   /** What follows from the choice. Worked out by the simulation, not by the picture. */
   result: {
@@ -79,6 +80,8 @@ export interface Move {
     /** What the town has afterwards. */
     left: 'nothing' | 'promise' | 'shop';
     town: Voice; crew: Voice; host: Voice; passed: Voice;
+    /** Where the train is drawn: beside the way, clear of the cards. */
+    train: Place;
     /** The way it goes, leg by leg. */
     way: readonly { by: 'track' | 'sea'; places: readonly Place[] }[];
   } | null;
@@ -93,4 +96,5 @@ export interface GroupLife {
   /** By measure: people in ten, in 2030 and now. Null when not counted. */
   life: Readonly<Record<string, readonly [number | null, number | null]>>;
 }
-export interface Ending { won: boolean; title: string; from: number; year: number; goals: readonly Goal[]; measures: readonly Measure[]; groups: readonly GroupLife[] }
+/** `open` is a game left before its goals were proved. Only a plan that broke is `lost`. */
+export interface Ending { came: 'won' | 'open' | 'lost'; title: string; from: number; year: number; goals: readonly Goal[]; measures: readonly Measure[]; groups: readonly GroupLife[] }

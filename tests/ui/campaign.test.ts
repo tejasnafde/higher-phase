@@ -164,7 +164,7 @@ describe('the ending', () => {
     const text = textOf(endingView(ending('bad'), null, 1280));
     expect(text).toContain('worse'); expect(text).toContain('not counted'); expect(text).toContain('Keep going in this world');
     expect(textOf(endingView(ending('good'), null, 1280))).not.toContain('worse');
-    sound(endingView({ won: true, title: 'T', from: 2030, year: 2030, goals: [], measures: [], groups: [] }, null, 1280), 'empty');
+    sound(endingView({ came: 'won', title: 'T', from: 2030, year: 2030, goals: [], measures: [], groups: [] }, null, 1280), 'empty');
   });
 });
 

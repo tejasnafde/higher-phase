@@ -45,7 +45,7 @@ export const worseIn = (g: GroupLife): string[] => Object.entries(g.life).filter
 
 export function endingView(e: Ending, on: string | null, w: number): VNode {
   const room = w - 112;
-  return h('section.camp.endview', { key: 'ending', class: e.won ? '' : 'lost' },
+  return h('section.camp.endview', { key: 'ending', class: e.came },
     h('header', null, h('h1', null, e.title)),
     climb(e, room, on),
     h('table.lives', null,
@@ -59,5 +59,5 @@ export function endingView(e: Ending, on: string | null, w: number): VNode {
           ...e.measures.map((x) => ten(g.life[x.id])));
       }))),
     h('footer', null, h('p', null, 'Ten squares are ten people. A filled square has it.'),
-      focusable(h('div', { class: `go cell${on === 'goon' ? ' on' : ''}`, role: 'button' }, 'Keep going in this world'), { id: 'goon', x: 0, y: 90, hint: e.won ? 'The account is written. Nothing done from here on can take it away.' : 'The account is written as it stands. The world goes on, and so can you.' })));
+      focusable(h('div', { class: `go cell${on === 'goon' ? ' on' : ''}`, role: 'button' }, 'Keep going in this world'), { id: 'goon', x: 0, y: 90, hint: e.came === 'won' ? 'The account is written. Nothing done from here on can take it away.' : 'The account is written as it stands. The world goes on, and so can you.' })));
 }

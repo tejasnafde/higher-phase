@@ -172,7 +172,7 @@ export function dayView(groups: readonly GroupDay[], chosen: string, how: Treatm
     h('div.sheetlet', { style: `width:${width}px` },
       h('header', null, h('h2', null, g.name), h('p', null, daySays(g))),
       how === 'hours' ? h('div.years', null, h('b', null, '2030'), h('b', null, String(g.year)))
-        : h('div.years', null, ...(g.days.length > 1 ? g.days.map((d) => h('b.who', null, d.who)) : [h('b', null, 'everyone')])),
+        : h('div.years', null, ...(g.days.length > 1 ? g.days.map((d) => h('b.who', null, d.who)) : [h('b.who', null, 'everyone')])),
       largeDay(g, how, width - 48, Math.max(260, ground.h - 262), only),
       how === 'wedge' ? h('p.core', null, `The core is 2030, the ring is ${g.year}.`) : null,
       doubts.length > 0 ? h('p.doubt', null, `${doubts.join('. ')}.`) : null,

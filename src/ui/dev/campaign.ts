@@ -11,7 +11,7 @@ import { hoursView } from '../campaign/hours';
 import { inks } from '../campaign/ink';
 import { plantView, turn } from '../campaign/plant';
 import { traceView } from '../campaign/trace';
-import type { Choice, Ground, Place, Slot } from '../campaign/types';
+import { SLOTS, type Choice, type Ground, type Place, type Slot } from '../campaign/types';
 import { patch } from '../dom';
 import { fociOf, h, moveFocus, type VNode } from '../vnode';
 import { CHOICES, days, ending, freed, move, STATES, trace, type State } from './campaign-data';
@@ -38,8 +38,9 @@ let piece = one('piece', PIECES, 'day');
 let state: State = one('state', STATES, 'good');
 let how: Treatment = one('treatment', ['hours', 'wedge'] as const, 'hours');
 let focus: string | null = query.get('focus') ?? FIRST[piece];
-let group = 'malwa';
-let choice: Choice = CHOICES[state];
+let group = focus?.startsWith('group:') && piece === 'day' ? focus.slice(6) : 'malwa';
+// ?from=pune&to=khulna and so on open the plant on another choice.
+let choice: Choice = { ...CHOICES[state], ...Object.fromEntries(SLOTS.flatMap((s) => { const v = query.get(s); return v === null ? [] : [[s, v]]; })) };
 let sent = query.has('sent');
 let said = '';
 

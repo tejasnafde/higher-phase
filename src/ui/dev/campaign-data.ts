@@ -122,7 +122,7 @@ export function trace(s: State): Trace {
 }
 
 const PLACES: Move['places'] = {
-  chemnitz: { name: 'Chemnitz', at: [12.9, 50.8] }, pune: { name: 'Pune', at: [73.9, 18.5] }, mbeya: { name: 'Mbeya', at: [33.4, -8.9] }, khulna: { name: 'Khulna', at: [89.6, 22.8] },
+  chemnitz: { name: 'Chemnitz', at: [12.9, 50.8], corner: 'sw' }, pune: { name: 'Pune', at: [73.9, 18.5], corner: 'se' }, mbeya: { name: 'Mbeya', at: [33.4, -8.9], corner: 'nw' }, khulna: { name: 'Khulna', at: [89.6, 22.8], corner: 'ne' },
 };
 const OPTIONS: Move['options'] = {
   from: [{ id: 'chemnitz', name: 'Chemnitz', note: 'Two of its five halls stand idle' }, { id: 'pune', name: 'Pune', note: 'One hall idle, needed again in 2041' }],
@@ -138,6 +138,7 @@ const WAYS: Record<string, Way> = {
   'pune mbeya': [{ by: 'track', places: [[73.9, 18.5], [72.8, 18.9]] }, { by: 'sea', places: [[72.8, 18.9], [64, 11], [52, 0], DAR] }, { by: 'track', places: [DAR, [36.5, -8], [33.4, -8.9]] }],
   'pune khulna': [{ by: 'track', places: [[73.9, 18.5], [79, 21.1], [85, 22], [88.3, 22.6], [89.6, 22.8]] }],
 };
+const TRAINS: Record<string, Place> = { 'chemnitz mbeya': [44, 20], 'chemnitz khulna': [47, 14], 'pune mbeya': [55, 6], 'pune khulna': [52, 16] };
 const v = (who: string, says: string, mood: Mood): Voice => ({ who, says, mood });
 
 /** Stands in for the simulation: what would follow from a choice. */
@@ -153,9 +154,10 @@ export function move(choice: Choice, sent = false): Move {
     result: {
       down: ask === 'no' ? (crew === 'own' ? 2 : 1) : 1, carry: far, up: crew === 'host' ? 3 : 2, learn, loads: 5, along, waits,
       left: ask === 'give' ? 'shop' : ask === 'ask' ? 'promise' : 'nothing',
+      train: TRAINS[`${choice.from} ${choice.to}`] ?? [50, 10],
       way: WAYS[`${choice.from} ${choice.to}`] ?? [],
       town: ask === 'no' ? v('The town', 'Nobody asked us. What do we live from now?', 'against') : ask === 'ask' ? v('The town', 'It can go. Tell us what comes here instead.', 'unsure') : v('The town', 'Take it. The tram shop opens first.', 'with'),
-      crew: ask === 'no' ? v('The crew', crew === 'own' ? 'We take it down. We do not go with it.' : 'Let them find out which bolt is which.', 'against') : ask === 'ask' ? v('The crew', 'How long are we away from home?', 'unsure') : v('The crew', 'We go, and we stay until it runs.', 'with'),
+      crew: ask === 'no' ? v('The crew', crew === 'own' ? 'We take it down, and stay here.' : 'Let them find out which bolt is which.', 'against') : ask === 'ask' ? v('The crew', 'How long are we away from home?', 'unsure') : v('The crew', 'We go, and we stay until it runs.', 'with'),
       host: along >= 6 ? v('Those who will run it', 'They teach us, and leave us the drawings.', 'with') : along > 0 ? v('Those who will run it', 'Two came to teach. Who holds the spare parts?', 'unsure') : v('Those who will run it', 'Crates, and nobody who knows them.', 'against'),
       passed: ask === 'no' ? v('Its council', 'Why them? We read it in the minutes.', 'against') : v('Its council', 'Why them? We want the next one in writing.', 'unsure'),
     },
@@ -172,17 +174,17 @@ export function ending(s: State): Ending {
   const NAMES: [string, string][] = [['needs', 'Food, home and care are free'], ['access', 'The same clinic everywhere'], ['planet', 'Carbon and water in their limits'], ['armed', 'No army apart from the people'], ['turns', 'Office goes by turns'], ['day', 'Four hours of work'], ['powers', 'The last power voted away']];
   const goals = (rows: [number, number | null][]): Ending['goals'] => NAMES.map(([id, name], i) => ({ id, name, held: rows[i]![0], needed: i === 6 ? 5 : 10, proved: rows[i]![1] }));
   if (s === 'good') return {
-    won: true, title: 'Nobody\u2019s day is spent to keep another\u2019s short', from: 2030, year: 2058, measures: MEASURES,
+    came: 'won', title: 'Nobody\u2019s day is spent to keep another\u2019s short', from: 2030, year: 2058, measures: MEASURES,
     goals: goals([[26, 2042], [22, 2046], [16, 2052], [29, 2039], [19, 2049], [11, 2057], [5, 2058]]),
     groups: [life('malwa', [5, 3, 2, 4, 3, 1], [10, 10, 10, 10, 9, 8]), life('lanes', [6, 2, 1, 5, 5, 1], [10, 9, 10, 10, 10, 7]), life('track', [4, 4, 2, 2, 3, 2], [10, 10, 9, 9, 9, 8]), life('clinic', [9, 9, 10, 9, 10, 1], [10, 10, 10, 10, 10, 6])],
   };
   if (s === 'middling') return {
-    won: false, title: 'Three goals stand, four are not yet proved', from: 2030, year: 2044, measures: MEASURES,
+    came: 'open', title: 'Three goals stand, four are not yet proved', from: 2030, year: 2044, measures: MEASURES,
     goals: goals([[12, 2042], [6, null], [2, null], [10, 2044], [10, 2043], [0, null], [0, null]]),
     groups: [life('malwa', [5, 3, 2, 4, 3, 1], [9, 6, 8, 7, 5, 4]), life('lanes', [6, 2, 1, 5, 5, 1], [9, 5, 7, 8, 7, 2]), life('track', [4, 4, 2, 2, 3, 2], [8, 6, 5, 5, 5, 4]), life('clinic', [9, 9, 10, 9, 10, 1], [9, 8, 10, 10, 10, 4])],
   };
   return {
-    won: false, title: 'The common plan broke in its sixth year', from: 2030, year: 2036, measures: MEASURES,
+    came: 'lost', title: 'The common plan broke in its sixth year', from: 2030, year: 2036, measures: MEASURES,
     goals: goals([[2, null], [0, null], [0, null], [0, null], [1, null], [0, null], [0, null]]),
     groups: [life('malwa', [5, 3, 2, 4, 3, 1], [4, 4, 2, 5, 3, 0]), life('lanes', [6, 2, 1, 5, 5, 1], [5, 4, 2, 5, 5, 0]), life('track', [4, 4, 2, 2, 3, 2], [3, 4, 2, 2, null as unknown as number, 1]), life('clinic', [9, 9, 10, 9, 10, 1], [9, 9, 10, 8, 10, 3])],
   };
