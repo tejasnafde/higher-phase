@@ -31,6 +31,19 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+  # Whether the desktop app may share memory between threads.
+  shared:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          mkdir /tmp/shell && cp scripts/bench/shared.mjs /tmp/shell/main.mjs && cd /tmp/shell
+          echo '{"name":"shell","main":"main.mjs","type":"module"}' > package.json
+          npm install --no-audit --no-fund electron@45.8.2 && (node node_modules/electron/install.js || true)
+          xvfb-run -a npx electron --no-sandbox . 2>&1 | grep BENCH
   time:
     needs: plan
     strategy:
@@ -49,16 +62,20 @@ jobs:
           node-version: 24
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      # The proof kernel, only where a line asks for it.
+      - run: if grep -q '^kernel' bench-parts.txt; then sh scripts/bench/kernel/build.sh "$PWD/out-kernel" 2>&1 | tee kernel.txt; fi
       # What a slow world has not finished in its time is cut, and what it printed until then is kept.
       - run: |
           tail -n +2 bench-parts.txt | while read part links minutes ref; do
             git checkout -q HEAD -- src; [ "$ref" = - ] || git checkout -q "$ref" -- src
             echo "BENCH {\"src\":\"$ref\"}" >> out.txt
-            timeout -k 10 "$((minutes + 2))m" node --expose-gc --max-old-space-size=12000 scripts/bench/run.mjs "$part" ${{ matrix.regions }} "$minutes" "$links" < /dev/null >> out.txt 2>&1 || echo "BENCH {\"part\":\"$part\",\"links\":\"$links\",\"regions\":${{ matrix.regions }},\"what\":\"stopped\",\"code\":$?}" >> out.txt
+            BENCH_KERNELS=$PWD/out-kernel timeout -k 10 "$((minutes + 2))m" node --expose-gc --max-old-space-size=12000 scripts/bench/run.mjs "$part" ${{ matrix.regions }} "$minutes" "$links" < /dev/null >> out.txt 2>&1 || echo "BENCH {\"part\":\"$part\",\"links\":\"$links\",\"regions\":${{ matrix.regions }},\"what\":\"stopped\",\"code\":$?}" >> out.txt
           done
-          grep '^BENCH' out.txt
+          grep '^BENCH' out.txt | cut -c1-600
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bench-${{ matrix.regions }}-${{ matrix.run }}
-          path: out.txt
+          path: |
+            out.txt
+            kernel.txt

@@ -1,13 +1,2 @@
-[4]
-profile ring 3 926b214
-profile ring 3 139da03
-profile ring 3 -
-profile ring 3 926b214
-profile ring 3 139da03
-profile ring 3 -
-profile ring 3 926b214
-profile ring 3 139da03
-profile ring 3 -
-hashes ring 3 926b214
-hashes ring 3 139da03
-hashes ring 3 -
+[16]
+kernel ring 6 -

@@ -13,6 +13,7 @@ import { openConditions, settleConditions } from '../../src/sim/conditions';
 import { outlook, replay } from '../../src/sim/planner';
 import { workRound } from '../../src/sim/round';
 import { lateTrains } from '../../src/sim/trains';
+import { ask, flatKernel, lay, madeAsk, today, wasmKernel, type Ask, type Kernel, type Rel, type Row as Row_ } from './kernel';
 import { madeWorld, SIZES, type WorldSize } from './world';
 
 export { createSim, decode, encode, grainLine, madeWorld, SIZES };
@@ -163,4 +164,65 @@ export function playOn(s: Scenario, from: WorldState | null, rounds: number, unt
     }
   }
   return sim;
+}
+
+export { flatKernel, wasmKernel };
+type Hook = { __owed?: (rows: Row_[], all: Rel[], room: boolean) => unknown };
+/** The proof: the same questions about unpaid housework put to today's code and to each flat version in turn, then the same game or forecast with each inside. */
+export function proveKernel(s: Scenario, kernels: Map<string, Kernel>, until: number, say: (row: object) => void): Int32Array[] {
+  const hook = globalThis as Hook;
+  // Bots play until creches and kitchens stand, or until a third of the time is gone.
+  const sim = playOn(s, null, 8, now() + (until - now()) / 3, true, () => {});
+  toDispatch(sim, sim.state.clock.round);
+  const start = copy(sim.state);
+  say({ what: 'played', round: start.clock.round, buildings: start.works?.buildings.length ?? 0 });
+  const asks: Ask[] = [];
+  let met = 0;
+  hook.__owed = (rows, all, room) => { if (met % 7 === 0 && asks.length < 200) asks.push({ rows, all: all.map((r) => ({ ...r })), room }); met += 1; return null; };
+  outlook(start, s, () => {});
+  const w = copy(start);
+  for (const x of w.seats) { x.control = 'bot'; x.readyStage = -1; }
+  for (const x of s.seats) if (asks.length < 200) botActs(w, s, x.id);
+  delete hook.__owed;
+  const mean = (f: (q: Ask) => number) => Math.round(asks.reduce((n, q) => n + f(q), 0) / asks.length);
+  const right = asks.map(today);
+  say({ what: 'questions', n: asks.length, rows: mean((q) => q.rows.length), reliefs: mean((q) => q.all.length), withRoom: asks.filter((q) => q.room).length, answers: right.flat().filter((x) => x > 0).length });
+  // Laid out beforehand, as a flat state would have it.
+  const laid = asks.map((q) => { const k = flatKernel(); return k.m.slice(0, lay(q, k.m)); });
+  const same = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  for (const [name, k] of kernels) say({ what: 'equal', name, wrong: asks.filter((q, i) => !same(ask(k, q), right[i]!)).length });
+  // Made-up questions with far more reliefs that overlap than a game has yet.
+  const made = Array.from({ length: 400 }, (_, i) => madeAsk(i + 1));
+  for (const [name, k] of kernels) say({ what: 'equal on made-up questions', name, n: made.length, wrong: made.filter((q) => !same(ask(k, q), today(q))).length });
+  const [inner, whole] = [new Map<string, number[]>(), new Map<string, number[]>()];
+  const put = (to: Map<string, number[]>, name: string, x: number) => to.set(name, [...(to.get(name) ?? []), x]);
+  for (let i = 0; i < 12; i += 1) {
+    let t = now();
+    for (const q of asks) today(q);
+    if (i > 1) { put(inner, 'today', now() - t); put(whole, 'today', now() - t); }
+    for (const [name, k] of i % 2 ? kernels : [...kernels].reverse()) {
+      let spent = 0;
+      for (const q of laid) { k.m.set(q); t = now(); k.run(); spent += now() - t; }
+      t = now();
+      for (const q of asks) ask(k, q);
+      if (i > 1) { put(inner, name, spent); put(whole, name, now() - t); }
+    }
+  }
+  for (const [name, times] of inner) say({ ...rowOf('kernel', times), name });
+  for (const [name, times] of whole) say({ ...rowOf('kernel from objects', times), name });
+  // The whole sim with each version inside.
+  const swap = (k: Kernel): Hook['__owed'] => (rows, all, room) => ask(k, { rows, all, room }).flatMap((n, i) => (n > 0 ? [{ group: rows[i]!.group, work: rows[i]!.work, process: rows[i]!.process, shifts: n }] : []));
+  for (let i = 0; i < 4 && now() < until; i += 1) {
+    for (const [name, k] of [['today', null] as const, ...kernels]) {
+      if (k) hook.__owed = swap(k); else delete hook.__owed;
+      const t = now();
+      let hash = 0;
+      if (s.regions.length <= 16) playOn(s, null, 2, Infinity, true, (_, x) => { hash = x.hash(); });
+      else hash = hashBytes(new TextEncoder().encode(JSON.stringify(outlook(start, s, () => {}))));
+      const took = now() - t;
+      delete hook.__owed;
+      say({ what: s.regions.length <= 16 ? 'two rounds with bots' : 'one forecast', name, pass: i, took, hash });
+    }
+  }
+  return laid;
 }

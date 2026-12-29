@@ -2,9 +2,11 @@
 // prints one line of JSON for each thing measured, each with BENCH in front, as soon as it is known.
 //   node --expose-gc scripts/bench/run.mjs <part> <regions> [minutes] [ring|mesh]
 // Parts: parts (a round without bots), bots (each bot's decision), play (rounds with bots), long (state after 40 and 160 rounds),
-// profile (where the time of a whole bot game goes), hashes (of a bot game, to compare two versions of the sim).
+// profile (where the time of a whole bot game goes), hashes (of a bot game, to compare two versions of the sim),
+// kernel (the proof: one inner loop on flat arrays and in WebAssembly, from the folder BENCH_KERNELS).
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { Session } from 'node:inspector';
 import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +23,7 @@ const MARKS = [
   ['sim/clock.ts', 'botActs(c.w, s, seat.id)', 'globalThis.__bot(() => botActs(c.w, s, seat.id))'],
   ['sim/clock.ts', 'if (!settled) refresh(c);', 'if (!settled) globalThis.__forecast(() => refresh(c));'],
   ['sim/planner.ts', '// The minutes and old receipts have no part in a forecast.', 'globalThis.__marks.replays += 1; if (globalThis.__marks.inBot) globalThis.__marks.botReplays += 1;'],
+  ['sim/buildings.ts', '  const given = rows.map(', '  const other = globalThis.__owed?.(rows, all, room); if (other) return other;\n  const given = rows.map('],
   ['sim/planner.ts', '  prepare(c);\n  const from', '  prepare(c);\n  globalThis.__asked(w, bump);\n  const from'],
 ];
 const marks = globalThis.__marks = { replays: 0, botReplays: 0, botMs: 0, forecastMs: 0, thought: false, inBot: false };
@@ -93,6 +96,22 @@ if (part === 'parts') {
   for (const round of [40, 159]) { m.toDispatch(idle, round); if (idle.state.clock.round >= round) weigh(idle, round, false); }
   m.playOn(s, null, 1000, until, true, (seen, sim) => { if ([1, 4, 8, 16, 40, 80, 120, 159].includes(sim.state.clock.round)) weigh(sim, sim.state.clock.round, true); });
   say({ what: 'done', cut: performance.now() >= until });
+} else if (part === 'kernel') {
+  // Built by scripts/bench/kernel/build.sh; whatever it could not build is left out and shows as missing.
+  const dir = process.env.BENCH_KERNELS;
+  const kernels = new Map([['flat', m.flatKernel()]]);
+  for (const name of ['rust', 'c', 'blood']) {
+    const file = join(dir ?? '', `${name}.wasm`);
+    if (!dir || !existsSync(file)) { say({ what: 'missing', name }); continue; }
+    try { kernels.set(name, m.wasmKernel(readFileSync(file))); say({ what: 'size', name, bytes: statSync(file).size }); } catch (e) { say({ what: 'missing', name, why: String(e) }); }
+  }
+  const laid = m.proveKernel(s, kernels, until, sayRow);
+  if (dir) {
+    const file = join(dir, 'questions.bin');
+    writeFileSync(file, Buffer.concat(laid.flatMap((q) => [Buffer.from(Int32Array.of(q.length).buffer), Buffer.from(q.buffer, q.byteOffset, q.byteLength)])));
+    const passes = execFileSync(join(dir, 'rust-native'), [file], { encoding: 'utf8' }).trim().split('\n').map((x) => Number(x.split(' ')[0])).slice(5).sort((a, b) => a - b);
+    say(round3({ what: 'kernel', name: 'rust as a program', median: passes[passes.length >> 1], worst: passes.at(-1), n: passes.length }));
+  }
 } else if (part === 'profile') {
   const session = new Session();
   session.connect();
