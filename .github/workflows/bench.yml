@@ -34,6 +34,7 @@ jobs:
   # Whether the desktop app may share memory between threads.
   shared:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,7 +70,7 @@ jobs:
           tail -n +2 bench-parts.txt | while read part links minutes ref; do
             git checkout -q HEAD -- src; [ "$ref" = - ] || git checkout -q "$ref" -- src
             echo "BENCH {\"src\":\"$ref\"}" >> out.txt
-            BENCH_KERNELS=$PWD/out-kernel timeout -k 10 "$((minutes + 2))m" node --expose-gc --max-old-space-size=12000 scripts/bench/run.mjs "$part" ${{ matrix.regions }} "$minutes" "$links" < /dev/null >> out.txt 2>&1 || echo "BENCH {\"part\":\"$part\",\"links\":\"$links\",\"regions\":${{ matrix.regions }},\"what\":\"stopped\",\"code\":$?}" >> out.txt
+            BENCH_KERNELS=$PWD/out-kernel timeout -k 10 "$((minutes * 3 / 2 + 3))m" node --expose-gc --max-old-space-size=12000 scripts/bench/run.mjs "$part" ${{ matrix.regions }} "$minutes" "$links" < /dev/null >> out.txt 2>&1 || echo "BENCH {\"part\":\"$part\",\"links\":\"$links\",\"regions\":${{ matrix.regions }},\"what\":\"stopped\",\"code\":$?}" >> out.txt
           done
           grep '^BENCH' out.txt | cut -c1-600
       - if: always()

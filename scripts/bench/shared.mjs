@@ -22,7 +22,6 @@ globalThis.probe = async () => {
 };`;
 const WORKER = "onmessage = (e) => { Atomics.store(new Int32Array(e.data.buffer), 0, 42); postMessage('done'); };";
 
-await app.whenReady();
 let headers = {};
 const serve = (request) => {
   const { pathname } = new URL(request.url);
@@ -31,6 +30,9 @@ const serve = (request) => {
 };
 // Closing one window must not end the run.
 app.on('window-all-closed', () => {});
+setTimeout(() => { console.log('BENCH {"part":"shared","what":"stopped"}'); app.exit(1); }, 90000);
+// The app is only ready once this module has run to its end, so nothing may wait for it here.
+app.whenReady().then(async () => {
 for (const [name, extra] of [
   ['as the game serves today', { 'Content-Security-Policy': "default-src 'self'; worker-src 'self' blob:" }],
   ['with both headers', { ...ISOLATED, 'Content-Security-Policy': "default-src 'self'; worker-src 'self' blob:" }],
@@ -45,3 +47,4 @@ for (const [name, extra] of [
   win.destroy();
 }
 app.exit(0);
+});

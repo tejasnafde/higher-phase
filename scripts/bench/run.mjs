@@ -3,6 +3,7 @@
 //   node --expose-gc scripts/bench/run.mjs <part> <regions> [minutes] [ring|mesh]
 // Parts: parts (a round without bots), bots (each bot's decision), play (rounds with bots), long (state after 40 and 160 rounds),
 // profile (where the time of a whole bot game goes), hashes (of a bot game, to compare two versions of the sim),
+// same (how many replays start from a world already replayed), touch (how much of the world one act changes),
 // kernel (the proof: one inner loop on flat arrays and in WebAssembly, from the folder BENCH_KERNELS).
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -24,6 +25,7 @@ const MARKS = [
   ['sim/clock.ts', 'if (!settled) refresh(c);', 'if (!settled) globalThis.__forecast(() => refresh(c));'],
   ['sim/planner.ts', '// The minutes and old receipts have no part in a forecast.', 'globalThis.__marks.replays += 1; if (globalThis.__marks.inBot) globalThis.__marks.botReplays += 1;'],
   ['sim/buildings.ts', '  const given = rows.map(', '  const other = globalThis.__owed?.(rows, all, room); if (other) return other;\n  const given = rows.map('],
+  ['sim/planner.ts', '  return { c, trace, from, rounds };', '  globalThis.__ended?.(c); return { c, trace, from, rounds };'],
   ['sim/planner.ts', '  prepare(c);\n  const from', '  prepare(c);\n  globalThis.__asked(w, bump);\n  const from'],
 ];
 const marks = globalThis.__marks = { replays: 0, botReplays: 0, botMs: 0, forecastMs: 0, thought: false, inBot: false };
@@ -33,7 +35,7 @@ globalThis.__forecast = (f) => { const t = performance.now(); f(); marks.forecas
 // With BENCH_SAME=1: how many replays start from a world, limits and all, that has been replayed before. It costs time of its own.
 const asked = new Set();
 let same = 0;
-globalThis.__asked = process.env.BENCH_SAME ? (w, bump) => { const key = createHash('sha1').update(JSON.stringify([w, bump])).digest('base64'); if (asked.has(key)) same += 1; asked.add(key); } : () => {};
+globalThis.__asked = process.env.BENCH_SAME || part === 'same' ? (w, bump) => { const key = createHash('sha1').update(JSON.stringify([w, bump])).digest('base64'); if (asked.has(key)) same += 1; asked.add(key); } : () => {};
 
 const out = mkdtempSync(join(tmpdir(), 'bench-'));
 const placed = new Set();
@@ -73,9 +75,9 @@ if (part === 'parts') {
   m.toDispatch(sim, 2);
   // One bot of each sort first, so that a run that is cut short has seen them all.
   m.measureBots(s, sim.state, s.seats.map((x) => x.id), (row) => { sayRow({ ...row, replays: marks.replays }); marks.replays = 0; });
-} else if (part === 'play' || part === 'hashes') {
-  m.playOn(s, null, part === 'play' ? 16 : 1000, until, part === 'hashes', (seen, sim) => sayRow(part === 'hashes' ? { what: 'hash', round: seen.round, hash: sim.hash() } : { what: 'round', ...seen }));
-  say({ what: 'done', cut: performance.now() >= until, ...(process.env.BENCH_SAME ? { replays: asked.size + same, same } : {}) });
+} else if (part === 'play' || part === 'hashes' || part === 'same') {
+  m.playOn(s, null, part === 'play' ? 16 : 1000, until, part !== 'play', (seen, sim) => sayRow(part === 'hashes' ? { what: 'hash', round: seen.round, hash: sim.hash() } : { what: 'round', ...seen }));
+  say({ what: 'done', cut: performance.now() >= until, ...(process.env.BENCH_SAME || part === 'same' ? { replays: asked.size + same, same } : {}) });
 } else if (part === 'long') {
   // Heap is what a copy read back from its bytes holds, as a peer that joins would have it: the mean of enough copies to stand out.
   const heap = (sim) => {
@@ -96,6 +98,27 @@ if (part === 'parts') {
   for (const round of [40, 159]) { m.toDispatch(idle, round); if (idle.state.clock.round >= round) weigh(idle, round, false); }
   m.playOn(s, null, 1000, until, true, (seen, sim) => { if ([1, 4, 8, 16, 40, 80, 120, 159].includes(sim.state.clock.round)) weigh(sim, sim.state.clock.round, true); });
   say({ what: 'done', cut: performance.now() >= until });
+} else if (part === 'touch') {
+  // How much of the world one act changes: after its eight rounds each replay of a bot is set beside the replay before it, region
+  // by region (the region's row, its sites with their stocks and reports, its groups). Things without a region are left out.
+  const shares = [];
+  let before = null;
+  globalThis.__ended = (c) => {
+    if (!marks.inBot) return;
+    const w = c.w;
+    const parts = w.regions.map((r) => [r]);
+    s.sites.forEach((x, i) => parts[x.region].push(w.sites[i], w.actual.stock[i], w.reported.stock[i]));
+    s.groups.forEach((x, i) => parts[x.region].push(w.groups[i]));
+    const now = parts.map((x) => JSON.stringify(x));
+    if (before) shares.push(now.filter((x, i) => x !== before[i]).length / now.length);
+    before = now;
+  };
+  const inside = globalThis.__bot;
+  globalThis.__bot = (f) => { before = null; return inside(f); };
+  m.playOn(s, null, 8, until, true, () => {});
+  shares.sort((a, b) => a - b);
+  const at = (q) => shares[Math.floor(q * (shares.length - 1))];
+  sayRow({ what: 'touched', n: shares.length, none: shares.filter((x) => x === 0).length / shares.length, mean: shares.reduce((a, b) => a + b, 0) / shares.length, median: at(0.5), nine: at(0.9), worst: at(1) });
 } else if (part === 'kernel') {
   // Built by scripts/bench/kernel/build.sh; whatever it could not build is left out and shows as missing.
   const dir = process.env.BENCH_KERNELS;
@@ -117,12 +140,13 @@ if (part === 'parts') {
   session.connect();
   const ask = (method, params) => new Promise((done, fail) => { session.post(method, params, (e, r) => (e ? fail(e) : done(r))); });
   const games = regions === '4' ? 3 : 1;
+  const rounds = { 4: 1000, 16: 4, 64: 2 }[regions] ?? 1;
   const times = [];
   if (games > 1) m.playOn(s, null, 1000, until, true, () => {});
   await ask('Profiler.enable');
   await ask('Profiler.setSamplingInterval', { interval: 500 });
   await ask('Profiler.start');
-  for (let i = 0; i < games; i += 1) { const t = performance.now(); m.playOn(s, null, games > 1 ? 1000 : 4, until, true, () => {}); times.push(performance.now() - t); }
+  for (let i = 0; i < games; i += 1) { const t = performance.now(); m.playOn(s, null, rounds, until, true, () => {}); times.push(performance.now() - t); }
   const { profile } = await ask('Profiler.stop');
   say(round3({ what: 'game', times }));
   const node = new Map(profile.nodes.map((n) => [n.id, { name: n.callFrame.functionName || '(anonymous)', up: null }]));

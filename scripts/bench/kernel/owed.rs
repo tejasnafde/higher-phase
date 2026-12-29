@@ -45,7 +45,7 @@ fn cut<'a>(rest: &mut &'a mut [i32], n: usize) -> &'a mut [i32] {
 }
 pub fn solve(m: &mut [i32]) {
     let (head, mut rest) = m.split_at_mut(8);
-    let [r, k, g, room, mm, e] = [head[0] as usize, head[1] as usize, head[2] as usize, head[3], head[4] as usize, head[5] as usize];
+    let [r, k, g, room, mm, e] = [0, 1, 2, 3, 4, 5].map(|i| head[i] as usize);
     let key = cut(&mut rest, r); let def = cut(&mut rest, r); let now = cut(&mut rest, r);
     let from = cut(&mut rest, g); let till = cut(&mut rest, g);
     let rel_key = cut(&mut rest, k); let shifts = cut(&mut rest, k); let list = cut(&mut rest, k + 1); let member = cut(&mut rest, mm);
