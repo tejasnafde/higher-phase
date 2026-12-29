@@ -4,6 +4,8 @@ import type { CameraReport, CreateRenderer, GameRenderer } from '../shared/rende
 import type { RegionDef, Scenario } from '../shared/scenario';
 import type { MapDef, StretchState } from '../shared/works';
 import type { PickResult, ScreenPoint, Target, ViewState } from '../shared/view';
+import { openingState } from '../shared/opening';
+import { grainLine } from '../shared/scenarios/grain-line';
 import { grainLineMap } from '../shared/scenarios/grain-line-map';
 import { clearSlant } from './headroom';
 import { Earth } from './earth';
@@ -42,6 +44,16 @@ export interface MapRenderer extends GameRenderer {
 const HOME: Flat = { x: -5100 + 1500, z: -10000 + 1180 };
 const HOME_HEADING = -24;
 const NO_STRETCHES: readonly StretchState[] = [];
+
+/** Milliseconds of a frame that go into loading, while there is no picture to keep moving. */
+const LOADING = 40;
+/** One look at each sort of place, as x and z in the scene, distance and heading. While it loads, each is drawn once unseen: some drivers finish their work only at the first real picture. */
+const LOOKS: readonly (readonly [x: number, z: number, distance: number, heading: number])[] = [
+  [-3450, -8710, 1400, -50], [-3672, -8710, 135, -35], [-4620, -8440, 230, 24], [-3580, -9360, 55, 50],
+  [4600, -2250, 900, -28], [400, 620, 170, 30], [-5920, 11790, 130, 30], [-4100, 12000, 1300, 40],
+  [-1100, -1000, 9000, 0], [-2100, 0, 26000, 0], [0, 0, 520000, 0],
+];
+const UNMOVED: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 } };
 
 /** Nearer than this the eye can be lower than the highest thing. */
 const CLOSE = 330;
@@ -164,62 +176,116 @@ export function createMap(canvas: HTMLCanvasElement): MapRenderer {
     moving = Math.hypot(pose.at.x - wish.x, pose.at.z - wish.z) > pose.distance * 0.002 || Math.abs(Math.log(pose.distance / wish.distance)) > 0.004 || Math.abs(turnBetween(pose.heading, wish.heading)) > 0.1;
   }
 
+  function put(at: Flat, distance: number, heading: number, slant: number | null): void {
+    Object.assign(wish, { x: at.x, z: at.z, distance, heading });
+    pose.at.x = at.x;
+    pose.at.z = at.z;
+    pose.distance = distance;
+    pose.heading = heading;
+    fixedSlant = slant;
+    pose.slant = slant ?? slantAt(distance);
+    cut = true;
+  }
+
+  let loaded = 0;
+  /** Puts everything up, makes every shader and draws each sort of place once, so that nothing is left to do for the first time in play. */
+  function* load(): Generator<void> {
+    const opening: Frame = { scenario: grainLine, state: openingState(grainLine, 1, []), events: [], sessionEvents: [], localSeat: null, alpha: 0 };
+    frameNow = opening;
+    stage.prime();
+    unroll(grainLine.regions);
+    tell(grainLine);
+    world.begin(opening);
+    while (!world.whole) {
+      world.work(LOADING);
+      loaded = Math.max(loaded, world.share * 0.7);
+      yield;
+    }
+    const home = { x: wish.x, z: wish.z, distance: wish.distance, heading: wish.heading, slant: fixedSlant };
+    // Low as well, since the pace may go there by itself.
+    const grades = stage.picked === 'low' ? (['low'] as const) : ([stage.picked, 'low'] as const);
+    let n = 0;
+    for (const grade of grades) {
+      stage.tryAt(grade);
+      for (const [x, z, distance, heading] of LOOKS) {
+        put({ x, z }, distance, heading, null);
+        // The two maps of the sun are not drawn in one frame.
+        for (let i = 0; i < 2; i += 1) show(opening, UNMOVED, 0.016);
+        stage.finish();
+        n += 1;
+        loaded = 0.7 + (0.3 * n) / (grades.length * LOOKS.length);
+        yield;
+      }
+    }
+    stage.tryAt(stage.picked);
+    put(home, home.distance, home.heading, home.slant);
+    for (let i = 0; i < 2; i += 1) show(opening, UNMOVED, 0.016);
+    stage.finish();
+    lastScale = null;
+    frameNow = null;
+  }
+  let loading: Generator<void> | null = load();
+  canvas.style.visibility = 'hidden';
+
   const rails = { lines: world.network.lines, train: (service: number, behind = 0): Flat | null => world.fleet.spot(service, behind), into: (service: number, behind: number, out: Flat): boolean => world.fleet.into(service, behind, out), long: (service: number): number => world.fleet.long(service) };
   const print = new Print(stage, world.network);
   const scene = (): Scene | null => (frameNow ? { frame: frameNow, sight: stage, rails, scale: report.scale, signs: (at) => names.signUnder(at) } : null);
   const nothing = (at: ScreenPoint): PickResult => ({ target: null, snap: at, cell: null });
 
+  /** Draws one picture. */
+  function show(frame: Frame | null, view: ViewState, dt: number): void {
+    frameNow = frame;
+    if (frame) map = frame.scenario.map;
+    if (frame && frame.scenario.regions !== folded) unroll(frame.scenario.regions);
+    if (frame && frame.scenario !== told) tell(frame.scenario);
+    steer(view, dt);
+    stage.unfold(pose.distance);
+    earth?.see();
+    survey.see();
+    time += dt;
+    (uniforms.uTime as { value: number }).value = time;
+    if (!view.still) (uniforms.uWind as { value: number }).value += dt;
+    const c = view.covered;
+    shift.x = ease(shift.x, c ? (c.left - c.right) / 2 : 0, dt, 6);
+    shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
+    stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
+    if (!bare) skies.see(frame, dt, view.still === true, pose.distance);
+    if (frame) world.lay(frame.state.works?.stretches ?? NO_STRETCHES);
+    if (frame) high.see(frame.scenario, frame.state.works?.stretches ?? NO_STRETCHES);
+    // Behind the title there is land and no names on it.
+    if (frame) names.see(dt); else names.hide();
+    if (bare) { if (frame) print.see(frame, view, dt, pose.heading, rails); } else if (!stage.without.has('fill')) { world.season(skies.year); world.see(pose.heading, frame, dt, survey.laid); print.see(frame, view, dt, pose.heading, rails); }
+    stage.draw();
+    report.scale = scaleAt(pose.distance);
+    report.nearness = nearnessAt(pose.distance);
+    report.metresPerPixel = pose.distance * 2 * Math.tan((LENS * Math.PI) / 360) / stage.height;
+    report.moving = moving;
+    report.ground = null;
+    if (report.scale === 'district' && map) {
+      let best = Infinity;
+      for (const g of map.grounds) { const m = middle(groundRect(g)); const d = Math.hypot(m.x - pose.at.x, m.z - pose.at.z); if (d < best) { best = d; report.ground = g.id; } }
+    }
+  }
+
   return {
     cost: stage.cost,
     stage,
-    get whole() { return bare || world.whole; },
+    get whole() { return loading === null && (bare || world.whole); },
     train: (service) => world.fleet.headAt(service),
     camera: report,
-    look(at, asked, heading, slant) {
-      const distance = Math.min(furthest, Math.max(NEAREST, asked));
-      Object.assign(wish, { x: at.x, z: at.z, distance, heading });
-      pose.at.x = at.x;
-      pose.at.z = at.z;
-      pose.distance = distance;
-      pose.heading = heading;
-      fixedSlant = slant ?? null;
-      pose.slant = fixedSlant ?? slantAt(distance);
-      cut = true;
-    },
+    look(at, asked, heading, slant) { put(at, Math.min(furthest, Math.max(NEAREST, asked)), heading, slant ?? null); },
+    get loaded() { return loaded; },
     update(frame, view, passed) {
+      if (loading) {
+        if (!loading.next().done) return;
+        loading = null;
+        loaded = 1;
+        canvas.style.visibility = '';
+      }
       // The stamp of a first frame can be older than the clock it is held against.
       const dt = Math.max(0, passed);
       stage.keep(dt * 1000);
-      frameNow = frame;
-      if (frame) map = frame.scenario.map;
-      if (frame && frame.scenario.regions !== folded) unroll(frame.scenario.regions);
-      if (frame && frame.scenario !== told) tell(frame.scenario);
-      steer(view, dt);
-      stage.unfold(pose.distance);
-      earth?.see();
-      survey.see();
-      time += dt;
-      (uniforms.uTime as { value: number }).value = time;
-      if (!view.still) (uniforms.uWind as { value: number }).value += dt;
-      const c = view.covered;
-      shift.x = ease(shift.x, c ? (c.left - c.right) / 2 : 0, dt, 6);
-      shift.y = ease(shift.y, c ? (c.top - c.bottom) / 2 : 0, dt, 6);
-      stage.aim(pose, Math.abs(shift.x) < 0.5 ? 0 : shift.x, Math.abs(shift.y) < 0.5 ? 0 : shift.y);
-      if (!bare) skies.see(frame, dt, view.still === true, pose.distance);
-      world.lay(frame?.state.works?.stretches ?? NO_STRETCHES);
-      if (frame) high.see(frame.scenario, frame.state.works?.stretches ?? NO_STRETCHES);
-      names.see(dt);
-      if (bare) { if (frame) print.see(frame, view, dt, pose.heading, rails); } else if (!stage.without.has('fill')) { world.season(skies.year); world.see(pose.heading, frame, dt, survey.laid); print.see(frame, view, dt, pose.heading, rails); }
-      stage.draw();
-      report.scale = scaleAt(pose.distance);
-      report.nearness = nearnessAt(pose.distance);
-      report.metresPerPixel = pose.distance * 2 * Math.tan((LENS * Math.PI) / 360) / stage.height;
-      report.moving = moving;
-      report.ground = null;
-      if (report.scale === 'district' && map) {
-        let best = Infinity;
-        for (const g of map.grounds) { const m = middle(groundRect(g)); const d = Math.hypot(m.x - pose.at.x, m.z - pose.at.z); if (d < best) { best = d; report.ground = g.id; } }
-      }
+      show(frame, view, dt);
     },
     pick(at, wanted) { const s = scene(); return s ? pickAt(s, at, wanted) : nothing(at); },
     pickToward(at, degrees, wanted) { const s = scene(); return s ? pickNext(s, at, degrees, wanted) : nothing(at); },

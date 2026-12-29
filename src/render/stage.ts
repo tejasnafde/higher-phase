@@ -242,6 +242,19 @@ export class Stage {
     this.pace.reset();
     this.expose();
   }
+  /** Draws at a grade for a while without anybody having picked it: to have it ready. */
+  tryAt(level: RenderQuality): void { this.quality = level; this.expose(); }
+  /** Gives the sun's maps something to be read from before the first picture: a shader that reads a map which is not there yet is not drawn at all. */
+  prime(): void {
+    for (const t of [this.shadows[0].target, this.shadows[1].target, this.live]) { this.renderer.setRenderTarget(t); this.renderer.clear(true, true, false); }
+    this.renderer.setRenderTarget(null);
+    (this.light.uniforms.uShadow0 as { value: Texture | null }).value = this.shadows[0].target.depthTexture;
+  }
+  /** Waits until the GPU has done all it was given. */
+  finish(): void {
+    const gl = this.renderer.getContext();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  }
   /** Takes the time of a frame. What is too slow at medium with the fewest pixels goes on at low, until the player picks a grade again: to and fro would be worse than either. */
   keep(ms: number): void {
     this.pace.feed(ms);
@@ -348,15 +361,15 @@ export class Stage {
 
   /** What has been handed to the GPU already. */
   private readonly warmed = new WeakSet<object>();
-  /** While the first picture is made nobody can wait for a shader: the driver answers only between frames. */
-  rush = false;
+  /** Shaders are on their way, and nothing can be done until the driver has them. */
+  waiting = false;
   /**
    * Hands everything that stands on the stage, seen or not, to the GPU before it is needed: shaders are made beside the
    * frames, then buffers go over a few at a time, each drawn once into a corner nobody sees. Without this the first look
    * at a new place stops the picture.
    */
   *warm(): Generator<void> {
-    if (this.rush || !this.film) return;
+    if (!this.film) return;
     const { renderer } = this;
     const scenes: readonly (readonly [Scene, Camera])[] = [[this.scene, this.camera], [this.shades[0], this.shadows[0].camera], [this.shades[1], this.shadows[1].camera], [this.movers, this.shadows[0].camera]];
     const all: { mesh: Mesh; camera: Camera }[] = [];
@@ -390,7 +403,8 @@ export class Stage {
       mesh.visible = was;
       yield;
     }
-    while (waiting > 0) yield;
+    while (waiting > 0) { this.waiting = true; yield; }
+    this.waiting = false;
     // Then the buffers. Each mesh is drawn by itself, so that nobody has to walk through the whole scene for it.
     for (const { mesh, camera } of all) {
       this.warmed.add(mesh);

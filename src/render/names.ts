@@ -368,6 +368,7 @@ export class Names {
     this.mesh.frustumCulled = false;
     this.stage.scene.add(this.mesh);
   }
+  hide(): void { if (this.mesh) this.mesh.visible = false; }
   /** Call for each frame once the camera is set. `quiet` leaves out the names that the ui has taken over. */
   see(dt: number): void {
     const { mesh, at, off, lead, stage, spots, names, p } = this;
