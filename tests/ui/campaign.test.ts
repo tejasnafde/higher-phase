@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { apart, dayView, hoursOf, largeDay, pieces, smallDay, workOf } from '../../src/ui/campaign/day';
 import { endingView, shareHeld } from '../../src/ui/campaign/ending';
-import { groundOf } from '../../src/ui/campaign/ground';
+import { groundOf, highFor, regionOf } from '../../src/ui/campaign/ground';
 import { canRecall, freedOf, hoursView, regionSays, unplaced } from '../../src/ui/campaign/hours';
 import { hrs, sector } from '../../src/ui/campaign/ink';
 import { idle, plantView, turn } from '../../src/ui/campaign/plant';
@@ -15,6 +15,7 @@ import { fociOf, moveFocus, textOf, type VNode } from '../../src/ui/vnode';
 
 const ground = groundOf([], [], [60, 20], 180, 1280, 710);
 const look = (on: string | null = null): Look => ({ on, ground });
+const near = groundOf([], [], [121.4, 23.4], 4.6, 320, 468);
 const all = (n: VNode, pass: (v: VNode) => boolean, out: VNode[] = []): VNode[] => { if (pass(n)) out.push(n); for (const k of n.kids) if (typeof k !== 'string') all(k, pass, out); return out; };
 const has = (n: VNode, name: string): number => all(n, (v) => String(v.attrs['class'] ?? '').split(' ').includes(name)).length;
 
@@ -40,7 +41,7 @@ describe('every picture in every state', () => {
   for (const s of STATES) it(s, () => {
     const views: [string, (on: string | null) => VNode][] = [
       ['hours', (on) => dayView(days(s), 'malwa', 'hours', look(on))], ['wedge', (on) => dayView(days(s), 'clinic', 'wedge', look(on))],
-      ['freed', (on) => hoursView(freed(s), look(on))], ['trace', (on) => traceView(trace(s), look(on))],
+      ['freed', (on) => hoursView(freed(s), look(on))], ['figures', (on) => hoursView(freed(s), look(on), true)], ['trace', (on) => traceView(trace(s), look(on), near)], ['trace without the inset', (on) => traceView(trace(s), look(on))],
       ['plant', (on) => plantView(move(CHOICES[s]), look(on))], ['sent', (on) => plantView(move(CHOICES[s], true), look(on))], ['ending', (on) => endingView(ending(s), on, 1280)],
     ];
     for (const [name, make] of views) {
@@ -92,17 +93,26 @@ describe('the freed hours', () => {
     for (const s of STATES) {
       const r = freed(s); const silent = r.groups.filter((g) => canRecall(g) === false).length;
       expect(has(hoursView(r, look()), 'chair')).toBe(silent);
-      expect(textOf(hoursView(r, look())).split('Cannot recall anyone').length - 1).toBe(silent);
+      expect(textOf(hoursView(r, look(), true)).split('Cannot recall anyone').length - 1).toBe(silent);
+      expect(has(hoursView(r, look()), 'folk')).toBe(r.groups.length);
+    }
+  });
+  it('are a sign on the map for each hour, and no figure', () => {
+    for (const s of STATES) for (const g of freed(s).groups) {
+      const view = hoursView({ ...freed(s), groups: [g] }, look());
+      const signs = Object.values(g.to!).reduce((n, x) => n + Math.ceil(x), 0);
+      expect(has(view, 'block') - 4, `${s} ${g.id}`).toBe(signs);
+      expect(textOf(all(view, (v) => String(v.attrs['class']).startsWith('folk'))[0]!)).toBe(g.name);
     }
   });
   it('do not take a missing report for silence', () => {
     const r = { region: 'R', from: 2030, until: 2035, groups: [{ id: 'a', name: 'A', at: [0, 0] as const, freed: [], to: null }] };
     const view = hoursView(r, look());
-    expect(has(view, 'chair')).toBe(0); expect(textOf(view)).toContain('Not reported'); expect(regionSays(r)).toBe('Some groups have not been counted');
+    expect(has(view, 'chair')).toBe(0); expect(textOf(view)).toContain('not reported'); expect(regionSays(r)).toBe('Some groups have not been counted');
   });
   it('name what nobody can place, both ways', () => {
     const g = (to: number) => ({ id: 'a', name: 'A', at: [0, 0] as const, freed: [{ what: 'Tap', hours: 5 }], to: { rest: to, governing: 1 } });
-    const text = (to: number): string => textOf(hoursView({ region: 'R', from: 2030, until: 2035, groups: [g(to)] }, look()));
+    const text = (to: number): string => textOf(hoursView({ region: 'R', from: 2030, until: 2035, groups: [g(to)] }, look(), true));
     expect(freedOf(g(1))).toBe(5);
     expect(text(1)).toContain('3 hours not accounted for'); expect(text(6)).toContain('2 hours more used than came free'); expect(text(4)).not.toContain('accounted');
     sound(hoursView({ region: 'R', from: 0, until: 0, groups: [] }, look()), 'no group');
@@ -124,6 +134,20 @@ describe('the way back', () => {
     const t: Trace = { title: 'T', stops: [stop('a'), stop('b')], links: [{ effect: 'a', cause: 'b', kind: 'track', delay: '1' }, { effect: 'b', cause: 'a', kind: 'sea', delay: '1' }, { effect: 'a', cause: 'z', kind: 'wire', delay: '1' }], also: [] };
     expect(inOrder(t)).toHaveLength(2);
     sound(traceView(t, look()), 'circle'); sound(traceView({ title: 'T', stops: [], links: [], also: [{ name: 'L', what: 'w', at: [0, 0] }] }, look()), 'empty');
+  });
+});
+
+describe('the enlarged part', () => {
+  it('leaves every stop at its true place, on one map or the other', () => {
+    for (const s of STATES) {
+      const t = trace(s); const [west, south, east, north] = t.inset!;
+      for (const x of t.stops) expect(x.near === true, x.id).toBe(x.at[0] > west && x.at[0] < east && x.at[1] > south && x.at[1] < north);
+    }
+    expect(highFor([0, 0, 10, 10], 100)).toBe(112);
+  });
+  it('counts a region in its own metres', () => {
+    const g = regionOf({ rivers: [[0, 0, 100, 0]], canals: [], towns: [] }, [], [0, 0], 1000, 500, 400);
+    expect(g.at([100, 0])).toEqual([300, 200]); expect(g.rivers).toBe('M250.0 200.0L500.0 200.0');
   });
 });
 
@@ -155,6 +179,11 @@ describe('moving a plant', () => {
 });
 
 describe('the ending', () => {
+  it('has nobody over four hours when it is won, and not one number for all', () => {
+    const hours = days('good').flatMap((g) => g.days.map((d) => workOf(d.now)));
+    for (const x of hours) expect(x).toBeLessThan(4);
+    expect(new Set(hours).size).toBeGreaterThanOrEqual(3);
+  });
   it('fills a clock by the years held, never past the full turn', () => {
     const g = { id: 'a', name: 'A', needed: 10, proved: null };
     expect([0, 5, 40, NaN].map((held) => shareHeld({ ...g, held }))).toEqual([0, 0.5, 1, 0]);

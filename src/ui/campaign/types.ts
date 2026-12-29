@@ -5,7 +5,11 @@
 export type Place = readonly [number, number];
 
 /** A map in screen pixels. The page makes it; a view only asks where a place is. */
-export interface Ground { w: number; h: number; land: string; rivers: string; at(place: Place): [number, number] }
+export interface Ground {
+  w: number; h: number; land: string; rivers: string; at(place: Place): [number, number];
+  /** Of the map of one region, which counts places in its own metres and not in degrees. */
+  region?: { canals: string; towns: string; names: readonly { name: string; at: Place }[] };
+}
 
 /** How a view is looked at: its room in pixels, the cell in focus, and the map under it. */
 export interface Look { on: string | null; ground: Ground }
@@ -42,8 +46,8 @@ export interface Stop {
   id: string; title: string; at: Place;
   /** Where the card stands, in pixels from the place. */
   card: readonly [number, number];
-  /** Moves the mark itself, where two places are too near to tell apart. */
-  shift?: readonly [number, number];
+  /** Stands in the enlarged part, and its card is counted from its mark there. */
+  near?: boolean;
   /** A year with its fraction. Null where nobody knows. */
   when: number | null;
   paid: { by: Payer; what: string } | null;
@@ -54,7 +58,12 @@ export interface Stop {
 }
 /** A blow went from `cause` to `effect`. `bend` pushes the line aside, as a share of its length. */
 export interface Link { effect: string; cause: string; kind: LinkKind; delay: string; bend?: number; /** Places it passes on the way, from the effect back to the cause. */ via?: readonly Place[]; /** Where on the way the delay is written, 0 to 1. */ tell?: number }
-export interface Trace { title: string; stops: readonly Stop[]; links: readonly Link[]; also: readonly { name: string; what: string; at: Place }[] }
+export interface Trace {
+  title: string;
+  /** Where places crowd: this part of the map is drawn again, larger, at the side. West, south, east, north. */
+  inset?: readonly [number, number, number, number];
+  stops: readonly Stop[]; links: readonly Link[]; also: readonly { name: string; what: string; at: Place }[];
+}
 
 // 4. Moving a plant
 

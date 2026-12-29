@@ -2,8 +2,8 @@
 // that began it. Each kind of link is drawn with a line of its own.
 import { focusable, h, type VNode } from '../vnode';
 import { at, fixed, glyph, LINK_NAME, PAID_NAME } from './ink';
-import { mapOf } from './ground';
-import type { Link, LinkKind, Look, Stop, Trace } from './types';
+import { mapAt, mapOf } from './ground';
+import type { Ground, Link, LinkKind, Look, Stop, Trace } from './types';
 
 export type Point = [number, number];
 /** The points of a bent line, evenly enough spaced for a wave to ride on. */
@@ -91,27 +91,45 @@ function delayOf(l: Link, points: readonly Point[], lit: boolean): VNode {
   return h('div', { class: `delay${lit ? ' lit' : ''}`, style: at(x, y) }, h('b', null, l.delay), h('small', null, LINK_NAME[l.kind].toLowerCase()));
 }
 
-export function traceView(t: Trace, { on, ground }: Look): VNode {
+/** `near` is the enlarged part, drawn by the page to the bounds of `t.inset`. It hangs at the upper right. */
+export function traceView(t: Trace, { on, ground }: Look, near: Ground | null = null): VNode {
   const stops = inOrder(t);
-  const markOf = (s: Stop): Point => { const [x, y] = ground.at(s.at); return [x + (s.shift?.[0] ?? 0), y + (s.shift?.[1] ?? 0)]; };
-  const spot = (id: string): Point | null => { const s = stops.find((x) => x.id === id); return s ? markOf(s) : null; };
+  const byId = (id: string): Stop | undefined => stops.find((x) => x.id === id);
+  const [nx, ny] = [ground.w - (near?.w ?? 0) - 16, 16];
+  const inNear = (s: Stop): boolean => near !== null && s.near === true;
+  const wide = (s: Stop): Point => ground.at(s.at);
+  /** Where the mark with the number's card is: in the enlarged part for those that crowd. */
+  const markOf = (s: Stop): Point => { if (!near || !inNear(s)) return wide(s); const [x, y] = near.at(s.at); return [nx + x, ny + y]; };
   const chosen = stops.find((s) => on === `stop:${s.id}`) ?? null;
   const drawn = t.links.flatMap((l) => {
-    const [a, b] = [spot(l.effect), spot(l.cause)];
-    return a && b ? [{ l, points: l.via ? through([a, ...l.via.map((p) => ground.at(p)), b]) : bend(a, b, l.bend ?? 0.15), lit: chosen !== null && (l.effect === chosen.id || l.cause === chosen.id) }] : [];
+    const [a, b] = [byId(l.effect), byId(l.cause)];
+    if (!a || !b) return [];
+    // A link that leaves the crowd is drawn on the wide map, between the true places.
+    const small = inNear(a) && inNear(b);
+    const [p, q] = small ? [markOf(a), markOf(b)] : [wide(a), wide(b)];
+    return [{ l, small, points: l.via ? through([p, ...l.via.map((v) => ground.at(v)), q]) : bend(p, q, l.bend ?? 0.15), lit: chosen !== null && (l.effect === chosen.id || l.cause === chosen.id) }];
   });
-  const start = stops[0] ? markOf(stops[0]) : null;
+  const onWide = stops.filter((s) => !inNear(s) || t.links.some((l) => (l.effect === s.id || l.cause === s.id) && !inNear(byId(l.effect === s.id ? l.cause : l.effect) ?? s)));
+  const from = stops.find((s) => s.held) ?? stops[0];
+  const lines = (small: boolean): VNode[] => [...drawn.filter((d) => d.small === small).map((d) => h('path.bed', { d: path(d.points) })), ...drawn.filter((d) => d.small === small).map((d) => h('g', { class: d.lit ? 'lit' : '' }, ...linkLines(d.l.kind, d.points),
+    // The head points the way the player walks: back, to the cause.
+    (() => { const n = Math.floor(d.points.length * 0.8); const [x, y] = d.points[n]!; const [px, py] = d.points[Math.max(0, n - 2)]!; return h('path.way', { d: 'M-9 -9L10 0L-9 9Z', transform: `translate(${fixed(x)} ${fixed(y)}) rotate(${fixed((Math.atan2(y - py, x - px) * 180) / Math.PI)})` }); })()))];
+  const square = ([x, y]: Point, s: Stop): VNode => h('rect', { class: `spot${s.act ? ' act' : ''}`, x: fixed(x - 7), y: fixed(y - 7), width: 14, height: 14 });
+  const frame = (): VNode[] => {
+    if (!near || !t.inset) return [];
+    const [west, south, east, north] = t.inset;
+    const [x0, y0] = ground.at([west, north]); const [x1, y1] = ground.at([east, south]);
+    return [h('path.framed', { d: `M${fixed(x1)} ${fixed(y0)}L${nx} ${ny}M${fixed(x1)} ${fixed(y1)}L${nx} ${ny + near.h}` }), h('rect.framed', { x: fixed(x0), y: fixed(y0), width: fixed(x1 - x0), height: fixed(y1 - y0) }), mapAt(near, nx, ny), h('rect.framed.large', { x: nx, y: ny, width: near.w, height: near.h })];
+  };
   // Where stores paid for all of it nobody was hurt, and the picture has no red.
   const spared = stops.every((s) => s.paid === null || s.paid.by === 'reserve');
   return h('section.camp.traceview', { key: 'trace', class: spared ? 'spared' : '' },
     mapOf(ground,
-      ...(start ? t.also.map((a) => { const to = ground.at(a.at); return h('path.also', { d: path(bend(spot(stops.find((s) => s.held)?.id ?? stops[0]!.id) ?? start, to, -0.16)) }); }) : []),
-      ...drawn.map((d) => h('path.bed', { d: path(d.points) })),
-      ...drawn.map((d) => h('g', { class: d.lit ? 'lit' : '' }, ...linkLines(d.l.kind, d.points),
-        // The head points the way the player walks: back, to the cause.
-        (() => { const n = Math.floor(d.points.length * 0.74); const [x, y] = d.points[n]!; const [px, py] = d.points[Math.max(0, n - 2)]!; return h('path.way', { d: 'M-9 -9L10 0L-9 9Z', transform: `translate(${fixed(x)} ${fixed(y)}) rotate(${fixed((Math.atan2(y - py, x - px) * 180) / Math.PI)})` }); })())),
-      ...stops.map((s) => { const [x, y] = markOf(s); return h('path.stem', { d: `M${fixed(x)} ${fixed(y)}L${fixed(x + s.card[0])} ${fixed(y + s.card[1])}` }); }),
-      ...stops.map((s) => { const [x, y] = markOf(s); return h('rect', { class: `spot${s.act ? ' act' : ''}`, x: fixed(x - 7), y: fixed(y - 7), width: 14, height: 14 }); }),
+      ...(from ? t.also.map((a) => h('path.also', { d: path(bend(wide(from), ground.at(a.at), -0.16)) })) : []),
+      ...lines(false), ...onWide.map((s) => square(wide(s), s)), ...frame(), ...lines(true),
+      // A leader runs to the nearest point of the card's edge.
+      ...stops.map((s) => { const [x, y] = markOf(s); const cx = x + s.card[0]; return h('path.stem', { d: `M${fixed(x)} ${fixed(y)}L${fixed(Math.max(cx + 6, Math.min(cx + 170, x)))} ${fixed(y + s.card[1] + (s.card[1] < -30 ? 30 : 4))}` }); }),
+      ...stops.filter(inNear).map((s) => square(markOf(s), s)),
     ),
     ...drawn.map((d) => delayOf(d.l, d.points, d.lit)),
     ...t.also.map((a, n) => { const [x, y] = ground.at(a.at); const out = x < 14; return h('div', { class: `alsoat${out ? ' edge' : ''}`, style: at(out ? 14 : Math.min(ground.w - 14, x), Math.max(14, Math.min(ground.h - 120, y) - (out ? n * 60 : 0))) }, h('b', null, a.name), h('span', null, a.what)); }),

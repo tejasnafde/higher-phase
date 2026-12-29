@@ -27,10 +27,10 @@ const CLINIC = day(6, 'unpaid 1; travel 1; paid 8 the ward; travel 1; unpaid 1.5
 const NOW: Record<State, { year: number; malwa: [Day, Day]; lanes: [Day, Day]; track: [Day, Day]; clinic: Day }> = {
   good: {
     year: 2058,
-    malwa: [day(6.5, 'unpaid .5; rest 1; travel .25; paid 2.75 the pump works; rest 1.5 the common kitchen; study 2 school; council 1 council; travel .25; unpaid .25; rest 6; sleep 8.5'), day(6.5, 'unpaid .75; rest 1; travel .25; paid 2.75; rest 2; study 1.5; council .75; travel .25; rest 6.25; sleep 8.5')],
-    lanes: [day(6.5, 'unpaid .5; rest 1; travel .25; paid 3 the tram shop; rest 2; council 1 council; study 1.5; unpaid .25; rest 6; sleep 8.5'), day(6.5, 'unpaid .75; rest 1; travel .25; paid 3; rest 2; study 1.5; council .5; rest 6.5; sleep 8.5')],
-    track: [day(6, 'unpaid .75; paid 3 signals; rest 2; study 2 line school; council 1 council; travel .25; rest 6.5; sleep 8.5'), day(6, 'unpaid .5; travel .25; paid 3.25; rest 2; study 1.5; council 1; rest 7; sleep 8.5')],
-    clinic: day(7, 'unpaid .5; travel .25; paid 3 the ward; study 2 teaching; council 1; unpaid .25; rest 8.5; sleep 8.5'),
+    malwa: [day(6.5, 'unpaid .5; rest 1; travel .25; paid 2.25 the pump works; rest 1.5 the common kitchen; study 2 school; council 1 council; travel .25; unpaid .25; rest 6.5; sleep 8.5'), day(6.5, 'unpaid .75; rest 1; travel .25; paid 2.5; rest 2; study 1.5; council .75; travel .25; rest 6.5; sleep 8.5')],
+    lanes: [day(6.5, 'unpaid .5; rest 1; travel .25; paid 2.75 the tram shop; rest 2; council 1 council; study 1.5; unpaid .25; rest 6.25; sleep 8.5'), day(6.5, 'unpaid .75; rest 1; travel .25; paid 2.5; rest 2; study 1.5; council .5; rest 7; sleep 8.5')],
+    track: [day(6, 'unpaid .5; paid 2.5 signals; rest 2; study 2 line school; council 1 council; travel .25; rest 7.25; sleep 8.5'), day(6, 'unpaid .5; travel .25; paid 2.75; rest 2; study 1.5; council 1; rest 7.5; sleep 8.5')],
+    clinic: day(7, 'unpaid .5; travel .25; paid 2.75 the ward; study 2 teaching; council 1; unpaid .25; rest 8.75; sleep 8.5'),
   },
   middling: {
     year: 2044,
@@ -59,20 +59,23 @@ export function days(s: State): GroupDay[] {
   ];
 }
 
+/** On the folded map of the region, in its metres: beside Bathinda, Sangrur, the canal fields, Ludhiana and the road to Ambala. */
+const HOMES = { landless: [-5150, -8250], labour: [-3500, -7650], holders: [-3350, -9330], loaders: [-1950, -9350], staff: [-1500, -7950] } satisfies Record<string, Place>;
+
 export function freed(s: State): RegionHours {
   const g = (id: string, name: string, at: Place, freedBy: [string, number][], to: [number, number, number, number] | null): RegionHours['groups'][number] => ({ id, name, at, freed: freedBy.map(([what, hours]) => ({ what, hours })), to: to && { rest: to[0], building: to[1], learning: to[2], governing: to[3] } });
   const groups = {
     good: [
-      g('landless', 'Women without land', [74.9, 30.2], [['Kitchen', 7], ['Tap', 4]], [4, 2, 3, 2]), g('labour', 'Men without land', [75.9, 30.25], [['Harvesters', 6]], [2, 2, 1, 1]),
-      g('holders', 'Small farmers', [75.2, 30.8], [['Shared pumps', 5]], [2, 1, 1, 1]), g('loaders', 'Mandi loaders', [75.85, 30.9], [['Railhead', 8]], [3, 1, 3, 1]), g('nurses', 'Clinic staff', [76.4, 30.4], [['Second clinic', 5]], [2, 0, 2, 1]),
+      g('landless', 'Women without land', HOMES.landless, [['Kitchen', 7], ['Tap', 4]], [4, 2, 3, 2]), g('labour', 'Men without land', HOMES.labour, [['Harvesters', 6]], [2, 2, 1, 1]),
+      g('holders', 'Small farmers', HOMES.holders, [['Shared pumps', 5]], [2, 1, 1, 1]), g('loaders', 'Mandi loaders', HOMES.loaders, [['Railhead', 8]], [3, 1, 3, 1]), g('nurses', 'Clinic staff', HOMES.staff, [['Second clinic', 5]], [2, 0, 2, 1]),
     ],
     middling: [
-      g('landless', 'Women without land', [74.9, 30.2], [['Kitchen', 4]], [2, 1, 1, 0]), g('labour', 'Men without land', [75.9, 30.25], [['Harvesters', 5]], [1, 3, 0, 1]),
-      g('holders', 'Small farmers', [75.2, 30.8], [['Shared pumps', 5]], [2, 0, 1, 2]), g('loaders', 'Mandi loaders', [75.85, 30.9], [['Railhead', 7.5]], [1.5, 4, 2, 0]), g('nurses', 'Clinic staff', [76.4, 30.4], [['Second clinic', 3]], [1, 0, 1, 1]),
+      g('landless', 'Women without land', HOMES.landless, [['Kitchen', 4]], [2, 1, 1, 0]), g('labour', 'Men without land', HOMES.labour, [['Harvesters', 5]], [1, 3, 0, 1]),
+      g('holders', 'Small farmers', HOMES.holders, [['Shared pumps', 5]], [2, 0, 1, 2]), g('loaders', 'Mandi loaders', HOMES.loaders, [['Railhead', 7.5]], [1.5, 4, 2, 0]), g('nurses', 'Clinic staff', HOMES.staff, [['Second clinic', 3]], [1, 0, 1, 1]),
     ],
     bad: [
-      g('landless', 'Women without land', [74.9, 30.2], [], [0, 0, 0, 0]), g('labour', 'Men without land', [75.9, 30.25], [['Harvesters', 5]], [0, 5, 0, 0]),
-      g('holders', 'Small farmers', [75.2, 30.8], [['Shared pumps', 3]], [2, 1, 0, 0]), g('loaders', 'Mandi loaders', [75.85, 30.9], [['Railhead', 6]], [0, 6, 0, 0]), g('office', 'Plan office staff', [76.4, 30.4], [['New machines', 7]], [2, 0, 1, 4]),
+      g('landless', 'Women without land', HOMES.landless, [], [0, 0, 0, 0]), g('labour', 'Men without land', HOMES.labour, [['Harvesters', 5]], [0, 5, 0, 0]),
+      g('holders', 'Small farmers', HOMES.holders, [['Shared pumps', 3]], [2, 1, 0, 0]), g('loaders', 'Mandi loaders', HOMES.loaders, [['Railhead', 6]], [0, 6, 0, 0]), g('office', 'Plan office staff', HOMES.staff, [['New machines', 7]], [2, 0, 1, 4]),
     ],
   }[s];
   return { region: 'The Malwa', from: 2035, until: 2040, groups };
@@ -83,16 +86,16 @@ const LANE: Place[] = [[73.5, 13], [77, 6.6], [81, 5], [94.5, 6], [100.6, 3], [1
 
 /** The dry year in Taiwan, from docs/CAMPAIGN.md. Places are real, the events are not. */
 export function trace(s: State): Trace {
-  const malwa = [75.5, 30.5] as const; const mumbai = [72.8, 18.9] as const; const tainan = [120.2, 23] as const; const dam = [121.2, 24.3] as const; const sea = [133, 19] as const; const penang = [100.4, 5.4] as const;
+  const malwa = [75.5, 30.5] as const; const mumbai = [72.8, 18.9] as const; const tainan = [120.2, 23] as const; const dam = [121.2, 24.3] as const; const sea = [123, 22.8] as const; const inset = [119.1, 20.4, 123.7, 26.4] as const; const penang = [100.4, 5.4] as const;
   const also = [{ name: 'Mbeya', what: 'signals dark', at: [33.4, -8.9] as const }, { name: 'Lima', what: 'clinic monitors', at: [-77, -12] as const }];
   if (s === 'good') return {
-    title: 'The dry year in Taiwan stops at the quay in Mumbai',
+    title: 'The dry year in Taiwan stops at the quay in Mumbai', inset,
     stops: [
       { id: 'pumps', title: 'Every pump runs', at: malwa, card: [40, -92], when: 2041.6, paid: null, held: true },
       { id: 'quay', title: 'Six loads short', at: mumbai, card: [-250, 20], when: 2041.35, paid: { by: 'reserve', what: 'controls kept since 2037' } },
-      { id: 'fab', title: 'Chip works at half', at: tainan, card: [-270, -112], when: 2041.1, paid: { by: 'reserve', what: 'Penang makes the rest' }, held: true },
-      { id: 'dry', title: 'No storm, no rain', at: sea, card: [-90, 60], when: 2040.6, paid: { by: 'reserve', what: 'rice from the store' } },
-      { id: 'vote', title: 'A second works, voted through', at: penang, card: [-60, 80], when: 2035.5, paid: null, act: true },
+      { id: 'fab', title: 'Chip works at half', at: tainan, near: true, card: [-66, 76], when: 2041.1, paid: { by: 'reserve', what: 'Penang makes the rest' }, held: true },
+      { id: 'dry', title: 'No storm, no rain', at: sea, near: true, card: [-166, 122], when: 2040.6, paid: { by: 'reserve', what: 'rice from the store' } },
+      { id: 'vote', title: 'A second works, voted through', at: penang, card: [-392, 48], when: 2035.5, paid: null, act: true },
     ],
     links: [
       { effect: 'pumps', cause: 'quay', kind: 'track', delay: '1 round', bend: 0.12 }, { effect: 'quay', cause: 'fab', kind: 'sea', delay: '1 round', via: LANE, tell: 0.3 },
@@ -102,20 +105,20 @@ export function trace(s: State): Trace {
   };
   const hard = s === 'bad';
   return {
-    title: hard ? 'Why three pumps in ten stand still' : 'Why the Malwa pumps by hand',
+    title: hard ? 'Why three pumps in ten stand still' : 'Why the Malwa pumps by hand', inset,
     stops: [
       { id: 'pumps', title: hard ? 'Pumps stand still' : 'Pumps wait for controls', at: malwa, card: [40, -92], when: 2041.6, paid: hard ? { by: 'need', what: 'a third of the paddy' } : { by: 'hours', what: 'women, 2 hours a day' } },
       { id: 'quay', title: 'Six loads never came', at: mumbai, card: [-250, 20], when: 2041.35, paid: { by: 'reserve', what: hard ? 'the store, for 3 weeks' : 'the store, for a round' } },
-      { id: 'fab', title: 'Chip works at half', at: tainan, card: [-270, -112], when: 2041.1, paid: { by: 'hours', what: 'crews, six-day weeks' }, held: true },
-      { id: 'dam', title: 'Dams too low for power', at: dam, shift: [70, -120], card: [-150, -96], when: 2041.1, paid: { by: 'need', what: 'dark evenings, Taichung' } },
-      { id: 'dry', title: 'No storm, no rain', at: sea, card: [-60, 50], when: 2040.6, paid: { by: 'need', what: 'rice fields left dry' } },
-      { id: 'crews', title: 'Forty were never taught', at: [125.6, 7.1], card: [4, 26], when: 2037, paid: null },
-      { id: 'vote', title: 'A second works, voted down', at: penang, card: [-60, 80], when: 2035.5, paid: null, act: true },
+      { id: 'fab', title: 'Chip works at half', at: tainan, near: true, card: [-66, 76], when: 2041.1, paid: { by: 'hours', what: 'crews, six-day weeks' }, held: true },
+      { id: 'dam', title: 'Dams too low for power', at: dam, near: true, card: [-128, -156], when: 2041.1, paid: { by: 'need', what: 'dark evenings, Taichung' } },
+      { id: 'dry', title: 'No storm, no rain', at: sea, near: true, card: [-166, 122], when: 2040.6, paid: { by: 'need', what: 'rice fields left dry' } },
+      { id: 'crews', title: 'Forty were never taught', at: [106.8, -6.2], card: [28, -14], when: 2037, paid: null },
+      { id: 'vote', title: 'A second works, voted down', at: penang, card: [-392, 48], when: 2035.5, paid: null, act: true },
     ],
     links: [
       { effect: 'pumps', cause: 'quay', kind: 'track', delay: '1 round', bend: 0.12 }, { effect: 'quay', cause: 'fab', kind: 'sea', delay: '1 round', via: LANE, tell: 0.3 },
       { effect: 'fab', cause: 'dam', kind: 'wire', delay: 'same hour', bend: 0.1 }, { effect: 'dam', cause: 'dry', kind: 'water', delay: '2 seasons', bend: -0.2 },
-      { effect: 'fab', cause: 'crews', kind: 'people', delay: '4 years', bend: 0.1 }, { effect: 'crews', cause: 'vote', kind: 'promise', delay: '1 year', bend: -0.18 },
+      { effect: 'fab', cause: 'crews', kind: 'people', delay: '4 years', via: [[118.3, 14], [113, 3.5], [109.5, -3]], tell: 0.62 }, { effect: 'crews', cause: 'vote', kind: 'promise', delay: '1 year', bend: 0.12 },
     ],
     also,
   };
