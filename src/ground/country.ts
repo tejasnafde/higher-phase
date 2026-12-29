@@ -29,8 +29,10 @@ export function farm(s: Sheet, p: GroundProfile, d: Dice, t: Town): void {
     }
     if (to < 0) break;
     const size = estate ? d.span(3, 5) : d.span(6, 12);
-    // On the banks of a delta a village is a string of houses; elsewhere it lies round its well.
-    const cells = grow([to], size, (i) => (bare(i) && !isEdge(i) && get(flood, i) === 0 && get(slope, i) < STEEP ? apart(i, to) * 4 + (p.water === 'delta' ? get(wet, i) * 14 : 0) + chance(i, 6) : null));
+    // On the banks of a delta a village is a string of houses. Elsewhere it grows along the road that passes, or along the water, or lies round its well.
+    const shape = p.water === 'delta' ? 'water' : get(roads, to) <= 4 ? 'road' : get(wet, to) <= 4 && chance(to, 2) === 0 ? 'water' : 'well';
+    const pull = (i: number): number => (shape === 'water' ? get(wet, i) * 14 : shape === 'road' ? get(roads, i) * 13 : 0) + apart(i, to) * (shape === 'road' ? 1 : 4);
+    const cells = grow([to], size, (i) => (bare(i) && !isEdge(i) && get(flood, i) === 0 && get(slope, i) < STEEP ? pull(i) + chance(i, 6) : null));
     for (const i of cells) { terrain[i] = 'built'; mark[i] = estate ? 'p' : 'v'; }
     if (estate) {
       // The house stands by itself, and those who work the land live in a row out of its sight.

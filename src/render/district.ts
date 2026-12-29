@@ -3,7 +3,7 @@
 // and it is taken out of the picture when the camera is far from it.
 import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Material, type Object3D } from 'three';
 import type { Heights } from './heights';
-import type { Hilly, Layout, Puff, Sheet, Town } from './lay';
+import { unbent, type Hilly, type Layout, type Puff, type Sheet, type Town } from './lay';
 import { wires } from './models/landmarks';
 import type { Palette } from './palette';
 import type { Rect } from './place';
@@ -80,8 +80,16 @@ function fields(parcels: readonly Parcel[], sides: boolean, hills?: Hilly): Buff
 }
 
 /** The same on land with height: every field is cut along the lines on which the land itself is cut, and lies on it. */
-function fieldsOver(parcels: readonly Parcel[], sides: boolean, { relief, ox, oz }: Hilly): BufferGeometry {
+function fieldsOver(parcels: readonly Parcel[], sides: boolean, { relief, ox, oz, bent }: Hilly): BufferGeometry {
   const { cell } = relief.plan;
+  const to = (x: number, z: number): readonly [number, number] => (bent ? bent.to(x, z) : [x, z]);
+  /** A bent field no longer has its cuts where the land has them, so on a crest it is laid as much higher as the land bulges between two of them. */
+  const rest = (x: number, z: number, step: number): number => {
+    const [px, pz] = to(x, z);
+    const y = relief.at(px, pz);
+    if (!bent) return y;
+    return y + 0.04 + 0.3 * Math.max(0, y - (relief.at(px - step, pz) + relief.at(px + step, pz)) / 2, y - (relief.at(px, pz - step) + relief.at(px, pz + step)) / 2);
+  };
   const [P, N, U, T, B, L, H, I] = [[], [], [], [], [], [], [], []] as [number[], number[], number[], number[], number[], number[], number[], number[]];
   /** Where a stretch is cut: at its ends and wherever the land has a line. */
   const cuts = (a: number, b: number, step: number): number[] => { const out = [a]; for (let v = Math.ceil((a + 0.5) / step) * step; v < b - 0.5; v += step) out.push(v); out.push(b); return out; };
@@ -97,13 +105,14 @@ function fieldsOver(parcels: readonly Parcel[], sides: boolean, { relief, ox, oz
     const [wide, long] = alongX ? [z1 - z0, x1 - x0] : [x1 - x0, z1 - z0];
     const own = [Math.round(p.own * 255), KINDS[p.crop], Math.min(255, wide), Math.min(255, long)] as const;
     const corner = (x: number, z: number, h: number, y: number, normal: readonly [number, number, number], u: number, v: number, open: number): void => {
-      P.push(x + ox, h, z + oz); H.push(y); N.push(normal[0] * 127, normal[1] * 127, normal[2] * 127, 0); U.push(u, v); T.push(r, g, b, layer);
+      const [px, pz] = to(x, z);
+      P.push(px + ox, h, pz + oz); H.push(y); N.push(normal[0] * 127, normal[1] * 127, normal[2] * 127, 0); U.push(u, v); T.push(r, g, b, layer);
       B.push(alongX ? 255 : 128, 0, alongX ? 128 : 255, open * 255); L.push(...own);
     };
     const first = P.length / 3;
-    const ys = zs.map((z) => xs.map((x) => relief.at(x, z)));
+    const ys = zs.map((z) => xs.map((x) => rest(x, z, step)));
     zs.forEach((z, k) => xs.forEach((x, i) => {
-      const [gx, gz] = relief.lean(x, z, 8);
+      const [gx, gz] = relief.lean(...to(x, z), 8);
       const l = Math.hypot(gx, gz, 1);
       corner(x, z, p.height, (ys[k] as number[])[i] as number, [-gx / l, 1 / l, -gz / l], alongX ? x - x0 : z - z0, alongX ? z - z0 : x - x0, 1);
     }));
@@ -288,7 +297,9 @@ export class District {
   /** Clears the ground for what is built on it: things that stand on those cells go, and nothing is sown there. */
   cover(cells: ReadonlySet<number>, holes: readonly Rect[]): void {
     this.scatter.cover(cells);
-    const left = without(this.sown, holes);
+    // The fields are kept as they were measured out, so a hole is taken back to that, with whatever is bent into it.
+    const back = unbent(this.hills);
+    const left = without(this.sown, back ? holes.map((h) => { const c = [0, 0.25, 0.5, 0.75, 1].flatMap((t) => [back(h.x0 + (h.x1 - h.x0) * t, h.z0), back(h.x0 + (h.x1 - h.x0) * t, h.z1), back(h.x0, h.z0 + (h.z1 - h.z0) * t), back(h.x1, h.z0 + (h.z1 - h.z0) * t)]); const [xs, zs] = [c.map((q) => q[0]), c.map((q) => q[1])]; return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) }; }) : holes);
     const is = left.length === this.sown.length ? '' : JSON.stringify(holes);
     if (is === this.cut) return;
     this.cut = is;

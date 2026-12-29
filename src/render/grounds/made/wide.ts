@@ -75,7 +75,7 @@ export function widen(m: MadeGround): WideGround {
   const [ww, wd] = [gw * per, gd * per];
   // Under a bridge the water goes on: a road or track cell with water on both sides of it is wet.
   const over = (x: number, y: number): boolean => 'rl'.includes(letter(x, y)) && ([[1, 0], [0, 1]] as const).some(([dx, dy]) => [-1, 1].every((way) => { for (let n = 1; n <= 4; n += 1) { const c = letter(x + dx * n * way, y + dy * n * way); if (c === 'w') return true; if (!'rl'.includes(c)) return false; } return false; }));
-  const soaked = Array.from({ length: gw * gd }, (_, i) => { const [x, y] = [(i % gw) - OUT, Math.floor(i / gw) - OUT]; return letter(x, y) === 'w' || over(x, y); });
+  const soaked = Array.from({ length: gw * gd }, (_, i) => { const [x, y] = [(i % gw) - OUT, Math.floor(i / gw) - OUT]; return letter(x, y) === 'w' || over(x, y) || (rivers.has(`${x},${y}`) && 'rl'.includes(letter(x, y))); });
   let pic = new Float32Array(ww * wd);
   for (let y = 0; y < wd; y += 1) for (let x = 0; x < ww; x += 1) if (soaked[Math.floor(y / per) * gw + Math.floor(x / per)]) pic[y * ww + x] = 1;
   for (const way of [1, ww, 1, ww]) {
@@ -87,7 +87,11 @@ export function widen(m: MadeGround): WideGround {
   // Where a road, a track or a house stands on a neck of land, the sea has not taken it.
   for (let y = 0; y < wd; y += 1) for (let x = 0; x < ww; x += 1) {
     const [cx, cy] = [Math.floor(x / per), Math.floor(y / per)];
-    if (!soaked[cy * gw + cx] && 'rlh'.includes(letter(cx - OUT, cy - OUT)) && x % per > 0 && x % per < per - 1 && y % per > 0 && y % per < per - 1) pic[y * ww + x] = Math.min(pic[y * ww + x] as number, 0.36);
+    if (!soaked[cy * gw + cx] && 'rlh'.includes(letter(cx - OUT, cy - OUT)) ) {
+      // Its corners are washed round.
+      const r = Math.hypot((x % per) - (per - 1) / 2, (y % per) - (per - 1) / 2) / per;
+      pic[y * ww + x] = Math.min(pic[y * ww + x] as number, 0.34 + Math.max(0, r - 0.3) * 0.9);
+    }
   }
   const wet = (x: number, z: number): number => {
     const [fx, fy] = [clamp(x / fine - 0.5 + OUT * per, 0, ww - 1.001), clamp(z / fine - 0.5 + OUT * per, 0, wd - 1.001)];

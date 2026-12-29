@@ -108,7 +108,8 @@ export class ParcelMap {
   private readonly w: number;
   private readonly d: number;
   private readonly cells: Uint16Array;
-  constructor(readonly parcels: readonly Parcel[], private readonly area: Rect, private readonly step = 2) {
+  /** `from` says where on the squares of the survey a place lies, when they are bent on the land. */
+  constructor(readonly parcels: readonly Parcel[], private readonly area: Rect, private readonly step = 2, private readonly from?: (x: number, z: number) => readonly [number, number]) {
     this.w = Math.ceil((area.x1 - area.x0) / step);
     this.d = Math.ceil((area.z1 - area.z0) / step);
     this.cells = new Uint16Array(this.w * this.d);
@@ -121,6 +122,8 @@ export class ParcelMap {
     });
   }
   covers(x: number, z: number): boolean { const a = this.area; return x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1; }
+  /** The place as the parcels were measured out. */
+  own(x: number, z: number): readonly [number, number] { return this.from ? this.from(x, z) : [x, z]; }
   at(x: number, z: number): Parcel | null {
     const cx = Math.floor((x - this.area.x0) / this.step);
     const cz = Math.floor((z - this.area.z0) / this.step);

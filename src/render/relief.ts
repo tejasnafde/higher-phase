@@ -130,7 +130,10 @@ export class Field {
       h = Math.max(h, -3.2);
     }
     [sum, weight] = [0, 0];
-    for (const l of this.legs.get(x, z)) {
+    // Where one builds the land stays level, whatever a road beside it does; only its shoulder comes over the edge.
+    let free = 1;
+    for (const p of this.pads.get(x, z)) if (off(p.rect, x, z) === 0) free = Math.min(free, 1 - ease(0, 7, into(p.rect, x, z, 0)));
+    if (free > 0) for (const l of this.legs.get(x, z)) {
       const [dx, dz] = [l.bx - l.ax, l.bz - l.az];
       const t = clamp(((x - l.ax) * dx + (z - l.az) * dz) / (dx * dx + dz * dz || 1), 0, 1);
       const d = Math.hypot(x - l.ax - dx * t, z - l.az - dz * t) - l.half;
@@ -139,7 +142,7 @@ export class Field {
       // Over water the way is a bridge, and the land does not come up to it.
       if (wet > 0.4) continue;
       const run = clamp(7 + Math.abs(y - h) * 1.9, 7, Field.BESIDE);
-      const w = 1 - ease(0, 1, d / run);
+      const w = free * (1 - ease(0, 1, d / run));
       if (w <= 0) continue;
       const k = w > 0.9999 ? 1e4 : Math.min(1e4, w / (1 - w));
       sum += y * k; weight += k;

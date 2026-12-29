@@ -11,6 +11,7 @@ import { Land } from '../../render/land';
 import { skyMaterial } from '../../render/material';
 import { Palette } from '../../render/palette';
 import { NearCrop } from '../../render/plain/crop';
+import { unbent } from '../../render/lay';
 import { ParcelMap } from '../../render/plain/parcels';
 import { meanOf } from '../../render/season';
 import { Stage } from '../../render/stage';
@@ -82,7 +83,7 @@ function show(kind: ProfileName, seed: number): void {
   (u.uMean!.value as Vector3).set(mean[0] * far[0], mean[1] * far[1], mean[2] * far[2]);
   u.uLush!.value = laid.look.lush;
   const crop = new NearCrop(stage, palette.pair('stalks').picture);
-  crop.sow(new ParcelMap(laid.layout.parcels.near, laid.layout.map.area));
+  crop.sow(new ParcelMap(laid.layout.parcels.near, laid.layout.map.area, 2, unbent(laid.layout.hills)));
   crop.year(year);
   for (const r of laid.layout.floods ?? []) land.flood(r);
   shown = { made, laid, land, district, crop };

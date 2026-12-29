@@ -14,6 +14,9 @@ import { DEEP, WIDE, type MadeGround } from '../../../ground';
 import { DWELL, GRASSLAND, LOOKS, TRAIN, type Blocks, type Dwell, type Look } from './looks';
 import { carriedOn, trackOf } from './line';
 import { DYKE, heighten, type High } from './high';
+import { bend } from './bend';
+import { bowOf } from '../../scatter';
+import { noise } from '../../relief';
 import { lot, OUT, smooth, widen, type P2, type WideGround } from './wide';
 
 const CELL = 100;
@@ -111,10 +114,13 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
   const here = (p: P2): boolean => !lines || (p[0] > -8 && p[0] < W + 8 && p[1] > -8 && p[1] < D + 8);
   const overTrack = new Set(track.map(([x, z]) => `${Math.round(x / 12)},${Math.round(z / 12)}`));
   const byTrack = (x: number, z: number, r: number): boolean => { const n = Math.ceil(r / 12); for (let i = -n; i <= n; i += 1) for (let k = -n; k <= n; k += 1) if (Math.hypot(i, k) * 12 <= r + 6 && overTrack.has(`${Math.round(x / 12) + i},${Math.round(z / 12) + k}`)) return true; return false; };
-  const routes = ways.map((c) => ({ c, main: c.kind === 'road', half: c.kind === 'road' ? 5.2 : 3, pts: smooth(c.cells, ends, 2, 10, c.kind === 'road' ? 5000 : 0) }));
   const canals = survey.courses.filter((c) => c.kind === 'canal').map((c) => smooth(c.cells, new Set(), 3, 14, OUT * CELL));
+  // All that follows is laid out on the squares of the survey. Only at the end is it put where the squares are bent to.
+  const bent = bend(m, [track, ...canals]);
+  const routes = ways.map((c) => { const pts = smooth(c.cells, ends, 2, 10, c.kind === 'road' ? 5000 : 0); return { c, main: c.kind === 'road', half: c.kind === 'road' ? 5.2 : 3, pts, drawn: pts.map(([x, z]) => bent.to(x, z)) }; });
+  const drawn: WideGround = { ...wide, wet: (x, z) => wide.wet(...bent.from(x, z)) };
   const bankColour = look.snow ? '#c9ced0' : profile.water === 'coast' ? '#c8b48c' : look.lush > 0.5 ? '#6b6a44' : '#96845c';
-  const high = heighten(m, wide, { track, roads: routes, canals, look: { hill: look.hill, bank: bankColour, lush: look.lush, ...(look.snow ? { snow: true } : {}) } });
+  const high = heighten(m, drawn, { track, roads: routes.map((r) => ({ pts: r.drawn, half: r.half })), canals, from: bent.from, look: { hill: look.hill, bank: bankColour, lush: look.lush, ...(look.snow ? { snow: true } : {}) } });
   const { relief } = high;
   const reach = -relief.plan.x0 * CELL;
   const plank = (g: Solid, x: number, z: number, y: number, turn: number, half: number, height: number): void => {
@@ -123,23 +129,26 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
   };
   const roadsNear: Rect[] = [];
   const cities = profile.settlement.density >= 20;
-  for (const [n, { main, half, pts }] of routes.entries()) {
+  for (const [n, { main, half, pts, drawn: road }] of routes.entries()) {
     const y = high.roads[n]!;
     const soil = !main && look.earth;
     const strips: readonly Strip[] = soil ? [{ from: [half, 0.09], to: [-half, 0.09], colour: look.year[3] ? '#ab8c63' : '#9a7450', surface: 'soil' }] : look.snow ? [{ from: [half + 1.5, 0.06], to: [-half - 1.5, 0.06], colour: '#a9a8a4', surface: 'soil' }] : roadway(half, main ? 0.12 : 0.1);
-    ribbon(roads, kit, pts, y, strips, half + (soil ? 0 : look.snow ? 1.5 : 2.4), look.snow ? '#d9dee0' : look.lush > 0.5 ? '#5f6f42' : '#8f7f55');
+    ribbon(roads, kit, road, y, strips, half + (soil ? 0 : look.snow ? 1.5 : 2.4), look.snow ? '#d9dee0' : look.lush > 0.5 ? '#5f6f42' : '#8f7f55');
     pts.forEach(([x, z], i) => {
       const inside = x > -300 && z > -300 && x < W + 300 && z < D + 300;
       if (!inside) return;
       const q = pts[Math.min(pts.length - 1, i + 1)]!;
       const p = pts[Math.max(0, i - 1)]!;
       const turn = Math.atan2(q[1] - p[1], q[0] - p[0]);
-      const bed = relief.at(x, z);
+      const [rx, rz] = road[i]!;
+      const bed = relief.at(rx, rz);
       if (y[i]! - bed > 1.1) {
+        const [a, b] = [road[Math.max(0, i - 1)]!, road[Math.min(road.length - 1, i + 1)]!];
+        const turn = Math.atan2(b[1] - a[1], b[0] - a[0]);
         bridges.paint('#9a948a', 'concrete');
-        plank(bridges, x, z, y[i]! - 0.3, turn, half + 1.2, 1.1);
-        plank(bridges, x, z, y[i]! + 0.75, turn, half + 1.2, 0.2);
-        if (i % 2 === 0) for (const o of [-half + 1, half - 1]) bridges.block(x - Math.sin(turn) * o + ox, bed - 1, z + Math.cos(turn) * o + oz, 1.5, y[i]! - bed + 0.8, 1.5);
+        plank(bridges, rx, rz, y[i]! - 0.3, turn, half + 1.2, 1.1);
+        plank(bridges, rx, rz, y[i]! + 0.75, turn, half + 1.2, 0.2);
+        if (i % 2 === 0) for (const o of [-half + 1, half - 1]) bridges.block(rx - Math.sin(turn) * o + ox, bed - 1, rz + Math.cos(turn) * o + oz, 1.5, y[i]! - bed + 0.8, 1.5);
         return;
       }
       if (i % 2 === 0) roadsNear.push({ x0: x - half - 4, z0: z - half - 4, x1: x + half + 4, z1: z + half + 4 });
@@ -159,7 +168,9 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
       if (long > 180) {
         const [nx, nz] = [-(e[1] - a[1]) / long, (e[0] - a[0]) / long];
         const cars = main ? Math.ceil(long / (cities ? 110 : 260)) : rnd.odds(0.35) ? 1 : 0;
-        for (let k = 0; k < cars; k += 1) { const o = main ? -2.4 : -0.6; const [s, t] = k % 2 === 0 ? [a, e] : [e, a]; const f = k % 2 === 0 ? o : -o; kit.drive(rnd.of(main ? ['works.bus', 'works.lorrySacks', 'works.lorrySteel', 'works.lorrySacks'] : ['machine.grainTrolley', 'works.lorrySacks']), s[0] + nx * f, s[1] + nz * f, t[0] + nx * f, t[1] + nz * f, rnd.span(5, 9), (k + rnd.next()) / Math.max(1, cars)); }
+        // No one goes further than a bow can follow the road.
+        const legs = Math.ceil(long / 420);
+        for (let k = 0; k < cars; k += 1) { const o = main ? -2.4 : -0.6; const leg = k % legs; const on = (v: number): P2 => [a[0] + (e[0] - a[0]) * v, a[1] + (e[1] - a[1]) * v]; const [first, then] = [on(leg / legs), on((leg + 1) / legs)]; const [s, t] = k % 2 === 0 ? [first, then] : [then, first]; const f = k % 2 === 0 ? o : -o; kit.drive(rnd.of(main ? ['works.bus', 'works.lorrySacks', 'works.lorrySteel', 'works.lorrySacks'] : ['machine.grainTrolley', 'works.lorrySacks']), s[0] + nx * f, s[1] + nz * f, t[0] + nx * f, t[1] + nz * f, rnd.span(5, 9), (k + rnd.next()) / Math.max(1, cars)); }
         const inTown = 'hy'.includes(L(Math.floor(a[0] / CELL), Math.floor(a[1] / CELL) + 1) || '-');
         for (let k = 0; k < long / (inTown ? 26 : 90); k += 1) { const t = rnd.span(0, 0.8); const u = t + rnd.span(0.06, 0.2); const o = rnd.of([-1, 1]) * (half + rnd.span(1.5, 4)); const go = (v: number): [number, number] => [a[0] + (e[0] - a[0]) * v + nx * o, a[1] + (e[1] - a[1]) * v + nz * o]; const [p0, p1] = [go(t), go(u)]; kit.walker(rnd.of(['manWalks', 'womanWalks', 'womanWalks', 'womanBundle']), p0[0], p0[1], p1[0], p1[1]); }
       }
@@ -234,7 +245,7 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
   const inner = (v: number): number => Math.min(1, Math.max(0, (1 - v) * 2));
   const drown = (x: number, z: number, fine: number): void => {
     const c = [[x, z + fine], [x + fine, z + fine], [x + fine, z], [x, z]] as const;
-    const v = c.map(([a, b]) => wide.wet(a, b));
+    const v = c.map(([a, b]) => drawn.wet(a, b));
     if (v.every((n) => n < EDGE)) return;
     const poly: [number, number, number][] = [];
     for (let i = 0; i < 4; i += 1) {
@@ -248,7 +259,7 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
   for (let z = -reach; z < D + reach; z += CELL) for (let x = -reach; x < W + reach; x += CELL) {
     if (x < -by || z < -by || x >= W + by || z >= D + by) { drown(x, z, CELL); continue; }
     // Open water is one square, and only a shore is cut small.
-    const v = [wide.wet(x, z), wide.wet(x + 50, z + 50), wide.wet(x + 99, z), wide.wet(x, z + 99), wide.wet(x + 99, z + 99)];
+    const v = [drawn.wet(x, z), drawn.wet(x + 50, z + 50), drawn.wet(x + 99, z), drawn.wet(x, z + 99), drawn.wet(x + 99, z + 99)];
     if (v.every((n) => n > 0.97)) { drown(x, z, CELL); continue; }
     for (let b = 0; b < CELL; b += 20) for (let a = 0; a < CELL; a += 20) drown(x + a, z + b, 20);
   }
@@ -319,22 +330,63 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
   each('e', 4, (_, r, n) => estate(r, dwell.company, 0.96, m.seed * 17 + n, look.snow ? 0.3 : 0.7));
   each('v', 3, (_, r) => along(r, dwell.village, 6, 0.8, 1));
   each('u', 3, (_, r, n) => {
-    map.rect(kit.area(r.x0, r.z0, r.x1, r.z1), n % 3 === 0 ? 'trodden' : 'green', 0.9, 5);
+    map.rect(kit.area(r.x0 + 16, r.z0 + 16, r.x1 - 16, r.z1 - 16), n % 3 === 0 ? 'trodden' : 'green', 0.9, 26);
     if (n === 0 || (n % 5 === 0 && r.x1 - r.x0 > 80)) kit.piece(dwell.hall, { x: (r.x0 + r.x1) / 2, z: r.z0 + 28, turn: 0, own: 0.6 });
     for (let t = 0; t < 9; t += 1) tree(rnd.span(r.x0, r.x1), rnd.of([r.z0 + 5, r.z1 - 5]), 0.8, 0, rnd.of(dwell.growth.square));
     for (let t = 0; t < 26; t += 1) { const [x, z] = [rnd.span(r.x0 + 6, r.x1 - 6), rnd.span(r.z0 + 30, r.z1 - 6)]; if (rnd.odds(0.5)) kit.walker(rnd.of(['manWalks', 'womanWalks', 'womanBundle']), x, z, rnd.span(r.x0, r.x1), rnd.span(r.z0 + 30, r.z1)); else kit.person(rnd.of(['sits', 'womanWorks', 'manWalks']), x, z, rnd.span(0, 360)); }
   }, '');
   works(m, kit, look, dwell, { yards, big, rnd, tree, each, metres, puffs });
 
+  // --- edges ---------------------------------------------------------------
+  /** How much of what lies round a place is of a kind, from 0 to 1. It is a half on the edge, less off a corner. */
+  const share = (is: (x: number, y: number) => boolean) => (x: number, z: number): number => {
+    const [fx, fz] = [x / CELL - 0.5, z / CELL - 0.5];
+    const [i, k] = [Math.floor(fx), Math.floor(fz)];
+    const [u, v] = [fx - i, fz - k];
+    const at = (a: number, b: number): number => (is(i + a, k + b) ? 1 : 0);
+    return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+  };
+  const ragged = (x: number, z: number, salt: number): number => 0.62 * noise(x / 83, z / 83, m.seed + salt) + 0.3 * noise(x / 29, z / 29, m.seed + salt + 1);
+  const isWood = (x: number, y: number): boolean => wide.mark(x, y) === 'j';
+  const lived = (x: number, y: number): boolean => 'hyr'.includes(wide.letter(x, y)) || wide.mark(x, y) === 'u';
+  const [woods, people] = [share(isWood), share(lived)];
+  const inWood = (x: number, z: number): boolean => woods(x, z) + 0.95 * ragged(x, z, 51) > 0.5;
+  const inTown = (x: number, z: number): boolean => people(x, z) + 0.6 * ragged(x, z, 53) > 0.5;
+  const plotted = new Set(m.plots.flatMap((p) => Array.from({ length: p.w * p.d }, (_, i) => (p.y + Math.floor(i / p.w)) * WIDE + p.x + (i % p.w))));
+  const beside = (x: number, y: number, is: (x: number, y: number) => boolean): boolean => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => is(x + a, y + b)));
+  // No town ends in a line: here a house is missing, there one stands by itself among its trees.
+  for (const [name, list] of kit.stands) {
+    if (!name.startsWith('house') && !name.startsWith('home') && !name.startsWith('port.lanes')) continue;
+    kit.stands.set(name, list.filter((s) => {
+      const [x, z] = [s.x - ox, s.z - oz];
+      if (s.held || s.about || inTown(x, z)) return true;
+      if (rnd.odds(0.6)) tree(x, z, rnd.span(0.6, 1), 0, rnd.of(dwell.growth.yard));
+      return false;
+    }));
+  }
+  for (let y = 0; y < DEEP; y += 1) for (let x = 0; x < WIDE; x += 1) {
+    if (!'.c'.includes(L(x, y) || '-') || plotted.has(y * WIDE + x) || wide.hill(x, y) || 'qtdn'.includes(M(x, y) || '-') || !beside(x, y, (a, b) => L(a, b) === 'h' && 'opvs'.includes(M(a, b) || '-'))) continue;
+    const own: P2[] = [];
+    for (let i = 0; i < 22 && own.length < 5; i += 1) {
+      const [a, b] = [x * CELL + rnd.span(8, 92), y * CELL + rnd.span(8, 92)];
+      if (!inTown(a, b) || byTrack(a, b, 30) || wide.wet(a, b) > 0.2 || own.some((q) => Math.hypot(q[0] - a, q[1] - b) < 27)) continue;
+      const house = lotOf(rnd.of(dwell.village));
+      own.push([a, b]);
+      put(house.key, { x: a, z: b, turn: rnd.of([0, 90, 180, 270]) + rnd.span(-9, 9), colour: rnd.of(house.washes), own: rnd.next() });
+      map.disc(a + ox, b + oz, 9, 'trodden', 0.7, 9);
+      for (let n = 0; n < 2; n += 1) tree(a + rnd.of([-12, 12]), b + rnd.span(-12, 12), rnd.span(0.55, 0.9), 0, rnd.of(dwell.growth.yard));
+    }
+  }
+
   // Land nobody has built on: trees by the climate, paths, beasts.
-  const wild = (x: number, y: number, many: number): void => {
+  const wild = (x: number, y: number, many: number, only?: (x: number, z: number) => boolean): void => {
     const [x0, z0] = [x * CELL, y * CELL];
     for (let i = 0; i < many; i += 1) {
       if (many < 1 && !rnd.odds(many)) continue;
       const [px, pz] = [x0 + rnd.span(2, 98), z0 + rnd.span(2, 98)];
-      if (byTrack(px, pz, 20)) continue;
+      if ((only && !only(px, pz)) || byTrack(px, pz, 20)) continue;
       // No tree stands above the line, nor on a face of rock.
-      if (wide.hill(x, y)) { const [a, b] = relief.lean(px, pz, 10); if (relief.at(px, pz) > 330 || Math.hypot(a, b) > (look.lush > 0.5 ? 1.15 : 0.7)) continue; }
+      if (wide.hill(x, y)) { const on = bent.to(px, pz); const [a, b] = relief.lean(on[0], on[1], 10); if (relief.at(on[0], on[1]) > 330 || Math.hypot(a, b) > (look.lush > 0.5 ? 1.15 : 0.7)) continue; }
       tree(px, pz, rnd.span(0.75, 1.15));
     }
   };
@@ -352,7 +404,8 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     const [c, k] = [wide.letter(x, y), wide.mark(x, y)];
     const thin = away === 0 ? 1 : away < 8 ? 0.6 : 0.34;
     const patch = 0.45 + 1.1 * lot(Math.floor(x / 2), Math.floor(y / 2), m.seed);
-    if (k === 'j') wild(x, y, look.wood * thin * patch);
+    if (k !== 'j' && '.c'.includes(c) && !wide.hill(x, y) && !plotted.has(inside ? y * WIDE + x : -1) && beside(x, y, isWood)) wild(x, y, look.wood * thin * patch, inWood);
+    if (k === 'j') wild(x, y, look.wood * thin * patch, inWood);
     else if (wide.hill(x, y)) wild(x, y, (wall2 ? 2 : look.wood * 0.3) * thin * patch);
     else if (steepSide(x, y)) { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 0.9, 40); wild(x, y, 22 * thin * patch); }
     else if (k === 'b') { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 1, 30); if (lot(x, y, 21) < 0.13) ponds.push({ x: x * CELL + 100 * lot(x, y, 24) + ox, z: y * CELL + 100 * lot(x, y, 25) + oz, rx: 18 + 60 * lot(x, y, 22) ** 2, rz: 14 + 44 * lot(x, y, 23) ** 2, y: 0.06 }); for (let i = 0; i < 30; i += 1) tree(x * CELL + rnd.span(0, 100), y * CELL + rnd.span(0, 100), rnd.span(0.5, 1.3), 0, 'bush'); }
@@ -360,6 +413,38 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     else if (c === 'c') { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 0.9, 6); wild(x, y, look.open * 0.7); for (let i = 0; i < 3 && !look.snow && dwell.beasts.length > 0; i += 1) put(rnd.of(dwell.beasts), { x: x * CELL + rnd.span(10, 90), z: y * CELL + rnd.span(10, 90), turn: rnd.span(0, 360), size: 0.85 }); }
     else if (c === 'f' && rnd.odds(0.35 * thin * Math.min(1, look.open / 3))) tree(x * CELL + rnd.of([1, 99]), y * CELL + rnd.span(0, 100), 0.85);
     if (look.snow && 'hyr'.includes(c) && inside) map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'trodden', 0.7, 25);
+  }
+
+  // Land kept for building is not idle: it is grazed and mown, scrub comes up on it, and paths go over it.
+  const r4 = chance(m.seed + 101);
+  for (const p of m.plots) {
+    // Yards are paved, and stay so.
+    if (L(p.x, p.y) === 'y') continue;
+    const [x0, z0, w, d] = [p.x * CELL, p.y * CELL, p.w * CELL, p.d * CELL];
+    const spot = (gap: number): P2 => [x0 + r4.span(gap, w - gap), z0 + r4.span(gap, d - gap)];
+    for (let i = 0; i < (w * d) / 5200; i += 1) { const [x, z] = spot(4); map.disc(x + ox, z + oz, r4.span(9, 34), r4.odds(0.72) ? 'green' : 'trodden', r4.span(0.25, 1), r4.span(12, 40)); }
+    // The ways of those who take the short cut.
+    for (let i = 0; i < Math.max(1, (w * d) / 90000); i += 1) {
+      const across = r4.odds(w / (w + d));
+      const [a, b] = [r4.span(0.1, 0.9), r4.span(0.1, 0.9)];
+      const bow = r4.span(-0.16, 0.16);
+      const pts = Array.from({ length: 15 }, (_, n): [number, number] => { const t = n / 14; const v = a + (b - a) * t + bow * Math.sin(t * Math.PI) + 0.02 * Math.sin(t * 17 + a * 9); const c = Math.min(0.98, Math.max(0.02, v)); return across ? [x0 + w * t + ox, z0 + d * c + oz] : [x0 + w * c + ox, z0 + d * t + oz]; });
+      map.path(pts, 5.5, 'trodden', 0.95);
+      for (let n = 0; n < 2; n += 1) { const [q, r] = [pts[n * 5 + 2]!, pts[n * 5 + 4]!]; kit.walker(r4.of(['manWalks', 'womanWalks', 'womanBundle']), q[0] - ox, q[1] - oz, r[0] - ox, r[1] - oz); }
+    }
+    // Scrub in drifts, thick in one place and none in another.
+    for (let i = 0; i < (w * d) / 210; i += 1) { const [x, z] = spot(3); if (noise(x / 74, z / 74, m.seed + 57) + 0.4 * noise(x / 27, z / 27, m.seed + 58) < 0.34 || byTrack(x, z, 20)) continue; if (r4.odds(0.16)) tree(x, z, r4.span(0.5, 0.95), 0, r4.of(look.trees)); else tree(x, z, r4.span(0.5, 1.25), 0, 'bush'); }
+    if (look.snow) continue;
+    // A shed with what is kept in it and beside it, and the beasts that graze round it.
+    for (let i = 0; i < Math.max(1, (w * d) / 110000); i += 1) {
+      const [x, z] = spot(30);
+      if (byTrack(x, z, 40)) continue;
+      const turn = r4.span(0, 360);
+      put('works.openShed', { x, z, turn, size: [0.4, 0.42, 0.42] });
+      map.disc(x + ox, z + oz, 15, 'trodden', 0.9, 14);
+      for (let n = 0; n < 4; n += 1) { const a = r4.span(0, 6.28); put(r4.of(dwell.growth.heaps), { x: x + Math.cos(a) * 17, z: z + Math.sin(a) * 17, turn: r4.span(0, 360) }); }
+      if (dwell.beasts.length > 0) for (let n = 0; n < 9; n += 1) put(r4.of(dwell.beasts), { x: x + r4.span(-48, 48), z: z + r4.span(-48, 48), turn: r4.span(0, 360), size: r4.span(0.75, 1) });
+    }
   }
 
   // --- the fields ----------------------------------------------------------
@@ -388,9 +473,19 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
   for (let y = -16; y < DEEP + 16; y += 4) for (let x = -16; x < WIDE + 16; x += 4) {
     if (x > -4 && y > -4 && x < WIDE + 1 && y < DEEP + 1) continue;
     const clear = [0, 1, 2].every((i) => [0, 1].every((k) => 'f.'.includes(wide.letter(x + i, y + k)) && !wide.hill(x + i, y + k) && wide.mark(x + i, y + k) !== 'j'));
-    const r = { x0: x * CELL + 20, z0: y * CELL + 15, x1: x * CELL + 280, z1: y * CELL + 185 };
+    const [sx, sz, sw, sd] = [r3.span(-70, 70), r3.span(-60, 90), r3.span(170, 290), r3.span(120, 230)];
+    const r = { x0: x * CELL + 150 + sx - sw / 2, z0: y * CELL + 100 + sz - sd / 2, x1: x * CELL + 150 + sx + sw / 2, z1: y * CELL + 100 + sz + sd / 2 };
     if (!clear || !r3.odds(cities ? 0.7 : 0.018 * profile.settlement.villages)) continue;
+    const before = new Map([...kit.stands].map(([name, list]) => [name, list.length]));
     along(r, cities ? dwell.town : dwell.village, cities ? 8 : 6, 0.8, 1, r3);
+    // It has the outline of a village and not of a field.
+    for (const [name, list] of kit.stands) {
+      const n = before.get(name) ?? 0;
+      if (list.length === n) continue;
+      const left = list.slice(n).filter((q) => { const [a, b] = [q.x - ox, q.z - oz]; return Math.hypot((a - (r.x0 + r.x1) / 2) / sw, (b - (r.z0 + r.z1) / 2) / sd) * 2 + 0.5 * ragged(a, b, 59) < 1.02; });
+      list.length = n;
+      list.push(...left);
+    }
     for (let i = far.length - 1; i >= 0; i -= 1) { const p = far[i]!; if (p.x0 - ox < r.x1 && p.x1 - ox > r.x0 && p.z0 - oz < r.z1 && p.z1 - oz > r.z0) far.splice(i, 1); }
   }
   const layout: Layout = { stands: kit.stands, bodies: [yards, big, dykes, roads, rail, bridges], water: [], ponds: [], parcels: { near, far }, spans: kit.spans, puffs, map, towns: kit.towns };
@@ -401,8 +496,50 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     if (!name.startsWith('tree') && !name.startsWith('yard')) continue;
     layout.stands.set(name, list.filter((s) => !(nearRoad.get(`${Math.floor((s.x - ox) / CELL)},${Math.floor((s.z - oz) / CELL)}`) ?? []).some((r) => s.x - ox > r.x0 + 2 && s.x - ox < r.x1 - 2 && s.z - oz > r.z0 + 2 && s.z - oz < r.z1 - 2)));
   }
-  // --- all of it is set on the land ---------------------------------------
+  // --- all of it is put where the squares are bent to, and set on the land ---
   const land = (x: number, z: number): number => relief.at(x - ox, z - oz);
+  const move = (x: number, z: number): P2 => { const [a, b] = bent.to(x - ox, z - oz); return [a + ox, b + oz]; };
+  /** A thing with parts goes as one: they are turned round the place where it stands. */
+  const place = (x: number, z: number, about?: P2): readonly [x: number, z: number, turn: number] => {
+    const [cx, cz] = about ?? [x, z];
+    const t = bent.turn(cx - ox, cz - oz);
+    const [px, pz] = move(cx, cz);
+    if (!about) return [px, pz, t];
+    const [c, s] = [Math.cos((t * Math.PI) / 180), Math.sin((t * Math.PI) / 180)];
+    return [px + (x - cx) * c - (z - cz) * s, pz + (x - cx) * s + (z - cz) * c, t];
+  };
+  map.bend((x, z) => { const [a, b] = bent.from(x - ox, z - oz); return [a + ox, b + oz]; });
+  for (const list of layout.stands.values()) for (const s of list) {
+    if (s.held) continue;
+    const { x, z, turn = 0, walk } = s;
+    const [px, pz, t] = place(x, z, s.about);
+    [s.x, s.z, s.turn] = [px, pz, turn + t];
+    // It makes way for what is built where it now stands.
+    if (s.cell !== undefined) { const [a, b] = s.about ? move(...s.about) : [px, pz]; s.cell = kit.cellOf(Math.min(W - 1, Math.max(0, a - ox)), Math.min(D - 1, Math.max(0, b - oz))); }
+    if (!walk || walk[0] <= 0 || s.about) continue;
+    // Its way is bent with the road it goes on.
+    const a = (turn * Math.PI) / 180;
+    const on = (v: number): P2 => move(x - Math.sin(a) * walk[0] * v, z + Math.cos(a) * walk[0] * v);
+    const [e, p, q] = [on(1), on(0.25), on(0.75)];
+    const way = Math.hypot(e[0] - px, e[1] - pz) || 1;
+    const [ux, uz] = [(e[0] - px) / way, (e[1] - pz) / way];
+    s.turn = (Math.atan2(-ux, uz) * 180) / Math.PI;
+    // To the left hand of the way is x of the model.
+    const aside = (o: P2): number => (o[0] - px) * uz - (o[1] - pz) * ux;
+    const [m1, m2] = [aside(p), aside(q)];
+    s.walk = [way, walk[1], walk[2], walk[3] === 0 ? bowOf((m1 + m2) / 1.5, (m1 - m2) / 1.95) : walk[3]];
+  }
+  for (const p of puffs) {
+    const { x, z, way } = p;
+    [p.x, p.z] = place(x, z, p.about);
+    if (!way) continue;
+    const e = move(x + Math.sin(way[0]) * way[1], z + Math.cos(way[0]) * way[1]);
+    p.way = [Math.atan2(e[0] - p.x, e[1] - p.z), Math.hypot(e[0] - p.x, e[1] - p.z), way[2], way[3]];
+  }
+  // Dust would go straight where the road does not.
+  layout.puffs = puffs.filter((p) => { if (!p.way) return true; const [t, l] = p.way; const [a, b] = bent.from(p.x - ox + Math.sin(t) * l * 0.5, p.z - oz + Math.cos(t) * l * 0.5); const [c, d] = bent.from(p.x - ox, p.z - oz); const [e, f] = bent.from(p.x - ox + Math.sin(t) * l, p.z - oz + Math.cos(t) * l); return Math.hypot(a - (c + e) / 2, b - (d + f) / 2) < 3; });
+  for (const q of layout.ponds) [q.x, q.z] = move(q.x, q.z);
+  if (layout.towns) layout.towns = layout.towns.map((t) => { const [x, z] = move(t.x, t.z); return { ...t, x, z }; });
   yards.lift(land);
   big.lift(land);
   for (const [name, list] of layout.stands) {
@@ -414,9 +551,9 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
       s.y = (s.y ?? 0) + y;
     }
   }
-  for (const p of puffs) p.y += p.way ? high.way(p.x - ox, p.z - oz) : land(p.x, p.z);
+  for (const p of layout.puffs) p.y += p.way ? high.way(p.x - ox, p.z - oz) : land(p.x, p.z);
   for (const q of layout.ponds) q.y += Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => land(q.x + Math.cos((k * Math.PI) / 4) * q.rx * 0.9, q.z + Math.sin((k * Math.PI) / 4) * q.rz * 0.9)), land(q.x, q.z) + 1);
-  layout.hills = { relief, ox, oz, way: high.way, rail: high.rail, over: { x0: -300, z0: -300, x1: W + 300, z1: D + 300 }, rock: look.snow ? '#7d7a76' : profile.climate === 'highland' ? '#94705a' : look.lush > 0.5 ? '#6f6a58' : '#97805f', bare: look.lush > 0.5 && !look.snow ? 0.3 : 0.9, ...(look.snow ? { snow: { from: -20, to: -10, roofs: 0.85 } } : profile.key === 'andeanMine' ? { snow: { from: 400, to: 520, roofs: 0 } } : {}) };
+  layout.hills = { relief, ox, oz, bent, way: high.way, rail: high.rail, over: { x0: -300, z0: -300, x1: W + 300, z1: D + 300 }, rock: look.snow ? '#7d7a76' : profile.climate === 'highland' ? '#94705a' : look.lush > 0.5 ? '#6f6a58' : '#97805f', bare: look.lush > 0.5 && !look.snow ? 0.3 : 0.9, ...(look.snow ? { snow: { from: -20, to: -10, roofs: 0.85 } } : profile.key === 'andeanMine' ? { snow: { from: 400, to: 520, roofs: 0 } } : {}) };
   return { layout, look, wide, high, reach, water, canal };
 }
 let ponds: Layout['ponds'] = [];

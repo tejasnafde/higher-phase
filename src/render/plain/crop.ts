@@ -115,8 +115,9 @@ export class NearCrop {
         const square = (x - eye.x) * (x - eye.x) + up * up + (z - eye.z) * (z - eye.z);
         if (square > REACH * REACH || (x - cx) * (x - cx) + (z - cz) * (z - cz) > reach * reach) continue;
         const far = Math.sqrt(square);
-        const p = parcels?.at(x, z);
-        if (!p || !this.stalks(p, x, z, got) || (this.near.length > 0 && this.near.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1))) continue;
+        const [fx, fz] = parcels ? parcels.own(x, z) : [x, z];
+        const p = parcels?.at(fx, fz);
+        if (!p || !this.stalks(p, fx, fz, got) || (this.near.length > 0 && this.near.some((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1))) continue;
         const own = hash2(i, j, 5);
         // Towards the edge of the circle the tufts sink into the sheet.
         const sink = Math.min(1, (REACH - far) / 30);

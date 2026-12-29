@@ -62,7 +62,7 @@ function smoothLand(values: Float32Array, w: number, d: number, out: number): (x
   };
 }
 
-export interface Shape { track: readonly P2[]; roads: readonly Way[]; canals: readonly (readonly P2[])[]; look: { hill: string; bank: string; snow?: boolean; lush: number } }
+export interface Shape { track: readonly P2[]; roads: readonly Way[]; canals: readonly (readonly P2[])[]; /** Where on the squares of the survey a place lies. */ from(x: number, z: number): P2; look: { hill: string; bank: string; snow?: boolean; lush: number } }
 
 /** Which boxes of cells touch, as groups. */
 function touching<T extends { x: number; y: number; w: number; d: number }>(boxes: readonly T[]): T[][] {
@@ -242,7 +242,7 @@ export function heighten(m: MadeGround, wide: WideGround, s: Shape): High {
     // Out where no trees are planted one by one the woods are a colour.
     const past = Math.max(-x, x - WIDE * CELL, -z, z - DEEP * CELL) / CELL;
     if (hilly && past > OUT - 6 && s.look.lush > 0.5) return { colour: forest, share: 0.75 * ease(OUT - 6, OUT, past), benches: 0 };
-    const benches = hasTerraces ? terraced(x, z) : 0;
+    const benches = hasTerraces ? terraced(...s.from(x, z)) : 0;
     // Above the last fields the land is coarse grass and stone, not the soil of the valley.
     if (hilly && s.look.lush <= 0.5) return { colour: range, share: 0.72 * ease(16, 46, y) * (1 - benches), benches };
     return benches > 0 ? { ...none, benches } : none;

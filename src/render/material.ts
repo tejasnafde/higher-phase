@@ -45,7 +45,7 @@ ${HIGH}
 mat2 spin(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 
 // iWalk: metres of the way, metres a second (or strokes, standing), where in it, stride in metres. Wheels have no
-// stride; below nought it says how far to the side their way is bowed in its middle, as -(metres + 64).
+// stride; below nought it says how their way is bent; see bowOf in scatter.ts.
 void placed(out vec4 world, out vec3 n) {
   vec3 p = position;
   n = normal;
@@ -95,9 +95,10 @@ void placed(out vec4 world, out vec3 n) {
     if (back) { p.xz = -p.xz; n.xz = -n.xz; }
     if (iWalk.w < -0.5) {
       float t = s / way;
-      float bow = -iWalk.w - 64.0;
-      aside_ = bow * 4.0 * t * (1.0 - t);
-      float a = atan(bow * 4.0 * (1.0 - 2.0 * t) / way);
+      float code = -iWalk.w - 1.0;
+      float bow = mod(code, 512.0) * 0.25 - 64.0, wry = floor(code / 512.0) * 0.0625 - 16.0;
+      aside_ = t * (1.0 - t) * (bow * 4.0 + wry * 10.4 * (1.0 - 2.0 * t));
+      float a = atan((bow * 4.0 * (1.0 - 2.0 * t) + wry * 10.4 * (1.0 - 6.0 * t + 6.0 * t * t)) / way);
       mat2 r = mat2(cos(a), -sin(a), sin(a), cos(a));
       p.xz = r * p.xz; n.xz = r * n.xz;
       p.x += aside_;

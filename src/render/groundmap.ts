@@ -67,6 +67,28 @@ export class GroundMap {
     this.over(cx - w / 2, cz - d / 2, cx + w / 2, cz + d / 2, (i) => { this.cover[i] = Math.max(this.cover[i] as number, strength); });
     return this;
   }
+  /** Draws the whole picture anew, each place with what lay where `from` says. It is asked for every 25 metres. */
+  bend(from: (x: number, z: number) => readonly [number, number]): this {
+    const { w, d, step, area } = this;
+    const [data, cover] = [this.data.slice(), this.cover.slice()];
+    const every = Math.max(1, Math.round(25 / step));
+    const gw = Math.ceil(w / every) + 1;
+    const gd = Math.ceil(d / every) + 1;
+    const [fx, fz] = [new Float32Array(gw * gd), new Float32Array(gw * gd)];
+    for (let j = 0; j < gd; j += 1) for (let i = 0; i < gw; i += 1) { const [x, z] = from(area.x0 + (i * every + 0.5) * step, area.z0 + (j * every + 0.5) * step); fx[j * gw + i] = (x - area.x0) / step - 0.5; fz[j * gw + i] = (z - area.z0) / step - 0.5; }
+    for (let z = 0; z < d; z += 1) for (let x = 0; x < w; x += 1) {
+      const [i, j] = [Math.floor(x / every), Math.floor(z / every)];
+      const [u, v, o] = [x / every - i, z / every - j, j * gw + i];
+      const at = (l: Float32Array): number => ((l[o] as number) * (1 - u) + (l[o + 1] as number) * u) * (1 - v) + ((l[o + gw] as number) * (1 - u) + (l[o + gw + 1] as number) * u) * v;
+      const [px, pz] = [Math.min(w - 1.001, Math.max(0, at(fx))), Math.min(d - 1.001, Math.max(0, at(fz)))];
+      if (Math.abs(px - x) + Math.abs(pz - z) < 0.02) continue;
+      const [a, b] = [Math.floor(px), Math.floor(pz)];
+      const [s, t, k] = [px - a, pz - b, b * w + a];
+      for (let c = 0; c < 4; c += 1) this.data[(z * w + x) * 4 + c] = ((data[k * 4 + c] as number) * (1 - s) + (data[k * 4 + 4 + c] as number) * s) * (1 - t) + ((data[(k + w) * 4 + c] as number) * (1 - s) + (data[(k + w) * 4 + 4 + c] as number) * s) * t;
+      this.cover[z * w + x] = cover[Math.round(pz) * w + Math.round(px)] as number;
+    }
+    return this;
+  }
   /** Softens the shade and gives the picture. */
   settled(): Uint8Array {
     const { w, d } = this;

@@ -27,6 +27,12 @@ export interface Model {
 }
 
 /** One thing standing somewhere. */
+/** A bent way as one number: metres aside in its middle to the left hand, and how much more in its first half than in its second. */
+export const bowOf = (bow: number, wry: number): number => {
+  const whole = (v: number): number => Math.min(511, Math.max(0, Math.round(v)));
+  return -1 - whole((bow + 64) * 4) - 512 * whole((wry + 16) * 16);
+};
+
 export interface Stand {
   x: number;
   y?: number;
@@ -39,7 +45,7 @@ export interface Stand {
   colour?: string;
   /** Its own chance, 0 to 1. */
   own?: number;
-  /** The way it goes: metres forward from where it stands, metres a second, where in it, and stride. With 0 metres: strokes a second. */
+  /** The way it goes: metres forward from where it stands, metres a second, where in it, and stride, or for wheels a bow of the way as bowOf gives it. With 0 metres: strokes a second. */
   walk?: readonly [number, number, number, number];
   /** It is there only between these times of the year, from 0 to 4. */
   when?: readonly [from: number, to: number];
@@ -49,6 +55,8 @@ export interface Stand {
   nod?: number;
   /** Its height is its own and not one above the land: it hangs on a bridge or stands on a deck. */
   held?: boolean;
+  /** It is a part of something larger that stands there, and is turned round that point with it. */
+  about?: readonly [x: number, z: number];
   /** The cell of ground it dresses. It makes way when something is built there. */
   cell?: number;
 }

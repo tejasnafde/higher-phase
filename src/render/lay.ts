@@ -21,7 +21,7 @@ import type { Stand } from './scatter';
 import type { Solid, P3 } from './solid';
 
 /** One source of dust or smoke. */
-export interface Puff { x: number; y: number; z: number; way?: readonly [number, number, number, number]; life: number; size: number; rise: number; thick: number; ink: readonly [number, number, number]; many: number; /** It rises only between these times of the year, from 0 to 4. */ when?: readonly [number, number] }
+export interface Puff { x: number; y: number; z: number; /** What it rises from, when that is turned with the land. */ about?: readonly [number, number]; way?: readonly [number, number, number, number]; life: number; size: number; rise: number; thick: number; ink: readonly [number, number, number]; many: number; /** It rises only between these times of the year, from 0 to 4. */ when?: readonly [number, number] }
 export interface Span { from: P3; to: P3; sag: number; r: number }
 
 /** A district as it is laid out, before anything is drawn. */
@@ -56,12 +56,20 @@ export interface Hilly {
   /** The same for trains; null off the line. */
   rail?(x: number, z: number): number | null;
   over: Rect;
+  /** How the squares of the survey are bent on the land: from a place on them to where it is drawn, and back. */
+  bent?: { to(x: number, z: number): readonly [number, number]; from(x: number, z: number): readonly [number, number] };
   /** The rock under it, and how much of a steep slope it takes. */
   rock: string;
   bare: number;
   /** Metres between which the snow begins to lie, and how much of it lies on roofs. */
   snow?: { from: number; to: number; roofs: number };
 }
+/** From where something is drawn to where it lies on the squares, both on the map. */
+export const unbent = (h: Hilly | undefined): ((x: number, z: number) => readonly [number, number]) | undefined => {
+  const b = h?.bent;
+  if (!h || !b) return undefined;
+  return (x, z) => { const [p, q] = b.from(x - h.ox, z - h.oz); return [p + h.ox, q + h.oz]; };
+};
 export interface Town { x: number; z: number; r: number }
 
 /** Top of the sleepers' bed, and of a platform. */
@@ -155,8 +163,8 @@ export function kitFor(ground: Pick<GroundDef, 'at' | 'cell' | 'rows'>, seed: nu
     put(key, s);
     const a = ((s.turn ?? 0) * Math.PI) / 180;
     const to = (x: number, z: number): { x: number; z: number } => ({ x: s.x + x * Math.cos(a) - z * Math.sin(a), z: s.z + x * Math.sin(a) + z * Math.cos(a) });
-    for (const d of p.dress ?? []) put(d.key as ModelKey, { ...to(d.x, d.z), y: (s.y ?? 0) + (d.y ?? 0), turn: (d.turn ?? 0) + (s.turn ?? 0), size: d.size ?? 1, colour: d.colour ?? '#ffffff', own: rnd.next(), ...(d.walk ? { walk: d.walk } : {}), ...(s.cell === undefined ? {} : { cell: s.cell }) });
-    for (const u of p.plumes ?? []) { const q = to(u.x, u.z); puffs.push({ x: q.x + ox, y: u.y + (s.y ?? 0), z: q.z + oz, life: u.life, size: u.size, rise: u.rise, thick: u.thick, ink: u.ink, many: u.many }); }
+    for (const d of p.dress ?? []) put(d.key as ModelKey, { ...to(d.x, d.z), y: (s.y ?? 0) + (d.y ?? 0), turn: (d.turn ?? 0) + (s.turn ?? 0), size: d.size ?? 1, colour: d.colour ?? '#ffffff', own: rnd.next(), about: [s.x + ox, s.z + oz], ...(d.walk ? { walk: d.walk } : {}), ...(s.cell === undefined ? {} : { cell: s.cell }) });
+    for (const u of p.plumes ?? []) { const q = to(u.x, u.z); puffs.push({ x: q.x + ox, y: u.y + (s.y ?? 0), z: q.z + oz, about: [s.x + ox, s.z + oz], life: u.life, size: u.size, rise: u.rise, thick: u.thick, ink: u.ink, many: u.many }); }
   };
   const taken: Rect[] = [];
   const free = (x0: number, z0: number, x1: number, z1: number): boolean => taken.every((t) => x1 < t.x0 || x0 > t.x1 || z1 < t.z0 || z0 > t.z1);

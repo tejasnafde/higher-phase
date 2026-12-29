@@ -24,6 +24,7 @@ import { groundRect, type Flat, type Rect } from './place';
 import { NearCrop } from './plain/crop';
 import { layPlain } from './plain/layout';
 import { ParcelMap } from './plain/parcels';
+import { unbent } from './lay';
 import { clearOf } from './rails';
 import { Sites } from './sites';
 import { SHEET } from './region';
@@ -149,7 +150,7 @@ export class World {
     this.districts.set(ground.key, district);
     yield* district.raise(plan);
     district.turn(Number.isNaN(this.at) ? 0 : this.at);
-    if (plan.parcels.near.length > 0) this.crop.sow(new ParcelMap(plan.parcels.near, plan.map.area));
+    if (plan.parcels.near.length > 0) this.crop.sow(new ParcelMap(plan.parcels.near, plan.map.area, 2, unbent(plan.hills)));
     // The lines were laid on flat land; now there is a hill or a valley under them.
     const { states } = this;
     this.linesAre = '';
