@@ -86,8 +86,33 @@ export interface Scenario {
   map?: MapDef;
   /** Weather and other things that differ from game to game. Left out where every game is the same. */
   conditions?: ConditionDef[];
+  /** Grain that nobody here needs: other cities may have it, or a store keeps it. Left out where there is no such choice. */
+  spare?: SpareDef;
   /** The one delegation that sets the timetable: when a service runs, what goes first and by which line. Left out, any council on its way may. */
   timetable?: SeatId;
+}
+
+/**
+ * What may be done with a good beyond what the people of the scenario eat. Cities that no delegation speaks for fetch it
+ * with their own gangs and wagons; or it is kept in a store for a bad round.
+ */
+export interface SpareDef {
+  /** The good. */
+  good: GoodId;
+  /** The site where it lies. Its delegation decides. */
+  from: SiteId;
+  /** The line by which other cities fetch it. It takes the slots that the trains of the scenario leave over. */
+  path: PathId;
+  /** How much they need by the end of the game. */
+  need: Fixed;
+  /** What stands in the plan when nobody chooses: loads sent on in a round, and how far the store is kept filled. */
+  opening: { cities: Fixed; store: Fixed };
+  /** People whom one load feeds for a year. */
+  peoplePerLoad: number;
+  /** The store: where, the train that goes there, and how much it holds. It opens by itself when a kitchen would stand without. */
+  store: { site: SiteId; service: ServiceId; holds: Fixed };
+  /** Where the figures are from. */
+  source: string;
 }
 
 /**
@@ -369,11 +394,6 @@ export interface ProcessDef {
    * was left undone is not a week cut: see 'groupWeekCut'.
    */
   owed?: string;
-  /**
-   * What is promised out of this crop to those outside the scenario, for all its site can run. It is taken before
-   * anything is stored. Ways of doing the same owed work share one promise. Only for work that takes one round.
-   */
-  pledged?: Quantity[];
 }
 
 /** A trade that takes training. */
@@ -786,6 +806,8 @@ export type WinCondition =
   | { kind: 'goodsFree'; goods: GoodId[] }
   /** A reserve is whole when it is wanted, for example seed at sowing. */
   | { kind: 'reserveKept'; site: SiteId; good: GoodId; amount: Fixed }
+  /** By the last round other cities have had what they need: Scenario.spare. */
+  | { kind: 'othersFed' }
   /** These stocks are inside their published limits. */
   | { kind: 'insideLimits'; stocks: StockId[] }
   /** The longest combined week of any crews is this many shifts shorter than at the start, and no one's is longer. */

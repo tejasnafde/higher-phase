@@ -54,7 +54,7 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
       const main = goodRow(env, m, w, region, g, start, y, on);
       body.push(main); y += 1;
       for (const s of env.scenario.sites.filter((x) => x.region === region)) {
-        for (const r of w.sites[s.id]!.reserves.filter((x) => x.good === g.id)) {
+        for (const r of w.sites[s.id]!.reserves.filter((x) => x.good === g.id && s.id !== env.scenario.spare?.store.site)) {
           body.push(reserveRow(env, m, s.id, r, y, on));
           y += 1;
         }

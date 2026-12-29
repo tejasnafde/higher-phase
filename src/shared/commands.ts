@@ -39,6 +39,8 @@ export type PlanningAct =
   | { type: 'setReserve'; site: SiteId; good: GoodId; amount: Fixed; purpose: 'seed' | 'emergency' | 'working' }
   /** Sets the runs of a process at a site for each round of the year. */
   | { type: 'setRuns'; site: SiteId; process: ProcessId; byRound: Fixed[] }
+  /** Sets how much spare grain goes on to other cities in every round from now on, or how far the store is kept filled: Scenario.spare. */
+  | { type: 'setSpare'; to: 'cities' | 'store'; amount: Fixed }
   /** Replaces a group's assigned and household lines. Care lines can move between the sexes and not vanish. */
   | { type: 'setRota'; group: GroupId; week: RotaLine[] }
   /** Sends crews of a group to a class. */

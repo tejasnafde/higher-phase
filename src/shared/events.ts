@@ -84,8 +84,12 @@ export type SimEvent =
   | { type: 'forecastNarrowed'; condition: number; round: number }
   /** A condition has come, as this step of it. */
   | { type: 'conditionCame'; condition: number; round: number; step: number }
-  /** A crop was brought in, or was not there to meet its promise. The same record is added to WorldState.harvests. */
+  /** A crop was brought in. The same record is added to WorldState.harvests. */
   | { type: 'harvested'; harvest: HarvestRecord }
+  /** Other cities fetched grain. `total` is all they have had since the opening. */
+  | { type: 'sentOn'; amount: Fixed; total: Fixed }
+  /** Grain went into the store that keeps it. */
+  | { type: 'putAway'; site: SiteId; good: GoodId; amount: Fixed }
   /** A stretch was damaged and has fewer slots until it is repaired. */
   | { type: 'stretchDamaged'; stretch: StretchId; slots: Fixed }
   /** Gangs have repaired a stretch. */

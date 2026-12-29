@@ -13,18 +13,22 @@
 // The Plain's grain, mandi and seed store together, at the opening of each round.
 // Its people eat 4 shares of meals at a quarter load, 1 a round. While the harvest workers are here they eat
 // as well: 3 crews of their 4 have a roof and come, so 0.75 of a share, and the round takes 4.75 / 4 = 1.1875.
-// The wheat harvest is 2 fields at 6.75 = 13.5. The summer crop is in when round III opens: of 7 loads of paddy 2 go
-// to other cities and 5 stay, of 5 of maize and pulses 2 go and 3 stay. Half a thousandth of a load waits for the
-// next round's cooking, so 15.5625 stands in the books as 15.563.
+// The wheat harvest is 2 fields at 6.75 = 13.5. The summer crop is in when round III opens: 7 loads
+// of paddy or 5 of maize and pulses. In every round half a load goes on to other
+// cities, as the plan says when nobody changes it, and as much of it in round 0 as is there once the seed is
+// put by: 5.25 - 1.1875 - 2 - 2 of seed = 0.0625. Half a thousandth of a load waits for the next round's
+// cooking or was eaten in the last, so 19.5625 stands in the books as 19.562.
 //   round 0   3.25 + 2 of seed                          = 5.25
-//   round 1   5.25 - 1.1875 - 2 sent + 13.5 harvested   = 15.5625
-//   round 2   15.5625 - 1.1875 - 1 sent - 0.25 rained on + 5 of paddy = 18.125
-//   round 3   18.125 - 1.1875 - 2 sent - 2 sown         = 12.9375
-//   round 4   12.9375 - 1 - 1 sent                      = 10.9375
-//   round 5   10.9375 - 1.1875 - 3 sent + 13.5          = 20.25
-//   round 6   20.25 - 1.1875 - 3 sent + 3 of maize      = 19.0625   (the silo keeps the rain off)
-//   round 7   19.0625 - 1.1875 - 2 sent - 2 sown        = 13.875
-//   round 8   13.875 - 1 - 2 sent                       = 10.875
+//   round 1   5.25 - 1.1875 - 2 sent - 0.0625 on + 13.5 harvested        = 15.5
+//   round 2   15.5 - 1.1875 - 1 sent - 0.5 on - 0.25 rained on + 7 of paddy = 19.5625
+//   round 3   19.5625 - 1.1875 - 2 sent - 0.5 on - 2 sown                = 13.875
+//   round 4   13.875 - 1 - 1 sent - 0.5 on                               = 11.375
+//   round 5   11.375 - 1.1875 - 3 sent - 0.5 on + 13.5                   = 20.1875
+//   round 6   20.1875 - 1.1875 - 3 sent - 0.5 on + 5 of maize            = 20.5   (the silo keeps the rain off)
+//   round 7   20.5 - 1.1875 - 2 sent - 1 to be kept - 0.5 on - 2 sown    = 13.8125
+//   round 8   13.8125 - 1 - 2 sent - 1 to be kept - 0.5 on               = 9.3125
+// The store at Borivali was opened in round 0 and eaten by round 5. It is filled again when the machine has a
+// load to spare: 3 a round, so 1 in rounds 6 and 7, when 2 are sent for eating.
 // The Harbour's, docks and Borivali together. It eats 10 shares, 2.5 loads, a round.
 //   round 0   2.5 + 2 in Borivali                       = 4.5
 //   round 1   4.5 - 2.5 + 2                             = 4
@@ -33,8 +37,8 @@
 //   round 4   2 - 2 + 1     8 shares cooked, 2 missed   = 1
 //   round 5   1 - 1 + 3     4 shares cooked, 6 missed   = 3
 //   round 6   3 - 2.5 + 3                               = 3.5
-//   round 7   3.5 - 2.5 + 2                             = 3
-//   round 8   3 - 2.5 + 2                               = 2.5
+//   round 7   3.5 - 2.5 + 2 + 1 to be kept              = 4
+//   round 8   4 - 2.5 + 2 + 1 to be kept                = 4.5
 // The Plain's steel: 1.5 - 7 cells at 0.2 = 0.1, + 1 from the Works = 1.1, - 1 in the frame = 0.1.
 // Its masonry, with 1 made in every round: 2 - 7 at 0.1 + 1 = 2.3, - 2 in the ground + 1 = 1.3, and 1 more each round.
 // The water table: paddy takes 2 x 0.175 = 0.35 m in the monsoon, the wheat 2 x 0.07 = 0.14 when it is
@@ -113,8 +117,11 @@ export const railheadRoute: Route = {
 const all = (...n: number[]): Fixed[] => n.map(fx);
 export const expected = {
   /** At the opening of rounds 0 to 8. */
-  grain: { plain: all(5.25, 15.563, 18.125, 12.938, 10.938, 20.25, 19.063, 13.875, 10.875), harbour: all(4.5, 4, 2.5, 2, 1, 3, 3.5, 3, 2.5) },
+  grain: { plain: all(5.25, 15.5, 19.562, 13.875, 11.375, 20.187, 20.5, 13.812, 9.312), harbour: all(4.5, 4, 2.5, 2, 1, 3, 3.5, 4, 4.5) },
   sent: all(2, 1, 2, 1, 3, 3, 2, 2),
+  /** Put by at Borivali, and sent on to other cities. */
+  kept: all(1, 1),
+  sentOn: all(0.063, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
   /** Shares of meals missed in the Harbour, by round. */
   missed: all(0, 0, 0, 2, 6, 0, 0, 0),
   /** At the opening of rounds 0 to 4. */

@@ -52,17 +52,18 @@ export const factorOf = (list: readonly Bearing[], of: (e: ConditionEffect) => n
 export interface CropOutlook {
   /** The round it is about. */
   round: number;
-  /** The harvest by good, as forecast, and what would stay after the promise is met. */
-  loads: { good: GoodId; ordinary: Fixed; grown: Fixed; owed: Fixed; kept: Fixed; keptAtWorst: Fixed }[];
+  /** The harvest by good: in an ordinary year, as forecast, and in the worst weather that may still come. */
+  loads: { good: GoodId; ordinary: Fixed; grown: Fixed; grownAtWorst: Fixed }[];
   /** What it draws on each stock, as forecast and in the worst weather that may still come. */
   draws: { stock: StockId; amount: Fixed; atWorst: Fixed }[];
   /** Shifts a week it takes. */
   shifts: Fixed;
 }
 
-/** Ways of doing one piece of owed work at a site that promise part of what they give: the crops to choose between. */
+/** Ways of doing one piece of owed work at a site that give something to store: the crops to choose between. */
 export function cropsAt(s: Scenario, site: SiteId): ProcessId[] {
-  return (s.sites[site]?.capacity ?? []).map((r) => r.process).filter((p) => s.processes[p]?.pledged !== undefined);
+  const all = (s.sites[site]?.capacity ?? []).map((r) => s.processes[r.process]!).filter((p) => p.owed !== undefined && p.outputs.some((q) => s.goods[q.good]!.lasts === 'stored'));
+  return all.filter((p) => all.some((q) => q !== p && q.owed === p.owed)).map((p) => p.id);
 }
 
 /** What a mix of crops would give and take under the forecast. It knows no more than the forecast does. */
@@ -76,18 +77,14 @@ export function cropOutlook(s: Scenario, w: Pick<WorldState, 'clock' | 'conditio
   const crop = (p: ProcessDef, good: GoodId) => (e: ConditionEffect) => (e.kind === 'yield' && e.process === p.id && e.good === good ? e.times : null);
   const pump = (p: ProcessDef, stock: StockId) => (e: ConditionEffect) => (e.kind === 'draw' && e.process === p.id && e.stock === stock ? e.times : null);
   const sum = (list: readonly number[]): Fixed => list.reduce((n, x) => n + x, 0) as Fixed;
-  const goods = [...new Set(all.flatMap((p) => [...p.outputs, ...(p.pledged ?? [])].map((q) => q.good)))].sort((a, b) => a - b);
+  const goods = [...new Set(all.flatMap((p) => p.outputs.map((q) => q.good)))].sort((a, b) => a - b);
   const stocks = [...new Set(all.flatMap((p) => p.ecology.map((e) => e.stock)))].sort((a, b) => a - b);
   return {
     round,
     loads: goods.map((good) => {
       const made = rows.map(({ p, runs }) => ({ p, n: part(p.outputs.reduce((n, q) => n + (q.good === good ? q.amount : 0), 0), runs) }));
-      const grown = sum(made.map(({ p, n }) => part(n, factorOf(likely, crop(p, good)))));
-      const owed = pledgeOf(s, site, good, round);
-      return {
-        good, ordinary: sum(made.map((x) => x.n)), grown, owed, kept: Math.max(0, grown - owed) as Fixed,
-        keptAtWorst: Math.max(0, sum(made.map(({ p, n }) => part(n, factorOf(worst, crop(p, good))))) - owed) as Fixed,
-      };
+      const under = (list: readonly Bearing[]) => sum(made.map(({ p, n }) => part(n, factorOf(list, crop(p, good)))));
+      return { good, ordinary: sum(made.map((x) => x.n)), grown: under(likely), grownAtWorst: under(worst) };
     }),
     draws: stocks.map((stock) => {
       const drawn = (list: readonly Bearing[]): Fixed => sum(rows.map(({ p, runs }) => part(part(p.ecology.reduce((n, e) => n + (e.stock === stock ? e.amount : 0), 0), runs), factorOf(list, pump(p, stock)))));
@@ -97,15 +94,46 @@ export function cropOutlook(s: Scenario, w: Pick<WorldState, 'clock' | 'conditio
   };
 }
 
-/** What a site owes out of the crops of a round to those outside the scenario. Crops that are ways of doing the same owed work owe it once. */
-export function pledgeOf(s: Scenario, site: SiteId, good: GoodId, round: number): Fixed {
-  const most = new Map<string, number>();
-  for (const { process, runs } of s.sites[site]?.capacity ?? []) {
+/** What the plan for spare grain comes to, for whoever has to choose. */
+export interface SpareOutlook {
+  /** Sent on so far, what the plan would send in the rounds still to come if the grain and the slots are there, and what is needed. */
+  sent: Fixed; planned: Fixed; need: Fixed;
+  /** What the store has now. */
+  held: Fixed;
+  /** What the people of the store's region eat in a round as the plan cooks now: the kitchens that need least of the good first. */
+  eaten: Fixed;
+  /** Slots of the line, and what trains of the scenario take of them in the next round; they go first. */
+  slots: Fixed; trains: Fixed;
+}
+export function spareOutlook(s: Scenario, w: WorldState): SpareOutlook | null {
+  const def = s.spare;
+  const plan = w.planned.spare;
+  if (!def || !plan) return null;
+  const { roundsPerYear, years } = s.length;
+  const place = w.clock.round % roundsPerYear;
+  const { region } = s.sites[def.store.site]!;
+  // Every way of cooking there, with the shares of meals it can make: what stands on the site, what its technique adds, and what was built.
+  const cooks = s.sites.filter((x) => x.region === region).flatMap((x) => {
+    const technique = w.sites[x.id]!.technique;
+    return [...x.capacity, ...(technique === null ? [] : s.techniques[technique]!.processes),
+      ...(w.works?.buildings ?? []).flatMap((b) => (b.site === x.id && !b.idle && b.use !== null ? s.map!.buildingTypes[b.type]!.uses[b.use]!.effects.flatMap((e) => (e.kind === 'process' ? [e] : [])) : []))];
+  });
+  const ways = cooks.flatMap(({ process, runs }) => {
     const p = s.processes[process]!;
-    if (!p.pledged || !inSeason(s.length, p.season, round)) continue;
-    const key = p.owed ?? p.key;
-    const n = p.pledged.reduce((m, q) => m + (q.good === good ? Math.floor((q.amount * runs) / FIXED_ONE) : 0), 0);
-    most.set(key, Math.max(most.get(key) ?? 0, n));
+    const meal = p.outputs.find((q) => s.goods[q.good]!.lasts === 'round');
+    return meal && w.planned.finalUses.some((f) => f.region === region && f.good === meal.good) ? [{ takes: p.inputs.find((q) => q.good === def.good)?.amount ?? 0, shares: Math.floor((runs * meal.amount) / FIXED_ONE), good: meal.good }] : [];
+  }).sort((a, b) => a.takes - b.takes);
+  let hungry: number = w.planned.finalUses.filter((f) => f.region === region && ways.some((x) => x.good === f.good)).reduce((n, f) => n + f.perRound, 0);
+  let eaten = 0;
+  for (const x of ways) {
+    const n = Math.min(hungry, x.shares);
+    eaten += Math.floor((n * x.takes) / FIXED_ONE);
+    hungry -= n;
   }
-  return [...most.values()].reduce((n, x) => n + x, 0) as Fixed;
+  return {
+    sent: (w.sentOn ?? []).reduce((n, x) => n + x.amount, 0) as Fixed, planned: (plan.cities * Math.max(0, (years ?? 0) * roundsPerYear - w.clock.round)) as Fixed, need: def.need,
+    held: (w.actual.stock[def.store.site]?.find((q) => q.good === def.good)?.amount ?? 0) as Fixed, eaten: eaten as Fixed, slots: w.paths[def.path]!.freightSlots,
+    trains: w.orders.reduce((n, o) => n + (o.status === 'running' && o.terms.kind === 'delivery' && w.services[o.terms.service]!.runs
+      && (w.services[o.terms.service]!.route ?? s.services[o.terms.service]!.route).includes(def.path) ? o.terms.byRound[place] ?? 0 : 0), 0) as Fixed,
+  };
 }

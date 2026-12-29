@@ -113,7 +113,7 @@ export function words(s: Scenario) {
   function reason(r: Reason | null | undefined): string {
     if (!r) return 'a player\'s vote';
     if (r.decidedBy === 'kit') return `${r.sent ? 'sent to' : 'kept back from'} the railhead at ${site(r.railhead)}: ${reason(r.because)}`;
-    if (r.decidedBy === 'needs') return `needs missed ahead: ${num(r.before)} before, ${num(r.after)} with more "${s.processes[r.process]!.name}" and less "${s.processes[r.instead]!.name}"; ${num(r.shifts)} shifts a week more`;
+    if ('before' in r && r.decidedBy !== 'ecology') return `${r.decidedBy === 'needs' ? 'needs missed ahead' : 'loads other cities would lack'}: ${num(r.before)} before, ${num(r.after)} with more "${s.processes[r.process]!.name}" and less "${s.processes[r.instead]!.name}"; ${num(r.shifts)} shifts a week more`;
     if (r.decidedBy === 'ecology') {
       const x = s.stocks[r.stock]!;
       const [is, was] = [s.processes[r.process]!, s.processes[r.instead]!];
@@ -146,6 +146,8 @@ export function words(s: Scenario) {
       case 'stockLost': return `${num(e.amount)} ${good(e.good)} was lost at ${site(e.site)}`;
       case 'reserveOpened': return `${site(e.site)} opened its reserve: ${num(e.amount)} ${good(e.good)}`;
       case 'longestWeekChanged': return `The longest week is now ${num(e.perCrew)} shifts, the ${e.sex} of ${group(e.group)} (it was ${num(e.before)})`;
+      case 'sentOn': return `Other cities fetched ${num(e.amount)}; ${num(e.total)} since the opening`;
+      case 'putAway': return `${num(e.amount)} ${good(e.good)} was put away at ${site(e.site)}`;
       case 'orderAdopted': return `Adopted: ${order(e.order)}`;
       case 'orderChanged': return `${seat(e.by)} changed the terms of ${order(e.order)}`;
       case 'pledgeMade': return `${seat(e.giver)} made a promise to ${seat(e.recipient)}`;

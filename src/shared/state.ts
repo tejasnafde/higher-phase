@@ -120,8 +120,10 @@ export interface WorldState {
   works?: WorksState;
   /** Weather and the like, for this round and the next ones, by round and then by condition. Left out where the scenario has none. */
   conditions?: ConditionState[];
-  /** Every harvest since the opening, oldest first. Left out where the scenario has no crop that weather or a promise bears on, and before the first. */
+  /** Every harvest since the opening, oldest first. Left out where the scenario has no crop that weather bears on, and before the first. */
   harvests?: HarvestRecord[];
+  /** What was sent on to other cities, by round. Only where the scenario has Scenario.spare. */
+  sentOn?: { round: number; amount: Fixed }[];
   /** Progress towards winning and towards defeat. */
   verdict: VerdictState;
   /** The minutes: append only. */
@@ -318,6 +320,8 @@ export interface PlannedState {
   }[];
   /** How the social product is cut, or null while no one has set it. */
   socialProduct: SocialProductCut | null;
+  /** Loads that go on to other cities in every round, and how far the store is kept filled. Only where the scenario has Scenario.spare. */
+  spare?: { cities: Fixed; store: Fixed };
 }
 
 /** A limit the plan keeps to. */
@@ -591,6 +595,8 @@ export interface ReceiptState {
   receivedLate: Fixed;
   /** Whether a work team has gone to find the gap. */
   teamSent: boolean;
+  /** The store it goes to on arrival, where it is to be kept and not eaten. */
+  store?: SiteId;
   /** What the team found, or null. */
   finding: 'waitingWagon' | 'spoiled' | 'misreported' | 'diverted' | 'raided' | null;
 }
@@ -919,8 +925,8 @@ export interface SowingReason {
 
 /** What decided a bot to sow one thing in place of another when the water did not: how many meals would be missed over the rounds looked at. */
 export interface SowingNeed {
-  /** Tells it from the other reasons. */
-  decidedBy: 'needs';
+  /** Tells it from the other reasons. With 'others' it was what other cities would lack, in loads: Scenario.spare. */
+  decidedBy: 'needs' | 'others';
   /** What is sown most of now. */
   process: ProcessId;
   /** What there was most of before. */
@@ -955,12 +961,6 @@ export interface HarvestRecord {
   good: GoodId;
   /** Each crop: how many runs, what they give in an ordinary year, and what they gave. The difference is the weather's. */
   crops: { process: ProcessId; runs: Fixed; ordinary: Fixed; grown: Fixed }[];
-  /** What was promised out of it to those outside the scenario. */
-  owed: Fixed;
-  /** What of that was sent. Less than was owed is a promise missed. */
-  sent: Fixed;
-  /** What went into store. */
-  kept: Fixed;
 }
 
 /** The four rows every draft is compared on, against carrying on as now. */

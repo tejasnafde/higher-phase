@@ -162,6 +162,15 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       delete row.why;
       return null;
     }
+    case 'setSpare': {
+      const { spare } = w.planned;
+      if (!s.spare || !spare || !oneOf(a.to, 'cities', 'store')) return 'notPossible';
+      if (!own(at(s.sites, s.spare.from).region)) return 'notYourSeat';
+      const most = a.to === 'cities' ? at(s.paths, s.spare.path).freightSlots : s.spare.store.holds;
+      if (!isAmount(a.amount) || a.amount > most) return 'badAmount';
+      spare[a.to] = a.amount;
+      return null;
+    }
     case 'setRota': return setRota(c, seat, a);
     case 'train': {
       if (!known(s.groups, a.group) || !known(s.skills, a.skill) || !known(s.sites, a.site)) return 'unknownId';

@@ -2,7 +2,6 @@
 // posted to the stores, what falls due, and what is new when the year turns.
 import { inSeason, planPeriodOf, roundOfYear, yearOf } from '../shared/calendar';
 import { shareOut, type Fixed } from '../shared/fixed';
-import { pledgeOf } from '../shared/forecast';
 import { id, type AppealId, type GoodId, type KitId, type ProcessId, type ProposalId, type SeatId, type SiteId, type TechniqueId } from '../shared/ids';
 import { weekPerCrew } from '../shared/opening';
 import type { AppealState, HarvestRecord, PledgeState, SiteReport } from '../shared/state';
@@ -91,11 +90,7 @@ function post(c: Ctx, rw: RoundWork): void {
       if (harvest && isCrop(c, def.id, o.good)) {
         const grown = Math.floor((ordinary * yieldTimes(c, def.id, o.good)) / ONE);
         harvest.crops.push({ process: def.id, runs: run.runs, ordinary: F(ordinary), grown: F(grown) });
-        // The promise is met before anything is stored.
-        const goes = def.pledged ? Math.min(grown, harvest.owed - harvest.sent) : 0;
-        harvest.sent = F(harvest.sent + goes);
-        made = grown - goes;
-        harvest.kept = F(harvest.kept + made);
+        made = grown;
       }
       // The next seed is laid by from the harvest first, where it is kept in a store of its own.
       for (const x of at(c.ix.sitesOf, recipe.region)) {
@@ -109,23 +104,22 @@ function post(c: Ctx, rw: RoundWork): void {
     if (def.takes > 1) for (const t of def.trains) rw.classes.push({ site: run.site, skill: t.skill, crews: Math.floor((t.crews * run.runs) / ONE) });
   }
   for (const harvest of harvests) {
-    if (harvest.crops.length === 0 && harvest.owed === 0) continue;
+    if (harvest.crops.length === 0) continue;
     if (!c.trace) (w.harvests ??= []).push(harvest);
     c.ev.push({ type: 'harvested', harvest });
   }
   countKits(c);
 }
 
-/** Whether what a process makes of a good is a crop: the weather bears on it, or part of it is promised. */
-const isCrop = (c: Ctx, process: ProcessId, good: GoodId): boolean => at(c.s.processes, process).pledged !== undefined
-  || (c.s.conditions ?? []).some((d) => d.steps.some((x) => x.effects.some((e) => e.kind === 'yield' && e.process === process && e.good === good)));
-/** An empty record for every crop that could be brought in this round, with what is promised out of it. One that was not sown still owes. */
+/** Whether what a process makes of a good is a crop: the weather bears on it. */
+const isCrop = (c: Ctx, process: ProcessId, good: GoodId): boolean => (c.s.conditions ?? []).some((d) => d.steps.some((x) => x.effects.some((e) => e.kind === 'yield' && e.process === process && e.good === good)));
+/** An empty record for every crop that could be brought in this round. */
 function harvestsOf(c: Ctx, round: number): HarvestRecord[] {
   const { s } = c;
   return s.sites.flatMap((x) => s.goods.flatMap((g): HarvestRecord[] => (x.capacity.some(({ process }) => {
     const p = at(s.processes, process);
-    return inSeason(s.length, p.season, round) && isCrop(c, process, g.id) && [...p.outputs, ...(p.pledged ?? [])].some((q) => q.good === g.id);
-  }) ? [{ round, site: x.id, good: g.id, crops: [], owed: pledgeOf(s, x.id, g.id, round), sent: F(0), kept: F(0) }] : [])));
+    return inSeason(s.length, p.season, round) && isCrop(c, process, g.id) && p.outputs.some((q) => q.good === g.id);
+  }) ? [{ round, site: x.id, good: g.id, crops: [] }] : [])));
 }
 
 /** Keeps one kit in the books for each whole kit in a store. */

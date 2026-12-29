@@ -16,6 +16,7 @@ import { amended, mustSign, qualifies, sessionAt } from './congress';
 import { comparisonOf, openings, replay, replayDraft, valueKits, type Replay } from './planner';
 import { backingOf, backingOfDraft, proposedBy } from './backing';
 import { answerTrains, askTrains, refuseTrains } from './dispatch';
+import { shareGrain } from './giving';
 import { answerAsks, build, sow, willBeReady } from './builders';
 import { Desk, firstDifference, judged, shareSpare, trainFor, type BotAct, type Judged } from './desk';
 import { balanceRota, siteNeeds } from './rota';
@@ -112,7 +113,8 @@ function openStores(d: Desk): void {
   if (!run.trace.missed.some((m) => m.round === round && d.regions.includes(m.region))) return;
   const lacks = new Set(run.trace.idle.flatMap((x) => (x.round === round && d.regions.includes(x.region) && x.cause.kind === 'good' ? [x.cause.good] : [])));
   for (const h of run.trace.held) {
-    if (h.round === round && h.purpose !== 'seed' && d.regions.includes(h.region) && lacks.has(h.good)) {
+    // The store of spare grain opens by itself.
+    if (h.round === round && h.site !== d.s.spare?.store.site && h.purpose !== 'seed' && d.regions.includes(h.region) && lacks.has(h.good)) {
       d.plan({ type: 'setReserve', site: h.site, good: h.good, amount: F(0), purpose: h.purpose });
     }
   }
@@ -233,6 +235,8 @@ function practice(d: Desk): void {
   fitWork(d);
   // Those who build have less to give elsewhere, so the weeks are fitted once more.
   if (build(d)) fitWork(d);
+  // Last of all what nobody on the line has a use for.
+  shareGrain(d);
   openStores(d);
   fillClasses(d);
   askTrains(d);

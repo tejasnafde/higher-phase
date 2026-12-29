@@ -1,14 +1,14 @@
 // Outside a game and at its end: the title, a solo game, the room, saves,
 // settings, the minutes and the last page.
 import { GAME_NAME } from '../../shared/constants';
-import { sum, sub } from '../../shared/fixed';
+import { sum, sub, type Fixed } from '../../shared/fixed';
 import { averageOpeningWeek, weekPerCrew } from '../../shared/opening';
 import type { MinuteEntry, WorldState } from '../../shared/state';
 import type { Scenario, WinCondition } from '../../shared/scenario';
 import { deskOf } from '../look';
 import { go, inGame, looking, openPanel, refuse, SHEETS, type Sheet, type Env, type Game, type Model, type Result, type Settings } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, fig, goodName, groupName, list, orderTitle, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
+import { cap, fig, goodName, groupName, list, orderTitle, peopleFed, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
 import { button, caption, cell, choice, setting } from './parts';
 import { openForecast } from './forecast';
 import { adopt, proposalLines } from './panels';
@@ -192,6 +192,7 @@ export function conditionLine(n: { scenario: Scenario; state?: WorldState }, c: 
     case 'needMet': return `Everyone has their ${goodName(n, c.good).toLocaleLowerCase()}`;
     case 'goodsFree': return `Free everywhere: ${list(c.goods.map((g) => goodName(n, g).toLocaleLowerCase()))}`;
     case 'reserveKept': return `${fig(c.amount)} ${goodName(n, c.good).toLocaleLowerCase()} kept whole at ${siteName(n, c.site)}`;
+    case 'othersFed': return `Other cities have had what they need: food for ${peopleFed(n, n.scenario.spare?.need ?? (0 as Fixed))} for a year`;
     case 'insideLimits': return `Inside its limit: ${list(c.stocks.map((s) => n.scenario.stocks[s]?.name.toLocaleLowerCase() ?? ''))}`;
     case 'longestWeekCut': return `The longest week is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and ${rest(n)}`;
     case 'groupWeekCut': return `The week of ${c.groups.map((g) => `${uncap(groupName(n, g.group))} (${g.sex})`).join(' or ')} is ${fig(c.shifts)} shift${c.shifts === 1000 ? '' : 's'} shorter, and ${rest(n)}`;
@@ -215,6 +216,7 @@ export function endScreen(env: Game, _m: Model, on: string | null): VNode {
   return h('section.sheet.end', { key: 'end' }, h('div.main', null,
     h('h1', { class: won ? 'won' : 'lost' }, won ? env.scenario.win.conditions.some((c) => c.kind === 'deliveriesVoluntary') ? 'Nothing here is taken by order' : 'The plan holds' : 'The mandate was not met'),
     h('p.lead', null, won ? 'All of it held together, for everyone.' : 'The years ran out, and what follows still did not hold.'),
+    env.scenario.spare ? h('p.lead.fed', null, `Beyond this line ${peopleFed(env, (env.state.sentOn ?? []).reduce((n, x) => n + x.amount, 0) as Fixed)} were fed for a year with grain that nobody here needed.`) : null,
     h('ol.conditions', null, ...env.scenario.win.conditions.map((c, n) => { const v = env.state.verdict.win[n]!; return h('li', { class: v.holds ? 'holds' : 'fails' }, h('span', null, conditionLine(env, c)), h('b', null, v.holds ? 'Holds' : 'Does not hold')); })),
     h('div.two', null,
       h('div', null, h('h3', null, 'Those who still carry most'), h('table.trust', null, h('tbody', null, ...carried.map((x) => h('tr', null, h('th', null, `${groupName(env, x.g.id)}, ${x.sex}`), h('td.n', null, `${fig(x.now)} shifts`), h('td.n', null, x.now === x.was ? 'as before' : `${fig(sub(x.was > x.now ? x.was : x.now, x.was > x.now ? x.now : x.was))} ${x.now < x.was ? 'fewer' : 'more'}`)))))),

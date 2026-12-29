@@ -113,6 +113,7 @@ export function openingState(scenario: Scenario, seed: number, players: readonly
         site: s.id, process: r.process, byRound: yearRounds.map((i) => (!r.idle && inSeason(scenario.length, r.def.season, i) ? r.runs : FIXED_ZERO)),
       }))),
       socialProduct: scenario.socialProduct,
+      ...(scenario.spare ? { spare: { ...scenario.spare.opening } } : {}),
     },
     regions: scenario.regions.map((r) => ({
       id: r.id, seat: r.seat, standing: 'member', popularAuthority: FIXED_ZERO,
@@ -191,6 +192,7 @@ export function openingState(scenario: Scenario, seed: number, players: readonly
     minutes: [], end: null,
     // Left out, and so out of the bytes and the hash, in a scenario without a map.
     ...(scenario.map ? { works: openingWorks(scenario) } : {}),
+    ...(scenario.spare ? { sentOn: [] } : {}),
   };
   // A deep copy with nothing shared: a step changes the state in place, and must reach neither the
   // scenario nor, through a common array, the reported state. structuredClone would keep such sharing.

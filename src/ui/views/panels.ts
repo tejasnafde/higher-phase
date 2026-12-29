@@ -172,6 +172,7 @@ export function actLine(env: Game, c: PlanningAct): string {
     case 'setLimit': return c.limit.kind === 'week' ? `${groupName(env, c.limit.group)}: ${c.remove ? 'no limit on assigned shifts' : `no more than ${fig(c.limit.shifts)} assigned shifts`}` : 'A limit of the plan';
     case 'setReserve': return `${siteName(env, c.site)} holds back ${goods(env, c.amount, c.good)}`;
     case 'setRuns': return `${env.scenario.processes[c.process]!.name}: ${c.byRound.map(fig).join(', ')}`;
+    case 'setSpare': return c.to === 'cities' ? `Sent on to other cities: ${fig(c.amount)} a round` : `${siteName(env, env.scenario.spare?.store.site ?? 0)} is kept filled to ${fig(c.amount)}`;
     case 'setRota': return `A new rota for ${groupName(env, c.group)}`;
     case 'train': return `${crewCount(c.crews)} of ${groupName(env, c.group)} in class`;
     case 'setOrder': return `${env.state.orders.find((o) => o.id === c.order)?.title}: ${termsLine(env, c.terms)}`;

@@ -37,7 +37,9 @@ describe('two years of the grain line, worked by hand', () => {
     expect(inStore(REGION.plain, GOOD.grain)).toEqual(expected.grain.plain);
     expect(inStore(REGION.harbour, GOOD.grain)).toEqual(expected.grain.harbour);
     const sent = opening[8]!.receipts.filter((r) => r.good === GOOD.grain);
-    expect(sent.map((r) => r.sent)).toEqual(expected.sent);
+    expect(sent.filter((r) => r.store === undefined).map((r) => r.sent)).toEqual(expected.sent);
+    expect(sent.filter((r) => r.store !== undefined).map((r) => r.sent)).toEqual(expected.kept);
+    expect(opening[8]!.sentOn!.map((x) => x.amount)).toEqual(expected.sentOn);
     expect(sent.every((r) => r.received === r.sent)).toBe(true);
   });
 

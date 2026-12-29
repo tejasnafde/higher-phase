@@ -43,8 +43,24 @@ export function firstDifference(s: Scenario, line: number, a: Judged, b: Judged)
 export class Desk {
   readonly acts: BotAct[] = [];
   readonly c: Ctx;
+  /** What the plan sends on to other cities in a round, as the bot found it. */
+  readonly sends: number;
   constructor(state: WorldState, readonly s: Scenario, readonly seat: SeatId) {
     this.c = { s, ix: indexOf(s), w: copy(state), ev: [], trace: null, bump: null };
+    this.sends = this.w.planned.spare?.cities ?? 0;
+    this.setAside();
+  }
+  /**
+   * Spare grain decides nothing else. A bot plans as if none went on to other cities, or it would cut the trains that feed people
+   * for them, and as if nothing were in the store that opens by itself, so that it is full when a bad round comes.
+   */
+  private setAside(): void {
+    const { w, s: { spare } } = this;
+    if (!spare || !w.planned.spare) return;
+    w.planned.spare = { cities: F(0), store: F(0) };
+    const kept = new Set(w.receipts.flatMap((r) => (r.store === undefined ? [] : [r.id])));
+    w.actual.transit = w.actual.transit.filter((t) => !kept.has(t.receipt));
+    for (const { stock } of [w.actual, w.reported]) for (const q of at(stock, spare.store.site)) if (q.good === spare.good) q.amount = F(0);
   }
   get w(): WorldState { return this.c.w; }
   get regions(): readonly RegionId[] { return this.w.regions.filter((r) => r.seat === this.seat).map((r) => r.id); }

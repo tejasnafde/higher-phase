@@ -18,6 +18,7 @@ function subject(c: PlanningAct, scenario: Scenario): string {
     case 'setReserve': return `${c.type}:${c.site}:${c.good}:${c.purpose}`;
     case 'setRuns': return `${c.type}:${c.site}:${c.process}`;
     case 'setRota': return `${c.type}:${c.group}`;
+    case 'setSpare': return `${c.type}:${c.to}`;
     case 'train': return `${c.type}:${c.group}:${c.skill}`;
     case 'setOrder': case 'signOrder': case 'setKit': return `order:${c.order}`;
     case 'offerOrder': return `${c.type}:${c.title}:${c.recipient}`;
@@ -124,6 +125,7 @@ export function applyPlanning(state: WorldState, scenario: Scenario, c: Planning
       break;
     case 'setTechnique': { const s = state.sites[c.site]; if (s) s.technique = c.technique; break; }
     case 'setGovernance': { const s = state.sites[c.site]; if (s) s.governance = c.governance; break; }
+    case 'setSpare': if (state.planned.spare) state.planned.spare[c.to] = c.amount; break;
     case 'setSocialProduct': state.planned.socialProduct = c.cut; break;
     case 'freeGood': {
       const g = state.goods[c.good];

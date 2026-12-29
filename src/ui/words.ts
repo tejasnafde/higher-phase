@@ -246,18 +246,17 @@ export function measureLine(n: Names, m: Measure): string {
   }
 }
 
-/** What one harvest gave: what grew, what the weather took of it, what the pledge took, and what was stored. */
+/** What one harvest gave: what grew, and what the weather took of it. */
 export function harvestLine(n: Names, x: HarvestRecord): string {
   const [ordinary, grown] = (['ordinary', 'grown'] as const).map((k) => x.crops.reduce((a, c) => a + c[k], 0)) as [Fixed, Fixed];
   const lost = (ordinary - grown) as Fixed;
   const crops = list(x.crops.map((c) => `"${uncap(n.scenario.processes[c.process]?.name ?? '')}"`));
-  const parts = [
-    x.crops.length === 0 ? 'Nothing was sown, so nothing was brought in' : `${fig(grown)} loads of ${uncap(goodName(n, x.good))} from ${crops}`,
-    lost > 0 ? `the weather took ${fig(lost)}` : x.crops.length > 0 ? 'the weather took nothing' : '',
-    x.owed === 0 ? '' : x.sent >= x.owed ? `${fig(x.sent)} went to other cities by pledge` : `${fig(x.sent)} of the ${fig(x.owed)} pledged to other cities went, so the pledge is missed by ${fig((x.owed - x.sent) as Fixed)}`,
-    `${fig(x.kept)} went into store`,
-  ].filter(Boolean);
-  return `${cap(roundName(n.scenario.length, x.round))}: ${parts.join('; ')}.`;
+  return `${cap(roundName(n.scenario.length, x.round))}: ${fig(grown)} loads of ${uncap(goodName(n, x.good))} from ${crops} went into store; the weather took ${lost > 0 ? fig(lost) : 'nothing'}.`;
+}
+/** The people whom spare grain feeds for a year, in words. */
+export function peopleFed(n: Names, loads: Fixed): string {
+  const people = (loads / 1000) * (n.scenario.spare?.peoplePerLoad ?? 0);
+  return people === 0 ? 'nobody' : people < 950000 ? `${Math.round(people / 10000) * 10},000 people` : `${(people / 1e6).toFixed(1).replace(/\.0$/, '')} million people`;
 }
 /** Why a bot sowed as it did, or sent a kit where it did, for somebody in a first game. */
 export function kitOrCropReason(n: Names, r: SowingReason | SowingNeed | KitReason): string {
@@ -273,7 +272,10 @@ export function kitOrCropReason(n: Names, r: SowingReason | SowingNeed | KitReas
   const name = (p: number): string => `"${uncap(n.scenario.processes[p]?.name ?? '')}"`;
   const price = r.shifts === 0 ? 'The work in the fields stays the same.' : `It takes ${fig(Math.abs(r.shifts) as Fixed)} shifts a week ${r.shifts > 0 ? 'more' : 'fewer'} in the fields.`;
   const what = `This council chose more of ${name(r.process)} and less of ${name(r.instead)}.`;
-  if (r.decidedBy === 'needs') return `${what} With this choice ${meals(r.after)} over the next rounds. Without it, ${meals(r.before)}. ${price}`;
+  if (r.decidedBy !== 'ecology') {
+    return r.decidedBy === 'needs' ? `${what} With this choice ${meals(r.after)} over the next rounds. Without it, ${meals(r.before)}. ${price}`
+      : `${what} With this choice other cities would lack ${fig(r.after)} of the loads they need by the end, and ${fig(r.before)} without it. ${price}`;
+  }
   const stock = n.scenario.stocks[r.stock];
   return `${what} ${stock?.name.split(',')[0] ?? ''}: ${fig(r.after)} ${stock?.unit ?? ''}s down by the end of the game with this choice, and ${fig(r.before)} without it. To win it may be ${stock ? fig(stock.limit) : ''} at most. ${price}`;
 }

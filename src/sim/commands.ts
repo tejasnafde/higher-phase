@@ -16,7 +16,7 @@ import { applyPlanning } from './planning';
 import { retirePower } from './verdict';
 
 const PLANNING: ReadonlySet<string> = new Set<PlanningAct['type']>([
-  'setFinalUse', 'setFloor', 'setLimit', 'setReserve', 'setRuns', 'setRota', 'train', 'setOrder', 'offerOrder', 'signOrder', 'setService', 'askForTrain', 'answerTrain', 'setKit',
+  'setFinalUse', 'setFloor', 'setLimit', 'setReserve', 'setRuns', 'setSpare', 'setRota', 'train', 'setOrder', 'offerOrder', 'signOrder', 'setService', 'askForTrain', 'answerTrain', 'setKit',
   'setTechnique', 'setGovernance', 'setSocialProduct', 'freeGood',
 ]);
 const CONGRESS: ReadonlySet<string> = new Set(['appeal', 'tableDraft', 'endorseDraft', 'amend', 'answerAmendment', 'signBurden', 'vote']);
@@ -180,7 +180,7 @@ function apply(c: Ctx, m: Command, bot: Reason | true | null): RefusalReason | n
   if (!isRound(m.round)) return 'badAmount';
   if (m.round < w.clock.round) return 'roundGone';
   if (m.round > w.clock.round) return 'wrongPhase';
-  const why = bot !== null && bot !== true && (bot.decidedBy === 'ecology' || bot.decidedBy === 'needs') ? bot : null;
+  const why = bot !== null && bot !== true && (bot.decidedBy === 'ecology' || bot.decidedBy === 'needs' || bot.decidedBy === 'others') ? bot : null;
   const kit = bot !== null && bot !== true && bot.decidedBy === 'kit' ? bot : null;
   if (PLANNING.has(m.type) || isBuildAct(m)) {
     const refused = applyPlanning(c, seat, m as PlanningAct);
