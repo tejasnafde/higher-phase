@@ -2,7 +2,7 @@
 // settings, the minutes and the last page.
 import { GAME_NAME } from '../../shared/constants';
 import { sum, type Fixed } from '../../shared/fixed';
-import { averageOpeningWeek } from '../../shared/opening';
+import { averageOpeningWeek, nobodyWorse } from '../../shared/opening';
 import type { MinuteEntry, WorldState } from '../../shared/state';
 import type { Scenario, WinCondition } from '../../shared/scenario';
 import { deskOf } from '../look';
@@ -187,7 +187,7 @@ export function minutesSheet(env: Game, _m: Model, on: string | null): VNode {
 }
 
 /** What holds for every other week. */
-const rest = (n: { scenario: Scenario }): string => `no other has grown past ${fig(averageOpeningWeek(n.scenario))}, or past where it opened if that was more`;
+const rest = (n: { scenario: Scenario }): string => nobodyWorse(n.scenario) ? 'nobody works more than at the start' : `no other has grown past ${fig(averageOpeningWeek(n.scenario))}, or past where it opened if that was more`;
 export function conditionLine(n: { scenario: Scenario; state?: WorldState }, c: WinCondition): string {
   switch (c.kind) {
     case 'needMet': return `Everyone has their ${goodName(n, c.good).toLocaleLowerCase()}`;

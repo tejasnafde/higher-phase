@@ -366,7 +366,7 @@ export const grainLine: Scenario = {
       { kind: 'reserveKept', site: SITE.seedStore, good: GOOD.grain, amount: fx(1.8) },
       { kind: 'othersFed' },
       { kind: 'insideLimits', stocks: [STOCK.groundwater] },
-      { kind: 'groupWeekCut', groups: [{ group: GROUP.labourers, sex: 'women' }, { group: GROUP.settlement, sex: 'women' }], shifts: FIXED_ONE },
+      { kind: 'groupWeekCut', groups: [{ group: GROUP.labourers, sex: 'women' }, { group: GROUP.settlement, sex: 'women' }], shifts: FIXED_ONE, nobodyWorse: true },
       { kind: 'deliveriesVoluntary' },
       { kind: 'noEmergencyOrders' },
     ],

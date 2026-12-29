@@ -4,7 +4,7 @@
 // When no card asks for anything it looks to its own people's weeks and water.
 import type { BuildAct, PlanningAct, ProjectCrew } from '../shared/commands';
 import { checkLineWork, loadingOf, plotAt, tightestStretch, validSpots } from '../shared/ground';
-import type { BuildingTypeId, DraftId, GoodId, LineWorkId, RegionId, StockId, StretchId } from '../shared/ids';
+import type { BuildingTypeId, GroupId, DraftId, GoodId, LineWorkId, RegionId, StockId, StretchId } from '../shared/ids';
 import type { ShiftNeed } from '../shared/scenario';
 import type { ShortageCard, SowingNeed, SowingReason } from '../shared/state';
 import type { KitValue } from '../shared/sim';
@@ -12,7 +12,7 @@ import type { DeliveryTerms, Sex } from '../shared/terms';
 import type { ProjectState, StageDef, TrackSpot } from '../shared/works';
 import { addStock, at, depotOf, F, legsOf, longestWeek, ONE, recipesAt, routeOf, stockIn, type Ctx } from './base';
 import { buildsFor, crewOf, goesUp, groundIn, mapOf, railGangs, regionOf, stagesOf, waitingFor } from './buildings';
-import { averageOpeningWeek } from '../shared/opening';
+import { averageOpeningWeek, relievedTo } from '../shared/opening';
 import { asIfSent, backingOf, proposedBy, stagesAhead } from './backing';
 import { badYear } from './conditions';
 import { isRepair, suits } from './projects';
@@ -76,8 +76,9 @@ export function crewFor(d: Pick<Desk, 'c' | 's' | 'w'>, region: RegionId, shifts
   const longest = longestWeek(w).perCrew;
   const average = averageOpeningWeek(s);
   // Those whose week the congress wants shorter are asked last, if it would take back what they have gained.
+  const tooMuch = (p: { group: GroupId; sex: Sex; after: number }) => Number(p.after > (relievedTo(s, p.group, p.sex) ?? p.after));
   const best = people.map((p) => ({ ...p, after: week(p.group, p.sex) + Math.ceil((need * ONE) / at(s.groups, p.group).crews[p.sex]) }))
-    .filter((p) => repair || p.after <= longest).sort((a, b) => Number(a.after > average) - Number(b.after > average) || a.after - b.after || a.group - b.group)[0];
+    .filter((p) => repair || p.after <= longest).sort((a, b) => tooMuch(a) - tooMuch(b) || Number(a.after > average) - Number(b.after > average) || a.after - b.after || a.group - b.group)[0];
   return best ? [{ group: best.group, sex: best.sex, shifts: F(need) }] : null;
 }
 

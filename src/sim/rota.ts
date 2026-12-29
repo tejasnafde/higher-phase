@@ -4,7 +4,7 @@
 import type { GroupId, ProcessId, RegionId, SiteId } from '../shared/ids';
 import type { RotaLine, Sex } from '../shared/terms';
 import { roundOfYear } from '../shared/calendar';
-import { averageOpeningWeek } from '../shared/opening';
+import { averageOpeningWeek, relievedTo } from '../shared/opening';
 import { at, F, ONE, rateOf, recipesAt, shiftsOf, wantedRuns, zeros, type Ctx } from './base';
 import { homeOwed, sheltered } from './buildings';
 import { textOf } from './codec';
@@ -68,8 +68,12 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
   const total = (g: GroupId, sex: Sex, list: readonly RotaLine[]) => list.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0);
   // On a map a shorter week may grow as far as the average of the opening weeks, to relieve a longer one.
   const average = w.works ? averageOpeningWeek(s) : 0;
+  // Those whom the congress wants relieved have less room than that.
+  const within = (g: GroupId, x: Sex, most: number) => Math.min(most, w.works ? Math.floor(((relievedTo(s, g, x) ?? Number.MAX_SAFE_INTEGER / ONE / ONE) * crews(g, x)) / ONE) : most);
   const opening = new Map(groups.flatMap((g) => (['women', 'men'] as const)
-    .map((x) => [`${g}${x}`, Math.max(total(g, x, at(s.groups, g).week), Math.floor((average * crews(g, x)) / ONE))] as const)));
+    .map((x) => [`${g}${x}`, within(g, x, Math.max(total(g, x, at(s.groups, g).week), Math.floor((average * crews(g, x)) / ONE)))] as const)));
+  /** Where each began. Nobody is to end above it while somebody else has room below theirs. */
+  const began = new Map(groups.flatMap((g) => (['women', 'men'] as const).map((x) => [`${g}${x}`, within(g, x, total(g, x, at(s.groups, g).week))] as const)));
   const now = (g: GroupId, sex: Sex) => rows.reduce((n, r) => n + (r.group === g && r.line.sex === sex ? r.line.shifts : 0), 0);
   const perCrew = (g: GroupId, sex: Sex, shifts: number) => Math.floor((shifts * ONE) / crews(g, sex));
   const people = groups.flatMap((g) => (['women', 'men'] as const).filter((x) => crews(g, x) > 0).map((sex) => ({ group: g, sex })));
@@ -103,7 +107,7 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
       const step = Math.min(STEP, left);
       const rank = (p: { group: GroupId; sex: Sex }) => {
         const after = now(p.group, p.sex) + step;
-        return { over: after > (opening.get(`${p.group}${p.sex}`) ?? 0) ? 1 : 0, week: perCrew(p.group, p.sex, after) };
+        return { over: Number(after > (opening.get(`${p.group}${p.sex}`) ?? 0)) + Number(after > (began.get(`${p.group}${p.sex}`) ?? 0)), week: perCrew(p.group, p.sex, after) };
       };
       const best = among.reduce((a, b) => {
         const x = rank(a);
@@ -179,24 +183,40 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
     }
   }
 
-  // Then the longest week hands work on, housework that a process covers before paid work.
-  for (let turn = 0; turn < 200 && people.length > 1; turn += 1) {
-    const longest = people.reduce((a, b) => (perCrew(b.group, b.sex, now(b.group, b.sex)) > perCrew(a.group, a.sex, now(a.group, a.sex)) ? b : a));
-    const before = perCrew(longest.group, longest.sex, now(longest.group, longest.sex));
-    const movable = rows.filter((r) => r.group === longest.group && r.line.sex === longest.sex && r.line.shifts > 0
+  type Who = { group: GroupId; sex: Sex };
+  const weekly = (p: Who) => perCrew(p.group, p.sex, now(p.group, p.sex));
+  /** Hands half a shift from one to whoever has the shortest week among those with room, housework that a process covers before paid work. Says whether it could. */
+  const handOn = (who: Who, room: ReadonlyMap<string, number>, fits: (p: Who, step: number) => boolean): boolean => {
+    const lines = rows.filter((r) => r.group === who.group && r.line.sex === who.sex && r.line.shifts > 0
       && ((r.line.kind === 'household' && r.line.process !== null) || (post(r) && r.line.site !== null && !bound(r))))
       .sort((a, b) => (a.line.kind === 'household' ? 0 : 1) - (b.line.kind === 'household' ? 0 : 1));
-    const line = movable[0];
-    if (!line) break;
-    const step = Math.min(STEP, line.line.shifts);
-    // On a map nobody comes to cook in another's home, and those who are here for a season cannot take over a post for the year.
-    const near = (g: GroupId) => !w.works || g === longest.group || (line.line.kind === 'assigned' && !seasonal(g));
-    const to = people.filter((p) => (p.group !== longest.group || p.sex !== longest.sex) && near(p.group)
-      && now(p.group, p.sex) + step <= (opening.get(`${p.group}${p.sex}`) ?? 0) && perCrew(p.group, p.sex, now(p.group, p.sex) + step) < before)
-      .reduce<{ group: GroupId; sex: Sex } | null>((a, b) => (!a || perCrew(b.group, b.sex, now(b.group, b.sex)) < perCrew(a.group, a.sex, now(a.group, a.sex)) ? b : a), null);
-    if (!to) break;
-    line.line.shifts = F(line.line.shifts - step);
-    put(to.group, { kind: line.line.kind, site: line.line.site, process: line.line.process }, to.sex, step);
+    for (const { line } of lines) {
+      const step = Math.min(STEP, line.shifts);
+      // On a map nobody comes to cook in another's home, and those who are here for a season cannot take over a post for the year.
+      const near = (g: GroupId) => !w.works || g === who.group || (line.kind === 'assigned' && !seasonal(g));
+      const to = people.filter((p) => (p.group !== who.group || p.sex !== who.sex) && near(p.group)
+        && now(p.group, p.sex) + step <= (room.get(`${p.group}${p.sex}`) ?? 0) && fits(p, step))
+        .reduce<Who | null>((a, b) => (!a || weekly(b) < weekly(a) ? b : a), null);
+      if (!to) continue;
+      line.shifts = F(line.shifts - step);
+      put(to.group, { kind: line.kind, site: line.site, process: line.process }, to.sex, step);
+      return true;
+    }
+    return false;
+  };
+  // Then the longest week hands work on, to those below where they began; and where a week is still too long for the end, to those below the average.
+  const long = () => people.reduce((a, b) => (weekly(b) > weekly(a) ? b : a));
+  const shorter = (before: number) => (p: Who, step: number) => perCrew(p.group, p.sex, now(p.group, p.sex) + step) < before;
+  for (let turn = 0; turn < 200 && people.length > 1; turn += 1) { const who = long(); if (!handOn(who, began, shorter(weekly(who)))) break; }
+  for (let turn = 0; turn < 200 && people.length > 1; turn += 1) {
+    const who = long();
+    if (now(who.group, who.sex) <= (opening.get(`${who.group}${who.sex}`) ?? 0) || !handOn(who, opening, shorter(weekly(who)))) break;
+  }
+  // Last, those who work more than when they began, the furthest above it first.
+  const above = (p: Who) => perCrew(p.group, p.sex, now(p.group, p.sex) - (began.get(`${p.group}${p.sex}`) ?? 0));
+  if (w.works) for (let turn = 0; turn < 200 && people.length > 1; turn += 1) {
+    const over = people.filter((p) => !seasonal(p.group) && above(p) > 0).sort((a, b) => above(b) - above(a) || a.group - b.group);
+    if (!over.some((p) => handOn(p, began, () => true))) break;
   }
 
   return groups.map((g) => ({ group: g, week: rows.filter((r) => r.group === g && r.line.shifts > 0).map((r) => r.line) }))

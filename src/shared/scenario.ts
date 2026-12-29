@@ -819,7 +819,7 @@ export type WinCondition =
    * one is named so that a gain at either end of the line counts. In the last round no one's week may have grown past the
    * average of the opening weeks, nor at all where it opened above that average: weeksOver in opening.ts names who breaks it.
    */
-  | { kind: 'groupWeekCut'; groups: { group: GroupId; sex: Sex }[]; shifts: Fixed }
+  | { kind: 'groupWeekCut'; groups: { group: GroupId; sex: Sex }[]; shifts: Fixed; /** In the last round nobody at all may work more than at the opening. */ nobodyWorse?: boolean }
   /** Paid and unpaid work per adult per day, at most, in every group. */
   | { kind: 'hoursPerDay'; hours: Fixed }
   /** Every delivery runs on its giver's word. */
