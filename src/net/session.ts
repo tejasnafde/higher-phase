@@ -22,6 +22,7 @@ import {
   cleanName, decodeFromGuest, decodeFromHost, encode, type FromGuest, type FromHost, MAX_COMMANDS_PER_TURN, type Member, sameName, type Term,
 } from './messages';
 import type { RoomTransport } from './transport';
+import { GAME_VERSION, problemOf, sameGame } from './version';
 
 /** A lost peer has this long to come back before a bot takes its seat. */
 export const PEER_GRACE_MS = 3000;
@@ -562,8 +563,8 @@ export class NetSession extends BaseSession {
 
   /** Someone new, someone who was gone, or someone who missed something. */
   private greet(from: PeerId, msg: Extract<FromGuest, { t: 'hello' }>): void {
-    if (msg.protocol !== PROTOCOL_VERSION) {
-      this.transport.send(from, encode({ t: 'refuse', problem: 'versionDiffers' }));
+    if (!sameGame(msg)) {
+      this.transport.send(from, encode({ t: 'refuse', problem: 'versionDiffers', version: GAME_VERSION }));
       return;
     }
     const name = cleanName(msg.name);
@@ -667,7 +668,7 @@ export class NetSession extends BaseSession {
     this.askedAt = this.time;
     const name = this.members.find((m) => m.id === this.selfId)?.name ?? '';
     const have = this.wantAll ? null : { term: this.terms.at(-1)?.id ?? '', turn: this.received };
-    this.transport.send(this.hostId, encode({ t: 'hello', protocol: PROTOCOL_VERSION, name, ask: this.ask, have }));
+    this.transport.send(this.hostId, encode({ t: 'hello', protocol: PROTOCOL_VERSION, version: GAME_VERSION, name, ask: this.ask, have }));
   }
 
   private guestTick(): void {
@@ -760,7 +761,7 @@ export class NetSession extends BaseSession {
         this.requestSync(true);
         return;
       case 'refuse':
-        this.emit({ type: 'problem', problem: msg.problem });
+        this.emit({ type: 'problem', problem: problemOf(msg) });
         return;
       case 'bye':
         // It said so itself: no need to wait for it.

@@ -77,8 +77,15 @@ The aim is a world as deep as the large studios' strategy games or deeper, on an
 laptop (owner, 2026-12-29). We write our own engine parts where they decide that: the
 simulation core, the planner and the bots first. TypeScript is where a rule is found and
 tuned, and it stays as the test of the fast version. Every step is chosen by measurement
-(docs/research/12-simulation-scale.md, under way).
+(docs/research/12-simulation-scale.md).
 
+- **Where we stand** (2026-12-29): about 9 regions fit on the test laptop, by estimate.
+  The limit is repeated work, not the language: to judge one local act the sim plays
+  the whole world for eight rounds. The campaign aims at 300 regions and more.
+- **What is built before the campaign, in this order:** replays reused and buildings
+  looked up by index; the sim in a worker, with bots run by the host alone and sent as
+  commands; replays of only the regions an act touches. Flat integer arrays and a
+  compiled core come after those. The full replay stays as the test of the short one.
 - **The language of a fast part is open** (owner): Blood, Rust, C or C++, whichever
   measures best and gives the same bits on every peer.
 - **Every performance change comes with a before and an after** (owner): the same
@@ -156,6 +163,10 @@ thousand cells grouped into planning regions. Every source is listed in
 `THIRD-PARTY.md`.
 
 ## Release
+**No public release until the owner has played several games of both modes, the scenarios
+and the global campaign (owner, 2026-12-29).** Until then no version tag, no GitHub release
+and no key for signing updates. Test packages go to the owner's own machines only.
+
 `desktop/README.md` says how the Windows and macOS packages are made, here or by
 GitHub Actions. None is signed with a paid certificate yet, so both systems warn
 at the first start.

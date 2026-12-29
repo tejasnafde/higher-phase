@@ -36,6 +36,14 @@ function open(deps: GameDeps, replay: Replay): { sim: Sim; scenario: Scenario } 
   return { sim: deps.createSim(scenario, replay.seed), scenario };
 }
 
+function opened(deps: GameDeps, replay: Replay): ReturnType<typeof open> {
+  try {
+    return open(deps, replay);
+  } catch (err) {
+    throw err instanceof NetError && err.problem === 'versionDiffers' ? new NetError('saveOtherVersion') : err;
+  }
+}
+
 export class Game {
   private constructor(
     readonly scenario: Scenario,
@@ -59,7 +67,7 @@ export class Game {
   static load(deps: GameDeps, save: SaveFile): Game {
     if (!isSaveFile(save)) throw new NetError('saveUnreadable');
     const { log, turns, ...opening } = save.replay;
-    const { sim, scenario } = open(deps, save.replay);
+    const { sim, scenario } = opened(deps, save.replay);
     const bytes = fromBase64(save.snapshot);
     if (!bytes || !inOrder(log, turns)) throw new NetError('saveUnreadable');
     try {
