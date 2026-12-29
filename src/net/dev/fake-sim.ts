@@ -1,11 +1,13 @@
 // A stand-in for src/sim until it exists, for tests and dev/net.html. It keeps
 // the contract of src/shared/sim.ts and plays no game: it moves the clock,
 // hands seats over, and stirs every command into the generator, so that a
-// command lost, doubled or out of order shows in the hash.
+// command lost, doubled or out of order shows in the hash. Its bots put a
+// mark into what they do. Where every peer has a mark of its own, two that both
+// asked their bots would drift apart at once.
 import { SPEEDS, TURNS_PER_ROUND } from '../../shared/constants';
 import type { SimEvent } from '../../shared/events';
 import { openingState } from '../../shared/opening';
-import type { CreateSim } from '../../shared/sim';
+import type { BotAct, CreateSim } from '../../shared/sim';
 import type { WorldState } from '../../shared/state';
 
 function fnv(text: string, from = 0x811c9dc5): number {
@@ -14,13 +16,17 @@ function fnv(text: string, from = 0x811c9dc5): number {
   return h >>> 0;
 }
 
-export const createFakeSim: CreateSim = (scenario, seed) => {
+export const markedSim = (mark: string): CreateSim => (scenario, seed) => {
+  let acted: BotAct[] = [];
   let state: WorldState = openingState(scenario, seed, []);
   return {
     get state() {
       return state;
     },
-    step(commands) {
+    get acted() {
+      return acted;
+    },
+    step(commands, bots) {
       const events: SimEvent[] = [];
       const { clock } = state;
       for (const c of commands) {
@@ -38,7 +44,10 @@ export const createFakeSim: CreateSim = (scenario, seed) => {
           if (run) run.byRound = c.byRound;
         }
       }
-      for (const s of state.seats) if (s.control !== 'player') state.rng = (Math.imul(state.rng, 1664525) + 1013904223 + s.id) >>> 0;
+      // A bot says something in every fifth turn.
+      acted = [...(bots ?? state.seats.filter((s) => s.control !== 'player' && (clock.turn + s.id) % 5 === 0)
+        .map((s): BotAct => ({ command: { seat: s.id, round: clock.round, type: 'changeLine', line: 0 as never, reason: `${mark}, turn ${clock.turn}` } })))];
+      for (const a of acted) state.rng = fnv(JSON.stringify(a), state.rng);
       for (const r of state.planned.runs) if (r.byRound[0] !== undefined) r.byRound[0] = ((r.byRound[0] + 1) % 9000) as typeof r.byRound[0];
       state.rng >>>= 0;
       clock.turn++;
@@ -57,3 +66,4 @@ export const createFakeSim: CreateSim = (scenario, seed) => {
     hash: () => fnv(JSON.stringify(state)),
   };
 };
+export const createFakeSim: CreateSim = markedSim('bot');

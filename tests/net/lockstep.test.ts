@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { TURN_MS } from '../../src/shared/constants';
+import type { Replay } from '../../src/shared/net';
 import { createFakeSim } from '../../src/net/dev/fake-sim';
 import { Game } from '../../src/net/game';
 import { encode } from '../../src/net/messages';
@@ -112,7 +113,7 @@ test('the host refuses commands for a seat the sender does not hold, and acts of
   ];
   bela.transport.send('all', encode({ t: 'in', n: n - 1, c }));
   // A guest that plays the host is not heard by the others.
-  t.players[2]!.transport.send('p2', encode({ t: 'turn', n, c: [line(seat(1), 'usurped')] }));
+  t.players[2]!.transport.send('p2', encode({ t: 'turn', n, c: [line(seat(1), 'usurped')], b: [] }));
   t.run(3000);
   t.settle();
   expect(reasons(t.players[0]!)).toEqual(['honest']);
@@ -165,4 +166,54 @@ test.each(['host', 'guest'])('a hidden window does not hold up the table (%s)', 
   } finally {
     vi.useRealTimers();
   }
+});
+
+/** What bots have done, by the log. */
+const botActs = (p: { session: { replay(): Replay } }) => p.session.replay().log.flatMap((x) => (x.bots ?? []).map((b) => ({ turn: x.turn, ...b.command })));
+
+test('only the host asks the bots, and the others play what it says they do', async () => {
+  const t = new Table({ delay: 40 });
+  await t.open(['Ada', 'Bela', 'Cora']);
+  t.start();
+  t.run(5000);
+  t.settle();
+  // The bots of each peer would put its name into what they do: the host's stands in all the logs.
+  const acts = botActs(t.players[2]!);
+  expect(acts.length).toBeGreaterThan(3);
+  expect(new Set(acts.map((a) => (a.type === 'changeLine' ? a.reason.split(',')[0] : ''))).size).toBe(1);
+  expect(acts[0]).toMatchObject({ reason: expect.stringMatching(/^Ada,/) });
+  expect(new Set(acts.map((a) => a.seat))).toEqual(new Set([3]));
+});
+
+test('nobody but the host can speak for a bot', async () => {
+  const t = new Table({ delay: 20 });
+  await t.open(['Ada', 'Bela', 'Cora']);
+  t.start();
+  const [ada, bela, cora] = t.players;
+  const n = bela!.session.replay().turns;
+  const forged = { command: line(seat(3), 'forged') };
+  // As its own input, in a field a guest does not have, and as a turn to the host and to another guest.
+  bela!.transport.send('all', encode({ t: 'in', n, c: [forged.command, forged], b: [forged] } as never));
+  bela!.transport.send('all', encode({ t: 'turn', n: n + 1, c: [], b: [forged] }));
+  bela!.transport.send(cora!.transport.selfId, encode({ t: 'turn', n: n + 1, c: [], b: [forged] }));
+  t.run(3000);
+  t.settle();
+  for (const p of t.players) expect(JSON.stringify(p.session.replay().log)).not.toContain('forged');
+  expect(said(ada!, 'desync')).toEqual([]);
+});
+
+test('when the host goes, the bots go on under the next one: no turn of theirs is lost or played twice', async () => {
+  const t = new Table({ delay: 60, jitter: 60, seed: 5 });
+  await t.open(['Ada', 'Bela', 'Cora']);
+  t.start();
+  t.run(4000);
+  t.net.drop(t.players[0]!.transport);
+  const left = t.players.slice(1);
+  t.run(12_000);
+  t.settle(left);
+  // This bot speaks in every fifth turn, and once in it, whoever is host.
+  const spoke = botActs(left[1]!).filter((a) => a.seat === 3).map((a) => a.turn);
+  expect(new Set(spoke).size).toBe(spoke.length);
+  for (let i = 1; i < spoke.length; i++) expect(spoke[i]! - spoke[i - 1]!).toBe(5);
+  expect(new Set(botActs(left[1]!).map((a) => (a.type === 'changeLine' ? a.reason.split(',')[0] : ''))).size).toBe(2);
 });

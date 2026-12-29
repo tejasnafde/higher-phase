@@ -1,18 +1,17 @@
 // What every bot works with: a copy of the world to try its acts on, and the
 // order in which it judges two futures.
-import type { Act, Command, PlanningAct } from '../shared/commands';
+import type { Act, PlanningAct } from '../shared/commands';
 import type { DraftId, PathId, RegionId, SeatId, ServiceId, SiteId } from '../shared/ids';
 import type { Scenario } from '../shared/scenario';
-import type { BotReason, Comparison, DraftTerms, KitReason, SowingNeed, SowingReason, WorldState } from '../shared/state';
+import type { BotReason, Comparison, DraftTerms, WorldState } from '../shared/state';
+import type { BotAct } from '../shared/sim';
 import { at, copy, F, indexOf, legsOf, ONE, type Ctx } from './base';
 import { comparisonOf, missedIn, replay, replayDraft, type Replay } from './planner';
 import { applyPlanning } from './planning';
 
 /** What decided a bot. */
-export type Reason = BotReason | SowingReason | SowingNeed | KitReason;
-
-/** A command, and for a vote, a change of crop, a kit or help with a railhead what decided it. */
-export interface BotAct { command: Command; reason?: Reason }
+export type Reason = NonNullable<BotAct['reason']>;
+export type { BotAct };
 
 // Judging.
 

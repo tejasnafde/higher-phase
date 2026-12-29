@@ -5,9 +5,9 @@ import type { Command } from '../shared/commands';
 import type { SimEvent } from '../shared/events';
 import { openingState } from '../shared/opening';
 import type { Scenario } from '../shared/scenario';
-import type { Sim } from '../shared/sim';
+import type { BotAct, Sim } from '../shared/sim';
 import type { Phase, WorldState } from '../shared/state';
-import { at, contextOf, type Ctx } from './base';
+import { contextOf, type Ctx } from './base';
 import { botActs } from './bots';
 import { closeRound, countKits } from './close';
 import { decode, encode, hashBytes } from './codec';
@@ -72,6 +72,7 @@ export function createSim(scenario: Scenario, seed: number): Sim {
   let state: WorldState = openingState(s, seed, s.seats.map((x) => x.id));
   // Bots are asked again only when something has changed since they had nothing to say.
   let settled = false;
+  let acted: BotAct[] = [];
   {
     const c = contextOf(s, state, []);
     countKits(c);
@@ -82,22 +83,30 @@ export function createSim(scenario: Scenario, seed: number): Sim {
   }
   return {
     get state() { return state; },
-    step(commands: readonly Command[]): SimEvent[] {
+    get acted() { return acted; },
+    step(commands: readonly Command[], bots?: readonly BotAct[]): SimEvent[] {
       const c = contextOf(s, state, []);
       c.w.clock.turn += 1;
       let changed = false;
       const inOrder = commands.map((command, i) => ({ command, i })).sort((a, b) => a.command.seat - b.command.seat || a.i - b.i);
       for (const { command } of inOrder) if (applyCommand(c, command, null) === null) changed = true;
       if (changed) refresh(c);
+      acted = [];
+      if (bots?.length) settled = false;
       if (changed || !settled) {
         settled = true;
-        for (const seat of s.seats) {
-          if (at(c.w.seats, seat.id).control === 'player') continue;
-          for (const act of botActs(c.w, s, seat.id)) {
+        const play = (acts: readonly BotAct[]) => {
+          for (const act of acts) {
+            // The state keeps the terms it is given and may change them, so what is told is a copy.
+            acted.push(structuredClone(act));
             // What one bot does, the next one sees, and so does the next step.
             if (applyCommand(c, act.command, act.reason ?? true) === null) settled = false;
           }
-        }
+        };
+        const held = (seat: number) => c.w.seats[seat]?.control !== undefined && c.w.seats[seat].control !== 'player';
+        // A seat that a player holds is never played for, whoever sends the act.
+        if (bots) play(bots.filter((x) => held(x.command.seat)));
+        else for (const seat of s.seats) if (held(seat.id)) play(botActs(c.w, s, seat.id));
         if (!settled) refresh(c);
       }
       const { clock } = c.w;

@@ -794,8 +794,10 @@ Made in stage one, and still standing:
    through BigInt, rounded down with the remainder kept.
 2. **`step` is one lockstep turn, not one dispatch round.** The clock moves
    inside it, so speed, pause and ready are commands like any other.
-3. **Bots act inside `step`.** Their commands are never sent or logged.
-   `botCommands` is exported for previews and tests.
+3. **Bots act inside `step`, on the host.** Until 2026-12-29 every peer asked them and
+   nothing was sent. Now the host sends what they did with the turn, and the log keeps it
+   (docs/ARCHITECTURE.md, "Turns, bots and the worker"). `botCommands` is exported
+   for previews and tests.
 4. **The Congress sits in year two before the fourth round.** DESIGN.md says
    one Congress; brief 05 puts it "just before the second fitting", while the
    second kit can still change hands. After the year would be too late.
