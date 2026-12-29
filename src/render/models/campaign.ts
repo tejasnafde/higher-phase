@@ -3,6 +3,7 @@
 // full and once cheaply for far off, and a third time for the windows that
 // burn after dark. Those are a model of their own, so that by day nothing of
 // them is there. One unit to a metre, front to the south.
+import { BufferAttribute, BufferGeometry } from 'three';
 import { chance, hash2 } from '../chance';
 import type { Model } from '../scatter';
 import { Solid, type P3 } from '../solid';
@@ -56,12 +57,77 @@ export interface Piece {
 }
 
 const FAR = 14000;
-/** The piece as a model: in full, and cheaply for far off and for its shadow. */
+/** Metres of a thing for a metre between it and the eye at which it covers two points of the screen. */
+const SEEN = 0.0011;
+/** Pieces with fewer triangles than this are drawn in full up to where their cheap form begins. */
+const LIGHT = 900;
+/** And pieces with more than this are heavy. */
+const HEAVY = 3000;
+
+/**
+ * A form without the parts that are too small to be seen from so far. A part is all that hangs together. It shares
+ * its corners with the whole form, so that it costs no more than a list of faces; null when little would be gained.
+ */
+export function thinned(g: BufferGeometry, far: number): BufferGeometry | null {
+  const pos = (g.getAttribute('position') as BufferAttribute).array;
+  const index = g.index as BufferAttribute;
+  const root = new Map<string, number>();
+  const up: number[] = [];
+  const top = (i: number): number => { let k = i; while (up[k] !== k) { up[k] = up[up[k] as number] as number; k = up[k] as number; } return k; };
+  // Faces of one part meet in places and not in corners, which each of them has for itself.
+  const spot = new Int32Array(pos.length / 3);
+  for (let i = 0; i < spot.length; i += 1) {
+    const key = `${Math.round((pos[i * 3] as number) * 50)},${Math.round((pos[i * 3 + 1] as number) * 50)},${Math.round((pos[i * 3 + 2] as number) * 50)}`;
+    let at = root.get(key);
+    if (at === undefined) { at = up.length; up.push(at); root.set(key, at); }
+    spot[i] = at;
+  }
+  const at = (i: number): number => spot[index.getX(i)] as number;
+  for (let i = 0; i < index.count; i += 3) { const a = top(at(i)); up[top(at(i + 1))] = a; up[top(at(i + 2))] = a; }
+  const parts = new Map<number, number[]>();
+  for (let i = 0; i < index.count; i += 1) {
+    const k = top(at(i));
+    const v = index.getX(i) * 3;
+    const b = parts.get(k) ?? [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    for (let c = 0; c < 3; c += 1) { b[c] = Math.min(b[c] as number, pos[v + c] as number); b[c + 3] = Math.max(b[c + 3] as number, pos[v + c] as number); }
+    parts.set(k, b);
+  }
+  // How wide a part is follows from its faces and its length, whichever way it leans: a rail is long and still not seen.
+  const faces = new Map<number, number>();
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => { const v = index.getX(i + k) * 3; return [pos[v] as number, pos[v + 1] as number, pos[v + 2] as number]; }) as [number[], number[], number[]];
+    const [ux, uy, uz, vx, vy, vz] = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!, c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!];
+    const k = top(at(i));
+    faces.set(k, (faces.get(k) ?? 0) + Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2);
+  }
+  const least = far * SEEN;
+  const seen = new Map([...parts].map(([k, b]) => { const long = Math.hypot(b[3]! - b[0]!, b[4]! - b[1]!, b[5]! - b[2]!) || 1; return [k, long > least && (faces.get(k) as number) / long / 2 > least * 0.5] as const; }));
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3) if (seen.get(top(at(i)))) kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+  // What is made of bars alone, a mast, would vanish: it stays as it is.
+  if (kept.length > index.count * 0.8 || kept.length < index.count * 0.12) return null;
+  const out = new BufferGeometry();
+  for (const [name, attribute] of Object.entries(g.attributes)) out.setAttribute(name, attribute);
+  out.setIndex(new BufferAttribute(spot.length > 65535 ? new Uint32Array(kept) : new Uint16Array(kept), 1));
+  out.boundingSphere = g.boundingSphere;
+  return out;
+}
+/** The piece as a model: in full near by, then without what is too small to be seen, then cheaply for far off and for its shadow. */
 export function pieceModel(p: Piece): Model {
   const [near, far] = [new Solid(), new Solid()];
   p.draw(near, true, new Solid());
   p.draw(far, false, new Solid());
-  return { finish: 'solid', shade: 1, ...(p.turns ? { turns: true } : {}), lods: [{ geometry: near.build(), until: p.near }, { geometry: far.build(), until: p.far ?? FAR }] };
+  const [whole, cheap] = [near.build(), far.build()];
+  const end = p.far ?? FAR;
+  const first = Math.min(p.near * 0.4, 420);
+  const half = near.triangles > LIGHT ? thinned(whole, first * 1.7) : null;
+  // A heavy piece goes over to its cheap form sooner.
+  const till = near.triangles > HEAVY ? Math.min(p.near, 900) : p.near;
+  const last = p.near * 2.2 < end ? thinned(cheap, p.near * 2.2) : null;
+  return {
+    finish: 'solid', shade: half ? 2 : 1, ...(p.turns ? { turns: true } : {}),
+    lods: [{ geometry: whole, until: half ? first : till }, ...(half ? [{ geometry: half, until: till }] : []), { geometry: cheap, until: last ? p.near * 2.2 : end }, ...(last ? [{ geometry: last, until: end }] : [])],
+  };
 }
 /** What burns in it after dark. It throws no shadow. */
 export function pieceLights(p: Piece): Model {
