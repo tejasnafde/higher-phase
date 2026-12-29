@@ -24,10 +24,19 @@ import { workRound } from './round';
 /** A plan replayed: the world it ends in, and what was seen on the way. */
 export interface Replay { c: Ctx; trace: Trace; from: number; rounds: number }
 
+/** How many replays are kept, each as text of some 100 KB at 4 regions. Nothing kept, nothing reused: a test sets it to 0. */
+export const reuse = { kept: 16 };
+/** The last replays by all that they depend on: bots put the same question again and again. Kept as text, so no reader can change what the next one gets. */
+const replayed = new WeakMap<Scenario, Map<string, string>>();
+
 /** Replays the plan from reported stocks. `prepare` changes the copy first: a draft, an amendment, a kit. */
 export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void = () => {}, bump: Bump | null = null): Replay {
   // The minutes and old receipts have no part in a forecast.
-  const w = copy({ ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)) });
+  // Nor has who is ready, so that the next bot finds the replay of the one before.
+  const w = copy({
+    ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), seats: state.seats.map((x) => ({ ...x, readyStage: -1 })),
+    receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)),
+  });
   w.actual.stock = copy(state.reported.stock);
   const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
   const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
@@ -36,10 +45,23 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
   const from = w.clock.round;
   const end = s.length.years === null ? Infinity : s.length.years * s.length.roundsPerYear;
   const rounds = w.end ? 0 : Math.min(s.rules.previewRounds, end - from);
+  // The rounds below read the scenario, the world as prepared, the bump and the trace, and nothing else.
+  const key = JSON.stringify([w, bump, trace]);
+  let known = replayed.get(s);
+  if (!known) replayed.set(s, known = new Map());
+  const before = known.get(key);
+  if (before !== undefined) {
+    known.delete(key);
+    known.set(key, before);
+    const { w: then, trace: seen } = JSON.parse(before) as { w: WorldState; trace: Trace };
+    return { c: { ...c, w: then, trace: seen }, trace: seen, from, rounds };
+  }
   for (let i = 0; i < rounds; i += 1) {
     c.ev.length = 0;
     closeRound(c, workRound(c));
   }
+  known.set(key, JSON.stringify({ w, trace }));
+  for (const oldest of known.keys()) if (known.size > reuse.kept) known.delete(oldest);
   return { c, trace, from, rounds };
 }
 
