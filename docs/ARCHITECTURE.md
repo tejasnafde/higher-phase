@@ -72,6 +72,32 @@ down, LAN and direct connect still work.
 | `signal/` | Room codes and the relay; voidstrike's Worker is the model |
 | `desktop/` | Electron shell and installers |
 
+## How large we aim
+The aim is a world as deep as the large studios' strategy games or deeper, on an ordinary
+laptop (owner, 2026-12-29). We write our own engine parts where they decide that: the
+simulation core, the planner and the bots first. TypeScript is where a rule is found and
+tuned, and it stays as the test of the fast version. Every step is chosen by measurement
+(docs/research/12-simulation-scale.md).
+
+- **Where we stand** (2026-12-29): about 9 regions fit on the test laptop, by estimate.
+  The limit is repeated work, not the language: to judge one local act the sim plays
+  the whole world for eight rounds. The campaign aims at 300 regions and more.
+- **What is built before the campaign, in this order:** replays reused and buildings
+  looked up by index; the sim in a worker, with bots run by the host alone and sent as
+  commands; replays of only the regions an act touches. Flat integer arrays and a
+  compiled core come after those. The full replay stays as the test of the short one.
+- **The language of a fast part is open** (owner): Blood, Rust, C or C++, whichever
+  measures best and gives the same bits on every peer.
+  Rust leads today. The proof loop is kept in Blood too and timed again on its new
+  releases, and what we learn goes back to Blood (owner, 2026-12-29).
+- **Far consequences are never cut off.** A replay of only what changed follows an effect
+  through trains, stocks, grid and people as far as it goes, and must give the same
+  state as the full replay. It leaves out only what the act did not reach.
+- **Every performance change comes with a before and an after** (owner): the same
+  workload on the same machine, at least three runs each, median and worst, with the
+  commits and the machine named, and the same state hash. The numbers go in the commit
+  message. A change that does not show a gain is not merged.
+
 ## Sim rules
 - No `Math.random()`, no `Date`, no DOM, no timers. One seeded generator.
 - Whole numbers or fixed point for anything that feeds back into state. No
@@ -142,6 +168,10 @@ thousand cells grouped into planning regions. Every source is listed in
 `THIRD-PARTY.md`.
 
 ## Release
+**No public release until the owner has played several games of both modes, the scenarios
+and the global campaign (owner, 2026-12-29).** Until then no version tag, no GitHub release
+and no key for signing updates. Test packages go to the owner's own machines only.
+
 `desktop/README.md` says how the Windows and macOS packages are made, here or by
 GitHub Actions. None is signed with a paid certificate yet, so both systems warn
 at the first start.

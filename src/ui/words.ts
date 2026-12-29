@@ -5,7 +5,7 @@ import { roundOfYear, yearOf, type Length } from '../shared/calendar';
 import { FIXED_ONE, formatFixed, type Fixed } from '../shared/fixed';
 import type { SessionProblem } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
-import type { BotReason, CongressStage, Remedy, ShortageLink, WorldState } from '../shared/state';
+import type { BotReason, CongressStage, HarvestRecord, KitReason, Remedy, ShortageLink, SowingNeed, SowingReason, WorldState } from '../shared/state';
 import type { Holder, PlacementReason, StallReason, Terrain, TouchRule, WorkWhat } from '../shared/works';
 import type { ComparisonRow, Fallback, Measure, OrderTerms, PledgeThing, WorkKind } from '../shared/terms';
 
@@ -53,7 +53,13 @@ export const REFUSED: Record<RefusalReason, string> = {
 export const PROBLEM: Record<SessionProblem, string> = {
   roomNotFound: 'No room answers to that code.', roomFull: 'Every seat in that room is taken.', cannotConnect: 'The other side cannot be reached.',
   signallingDown: 'The room service is not answering. A direct address still works.', versionDiffers: 'You and the host have different versions of the game.',
-  saveUnreadable: 'That save cannot be read.', hostLost: 'The host has gone.', removed: 'The host has given your seat to another.',
+  olderThanHost: 'You have an older version of the game than the host.', newerThanHost: 'The host has an older version of the game than you.',
+  saveUnreadable: 'That save cannot be read.', saveOtherVersion: 'That save is from another version of the game. This version cannot go on with it.', hostLost: 'The host has gone.', removed: 'The host has given your seat to another.',
+};
+/** When a newer game can be had, by what the press does. */
+export const UPDATE = {
+  reload: 'A new version is ready. Restart to play it.', install: 'A new version is ready. Restart to install it.',
+  page: 'A new version is out. Open the page to download it.',
 };
 
 export interface Names { scenario: Scenario; state?: WorldState }
@@ -244,4 +250,38 @@ export function measureLine(n: Names, m: Measure): string {
     case 'shiftsNeeded': return `Shifts needed at ${siteName(n, m.site)}`;
     case 'ecology': return `${n.scenario.stocks[m.stock]?.name ?? ''} used this year`;
   }
+}
+
+/** What one harvest gave: what grew, and what the weather took of it. */
+export function harvestLine(n: Names, x: HarvestRecord): string {
+  const [ordinary, grown] = (['ordinary', 'grown'] as const).map((k) => x.crops.reduce((a, c) => a + c[k], 0)) as [Fixed, Fixed];
+  const lost = (ordinary - grown) as Fixed;
+  const crops = list(x.crops.map((c) => `"${uncap(n.scenario.processes[c.process]?.name ?? '')}"`));
+  return `${cap(roundName(n.scenario.length, x.round))}: ${fig(grown)} loads of ${uncap(goodName(n, x.good))} from ${crops} went into store; the weather took ${lost > 0 ? fig(lost) : 'nothing'}.`;
+}
+/** The people whom spare grain feeds for a year, in words. */
+export function peopleFed(n: Names, loads: Fixed): string {
+  const people = (loads / 1000) * (n.scenario.spare?.peoplePerLoad ?? 0);
+  return people === 0 ? 'nobody' : people < 950000 ? `${Math.round(people / 10000) * 10},000 people` : `${(people / 1e6).toFixed(1).replace(/\.0$/, '')} million people`;
+}
+/** Why a bot sowed as it did, or sent a kit where it did, for somebody in a first game. */
+export function kitOrCropReason(n: Names, r: SowingReason | SowingNeed | KitReason): string {
+  const meals = (x: Fixed): string => (x === 0 ? 'nobody would go without meals' : `${fig(x)} shares of meals would be missing`);
+  if (r.decidedBy === 'kit') {
+    const by = r.because.difference;
+    const to = `the railhead that ${regionName(n, n.scenario.sites[r.railhead]?.region ?? 0)} is building`;
+    if (r.sent) return `The kit goes to ${to}. ${by === 0 ? 'Over the rest of the game no more people would go without meals because of it' : `Over the rest of the game ${fig(by)} fewer shares of meals would be missing`}.`;
+    if (r.because.decidedBy === 'draftOrder') return `The kit was not sent to ${to}, because the building would not be ready to take it in time.`;
+    if (r.because.row === 'longestWeek') return `The kit was not sent to ${to}, because working weeks would go ${fig(by)} shifts over the agreed limit.`;
+    return `The kit was not sent to ${to}, because ${fig(by)} more shares of meals would be missing by the end of the game.`;
+  }
+  const name = (p: number): string => `"${uncap(n.scenario.processes[p]?.name ?? '')}"`;
+  const price = r.shifts === 0 ? 'The work in the fields stays the same.' : `It takes ${fig(Math.abs(r.shifts) as Fixed)} shifts a week ${r.shifts > 0 ? 'more' : 'fewer'} in the fields.`;
+  const what = `This council chose more of ${name(r.process)} and less of ${name(r.instead)}.`;
+  if (r.decidedBy !== 'ecology') {
+    return r.decidedBy === 'needs' ? `${what} With this choice ${meals(r.after)} over the next rounds. Without it, ${meals(r.before)}. ${price}`
+      : `${what} With this choice other cities would lack ${fig(r.after)} of the loads they need by the end, and ${fig(r.before)} without it. ${price}`;
+  }
+  const stock = n.scenario.stocks[r.stock];
+  return `${what} ${stock?.name.split(',')[0] ?? ''}: ${fig(r.after)} ${stock?.unit ?? ''}s down by the end of the game with this choice, and ${fig(r.before)} without it. To win it may be ${stock ? fig(stock.limit) : ''} at most. ${price}`;
 }

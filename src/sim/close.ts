@@ -1,14 +1,15 @@
 // The close of a round and the opening of the next: who was served, what is
 // posted to the stores, what falls due, and what is new when the year turns.
-import { planPeriodOf, roundOfYear, yearOf } from '../shared/calendar';
+import { inSeason, planPeriodOf, roundOfYear, yearOf } from '../shared/calendar';
 import { shareOut, type Fixed } from '../shared/fixed';
 import { id, type AppealId, type GoodId, type KitId, type ProcessId, type ProposalId, type SeatId, type SiteId, type TechniqueId } from '../shared/ids';
 import { weekPerCrew } from '../shared/opening';
-import type { AppealState, PledgeState, SiteReport } from '../shared/state';
+import type { AppealState, HarvestRecord, PledgeState, SiteReport } from '../shared/state';
 import type { GroupDef } from '../shared/scenario';
 import type { RotaLine } from '../shared/terms';
-import { addStock, at, copy, depotOf, F, holds, homeShare, minute, ONE, recipesAt, shiftsOf, stockAt, stopsOf, trainedCrews, type Ctx } from './base';
+import { addStock, at, copy, depotOf, F, holds, homeShare, isCrop, minute, ONE, recipesAt, shiftsOf, stockAt, stopsOf, trainedCrews, type Ctx } from './base';
 import { isOpenBuilding, needsBuilding, typeOf } from './buildings';
+import { yieldTimes } from './conditions';
 import { judge } from './measure';
 import { finishWorks } from './projects';
 import { balanceRota } from './rota';
@@ -53,6 +54,11 @@ function serve(c: Ctx, rw: RoundWork): void {
         if (served < at(floors, i)) below = true;
         if (short <= 0) return;
         state.missed.push({ good: good.id, amount: F(short) });
+        if (w.missedByYear) {
+          const year = Math.floor(rw.round / s.length.roundsPerYear);
+          while (w.missedByYear.length <= year) w.missedByYear.push(F(0));
+          w.missedByYear[year] = F(at(w.missedByYear, year) + short);
+        }
         c.ev.push({ type: 'shortage', group: g.id, region: region.id, good: good.id, short: F(short) });
         c.trace?.missed.push({ round: rw.round, group: g.id, region: region.id, good: good.id, short });
       });
@@ -74,6 +80,7 @@ function serve(c: Ctx, rw: RoundWork): void {
 function post(c: Ctx, rw: RoundWork): void {
   const { s, w } = c;
   const done = w.actual.runs.filter((r) => r.postsRound <= rw.round + 1);
+  const harvests = harvestsOf(c, rw.round);
   w.actual.runs = w.actual.runs.filter((r) => r.postsRound > rw.round + 1);
   for (const run of done) {
     const def = at(s.processes, run.process);
@@ -82,7 +89,14 @@ function post(c: Ctx, rw: RoundWork): void {
     for (const o of def.outputs) {
       if (at(s.goods, o.good).lasts !== 'stored') continue;
       const depot = depotOf(c, recipe.region, o.good, run.site);
-      let made = yieldOf(c, recipe, o.good, o.amount, run.runs);
+      const ordinary = yieldOf(c, recipe, o.good, o.amount, run.runs);
+      const harvest = harvests.find((h) => h.site === run.site && h.good === o.good);
+      let made = ordinary;
+      if (harvest && isCrop(s, def.id, o.good)) {
+        const grown = Math.floor((ordinary * yieldTimes(c, def.id, o.good)) / ONE);
+        harvest.crops.push({ process: def.id, runs: run.runs, ordinary: F(ordinary), grown: F(grown) });
+        made = grown;
+      }
       // The next seed is laid by from the harvest first, where it is kept in a store of its own.
       for (const x of at(c.ix.sitesOf, recipe.region)) {
         const wants = at(w.sites, x).reserves.reduce((n, q) => n + (q.good === o.good && q.purpose === 'seed' ? q.amount : 0), 0);
@@ -94,8 +108,17 @@ function post(c: Ctx, rw: RoundWork): void {
     }
     if (def.takes > 1) for (const t of def.trains) rw.classes.push({ site: run.site, skill: t.skill, crews: Math.floor((t.crews * run.runs) / ONE) });
   }
+  for (const harvest of harvests) {
+    if (harvest.crops.length === 0) continue;
+    if (!c.trace) (w.harvests ??= []).push(harvest);
+    c.ev.push({ type: 'harvested', harvest });
+  }
   countKits(c);
 }
+
+/** An empty record for every crop that could be brought in this round. */
+const harvestsOf = (c: Ctx, round: number): HarvestRecord[] => c.ix.crops.filter((x) => x.seasons.some((n) => inSeason(c.s.length, n, round)))
+  .map(({ site, good }) => ({ round, site, good, crops: [] }));
 
 /** Keeps one kit in the books for each whole kit in a store. */
 export function countKits(c: Ctx): void {

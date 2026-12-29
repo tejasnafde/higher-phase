@@ -22,6 +22,18 @@ export function averageOpeningWeek(scenario: Scenario): Fixed {
   return div(sum(all), sum(scenario.groups.flatMap((g) => [g.crews.women, g.crews.men])));
 }
 
+/** The longest week, per crew, that a group may have if it is to be counted as relieved; null for those whom no winning condition names. */
+export function relievedTo(scenario: Scenario, group: GroupId, sex: 'women' | 'men'): Fixed | null {
+  const g = scenario.groups[group];
+  for (const k of scenario.win.conditions) {
+    if (g && k.kind === 'groupWeekCut' && k.groups.some((x) => x.group === group && x.sex === sex)) return sub(weekPerCrew(g.week, g.crews)[sex], k.shifts);
+  }
+  return null;
+}
+
+/** Whether the scenario asks that nobody at all works more at the end than at the opening. */
+export const nobodyWorse = (scenario: Scenario): boolean => scenario.win.conditions.some((k) => k.kind === 'groupWeekCut' && k.nobodyWorse === true);
+
 /** A week that has grown further than it may: the group, the week now, the most it may be, and the difference. */
 export interface WeekOver { group: GroupId; sex: 'women' | 'men'; opening: Fixed; now: Fixed; most: Fixed; over: Fixed }
 
@@ -31,12 +43,13 @@ export interface WeekOver { group: GroupId; sex: 'women' | 'men'; opening: Fixed
  */
 export function weeksOver(scenario: Scenario, groups: readonly Pick<GroupState, 'id' | 'weekPerCrew'>[]): WeekOver[] {
   const average = averageOpeningWeek(scenario);
+  const strict = nobodyWorse(scenario);
   return groups.flatMap((g) => {
     const def = scenario.groups[g.id];
     if (!def) return [];
     const opened = weekPerCrew(def.week, def.crews);
     return (['women', 'men'] as const).flatMap((sex): WeekOver[] => {
-      const most = maxFixed(opened[sex], average);
+      const most = strict ? opened[sex] : maxFixed(opened[sex], average);
       const now = g.weekPerCrew[sex];
       return now > most ? [{ group: g.id, sex, opening: opened[sex], now, most, over: sub(now, most) }] : [];
     });
@@ -113,6 +126,7 @@ export function openingState(scenario: Scenario, seed: number, players: readonly
         site: s.id, process: r.process, byRound: yearRounds.map((i) => (!r.idle && inSeason(scenario.length, r.def.season, i) ? r.runs : FIXED_ZERO)),
       }))),
       socialProduct: scenario.socialProduct,
+      ...(scenario.spare ? { spare: { ...scenario.spare.opening } } : {}),
     },
     regions: scenario.regions.map((r) => ({
       id: r.id, seat: r.seat, standing: 'member', popularAuthority: FIXED_ZERO,
@@ -190,7 +204,8 @@ export function openingState(scenario: Scenario, seed: number, players: readonly
     },
     minutes: [], end: null,
     // Left out, and so out of the bytes and the hash, in a scenario without a map.
-    ...(scenario.map ? { works: openingWorks(scenario) } : {}),
+    ...(scenario.map ? { works: openingWorks(scenario), missedByYear: [] } : {}),
+    ...(scenario.spare ? { sentOn: [] } : {}),
   };
   // A deep copy with nothing shared: a step changes the state in place, and must reach neither the
   // scenario nor, through a common array, the reported state. structuredClone would keep such sharing.

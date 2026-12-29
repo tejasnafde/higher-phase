@@ -8,7 +8,7 @@ import { cards, deskOf, gapOf, keeper, localRegions, planned, stalls, thisRound 
 import { changePanel, closePanel, go, openPanel, refuse, send, type Game, type Model, type Panel, type Result } from '../model';
 import { h, type VNode } from '../vnode';
 import {
-  buildingName, cap, crewCount, fig, goodName, goods, groupName, linkLine, list, pathName, plural, projectName, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, standingName, stretchName, techniqueName, termsLine, theSeat,
+  kitOrCropReason, buildingName, cap, crewCount, fig, goodName, goods, groupName, linkLine, list, pathName, plural, projectName, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, standingName, stretchName, techniqueName, termsLine, theSeat,
   uncap,
 } from '../words';
 import { firstThesis } from './congress';
@@ -65,7 +65,7 @@ export function orderPanel(env: Game, m: Model, id: OrderId, on: string | null):
   const start = env.state.clock.round - thisRound(env);
   const sign = env.seat === o.giver && forced(o) ? 'Give it on your own word' : 'Sign these terms';
   return h('div.panel', { key: `order:${id}` }, caption(o.title, termsLine(env, o.terms)),
-    h('p.basis', { class: forced(o) ? 'forced' : '' }, basisWord(o)),
+    h('p.basis', { class: forced(o) ? 'forced' : '' }, basisWord(o)), o.why ? h('p.note', null, kitOrCropReason(env, o.why)) : null,
     forced(o) ? h('p', null, claim?.endedAtStart || (o.claim !== null && env.state.claims[o.claim]?.ended) ? 'The right to it has ended. The schedule has not been told. It stops being compulsory when its giver signs for it, at this amount or a smaller one.' : 'It stops being compulsory when its giver signs for it.') : null,
     h('ul.signatures', null, ...[o.giver, ...(o.recipient !== null && o.recipient !== o.giver ? [o.recipient] : [])].map((s) => h('li', { class: o.signedBy.includes(s) ? 'signed' : 'unsigned' }, h('b', null, seatName(env, s)), s === o.giver ? ' gives' : ' receives', h('em', null, o.signedBy.includes(s) ? ' signed' : ' not signed')))),
     ...(party ? rounds.map((v, i) => setting(`Round ${roman(i + 1)}`, start + i < env.state.clock.round ? [fig(v), h('small', null, 'dispatched')] : fig(v), { id: `round:${i}`, x: 0, y: -10 + i, hint: env.seat === o.giver ? 'What you send in this round.' : 'You may ask for less. Only the giver can send more.', adjust: (mm, n, large) => (start + i < env.state.clock.round ? refuse(mm, 'That round has already been dispatched.') : setAmount(mm, env, o, i, stepped(v, n, large, 1, 5))) }, on)) : []),
@@ -172,6 +172,7 @@ export function actLine(env: Game, c: PlanningAct): string {
     case 'setLimit': return c.limit.kind === 'week' ? `${groupName(env, c.limit.group)}: ${c.remove ? 'no limit on assigned shifts' : `no more than ${fig(c.limit.shifts)} assigned shifts`}` : 'A limit of the plan';
     case 'setReserve': return `${siteName(env, c.site)} holds back ${goods(env, c.amount, c.good)}`;
     case 'setRuns': return `${env.scenario.processes[c.process]!.name}: ${c.byRound.map(fig).join(', ')}`;
+    case 'setSpare': return c.to === 'cities' ? `Sent on to other cities: ${fig(c.amount)} a round` : `${siteName(env, env.scenario.spare?.store.site ?? 0)} is kept filled to ${fig(c.amount)}`;
     case 'setRota': return `A new rota for ${groupName(env, c.group)}`;
     case 'train': return `${crewCount(c.crews)} of ${groupName(env, c.group)} in class`;
     case 'setOrder': return `${env.state.orders.find((o) => o.id === c.order)?.title}: ${termsLine(env, c.terms)}`;

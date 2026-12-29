@@ -24,11 +24,28 @@ import { workRound } from './round';
 /** A plan replayed: the world it ends in, and what was seen on the way. */
 export interface Replay { c: Ctx; trace: Trace; from: number; rounds: number }
 
+/** A test turns it off, to see that the game is the same without it. */
+export const reuse = { on: true };
+/** The last replay of a plan as it stands, with the whole text of the world it began from: one bot after another asks the same. Kept as text, so no reader can change what the next one gets. */
+let last: { s: Scenario; text: string; answer: string } | null = null;
+/** Changes nothing first: the plan as it stands. */
+export const asItStands = (): void => {};
+
 /** Replays the plan from reported stocks. `prepare` changes the copy first: a draft, an amendment, a kit. */
-export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void = () => {}, bump: Bump | null = null): Replay {
+export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void = asItStands, bump: Bump | null = null): Replay {
   // The minutes and old receipts have no part in a forecast.
-  const w = copy({ ...state, minutes: [], shortages: [], receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)) });
-  w.actual.stock = copy(state.reported.stock);
+  // Nor has who is ready, so that the next bot finds the replay of the one before.
+  const text = JSON.stringify({
+    ...state, minutes: [], shortages: [], ...(state.harvests ? { harvests: [] } : {}), seats: state.seats.map((x) => ({ ...x, readyStage: -1 })),
+    actual: { ...state.actual, stock: state.reported.stock }, receipts: state.receipts.filter((r) => state.actual.transit.some((t) => t.receipt === r.id)),
+  });
+  // Everything below follows from the scenario and this text, unless something is changed first or a limit is raised.
+  const plain = reuse.on && prepare === asItStands && !bump;
+  if (plain && last?.s === s && last.text === text) {
+    const { w, trace, from, rounds } = JSON.parse(last.answer) as Omit<Replay, 'c'> & { w: WorldState };
+    return { c: { s, ix: indexOf(s), w, ev: [], trace, bump }, trace, from, rounds };
+  }
+  const w = JSON.parse(text) as WorldState;
   const trace: Trace = { idle: [], loads: [], held: [], missed: [], spare: [], carbon: 0, broken: [], stalls: [], finished: [] };
   const c: Ctx = { s, ix: indexOf(s), w, ev: [], trace, bump };
   if (w.clock.phase === 'congress') w.clock.phase = 'dispatch';
@@ -40,6 +57,7 @@ export function replay(state: WorldState, s: Scenario, prepare: (c: Ctx) => void
     c.ev.length = 0;
     closeRound(c, workRound(c));
   }
+  if (plain) last = { s, text, answer: JSON.stringify({ w, trace, from, rounds }) };
   return { c, trace, from, rounds };
 }
 
@@ -437,7 +455,7 @@ export function comparisonOf(run: Replay, state: WorldState, draft: DraftTerms |
 
 /** A replay with a Congress draft adopted, or with the standing orders. */
 export function replayDraft(state: WorldState, s: Scenario, draft: DraftTerms | null): Replay {
-  return replay(state, s, (c) => { if (draft) enactDraft(c, draft, s.seats.map((x) => x.id), null); });
+  return replay(state, s, draft ? (c) => { enactDraft(c, draft, s.seats.map((x) => x.id), null); } : asItStands);
 }
 
 /** See CompareDraft in src/shared/sim.ts. */

@@ -37,7 +37,7 @@ capitalist player. The antagonist is the inheritance, the privileges the
 transition itself creates, and the errors honest communists make under
 pressure.
 
-## Two goals the design is judged by
+## Three goals the design is judged by
 1. **A problem you cannot pose under capitalism.** A railway company could
    solve a routing puzzle. The Congress must use a common surplus to abolish
    the compulsory work that sustains its own privileged districts, and then
@@ -45,6 +45,16 @@ pressure.
 2. **Fun first.** If a system teaches but drags, it is cut or redesigned. The
    test of a build is the first hour: by minute five each player has made a
    decision that changes what another player can do.
+3. **Make the right choice possible.** Some choices look impossible only
+   because nobody profits from them: grain for a city that cannot pay, a store
+   kept for a bad year, a well left to fill. The player makes such a choice,
+   finds what really stands in its way (trains, hands, stores, water, habit)
+   and builds the means to do it (owner, 2026-12-29). So the obstacle is always
+   a real one that work can remove, the cost is shown, and the game never says
+   that it cannot be afforded.
+   The hard trade-offs are between people and people, and between now and
+   later: help some today, or build what helps far more in five years (owner,
+   2026-12-29). Both sides are shown in people, with who carries the cost.
 
 ## Who the players are
 Each player leads a **delegation** to the Congress: a group of planning
@@ -444,6 +454,11 @@ line is the first sign (brief 10, correction 3). A good is added to
    - *What it changes:* where it is low, sites hoard, reports lean and envelopes
      pass. As it rises these fade, counts come true, and voluntary work becomes
      habit. That is also what lets system 7 retire its powers.
+   - *An order need not breed distrust (owner).* One that was explained, whose
+     burden was shared and whose result people saw makes the next order less
+     needed. One without these does the damage. With study, criticism and
+     office by turns, ordering fades because people do the work as their own.
+     Fewer orders needed each period is a sign of progress and is shown.
    - *It can be lost again,* faster than it was won. Pressure without conviction
      buys the right words and more hiding, never trust.
    - *Workers' control is needed and is not enough.* It changes what is hidden and
@@ -659,6 +674,17 @@ intensity may not rise to pay for it (Economic Problems, Yaroshenko, I). The ope
 is the denominator throughout, and a region that has left still counts.
 Nobody wins by dropping a region or by letting people die.
 
+**Life must be measurably better (owner, 2026-12-29).** Not getting worse is
+not enough. By the end each measure of life stands clearly better than at the
+opening, for every tracked group and not only on average: combined week, free
+time, strain at work, schooling, care within reach, food, and the state of
+land, water and air. Each is kept as its opening figure beside today's, so
+anyone can see what the plan changed. A measure may dip on the way when those
+who bear it agreed, and the dip is minuted with a date for making it good.
+Some stocks, such as deep groundwater, cannot recover within a short scenario:
+there the test is that the fall is clearly slower than under the old order,
+and the screen says so.
+
 **Crises are played through.** The delegation that suffers one keeps playing,
 and the dead, the lost herds, the damaged soil and the Congress minutes stay.
 Trust is not capped for good: it returns through delivered restitution.
@@ -835,7 +861,14 @@ Where the lead followed the co-designer's review (05) and where not.
 | A kibbutz, if one ever appears | Only with the land taken, the outside finance and the hired workers in the same view (owner, brief 10) | It was a settlement inside a settler-colonial project, not a neutral model. |
 | How a scenario varies, and how hard it is | Weather, water and trains vary from game to game and are forecast; a team whose human does nothing should usually lose; every seat has decisions of its own (owner) | The first tuned version was won by four bots every time, and the Junction won by pressing ready. |
 | May a week grow | A shorter week may grow to relieve a longer one, never past the opening average (owner) | The strict rule made both winning routes lose. This one shares the work. |
+| Grain above what the city needs | It feeds other cities or is held in a store, where dry grain keeps; feeding the others is part of winning, not a line at the end (owner, brief 11) | Full stores beside hungry people is the failure of the old order. Over 60 games maize was always the best summer crop, because extra grain fed nobody. |
+| Which crop is best | It differs from region to region and shifts as the climate changes (owner) | The answer for the Malwa in 2030 is not the answer for the Earth, or for 2060. |
 | Workshop and jig shop | Kept for the campaign, not in the grain line (owner) | Their gains come over years; in four they change nothing. |
+| Industries after grain | The power grid; railways, logistics and world supply chains; homes and cities; microchips (owner, 2026-12-29) | Not every player is won by grain. Each gets a brief with real places and numbers before any rule is written. |
+| Must every group's week get shorter | In a scenario of four years on one line the shortest weeks may hold steady while the longest come down. On the scale of the world every working group ends better than it began; the former owners lose their property and command, and that is meant (owner, 2026-12-29) | Where people cannot move and the time is short, uneven development does not even out. Over decades, with machines, training and movement, it must. |
+| What is designed first | How all the systems act on each other in the world campaign (docs/CAMPAIGN.md, a proposal), then scenarios cut out of that world (owner, 2026-12-29) | Industries researched one by one became a row of small games. |
+| Second, third and summer homes | Taken in the first year and given to those without a home (owner, 2026-12-29) | Engels's first measure, quoted in State and Revolution, ch. 4. |
+| Where work stands | The plan may move work to people, and not only people to work (owner, 2026-12-29) | Capital piled work where it paid. A plan can shorten the journey at both ends. |
 | Fronts and armed holdouts | A core system, in the campaign from the start, using the shared crews and stores (owner, against 05) | The old order does not leave quietly, and the withering of the state means nothing if nothing had to be defended. |
 | Ten systems | Nine, with contradictions moved into Congress and uneven development merged with the planet | 05 would defer most of them; the owner asked for one whole plan. |
 

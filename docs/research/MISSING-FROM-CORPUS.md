@@ -26,3 +26,5 @@ where these were missing.
   Feldman and Mahalanobis.
 - Foster and Saito on the metabolic rift. Vettese and Pendergrass, Half-Earth
   Socialism.
+- (2026-12-29) Xi Jinping, The Governance of China, and the recent five-year plans. Allende's speeches on the
+  nationalised plants. The campaign theory cites both cases from general knowledge only.

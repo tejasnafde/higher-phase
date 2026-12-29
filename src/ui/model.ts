@@ -52,6 +52,8 @@ export type Panel =
   /** What may come in a round, and what can be done about it. */
   | { kind: 'forecast'; condition: number; round: number }
   | { kind: 'desk' }
+  /** What the game opened with beside what holds now. */
+  | { kind: 'record' }
   | { kind: 'menu' }
   | { kind: 'typing'; field: 'name' | 'code' | 'save'; value: string };
 
@@ -114,7 +116,9 @@ export type Effect =
   | { type: 'settings'; settings: Settings }
   | { type: 'quit' }
   /** Closes the packaged game itself. */
-  | { type: 'shut' };
+  | { type: 'shut' }
+  /** Goes over to the new version that the packaged game has fetched. */
+  | { type: 'update' };
 
 export interface Result {
   model: Model;
@@ -149,6 +153,8 @@ export interface Env {
   saves: readonly SaveRow[];
   /** Something the room or the session has to say, or null. */
   problem: string | null;
+  /** What the packaged game says of a new version, or null. */
+  update?: string | null;
   /** Seats the game waits for. */
   waitingFor: readonly SeatId[];
   /** What lies under a point: a cell, one of its two steps, bare paper, or null for the open map. */

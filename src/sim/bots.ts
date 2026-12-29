@@ -16,6 +16,7 @@ import { amended, mustSign, qualifies, sessionAt } from './congress';
 import { comparisonOf, openings, replay, replayDraft, valueKits, type Replay } from './planner';
 import { backingOf, backingOfDraft, proposedBy } from './backing';
 import { answerTrains, askTrains, refuseTrains } from './dispatch';
+import { shareGrain } from './giving';
 import { answerAsks, build, sow, willBeReady } from './builders';
 import { Desk, firstDifference, judged, shareSpare, trainFor, type BotAct, type Judged } from './desk';
 import { balanceRota, siteNeeds } from './rota';
@@ -112,7 +113,8 @@ function openStores(d: Desk): void {
   if (!run.trace.missed.some((m) => m.round === round && d.regions.includes(m.region))) return;
   const lacks = new Set(run.trace.idle.flatMap((x) => (x.round === round && d.regions.includes(x.region) && x.cause.kind === 'good' ? [x.cause.good] : [])));
   for (const h of run.trace.held) {
-    if (h.round === round && h.purpose !== 'seed' && d.regions.includes(h.region) && lacks.has(h.good)) {
+    // The store of spare grain opens by itself.
+    if (h.round === round && h.site !== d.s.spare?.store.site && h.purpose !== 'seed' && d.regions.includes(h.region) && lacks.has(h.good)) {
       d.plan({ type: 'setReserve', site: h.site, good: h.good, amount: F(0), purpose: h.purpose });
     }
   }
@@ -133,13 +135,13 @@ function clearSeat(d: Desk, o: OrderState): void {
   }
 }
 
-/** The railheads that wait for a kit and that this delegation backs, with what decided it. */
-function proposals(d: Desk): { project: ProjectState; technique: number; reason: BotReason }[] {
+/** The railheads that wait for a kit, with what this delegation thinks of each: those it backs first. */
+function proposals(d: Desk): { project: ProjectState; technique: number; backs: boolean; reason: BotReason }[] {
   return (d.w.works?.projects ?? []).flatMap((project) => {
     const technique = project.what.kind === 'building' && project.kit === null ? proposedBy(d.c, project)?.technique ?? null : null;
     const view = technique === null ? null : backingOf(d, project);
-    return technique !== null && view?.backs ? [{ project, technique, reason: view.reason }] : [];
-  });
+    return technique !== null && view ? [{ project, technique, ...view }] : [];
+  }).sort((a, b) => Number(b.backs) - Number(a.backs));
 }
 
 /** Settles a kit, unless a Congress will: to a site it was promised to, or where it meets most need. */
@@ -160,11 +162,12 @@ function settleKits(d: Desk): void {
     // A promise is kept first. Then a railhead that somebody has proposed, if it stands up to being played ahead.
     const kept = promised?.kind === 'kit' ? values.find((v) => v.site === promised.site) : undefined;
     const railhead = kept ? null : proposals(d)[0];
-    const pick = kept ?? values.find((v) => v.site === railhead?.project.site && v.technique === railhead.technique) ?? values[0];
+    const pick = kept ?? values.find((v) => railhead?.backs && v.site === railhead.project.site && v.technique === railhead.technique) ?? values[0];
     if (!pick) continue;
     const train = trainFor(d.c, d.seat, pick.site, o.firstRound);
     if (!train) continue;
-    if (d.plan({ type: 'setKit', order: o.id, site: pick.site, technique: pick.technique, way: 'fitter', custody: w.commonRules.custody, service: train.service }, pick.site === railhead?.project.site ? railhead.reason : undefined)) {
+    const sent = pick.site === railhead?.project.site && pick.technique === railhead.technique;
+    if (d.plan({ type: 'setKit', order: o.id, site: pick.site, technique: pick.technique, way: 'fitter', custody: w.commonRules.custody, service: train.service }, railhead && sent === railhead.backs ? { decidedBy: 'kit', railhead: railhead.project.site, sent, because: railhead.reason } : undefined)) {
       const settled = d.w.orders.find((x) => x.id === o.id);
       if (settled) clearSeat(d, settled);
     }
@@ -232,6 +235,8 @@ function practice(d: Desk): void {
   fitWork(d);
   // Those who build have less to give elsewhere, so the weeks are fitted once more.
   if (build(d)) fitWork(d);
+  // Last of all what nobody on the line has a use for.
+  shareGrain(d);
   openStores(d);
   fillClasses(d);
   askTrains(d);

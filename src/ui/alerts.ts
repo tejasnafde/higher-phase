@@ -102,7 +102,7 @@ export function alertsOf(env: Game): Alarm[] {
     if (r.kind === 'kit') return scenario.goods.filter((g) => g.meansOfProduction).map((g) => g.id);
     return r.kind === 'crew' && r.skill !== null ? scenario.skills.flatMap((x) => (x.id === r.skill && x.good !== null ? [x.good] : [])) : [];
   };
-  const at = (round: number): string => (round === now ? 'now' : `in round ${roman(roundOfYear(scenario.length, round))}`);
+  const at = (round: number): string => (round === now ? 'now' : `in ${yearOf(scenario.length, round) === yearOf(scenario.length, now) ? `round ${roman(roundOfYear(scenario.length, round))}` : roundName(scenario.length, round)}`);
 
   for (const b of state.bands) if (b.status !== 'dissolved') {
     add({ kind: 'band', place: b.id, at: { kind: 'band', band: b.id }, urgency: 'now', own: own.includes(b.region), words: b.holds === null ? `${b.name} are under arms` : `${b.name} hold the line shut` });

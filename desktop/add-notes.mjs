@@ -11,7 +11,7 @@ export default function addNotes({ artifactPaths }) {
   copyFileSync(path.join(import.meta.dirname, 'notes-mac.txt'), notes);
   for (const zip of artifactPaths.filter((p) => /-mac-.*\.zip$/.test(p))) execFileSync('zip', ['-q', '-j', zip, notes]);
   rmSync(folder, { recursive: true });
-  // Made for an updater, which this game does not have.
+  // Made for electron-updater, which is not used here.
   for (const file of artifactPaths.filter((p) => p.endsWith('.blockmap'))) rmSync(file);
   return [];
 }

@@ -1,7 +1,7 @@
 // The week of each group by sex: assigned, household and care work side by
 // side, one block for one shift, against the week the game opened with.
 import { FIXED_ONE, div, fx, sub, sum, type Fixed } from '../../shared/fixed';
-import { averageOpeningWeek, weekPerCrew, weeksOver } from '../../shared/opening';
+import { averageOpeningWeek, nobodyWorse, weekPerCrew, weeksOver } from '../../shared/opening';
 import type { GroupState } from '../../shared/state';
 import type { GroupId, ProjectId, SiteId } from '../../shared/ids';
 import type { RotaLine, Sex, WorkKind } from '../../shared/terms';
@@ -96,7 +96,8 @@ export function weeksSheet(env: Game, m: Model, on: string | null): VNode {
       h('h3', null, `${fig(longest.shifts)} shifts`), h('p.when', null, `The longest week: ${groupName(env, longest.group)}, ${longest.sex}, ${regionName(env, env.scenario.groups[longest.group]!.region)}.`),
       h('p', null, `That is ${fig((longest.shifts * (env.scenario.rules.shiftHours / FIXED_ONE)) as Fixed)} hours. It was ${fig(mark)} shifts at the opening.`),
       target && target.kind === 'longestWeekCut' ? h('p.limit', null, h('span', null, 'To win'), h('b', null, `${fig(sub(mark, target.shifts))} at most.`)) : null,
-      env.scenario.win.conditions.some((c) => c.kind === 'longestWeekCut' || c.kind === 'groupWeekCut') ? h('p', null, `A week may grow to relieve a longer one, up to ${fig(averageOpeningWeek(env.scenario))} shifts, the average at the opening. One that opened above that may not be longer than it was.`) : null,
+      env.scenario.win.conditions.some((c) => c.kind === 'longestWeekCut' || c.kind === 'groupWeekCut') ? h('p', null, nobodyWorse(env.scenario) ? 'A week may grow for a time to relieve a longer one. In the last round nobody may work more than at the opening.' : `A week may grow to relieve a longer one, up to ${fig(averageOpeningWeek(env.scenario))} shifts, the average at the opening. One that opened above that may not be longer than it was.`) : null,
+      button('At the start, and now', { id: 'record', x: 40, y: 99, hint: 'What has changed in everybody\'s week, in meals, in water, and for other cities.', confirm: (mm) => openPanel(mm, { kind: 'record' }) }, on),
     ] : null));
 }
 

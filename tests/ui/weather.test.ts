@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../../src/shared/events';
 import { fx } from '../../src/shared/fixed';
 import type { SeatId } from '../../src/shared/ids';
-import { averageOpeningWeek, weeksOver } from '../../src/shared/opening';
+import { weeksOver } from '../../src/shared/opening';
 import { GROUP, LINE_WORK, SEAT, SERVICE, STRETCH } from '../../src/shared/scenarios/grain-line-ids';
 import { alertsOf } from '../../src/ui/alerts';
 import { GROUNDS } from '../../src/ui/dev/grounds';
@@ -198,7 +198,7 @@ describe('the week rule', () => {
     expect(p.text).toContain(words);
     expect(play().text).not.toMatch(/too many/);
     p.sheet('weeks');
-    expect(p.text).toContain(`up to ${fig(averageOpeningWeek(p.scenario!))} shifts`);
+    expect(p.text).toContain('In the last round nobody may work more than at the opening.');
     expect(p.text).toMatch(/too long/);
   });
 });

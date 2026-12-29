@@ -5,12 +5,12 @@ import { inSeason } from '../shared/calendar';
 import { FIXED_ONE, fromRaw, type Fixed } from '../shared/fixed';
 import type { SimEvent } from '../shared/events';
 import type {
-  GoodId, GroupId, PathId, ProcessId, ProjectId, RegionId, SeatId, ServiceId, SiteId, TechniqueId,
+  GoodId, GroundId, GroupId, PathId, ProcessId, ProjectId, RegionId, SeatId, ServiceId, SiteId, TechniqueId,
 } from '../shared/ids';
 import type { EcologyLine, ProcessDef, Scenario } from '../shared/scenario';
 import type { MinuteEntry, OrderState, WorldState } from '../shared/state';
 import type { Quantity } from '../shared/terms';
-import type { StallReason } from '../shared/works';
+import type { PlotDef, StallReason } from '../shared/works';
 import { built, builtKey, expectedCrews } from './buildings';
 
 /** The row at an index that must exist. */
@@ -62,8 +62,17 @@ export interface Index {
   seats: GoodId | null;
   /** Regions a service passes, in order. */
   stops: RegionId[][];
+  /** Every crop a site could bring in, with the seasons of the work that gives it. */
+  crops: { site: SiteId; good: GoodId; seasons: number[][] }[];
+  /** The plots of each ground, in the order of the map. */
+  plotsOn: PlotDef[][];
+  /** Grounds with a plot on which a site has work that is lost to what stands there, by site. */
+  yieldsOn: GroundId[][];
   recipes: Map<string, Recipe[]>;
 }
+
+/** Whether what a process makes of a good is a crop: the weather bears on it. */
+export const isCrop = (s: Scenario, process: ProcessId, good: GoodId): boolean => (s.conditions ?? []).some((d) => d.steps.some((x) => x.effects.some((e) => e.kind === 'yield' && e.process === process && e.good === good)));
 
 const indexes = new WeakMap<Scenario, Index>();
 
@@ -118,6 +127,12 @@ export function indexOf(s: Scenario): Index {
       : p.inputs.map((i) => i.good).filter((g) => at(s.goods, g).lasts === 'stored' && (p.sows === true || leadsTo(p, g))))),
     seats: s.goods.find((g) => g.source === 'passengerSeats')?.id ?? null,
     stops: s.services.map((v) => stopsAlong(s, v.from, v.route) ?? [v.from]),
+    crops: s.sites.flatMap((x) => s.goods.flatMap((g) => {
+      const from = x.capacity.map((r) => at(s.processes, r.process)).filter((p) => isCrop(s, p.id, g.id) && makes(p, g.id));
+      return from.length > 0 ? [{ site: x.id, good: g.id, seasons: from.map((p) => p.season) }] : [];
+    })),
+    plotsOn: (s.map?.grounds ?? []).map((g) => (s.map?.plots ?? []).filter((p) => p.ground === g.id)),
+    yieldsOn: s.sites.map((x) => (s.map?.plots ?? []).filter((p) => p.yields.some((y) => y.site === x.id)).map((p) => p.ground)),
     recipes: new Map(),
   };
   indexes.set(s, index);

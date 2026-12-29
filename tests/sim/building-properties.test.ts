@@ -26,6 +26,8 @@ function aBuildAct(w: WorldState, d: Dice): { seat: SeatId; act: BuildAct } {
   const seat = d.pick(s.seats).id;
   const mine = works.projects.filter((p) => w.regions[s.sites[p.site]!.region]!.seat === seat);
   const project = (d.chance(0.9) ? d.pick(mine.length > 0 ? mine : works.projects) : undefined)?.id ?? (d.upTo(40) as ProjectState['id']);
+  const at = works.projects.find((p) => p.id === project)?.what;
+  const takes = (at?.kind === 'building' ? map.buildingTypes[at.type]! : at?.kind === 'line' ? map.lineWorks[at.work]! : null)?.stages.flatMap((x) => x.goods.map((q) => q.good)) ?? [];
   const ground = d.pick(map.grounds.filter((g) => w.regions[g.region]!.seat === seat));
   const people = d.pick(s.groups.filter((g) => g.region === ground.region));
   const crew = { group: people.id, sex: d.pick(['women', 'men'] as const), shifts: fx(d.upTo(12)) };
@@ -43,7 +45,8 @@ function aBuildAct(w: WorldState, d: Dice): { seat: SeatId; act: BuildAct } {
     () => ({ type: 'demolish', what: d.chance(0.7) ? { kind: 'building', building: d.pick(works.buildings).id } : { kind: 'track', track: d.pick(works.tracks).id } }),
     () => ({ type: 'setBuildingUse', building: d.pick(works.buildings).id, use: d.chance(0.5) ? null : 0 }),
     () => ({ type: 'setRoute', service: d.pick(s.services).id, route: d.pick(s.services).route }),
-    () => ({ type: 'askForGoods', project, from: d.pick(s.seats).id, good: d.pick(WATCHED), amount: fx(1) }),
+    // A wrong ask is refused, and most random ones are wrong: this one is put to somebody else, for something the work takes.
+    () => ({ type: 'askForGoods', project, from: d.pick(s.seats.filter((x) => x.id !== seat)).id, good: d.pick(takes.length > 0 ? takes : WATCHED), amount: fx(1) }),
   ];
   return { seat, act: d.pick(acts)() };
 }
