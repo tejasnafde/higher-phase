@@ -156,6 +156,10 @@ thousand cells grouped into planning regions. Every source is listed in
 `THIRD-PARTY.md`.
 
 ## Release
+**No public release until the owner has played several games of both modes, the scenarios
+and the global campaign (owner, 2026-12-29).** Until then no version tag, no GitHub release
+and no key for signing updates. Test packages go to the owner's own machines only.
+
 `desktop/README.md` says how the Windows and macOS packages are made, here or by
 GitHub Actions. None is signed with a paid certificate yet, so both systems warn
 at the first start.
