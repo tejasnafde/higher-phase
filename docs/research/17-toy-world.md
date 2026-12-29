@@ -14,7 +14,7 @@ version two, behaves. They are not forecasts, and they do not test the politics 
    never ends that far behind the plan.
 4. **Of the three cures, only blows that last and differ help.** They open a gap of 0.30 hours. Sharper dependence between
    places and scarce parts and carriage do not.
-5. **Two of eleven tests pass, eight fail, and one of the two passes nearly by definition** (see 8 and 11 below).
+5. **Two of eleven tests pass, nine fail, and one of the two passes nearly by definition** (see 8 and 11 below).
 6. **The main cause is probably that every road ends in the same place.** The goals say what must stand everywhere, so all
    good players build the same world. Their works differ in 4 percent of places. The test asks for a third.
 
