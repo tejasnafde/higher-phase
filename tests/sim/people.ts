@@ -72,6 +72,21 @@ const roof = (shifts: number) => (sim: Sim): Step[] => put(sim, SEAT.plain, BUIL
 
 /** Before the monsoon it sees to it that maize is planted and not paddy. */
 const maize: Person = (sim) => (sim.state.clock.round % 4 === 1 && sim.state.planned.runs.some((r) => r.process === PROCESS.paddy && r.byRound.some((n) => n > 0)) ? otherCrop : []);
+/** The crops a person can hold to whatever the forecast says, by the part of the fields under paddy. */
+export const HELD = { paddy: 1, maize: 0, half: 0.5 } as const;
+/** Sees to it, before each summer, that this part of the fields is paddy and the rest maize. Null leaves it to the daily work, which weighs the forecast. */
+const holds = (part: number | null): Person => (sim) => {
+  if (part === null || sim.state.clock.round % 4 > 1) return [];
+  return ([[PROCESS.paddy, part], [PROCESS.otherCrop, 1 - part]] as const).flatMap(([process, n]): Step[] => (sim.state.planned.runs.find((r) => r.process === process)!.byRound[1] === fx(n) ? []
+    : [{ seat: SEAT.plain, act: { type: 'setRuns', site: SITE.fields, process, byRound: [0, n, 0, 0].map(fx) } }]));
+};
+/** The daily work once more after the crop is held to, for the hands it needs, and without its own mind about the crop. */
+const handsFor = (part: number | null): Person => (sim) => (part === null ? [] : chores(SEAT.plain)(sim).filter(({ act }) => act.type === 'setRota'));
+/** A careful Plain by either route, holding to one crop or answering the forecast. */
+export const sowing = (route: 'kitchens' | 'railhead', part: number | null): Person[] => [
+  ...(route === 'railhead' ? proposesRailhead : [inRound({ 0: roof(4) })]), (sim) => chores(SEAT.plain)(sim).filter(({ act }) => part === null || act.type !== 'setRuns' || act.site !== SITE.fields || act.process > PROCESS.otherCrop), holds(part), handsFor(part),
+];
+
 /** In the first year and a half the Harbour lets a load wait in the round in which goods for a building are due at the mandi, so that hands are free to unload them. */
 const makesWay: Person = (sim) => {
   const { clock, orders } = sim.state;

@@ -642,11 +642,11 @@ ahead of time, since a train is late or it is not. What is worked by hand
 the way a train takes. Its gangs may lay a siding in another district, and repair a
 damaged stretch even after a Congress that agreed nothing.
 
-**Who can win.** From `SWEEP=30 corepack pnpm exec vitest run
+**Who can win.** From `SWEEP=1-30 corepack pnpm exec vitest run
 tests/sim/grain-line-sweep.test.ts --silent=false`; the suite plays a small sample. The
 scripts of the careful people are in `tests/sim/people.ts`: each does the daily work as a
 bot would, and adds the one or two things that a bot does not settle with the others. The
-game was tuned on seeds 1 to 30. Seeds 31 to 60 (`SWEEP_FROM=31`) are for checking only.
+game was tuned on seeds 1 to 30. Seeds 31 to 60 (`SWEEP=31-60`) are for checking only.
 Games won of 30, on 2026-12-28:
 
 | Who plays | Target | Seeds 1 to 30 | Seeds 31 to 60 |
