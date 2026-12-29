@@ -1,6 +1,13 @@
-parts ring 4
-bots ring 6
-play ring 6
-profile ring 4
-long ring 4
-play mesh 4
+[4]
+profile ring 3 926b214
+profile ring 3 139da03
+profile ring 3 -
+profile ring 3 926b214
+profile ring 3 139da03
+profile ring 3 -
+profile ring 3 926b214
+profile ring 3 139da03
+profile ring 3 -
+hashes ring 3 926b214
+hashes ring 3 139da03
+hashes ring 3 -
