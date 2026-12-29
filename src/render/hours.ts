@@ -21,5 +21,6 @@ export function setHour(stage: Stage, name: HourName): void {
   (u.uSun?.value as Vector3).copy(sunDirection(...h.sun));
   for (const [key, c] of [['uSunColour', h.light], ['uSkyTop', h.top], ['uSkyEdge', h.edge], ['uFarOff', h.off], ['uGlow', h.glow], ['uBounce', h.bounce]] as const) (u[key]?.value as Color).setRGB(...c);
   (u.uHaze as { value: number }).value = h.haze;
+  (u.uLamps as { value: number }).value = h.lamps ? (name === 'dusk' ? 1.5 : 2.6) : 0;
   for (const s of stage.shadows) { s.radius = 0; s.stale = true; }
 }

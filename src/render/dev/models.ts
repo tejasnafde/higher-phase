@@ -5,6 +5,7 @@
 import { BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, SphereGeometry, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import type { Pose } from '../camera';
 import { slantAt } from '../camera';
+import { Glow } from '../lamps';
 import { HOURS, isHour, setHour, type HourName } from '../hours';
 import { skyMaterial } from '../material';
 import type { Dress, Plume } from '../models/campaign';
@@ -57,6 +58,8 @@ let laid: Mesh[] = [];
 const lay = (g: BufferGeometry, material: ShaderMaterial, order = 0, casts = false): void => {
   for (const [scene, m] of casts ? [[stage.ground, material], [stage.shades[0], palette.pair('solid').shadow]] as const : [[stage.ground, material]] as const) { const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = order; scene.add(mesh); laid.push(mesh); }
 };
+/** Puts the lamps of the scene out. */
+let dark: (() => void) | null = null;
 let tags: { el: HTMLElement; x: number; y: number; z: number }[] = [];
 const triangles = (key: ModelKey, lod: number): number => (modelOf(key).lods[lod]?.geometry.index?.count ?? 0) / 3;
 
@@ -92,6 +95,9 @@ function show(scene: Scene): void {
     tags.push({ el, ...to(0, piece.d / 2 + 4), y: s.y ?? 0 });
   }
   for (const [key, list] of stands) scatter.add(key, modelOf(key), list);
+  dark?.();
+  dark = null;
+  if (lamps) { const glow = new Glow({ x0: -900, z0: -700, x1: 900, z1: 700 }); for (const [key, list] of stands) glow.stand(key, list); dark = stage.lamps.add(glow); }
   const ground = new Solid();
   scene.ground(ground);
   lay(ground.build(), palette.pair('solid').picture, 0, true);

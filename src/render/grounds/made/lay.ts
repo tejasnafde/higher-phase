@@ -5,6 +5,7 @@ import { chance, type Chance } from '../../chance';
 import { blocks, pave, wall } from '../common';
 import { kitFor, lotOf, type Plan, roadway, TRACK_Y, trackbed, type Kit, type Layout } from '../../lay';
 import type { Strip } from '../../models/landmarks';
+import { POLE_HANGS, strung, turnOfLine } from '../../models/power';
 import { pieceOf, type PieceKey } from '../../models/pieces';
 import type { Flat, Rect } from '../../place';
 import { split, type Parcel } from '../../plain/parcels';
@@ -15,7 +16,7 @@ import { DWELL, GRASSLAND, LOOKS, TRAIN, type Blocks, type Dwell, type Look } fr
 import { carriedOn, trackOf } from './line';
 import { DYKE, heighten, type High } from './high';
 import { bend } from './bend';
-import { bowOf } from '../../scatter';
+import { bowOf, type Stand } from '../../scatter';
 import { noise } from '../../relief';
 import { lot, OUT, smooth, widen, type P2, type WideGround } from './wide';
 
@@ -177,6 +178,27 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
       from = i;
     }
   }
+  // Lamps stand on one side of the streets where people live, and none where only the poor do: nobody ever paid for one there.
+  const poles: Stand[][] = [];
+  for (const { pts, half, main } of routes) {
+    let row: Stand[] = [];
+    const end = (): void => { if (row.length > 1) poles.push(row); row = []; };
+    pts.forEach(([x, z], i) => {
+      if (i % 4 !== 2) return;
+      const [a, b] = [pts[Math.max(0, i - 1)]!, pts[Math.min(pts.length - 1, i + 1)]!];
+      const [cx, cy] = [Math.floor(x / CELL), Math.floor(z / CELL)];
+      const beside = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([p, q]) => [L(cx + p!, cy + q!), M(cx + p!, cy + q!)] as const);
+      const served = beside.some(([c, k]) => c === 'y' || k === 'u' || (c === 'h' && k !== 'p' && (main || k !== 'v')));
+      if (!served || byTrack(x, z, 24) || wide.wet(x, z) > 0.3) { end(); return; }
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const off = half + 2.3;
+      const at = { x: x - ((b[1] - a[1]) / l) * off, z: z + ((b[0] - a[0]) / l) * off };
+      const s: Stand = { ...at, y: 0, turn: turnOfLine({ x: a[0], z: a[1] }, { x: b[0], z: b[1] }) };
+      row.push(s);
+    });
+    end();
+  }
+  for (const row of poles) for (const [i, s] of row.entries()) { put(look.snow || profile.climate === 'savanna' ? 'power.poleWood' : 'power.poleConcrete', s); const list = kit.stands.get(look.snow || profile.climate === 'savanna' ? 'power.poleWood' : 'power.poleConcrete')!; row[i] = list[list.length - 1]!; }
   const nearRoad = new Map<string, Rect[]>();
   for (const r of roadsNear) { const k = `${Math.floor((r.x0 + r.x1) / 200)},${Math.floor((r.z0 + r.z1) / 200)}`; const list = nearRoad.get(k); if (list) list.push(r); else nearRoad.set(k, [r]); }
 
@@ -551,6 +573,8 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
       s.y = (s.y ?? 0) + y;
     }
   }
+  // The wire between the poles, now that they stand where they stand.
+  for (const row of poles) for (let i = 1; i < row.length; i += 1) { const [a, b] = [row[i - 1]!, row[i]!]; if (Math.hypot(b.x - a.x, b.z - a.z) < 90) kit.spans.push(...strung(POLE_HANGS, a, b, 0.02)); }
   for (const p of layout.puffs) p.y += p.way ? high.way(p.x - ox, p.z - oz) : land(p.x, p.z);
   for (const q of layout.ponds) q.y += Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => land(q.x + Math.cos((k * Math.PI) / 4) * q.rx * 0.9, q.z + Math.sin((k * Math.PI) / 4) * q.rz * 0.9)), land(q.x, q.z) + 1);
   layout.hills = { relief, ox, oz, bent, way: high.way, rail: high.rail, over: { x0: -300, z0: -300, x1: W + 300, z1: D + 300 }, rock: look.snow ? '#7d7a76' : profile.climate === 'highland' ? '#94705a' : look.lush > 0.5 ? '#6f6a58' : '#97805f', bare: look.lush > 0.5 && !look.snow ? 0.3 : 0.9, ...(look.snow ? { snow: { from: -20, to: -10, roofs: 0.85 } } : profile.key === 'andeanMine' ? { snow: { from: 400, to: 520, roofs: 0 } } : {}) };
@@ -637,6 +661,8 @@ function works(m: MadeGround, kit: Kit, look: Look, dwell: Dwell, s: Site): void
       if (heap) { const h = rnd.span(5, 9); big.paint(heap, 'ballast').lathe(x + ox, 0, z + oz, [[h * 1.8, 0], [h * 0.9, h * 0.62], [0, h]], 12); continue; }
       put(key === 'riverWorks' ? rnd.of(['works.steelBayA', 'works.steelBayB']) : key === 'megacityEdge' || key === 'islandChips' ? 'port.shed' : rnd.of(['mandi.stackBlack', 'mandi.stackBlue', 'mandi.stackOpen', 'mandi.heap']), { x, z, y: 0.05, turn: rnd.of([0, 180]), ...(key === 'megacityEdge' || key === 'islandChips' ? { size: [0.6, 0.55, 0.8] as const } : {}) });
     }
+    // The yard is worked at night too, under masts.
+    for (let z = r.z0 + 45; z < r.z1 - 20; z += 95) for (let x = r.x0 + 41; x < r.x1 - 20; x += 95) if (kit.free(x - 3, z - 3, x + 3, z + 3)) put('mandi.mast', { x, z, y: 0.05 });
     for (let i = 0; i < 24; i += 1) kit.person(rnd.of(['manWorks', 'womanWorks', 'loader', 'womanBends']), rnd.span(r.x0, r.x1), rnd.span(r.z0, r.z1), rnd.span(0, 360));
   }, 'y');
   // Works that were given up: roofless walls, rubble, and what has seeded itself.

@@ -46,7 +46,7 @@ mat2 spin(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 
 // iWalk: metres of the way, metres a second (or strokes, standing), where in it, stride in metres. Wheels have no
 // stride; below nought it says how their way is bent; see bowOf in scatter.ts.
-void placed(out vec4 world, out vec3 n) {
+void placed(out vec4 world, out vec3 n, out float foot) {
   vec3 p = position;
   n = normal;
   mat4 m = modelMatrix;
@@ -114,6 +114,7 @@ void placed(out vec4 world, out vec3 n) {
   }
   #endif
   world = m * vec4(p, 1.0);
+  foot = m[3].y;
   // Who goes over hills goes up and down with them.
   if (gone_ > 0.0) world.y += highAt((m * vec4(aside_, 0.0, gone_, 1.0)).xz) - highAt(m[3].xz);
   #ifdef CROP
@@ -141,6 +142,7 @@ varying vec3 vNormal;
 varying vec2 vUv;
 varying vec3 vTone;
 varying float vOpen;
+varying float vAbove;
 flat varying float vLayer;
 #ifdef RELIEF
 varying vec3 vSkin;
@@ -153,11 +155,23 @@ flat varying vec3 vBears;
 void main() {
   vec4 world;
   vec3 n;
-  placed(world, n);
+  float foot;
+  placed(world, n, foot);
   #ifdef RELIEF
   vSkin = bend.xzy;
   #endif
   vAt = world.xyz;
+  // Over the ground it stands on, for the light of lamps. Fields and land are the ground.
+  vAbove = 0.0;
+  #if !defined(CROP) && !defined(LAND)
+  if (uLamps > 0.0) {
+    #ifdef USE_INSTANCING
+    vAbove = world.y - foot;
+    #else
+    vAbove = world.y - highAt(world.xz);
+    #endif
+  }
+  #endif
   vNormal = n;
   vUv = uv;
   vec3 paint = tone.rgb * tone.rgb;
@@ -205,6 +219,7 @@ varying vec3 vNormal;
 varying vec2 vUv;
 varying vec3 vTone;
 varying float vOpen;
+varying float vAbove;
 flat varying float vLayer;
 #ifdef CROP
 flat varying vec2 vDrill;
@@ -582,6 +597,7 @@ void main() {
   #endif
 
   vec3 light = uSunColour * lit * shade + ambientOn(face) * open;
+  if (uLamps > 0.0) light += lampsOn(vAt, face, vAbove);
   vec3 c = body * light;
   #ifndef LEAVES
   vec3 half_ = normalize(toEye + uSun);
@@ -597,6 +613,17 @@ void main() {
   #ifdef PLAIN
   // A lamp that burns.
   if (vLayer > 27.5) c = paint * 5.0;
+  // Of panes that have no lights of their own some burn, bay by bay.
+  else if (uLamps > 0.0 && vLayer > 25.5 && vLayer < 26.5) {
+    // The same in a wall painted with windows: only the glass, and from far off its share of the wall.
+    vec3 one_ = vec3(floor(vUv), dot(floor(vAt.xz / 19.0), vec2(1.0, 7.0)));
+    float glass = mix(1.0 - smoothstep(0.13, 0.2, look.g), 0.12, smoothstep(450.0, 1500.0, far));
+    if (fract(sin(dot(one_, vec3(12.9898, 78.233, 37.719))) * 43758.5453) > 0.62) c += vec3(0.95, 0.52, 0.22) * 1.1 * glass;
+  }
+  else if (uLamps > 0.0 && vLayer > 26.5 && abs(n.y) < 0.5) {
+    vec3 bay = floor(vAt / vec3(3.7, 3.1, 3.7) + 0.13);
+    if (fract(sin(dot(bay, vec3(12.9898, 78.233, 37.719))) * 43758.5453) > 0.7) c += vec3(0.95, 0.5, 0.2) * (0.35 + look.g);
+  }
   #endif
   #ifdef SEA
   if (drowned > 0.0) c = deepSea(vAt.xz);
@@ -629,7 +656,8 @@ flat varying float vLayer;
 void main() {
   vec4 world;
   vec3 n;
-  placed(world, n);
+  float foot;
+  placed(world, n, foot);
   vUv = uv;
   vLayer = floor(tone.a * 255.0 + 0.5);
   gl_Position = projectionMatrix * viewMatrix * world;

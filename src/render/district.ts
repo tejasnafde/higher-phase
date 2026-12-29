@@ -3,6 +3,7 @@
 // and it is taken out of the picture when the camera is far from it.
 import { BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Material, type Object3D } from 'three';
 import type { Heights } from './heights';
+import { burns, Glow } from './lamps';
 import { unbent, type Hilly, type Layout, type Puff, type Sheet, type Town } from './lay';
 import { wires } from './models/landmarks';
 import type { Palette } from './palette';
@@ -263,6 +264,8 @@ export class District {
   /** The land it stands on, where that is not flat, and its place among the stage's heights. */
   private hills: Hilly | undefined;
   private high = -1;
+  /** Puts its lamps out for good. */
+  private dark: (() => void) | null = null;
   constructor(private readonly stage: Stage, private readonly palette: Palette, private readonly area: Rect, private readonly onRails = false) {
     this.scatter = new Scatter(stage, palette);
   }
@@ -328,14 +331,21 @@ export class District {
     for (const w of plan.sheets ?? []) this.show(shored(w), { sea: p.deep, river: p.river, canal: p.canal }[w.kind], undefined, 6);
     for (const q of plan.ponds) this.show(pool(q), p.still);
     yield;
+    const glow = this.stage.lamps.burn ? new Glow(plan.map.area) : null;
     for (const [key, list] of plan.stands) {
       const always = list.filter((s) => !s.when);
       this.scatter.add(key, modelOf(key), always);
       this.stand(key, always);
       // Who works in the fields comes and goes with the season, and is kept apart: only they have to be asked.
       this.scatter.add(key, modelOf(key), list.filter((s) => s.when));
+      if (glow) {
+        glow.stand(key, always);
+        // In one house of eight nobody is at home, or they sleep.
+        if (burns(key)) this.scatter.add(`lit.${key}`, modelOf(`lit.${key}`), always.flatMap((s) => (((s.own ?? 0.5) * 7.3) % 1 < 0.12 ? [] : [{ ...s, colour: '#ffffff', own: 0.5 }])));
+      }
       yield;
     }
+    if (glow) this.dark = this.stage.lamps.add(glow);
     if (plan.spans.length > 0) this.show(wires(plan.spans), p.wire, undefined, 20);
     if (plan.puffs.length > 0) this.show(puffs(plan.puffs), p.puff, undefined, 21).frustumCulled = false;
     this.turn(this.at);
@@ -383,6 +393,7 @@ export class District {
     if (seen) this.scatter.fill(this.stage.camera, GRADES[this.stage.quality].reach);
   }
   dispose(): void {
+    this.dark?.();
     if (this.high >= 0) this.stage.heights.take(this.high);
     this.scatter.dispose();
     for (const o of this.own) { o.mesh.removeFromParent(); o.geometry.dispose(); }

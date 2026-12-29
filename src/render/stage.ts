@@ -9,6 +9,7 @@ import {
 import { eyeOf, LENS, type Pose } from './camera';
 import { followFold, type Fold } from './fold';
 import { Heights } from './heights';
+import { Lamps } from './lamps';
 import { createLight, type Light } from './light';
 import { GRADES, Pace } from './pace';
 import type { RenderQuality } from '../shared/render';
@@ -108,6 +109,8 @@ export class Stage {
   readonly shadows = [new ShadowMap(GRADES.medium.shadow), new ShadowMap(GRADES.medium.shadow)] as const;
   /** The land of grounds that have hills. */
   readonly heights = new Heights();
+  /** The light of lamps on each ground, while they burn. */
+  readonly lamps: Lamps;
   /** Where the folded line lies on the Earth; null when it lies nowhere. */
   fold: Fold | null = null;
   setFold(fold: Fold | null): void {
@@ -159,6 +162,7 @@ export class Stage {
     this.renderer.setClearColor(new Color(0, 0, 0), 1);
     this.light = createLight(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
     Object.assign(this.light.uniforms, this.heights.uniforms);
+    this.lamps = new Lamps(this.light.uniforms);
     for (const s of [this.scene, ...this.shades, this.movers, this.flat]) s.matrixWorldAutoUpdate = false;
     this.scene.add(this.ground);
     this.cornerPass = new ShaderMaterial({
@@ -362,6 +366,7 @@ export class Stage {
     this.pixel.value = (2 * Math.tan((LENS * Math.PI) / 360)) / this.height;
     const u = this.light.uniforms;
     (u.uEye?.value as Vector3).copy(this.camera.position);
+    this.lamps.see(pose.at.x, pose.at.z);
     const sun = u.uSun?.value as Vector3;
     const a = (pose.heading * Math.PI) / 180;
     const wide = Math.max(1, this.camera.aspect / 1.6);
