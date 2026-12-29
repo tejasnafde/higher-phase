@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 const root = process.argv[2];
 const rows = new Map();
-for (const dir of readdirSync(root).sort()) {
+for (const dir of readdirSync(root).sort((a, b) => a.match(/(\d+)-\d+$/)[1] - b.match(/(\d+)-\d+$/)[1])) {
   const set = Number(dir.match(/(\d+)-\d+$/)[1]) <= 30 ? 0 : 1;
   for (const line of readFileSync(join(root, dir, 'part.txt'), 'utf8').split('\n')) {
     const who = line.match(/^SWEEP (.+): (\d+) of (\d+) won; lost ?(.*)$/);
