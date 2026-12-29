@@ -202,8 +202,6 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(vite@8.4.6)
 
-  desktop: {}
-
   signal: {}
 
 packages:

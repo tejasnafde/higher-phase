@@ -1,0 +1,55 @@
+appId: dev.tn07.higherphase
+productName: Higher Phase
+directories:
+  output: ../release
+files:
+  - main.mjs
+  - preload.cjs
+  - report.mjs
+  - build-info.json
+  - from: ../dist
+    to: dist
+    filter: ['**/*', '!**/*.map']
+extraResources:
+  - { from: ../LICENSE.md, to: licences/LICENSE.md }
+  - { from: ../LICENSES, to: licences }
+  - { from: ../THIRD-PARTY.md, to: licences/THIRD-PARTY.md }
+  # The build drops three's notice and the fonts' licences, which have to travel with them.
+  - { from: ../node_modules/three/LICENSE, to: licences/three.txt }
+  - { from: ../src/ui/fonts, to: licences, filter: ['OFL-*.txt'] }
+  - { from: node_modules/electron/dist/LICENSE, to: licences/electron.txt }
+  - { from: node_modules/electron/dist/LICENSES.chromium.html, to: licences/chromium.html }
+# Nothing here is compiled.
+npmRebuild: false
+electronLanguages: [en, en-US]
+artifactName: HigherPhase-${version}-${os}-${arch}.${ext}
+publish: null
+# Lays the notes for testers beside the app in the Mac zips.
+afterAllArtifactBuild: ./add-notes.mjs
+
+# No paid signature. Apple silicon refuses code with none at all, so the app
+# gets an ad-hoc one ('-'), which names nobody.
+mac:
+  target: [{ target: zip, arch: [arm64, x64] }]
+  category: public.app-category.strategy-games
+  icon: icons/icon-mac.png
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  extendInfo:
+    NSLocalNetworkUsageDescription: Rooms with friends in the same house are found over your own network.
+
+win:
+  target:
+    - { target: zip, arch: x64 }
+    - { target: nsis, arch: x64 }
+  icon: icons/icon-win.png
+  extraFiles:
+    - { from: notes-windows.txt, to: READ ME FIRST.txt }
+nsis:
+  artifactName: HigherPhase-${version}-win-${arch}-setup.${ext}
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  differentialPackage: false

@@ -1,0 +1,50 @@
+HIGHER PHASE - test version for Windows (64-bit)
+
+You do not need the internet or an administrator to play with bots.
+
+
+OPEN THE GAME
+From the zip:
+1. Right-click the zip file and choose "Extract All". Open the new folder.
+   Do not start the game from inside the zip.
+2. Double-click "Higher Phase".
+From the installer: double-click it and follow it. The game is then in the
+Start menu.
+
+Windows may show a blue box: "Windows protected your PC". It does that for
+every program without a paid signature. Click "More info", then "Run anyway".
+If there is no "Run anyway", right-click the file you downloaded, choose
+Properties, tick "Unblock", click OK, and start again from step 1.
+
+
+PLAY
+Choose "Play with bots", then "Begin". Use the mouse, the keyboard or a
+controller.
+
+
+FULL SCREEN
+The game opens in full screen. Press F11 or Alt+Enter for a window, and the
+same again for full screen. It remembers what you chose.
+
+
+QUIT
+On the title page, click "Quit" at the bottom right.
+In a game, click "Menu" at the bottom right, or press M. "Save this game" keeps
+it. "Leave the game" goes to the title page, and "Quit" is there.
+Alt+F4 closes the game at any time, without saving.
+
+
+IF SOMETHING IS WRONG
+Press F8 while you can see the problem. A file named
+higher-phase-report-(date).zip appears on your desktop. Send it to us with a
+line about what you were doing. It holds a picture of the game, a log, and the
+names of your graphics card, processor and Windows version. It does not hold
+your name or your files, and nothing is sent by itself.
+
+If the game closed by itself, start it again and press F8 on the title page:
+the report also holds the log of the time before.
+
+
+REMOVE THE GAME
+Delete the folder, or uninstall it in Settings, Apps. Saved games and the log
+are in %APPDATA%\Higher Phase, which you can delete too.

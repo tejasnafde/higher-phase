@@ -1,0 +1,57 @@
+HIGHER PHASE - test version for macOS
+
+You do not need the internet or an administrator to play with bots.
+
+Take the file for your Mac. To see which it is, open the Apple menu and choose
+"About This Mac".
+  mac-arm64   the chip is an Apple M1 or later
+  mac-x64     the processor is from Intel
+
+
+OPEN THE GAME
+1. Double-click the zip file, then drag "Higher Phase" into Applications.
+2. Double-click "Higher Phase". macOS stops it the first time, as it does with
+   every app without a paid signature. Click "Done", not "Move to Trash".
+3. Open System Settings, Privacy & Security. Scroll down to the line about
+   Higher Phase and click "Open Anyway". You do this only once.
+   On macOS 14 or older: right-click the app, choose "Open", then "Open" again.
+
+If macOS says the app "is damaged", open Terminal, type the line below with a
+space at the end, drag the app into the window, and press Return:
+  xattr -dr com.apple.quarantine 
+Do this only with a copy that came straight from us.
+
+
+PLAY
+Choose "Play with bots", then "Begin". Use the mouse, the keyboard or a
+controller.
+
+
+FULL SCREEN
+The game opens in full screen. Press Ctrl+Cmd+F for a window, and the same
+again for full screen. It remembers what you chose.
+
+
+QUIT
+On the title page, click "Quit" at the bottom right.
+In a game, click "Menu" at the bottom right, or press M. "Save this game" keeps
+it. "Leave the game" goes to the title page, and "Quit" is there.
+Cmd+Q closes the game at any time, without saving.
+
+
+IF SOMETHING IS WRONG
+Press F8 while you can see the problem (on most Mac keyboards, hold Fn and
+press F8). Or move the mouse to the top of the screen and choose Help, "Save a
+Report". A file named higher-phase-report-(date).zip appears on your desktop;
+if macOS asks whether the game may use the Desktop folder, allow it. Send the
+file to us with a line about what you were doing. It holds a picture of the
+game, a log, and the names of your graphics card, processor and macOS version.
+It does not hold your name or your files, and nothing is sent by itself.
+
+If the game closed by itself, start it again and save a report on the title
+page: it also holds the log of the time before.
+
+
+REMOVE THE GAME
+Drag the app to the Trash. Saved games and the log are in
+~/Library/Application Support/Higher Phase, which you can delete too.

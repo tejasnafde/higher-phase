@@ -1,7 +1,23 @@
 {
   "name": "higher-phase-desktop",
+  "productName": "Higher Phase",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "license": "SEE LICENSE IN ../LICENSE.md"
+  "description": "A strategy game about planning a whole planet for use and not for profit",
+  "author": "Higher Phase contributors",
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "packageManager": "pnpm@12.31.0",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "node build-info.mjs && electron .",
+    "mac": "node build-info.mjs && electron-builder --mac --publish never",
+    "win": "node build-info.mjs && electron-builder --win --x64 --publish never",
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  }
 }
