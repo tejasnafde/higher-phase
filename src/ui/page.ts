@@ -43,7 +43,7 @@ export const placeOf = (m: Model): string => { const p = m.panels[m.panels.lengt
 export function radialItems(env: Env, m: Model): { word: string; note?: string; act: (m: Model) => Result }[] {
   if (!inGame(env)) return [];
   const game = env;
-  const desk = { word: deskOf(m).commands.length > 0 ? 'Adopt the plan' : 'The desk', act: (mm: Model): Result => (deskOf(mm).commands.length > 0 ? adopt(mm, game) : openPanel(mm, { kind: 'desk' })) };
+  const desk = { word: deskOf(m).commands.length > 0 ? 'Send draft' : 'Your draft', act: (mm: Model): Result => (deskOf(mm).commands.length > 0 ? adopt(mm, game) : openPanel(mm, { kind: 'desk' })) };
   if (m.screen !== 'map' || !env.scenario.map || !env.state.works) {
     return [
       { word: 'Map', act: (mm) => go(mm, { screen: 'map', panels: [], held: null }) },
@@ -59,7 +59,7 @@ export function radialItems(env: Env, m: Model): { word: string; note?: string; 
     const all = rows(x);
     const fit = all.filter((r) => r.against === null).length;
     // One thing under an entry needs no second ring.
-    const act = (mm: Model): Result => (all.length === 1 ? take(mm, game, all[0]!.what, env.cursor, plot) : all.length === 0 ? refuse(mm, 'Nothing under this can stand here.') : { model: { ...mm, radial: { ...m.radial, aim: null, menu: x } }, sound: 'paper' as const });
+    const act = (mm: Model): Result => (all.length === 1 ? take(mm, game, all[0]!.what, env.cursor, plot) : all.length === 0 ? refuse(mm, 'Nothing of this kind fits here.') : { model: { ...mm, radial: { ...m.radial, aim: null, menu: x } }, sound: 'paper' as const });
     return { word: MENU_NAMES[x], note: fit === 0 ? 'nothing fits here' : `${fit} ${fit === 1 ? 'fits' : 'fit'}`, act };
   }), desk];
 }
@@ -109,7 +109,7 @@ function sheet(env: Env, m: Model, on: string | null): VNode {
   if (m.screen === 'lobby') return lobbyScreen(env, m, on);
   if (m.screen === 'saves') return savesScreen(env, m, on);
   if (m.screen === 'settings') return settingsScreen(env, m, on);
-  if (!inGame(env)) return h('section.sheet.page', { key: 'wait' }, h('p.plain', null, 'The game is being opened.'));
+  if (!inGame(env)) return h('section.sheet.page', { key: 'wait' }, h('p.plain', null, 'Loading the game.'));
   switch (m.screen) {
     case 'map': return onMap(env, m, on);
     case 'plan': return planSheet(env, m, on);

@@ -171,28 +171,28 @@ export const corridor: Scenario = {
       id: SEAT.plain, key: 'plain', name: 'The Plain', regions: [REGION.plain], openingLine: id<LineId>(2),
       gives: 'Grain.',
       contradiction: 'The harvest that feeds others is grown from the seed it must keep back.',
-      earlySuccess: 'Lock the seed and mark eight loads as its own word, not a levy.',
+      earlySuccess: 'To start: keep the seed in reserve, then sign the grain order at eight loads, so that it stops being compulsory.',
       firstSite: SITE.barn,
     },
     {
       id: SEAT.harbour, key: 'harbour', name: 'The Harbour', regions: [REGION.harbour], openingLine: id<LineId>(1),
       gives: 'The school that trains crews for the whole line.',
       contradiction: 'It ate from a claim it no longer has, and its women work the longest week on the line.',
-      earlySuccess: 'Feed everyone through the first year on eight loads.',
+      earlySuccess: 'To start: get everyone fed through the first year on eight loads.',
       firstSite: SITE.quay,
     },
     {
       id: SEAT.works, key: 'works', name: 'The Works', regions: [REGION.works], openingLine: id<LineId>(0),
       gives: 'One machine kit a year, and the fitter who knows it.',
       contradiction: 'Every kit it sends makes someone depend on its parts and its drawings.',
-      earlySuccess: 'Pin the first kit to a site and see who thanks it and who does not.',
+      earlySuccess: 'To start: choose the site for the first kit, and see who gains and who waits.',
       firstSite: SITE.kitShop,
     },
     {
       id: SEAT.junction, key: 'junction', name: 'The Junction', regions: [REGION.junction], openingLine: id<LineId>(4),
       gives: 'The timetable, and a trained unloading crew to spare.',
-      contradiction: 'Whoever it lets through first, someone is left standing on the platform.',
-      earlySuccess: 'Fit the grain, the class and the fitter into one round.',
+      contradiction: 'Whichever train it lets through first, another one waits.',
+      earlySuccess: 'To start: get the grain, the trainees and the fitter onto trains in one round.',
       firstSite: SITE.yard,
     },
   ],
@@ -304,16 +304,16 @@ export const corridor: Scenario = {
     process({
       id: PROCESS.sow, key: 'sow', name: 'Sow and tend the crop', inputs: [{ good: GOOD.grain, amount: fx(1) }],
       outputs: [{ good: GOOD.crop, amount: fx(1) }], shifts: [anyCrew(5)], season: [2], takes: 2,
-      note: 'Takes the seed reserve. A load not sown is five loads not reaped.',
+      note: 'Uses the seed reserve. Each load sown gives five loads at harvest.',
     }),
     process({
       id: PROCESS.harvest, key: 'harvest', name: 'Harvest', inputs: [{ good: GOOD.crop, amount: fx(1) }],
       outputs: [{ good: GOOD.grain, amount: fx(5) }], shifts: [anyCrew(5)], season: [4], // tuning: five for one
-      note: 'In the barn when the new year opens.',
+      note: 'In store when the next year starts.',
     }),
     process({
       id: PROCESS.tendLand, key: 'tendLand', name: 'Drains and hedges', shifts: [anyCrew(5)], season: [1],
-      note: 'Winter work that keeps the land. It makes nothing that the six rows count.',
+      note: 'Winter work that keeps the land in good condition. It makes no goods.',
     }),
     process({
       id: PROCESS.dampLoss, key: 'dampLoss', name: 'Damp in the shed', kind: 'loss',
@@ -325,7 +325,7 @@ export const corridor: Scenario = {
       id: PROCESS.cookAtHome, key: 'cookAtHome', name: 'Cook at home', kind: 'household',
       inputs: [{ good: GOOD.grain, amount: fx(0.25) }], outputs: [{ good: GOOD.meals, amount: fx(1) }],
       shifts: [{ kind: 'household', skill: null, shifts: fx(0.6) }],
-      note: 'Six shifts a week at the Harbour that no rota shows.',
+      note: 'Six unpaid shifts a week at the Harbour, on no work plan.',
     }),
     process({
       id: PROCESS.kitchen, key: 'kitchen', name: 'Cook in common', inputs: [{ good: GOOD.grain, amount: fx(0.2) }],
@@ -334,7 +334,7 @@ export const corridor: Scenario = {
     }),
     process({
       id: PROCESS.workQuay, key: 'workQuay', name: 'Work the quay', shifts: [anyCrew(14)], // tuning
-      note: 'Ships and stores outside the six rows.',
+      note: 'Work on ships and in stores that this scenario does not count.',
     }),
     process({ id: PROCESS.unloadByHand, key: 'unloadByHand', name: 'Unload by hand', shifts: [anyCrew(6)] }), // tuning
     process({
@@ -343,7 +343,7 @@ export const corridor: Scenario = {
     process({
       id: PROCESS.benchClass, key: 'benchClass', name: 'Class at the bench', inputs: [{ good: GOOD.seats, amount: fx(1) }],
       shifts: [trainedCrew(8), anyCrew(2)], trains: [{ skill: SKILL.trained, crews: fx(0.25) }], // tuning
-      note: 'The seat is the instructor\'s, from the Works. No seat, no class. One crew trained in a year.',
+      note: 'The train seat is for the instructor from the Works. Without it there is no class. One crew is trained in a year.',
     }),
     process({
       id: PROCESS.workshopClass, key: 'workshopClass', name: 'Class in the workshop', inputs: [{ good: GOOD.seats, amount: fx(1) }],
@@ -352,7 +352,7 @@ export const corridor: Scenario = {
     }),
     process({
       id: PROCESS.workFish, key: 'workFish', name: 'Work the catch and the nets', shifts: [anyCrew(20)], // tuning
-      note: 'Goes to the whole coast, outside the six rows.',
+      note: 'What they make goes to the whole coast. This scenario does not count it.',
     }),
     process({
       id: PROCESS.kitByHand, key: 'kitByHand', name: 'Build a kit', outputs: [{ good: GOOD.kits, amount: fx(1) }],

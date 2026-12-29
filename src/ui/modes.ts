@@ -21,7 +21,7 @@ import { lay } from './views/parts';
 
 const HELD: Pick<Model, 'screen' | 'panels' | 'radial' | 'notice' | 'laid' | 'alert'> = { screen: 'map', panels: [], radial: null, notice: null, laid: null, alert: null };
 const hasMap = (env: Game): boolean => env.scenario.map !== undefined && env.state.works !== undefined;
-const noMap = 'There is no ground to build on here.';
+const noMap = 'Nothing can be built in this scenario.';
 
 /** How far in the camera should be to see a thing. */
 export const scaleFor = (t: Target): CameraScale => (['stretch', 'service', 'path', 'region', 'wagon', 'order', 'column', 'band'].includes(t.kind) ? 'region' : 'district');
@@ -56,13 +56,13 @@ export const take = (m: Model, env: Game, what: BuildRow['what'], at: ScreenPoin
   (what.kind === 'building' ? enterBuild(m, env, what.building, at, plot) : enterLine(m, env, what.work, at));
 
 export function enterRoute(m: Model, env: Game, service: ServiceId): Result {
-  if (!setsTrains(env) && !asksTrains(env)) return refuse(m, `${seatName(env, keeper(env))} sets which way a train goes.`);
+  if (!setsTrains(env) && !asksTrains(env)) return refuse(m, `${seatName(env, keeper(env))} sets the routes of trains.`);
   return { model: { ...m, ...HELD, mode: { kind: 'route', service, route: [], joins: false }, selection: { kind: 'service', service } }, sound: 'paper', look: { target: { kind: 'service', service }, scale: 'region' } };
 }
 export function enterDemolish(m: Model, env: Game, onto: Target | null = null): Result {
   if (!hasMap(env)) return refuse(m, noMap);
   const first = onto ?? standing(env, m)[0] ?? null;
-  if (!first) return refuse(m, 'Nothing of yours stands here that could be taken down.');
+  if (!first) return refuse(m, 'You have no building or siding here to take down.');
   const cursor = env.project(first);
   return { model: { ...m, ...HELD, mode: { kind: 'demolish', onto: first, allowed: checkDemolish(env, m, first) === null }, selection: null }, sound: 'paper', ...(cursor ? { cursor } : {}) };
 }
@@ -80,9 +80,9 @@ const kitGhost = (env: Game, m: Model, order: OrderId, onto: Target | null): Ext
 export function enterKit(m: Model, env: Game, order: OrderId): Result {
   const o = env.state.orders.find((x) => x.id === order);
   if (o?.terms.kind !== 'kit') return { model: m };
-  if (o.giver !== env.seat) return refuse(m, `${seatName(env, o.giver)} sends this kit. An appeal puts it before the Congress.`);
+  if (o.giver !== env.seat) return refuse(m, `${seatName(env, o.giver)} decides where this kit goes. You can appeal to the Congress.`);
   const first = kitProjects(env, m, order)[0];
-  if (first === undefined) return refuse(m, 'No building site waits for a kit yet.');
+  if (first === undefined) return refuse(m, 'No building site needs a kit yet.');
   const onto: Target = { kind: 'project', project: first };
   const cursor = env.project(onto);
   return { model: { ...m, ...HELD, mode: kitGhost(env, m, order, onto), selection: null }, sound: 'paper', ...(cursor ? { cursor } : { look: { target: onto, scale: 'district' as const } }) };
@@ -197,7 +197,7 @@ function lays(m: Model, env: Game, mode: Extract<MapMode, { kind: 'line' }>, i: 
   const def = env.scenario.map!.lineWorks[work]!;
   const put = (): Result => {
     const { place } = mode;
-    if (!place) return refuse(m, def.kind === 'siding' ? 'There is no ground under the cursor.' : 'Point at a stretch of line.');
+    if (!place) return refuse(m, def.kind === 'siding' ? 'There is no ground under the cursor.' : 'Point at a stretch of railway line.');
     // A press asks the simulation too, when it was not asked while the hand moved.
     const ghost = place.kind === 'ground' ? heldLine({ ...env, calm: true }, m, work, place) : lineGhost(env, m, work, place);
     if (ghost.reasons.length > 0) return refuse({ ...m, mode: ghost }, `${firstReason(env, m, place.kind === 'ground' ? place.spot.ground : null, ghost.reasons)}.`);
@@ -288,11 +288,11 @@ function routes(m: Model, env: Game, mode: Extract<MapMode, { kind: 'route' }>, 
         // An ask shows at once what it would do to others.
         return r.sound === 'refuse' ? r : { ...r, model: { ...looking(r.model), selection: { kind: 'service', service: mode.service }, panels: setsTrains(env) ? [] : [{ kind: 'thing' }] } };
       }
-      if (path === null) return refuse(m, 'Point at a line.');
-      if (mode.route.includes(path)) return refuse(m, 'It runs there already.');
+      if (path === null) return refuse(m, 'Point at a railway line.');
+      if (mode.route.includes(path)) return refuse(m, 'The route already uses that line.');
       const from = otherEnd(env.scenario, def.from, mode.route);
       const to = from === null ? null : otherEnd(env.scenario, from, [path]);
-      if (to === null) return refuse(m, `${env.scenario.paths[path]!.name} does not go on from there.`);
+      if (to === null) return refuse(m, `${env.scenario.paths[path]!.name} does not connect to the route so far.`);
       return go(m, { mode: { ...mode, route: [...mode.route, path], joins: to === def.to }, selection: t, notice: null });
     }
     case 'back': return mode.route.length > 0 ? go(m, { mode: { ...mode, route: mode.route.slice(0, -1), joins: false }, notice: null }, 'back') : null;
@@ -315,18 +315,18 @@ function fits(m: Model, env: Game, mode: Extract<MapMode, { kind: 'kit' | 'demol
     case 'confirm': case 'pointerDown': {
       const { onto } = mode;
       if (mode.kind === 'kit') {
-        if (onto?.kind !== 'project' || !kitProjects(env, m, mode.order).includes(onto.project)) return refuse(m, 'No kit is waited for here.');
+        if (onto?.kind !== 'project' || !kitProjects(env, m, mode.order).includes(onto.project)) return refuse(m, 'Nothing here needs a kit.');
         const o = planned(env, m).orders.find((x) => x.id === mode.order)!;
         const p = planned(env, m).works!.projects.find((x) => x.id === onto.project)!;
         if (o.terms.kind !== 'kit' || p.what.kind !== 'building') return { model: m };
         const technique = env.scenario.map!.buildingTypes[p.what.type]!.technique;
-        if (technique === null) return refuse(m, 'No kit is waited for here.');
-        const r = lay(m, env, { type: 'setKit', order: mode.order, site: p.site, technique, way: o.terms.way, custody: o.terms.custody, service: trainsFor(env, o.giver, p.site)[0] ?? null, project: p.id }, 'On the desk: the kit goes here, and nowhere else.');
+        if (technique === null) return refuse(m, 'Nothing here needs a kit.');
+        const r = lay(m, env, { type: 'setKit', order: mode.order, site: p.site, technique, way: o.terms.way, custody: o.terms.custody, service: trainsFor(env, o.giver, p.site)[0] ?? null, project: p.id }, 'In your draft: the kit goes here. No other place gets one this year.');
         return r.sound === 'refuse' ? r : { ...r, model: { ...looking(r.model), selection: onto } };
       }
       const why = checkDemolish(env, m, onto);
       if (why !== null || (onto?.kind !== 'building' && onto?.kind !== 'track')) return refuse(m, `${why ?? 'There is nothing here to take down'}.`);
-      const r = lay(m, env, { type: 'demolish', what: onto }, 'On the desk: it comes down. It stops work from the day that begins.');
+      const r = lay(m, env, { type: 'demolish', what: onto }, 'In your draft: it is taken down. It stops working as soon as you send the draft.');
       return r.sound === 'refuse' ? r : { ...r, model: looking(r.model) };
     }
     default: return null;

@@ -6,7 +6,7 @@ import { mapOf } from './ground';
 import { linkLines, path, through } from './trace';
 import { SLOTS, type Choice, type Look, type Move, type Slot, type Voice } from './types';
 
-const ASKS: Record<Slot, string> = { from: 'Whose works goes', to: 'Who gets it', crew: 'Whose crew moves it', ask: 'The town that loses it' };
+const ASKS: Record<Slot, string> = { from: 'The works is taken from', to: 'It goes to', crew: 'Whose crew moves it', ask: 'The town that loses it' };
 
 /** Turns one line by some steps, round and round. A line with no options stays as it is. */
 export function turn(m: Move, slot: Slot, steps: number): Choice {
@@ -81,5 +81,5 @@ export function plantView(m: Move, { on, ground }: Look): VNode {
       h('div.price', null,
         h('div.when', null, h('h4', null, h('b', null, String(idle(m))), idle(m) === 1 ? ' round with nobody at work' : ' rounds with nobody at work'), rounds(m)),
         r ? h('div.waits', null, h('h4', null, h('b', null, String(r.waits.count)), ` ${r.waits.what}`), h('span', null, ...Array.from({ length: Math.min(12, r.waits.count) }, () => glyph(r.waits.mark, 22)))) : null,
-        focusable(h('div', { class: `send cell${on === 'send' ? ' on' : ''}${m.sent ? ' done' : ''}${r ? '' : ' no'}`, role: 'button' }, m.sent ? 'Call it back' : asked ? 'Put it to them' : 'Send the order'), { id: 'send', x: 3, y: 1, hint: m.sent ? 'Nothing has been taken down yet. You can still call it back this round.' : asked ? 'The town votes first. The rounds shown count from its yes.' : 'The crews begin this round. The town hears of it from them.' }))));
+        focusable(h('div', { class: `send cell${on === 'send' ? ' on' : ''}${m.sent ? ' done' : ''}${r ? '' : ' no'}`, role: 'button' }, m.sent ? 'Cancel the move' : asked ? 'Ask the town to vote' : 'Send the order'), { id: 'send', x: 3, y: 1, hint: m.sent ? 'Nothing has been taken down yet. You can still cancel this round.' : asked ? 'The town votes first. The rounds shown start when it votes yes.' : 'The crews begin this round. The town hears of it from them.' }))));
 }

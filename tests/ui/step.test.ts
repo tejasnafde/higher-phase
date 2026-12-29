@@ -160,11 +160,11 @@ describe('Congress, promises and the clock', () => {
   });
   it('shows how a bot would vote, and why, while an amendment is open', () => {
     const p = made(CONGRESS, 'amendments', SEAT.harbour, 'congress').press('amend:0');
-    expect(p.text).toMatch(/decided it, by \d/);
+    expect(p.text).toMatch(/Chose on .*: the choices differ, by \d/);
     expect(p.sent).toEqual([]);
   });
   it('lights who loses a shift', () => {
-    expect(made(CONGRESS, 'compared', SEAT.harbour, 'congress').text).toMatch(/Who loses a shift of rest .*\+2 Fitters, men/);
+    expect(made(CONGRESS, 'compared', SEAT.harbour, 'congress').text).toMatch(/Whose week gets longer .*\+2 Fitters, men/);
   });
   it('changes line in public, during a session', () => {
     expect(made(CONGRESS, 'dispute', SEAT.harbour, 'congress').press('line').turnBy('line', 1).press('take').taken()).toMatchObject([{ type: 'changeLine' }]);

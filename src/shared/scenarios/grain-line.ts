@@ -110,8 +110,8 @@ export const grainLine: Scenario = {
   version: 3,
   title: 'The Last Compulsory Delivery',
   premise:
-    'April 2030. The Schedule still draws ten loads of grain a year from the Malwa plain for Mumbai, whatever the harvest, the water or the trains. '
-    + 'The grain is there, and stands on open plinths: eight loads leave in a year. Two more are on hand this month, in the seed store.',
+    'April 2030. An old order, the Schedule, still takes ten loads of grain a year from the Malwa plain for Mumbai, in a good harvest or a bad one. '
+    + 'The grain is there, stacked in the open, but only eight loads a year can be put on trains. Two more loads are within reach this month: the seed grain.',
   mode: 'scenario',
   length: LENGTH,
 
@@ -119,22 +119,22 @@ export const grainLine: Scenario = {
     {
       id: SEAT.plain, key: 'plain', name: 'The Plain', regions: [REGION.plain], openingLine: id<LineId>(2), gives: 'Grain.',
       contradiction: 'It feeds the port with its own water, and those who load the grain do not own the land.',
-      earlySuccess: 'Lay the siding and mark eight loads as its own word, not a levy.', firstSite: SITE.mandi,
+      earlySuccess: 'To start: build a siding at the mandi, then sign the grain order at eight loads, so that it stops being compulsory.', firstSite: SITE.mandi,
     },
     {
       id: SEAT.harbour, key: 'harbour', name: 'The Harbour', regions: [REGION.harbour], openingLine: id<LineId>(1), gives: 'The school that trains crews for the whole line.',
-      contradiction: 'Its right to eat is just, and the old Schedule made one plain answer for it.',
-      earlySuccess: 'Open a creche between the lanes and see whose week gets shorter.', firstSite: SITE.millLand,
+      contradiction: 'Its people have a right to eat. Until now the Schedule made the Plain pay for it.',
+      earlySuccess: 'To start: build a creche on the ground between the lanes, and see whose week gets shorter.', firstSite: SITE.millLand,
     },
     {
       id: SEAT.works, key: 'works', name: 'The Works', regions: [REGION.works], openingLine: id<LineId>(0), gives: 'One machine kit a year, the fitter who knows it, and steel.',
       contradiction: 'Every kit it sends makes someone depend on its parts and its drawings.',
-      earlySuccess: 'Send the first steel to a building site and see who thanks it.', firstSite: SITE.kitShop,
+      earlySuccess: 'To start: offer steel to a delegation whose building site is short of it.', firstSite: SITE.kitShop,
     },
     {
       id: SEAT.junction, key: 'junction', name: 'The Junction', regions: [REGION.junction], openingLine: id<LineId>(4), gives: 'The timetable, and the gangs who build the line.',
-      contradiction: 'Two feeders meet here. Whichever it lets through, someone stands on the platform.',
-      earlySuccess: 'Lay a loop where the single line is tightest.', firstSite: SITE.yard,
+      contradiction: 'Two lines meet here. Whichever train it lets through first, another one waits.',
+      earlySuccess: 'To start: build a passing loop on the stretch of the single line that carries the fewest loads.', firstSite: SITE.yard,
     },
   ],
   lines: LINES,
@@ -190,7 +190,7 @@ export const grainLine: Scenario = {
     process({
       id: PROCESS.sowWheat, key: 'sowWheat', name: 'Sow and water the wheat', inputs: [q(GOOD.grain, 1)], outputs: [q(GOOD.crop, 1)], shifts: [anyCrew(8)], season: [3], takes: 2,
       seedOnly: true,
-      ecology: [{ stock: STOCK.groundwater, amount: fx(0.07) }], note: 'Takes the seed. What is not sown is not reaped.',
+      ecology: [{ stock: STOCK.groundwater, amount: fx(0.07) }], note: 'Uses the seed grain. With no seed there is no wheat harvest.',
     }),
     process({
       id: PROCESS.harvestWheat, key: 'harvestWheat', name: 'Bring in the wheat', inputs: [q(GOOD.crop, 1)], outputs: [q(GOOD.grain, 6.75)], shifts: [anyCrew(8)], season: [1],
@@ -202,18 +202,18 @@ export const grainLine: Scenario = {
     process({ id: PROCESS.otherCrop, key: 'otherCrop', name: 'Plant maize and pulses instead', outputs: [q(GOOD.grain, 5)], shifts: [anyCrew(18)], season: [2], owed: 'summerCrop', ecology: [{ stock: STOCK.groundwater, amount: fx(0.1) }], note: 'Gives less to eat, for much less water. The common plan guarantees to take what is grown.' }),
     process({ id: PROCESS.loadByHand, key: 'loadByHand', name: 'Carry sacks to the wagons', shifts: [anyCrew(11)], loads: fx(2), owed: 'loading', note: 'The heaviest work on the Plain, done by those with no land.' }),
     process({ id: PROCESS.coverStacks, key: 'coverStacks', name: 'Cover and uncover the stacks', shifts: [anyCrew(5)], owed: 'covering' }),
-    process({ id: PROCESS.plinthLoss, key: 'plinthLoss', name: 'Rain on the plinths', kind: 'loss', inputs: [q(GOOD.grain, 0.25)], season: [2], note: 'Little is lost. What fails is despatch.' }),
+    process({ id: PROCESS.plinthLoss, key: 'plinthLoss', name: 'Rain on the plinths', kind: 'loss', inputs: [q(GOOD.grain, 0.25)], season: [2], note: 'Rain spoils little grain. What it stops is the loading of trains.' }),
     process({ id: PROCESS.runRailhead, key: 'runRailhead', name: 'Run the silo and the loader', shifts: [anyCrew(10)], loads: fx(5), owed: 'loading' }),
     process({
       id: PROCESS.cookAtHome, key: 'cookAtHome', name: 'Cook at home', kind: 'household', inputs: [q(GOOD.grain, 0.25)], outputs: [q(GOOD.meals, 1)],
-      shifts: [{ kind: 'household', skill: null, shifts: fx(1.5) }], note: 'No rota shows it. Nearly all of it is done by women.',
+      shifts: [{ kind: 'household', skill: null, shifts: fx(1.5) }], note: 'Unpaid, and on no work plan. Women do nearly all of it.',
     }),
     process({ id: PROCESS.kitchen, key: 'kitchen', name: 'Cook in common', inputs: [q(GOOD.grain, 0.19)], outputs: [q(GOOD.meals, 1)], shifts: [anyCrew(0.3)], note: 'Part of the plate is jowar, bajra and pulses from Maharashtra, so less comes from the Plain.' }),
     process({ id: PROCESS.canteen, key: 'canteen', name: 'Cook in a canteen', inputs: [q(GOOD.grain, 0.25)], outputs: [q(GOOD.meals, 1)], shifts: [anyCrew(0.8)] }),
     process({ id: PROCESS.creche, key: 'creche', name: 'Look after children together', shifts: [anyCrew(2)] }),
-    process({ id: PROCESS.workDocks, key: 'workDocks', name: 'Work the docks', shifts: [anyCrew(20)], owed: 'docks', note: 'Ships and stores outside the six rows.' }),
+    process({ id: PROCESS.workDocks, key: 'workDocks', name: 'Work the docks', shifts: [anyCrew(20)], owed: 'docks', note: 'Work on ships and in stores that this scenario does not count.' }),
     process({ id: PROCESS.unloadByHand, key: 'unloadByHand', name: 'Unload grain by head-load', shifts: [anyCrew(9)], loads: fx(4), owed: 'unloading' }),
-    process({ id: PROCESS.workshops, key: 'workshops', name: 'Work the small workshops', shifts: [anyCrew(30)], owed: 'workshops', note: 'Goes to the whole city, outside the six rows.' }),
+    process({ id: PROCESS.workshops, key: 'workshops', name: 'Work the small workshops', shifts: [anyCrew(30)], owed: 'workshops', note: 'What they make goes to the whole city. This scenario does not count it.' }),
     process({ id: PROCESS.masonry, key: 'masonry', name: 'Make brick and block', outputs: [q(GOOD.masonry, 1)], shifts: [anyCrew(6)], owed: 'masonry' }),
     process({ id: PROCESS.benchClass, key: 'benchClass', name: 'Class at the bench', inputs: [q(GOOD.seats, 1)], shifts: [trainedCrew(8), anyCrew(2)], trains: [{ skill: SKILL.trained, crews: fx(0.25) }], note: 'The seat is the instructor\'s, from the Works.' }),
     process({ id: PROCESS.workshopClass, key: 'workshopClass', name: 'Class in the workshop', inputs: [q(GOOD.seats, 1)], shifts: [trainedCrew(8), anyCrew(2)], trains: [{ skill: SKILL.trained, crews: fx(0.5) }] }),

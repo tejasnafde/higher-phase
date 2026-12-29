@@ -35,7 +35,7 @@ describe('the open map', () => {
   it('selects what lies under a click and opens its panel, and closes it on open ground', () => {
     const p = play('stalled').click(play('stalled').at(railhead));
     expect(p.model.selection).toEqual(railhead);
-    expect(p.text).toMatch(/stands still|0\.9 steelwork/i);
+    expect(p.text).toMatch(/has stopped|0\.9 loads of steelwork/i);
     p.click({ x: 10, y: 400 });
     expect(p.model.panels).toEqual([]);
     expect(p.model.selection).toBeNull();
@@ -351,7 +351,7 @@ describe('a project', () => {
     const sent = p.press(`ask:${SEAT.works}:${GOOD.steelwork}`).adopt();
     expect(sent).toMatchObject([{ type: 'askForGoods', project: 1, from: SEAT.works, good: GOOD.steelwork }]);
     const works = play('stalled', SEAT.works);
-    expect(alertsOf(game(works)).map((a) => a.words)).toContainEqual(expect.stringMatching(/The Plain asks you for 0\.9 steelwork/));
+    expect(alertsOf(game(works)).map((a) => a.words)).toContainEqual(expect.stringMatching(/The Plain asks you for 0\.9 loads of steelwork/));
   });
   it('that lies only on the desk is changed and taken off there', () => {
     const p = play().ring('Stores').give({ type: 'confirm' }).press('lay');
@@ -365,7 +365,7 @@ describe('a building', () => {
   it('is put to another use or shut', () => {
     const p = play('secondYear');
     p.click(p.at({ kind: 'building', building: 2 as never }));
-    expect(p.text).toMatch(/nobody works it/);
+    expect(p.text).toMatch(/no crew is assigned to it/);
     expect(p.turnBy('use', 1).adopt()).toMatchObject([{ type: 'setBuildingUse', building: 2, use: null }]);
   });
 });
@@ -381,7 +381,7 @@ describe('alerts', () => {
     }
   });
   it('begin at the opening with the trouble of today, then what may come over one\'s own loads, then who goes hungry elsewhere', () => {
-    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.', expect.stringMatching(/^Round II: /), 'The Harbour: meals short by 1 in year 2, round I']);
+    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.', expect.stringMatching(/^Round II: /), 'The Harbour: 1 share of meals short in year 2, round I']);
     expect(alertsOf(game(play()))[0]).toMatchObject({ kind: 'full', urgency: 'now', at: { kind: 'site', site: SITE.mandi } });
   });
   it('name the project that stands still, the train that is held, and the building without a crew', () => {

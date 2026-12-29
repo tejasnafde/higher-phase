@@ -29,7 +29,7 @@ describe('asking the Junction', () => {
     led(p, SEAT.junction);
     p.turnBy('way', 1);
     expect(p.model.desks[0].commands).toMatchObject([{ type: 'askForTrain', service: grain, wish }]);
-    expect(p.text).toMatch(/On your desk: ask the Junction to send the grain train by the older line, Bathinda to Rewari\./);
+    expect(p.text).toMatch(/In your draft: ask the Junction to send the grain train by the older line, Bathinda to Rewari\./);
     expect(p.text).toMatch(/If the Junction agrees/);
     expect(p.press('undo').model.desks[0].commands).toEqual([]);
     p.turnBy('way', 1).adopt();
@@ -41,9 +41,9 @@ describe('asking the Junction', () => {
     expect(p.state!.services[grain]!.asks).toMatchObject([{ seat: SEAT.plain, wish }]);
     expect(p.state!.services[grain]!.route).toBeUndefined();
     seen(p, { kind: 'service', service: grain });
-    expect(p.text).toMatch(/You have asked the Junction to send the grain train by the older line.*It has not answered yet/);
+    expect(p.text).toMatch(/You have asked the Junction to send the grain train by the older line.*No answer yet/);
     p.press('takeback');
-    expect(p.text).toMatch(/what you asked is taken back/);
+    expect(p.text).toMatch(/your request is withdrawn/);
     p.model = { ...p.model, panels: [] };
     p.adopt().forEach((c) => p.sent.push(c));
     expect(p.play()).toEqual([]);
@@ -88,12 +88,12 @@ describe('asking the Junction', () => {
     const held = alertsOf(game(p)).find((a) => a.kind === 'trainHeld')!;
     expect(held.at).toEqual({ kind: 'service', service: grain });
     seen(p, held.at).turnBy('way', 1);
-    expect(p.text).toMatch(/It has left this round\. A change waits on the desk/);
-    expect(p.text).toMatch(/can be worked out when the next round opens/);
+    expect(p.text).toMatch(/It has left this round\. A change stays in your draft/);
+    expect(p.text).toMatch(/can only be worked out when the next round opens/);
     p.model = { ...p.model, panels: [] };
     expect(p.adopt()).toEqual([]);
     expect(p.model.desks[0].commands.length).toBe(1);
-    expect(p.model.notice).toMatch(/The grain train has left\. That change stays on the desk/);
+    expect(p.model.notice).toMatch(/The grain train has left\. That change stays in your draft/);
     expect(ready(p.model, game(p)).commands).toMatchObject([{ type: 'ready' }]);
   });
   it('knows each way there is, and calls a train by its name', () => {
@@ -114,12 +114,12 @@ describe('the Junction answers', () => {
   it('from the pin at the train: who asks, what changes against now, and what it does to others', () => {
     const p = asked();
     const pin = alertsOf(game(p)).find((a) => a.key === `asked:train:${grain}:${SEAT.harbour}`)!;
-    expect(pin).toMatchObject({ at: { kind: 'service', service: grain }, words: 'The Harbour asks for a change to the grain train' });
+    expect(pin).toMatchObject({ at: { kind: 'service', service: grain }, words: 'The Harbour asks you to change the grain train' });
     seen(p, pin.at);
-    expect(p.text).toMatch(/Now Asked for Window Morning Afternoon Way The single line, Ludhiana to Dadri The older line, Bathinda to Rewari/);
-    expect(p.text).toMatch(/If you agree The older line, Bathinda to Rewari: up to 3 loads booked .*and 2 can pass/);
+    expect(p.text).toMatch(/Now Asked for Leaves in the Morning Afternoon Route The single line, Ludhiana to Dadri The older line, Bathinda to Rewari/);
+    expect(p.text).toMatch(/If you agree The older line, Bathinda to Rewari: up to 3 loads booked .*and only 2 can pass/);
     p.press(`agree:${SEAT.harbour}`);
-    expect(p.text).toMatch(/On your desk: you agree/);
+    expect(p.text).toMatch(/In your draft: you agree/);
     p.model = { ...p.model, panels: [] };
     p.adopt().forEach((c) => p.sent.push(c));
     expect(p.play()).toEqual([]);
@@ -185,8 +185,8 @@ describe('an answer', () => {
   it('lies on the page beside the line that says what was adopted, and stays in the panel', () => {
     for (const [agree, words] of [[true, agrees], [false, 'The Junction refuses to send the grain train by the older line, Bathinda to Rewari.']] as const) {
       const p = answered(agree);
-      expect(p.model.notice).toBe('Adopted: 1 change.');
-      expect(p.text).toContain('Adopted: 1 change.');
+      expect(p.model.notice).toBe('Sent: 1 change.');
+      expect(p.text).toContain('Sent: 1 change.');
       expect(p.text).toContain(words);
       p.give({ type: 'confirm' });
       expect(p.model).toMatchObject({ selection: { kind: 'service', service: grain }, panels: [{ kind: 'thing' }], news: [] });
@@ -211,7 +211,7 @@ describe('an answer', () => {
     hear(p, say(p, SEAT.harbour, { type: 'askForTrain', service: grain, wish }));
     hear(p, say(p, SEAT.plain, { type: 'askForTrain', service: SERVICE.worksNorth, wish: { runs: true, window: 1, priority: false, route: null } }));
     expect(slip(p)).toBe('The Plain asks you to move the Works freight to the Plain to the morning.');
-    expect(p.text).toContain('Answer it');
+    expect(p.text).toContain('Answer');
     say(p, SEAT.plain, { type: 'askForTrain', service: SERVICE.worksNorth, wish: null });
     expect(slip(p)).toBe('The Harbour asks you to send the grain train by the older line, Bathinda to Rewari.');
     p.give({ type: 'confirm' }).press(`agree:${SEAT.harbour}`);

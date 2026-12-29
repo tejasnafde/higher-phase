@@ -11,7 +11,7 @@ import { localRegions, longestWeek, planned } from '../look';
 import { select } from '../modes';
 import { openPanel, refuse, type Game, type Model, type Result } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, crewCount, fig, groupName, projectName, regionName, signed, siteName, WORK } from '../words';
+import { cap, crewCount, fig, groupName, projectName, regionName, signed, siteName, WORK, uncap } from '../words';
 import { button, caption, cell, lay, next, setting, stepped } from './parts';
 
 const KINDS: WorkKind[] = ['assigned', 'household', 'care'];
@@ -25,7 +25,7 @@ export function tooLong(env: Game, groups: readonly Pick<GroupState, 'id' | 'wee
   const { years, roundsPerYear } = env.scenario.length;
   const passes = until !== null && years !== null && until < years * roundsPerYear - 1;
   return weeksOver(env.scenario, groups.filter((g) => among.includes(g.id))).map((x) => h(passes ? 'p.note' : 'p.warn', null,
-    `${groupName(env, x.group)}, ${x.sex}: ${fig(x.now)} shifts a week. In the last round ${fig(x.most)} is the most, so this is ${fig(x.over)} too many.${passes ? ' They are free again when the work is done.' : ''}`));
+    `${groupName(env, x.group)}, ${x.sex}: ${fig(x.now)} shifts a week. To win, their week may be ${fig(x.most)} at most in the last round, so this is ${fig(x.over)} too many.${passes ? ' The extra shifts end when the building is finished.' : ''}`));
 }
 
 /** One bar: a block for each shift of one crew's week, and a tick where it stood at the opening. */
@@ -70,13 +70,13 @@ export function weeksSheet(env: Game, m: Model, on: string | null): VNode {
           h('td.sex', null, cap(sex)), h('td.n', null, fig(g.crews[sex])),
           h('td.bar', null, bar(now.week, sex, g.crews[sex], opening[sex], longest?.shifts ?? fx(12))),
           h('td.n.total', null, fig(week)), h('td.n', { class: change > 0 ? 'worse' : change < 0 ? 'better' : '' }, change === 0 ? '' : `${signed(change)} ${change > 0 ? 'longer' : 'shorter'}`),
-          h('td.standing', null, isLongest ? 'Longest' : '', past.filter((x) => x.group === g.id && x.sex === sex).map((x) => h('span.warn', null, `${isLongest ? ', ' : ''}${fig(x.over)} too long`))),
+          h('td.standing', null, isLongest ? 'Longest week' : '', past.filter((x) => x.group === g.id && x.sex === sex).map((x) => h('span.warn', null, `${isLongest ? ', ' : ''}${fig(x.over)} too long`))),
         ];
         if (n > 0) { rows.push(h('tr', { class: isLongest ? 'longest' : '' }, ...cells)); return; }
         rows.push(h('tr.first', { class: isLongest ? 'longest' : '' },
           cell('th', { rowspan: sexes.length }, {
             id: `group:${g.id}`, x: 0, y: y++, target: { kind: 'group', group: g.id },
-            hint: own.includes(region.id) ? 'Open this group\'s rota.' : 'Another council settles this rota. You can read it.',
+            hint: own.includes(region.id) ? 'Opens this group\'s working week.' : 'Another delegation decides this group\'s week. You can read it.',
             confirm: (mm) => openPanel(mm, { kind: 'rota', group: g.id }), inspect: (mm) => openPanel(mm, { kind: 'rota', group: g.id }),
           }, on, g.name), ...cells));
       });
@@ -84,20 +84,20 @@ export function weeksSheet(env: Game, m: Model, on: string | null): VNode {
   }
   return h('section.sheet.weeks', { key: 'weeks' },
     h('div.main', null,
-      caption('The week, in shifts for each crew', `One block is one shift of ${fig(env.scenario.rules.shiftHours)} hours. Paid or not, it is work.`),
+      caption('The working week, in shifts for each crew', `One block is one shift of ${fig(env.scenario.rules.shiftHours)} hours. Unpaid work at home is counted like paid work.`),
       h('div.key', null,
         h('svg', { width: 0, height: 0, 'aria-hidden': 'true' }, h('defs', null, h('pattern', { id: 'hatch-week', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, h('rect', { width: 2, height: 5, fill: '#11161c' })))),
         ...KINDS.map((k) => h('span', null, h('svg', { width: 24, height: 18, 'aria-hidden': 'true' }, h('rect', { class: `shift ${k}`, x: 1, y: 2, width: 22, height: 14 })), WORK[k])),
-        h('span', null, h('svg', { width: 12, height: 20, 'aria-hidden': 'true' }, h('path.opening', { d: 'M6 0 V20 M2 0 H10' })), 'where the week ended at the opening')),
+        h('span', null, h('svg', { width: 12, height: 20, 'aria-hidden': 'true' }, h('path.opening', { d: 'M6 0 V20 M2 0 H10' })), 'how long the week was at the start')),
       h('div.scroll', null, h('table.weektable', null,
-        h('thead', null, h('tr', null, h('th', null, 'Group'), h('th', null, ''), h('th.n', null, 'Crews'), h('th', null, 'Work in a week'), h('th.n', null, 'Shifts'), h('th.n', null, 'Since opening'), h('th', null, ''))),
+        h('thead', null, h('tr', null, h('th', null, 'Group'), h('th', null, ''), h('th.n', null, 'Crews'), h('th', null, 'Work in a week'), h('th.n', null, 'Shifts'), h('th.n', null, 'Since the start'), h('th', null, ''))),
         h('tbody', null, ...rows)))),
     h('aside.dock', null, longest ? [
-      h('h3', null, `${fig(longest.shifts)} shifts`), h('p.when', null, `The longest week: ${groupName(env, longest.group)}, ${longest.sex}, ${regionName(env, env.scenario.groups[longest.group]!.region)}.`),
-      h('p', null, `That is ${fig((longest.shifts * (env.scenario.rules.shiftHours / FIXED_ONE)) as Fixed)} hours. It was ${fig(mark)} shifts at the opening.`),
+      h('h3', null, `${fig(longest.shifts)} shifts`), h('p.when', null, `The longest week: ${groupName(env, longest.group)}, ${longest.sex}, ${regionName(env, env.scenario.groups[longest.group]!.region).replace(/^The /, 'the ')}.`),
+      h('p', null, `That is ${fig((longest.shifts * (env.scenario.rules.shiftHours / FIXED_ONE)) as Fixed)} hours a week. It was ${fig(mark)} shifts at the start.`),
       target && target.kind === 'longestWeekCut' ? h('p.limit', null, h('span', null, 'To win'), h('b', null, `${fig(sub(mark, target.shifts))} at most.`)) : null,
-      env.scenario.win.conditions.some((c) => c.kind === 'longestWeekCut' || c.kind === 'groupWeekCut') ? h('p', null, nobodyWorse(env.scenario) ? 'A week may grow for a time to relieve a longer one. In the last round nobody may work more than at the opening.' : `A week may grow to relieve a longer one, up to ${fig(averageOpeningWeek(env.scenario))} shifts, the average at the opening. One that opened above that may not be longer than it was.`) : null,
-      button('At the start, and now', { id: 'record', x: 40, y: 99, hint: 'What has changed in everybody\'s week, in meals, in water, and for other cities.', confirm: (mm) => openPanel(mm, { kind: 'record' }) }, on),
+      env.scenario.win.conditions.some((c) => c.kind === 'longestWeekCut' || c.kind === 'groupWeekCut') ? h('p', null, nobodyWorse(env.scenario) ? 'A week can get longer for a time to shorten a longer one. To win, nobody may work more in the last round than at the start.' : `A week can get longer to shorten a longer one, up to ${fig(averageOpeningWeek(env.scenario))} shifts, the average at the start. A week that started above that may not be longer than it was.`) : null,
+      button('At the start, and now', { id: 'record', x: 40, y: 99, hint: 'What has changed since the start: working weeks, meals, water, and food for other cities.', confirm: (mm) => openPanel(mm, { kind: 'record' }) }, on),
     ] : null));
 }
 
@@ -107,9 +107,9 @@ function setLine(m: Model, env: Game, group: GroupId, week: readonly RotaLine[],
   let after = week.map((l, i) => (i === at ? { ...l, shifts } : l));
   if (line.kind === 'care') {
     const other = after.findIndex((l) => l.kind === 'care' && l.sex !== line.sex);
-    if (other < 0) return refuse(m, 'There is no one here to pass the care of people to.');
+    if (other < 0) return refuse(m, 'Nobody else in this group can take over this care.');
     after = after.map((l, i) => (i === other ? { ...l, shifts: (l.shifts + line.shifts - shifts) as Fixed } : l));
-    if (after[other]!.shifts < 0) return refuse(m, 'Care moves between people. There is no more of it to take over.');
+    if (after[other]!.shifts < 0) return refuse(m, 'There is no more care to move. Care can pass from one person to another, and it cannot be cut.');
   }
   return lay(m, env, { type: 'setRota', group, week: after });
 }
@@ -140,12 +140,12 @@ export function rotaPanel(env: Game, m: Model, group: GroupId, on: string | null
     const where = l.project !== undefined ? cap(projectName({ ...env, state: w }, l.project)) : l.kind === 'assigned' ? siteName(env, l.site ?? -1) : p?.name ?? (l.kind === 'care' ? 'Children, the old, the sick' : 'The rest of the housework');
     const was = standing[i]?.sex === l.sex && standing[i]?.site === l.site && standing[i]?.kind === l.kind && standing[i]?.process === l.process && standing[i]?.project === l.project ? standing[i]!.shifts : (0 as Fixed);
     return setting(where, [fig(l.shifts), l.shifts !== was ? h('small.was', null, fig(was)) : null], {
-      id: `line:${i}`, x: 0, y: y++, hint: l.kind === 'care' ? 'Care can pass between women and men. It cannot be cut.' : l.kind === 'household' ? 'Work in the home ends only when something else does it.' : fresh ? 'New on this rota. Confirm sends it to another place.' : 'Shifts on the public rota.',
+      id: `line:${i}`, x: 0, y: y++, hint: l.kind === 'care' ? 'Care of people. It can pass between women and men, and it cannot be cut.' : l.kind === 'household' ? 'Unpaid housework. It gets shorter only when a kitchen, creche or other service takes the work over.' : fresh ? 'New this round. Confirm moves it to another workplace.' : 'Paid shifts at a workplace.',
       ...(fresh ? { confirm: (mm: Model): Result => {
         const open = free.map((s) => s.id).filter((s) => s === l.site || !now.week.some((x) => x.sex === l.sex && x.kind === 'assigned' && x.site === s));
         return lay(mm, env, { type: 'setRota', group, week: now.week.map((x, k) => (k === i ? { ...x, site: next(open, l.site as SiteId, 1) } : x)) });
       } } : {}),
-      adjust: (mm, n, large) => (l.project !== undefined && own ? crewOn(mm, env, l.project, { group, sex: l.sex, shifts: stepped(l.shifts, n, large, 1, 5) }) : own ? setLine(mm, env, group, now.week, i, stepped(l.shifts, n, large, l.kind === 'household' ? 0.2 : 1, l.kind === 'household' ? 1 : 5)) : refuse(mm, 'Another council settles this rota.')),
+      adjust: (mm, n, large) => (l.project !== undefined && own ? crewOn(mm, env, l.project, { group, sex: l.sex, shifts: stepped(l.shifts, n, large, 1, 5) }) : own ? setLine(mm, env, group, now.week, i, stepped(l.shifts, n, large, l.kind === 'household' ? 0.2 : 1, l.kind === 'household' ? 1 : 5)) : refuse(mm, 'Another delegation decides this group\'s week.')),
     }, on, `.${l.kind}`);
   };
   const half = (sex: Sex): VNode | null => {
@@ -154,12 +154,12 @@ export function rotaPanel(env: Game, m: Model, group: GroupId, on: string | null
     return h('div.half', null, h('h4', null, `${cap(sex)}, ${crewCount(g.crews[sex])}`, h('b', null, `${fig(now.weekPerCrew[sex])} each`)),
       ...now.week.map((l, i) => (l.sex === sex ? line(l, i) : null)),
       own && idle.length > 0 ? cell('div.setting.add', null, {
-        id: `add:${sex}`, x: 0, y: y++, hint: 'Puts this crew on the rota somewhere new, for one shift.',
+        id: `add:${sex}`, x: 0, y: y++, hint: 'Adds one paid shift a week at a workplace with nobody on it.',
         confirm: (mm) => {
           const site = idle[0]!.id;
           return lay(mm, env, { type: 'setRota', group, week: [...now.week, { sex, kind: 'assigned', site, process: null, shifts: fx(1) }] });
         },
-      }, on, `Give a shift at ${idle[0]!.name}`) : null);
+      }, on, `Add a shift at ${idle[0]!.name}`) : null);
   };
   const classes = env.scenario.sites.filter((s) => {
     const t = w.sites[s.id]!.technique;
@@ -168,7 +168,7 @@ export function rotaPanel(env: Game, m: Model, group: GroupId, on: string | null
   });
   const sent = m.desks[m.desk].commands.find((c) => c.type === 'train' && c.group === group);
   const sentCrews = sent?.type === 'train' ? sent.crews : (0 as Fixed);
-  return h('div.panel', { key: `rota:${group}` }, caption(g.name, `${regionName(env, g.region)}. ${fig(g.dependants)} crews' worth of people who do not work.`),
+  return h('div.panel', { key: `rota:${group}` }, caption(g.name, `${regionName(env, g.region)}. ${fig(g.dependants)} crews of people who cannot work: children, the old, the sick.`),
     half('women'), half('men'), ...tooLong(env, [now], [group]),
     ...(own ? classes.flatMap((s) => {
       const skill = env.scenario.skills.find((k) => {
@@ -177,15 +177,15 @@ export function rotaPanel(env: Game, m: Model, group: GroupId, on: string | null
       });
       if (!skill) return [];
       return [setting(`Crews sent to class at ${s.name}`, fig(sentCrews), {
-        id: `train:${s.id}`, x: 0, y: y++, hint: `They come back as: ${skill.name}.`,
+        id: `train:${s.id}`, x: 0, y: y++, hint: `After training they are: ${uncap(skill.name)}.`,
         adjust: (mm, n) => {
           const crews = stepped(sentCrews, n, false, 1, 1, 0, g.crews.women + g.crews.men);
           return train(mm, env, group, skill.id, s.id, crews);
         },
       }, on)];
     }) : []),
-    own ? setting('Ask no more assigned shifts than', limit && limit.kind === 'week' ? `${fig(limit.shifts)} a crew` : 'no limit', {
-      id: 'limit', x: 0, y: y++, hint: 'The planner will not go above it. Confirm lifts the limit.',
+    own ? setting('Most paid shifts a week', limit && limit.kind === 'week' ? `${fig(limit.shifts)} a crew` : 'no limit', {
+      id: 'limit', x: 0, y: y++, hint: 'The plan will never assign this group more. Confirm removes the limit.',
       adjust: (mm, n) => lay(mm, env, { type: 'setLimit', remove: false, limit: { kind: 'week', group, shifts: stepped(limit && limit.kind === 'week' ? limit.shifts : fx(5), limit ? n : 0, false, 1, 1) } }),
       confirm: (mm) => (limit ? lay(mm, env, { type: 'setLimit', remove: true, limit }) : { model: mm }),
     }, on) : null,

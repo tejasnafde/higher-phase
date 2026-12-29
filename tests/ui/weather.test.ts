@@ -30,7 +30,7 @@ describe('the forecast', () => {
         click(p, `forecast:${o.key}`);
         expect(p.model.panels).toEqual([{ kind: 'forecast', condition: o.now.condition, round: o.now.round }]);
         expect(p.text).not.toMatch(/%|\bper cent\b|\b0\.\d+ (likely|possible)/);
-        if (o.now.step === null) { expect(p.text).toMatch(/Nobody knows yet which it will be/); expect(p.text).not.toMatch(/It has come/); } else expect(p.text).toMatch(/It has come/);
+        if (o.now.step === null) { expect(p.text).toMatch(/Nobody knows yet which of these it will be/); expect(p.text).not.toMatch(/It happened/); } else expect(p.text).toMatch(/It happened/);
         for (const word of o.now.step === null ? o.def.prepare : []) expect(p.text).toContain(word);
         expect(p.text).toContain(o.def.repair);
         p.press('close');
@@ -69,7 +69,7 @@ describe('the forecast', () => {
     card.restsOn = [{ condition: WATER, round: 1 }, { condition: 3, round: 3 }];
     p.changed(p.state!);
     p.model = { ...p.model, panels: [{ kind: 'shortage', index: 0 }] };
-    expect(p.text).toMatch(/This rests on forecasts Round II, water on the single line/);
+    expect(p.text).toMatch(/This depends on the weather Round II, water on the single line/);
     expect(p.text).toMatch(/no forecast covers yet: winter fog/);
     expect(p.press(`rests:${WATER}:1`).model.panels).toMatchObject([{ kind: 'shortage' }, { kind: 'forecast', condition: WATER }]);
     delete card.restsOn;
@@ -85,7 +85,7 @@ describe('the timetable', () => {
       const p = seen(play('opening', seat), train);
       expect(p.text).toMatch(/The Junction sets when it runs/);
       p.sheet('timetable');
-      expect(p.text).toMatch(/The Junction sets the windows/);
+      expect(p.text).toMatch(/The Junction sets when trains leave/);
       p.turnBy(`window:${SERVICE.worksNorth}`, 1);
       expect(p.model.desks[0].commands).toMatchObject([{ type: 'askForTrain', service: SERVICE.worksNorth }]);
     }
@@ -103,11 +103,11 @@ describe('the timetable', () => {
 describe('a broken line', () => {
   it('says what is lost, and only its own council can send the gangs', () => {
     const p = seen(play('washout'), broken);
-    expect(p.text).toMatch(/It is damaged\. 2 loads a round are lost/);
+    expect(p.text).toMatch(/It is damaged\. 2 fewer loads a round can pass/);
     expect(p.text).toMatch(/One track[^.]*\. 1 load a round/);
     expect(p.page.foci.map((f) => f.id)).not.toContain('mend');
     expect(p.text).toMatch(/The Junction decides here/);
-    expect(alertsOf(game(play('washout'))).map((a) => a.words)).toContainEqual(expect.stringMatching(/^The line is broken between Ambala and Saharanpur\. 2 loads fewer/));
+    expect(alertsOf(game(play('washout'))).map((a) => a.words)).toContainEqual(expect.stringMatching(/^The line is damaged between Ambala and Saharanpur\. 2 fewer loads a round can pass/));
   });
   it('is mended with two presses, by the gang with the shortest week', () => {
     const p = seen(play('washout', SEAT.junction), broken).press('mend');
@@ -115,7 +115,7 @@ describe('a broken line', () => {
     p.press('send');
     expect(p.sent).toMatchObject([{ type: 'placeLineWork', work: LINE_WORK.repair, place: broken }]);
     expect(p.play()).toEqual([]);
-    expect(seen(p, broken).text).toMatch(/The gangs are on it/);
+    expect(seen(p, broken).text).toMatch(/Track gangs are repairing it/);
     expect(p.page.foci.map((f) => f.id)).not.toContain('mend');
   });
   it('puts a repair on the menu only while something is broken, and does not push a loop off the desk', () => {
@@ -145,13 +145,13 @@ describe('gangs of the line', () => {
     q.sim!.restore(p.sim!.snapshot());
     q.sim!.step([{ type: 'setControl', target: SEAT.junction, control: 'player', seat: SEAT.plain, round: 0 }]);
     seen(q.changed(q.sim!.state), { kind: 'project', project: id });
-    expect(q.text).toMatch(/Lend your gangs/);
+    expect(q.text).toMatch(/Lend your track gangs/);
     expect(q.page.foci.map((f) => f.id)).not.toContain('cancel');
     const crew = q.page.foci.find((f) => f.id.startsWith('crew:'))!.id;
     q.turnBy(crew, 1).adopt().forEach((c) => q.sent.push(c));
     expect(q.sent).toMatchObject([{ type: 'assignCrews', project: id }]);
     expect(q.play()).toEqual([]);
-    expect(seen(play('stalled', SEAT.works), { kind: 'project', project: 1 as never }).text).not.toMatch(/Lend your gangs/);
+    expect(seen(play('stalled', SEAT.works), { kind: 'project', project: 1 as never }).text).not.toMatch(/Lend your track gangs/);
   });
 });
 
@@ -161,9 +161,9 @@ describe('news', () => {
   const broke: SimEvent = { type: 'stretchDamaged', stretch: STRETCH.ambalaSaharanpur, slots: fx(2) };
   it('tells a broken line once, with what broke it, and before anything else', () => {
     const all = newsOf(env(), openingModel(), [came(1, 0), came(WATER, 2), broke]);
-    expect(all.map((n) => n.words)).toEqual(['A bank washed out between Ambala and Saharanpur: 2 loads a round fewer until gangs repair it.', 'The monsoon: good rains.']);
+    expect(all.map((n) => n.words)).toEqual(['A bank washed out between Ambala and Saharanpur: 2 loads a round fewer until track gangs repair it.', 'The monsoon: good rains.']);
     expect(all[0]!.at).toEqual(broken);
-    expect(newsOf(env(), openingModel(), [{ type: 'stretchRepaired', stretch: STRETCH.ambalaSaharanpur }])[0]!.words).toBe('The line between Ambala and Saharanpur is whole again.');
+    expect(newsOf(env(), openingModel(), [{ type: 'stretchRepaired', stretch: STRETCH.ambalaSaharanpur }])[0]!.words).toBe('The line between Ambala and Saharanpur is repaired.');
   });
   it('tells a clearer forecast only where it can hurt, and as open as it is', () => {
     const p = play('secondYear');
@@ -191,14 +191,14 @@ describe('the week rule', () => {
     const then = { id: GROUP.labourers, weekPerCrew: { ...p.state!.groups[GROUP.labourers]!.weekPerCrew, men: (p.state!.groups[GROUP.labourers]!.weekPerCrew.men + fx(3) / (p0.crews.men / 1000)) as never } };
     const [over] = weeksOver(p.scenario!, [then]);
     expect(over).toBeDefined();
-    const words = `${p0.name}, men: ${fig(over!.now)} shifts a week. In the last round ${fig(over!.most)} is the most, so this is ${fig(over!.over)} too many`;
+    const words = `${p0.name}, men: ${fig(over!.now)} shifts a week. To win, their week may be ${fig(over!.most)} at most in the last round, so this is ${fig(over!.over)} too many`;
     expect(p.text).toContain(words);
     p.press('lay');
     p.model = { ...p.model, panels: [{ kind: 'desk' }] };
     expect(p.text).toContain(words);
     expect(play().text).not.toMatch(/too many/);
     p.sheet('weeks');
-    expect(p.text).toContain('In the last round nobody may work more than at the opening.');
+    expect(p.text).toContain('To win, nobody may work more in the last round than at the start.');
     expect(p.text).toMatch(/too long/);
   });
 });

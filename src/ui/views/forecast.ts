@@ -36,7 +36,7 @@ export function outlook(env: Game, on: string | null): VNode | null {
   const all = outlooks(env);
   if (all.length === 0) return null;
   return h('div.forecasts', { 'aria-label': 'Forecast' },
-    cell('div.all', null, { id: 'forecasts', x: 8.9, y: 900, hint: 'Every forecast for this round and the two ahead.', confirm: (mm) => openForecast({ ...looking(mm), notice: null }, env) }, on, h('small', null, 'Forecasts'), h('b', null, all.length > 1 ? `All ${all.length}` : 'One')),
+    cell('div.all', null, { id: 'forecasts', x: 8.9, y: 900, hint: 'What the weather may do in this round and the next two.', confirm: (mm) => openForecast({ ...looking(mm), notice: null }, env) }, on, h('small', null, 'Forecasts'), h('b', null, all.length > 1 ? `All ${all.length}` : 'One')),
     h('div.outlook', null, h('i.room', null), ...all.map((o, n) => cell('div.may', { key: o.key, class: `${hurts(o) ? 'hurts' : ''}${o.now.step === null ? '' : ' came'}` }, {
     id: `forecast:${o.key}`, x: 9 + n * 0.5, y: 900, hint: spanOf(o), confirm: (mm) => openPanel({ ...looking(mm), panels: [], notice: null }, paperOf(o)),
   }, on, h('small', null, headline(env, o)), h('b', null, h('span', null, o.worst.name), o.now.step === null ? h('i', null, `: ${LIKELY[o.worstIs]}`) : null)))));
@@ -46,22 +46,22 @@ export function forecastPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'fo
   const all = outlooks(env).sort((a, b) => a.now.round - b.now.round || a.now.condition - b.now.condition);
   const o = all.find((x) => x.now.condition === p.condition && x.now.round === p.round);
   const close = (y: number): VNode => button('Close', { id: 'close', x: 0, y, confirm: closePanel }, on);
-  if (!o) return h('div.panel', { key: 'forecast' }, caption('That round is over', 'The minutes say what came.'), close(0));
+  if (!o) return h('div.panel', { key: 'forecast' }, caption('That round is over', 'The minutes say what happened.'), close(0));
   const { def, now } = o;
   const known = now.step !== null;
   const at = o.at ?? strikes(env, def, now.round)?.at ?? null;
   return h('div.panel.forecast', { key: `forecast:${o.key}` },
-    caption(def.name, `${cap(roundName(env.scenario.length, now.round))}. ${known ? `It has come: ${uncap(o.worst.name)}.` : `Nobody knows yet which it will be. It is known when the round ${def.known === 'opening' ? 'opens' : 'closes'}.`}`),
+    caption(def.name, `${cap(roundName(env.scenario.length, now.round))}. ${known ? `It happened: ${uncap(o.worst.name)}.` : `Nobody knows yet which of these it will be. It is known when the round ${def.known === 'opening' ? 'starts' : 'ends'}.`}`),
     h('ul.may-be', null, ...def.steps.map((s, i) => {
-      const is = known ? (now.step === i ? 'it came' : 'it did not') : LIKELY[likelihoodOf(now.weights[i] ?? 0)];
+      const is = known ? (now.step === i ? 'this happened' : 'did not happen') : LIKELY[likelihoodOf(now.weights[i] ?? 0)];
       const out = known ? now.step !== i : (now.weights[i] ?? 0) <= 0;
       const does = doesOf(env, s);
-      return h('li', { class: out ? 'out' : '' }, h('b', null, s.name), h('span', null, is), out ? null : h('small', null, does.length === 0 ? 'Nothing out of the ordinary' : does.map((d) => `${d}.`).join(' ')));
+      return h('li', { class: out ? 'out' : '' }, h('b', null, s.name), h('span', null, is), out ? null : h('small', null, does.length === 0 ? 'An ordinary year. Nothing changes' : does.map((d) => `${d}.`).join(' ')));
     })),
     known ? null : h('h4', null, 'What can be done now'), known ? null : h('ul.can', null, ...def.prepare.map((x) => h('li', null, x))),
-    h('h4', null, known ? 'What can be done' : 'If the worst comes'), h('p', null, def.repair),
+    h('h4', null, known ? 'What can be done' : 'If the worst happens'), h('p', null, def.repair),
     ...roundIt(env, m, known ? stretchesOf(o.worst.effects) : [...new Set(def.steps.flatMap((s, i) => ((now.weights[i] ?? 0) > 0 ? stretchesOf(s.effects) : [])))], -10, on),
-    at ? button('Go to the place', { id: 'place', x: 0, y: 0, target: at, hint: o.mine ? 'It would touch your own work.' : 'It would not touch your own work.', confirm: (mm) => ({ ...select(mm, at), look: { target: at, scale: at.kind === 'stretch' ? 'region' : 'district' } }) }, on, 'strong') : null,
+    at ? button('Show the place', { id: 'place', x: 0, y: 0, target: at, hint: o.mine ? 'It would affect your district or your trains.' : 'It would not affect your district or your trains.', confirm: (mm) => ({ ...select(mm, at), look: { target: at, scale: at.kind === 'stretch' ? 'region' : 'district' } }) }, on, 'strong') : null,
     all.length > 1 ? h('h4', null, 'The other forecasts') : null,
     ...all.filter((x) => x !== o).map((x, n) => button([h('span', null, headline(env, x)), h('small', null, sayOf(x))], { id: `other:${x.key}`, x: 0, y: 1 + n, hint: spanOf(x), confirm: (mm) => changePanel(mm, paperOf(x)) }, on, 'line')),
     close(50));
@@ -73,8 +73,8 @@ export function restsLines(env: Game, rests: readonly { condition: number; round
   const open = outlooks(env).filter((o) => o.now.step === null && rests.some((r) => r.condition === o.now.condition && r.round === o.now.round));
   const later = rests.filter((r) => !open.some((o) => o.now.condition === r.condition && o.now.round === r.round));
   const names = [...new Set(later.map((r) => uncap(env.scenario.conditions?.[r.condition]?.name ?? '')))].filter(Boolean);
-  return [h('h4', null, 'This rests on forecasts'),
+  return [h('h4', null, 'This depends on the weather'),
     ...open.map((o, n) => button([h('span', null, headline(env, o)), h('small', null, sayOf(o))], { id: `rests:${o.key}`, x: 0, y: 40 + n, hint: spanOf(o), confirm: (mm) => openPanel(mm, paperOf(o)) }, on, 'line')),
-    names.length > 0 ? h('p.note', null, `${open.length > 0 ? 'And on what' : 'What'} no forecast covers yet: ${names.join(', ')}.`) : h('span', null)];
+    names.length > 0 ? h('p.note', null, `${open.length > 0 ? 'And on' : 'It depends on'} something no forecast covers yet: ${names.join(', ')}.`) : h('span', null)];
 }
 export const openForecast = (m: Model, env: Game): Result => { const o = outlooks(env)[0]; return o ? openPanel({ ...m, panels: [] }, paperOf(o)) : { model: m }; };

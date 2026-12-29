@@ -8,8 +8,8 @@ import { focusable, h, type Focus, type Kid, type VNode } from '../vnode';
 
 /** Lays a change on the desk. Nothing is sent. */
 export function lay(m: Model, env: Game, act: PlanningAct, notice: string | null = null): Result {
-  if (env.seat === null) return refuse(m, 'You are watching. A seat acts for itself.');
-  if (env.state.clock.phase === 'ended') return refuse(m, 'The plan is closed.');
+  if (env.seat === null) return refuse(m, 'You are watching. Only a delegation can change things.');
+  if (env.state.clock.phase === 'ended') return refuse(m, 'The game is over.');
   const next = putOnDesk(env.state, env.scenario, deskOf(m), command(env, act) as Extract<ReturnType<typeof command>, PlanningAct>);
   const desks = m.desk === 0 ? [next, m.desks[1]] as const : [m.desks[0], next] as const;
   return { model: { ...m, desks, notice, warnedStage: null }, sound: 'move' };

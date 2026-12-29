@@ -210,7 +210,7 @@ export const closePanel = (model: Model): Result => go(model, { panels: model.pa
 export const changePanel = (model: Model, panel: Panel): Result => go(model, { panels: [...model.panels.slice(0, -1), panel] }, 'move');
 /** Sends acts that bind at once and clears the panel they came from. */
 export function send(model: Model, env: Game, acts: Act[], options: { close?: boolean; notice?: string; sound?: UiSound } = {}): Result {
-  if (env.seat === null) return refuse(model, 'You are watching. A seat acts for itself.');
+  if (env.seat === null) return refuse(model, 'You are watching. Only a delegation can change things.');
   return {
     model: { ...model, panels: options.close ? model.panels.slice(0, -1) : model.panels, notice: options.notice ?? null },
     commands: acts.map((a) => command(env, a)), sound: options.sound ?? 'stamp',

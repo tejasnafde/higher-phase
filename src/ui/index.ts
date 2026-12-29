@@ -192,7 +192,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       case 'save':
         if (!session) break;
         saves = [session.save(e.name), ...saves];
-        model = { ...model, notice: writeSaves(saves) ? `Saved as "${e.name}".` : 'This machine would not keep the save.' };
+        model = { ...model, notice: writeSaves(saves) ? `Saved as "${e.name}".` : 'The save could not be written on this computer.' };
         break;
       case 'eraseSave': saves = saves.filter((_, n) => n !== e.save); writeSaves(saves); break;
       case 'lobby': if (lobby) e.act(lobby); break;
@@ -384,7 +384,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
           dirty = true;
           if (e.type === 'waitingFor') waitingFor = e.seats;
           else if (e.type === 'problem') fail(e.problem);
-          else if (e.type === 'desync') problem = 'The games have drifted apart. The host is sending its own.';
+          else if (e.type === 'desync') problem = 'Your game and the host\'s no longer match. The host is sending its copy.';
           else if (e.type === 'resynced') { problem = null; changes += 1; }
         }
         for (const e of next.events) {

@@ -11,29 +11,29 @@ import {
 } from '../look';
 import { go, openPanel, refuse, send, type Game, type Model, type Result } from '../model';
 import { h, type VNode } from '../vnode';
-import { cap, fig, goodName, linkLine, list, plural, regionName, remedyLine, roman, roundName, seatName, siteName } from '../words';
+import { cap, fig, goods, linkLine, list, plural, regionName, remedyLine, roman, roundName, seatName, siteName } from '../words';
 import { enterBuild, enterLine, select } from '../modes';
 import { button, cell, lay, stepped } from './parts';
 
 /** New terms for the amounts of an order: anyone on it may ask for less, the giver alone for more. */
 export function setAmount(m: Model, env: Game, o: OrderState, i: number, value: Fixed): Result {
   const t = o.terms;
-  if (t.kind !== 'delivery' && t.kind !== 'travel') return refuse(m, 'This order has no amounts by round.');
+  if (t.kind !== 'delivery' && t.kind !== 'travel') return refuse(m, 'This order has no amounts to change.');
   if (env.seat !== o.giver && env.seat !== o.recipient) return refuse(m, `This order is between ${seatName(env, o.giver)} and ${seatName(env, o.recipient)}.`);
   const standing = env.state.orders.find((x) => x.id === o.id)?.terms;
   const was = standing && (standing.kind === 'delivery' || standing.kind === 'travel') ? standing.byRound : t.byRound;
   const byRound = t.byRound.map((v, at) => (at === i ? value : v));
-  if (env.seat !== o.giver && (sum(byRound) > sum(was))) return refuse(m, `Only ${seatName(env, o.giver)} can raise this order. You may ask for less.`);
+  if (env.seat !== o.giver && (sum(byRound) > sum(was))) return refuse(m, `Only ${seatName(env, o.giver)} can raise this order. You can ask for less.`);
   return lay(m, env, { type: 'setOrder', order: o.id, terms: { ...t, byRound } });
 }
 
 export function basisWord(o: OrderState): string {
   if (o.basis === 'compulsory') return 'Compulsory';
   if (o.basis === 'emergency') return 'Emergency';
-  if (o.status === 'unsettled') return 'Not settled';
+  if (o.status === 'unsettled') return 'Not decided';
   if (o.status === 'suspended') return 'Suspended';
   if (o.basis === 'adopted' || o.basis === 'pledged') return cap(o.basis);
-  return o.recipient === null || (o.signedBy.includes(o.giver) && o.signedBy.includes(o.recipient)) ? 'Agreed' : 'One signature';
+  return o.recipient === null || (o.signedBy.includes(o.giver) && o.signedBy.includes(o.recipient)) ? 'Agreed' : 'One signature of two';
 }
 export const forced = (o: OrderState): boolean => o.basis === 'compulsory' || o.basis === 'emergency';
 
@@ -71,7 +71,7 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
     }
     const rest = w.planned.runs.filter((r) => env.scenario.sites[r.site]!.region === region && !placed.has(`${r.site}:${r.process}`));
     if (rest.length > 0) {
-      body.push(h('tr.region', null, h('th', { colspan: 7 + rows.length }, 'Other work, in runs a round')));
+      body.push(h('tr.region', null, h('th', { colspan: 7 + rows.length }, 'Other work, in times done a round')));
       for (const r of rest) { body.push(runRow(env, r.site, r.process, r.byRound, y, on)); y += 1; }
     }
   }
@@ -79,14 +79,14 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
   const nowYear = yearOf(env.scenario.length, env.state.clock.round);
   const table = h('table.kind', null,
     h('thead', null, h('tr', null,
-      h('th', null, 'In kind'), h('th.n', null, 'In store'), h('th.n', null, 'Held back'), h('th.n', null, 'Use a round'), h('th.n', null, 'Floor'),
-      ...rows.map((i) => h('th.n.round', { class: start + i === env.state.clock.round ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, 'Standing'))),
+      h('th', null, 'Goods'), h('th.n', null, 'In store'), h('th.n', null, 'In reserve'), h('th.n', null, 'Used a round'), h('th.n', null, 'At least'),
+      ...rows.map((i) => h('th.n.round', { class: start + i === env.state.clock.round ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, 'Status'))),
     h('tbody', null, ...body));
   return h('section.sheet.plan', { key: 'plan' },
     h('div.main', null,
-      h('header.caption', null, h('h2', null, `The plan of ${list(regions.map((r) => regionName(env, r)))}`),
+      h('header.caption', null, h('h2', null, `The plan of ${list(regions.map((r) => regionName(env, r).replace(/^The /, 'the ')))}`),
         cell('p.year', null, {
-          id: 'year', x: 60, y: 90, hint: 'Look at this plan year or the next.',
+          id: 'year', x: 60, y: 90, hint: 'Switch between this plan year and the next.',
           adjust: (mm, n) => {
             const to = mm.yearAhead + n;
             return to < 0 || to > 1 || (lastYear !== null && nowYear + to > lastYear) ? { model: mm } : go(mm, { yearAhead: to }, 'move');
@@ -109,10 +109,10 @@ export function reserveRow(env: Game, m: Model, site: SiteId, r: WorldState['sit
     h('th', null, `${purpose}, ${def.name}`), h('td', null),
     cell('td.n.edit', { class: r.amount !== was ? 'changed' : '' }, {
       id: `reserve:${site}:${r.good}:${r.purpose}`, x: 20, y,
-      hint: r.purpose === 'seed' ? 'Seed released now is missing from the next sowing.' : 'Zero opens the store. It can be spent once.',
+      hint: r.purpose === 'seed' ? 'Seed grain you release now cannot be sown next time.' : 'Lower it to release the reserve. A reserve can be used once.',
       adjust: (mm, n, large) => lay(mm, env, { type: 'setReserve', site, good: r.good, purpose: r.purpose, amount: stepped(r.amount, n, large, 1, 4, 0, Math.max(opening, was)) }),
       target: { kind: 'site', site },
-    }, on, fig(r.amount)), h('td', { colspan: 2 + roundsOfYear(env).length + 1 }), h('td.standing', null, r.amount >= opening ? 'Whole' : r.purpose === 'seed' && sown(env, planned(env, m), def.region, r.good) > 0 ? 'Sown' : 'Opened'));
+    }, on, fig(r.amount)), h('td', { colspan: 2 + roundsOfYear(env).length + 1 }), h('td.standing', null, r.amount >= opening ? 'Untouched' : r.purpose === 'seed' && sown(env, planned(env, m), def.region, r.good) > 0 ? 'Sown' : 'Part used'));
 }
 
 /** Orders that show under a good: what is carried, and the kits due this year. */
@@ -144,7 +144,7 @@ function goodRow(env: Game, m: Model, w: WorldState, region: RegionId, g: GoodDe
     if (missing) {
       const index = cards(env, m).indexOf(missing);
       return cell('td.n.short', { class: now }, {
-        id: `short:${region}:${g.id}:${i}`, x: 40 + i * 6, y, hint: 'People go without here. Open the card to see why.',
+        id: `short:${region}:${g.id}:${i}`, x: 40 + i * 6, y, hint: 'People go without here. Open it to see why and what can be done.',
         confirm: (mm) => openPanel(mm, { kind: 'shortage', index }), inspect: (mm) => openPanel(mm, { kind: 'shortage', index }),
       }, on, `${fig(missing.short)} short`);
     }
@@ -176,13 +176,13 @@ function goodRow(env: Game, m: Model, w: WorldState, region: RegionId, g: GoodDe
     }, on, fig(value)));
   return h('tr.good', null,
     use ? cell('th', null, {
-      id: `free:${region}:${g.id}`, x: 0, y, hint: free ? 'Free to all here. Confirm to go back to shares by labour.' : 'Shared by labour. Confirm to make it free to all here.',
+      id: `free:${region}:${g.id}`, x: 0, y, hint: free ? 'Free to all here. Confirm to share it by work done again.' : 'Shared by work done. Confirm to make it free to all here.',
       confirm: (mm) => lay(mm, env, { type: 'freeGood', region, good: g.id, free: !free }),
     }, on, g.name, h('small', null, g.unit)) : h('th', null, g.name, h('small', null, g.unit)),
     h('td.n', null, g.lasts === 'stored' ? fig(stock) : ''), h('td.n', null, held > 0 ? fig(held) : ''),
-    edit('setFinalUse', use?.perRound, wasUse, 26, 'What people here are to have in each round.'),
-    edit('setFloor', floor?.perRound, wasFloor, 32, 'Served before any other use.'),
-    ...cells, h('td.n', null, ''), h('td.standing', null, use ? (free ? 'Free to all' : 'By labour') : ''));
+    edit('setFinalUse', use?.perRound, wasUse, 26, 'How much people here get in each round.'),
+    edit('setFloor', floor?.perRound, wasFloor, 32, 'This much is given to people here before any other use.'),
+    ...cells, h('td.n', null, ''), h('td.standing', null, use ? (free ? 'Free to all' : 'By work done') : ''));
 }
 
 function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, start: number, y: number, on: string | null): VNode {
@@ -196,9 +196,9 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
   const other = o.giver === env.seat ? o.recipient : o.giver;
   const mayact = env.seat === o.giver || env.seat === o.recipient;
   const name = cell('th', null, {
-    id: `order:${o.id}${again}`, x: 0, y, hint: 'Open the order: who carries it, who has signed, and what it rests on.',
+    id: `order:${o.id}${again}`, x: 0, y, hint: 'Open the order: who gives, who has signed, and whether it is compulsory.',
     confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }), inspect: (mm) => openPanel(mm, { kind: 'order', order: o.id }), target: { kind: 'order', order: o.id },
-  }, on, o.title, h('small', null, other === null ? 'not yet given to anyone' : `${env.seat === o.giver ? 'to' : 'from'} ${seatName(env, other)}`));
+  }, on, o.title, h('small', null, other === null ? 'nobody receives it yet' : `${env.seat === o.giver ? 'to' : 'from'} ${seatName(env, other)}`));
   const basis = h('td.standing', { class: forced(o) ? 'forced' : '' }, basisWord(o));
   const attrs = { class: forced(o) ? 'forced' : '' };
   if (t.kind === 'delivery' || t.kind === 'travel') {
@@ -211,7 +211,7 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
         const gap = r ? gapOf(r) : 0;
         return cell('td.n.edit', { class: `${v !== was[i] ? 'changed' : ''} ${start + i === env.state.clock.round ? 'now' : ''} ${past ? 'past' : ''}` }, {
           id: `amount:${o.id}:${i}${again}`, x: 40 + i * 6, y, target: { kind: 'order', order: o.id },
-          hint: r && gap > 0 ? `${fig(r.sent)} sent, ${fig(r.received)} received. Open the receipt.` : mayact ? 'Raise or lower this round\'s load.' : 'Two other councils settle this one.',
+          hint: r && gap > 0 ? `${fig(r.sent)} sent, ${fig(r.received)} received. Open the receipt.` : mayact ? 'Raise or lower what is sent in this round.' : 'This order is between two other delegations.',
           adjust: (mm, n, large) => setAmount(mm, env, o, i, stepped(v, n, large, 1, 5)),
           confirm: (mm) => openPanel(mm, r && gap > 0 ? { kind: 'receipt', receipt: r.id, group: 0 } : { kind: 'order', order: o.id }),
         }, on, r && past ? `${fig(r.received)}/${fig(r.sent)}` : `${outward && v > 0 ? '-' : ''}${fig(v)}`, v !== was[i] ? h('small.was', null, fig(was[i] ?? (0 as Fixed))) : null);
@@ -220,9 +220,9 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
   const kit = t.kind === 'kit' ? t : null;
   return h('tr.sub.order', attrs, name,
     cell('td.wide', { colspan: 5 + rows.length }, {
-      id: `kit:${o.id}${again}`, x: 30, y, hint: 'Where one kit goes, another place goes without. Open the kits sheet.',
+      id: `kit:${o.id}${again}`, x: 30, y, hint: 'There is one kit a year. The place that gets it means another place waits. Opens the kits table.',
       confirm: (mm) => go(mm, { screen: 'kits', kit: o.id }, 'paper'),
-    }, on, `Round ${roman(roundOfYear(env.scenario.length, o.firstRound))}. ${kit?.site == null ? 'No destination yet' : siteName(env, kit.site)}`), basis);
+    }, on, `Round ${roman(roundOfYear(env.scenario.length, o.firstRound))}. ${kit?.site == null ? 'Nobody has decided where it goes' : siteName(env, kit.site)}`), basis);
 }
 
 export function runRow(env: Game, site: number, process: number, byRound: readonly Fixed[], y: number, on: string | null): VNode {
@@ -233,7 +233,7 @@ export function runRow(env: Game, site: number, process: number, byRound: readon
     ...byRound.map((v, i) => {
       const open = inSeason(env.scenario.length, p.season, i);
       return open ? cell('td.n.edit', { class: v !== was[i] ? 'changed' : '' }, {
-        id: `runs:${site}:${process}:${i}`, x: 40 + i * 6, y, hint: p.note || 'Runs of this work in the round.', target: { kind: 'site', site: s.id },
+        id: `runs:${site}:${process}:${i}`, x: 40 + i * 6, y, hint: p.note || 'How many times this work is done in the round.', target: { kind: 'site', site: s.id },
         adjust: (mm, n, large) => lay(mm, env, { type: 'setRuns', site: s.id, process: p.id, byRound: byRound.map((b, at) => (at === i ? stepped(b, n, large, 1, 4) : b)) }),
       }, on, fig(v)) : h('td.n.none', null, 'x');
     }), h('td.n', null, fig(sum(byRound))), h('td.standing', null, ''));
@@ -249,9 +249,9 @@ function powers(env: Game, m: Model, on: string | null): VNode | null {
     return cell('div.power', { class: mine ? 'forced' : '' }, {
       id: `power:${p.id}`, x: n * 30, y: 800, hint: p.delayedCost,
       confirm: (mm) => (region === undefined || env.seat === null ? { model: mm }
-        : mine ? send(mm, env, [{ type: 'retirePower', power: p.id }], { notice: `${p.name} is given up.` })
+        : mine ? send(mm, env, [{ type: 'retirePower', power: p.id }], { notice: `${p.name} is ended.` })
           : openPanel(mm, { kind: 'power', power: p.id, mandate: { region, size: fx(1), endRound: env.state.clock.round, successor: env.seat, functions: [...p.functions] } })),
-    }, on, h('b', null, p.name), h('span', null, mine ? ' in force. Confirm to give it up.' : ` not in use. ${p.delayedCost}`));
+    }, on, h('b', null, p.name), h('span', null, mine ? ' is in force. Confirm to end it.' : ` is not in use. If you use it: ${p.delayedCost}`));
   }));
 }
 
@@ -260,22 +260,22 @@ function dock(env: Game, m: Model, on: string | null): VNode {
   const all = cards(env, m);
   const card = all[0];
   if (!card) {
-    return h('aside.dock.closes', null, h('h3', null, 'Everyone is served'),
-      h('p', null, `The planner has replayed ${plural(env.scenario.rules.previewRounds, 'round')} on the stocks reported. No one goes without.`),
-      deskOf(m).commands.length > 0 ? h('p', null, 'This holds for the plan on the desk. Until you adopt it, the old one runs.') : null);
+    return h('aside.dock.closes', null, h('h3', null, 'Nobody goes without'),
+      h('p', null, `The plan was worked through for the next ${plural(env.scenario.rules.previewRounds, 'round')}, from the stocks reported now. Every need is met.`),
+      deskOf(m).commands.length > 0 ? h('p', null, 'This is true of your draft. Until you send it, the old plan runs.') : null);
   }
   const last = card.chain[card.chain.length - 1];
   return h('aside.dock.shortage', null,
-    h('h3', null, `${fig(card.short)} ${goodName(env, card.good).toLocaleLowerCase()} short`),
+    h('h3', null, `${cap(goods(env, card.short, card.good))} short`),
     h('p.when', null, `${regionName(env, card.region)}, ${roundName(env.scenario.length, card.round)}`),
-    last ? h('p.limit', null, h('span', null, 'What binds first'), h('b', null, linkLine(env, last).what)) : null,
-    h('p.worth', null, `One more is worth ${fig(card.oneMore.worth)} ${goodName(env, card.oneMore.good).toLocaleLowerCase()}.`),
+    last ? h('p.limit', null, h('span', null, 'Where it starts'), h('b', null, linkLine(env, last).what)) : null,
+    h('p.worth', null, `One more of that would give ${goods(env, card.oneMore.worth, card.oneMore.good)}.`),
     h('h4', null, 'What can be done'),
     ...card.remedies.slice(0, 4).map((r, n) => {
       const line = remedyLine(env, r);
       return cell('div.remedy', null, { id: `remedy:${n}`, x: 100, y: 110 + n * 3, hint: line.cost, confirm: (mm) => remedy(mm, env, card, n) }, on, h('b', null, line.what), h('small', null, line.cost));
     }),
-    button('Open the whole card', { id: 'card', x: 100, y: 140, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 0 }) }, on),
+    button('Why, and who goes without', { id: 'card', x: 100, y: 140, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 0 }) }, on),
     all.length > 1 ? button(`${plural(all.length - 1, 'more shortage')} after this`, { id: 'card2', x: 100, y: 145, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 1 }) }, on) : null);
 }
 
@@ -284,22 +284,22 @@ export function remedy(m: Model, env: Game, card: ReturnType<typeof cards>[numbe
   const r = card.remedies[n]!;
   const w = planned(env, m);
   const own = localRegions(env);
-  const away = 'That is for the council there to settle. Bring it an order or an appeal.';
+  const away = 'Another delegation decides that. Offer it a delivery, or appeal to the Congress.';
   switch (r.kind) {
     case 'cutUse': {
       if (!own.includes(r.region)) return refuse(m, away);
       const now = w.planned.finalUses.find((u) => u.region === r.region && u.good === r.good)?.perRound ?? 0;
-      return lay(m, env, { type: 'setFinalUse', region: r.region, good: r.good, perRound: Math.max(0, now - r.by) as Fixed }, 'On the desk: less is asked for.');
+      return lay(m, env, { type: 'setFinalUse', region: r.region, good: r.good, perRound: Math.max(0, now - r.by) as Fixed }, 'In your draft: people there get less.');
     }
     case 'drawReserve': {
       if (!own.includes(env.scenario.sites[r.site]!.region)) return refuse(m, away);
       const row = w.sites[r.site]!.reserves.find((x) => x.good === r.good);
-      if (!row) return refuse(m, 'Nothing is held back there any more.');
-      return lay(m, env, { type: 'setReserve', site: r.site, good: r.good, purpose: row.purpose, amount: Math.max(0, row.amount - r.amount) as Fixed }, 'On the desk: the reserve is released.');
+      if (!row) return refuse(m, 'There is no reserve left there.');
+      return lay(m, env, { type: 'setReserve', site: r.site, good: r.good, purpose: row.purpose, amount: Math.max(0, row.amount - r.amount) as Fixed }, 'In your draft: the reserve is released.');
     }
     case 'switchTechnique':
       if (!own.includes(env.scenario.sites[r.site]!.region)) return refuse(m, away);
-      return lay(m, env, { type: 'setTechnique', site: r.site, technique: r.technique }, 'On the desk: the work is done another way.');
+      return lay(m, env, { type: 'setTechnique', site: r.site, technique: r.technique }, 'In your draft: the work is done another way.');
     case 'fitKit': {
       const order = w.orders.find((o) => o.terms.kind === 'kit' && o.status !== 'ended' && o.lastRound !== null && o.lastRound >= env.state.clock.round);
       return go(m, { screen: 'kits', kit: order?.id ?? null, panels: [] }, 'paper');
@@ -308,9 +308,9 @@ export function remedy(m: Model, env: Game, card: ReturnType<typeof cards>[numbe
       const order = w.orders.find((o) => o.giver === r.seat && o.recipient === env.seat && o.terms.kind === 'delivery' && o.terms.good === r.good);
       const waits = card.chain.find((l) => l.kind === 'project');
       const project = waits?.kind === 'project' ? w.works?.projects.find((p) => p.id === waits.project) : undefined;
-      if (project && project.id < env.state.works!.nextIds.project && project.seat === env.seat) return lay(m, env, { type: 'askForGoods', project: project.id, from: r.seat, good: r.good, amount: r.amount }, `On the desk: you ask ${seatName(env, r.seat)} for it.`);
-      if (order) return openPanel({ ...m, notice: `Only ${seatName(env, r.seat)} can raise it. An appeal puts it before the Congress.` }, { kind: 'order', order: order.id });
-      return refuse(m, `There is no order from ${seatName(env, r.seat)} to build on. Ask at the table.`);
+      if (project && project.id < env.state.works!.nextIds.project && project.seat === env.seat) return lay(m, env, { type: 'askForGoods', project: project.id, from: r.seat, good: r.good, amount: r.amount }, `In your draft: a request to ${seatName(env, r.seat)}.`);
+      if (order) return openPanel({ ...m, notice: `Only ${seatName(env, r.seat)} can raise it. You can appeal to the Congress.` }, { kind: 'order', order: order.id });
+      return refuse(m, `${seatName(env, r.seat)} has no order to you that could be raised. Ask the player directly.`);
     }
     case 'build': {
       if (!own.includes(r.region)) return refuse(m, away);

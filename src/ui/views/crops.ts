@@ -35,7 +35,7 @@ export function cropChoice(env: Game, m: Model, site: SiteId, y: number, on: str
   const is = (from: typeof w, mix: Mix): boolean => all.every((p) => runsOf(from, p) === (mix.find((x) => x.process === p)?.runs ?? 0));
   const plant = (mm: Model, mix: Mix): Result => all.reduce<Result>((r, process) => lay(r.model, env, {
     type: 'setRuns', site, process, byRound: (w.planned.runs.find((x) => x.site === site && x.process === process)?.byRound ?? []).map((n, k) => (k === i ? mix.find((x) => x.process === process)?.runs ?? FIXED_ZERO : n)),
-  } satisfies PlanningAct, 'On the desk: other crops on the fields.'), { model: mm });
+  } satisfies PlanningAct, 'In your draft: the crops are changed.'), { model: mm });
   const name = (mix: Mix): string => (mix.length > 1 ? 'Half of each' : scenario.processes[mix[0]!.process]!.name);
   const rows = mixes(env, site).map((mix) => ({ mix, x: cropOutlook(scenario, state, site, mix) }));
   const now = cropOutlook(scenario, state, site, all.map((process) => ({ process, runs: runsOf(w, process) })));
@@ -51,8 +51,8 @@ export function cropChoice(env: Game, m: Model, site: SiteId, y: number, on: str
           : h('th', null, name(mix), is(w, mix) ? h('small', null, 'as planned') : null),
         figure(sum(x.loads.map((l) => l.grown)), sum(x.loads.map((l) => l.grownAtWorst))),
         ...x.draws.map((d) => figure(d.amount, d.atWorst)), h('td.n', null, fig(x.shifts)))))),
-    h('p.note', null, 'What each crop gives is invented for this scenario.'),
-    now.shifts > here ? h('p.warn', null, `The figures above are for when all the shifts are filled. This plan wants ${fig(now.shifts)} a week here and the rota gives ${fig(here)}, so a part of the crop would not be planted.`) : null,
+    h('p.note', null, 'The yields of these crops are invented for this scenario.'),
+    now.shifts > here ? h('p.warn', null, `The figures above assume every shift is worked. These crops need ${fig(now.shifts)} shifts a week here and ${fig(here)} are assigned, so part of the crop would not be planted.`) : null,
     why ? h('p.note', null, kitOrCropReason(env, why)) : null,
   ].filter((v): v is VNode => v !== null);
 }
