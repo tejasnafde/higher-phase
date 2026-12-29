@@ -172,6 +172,9 @@ Capital piled work where it paid and made people travel or crowd. A plan can cho
 - **Then move work, not only homes.** Siting a works is a lasting decision about hours: short journeys, a town that can live, less
   load on one railway. Its price is wires, track and teachers. *The Communist Manifesto*, ch. 2, asks for a more equal
   spread of people over the country (from memory; the text is not in the corpus under a name I could find).
+- **Evening out is the aim, and it takes time (owner).** Moving work runs on real timelines, and some places cannot take some
+  work: no water, no ore, no harbour, a coast that floods. Labour itself can become what is short. So the plan evens out
+  development as far as it can, and the game shows what holds the rest back.
 - **People may move, and nobody is moved.** Families go where there is a home, work, school and welcome. A plan that builds only one of
   the four gets an empty town.
 
@@ -243,3 +246,16 @@ If one fails, the theory is changed here before it costs a line of the real game
 - **Councils that play better than you.** Then the player is a spectator. Then they must need you exactly at the links between regions.
 - **The years 5 to 15 may be a slog.** They need visible first fruits.
 - **The figures behind several links are thin.** The toy world shows which ones matter; only those are worth sourcing.
+
+## Who proposed what (owner, 2026-12-29)
+Every idea the panel puts forward is listed here, kept or dropped, with the model or person it came from, the text it rests on, and the reason. The
+lead's own ideas are listed the same way and can be dropped the same way. Filled in when the panel reports.
+
+| Idea | From | Rests on | Kept or dropped, and why |
+|---|---|---|---|
+| One theory of the whole before any scenario | Owner | | Kept |
+| Homes shared out first, work moved to people, development evened out as far as geography and labour allow | Owner | Engels, quoted in *The State and Revolution*, ch. 4 | Kept |
+| An order that made lives better wins trust back easily | Owner | | Kept |
+| The tightest limit moves because you solved the last one | Lead (Opus) | | Liked by the owner; open to the panel |
+| A scenario is a window cut out of the same world | Lead (Opus) | | Agreed by the owner |
+| Five links, and every surprise can be traced back | Lead (Opus) | | Liked by the owner; open to the panel |
