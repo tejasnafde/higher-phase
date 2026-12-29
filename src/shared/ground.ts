@@ -112,14 +112,13 @@ export function needsTrack(scenario: Scenario, works: WorksState, track: TrackId
 }
 
 /** The reasons that hold for any cells: the edge, the ground under them, and what stands there. */
-function groundReasons(scenario: Scenario, works: WorksState, ground: GroundDef, cells: readonly Cell[], allowed: readonly Terrain[]): PlacementReason[] {
+function groundReasons(scenario: Scenario, works: WorksState, ground: GroundDef, cells: readonly Cell[], allowed: readonly Terrain[], taken = occupantsOf(scenario, works, ground.id)): PlacementReason[] {
   const out: PlacementReason[] = [];
   const off = cells.filter((c) => terrainAt(ground, c.x, c.y) === null);
   if (off.length > 0) out.push({ kind: 'offTheGround', cells: off });
   const on = cells.filter((c) => !off.includes(c));
   const wrong = on.filter((c) => !allowed.includes(terrainAt(ground, c.x, c.y) as Terrain));
   if (wrong.length > 0) out.push({ kind: 'wrongGround', cells: wrong });
-  const taken = occupantsOf(scenario, works, ground.id);
   const width = ground.rows[0]?.length ?? 0;
   const full = on.filter((c) => taken[c.y * width + c.x] !== null);
   if (full.length > 0) out.push({ kind: 'occupied', cells: full });
@@ -139,14 +138,14 @@ function otherSeat(scenario: Scenario, state: WorldState, seat: SeatId, site: Si
   return leader === undefined || leader === seat ? [] : [{ kind: 'notYourRegion', seat: leader }];
 }
 
-/** Why a delegation cannot place a building here: every reason, in a fixed order; an empty list means it can. */
-export function checkBuilding(scenario: Scenario, state: WorldState, seat: SeatId, building: BuildingTypeId, spot: BuildingSpot): PlacementReason[] {
+/** Why a delegation cannot place a building here: every reason, in a fixed order; an empty list means it can. `taken` is what occupantsOf says, for one who asks about many spots. */
+export function checkBuilding(scenario: Scenario, state: WorldState, seat: SeatId, building: BuildingTypeId, spot: BuildingSpot, taken?: (Occupant | null)[]): PlacementReason[] {
   const { works } = state;
   const type = scenario.map?.buildingTypes[building];
   const ground = scenario.map?.grounds[spot.ground];
   if (!works || !type || !ground || !type.buildable) return [{ kind: 'unknown' }];
   const cells = buildingCells(type, spot);
-  const out = groundReasons(scenario, works, ground, cells, type.terrain);
+  const out = groundReasons(scenario, works, ground, cells, type.terrain, taken);
   const leader = state.regions[ground.region]?.seat;
   if (leader !== undefined && leader !== seat) out.push({ kind: 'notYourRegion', seat: leader });
   if (type.seats.length > 0 && !type.seats.includes(seat)) out.push({ kind: 'notYourWork' });
@@ -209,6 +208,7 @@ export function validSpots(scenario: Scenario, state: WorldState, seat: SeatId, 
   const type = scenario.map?.buildingTypes[building];
   if (!def || !type) return [];
   const turns: Turn[] = type.size.w === type.size.d ? [0] : [0, 1];
+  const taken = state.works && occupantsOf(scenario, state.works, ground);
   const out: BuildingSpot[] = [];
   for (let y = 0; y < def.rows.length; y += 1) {
     for (let x = 0; x < (def.rows[0]?.length ?? 0); x += 1) {
@@ -216,7 +216,7 @@ export function validSpots(scenario: Scenario, state: WorldState, seat: SeatId, 
       if (!type.terrain.includes(terrainAt(def, x, y) as Terrain)) continue;
       for (const turn of turns) {
         const spot: BuildingSpot = { ground, x, y, turn };
-        if (checkBuilding(scenario, state, seat, building, spot).length === 0) out.push(spot);
+        if (checkBuilding(scenario, state, seat, building, spot, taken).length === 0) out.push(spot);
       }
     }
   }
