@@ -11,7 +11,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --maxWorkers=2 --exclude \".switchboard/**\""
+    "test": "vitest run --maxWorkers=2 --exclude \".switchboard/**\"",
+    "desktop:install": "cd desktop && corepack pnpm install --frozen-lockfile && corepack enable --install-directory node_modules/.bin pnpm && corepack pnpm exec install-electron",
+    "desktop:mac": "corepack pnpm build && cd desktop && corepack pnpm mac",
+    "desktop:win": "corepack pnpm build && cd desktop && corepack pnpm win"
   },
   "dependencies": {
     "three": "^0.188.0"

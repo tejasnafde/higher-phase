@@ -20,8 +20,9 @@ A file offered under several licences is taken under the first one in the
 ## Libraries
 
 Installed from the npm registry and not copied into this repository. Exact
-versions are in `pnpm-lock.yaml`. Licences were read from each package's own
-`package.json` on 2026-12-27.
+versions are in `pnpm-lock.yaml` and, for the desktop shell,
+`desktop/pnpm-lock.yaml`. Licences were read from each package's own
+`package.json` on 2026-12-27, those of the desktop shell on 2026-12-29.
 
 | Library | Version | Used for | Ships with the game | Licence | Source |
 |---|---|---|---|---|---|
@@ -30,6 +31,9 @@ versions are in `pnpm-lock.yaml`. Licences were read from each package's own
 | typescript | 7.1.2 | Type checking | No | Apache 2.0 | https://github.com/microsoft/TypeScript |
 | vite | 8.4.6 | Dev server and build | No | MIT | https://github.com/vitejs/vite |
 | vitest | 5.1.2 | Tests | No | MIT | https://github.com/vitest-dev/vitest |
+| electron | 45.8.2 | Desktop shell; brings Chromium and Node, whose notices are in the package under `licences/chromium.html` | Yes, in the desktop packages | MIT | https://github.com/electron/electron |
+| electron-builder | 26.18.0 | Making the desktop packages | Only the frame of the Windows installer (NSIS, zlib licence) | MIT | https://github.com/electron-userland/electron-builder |
+| playwright-core | 1.66.1 | Checking a desktop package | No | Apache 2.0 | https://github.com/microsoft/playwright |
 
 One package that Vite brings along, lightningcss, is under MPL 2.0. The owner
 approved it on 2026-12-27: it is a build tool and is not shipped in the game.

@@ -1,0 +1,9 @@
+# Makes this folder a workspace of its own, with its own lockfile, so that an
+# install for the game never downloads Electron.
+packages:
+  - .
+# electron-builder reads node_modules the way npm lays it out.
+nodeLinker: hoisted
+# Only for a Windows installer format that is not made here.
+allowBuilds:
+  electron-winstaller: false
