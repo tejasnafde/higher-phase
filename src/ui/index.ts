@@ -102,6 +102,10 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const news = (): string | null => { const how = shell?.update(); return how ? UPDATE[how] : null; };
   shell?.onUpdate(() => { dirty = true; });
 
+  /** An answer has come since the page was last built. */
+  let told = false;
+  const asker: Env['asker'] = deps.asker && { ask: (slot, question, done) => deps.asker!.ask(slot, question, (a) => { done(a); told = true; }) };
+
   const host = document.createElement('div');
   host.className = 'ui-host';
   root.append(host);
@@ -115,7 +119,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     return el.closest('.sheet, .head, .foot, .legend, .slip') ? { paper: 'page' } : null;
   };
   const env = (): Env => ({
-    scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim,
+    scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim, asker,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
     saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, update: news(), waitingFor, hit, cursor,
     pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
@@ -406,6 +410,12 @@ export const createUi: CreateUi = (root, deps): GameUi => {
           if (fresh.length > 0) model = { ...model, news: addNews(model.news, fresh) };
           if (fresh.some((n) => n.slip)) deps.audio.play('paper');
         }
+      }
+      if (told) {
+        told = false;
+        dirty = true;
+        const e = env();
+        if (inGame(e)) model = lookAgain(model, e);
       }
       const labels = `${deps.input.device}:${deps.input.padFamily}`;
       if (labels !== toldLabels) { toldLabels = labels; dirty = true; host.dataset['device'] = deps.input.device; }

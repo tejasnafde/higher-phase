@@ -36,8 +36,9 @@ What this buys:
   for free. A save also holds a snapshot, so a long game resumes at once.
 - **Host migration is trivial.** Every peer already has the whole world. The
   host only orders turns; if it leaves, the next peer in join order takes over.
-- **Bots cost nothing extra.** They are part of the sim and produce the same
-  commands on every machine, inside the step, so those are never sent.
+- **Bots cost a guest nothing.** Only the host asks them. What they do goes out
+  with the turn, as commands that every peer applies (see "Turns, bots and the
+  worker").
 
 The price: the sim must be exactly deterministic (see Sim rules).
 
@@ -66,6 +67,7 @@ down, LAN and direct connect still work.
 | `src/net` | Lockstep sessions (offline, host, client), lobby, desync check, migration, transports |
 | `src/input` | Keyboard, mouse and gamepad to commands and menu navigation |
 | `src/render` | The map, which fills the window: ground, buildings in their stages, trains, ghosts, overlays, picking, camera, weather, post-processing |
+| `src/ground` | Makes a ground for any region from its kind of country and a seed: nine kinds, each place with the reason it lies there |
 | `src/ui` | Everything drawn over the map: the clock, alerts, build menu, panels, plan tables; the full-screen Congress; the lobby |
 | `src/audio` | Procedural score and sound |
 | `src/main.ts` | Wiring and the frame loop only |
@@ -105,10 +107,66 @@ tuned, and it stays as the test of the fast version. Every step is chosen by mea
   between engines.
 - Iterate in a fixed order (arrays or sorted keys, never raw object or `Map`
   insertion order that depends on input timing).
-- The sim will run in a Web Worker so a heavy plan year never drops a frame.
-  Stage one calls it directly; the worker comes in behind `Session` once a
-  round has been measured.
+- The sim runs in a Web Worker so a heavy plan year never drops a frame.
 - `snapshot()`, `restore()` and `hash()` are part of the contract from day one.
+
+## Who calls the sim, and what each caller needs
+Written on 2026-12-29, before the sim moved to a worker: what had to be kept. Everything
+here ran at once, on the thread that draws. The next section says what is there now.
+
+| Caller | Calls | Needs |
+|---|---|---|
+| `Game` in `src/net/game.ts`, for every session | `createSim`, `restore`, `hash` when a game opens or is loaded | An answer at once: a damaged save is refused before a session exists |
+| `Game.step`, from `OfflineSession`, the host and the guests | `step` | The events, and the state after it, before the next turn. A guest who is behind plays up to 40 turns in one frame |
+| The host, before it orders a turn | `state.seats[].control` | Who holds a seat after the last turn, for `setControl` and after a host has gone |
+| The host and the guests, every 25 turns | `hash` | The hash after exactly that turn |
+| The host for a peer that joins or is healed, and any player who saves | `snapshot`, `hash` | State, hash and log of one and the same turn |
+| `sim.step` itself, for each seat a bot holds | `botActs` | The state after the turn's commands and after the bots before it. It ran on every peer |
+| `ui/look.ts`, while a page is built | `previewPlan`, `previewWorks`, `compareDraft`, `valueKits`, `previewVote` | The state on the screen. The answer is kept until the world or the desk changes |
+| `ui/asks.ts` | `previewPlan` | The same, for a train that another council is asked for |
+| `ui/index.ts`, `src/render`, `src/audio` | `Frame.state` | Read only, and the same object from turn to turn: a new object means another world |
+| `dev/` pages and tests | all of it | At once; they stay on one thread |
+
+## Turns, bots and the worker
+- **A turn is given to an engine and taken back later** (`src/shared/turns.ts`). `Game` in
+  `src/net` gives it, and only when it takes it back do the state, the log and the count of
+  turns move, all three together. So a save, a hash or the game for a newcomer is
+  always of one turn. The plain engine plays at once in the same thread; tests, `dev/`
+  pages and replays use it. `src/sim/worker-link.ts` has the one that plays in a worker.
+- **Where no worker runs, the game goes on in the page's thread,** from the same state, and
+  loses no turn. What the sim throws in the worker is thrown again in `Session.update`,
+  where it was thrown before.
+- **Only the parts of the state that changed are copied.** The worker compares the top-level
+  parts with what it last sent. In most turns that is the clock and the trains, about a tenth.
+  They are put into the state on the page in place: a new object there means another world.
+- **Previews are asked, not called** (`src/shared/ask.ts`). The worker has one question at a
+  time, so a turn waits for one answer at most. In a slot (the cards of a desk, the ghost)
+  a newer question takes the place of an older one that still waits. Until the answer has
+  come the page shows the last one of the same world, or says that it is being worked out.
+- **Only the host asks the bots.** It plays turn n with the players' commands, the sim
+  works out what each bot does as it always did, one after the other, and the turn goes
+  out with those acts and their reasons, which the state keeps. A peer that is sent acts asks no
+  bot. The log keeps them, so a replay asks none either.
+- **A turn goes out once the host has played it,** no longer before. A guest therefore sees a
+  turn later than the host by the time the host took for it.
+- **When the host goes,** the next one first plays every turn it was sent, bots and all, and then
+  asks the bots itself from that state. A turn the old host had not sent never was: nobody else
+  has seen what the bots did in it, and they are asked again. Players' commands that were in it are
+  sent again by their owners, as before.
+- **Save, load and late joiners.** A save holds the state and the log at one turn. After loading,
+  the host's bots are asked in the next turn, as after every change of the state; one that has
+  acted in this stage sees that it is ready and does not act twice. A newcomer gets the
+  state and never has to work out what bots did.
+- **Alone,** the page is its own host.
+- **What it gave** (M1, Chromium 150, three runs, 16 regions, medians): the longest stall of the
+  drawing thread fell from 2,823 to 18 ms while bots think and from 148 to 18 ms at a round close. The
+  price: a command is applied after 267 ms, not 223, and a card preview is answered after 113 ms,
+  not 72, because each may wait for a turn that is being played. `scripts/bench/stall.mjs` measures it.
+- **Who may speak for a bot.** Acts of bots have a field of their own in a turn, and only a
+  turn from the present host is read. A guest's message has no such field, and its commands count
+  only for its own seat. The sim does not apply an act for a seat that a player holds, and none
+  that hands out seats. The host itself is trusted with its bots, as it is with the order of turns:
+  a changed host could play them badly, but only by commands the rules allow.
 
 ## The map, the ground and what is built
 Types in `src/shared/works.ts`; rules that everyone must answer alike in
@@ -162,10 +220,19 @@ Types in `src/shared/works.ts`; rules that everyone must answer alike in
   number of regions is fixed.
 
 ## World data
-The real Earth: coastlines, rivers and borders from Natural Earth, elevation
-from ETOPO (both public domain), baked at build time into a hex globe of a few
-thousand cells grouped into planning regions. Every source is listed in
-`THIRD-PARTY.md`.
+The real Earth, cut into 315 planning regions in ten seats by `assets/map/world.py`, from Natural
+Earth, ETOPO 2022 (public domain) and Wikidata's population figures (CC0). It lives in
+`src/render/planet/`; `seats.ts` there is the only place that says which region belongs to which
+seat. Regions follow rivers, land and industry and are not states. When the simulation needs the
+facts of a region, `regions.json` and `seats.ts` move to `src/shared`. 63 population figures are
+marked as guesses. Every source is listed in `THIRD-PARTY.md`.
+
+**Made grounds.** `src/ground/` turns a region's facts and a seed into a `GroundDef` in whole
+numbers, so every machine makes the same one (tested by repeat runs on one machine only). See
+`dev/ground.html`. Not yet in the game. Before it is: `Land` must take grounds of different sizes
+(made ones are 48 by 32 cells, the drawn ones 32 by 20), `src/ground/dev/lay.ts` moves to
+`src/render/grounds/`, and homes are chosen by region from `src/render/models/homes.ts`.
+`regions.ts` there is a rough first match of region to kind; Polynesia comes out as savanna.
 
 ## Release
 **No public release until the owner has played several games of both modes, the scenarios

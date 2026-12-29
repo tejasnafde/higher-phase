@@ -3,6 +3,7 @@
 // the window; the ui's element lies over it, lets the pointer through wherever
 // no panel is drawn, and says in ViewState.covered what it hides.
 import type { Command } from './commands';
+import type { Asker } from './ask';
 import type { GameAudio } from './audio';
 import type { InputSource, Intent } from './input';
 import type { FindScenario, Frame, NetApi, Session } from './net';
@@ -16,6 +17,8 @@ export interface UiDeps {
   net: NetApi;
   /** For previews and comparisons of drafts on this machine. It never steps a sim. */
   sim: Omit<SimApi, 'createSim'>;
+  /** To ask the same without waiting. Without one, `sim` answers at once. */
+  asker?: Asker;
   /** To say what the player is doing, and to name buttons. */
   input: Pick<InputSource, 'device' | 'padFamily' | 'setContext' | 'setCursor' | 'label' | 'rumble'>;
   /** For sounds of the interface and the volume settings. */

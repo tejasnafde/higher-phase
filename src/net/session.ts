@@ -9,15 +9,23 @@
 // - A peer's history is named by the last host's term it saw and its turn. If
 //   that is a beginning of the host's own history, only the missed turns are
 //   sent. If not, the whole game is.
+//
+// Turns are played by an engine that may take its time (src/shared/turns.ts), so
+// a turn is given to it in one call and taken back in a later one. The world, the
+// log and the count of turns move only when it is taken back.
+//
+// Only the host asks the bots. It learns what they do from playing a turn, and so
+// a turn goes out once the host has played it. Everybody else applies it.
 import type { Command } from '../shared/commands';
 import { COMMAND_DELAY_TURNS, HASH_EVERY_TURNS, PROTOCOL_VERSION, TURN_MS } from '../shared/constants';
 import type { SimEvent } from '../shared/events';
 import type { SeatId } from '../shared/ids';
 import { type Frame, NetError, type PeerId, type Replay, type SaveFile, type Session, type SessionEvent, type TurnCommands } from '../shared/net';
 import type { SeatState } from '../shared/state';
+import type { TurnInput } from '../shared/turns';
 import { randomId } from './bytes';
 import { isCommand, isHostAct } from './check-command';
-import { Game, type GameDeps } from './game';
+import { Game, type GameDeps, type Played } from './game';
 import {
   cleanName, decodeFromGuest, decodeFromHost, encode, type FromGuest, type FromHost, MAX_COMMANDS_PER_TURN, type Member, sameName, type Term,
 } from './messages';
@@ -50,6 +58,10 @@ const RETURN_LAG_TURNS = 25;
 const MAX_LEAD_TURNS = 10;
 /** Turns stepped in one call at most, so that catching up does not freeze the screen. */
 const MAX_STEPS = 40;
+/** Time saved up while a turn is being played, at most: enough to make up for an uneven line, not for a long wait. */
+const MAX_LATE_MS = 3 * TURN_MS;
+/** Messages kept while this peer plays the last turns of a host whose place it takes. */
+const MAX_HELD = 1000;
 /** Commands of one seat waiting to be ordered, at most. */
 const MAX_PENDING = 5000;
 /** Events kept while nobody draws, at most: a hidden window may run for hours. */
@@ -67,6 +79,9 @@ function normal(command: Command): Command | null {
   return null;
 }
 
+/** Whether peers compare the hash that comes after this turn. */
+const hashedAfter = (turn: number): boolean => (turn + 1) % HASH_EVERY_TURNS === 0;
+
 const handOver = (from: SeatId, round: number, target: SeatId, control: Control): Command =>
   ({ seat: from, round, type: 'setControl', target, control });
 
@@ -79,7 +94,9 @@ abstract class BaseSession implements Session {
   private events: SimEvent[] = [];
   private sessionEvents: SessionEvent[] = [];
 
-  constructor(protected game: Game) {}
+  constructor(protected game: Game) {
+    this.open(game);
+  }
 
   abstract send(command: Command): void;
   protected abstract tick(ms: number): void;
@@ -103,12 +120,30 @@ abstract class BaseSession implements Session {
   }
   dispose(): void {
     this.disposed = true;
+    this.game.close();
   }
 
-  protected step(commands: Command[]): void {
-    this.events.push(...this.game.step(commands));
-    if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+  /** Goes on with this game. */
+  protected open(game: Game): void {
+    if (game !== this.game) this.game.close();
+    this.game = game;
+    game.open(() => this.ready());
   }
+  /** A turn can be taken back. The next frame does so, if there is one. */
+  protected ready(): void {}
+  /** Takes back what has been played. False while something still is. */
+  protected collect(): boolean {
+    for (const t of this.game.take()) {
+      this.acc = Math.max(0, this.acc - TURN_MS);
+      this.events.push(...t.events);
+      this.played(t);
+    }
+    if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    if (this.game.next === this.game.turns) return true;
+    this.acc = Math.min(this.acc, MAX_LATE_MS);
+    return false;
+  }
+  protected played(_: Played): void {}
   protected emit(event: SessionEvent): void {
     this.sessionEvents.push(event);
     if (this.sessionEvents.length > MAX_EVENTS) this.sessionEvents.shift();
@@ -135,7 +170,7 @@ export class OfflineSession extends BaseSession {
   }
   protected tick(ms: number): void {
     this.acc += ms;
-    for (; this.acc >= TURN_MS; this.acc -= TURN_MS) this.step(this.queue.splice(0));
+    while (this.collect() && this.acc >= TURN_MS) this.game.play([{ commands: this.queue.splice(0), bots: null, hash: false }]);
   }
   protected players(): { seat: SeatId; name: string }[] {
     return this.names;
@@ -203,8 +238,11 @@ export class NetSession extends BaseSession {
   private former = new Map<SeatId, PeerId>();
 
   // Guest.
-  /** Turns received and not yet played. */
-  private queue: Command[][] = [];
+  /** Turns received and not yet given to the engine. */
+  private queue: TurnInput[] = [];
+  /** The room has given this peer the host's place, and it still plays what the last host ordered. */
+  private taking = false;
+  private held: [PeerId, Uint8Array][] = [];
   /** The next turn for which commands are to be sent. */
   private inputDue = 0;
   /** False from the moment something is known to be missing until the host has answered. */
@@ -282,12 +320,17 @@ export class NetSession extends BaseSession {
   protected tick(ms: number): void {
     this.time += ms;
     this.acc += ms;
-    if (this.role === 'host') this.hostTick();
+    if (this.taking) this.takeOver();
+    else if (this.role === 'host') this.hostTick();
     else this.guestTick();
   }
 
   protected players(): { seat: SeatId; name: string }[] {
     return this.members.flatMap((m) => (m.seat === null ? [] : [{ seat: m.seat, name: m.name }])).sort((a, b) => a.seat - b.seat);
+  }
+
+  protected override ready(): void {
+    this.keepTime();
   }
 
   /** Browsers stop drawing a hidden window. The others must not stand still for it. */
@@ -304,7 +347,9 @@ export class NetSession extends BaseSession {
 
   private onMessage(from: PeerId, bytes: Uint8Array): void {
     if (this.disposed) return;
-    if (this.role === 'host') {
+    if (this.taking) {
+      if (this.held.length < MAX_HELD) this.held.push([from, bytes]);
+    } else if (this.role === 'host') {
       const msg = decodeFromGuest(bytes);
       if (msg) this.fromGuest(from, msg);
     } else if (from === this.hostId) {
@@ -334,7 +379,9 @@ export class NetSession extends BaseSession {
     if (this.disposed || host === this.hostId) return;
     this.hostId = host;
     this.emit({ type: 'hostChanged', host });
-    if (host === this.selfId) this.becomeHost();
+    this.held = [];
+    this.taking = host === this.selfId;
+    if (this.taking) this.takeOver();
     else this.follow();
   }
 
@@ -347,7 +394,8 @@ export class NetSession extends BaseSession {
   private countSeen(): number {
     let n = 0;
     for (const t of this.game.log) n += this.ownCommands(t.commands);
-    for (const c of this.queue) n += this.ownCommands(c);
+    n += this.ownCommands(this.game.underway);
+    for (const t of this.queue) n += this.ownCommands(t.commands);
     return n;
   }
 
@@ -376,7 +424,7 @@ export class NetSession extends BaseSession {
 
   private newFollower(down: number | null): Follower {
     return {
-      down, ask: 0, answeredAt: -Infinity, firstTurn: this.game.turns + COMMAND_DELAY_TURNS, through: -1, pending: [],
+      down, ask: 0, answeredAt: -Infinity, firstTurn: this.game.next + COMMAND_DELAY_TURNS, through: -1, pending: [],
       hashAfter: 0, heals: 0,
     };
   }
@@ -402,7 +450,7 @@ export class NetSession extends BaseSession {
       const f = this.followers.get(m.id);
       if (m.here && f && f.down !== null && this.time - f.down > (isolated ? ISOLATED_MS : PEER_GRACE_MS)) this.sendAway(m);
     }
-    for (let steps = 0; this.acc >= TURN_MS && steps < MAX_STEPS; steps++) {
+    for (let steps = 0; this.collect() && this.acc >= TURN_MS && steps < MAX_STEPS; steps++) {
       const missing = this.missing();
       if (missing.length > 0) {
         this.stall(missing);
@@ -413,7 +461,6 @@ export class NetSession extends BaseSession {
         if (this.waiting.length > 0) this.sayWaiting([]);
       }
       this.orderTurn();
-      this.acc -= TURN_MS;
     }
   }
 
@@ -428,8 +475,7 @@ export class NetSession extends BaseSession {
 
   private stall(missing: Member[]): void {
     this.stalledAt ??= this.time;
-    // Enough to make up for an uneven line, not for a long wait.
-    this.acc = Math.min(this.acc, 3 * TURN_MS);
+    this.acc = Math.min(this.acc, MAX_LATE_MS);
     const waited = this.time - this.stalledAt;
     if (waited > SILENT_MS) {
       const cutOff = !this.transport.online && this.transport.peers.length === 0;
@@ -459,12 +505,21 @@ export class NetSession extends BaseSession {
     }
     // Stable, so within a seat they stay in the order they were sent.
     commands.sort((a, b) => a.seat - b.seat);
-    this.transport.send('all', encode({ t: 'turn', n, c: commands }));
-    this.step(commands);
-    if (this.game.turns % HASH_EVERY_TURNS === 0) {
-      this.hashes.set(this.game.turns, this.game.sim.hash());
-      this.hashes.delete(this.game.turns - 40 * HASH_EVERY_TURNS);
+    this.game.play([{ commands, bots: null, hash: hashedAfter(n) }]);
+  }
+
+  protected override played(t: Played): void {
+    const after = t.turn + 1;
+    if (this.role === 'client') {
+      if (this.synced && t.hash !== null) this.toHost({ t: 'hash', n: after, h: t.hash });
+      return;
     }
+    // One that was ordered before another peer took this one's place has stayed here, and is not sent now.
+    if (!t.own) return;
+    this.transport.send('all', encode({ t: 'turn', n: t.turn, c: t.commands, b: [...t.bots] }));
+    if (t.hash === null) return;
+    this.hashes.set(after, t.hash);
+    this.hashes.delete(after - 40 * HASH_EVERY_TURNS);
   }
 
   private sendAway(m: Member): void {
@@ -477,7 +532,7 @@ export class NetSession extends BaseSession {
 
   private giveBack(m: Member, f: Follower): void {
     m.here = true;
-    f.firstTurn = this.game.turns + COMMAND_DELAY_TURNS;
+    f.firstTurn = this.game.next + COMMAND_DELAY_TURNS;
     if (m.seat !== null) this.act(m.seat, 'player');
     this.emit({ type: 'peerJoined', peer: m.id, seat: m.seat });
     this.tellMembers();
@@ -503,7 +558,7 @@ export class NetSession extends BaseSession {
       next.seat = target;
       const f = this.followers.get(next.id);
       if (f) {
-        f.firstTurn = this.game.turns + COMMAND_DELAY_TURNS;
+        f.firstTurn = this.game.next + COMMAND_DELAY_TURNS;
         f.pending = [];
       }
     } else if (holder) {
@@ -616,14 +671,27 @@ export class NetSession extends BaseSession {
     return turn <= end && this.game.turns - turn <= CATCH_UP_TURNS;
   }
 
+  /** What has arrived has been ordered, bots and all: it counts, and is played before this peer orders anything. */
+  private takeOver(): void {
+    while (this.collect()) {
+      if (this.queue.length > 0) {
+        this.game.play(this.queue.splice(0));
+        continue;
+      }
+      this.taking = false;
+      this.becomeHost();
+      for (const [from, bytes] of this.held.splice(0)) this.onMessage(from, bytes);
+      return;
+    }
+  }
+
   private becomeHost(): void {
-    // What has arrived has been ordered: it counts.
-    for (const c of this.queue.splice(0)) this.step(c);
     this.role = 'host';
     this.synced = true;
     this.wantAll = false;
     this.hostDown = null;
     this.saidLost = false;
+    // Every turn of the terms before has been played here by now.
     this.terms = [...this.terms.slice(-900), { id: randomId(), start: this.game.turns }];
     this.followers = new Map();
     for (const m of this.members) if (m.id !== this.selfId && m.here) this.followers.set(m.id, this.newFollower(this.time));
@@ -643,7 +711,7 @@ export class NetSession extends BaseSession {
 
   /** The present turn of the host as far as it is known here. */
   private get received(): number {
-    return this.game.turns + this.queue.length;
+    return this.game.next + this.queue.length;
   }
 
   private follow(): void {
@@ -672,15 +740,13 @@ export class NetSession extends BaseSession {
   }
 
   private guestTick(): void {
-    let steps = 0;
-    while (this.queue.length > 0 && steps++ < MAX_STEPS && (this.acc >= TURN_MS || this.queue.length > 2)) {
-      this.acc = Math.max(0, this.acc - TURN_MS);
-      this.step(this.queue.shift()!);
-      if (this.synced && this.game.turns % HASH_EVERY_TURNS === 0) {
-        this.toHost({ t: 'hash', n: this.game.turns, h: this.game.sim.hash() });
-      }
+    if (this.collect()) {
+      // What is due by the clock, and all but two of those that have come in meanwhile.
+      const due = Math.min(this.queue.length, MAX_STEPS, Math.max(Math.floor(this.acc / TURN_MS), this.queue.length - 2));
+      if (due > 0) this.game.play(this.queue.splice(0, due));
+      this.collect();
     }
-    if (this.queue.length === 0) this.acc = Math.min(this.acc, TURN_MS);
+    if (this.received === this.game.turns) this.acc = Math.min(this.acc, TURN_MS);
     this.sendInput();
     this.watchHost();
   }
@@ -692,7 +758,7 @@ export class NetSession extends BaseSession {
   /** Commands go out as soon as a turn has come in, for COMMAND_DELAY_TURNS after it. */
   private sendInput(): void {
     if (!this.synced || this.localSeat === null || this.role === 'host') return;
-    for (; this.inputDue < this.received + COMMAND_DELAY_TURNS && this.queue.length <= MAX_LEAD_TURNS; this.inputDue++) {
+    for (; this.inputDue < this.received + COMMAND_DELAY_TURNS && this.received - this.game.turns <= MAX_LEAD_TURNS; this.inputDue++) {
       const c = this.mine.slice(this.sent, this.sent + MAX_COMMANDS_PER_TURN);
       this.sent += c.length;
       this.toHost({ t: 'in', n: this.inputDue, c });
@@ -736,7 +802,7 @@ export class NetSession extends BaseSession {
       case 'turn':
         if (msg.n === this.received) {
           if (this.synced) this.setWaiting([]);
-          this.queue.push(msg.c);
+          this.queue.push({ commands: msg.c, bots: msg.b, hash: hashedAfter(msg.n) });
           this.seen += this.ownCommands(msg.c);
           this.sendInput();
         } else if (msg.n > this.received && this.synced) {
@@ -793,11 +859,11 @@ export class NetSession extends BaseSession {
       this.requestSync(true);
       return;
     }
-    const byTurn = new Map(msg.log.map((t) => [t.turn, t.commands]));
+    const byTurn = new Map(msg.log.map((t) => [t.turn, t]));
     for (let n = this.received; n < msg.to; n++) {
-      const c = byTurn.get(n) ?? [];
-      this.queue.push(c);
-      this.seen += this.ownCommands(c);
+      const { commands = [], bots = [] } = byTurn.get(n) ?? {};
+      this.queue.push({ commands, bots, hash: hashedAfter(n) });
+      this.seen += this.ownCommands(commands);
     }
     this.caughtUp(msg.terms, msg.members);
   }
@@ -805,7 +871,7 @@ export class NetSession extends BaseSession {
   private takeGame(msg: Extract<FromHost, { t: 'game' }>): void {
     if (msg.ask !== this.ask || this.synced) return;
     try {
-      this.game = Game.load(this.deps, msg.save);
+      this.open(Game.load(this.deps, msg.save));
     } catch (err) {
       this.emit({ type: 'problem', problem: err instanceof NetError ? err.problem : 'saveUnreadable' });
       // Asking again would bring the same answer.

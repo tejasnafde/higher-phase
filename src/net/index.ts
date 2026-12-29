@@ -1,5 +1,6 @@
 import { NetError, type FindScenario, type NetApi, type SaveFile } from '../shared/net';
 import type { CreateSim } from '../shared/sim';
+import type { CreateEngine } from '../shared/turns';
 import { webRtc } from './direct';
 import { Game } from './game';
 import { GuestLobby, HostLobby, playersOf } from './lobby';
@@ -20,13 +21,15 @@ export interface NetConfig {
   homeServer: string | null;
   /** Another way to find rooms, for tests. */
   rooms: Rooms | null;
+  /** Where turns are played. Without one, in this thread. */
+  engine: CreateEngine | null;
 }
 
 const env = import.meta.env as Record<string, string | undefined>;
 
 /** Sessions run the sim they are given: src/net does not import src/sim. */
 export function createNet(createSim: CreateSim, findScenario: FindScenario, config: Partial<NetConfig> = {}): NetApi {
-  const deps = { createSim, findScenario, clock: () => performance.now() };
+  const deps = { createSim, findScenario, engine: config.engine ?? undefined, clock: () => performance.now() };
   const stunUrls = config.stunUrls ?? (env.VITE_STUN_URLS ?? '').split(',').filter((s) => s !== '');
   const openDirect = webRtc(stunUrls);
   const rooms = config.rooms ?? serverRooms(config.signalUrl ?? (env.VITE_SIGNAL_URL || DEFAULT_SIGNAL_URL), openDirect, false);
@@ -46,7 +49,7 @@ export function createNet(createSim: CreateSim, findScenario: FindScenario, conf
       const seats = scenario.seats.map((s) => ({
         seat: s.id, name: '', line: s.id === seat ? (line ?? s.openingLine) : s.openingLine, bot: s.id !== seat,
       }));
-      return new OfflineSession(Game.start({ createSim, findScenario: find }, scenario.key, seed, seats), seat, []);
+      return new OfflineSession(Game.start({ ...deps, findScenario: find }, scenario.key, seed, seats), seat, []);
     },
     resumeOffline: (save, seat) => new OfflineSession(Game.load(deps, save), seat, playersOf(save)),
     async hostLobby(playerName, scenarioKey, save: SaveFile | null) {
