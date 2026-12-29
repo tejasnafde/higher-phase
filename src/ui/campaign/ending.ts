@@ -25,9 +25,9 @@ function climb(e: Ending, w: number, on: string | null): VNode {
   const x: number[] = [];
   goals.forEach((g, i) => { x[i] = Math.max(((g.proved ?? e.year) - e.from) / span * (w - step), (x[i - 1] ?? -step) + step); });
   for (let i = n - 1, most = w - step; i >= 0; i -= 1, most -= step) x[i] = Math.max(0, Math.min(x[i]!, most));
-  const high = 196; const rise = n > 1 ? 74 / (n - 1) : 0;
+  const high = 190; const rise = n > 1 ? 70 / (n - 1) : 0;
   return h('div.climb', { style: `height:${high}px` },
-    ...goals.map((g, i) => focusable(h('div', { class: `goal cell${g.proved === null ? ' open' : ''}${on === `goal:${g.id}` ? ' on' : ''}`, style: `left:${fixed(x[i]!)}px;bottom:${fixed(i * rise)}px;width:${step - 8}px` },
+    ...goals.map((g, i) => focusable(h('div', { class: `goal cell${g.proved === null ? ' open' : ''}${on === `goal:${g.id}` ? ' on' : ''}`, style: `left:${fixed(x[i]!)}px;top:${fixed((n - 1 - i) * rise)}px;width:${step - 8}px` },
       clock(g, 25), h('b', null, g.proved === null ? 'not proved' : g.proved === e.year ? `${g.proved}, just now` : String(g.proved)), h('span', null, g.name)),
     { id: `goal:${g.id}`, x: i, y: 0, hint: `${g.name}. ${g.proved === null ? `Held ${real(g.held)} of the ${real(g.needed)} years it must hold.` : `Proved in ${g.proved}, and it has held for ${real(g.held)} years.`}` })));
 }
@@ -38,7 +38,7 @@ function ten(pair: readonly [number | null, number | null] | undefined): VNode {
   if (is === null || !Number.isFinite(is)) return h('td.none', null, 'not counted');
   const row = (n: number | null, cls: string): VNode => h('span', { class: `tenrow ${cls}` }, ...Array.from({ length: 10 }, (_, i) => h('i', { class: n !== null && i < Math.round(n) ? 'has' : '' }, '')));
   const worse = was !== null && is < was;
-  return h('td', { class: worse ? 'worse' : '' }, row(was, 'was'), row(is, 'is'), h('b', null, `${Math.round(real(is))}`, worse ? h('small', null, ' worse') : null));
+  return h('td', { class: worse ? 'worse' : '' }, h('div.tens', null, h('div', null, row(was, 'was'), row(is, 'is')), h('b', null, `${Math.round(real(is))}`, worse ? h('small', null, 'worse') : null)));
 }
 
 export const worseIn = (g: GroupLife): string[] => Object.entries(g.life).filter(([, [was, is]]) => was !== null && is !== null && is < was).map(([k]) => k);
@@ -46,7 +46,7 @@ export const worseIn = (g: GroupLife): string[] => Object.entries(g.life).filter
 export function endingView(e: Ending, on: string | null, w: number): VNode {
   const room = w - 112;
   return h('section.camp.endview', { key: 'ending', class: e.won ? '' : 'lost' },
-    h('header', null, h('h1', null, e.title), h('p', null, `${e.from} to ${e.year}`)),
+    h('header', null, h('h1', null, e.title)),
     climb(e, room, on),
     h('table.lives', null,
       h('thead', null, h('tr', null, h('th', null, h('span.lifekey', null, h('i.was', null, ''), ' 2030', h('i.is', null, ''), ` ${e.year}`)), h('th', null, 'Hours of work a day'), ...e.measures.map((x) => h('th', null, x.name)))),
@@ -55,7 +55,7 @@ export function endingView(e: Ending, on: string | null, w: number): VNode {
         const worse = worseIn(g).map((id) => e.measures.find((x) => x.id === id)?.name.toLowerCase() ?? id);
         return h('tr', { class: on === `life:${g.id}` ? 'on' : '' },
           focusable(h('th', { class: `cell${on === `life:${g.id}` ? ' on' : ''}` }, h('b', null, g.name), h('small', null, g.place)), { id: `life:${g.id}`, x: 0, y: n + 1, hint: `${g.name}, ${g.place}. ${hrs(was)} hours of work a day in 2030, ${hrs(is)} now. ${worse.length > 0 ? `Worse than in 2030: ${worse.join(', ')}.` : 'Nothing is worse than in 2030.'}` }),
-          h('td.dayin', { class: is > was ? 'worse' : '' }, smallDay({ id: g.id, name: g.name, place: g.place, at: [0, 0], year: e.year, days: [g.day] }, 'wedge', 24), h('span', null, h('s', null, hrs(was)), h('b', null, g.day.now ? hrs(is) : 'not counted'))),
+          h('td.dayin', { class: is > was ? 'worse' : '' }, h('div.tens', null, smallDay({ id: g.id, name: g.name, place: g.place, at: [0, 0], year: e.year, days: [g.day] }, 'wedge', 28), h('span', null, h('s', null, hrs(was)), h('b', null, g.day.now ? hrs(is) : 'not counted')))),
           ...e.measures.map((x) => ten(g.life[x.id])));
       }))),
     h('footer', null, h('p', null, 'Ten squares are ten people. A filled square has it.'),

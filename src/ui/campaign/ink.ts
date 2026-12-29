@@ -38,8 +38,9 @@ export const byHour = (hour: number): number => ((hour - 12) / 24) * 2 * Math.PI
 
 /** A piece of a ring between two angles, measured clockwise from the top. */
 export function sector(cx: number, cy: number, inner: number, outer: number, from: number, to: number): string {
-  // A whole turn has no two ends for an arc to join, so it stops just short.
-  const end = Math.min(to, from + 2 * Math.PI - 0.0001);
+  // A whole turn has no two ends for an arc to join, so it is drawn as two halves.
+  if (to - from > 2 * Math.PI - 0.001) return `${sector(cx, cy, inner, outer, from, from + Math.PI)}${sector(cx, cy, inner, outer, from + Math.PI, from + 2 * Math.PI - 0.002)}`;
+  const end = to;
   const big = end - from > Math.PI ? 1 : 0;
   const p = (r: number, a: number): string => `${fixed(cx + Math.sin(a) * r)} ${fixed(cy - Math.cos(a) * r)}`;
   if (inner <= 0) return `M${fixed(cx)} ${fixed(cy)}L${p(outer, from)}A${outer} ${outer} 0 ${big} 1 ${p(outer, end)}Z`;

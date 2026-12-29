@@ -21,7 +21,15 @@ const PIECES = ['day', 'hours', 'trace', 'plant', 'ending'] as const;
 type Piece = (typeof PIECES)[number];
 const NAMES: Record<Piece, string> = { day: 'A day', hours: 'The freed hours', trace: 'Follow it back', plant: 'Moving a plant', ending: 'The ending' };
 /** The middle of the map in each picture, and how many degrees wide it is. What a paper covers is left out of the middle. */
-const WINDOW: Record<Piece, [Place, number]> = { day: [[106, 22], 192], hours: [[77.1, 30.45], 6.4], trace: [[91, 19], 128], plant: [[45, 20], 150], ending: [[45, 20], 150] };
+function windowOf(p: Piece, w: number, high: number): [Place, number] {
+  switch (p) {
+    case 'day': return [[146, 20], 277];
+    case 'hours': return [[78.75, 30.2], 8.5];
+    case 'trace': return [[91, 14.5], 128];
+    // From Chemnitz down to Mbeya in what the four lines at the foot leave free.
+    default: { const k = (high - 270) / 67; return [[50, 20.9 - 85 / k], w / k]; }
+  }
+}
 const FIRST: Record<Piece, string> = { day: 'group:malwa', hours: 'group:landless', trace: 'stop:pumps', plant: 'slot:ask', ending: 'goon' };
 
 const query = new URLSearchParams(location.search);
@@ -52,7 +60,7 @@ function draw(): void {
   const [w, full] = [root.clientWidth, root.clientHeight];
   const high = full - HEAD - FOOT;
   if (!ground || ground.w !== w || ground.h !== high) ground = null;
-  const g = ground ??= groundOf(coast.land, coast.rivers, ...WINDOW[piece], w, high);
+  const g = ground ??= groundOf(coast.land, coast.rivers, ...windowOf(piece, w, high), w, high);
   const look = { on: focus, ground: g };
   const view = piece === 'day' ? dayView(days(state), group, how, look) : piece === 'hours' ? hoursView(freed(state), look) : piece === 'trace' ? traceView(trace(state), look) : piece === 'plant' ? plantView(move(choice, sent), look) : endingView(ending(state), focus, w);
   const hint = said || fociOf(view).find((f) => f.id === focus)?.hint || '';

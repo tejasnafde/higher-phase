@@ -5,7 +5,7 @@ import { at, fixed, glyph, LINK_NAME, PAID_NAME } from './ink';
 import { mapOf } from './ground';
 import type { Link, LinkKind, Look, Stop, Trace } from './types';
 
-type Point = [number, number];
+export type Point = [number, number];
 /** The points of a bent line, evenly enough spaced for a wave to ride on. */
 function bend([x0, y0]: Point, [x1, y1]: Point, by: number): Point[] {
   const [dx, dy] = [x1 - x0, y1 - y0];
@@ -13,7 +13,22 @@ function bend([x0, y0]: Point, [x1, y1]: Point, by: number): Point[] {
   const n = Math.max(2, Math.min(160, Math.round(Math.hypot(dx, dy) / 3)));
   return Array.from({ length: n + 1 }, (_, i) => { const t = i / n; const u = 1 - t; return [u * u * x0 + 2 * u * t * cx + t * t * x1, u * u * y0 + 2 * u * t * cy + t * t * y1]; });
 }
-const path = (points: readonly Point[]): string => points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${fixed(x)} ${fixed(y)}`).join('');
+/** A smooth line through some points. */
+export function through(p: readonly Point[]): Point[] {
+  if (p.length < 3) return p.length === 2 ? bend(p[0]!, p[1]!, 0) : [...p];
+  const out: Point[] = [p[0]!];
+  for (let i = 0; i + 1 < p.length; i += 1) {
+    const [a, b, c, d] = [p[Math.max(0, i - 1)]!, p[i]!, p[i + 1]!, p[Math.min(p.length - 1, i + 2)]!];
+    const n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 3));
+    for (let k = 1; k <= n; k += 1) {
+      const t = k / n;
+      const on = (q: 0 | 1): number => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t * t * t);
+      out.push([on(0), on(1)]);
+    }
+  }
+  return out;
+}
+export const path = (points: readonly Point[]): string => points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${fixed(x)} ${fixed(y)}`).join('');
 /** Pushed off the line, by a rule of the distance along it. */
 function off(points: readonly Point[], by: (along: number, i: number) => number): Point[] {
   let along = 0;
@@ -72,33 +87,36 @@ function years(stops: readonly Stop[], w: number, on: string | null): VNode | nu
 }
 
 function delayOf(l: Link, points: readonly Point[], lit: boolean): VNode {
-  const [x, y] = points[Math.floor(points.length / 2)]!;
+  const [x, y] = points[Math.floor((points.length - 1) * (l.tell ?? 0.5))]!;
   return h('div', { class: `delay${lit ? ' lit' : ''}`, style: at(x, y) }, h('b', null, l.delay), h('small', null, LINK_NAME[l.kind].toLowerCase()));
 }
 
 export function traceView(t: Trace, { on, ground }: Look): VNode {
   const stops = inOrder(t);
-  const spot = (id: string): Point | null => { const s = stops.find((x) => x.id === id); return s ? ground.at(s.at) : null; };
+  const markOf = (s: Stop): Point => { const [x, y] = ground.at(s.at); return [x + (s.shift?.[0] ?? 0), y + (s.shift?.[1] ?? 0)]; };
+  const spot = (id: string): Point | null => { const s = stops.find((x) => x.id === id); return s ? markOf(s) : null; };
   const chosen = stops.find((s) => on === `stop:${s.id}`) ?? null;
   const drawn = t.links.flatMap((l) => {
     const [a, b] = [spot(l.effect), spot(l.cause)];
-    return a && b ? [{ l, points: bend(a, b, l.bend ?? 0.15), lit: chosen !== null && (l.effect === chosen.id || l.cause === chosen.id) }] : [];
+    return a && b ? [{ l, points: l.via ? through([a, ...l.via.map((p) => ground.at(p)), b]) : bend(a, b, l.bend ?? 0.15), lit: chosen !== null && (l.effect === chosen.id || l.cause === chosen.id) }] : [];
   });
-  const start = stops[0] ? ground.at(stops[0].at) : null;
-  return h('section.camp.traceview', { key: 'trace' },
+  const start = stops[0] ? markOf(stops[0]) : null;
+  // Where stores paid for all of it nobody was hurt, and the picture has no red.
+  const spared = stops.every((s) => s.paid === null || s.paid.by === 'reserve');
+  return h('section.camp.traceview', { key: 'trace', class: spared ? 'spared' : '' },
     mapOf(ground,
       ...(start ? t.also.map((a) => { const to = ground.at(a.at); return h('path.also', { d: path(bend(spot(stops.find((s) => s.held)?.id ?? stops[0]!.id) ?? start, to, -0.16)) }); }) : []),
       ...drawn.map((d) => h('path.bed', { d: path(d.points) })),
       ...drawn.map((d) => h('g', { class: d.lit ? 'lit' : '' }, ...linkLines(d.l.kind, d.points),
         // The head points the way the player walks: back, to the cause.
         (() => { const n = Math.floor(d.points.length * 0.74); const [x, y] = d.points[n]!; const [px, py] = d.points[Math.max(0, n - 2)]!; return h('path.way', { d: 'M-9 -9L10 0L-9 9Z', transform: `translate(${fixed(x)} ${fixed(y)}) rotate(${fixed((Math.atan2(y - py, x - px) * 180) / Math.PI)})` }); })())),
-      ...stops.map((s) => { const [x, y] = ground.at(s.at); return h('path.stem', { d: `M${fixed(x)} ${fixed(y)}L${fixed(x + s.card[0])} ${fixed(y + s.card[1])}` }); }),
-      ...stops.map((s) => { const [x, y] = ground.at(s.at); return h('rect', { class: `spot${s.act ? ' act' : ''}`, x: fixed(x - 7), y: fixed(y - 7), width: 14, height: 14 }); }),
+      ...stops.map((s) => { const [x, y] = markOf(s); return h('path.stem', { d: `M${fixed(x)} ${fixed(y)}L${fixed(x + s.card[0])} ${fixed(y + s.card[1])}` }); }),
+      ...stops.map((s) => { const [x, y] = markOf(s); return h('rect', { class: `spot${s.act ? ' act' : ''}`, x: fixed(x - 7), y: fixed(y - 7), width: 14, height: 14 }); }),
     ),
     ...drawn.map((d) => delayOf(d.l, d.points, d.lit)),
-    ...t.also.map((a) => { const [x, y] = ground.at(a.at); return h('div', { class: `alsoat${x < 60 ? ' edge' : ''}`, style: at(Math.max(14, Math.min(ground.w - 14, x)), Math.max(14, Math.min(ground.h - 90, y))) }, h('b', null, a.name), h('span', null, a.what)); }),
+    ...t.also.map((a, n) => { const [x, y] = ground.at(a.at); const out = x < 14; return h('div', { class: `alsoat${out ? ' edge' : ''}`, style: at(out ? 14 : Math.min(ground.w - 14, x), Math.max(14, Math.min(ground.h - 120, y) - (out ? n * 60 : 0))) }, h('b', null, a.name), h('span', null, a.what)); }),
     ...stops.map((s, n) => {
-      const [x, y] = ground.at(s.at);
+      const [x, y] = markOf(s);
       return focusable(h('div', { class: `stop cell${s.act ? ' act' : ''}${n === 0 ? ' first' : ''}${s.card[0] < 0 ? ' west' : ''}${on === `stop:${s.id}` ? ' on' : ''}`, style: at(x + s.card[0], y + s.card[1]) },
         h('i', null, String(n + 1)), h('b', null, s.title),
         s.paid ? h('span', { class: `paid p-${s.paid.by}` }, glyph(s.paid.by, 20), s.paid.what) : null),

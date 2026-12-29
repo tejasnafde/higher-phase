@@ -12,15 +12,15 @@ export const unplaced = (g: GroupHours): number => freedOf(g) - USES.reduce((n, 
 /** Whether anyone in the group has time to sit on a council, and so to recall one. */
 export const canRecall = (g: GroupHours): boolean | null => (g.to === null ? null : usedOf(g, 'governing') > 0);
 
-/** Under two hours apart the count is still read at a glance; past this the last block carries the rest. */
+/** Past this the blocks can no longer be counted at a glance, and a figure takes over. */
 const MOST = 8;
 function blocks(use: Use, hours: number): VNode {
   const n = Math.ceil(hours - 0.001);
   const shown = Math.min(n, MOST);
   return h('span.blocks', { 'aria-hidden': 'true' }, ...Array.from({ length: shown }, (_, i) => {
     const part = i === n - 1 && hours % 1 > 0.001 ? hours % 1 : 1;
-    return h('i', { class: `block u-${use}`, style: part < 1 ? `clip-path:inset(0 ${Math.round((1 - part) * 100)}% 0 0)` : '' }, glyph(use, 22));
-  }), n > MOST ? h('b', null, `+${n - MOST}`) : null);
+    return h('i', { class: `block u-${use}`, style: part < 1 ? `clip-path:inset(0 ${Math.round((1 - part) * 100)}% 0 0)` : '' }, glyph(use, 28));
+  }), null);
 }
 
 export function regionSays(r: RegionHours): string {
@@ -37,7 +37,7 @@ export function hoursView(r: RegionHours, { on, ground }: Look): VNode {
     mapOf(ground),
     ...r.groups.map((g, n) => {
       const [x, y] = ground.at(g.at);
-      return h('div', { class: `letter${canRecall(g) === false ? ' silent' : ''}${on === `group:${g.id}` ? ' on' : ''}`, style: at(x, y) }, h('i', null, 'ABCDEFGHIJ'[n] ?? ''), h('span', null, g.name));
+      return h('div', { class: `letter${canRecall(g) === false ? ' silent' : ''}${on === `group:${g.id}` ? ' on' : ''}`, style: at(x, y) }, h('i', null, 'ABCDEFGHIJ'[n] ?? ''), on === `group:${g.id}` ? h('span', null, g.name) : null);
     }),
     h('div.sheetlet', { style: `width:${width}px` },
       h('header', null, h('h2', { class: bad ? 'bad' : '' }, regionSays(r)), h('p', null, `${r.region}. Hours that came free, ${r.from} to ${r.until}. A block is one hour a week for each person.`)),
@@ -52,8 +52,8 @@ export function hoursView(r: RegionHours, { on, ground }: Look): VNode {
           h('div.whose', null, h('i', null, 'ABCDEFGHIJ'[n] ?? ''), h('b', null, g.name), h('span', null, total === 0 ? 'no hour came free' : h('em', null, `${hrs(total)} ${hourWord(total)} free`))),
           ...(g.to === null ? [h('p.unknown', null, 'Not reported')] : USES.map((u) => {
             const used = usedOf(g, u);
-            if (u === 'governing' && used === 0) return h('div.use.empty', null, h('span.chair', null, glyph('governing', 46)), h('b', null, 'Cannot recall anyone'));
-            return h('div', { class: `use${used === 0 ? ' none' : ''}` }, used === 0 ? h('span.nought', null, 'none') : [blocks(u, used), h('b', null, hrs(used))]);
+            if (u === 'governing' && used === 0) return h('div.use.empty', null, h('span.chair', null, glyph('governing', 60)), h('b', null, 'Cannot recall anyone'));
+            return h('div', { class: `use${used === 0 ? ' none' : ''}` }, used === 0 ? h('span.nought', null, 'none') : [blocks(u, used), used % 1 > 0.01 || used > MOST ? h('b', null, hrs(used)) : null]);
           })),
           Math.abs(left) >= 0.25 && g.to !== null ? h('p.left', null, left > 0 ? `${hrs(left)} ${hourWord(left)} not accounted for` : `${hrs(-left)} ${hourWord(-left)} more used than came free`) : null),
         { id: `group:${g.id}`, x: 0, y: n, hint });

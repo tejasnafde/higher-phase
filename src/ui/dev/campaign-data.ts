@@ -78,6 +78,9 @@ export function freed(s: State): RegionHours {
   return { region: 'The Malwa', from: 2035, until: 2040, groups };
 }
 
+/** Round India, through the strait and up to Taiwan. */
+const LANE: Place[] = [[73.5, 13], [77, 6.6], [81, 5], [94.5, 6], [100.6, 3], [104.3, 1.6], [109, 7], [114.5, 15.5]];
+
 /** The dry year in Taiwan, from docs/CAMPAIGN.md. Places are real, the events are not. */
 export function trace(s: State): Trace {
   const malwa = [75.5, 30.5] as const; const mumbai = [72.8, 18.9] as const; const tainan = [120.2, 23] as const; const dam = [121.2, 24.3] as const; const sea = [133, 19] as const; const penang = [100.4, 5.4] as const;
@@ -85,14 +88,14 @@ export function trace(s: State): Trace {
   if (s === 'good') return {
     title: 'The dry year in Taiwan stops at the quay in Mumbai',
     stops: [
-      { id: 'pumps', title: 'Every pump runs', at: malwa, card: [-190, -120], when: 2041.6, paid: null, held: true },
+      { id: 'pumps', title: 'Every pump runs', at: malwa, card: [40, -92], when: 2041.6, paid: null, held: true },
       { id: 'quay', title: 'Six loads short', at: mumbai, card: [-250, 20], when: 2041.35, paid: { by: 'reserve', what: 'controls kept since 2037' } },
-      { id: 'fab', title: 'Chip works at half', at: tainan, card: [-120, 76], when: 2041.1, paid: { by: 'reserve', what: 'Penang makes the rest' }, held: true },
+      { id: 'fab', title: 'Chip works at half', at: tainan, card: [-270, -112], when: 2041.1, paid: { by: 'reserve', what: 'Penang makes the rest' }, held: true },
       { id: 'dry', title: 'No storm, no rain', at: sea, card: [-90, 60], when: 2040.6, paid: { by: 'reserve', what: 'rice from the store' } },
       { id: 'vote', title: 'A second works, voted through', at: penang, card: [-60, 80], when: 2035.5, paid: null, act: true },
     ],
     links: [
-      { effect: 'pumps', cause: 'quay', kind: 'track', delay: '1 round', bend: 0.12 }, { effect: 'quay', cause: 'fab', kind: 'sea', delay: '1 round', bend: -0.3 },
+      { effect: 'pumps', cause: 'quay', kind: 'track', delay: '1 round', bend: 0.12 }, { effect: 'quay', cause: 'fab', kind: 'sea', delay: '1 round', via: LANE, tell: 0.3 },
       { effect: 'fab', cause: 'dry', kind: 'water', delay: '2 seasons', bend: -0.12 }, { effect: 'fab', cause: 'vote', kind: 'promise', delay: 'kept in 4 years', bend: 0.2 },
     ],
     also: [],
@@ -101,18 +104,18 @@ export function trace(s: State): Trace {
   return {
     title: hard ? 'Why three pumps in ten stand still' : 'Why the Malwa pumps by hand',
     stops: [
-      { id: 'pumps', title: hard ? 'Pumps stand still' : 'Pumps wait for controls', at: malwa, card: [-190, -120], when: 2041.6, paid: hard ? { by: 'need', what: 'a third of the paddy' } : { by: 'hours', what: 'women, 2 hours a day' } },
+      { id: 'pumps', title: hard ? 'Pumps stand still' : 'Pumps wait for controls', at: malwa, card: [40, -92], when: 2041.6, paid: hard ? { by: 'need', what: 'a third of the paddy' } : { by: 'hours', what: 'women, 2 hours a day' } },
       { id: 'quay', title: 'Six loads never came', at: mumbai, card: [-250, 20], when: 2041.35, paid: { by: 'reserve', what: hard ? 'the store, for 3 weeks' : 'the store, for a round' } },
-      { id: 'fab', title: 'Chip works at half', at: tainan, card: [-120, 76], when: 2041.1, paid: { by: 'hours', what: 'crews, six-day weeks' }, held: true },
-      { id: 'dam', title: 'Dams too low for power', at: dam, card: [-40, -140], when: 2041.1, paid: { by: 'need', what: 'dark evenings, Taichung' } },
-      { id: 'dry', title: 'No storm, no rain', at: sea, card: [-90, 60], when: 2040.6, paid: { by: 'need', what: 'rice fields left dry' } },
-      { id: 'crews', title: 'Forty teachers stayed home', at: [106.7, 10.8], card: [40, 40], when: 2037, paid: null },
+      { id: 'fab', title: 'Chip works at half', at: tainan, card: [-270, -112], when: 2041.1, paid: { by: 'hours', what: 'crews, six-day weeks' }, held: true },
+      { id: 'dam', title: 'Dams too low for power', at: dam, shift: [70, -120], card: [-150, -96], when: 2041.1, paid: { by: 'need', what: 'dark evenings, Taichung' } },
+      { id: 'dry', title: 'No storm, no rain', at: sea, card: [-60, 50], when: 2040.6, paid: { by: 'need', what: 'rice fields left dry' } },
+      { id: 'crews', title: 'Forty were never taught', at: [125.6, 7.1], card: [4, 26], when: 2037, paid: null },
       { id: 'vote', title: 'A second works, voted down', at: penang, card: [-60, 80], when: 2035.5, paid: null, act: true },
     ],
     links: [
-      { effect: 'pumps', cause: 'quay', kind: 'track', delay: '1 round', bend: 0.12 }, { effect: 'quay', cause: 'fab', kind: 'sea', delay: '1 round', bend: -0.3 },
+      { effect: 'pumps', cause: 'quay', kind: 'track', delay: '1 round', bend: 0.12 }, { effect: 'quay', cause: 'fab', kind: 'sea', delay: '1 round', via: LANE, tell: 0.3 },
       { effect: 'fab', cause: 'dam', kind: 'wire', delay: 'same hour', bend: 0.1 }, { effect: 'dam', cause: 'dry', kind: 'water', delay: '2 seasons', bend: -0.2 },
-      { effect: 'fab', cause: 'crews', kind: 'people', delay: '4 years', bend: 0.12 }, { effect: 'crews', cause: 'vote', kind: 'promise', delay: '1 year', bend: 0.12 },
+      { effect: 'fab', cause: 'crews', kind: 'people', delay: '4 years', bend: 0.1 }, { effect: 'crews', cause: 'vote', kind: 'promise', delay: '1 year', bend: -0.18 },
     ],
     also,
   };
@@ -125,20 +128,22 @@ const OPTIONS: Move['options'] = {
   from: [{ id: 'chemnitz', name: 'Chemnitz', note: 'Two of its five halls stand idle' }, { id: 'pune', name: 'Pune', note: 'One hall idle, needed again in 2041' }],
   to: [{ id: 'mbeya', name: 'Mbeya', note: 'Engines wait a year for parts' }, { id: 'khulna', name: 'Khulna', note: 'Pumps are mended by hand' }],
   crew: [{ id: 'own', name: 'Its own crew', note: 'They know every machine' }, { id: 'rail', name: 'The rail builders', note: 'Near, and quick to lift' }, { id: 'host', name: 'Those who will run it', note: 'They learn it as they build it' }],
-  ask: [{ id: 'no', name: 'Do not ask', note: 'A round sooner' }, { id: 'ask', name: 'Ask first', note: 'It may say no' }, { id: 'give', name: 'Ask, and give a tram shop', note: 'Takes steel from one hall' }],
+  ask: [{ id: 'no', name: 'Do not ask', note: 'Begins this round' }, { id: 'ask', name: 'Ask first', note: 'Begins next round, if it says yes' }, { id: 'give', name: 'Ask, and give a tram shop', note: 'Takes steel from one hall' }],
 };
-const WAYS: Record<string, Place[]> = {
-  'chemnitz mbeya': [[12.9, 50.8], [16, 47], [13.8, 45.6], [18.5, 40], [24, 34.8], [32.5, 31.3], [33.5, 28], [38, 20], [43, 12.7], [51, 12], [50, 3], [41, -6], [39.3, -6.8], [36, -8], [33.4, -8.9]],
-  'chemnitz khulna': [[12.9, 50.8], [16, 47], [13.8, 45.6], [18.5, 40], [24, 34.8], [32.5, 31.3], [33.5, 28], [38, 20], [43, 12.7], [51, 12], [66, 9], [79, 5], [87, 12], [89.6, 22.8]],
-  'pune mbeya': [[73.9, 18.5], [72.8, 18.9], [66, 12], [52, 0], [41, -6], [39.3, -6.8], [36, -8], [33.4, -8.9]],
-  'pune khulna': [[73.9, 18.5], [79, 21.1], [85, 22], [88.3, 22.6], [89.6, 22.8]],
+type Way = NonNullable<Move['result']>['way'];
+const TRIESTE: Place = [13.8, 45.6]; const DAR: Place = [39.3, -6.8]; const HORN: Place[] = [[43.2, 12.4], [48, 12.2], [52.5, 12.6]]; const RED_SEA: Place[] = [TRIESTE, [17, 41.5], [19.5, 37], [25, 34], [32.4, 31.2], [32.7, 29.2], [36.5, 23.5], [40.5, 17]];
+const WAYS: Record<string, Way> = {
+  'chemnitz mbeya': [{ by: 'track', places: [[12.9, 50.8], [14.6, 48], TRIESTE] }, { by: 'sea', places: [...RED_SEA, ...HORN, [51, 5], [44, -3], DAR] }, { by: 'track', places: [DAR, [36.5, -8], [33.4, -8.9]] }],
+  'chemnitz khulna': [{ by: 'track', places: [[12.9, 50.8], [14.6, 48], TRIESTE] }, { by: 'sea', places: [...RED_SEA, ...HORN, [66, 9.5], [77, 6], [82.5, 6.5], [88, 14], [89.6, 22.8]] }],
+  'pune mbeya': [{ by: 'track', places: [[73.9, 18.5], [72.8, 18.9]] }, { by: 'sea', places: [[72.8, 18.9], [64, 11], [52, 0], DAR] }, { by: 'track', places: [DAR, [36.5, -8], [33.4, -8.9]] }],
+  'pune khulna': [{ by: 'track', places: [[73.9, 18.5], [79, 21.1], [85, 22], [88.3, 22.6], [89.6, 22.8]] }],
 };
 const v = (who: string, says: string, mood: Mood): Voice => ({ who, says, mood });
 
 /** Stands in for the simulation: what would follow from a choice. */
 export function move(choice: Choice, sent = false): Move {
   const far = choice.from === 'chemnitz' ? 2 : 1;
-  const home = PLACES[choice.from]?.name ?? ''; const away = PLACES[choice.to]?.name ?? ''; const other = choice.to === 'mbeya' ? 'Khulna' : 'Mbeya';
+  const home = PLACES[choice.from]?.name ?? ''; const away = PLACES[choice.to]?.name ?? '';
   const { ask, crew } = choice;
   const along = ask === 'give' ? (crew === 'own' ? 10 : 6) : ask === 'ask' ? (crew === 'own' ? 5 : 2) : 0;
   const learn = along >= 6 ? 1 : along > 0 ? 3 : 5;
@@ -152,7 +157,7 @@ export function move(choice: Choice, sent = false): Move {
       town: ask === 'no' ? v('The town', 'Nobody asked us. What do we live from now?', 'against') : ask === 'ask' ? v('The town', 'It can go. Tell us what comes here instead.', 'unsure') : v('The town', 'Take it. The tram shop opens first.', 'with'),
       crew: ask === 'no' ? v('The crew', crew === 'own' ? 'We take it down. We do not go with it.' : 'Let them find out which bolt is which.', 'against') : ask === 'ask' ? v('The crew', 'How long are we away from home?', 'unsure') : v('The crew', 'We go, and we stay until it runs.', 'with'),
       host: along >= 6 ? v('Those who will run it', 'They teach us, and leave us the drawings.', 'with') : along > 0 ? v('Those who will run it', 'Two came to teach. Who holds the spare parts?', 'unsure') : v('Those who will run it', 'Crates, and nobody who knows them.', 'against'),
-      passed: ask === 'no' ? v(other, 'Why them? We read it in the minutes.', 'against') : v(other, 'Why them? We want the next one in writing.', 'unsure'),
+      passed: ask === 'no' ? v('Its council', 'Why them? We read it in the minutes.', 'against') : v('Its council', 'Why them? We want the next one in writing.', 'unsure'),
     },
   };
 }
@@ -168,7 +173,7 @@ export function ending(s: State): Ending {
   const goals = (rows: [number, number | null][]): Ending['goals'] => NAMES.map(([id, name], i) => ({ id, name, held: rows[i]![0], needed: i === 6 ? 5 : 10, proved: rows[i]![1] }));
   if (s === 'good') return {
     won: true, title: 'Nobody\u2019s day is spent to keep another\u2019s short', from: 2030, year: 2058, measures: MEASURES,
-    goals: goals([[26, 2042], [20, 2048], [16, 2052], [22, 2046], [14, 2054], [11, 2057], [5, 2058]]),
+    goals: goals([[26, 2042], [22, 2046], [16, 2052], [29, 2039], [19, 2049], [11, 2057], [5, 2058]]),
     groups: [life('malwa', [5, 3, 2, 4, 3, 1], [10, 10, 10, 10, 9, 8]), life('lanes', [6, 2, 1, 5, 5, 1], [10, 9, 10, 10, 10, 7]), life('track', [4, 4, 2, 2, 3, 2], [10, 10, 9, 9, 9, 8]), life('clinic', [9, 9, 10, 9, 10, 1], [10, 10, 10, 10, 10, 6])],
   };
   if (s === 'middling') return {

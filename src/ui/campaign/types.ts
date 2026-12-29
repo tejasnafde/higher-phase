@@ -42,6 +42,8 @@ export interface Stop {
   id: string; title: string; at: Place;
   /** Where the card stands, in pixels from the place. */
   card: readonly [number, number];
+  /** Moves the mark itself, where two places are too near to tell apart. */
+  shift?: readonly [number, number];
   /** A year with its fraction. Null where nobody knows. */
   when: number | null;
   paid: { by: Payer; what: string } | null;
@@ -51,7 +53,7 @@ export interface Stop {
   held?: boolean;
 }
 /** A blow went from `cause` to `effect`. `bend` pushes the line aside, as a share of its length. */
-export interface Link { effect: string; cause: string; kind: LinkKind; delay: string; bend?: number }
+export interface Link { effect: string; cause: string; kind: LinkKind; delay: string; bend?: number; /** Places it passes on the way, from the effect back to the cause. */ via?: readonly Place[]; /** Where on the way the delay is written, 0 to 1. */ tell?: number }
 export interface Trace { title: string; stops: readonly Stop[]; links: readonly Link[]; also: readonly { name: string; what: string; at: Place }[] }
 
 // 4. Moving a plant
@@ -77,8 +79,8 @@ export interface Move {
     /** What the town has afterwards. */
     left: 'nothing' | 'promise' | 'shop';
     town: Voice; crew: Voice; host: Voice; passed: Voice;
-    /** The way it goes, place by place. */
-    way: readonly Place[];
+    /** The way it goes, leg by leg. */
+    way: readonly { by: 'track' | 'sea'; places: readonly Place[] }[];
   } | null;
 }
 
