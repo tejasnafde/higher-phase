@@ -241,7 +241,7 @@ On the script's numbers nobody reaches 2.5 by 2070, so defeat by climate comes t
 - With emissions held, varying only dams, stores and homes should change deaths and forced moves by more than half.
 
 ## Not checked, and weak points
-- Nature, UNEP and PMC refused automated reading. Every starred figure comes from an excerpt, an abstract or a press text. Check them before they go on screen. I read AR6 only in its summaries for policymakers and part of WGIII ch. 7.
+- Nature, UNEP and PMC refused automated reading. Every starred figure comes from an excerpt, an abstract or a press text. Check them before they go on screen. Of AR6 I read only parts of the WGI and WGII summaries; the WGIII ch. 7 figure is from an excerpt.
 - [I1] and [G1] differ on the 1.5 degree room, 130 against 150 billion tonnes. I used the first. It is a preprint.
 - The figure of 40 billion hours for a tenth compares 2024, a record year, with the 1990s. It also holds population growth. The local size of haze is ignored, though it is the largest where coal burns.
 - Rules for soil, water, cover and ice are only named here. Their rates need data by region. No data for the 315 regions was looked for.
