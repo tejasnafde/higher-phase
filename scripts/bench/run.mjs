@@ -3,6 +3,7 @@
 //   node --expose-gc scripts/bench/run.mjs <part> <regions> [minutes] [ring|mesh]
 // Parts: parts (a round without bots), bots (each bot's decision), play (rounds with bots), long (state after 40 and 160 rounds),
 // profile (where the time of a whole bot game goes), hashes (of a bot game, to compare two versions of the sim).
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { Session } from 'node:inspector';
 import { cpus, tmpdir } from 'node:os';
@@ -20,10 +21,16 @@ const MARKS = [
   ['sim/clock.ts', 'botActs(c.w, s, seat.id)', 'globalThis.__bot(() => botActs(c.w, s, seat.id))'],
   ['sim/clock.ts', 'if (!settled) refresh(c);', 'if (!settled) globalThis.__forecast(() => refresh(c));'],
   ['sim/planner.ts', '// The minutes and old receipts have no part in a forecast.', 'globalThis.__marks.replays += 1; if (globalThis.__marks.inBot) globalThis.__marks.botReplays += 1;'],
+  ['sim/planner.ts', '  prepare(c);\n  const from', '  prepare(c);\n  globalThis.__asked(w, bump);\n  const from'],
 ];
 const marks = globalThis.__marks = { replays: 0, botReplays: 0, botMs: 0, forecastMs: 0, thought: false, inBot: false };
 globalThis.__bot = (f) => { const t = performance.now(); marks.inBot = true; try { return f(); } finally { marks.inBot = false; marks.botMs += performance.now() - t; } };
 globalThis.__forecast = (f) => { const t = performance.now(); f(); marks.forecastMs += performance.now() - t; };
+
+// With BENCH_SAME=1: how many replays start from a world, limits and all, that has been replayed before. It costs time of its own.
+const asked = new Set();
+let same = 0;
+globalThis.__asked = process.env.BENCH_SAME ? (w, bump) => { const key = createHash('sha1').update(JSON.stringify([w, bump])).digest('base64'); if (asked.has(key)) same += 1; asked.add(key); } : () => {};
 
 const out = mkdtempSync(join(tmpdir(), 'bench-'));
 const placed = new Set();
@@ -65,7 +72,7 @@ if (part === 'parts') {
   m.measureBots(s, sim.state, s.seats.map((x) => x.id), (row) => { sayRow({ ...row, replays: marks.replays }); marks.replays = 0; });
 } else if (part === 'play' || part === 'hashes') {
   m.playOn(s, null, part === 'play' ? 16 : 1000, until, part === 'hashes', (seen, sim) => sayRow(part === 'hashes' ? { what: 'hash', round: seen.round, hash: sim.hash() } : { what: 'round', ...seen }));
-  say({ what: 'done', cut: performance.now() >= until });
+  say({ what: 'done', cut: performance.now() >= until, ...(process.env.BENCH_SAME ? { replays: asked.size + same, same } : {}) });
 } else if (part === 'long') {
   // Heap is measured on a second copy, read back from its bytes, as a peer that joins would hold it.
   const heap = (sim) => { const bytes = sim.snapshot(); gc(); gc(); const a = process.memoryUsage().heapUsed; const w = m.decode(bytes); gc(); gc(); const b = process.memoryUsage().heapUsed; return { bytes: bytes.length, heap: b - a, minutes: w.minutes.length, orders: w.orders.length, receipts: w.receipts.length }; };
