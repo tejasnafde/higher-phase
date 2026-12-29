@@ -2,19 +2,19 @@
 
 **Draft for the owner, 2026-12-30.** The summary, on one screen:
 
-1. It begins around the Indian Ocean in 2027. Fuel, fertiliser and wages sent home had all come through one strait, and the strait was at war.
-2. Two short harvests and a credit crash make nineteen governments stop paying their debts. Port and ration committees do what the states no longer can.
-3. 2028 is the year of two powers: councils and governments side by side, in South Asia, East Africa, the Andes, the Nile and the Sahel.
-4. The rich states try to starve the councils out by sea: the Cordon, September 2028 to February 2029. Dockers, sailors and unpaid soldiers break it.
-5. China's yards and grain ships keep the young councils alive. That is the largest difference from 1919, and it changes China too.
-6. The core comes last: Europe through 2029, North America in the winter before the Congress. It arrives rich in machines and short of trust.
-7. It went fast because stocks are held for days, debts are linked, and an army that is not paid or fed goes home. It is still the least believable part (section 3).
-8. About eleven million people died, most of them of hunger, heat and untreated illness. The councils caused some of those deaths.
-9. Capital's command is broken by 2030. Old habits, small property, armed remnants and a hot planet are not.
-10. The old deliveries sail again in 2029, under a truce that lapses on 1 April 2030. That is why the drain stops in round one.
-11. Each delegation has one vote because the port committees refused to count votes by tonnage.
+1. It begins around the Indian Ocean in 2027. The Gulf is at war. Fuel and fertiliser stop coming through the Strait of Hormuz, and migrant workers in the Gulf stop being paid.
+2. Two short harvests and a credit crash follow. Nineteen governments stop paying their foreign debts. Committees of dockers, garment workers and teachers hand out the food, because the governments cannot.
+3. In 2028 councils and the old governments both give orders in the same countries: in South Asia, East Africa, the Andes, Egypt and the Sahel.
+4. The rich states cut the councils' ports off from fuel, parts and insurance: the Cordon, September 2028 to February 2029. It fails when ships' crews, dockers and unpaid soldiers refuse to enforce it.
+5. China loads grain, pumps and medicines for councils that cannot pay. In 1919 no industrial country did that for Soviet Russia. In China the large private firms pass into public hands.
+6. The rich countries come last: Europe during 2029, North America in January 2030. They have the most machines, and the others trust them least.
+7. It went fast because ports and plants hold only a few days of supplies, one country's default breaks another country's banks, and an army that is not paid or fed goes home. The speed is still the least believable part (section 3).
+8. About eleven million people died, most of them of hunger, heat and untreated illness. The councils caused some of those deaths: they took seed grain, and they held about 40,000 people without a hearing.
+9. By 2030 no government that defends capital can pay, feed and command an army. Armed bands, small property, old habits and the heat are still there.
+10. In 2029 the ports agree to let the old exports of coffee, cobalt and cloth sail on the old terms, so that nobody starves on either side. The agreement ends on 1 April 2030, the first day of the game. That is why the drain stops in round one.
+11. Each delegation has one vote, because the port committees refused to count votes by tonnage. Three ports would have outvoted sixty.
 12. **Taiwan: I recommend the China and Mongolia seat,** under a written compact with a right to leave and a second ballot in 2035. The owner decides.
-13. New facts for the campaign to accept or refuse: nuclear warheads under mixed guard, the Congress sits in Dar es Salaam, and the Taiwan ballot.
+13. Three new facts for the campaign to accept or refuse: the nuclear warheads are disabled and guarded by crews from several countries, the Congress sits in Dar es Salaam, and Taiwan votes again in 2035.
 
 ## 1. How to read this
 - **Everything dated 2027 or later is invented,** as are all the people. No living person appears. Governments and classes act; office holders are not named.
@@ -269,32 +269,32 @@ weakness:* the seat then joins the island to Japan, its former coloniser, along 
 
 ## 8. Ten things a player could find (invented)
 **1. Strike notice, export zone gate, Chattogram, October 2027.** *Found in the port archive.*
-> Lines 4 to 11 will not start on Sunday. We are owed for August and September. The manager's phone is off. Bring your card and your own cup. Mothers of small children sit nearest the gate, where there is shade. Do not break the machines. We will want them.
+> LINES 4 TO 11 DO NOT START ON SUNDAY. We are owed for August and September. The manager's phone is off. Nobody breaks a machine: we will need them. Mothers with small children sit by the gate, in the shade. Bring your card and your own cup.
 
 **2. Letter, Ras Laffan to Makwanpur, November 2027.** *Sent with a man going home.*
-> Don't wait for the money this month. There isn't any. We still go to the water plant because if we stop, the hospital stops. Nobody ordered it. A Kerala man reads out the hours each night and we choose who goes. I have learned to test the salt. Sell the goat only if you must. Is Asha's cough gone?
+> Do not wait for money this month, there is none, for anybody. We are eating, so do not worry about that. We still go to the water plant. Nobody pays us and nobody orders us, but if we stop the hospital stops. A man from Kerala reads out the hours every night and we say who goes. They have taught me to test the water for salt. Sell the goat only if you must. Write and tell me if Asha's cough has gone.
 
 **3. Minute, dockers' committee, Genoa, March 2028.** *Read before a vote on freight.*
-> Item 2. Containers for the frigates. Not loaded, 61 to 9. Item 3. The nine asked who pays their rent if the port is fined. No answer yet. Paolo to ask the bakers' co-operative about bread on credit. Item 4. The nine will not be named outside this room.
+> Item 2. Containers for the frigates. Vote: not to load, 61 for, 9 against. Item 3. The nine asked who pays their rent if the port is fined. No answer yet. Paolo to ask the bakers' co-operative about bread on credit. Item 4. Agreed: the names of the nine do not leave this room.
 
 **4. Receipt, a village near Sohag, May 2028.** *Pinned to a door. The band in this district can be traced to it.*
 > Received from Umm Hassan: wheat, 40 kg. She says it is seed. To be returned before sowing. Signed for the Committee.
 > *In pencil, November:* Not returned. Asked three times.
 
-**5. Telegram, Rosario to Mombasa, October 2028.** *The telegraph was used because it was not cut.*
-> MARIA ELENA SAILED TUESDAY 31000 TONNES WHEAT STOP NO INSURANCE NO PAYMENT NO ESCORT STOP COOK IS SEVENTEEN PLEASE FEED HIM PROPERLY STOP TELL US IF SHE ARRIVES
+**5. Telegram, Rosario to Mombasa, October 2028.** *Sent by telegraph, the one line that had not been cut.*
+> MARIA ELENA SAILED TUESDAY 31000 TONNES WHEAT STOP NO INSURANCE NO PAYMENT NO ESCORT STOP CABLE WHEN SHE ARRIVES
 
-**6. Bridge log, Taiwan Strait, January 2029.** *Played on the radio when the region is first opened.*
-> 0410 Small craft, many, no lights, bearing 290. 0418 Hailed. Answer: ferry Min 7, coal and rice, forty aboard, one seasick. 0421 Asked for orders. 0440 Asked again. 0502 No orders. Water getting rough. 0505 Put our lights on so they can see the channel.
+**6. Bridge log, Taiwan Strait, January 2029.** *Read out on the radio when the region is first opened.*
+> 0410 Many small craft, no lights, bearing 290. 0418 Hailed. Reply: ferry Min 7, coal and rice, forty aboard. 0421 Requested orders. 0440 Requested again. 0502 No orders received. Sea rising. 0505 Switched on all our lights so that they can see the channel.
 
 **7. Handover note, a missile field, spring 2029.** *In the keeping of the mixed guard.*
-> Heating in the lower room sticks, kick the valve. The part we took out is on its way to people we have never met, and theirs is coming here. Sign for it when it arrives. I did nineteen years down here and never told my wife what the work was. The kettle is yours.
+> For the next crew. The heating valve in the lower room sticks. Kick it. I did nineteen years down here and never told my wife what the work was. The firing part is out. It is on its way to a crew in another country, and theirs is coming here. Sign for theirs when it arrives.
 
 **8. Card on a door, the Algarve, September 2029.** *One of the homes the Congress will share out.*
-> Counted 14 September. Two bedrooms, dry, water on. Nobody has slept here since last August. Locked until the Congress decides. The lemons will spoil, so the school is picking them. If this is your only home, come to the parish hall and the lock comes off the same day.
+> Counted: 14 September. Rooms: two bedrooms. State: dry, water on. Last lived in: August last year. Locked until the Congress decides who needs it. If this is your only home, come to the parish hall. The lock comes off the same day.
 
 **9. Notice, irrigation office, Tainan, December 2029.** *Shown when the first dry year begins.*
-> Reservoir at 31 percent. Households first, then hospitals. The fabs and the second rice crop cannot both have the rest. The meeting is Thursday at the temple, because the hall has no heating. Tao, Hakka, Vietnamese and Tagalog interpreters will be there. Bring last year's figures.
+> Reservoir: 31 percent. Households are supplied first, hospitals second. What is left will not cover both the fabs and the second rice crop. The meeting is on Thursday at the temple. Interpreters for Tao, Hakka, Vietnamese and Tagalog. Bring last year's water figures.
 
 **10. Line from the minutes, first Congress, Dar es Salaam, March 2030.** *The first page of the player's own record.*
 > The delegate from Europe asked how long the old deliveries would continue. The chair said until the first of April. The delegate asked what happens then. The chair said that this was the first item.
