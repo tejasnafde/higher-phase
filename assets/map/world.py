@@ -138,10 +138,10 @@ yunnan|Yunnan|Mekong and Jinsha|CHN:Yunnan
 sichuan-basin|Sichuan Basin|Yangtze|CHN:Sichuan%sichuan.E
 chongqing|Chongqing and the Gorges|Yangtze|CHN:Chongqing
 kham|Western Sichuan Plateau|Yalong and Dadu|CHN:Sichuan%sichuan.W
-shaanxi|Shaanxi|Wei and Han|CHN:Shaanxi%qinling.N,Shaanxi%qinling.S
-gansu-ningxia|Gansu and Ningxia|Yellow River|CHN:Gansu%gansu.E,Ningxia,Gansu%gansu.W
+shaanxi|Shaanxi|Wei and Han|CHN:Shaanxi
+gansu-ningxia|Gansu and Ningxia|Yellow River|CHN:Gansu,Ningxia
 qinghai|Qinghai|Yellow River and Yangtze headwaters|CHN:Qinghai
-tibetan-plateau|Tibetan Plateau|Yarlung Tsangpo|CHN:Xizang%tibet.S,Xizang%tibet.N
+tibetan-plateau|Tibetan Plateau|Yarlung Tsangpo|CHN:Xizang
 dzungaria|Dzungaria and Ili|Ili and Irtysh|CHN:Xinjiang%xinjiang.N
 tarim|Tarim Basin|Tarim|CHN:Xinjiang%xinjiang.S
 ordos-hetao|Ordos and Hetao|Yellow River|CHN:Inner Mongol%innermongolia.W
@@ -162,7 +162,7 @@ jhelum-chenab|Jhelum and Chenab Valleys|Indus|PAK:Azad Kashmir;IND:Jammu and Kas
 karakoram-ladakh|Karakoram and Ladakh|Indus|PAK:Northern Areas;IND:Ladakh;KAS
 malwa-sutlej|Punjab Plains and Haryana|Sutlej and Yamuna|IND:Punjab,Chandigarh,Haryana,Delhi
 western-himalaya|Western Himalaya|Ganges and Sutlej|IND:Himachal Pradesh,Uttarakhand
-rajasthan|Rajasthan|Chambal and Luni|IND:Rajasthan%aravalli.E,Rajasthan%aravalli.W
+rajasthan|Rajasthan|Chambal and Luni|IND:Rajasthan
 upper-doab|Upper Ganges and Rohilkhand|Ganges|IND:Uttar Pradesh%upwest.W
 awadh|Awadh and Central Ganges|Ganges|IND:Uttar Pradesh%upwest.E%upeast.W
 purvanchal|Purvanchal|Ganges|IND:Uttar Pradesh%upeast.E
@@ -176,7 +176,7 @@ north-bengal|Northern Bengal|Brahmaputra|BGD:Rajshahi,Rangpur
 dhaka-padma|Dhaka and the Padma|Ganges and Brahmaputra|BGD:Dhaka
 bengal-delta|Southern Bengal Delta|Ganges|BGD:Khulna,Barisal
 meghna-chittagong|Meghna and Chittagong|Meghna|BGD:Chittagong,Sylhet
-gujarat|Gujarat|Sabarmati and Mahi|IND:Gujarat%saurashtra.E,Dadra and Nagar Haveli and Daman and Diu,Gujarat%saurashtra.W
+gujarat|Gujarat|Sabarmati and Mahi|IND:Gujarat,Dadra and Nagar Haveli and Daman and Diu
 malwa-plateau|Malwa Plateau and Nimar|Narmada and Chambal|IND:Madhya Pradesh%malwa.W
 bundelkhand-baghelkhand|Bundelkhand and Upper Narmada|Son and Narmada|IND:Madhya Pradesh%malwa.E
 mahanadi|Mahanadi Basin|Mahanadi|IND:Odisha,Chhattisgarh
@@ -219,7 +219,7 @@ western-new-guinea|Western New Guinea|Mamberamo and Digul|IDN:Papua,Papua Barat
 melanesia|Eastern New Guinea and Melanesia|Sepik and Fly|PNG;SLB;VUT;NCL;FJI
 northern-australia|Pilbara, Kimberley and Top End|Fitzroy and Victoria|AUS:Northern Territory,Western Australia%swan.N
 south-west-australia|Swan and Wheatbelt|Swan and Avon|AUS:Western Australia%swan.S
-queensland|Queensland|Burdekin and Fitzroy|AUS:Queensland%queensland.S,Queensland%queensland.N
+queensland|Queensland|Burdekin and Fitzroy|AUS:Queensland
 murray-darling|New South Wales|Murray and Darling|AUS:New South Wales,Australian Capital Territory,Jervis Bay Territory,Lord Howe Island;NFK
 lower-murray|Lower Murray, Victoria and Tasmania|Murray|AUS:Victoria,Tasmania,South Australia
 new-zealand|Aotearoa New Zealand|Waikato and Clutha|NZL:@North Island,@South Island,@Chatham Islands
@@ -244,7 +244,7 @@ jazira-zab|Jazira, Upper Tigris and Zab|Euphrates and Tigris|SYR:*;IRQ:Ninawa,Al
 cyprus|Cyprus|Pedieos|CYP;CYN;WSB;ESB;CNM
 marmara|Marmara and Thrace|Sakarya and Meriç|TUR:Istanbul,Edirne,Kirklareli,Tekirdag,Çanakkale,Balikesir,Bursa,Yalova,Kocaeli,Sakarya,Bilecik
 aegean-cilicia|Aegean Anatolia and Cilicia|Menderes and Seyhan|TUR:Izmir,Manisa,Aydin,Mugla,Denizli,Usak,Kütahya,Afyonkarahisar,Antalya,Isparta,Burdur,Mersin,Adana,Osmaniye,Hatay,K. Maras
-central-anatolia|Central and Black Sea Anatolia|Kızılırmak|TUR:Ankara,Eskisehir,Konya,Karaman,Aksaray,Nigde,Nevsehir,Kirsehir,Kinkkale,Yozgat,Kayseri,Sivas,Çankiri,Zonguldak,Zinguldak,Bartın,Karabük,Bolu,Düzce,Kastamonu,Sinop,Samsun,Ordu,Giresun,Trabzon,Rize,Artvin,Gümüshane,Bayburt,Amasya,Tokat,Çorum
+central-anatolia|Central and Black Sea Anatolia|Kızılırmak|TUR:Ankara,Eskisehir,Konya,Karaman,Aksaray,Nigde,Nevsehir,Kirsehir,Kinkkale,Yozgat,Kayseri,Sivas,Çankiri,Zinguldak,Bartın,Karabük,Bolu,Düzce,Kastamonu,Sinop,Samsun,Ordu,Giresun,Trabzon,Rize,Artvin,Gümüshane,Bayburt,Amasya,Tokat,Çorum
 eastern-anatolia|Upper Euphrates and Tigris|Euphrates and Tigris|TUR:*
 mesopotamia|Lower Mesopotamia|Tigris and Euphrates|IRQ:*
 hejaz-asir|Hejaz and Asir|Inland, dry|SAU:Makkah,Al Madinah,Tabuk,Al Bahah,`Asir,Jizan,Najran
@@ -449,7 +449,7 @@ def side(name, compass):
     way = {'N': (0, 40), 'S': (0, -40), 'E': (40, 0), 'W': (-40, 0)}[compass]
     return shapely.make_valid(Polygon(pts + [(pts[-1][0] + way[0], pts[-1][1] + way[1]), (pts[0][0] + way[0], pts[0][1] + way[1])]))
 
-regions, taken, rest = [], {}, []
+regions, taken, rest, missing = [], {}, [], []
 def names_of(text):
     """Splits at commas, but a name of a unit may hold one."""
     text = text.replace('Southern Nations, Nationalities and Peoples', 'SNNP').replace('Rhondda, Cynon, Taff', 'RCT')
@@ -466,11 +466,11 @@ for line in TABLE.strip().split('\n'):
             name_, *cuts = word.split('%')
             if name_ == '*': rest.append((r, c, '*')); continue
             found = [u for u in by_country[c] if (u['group'] == name_[1:] if name_[0] == '@' else u['name'] == name_)]
-            assert found, f'{id_}: nothing is called {c}:{word}'
+            if not found: missing.append(f'{id_}: nothing is called {c}:{word}')
             for u in found:
                 key = id(u)
                 if not cuts and key in taken:
-                    assert taken[key] is r or name_[0] == '@' or len(found) > 1, f'{word} twice: {id_} and {taken[key]["id"]}'
+                    if taken[key] is not r and name_[0] != '@' and len(found) == 1: missing.append(f'{word} twice: {id_} and {taken[key]["id"]}')
                     continue
                 shape_, share = u['shape'], 1
                 for cut in cuts: shape_ = shape_.intersection(side(*cut.split('.')))
@@ -479,6 +479,7 @@ for line in TABLE.strip().split('\n'):
                     if full in SHARES: share = SHARES[full]
                     else: share = 1 - sum(v for k, v in SHARES.items() if k.startswith(f'{c}:{name_}%'))
                 taken[key] = r; r['pieces'].append((u, shape_, share, bool(cuts)))
+assert not missing, '\n'.join(missing)
 for r, c, _ in rest:
     for u in by_country[c]:
         if id(u) in taken or not u['name']: continue
@@ -499,10 +500,13 @@ for c, own in by_country.items():
     for u in own: u['km2'] = km2(u['shape']); u['raw'] = figure(u) / max(1, seen[u['q']]) if u['q'] else 0
     known = [u for u in own if u['raw'] > 0]
     dense = sum(u['raw'] for u in known) / max(1, sum(u['km2'] for u in known))
-    for u in own:
-        u['known'] = u['raw'] > 0
-        if not u['known']: u['raw'] = (dense or 1) * u['km2'] * .5
-    total, want = sum(u['raw'] for u in own), countries[c]['people'] if c in countries else 0
+    want = countries[c]['people'] if c in countries else 0
+    # Units without a figure share what the others leave of the country, by their size.
+    blank = [u for u in own if not u['raw'] > 0]; left = max(0, want - sum(u['raw'] for u in known)); size = sum(u['km2'] for u in blank)
+    for u in own: u['known'] = u['raw'] > 0
+    for u in blank: u['raw'] = max((dense or 1) * u['km2'] * .2, left * u['km2'] / max(size, 1e-9))
+    if blank and len({taken.get(id(u), {}).get('id') for u in own}) > 1: print(f'  {c}: no figure for', ', '.join(f"{u['name']} (given {u['raw']:.2f} m)" for u in blank))
+    total = sum(u['raw'] for u in own)
     if known and want > 1 and not .8 < total / want < 1.25: print(f'  units of {c} add up to {total:.1f}, Natural Earth has {want:.1f}')
     for u in own: u['people'] = u['raw'] / total * want
 for r in regions:
@@ -523,7 +527,7 @@ for r in regions:
     for u, g, _, _ in r['pieces']:
         ps = sorted(parts(g), key=lambda p: -p.area)
         keep += [p for i, p in enumerate(ps) if i == 0 or p.area > ISLE]
-    g = shapely.make_valid(unary_union([shapely.set_precision(p, 1e-4) for p in keep], grid_size=1e-4))
+    g = shapely.make_valid(shapely.union_all([shapely.set_precision(p, 1e-4) for p in keep], grid_size=1e-4))
     r['shape'] = shapely.set_precision(shapely.difference(g, lakes, grid_size=1e-4), 1e-4)
 tree = shapely.STRtree([r['shape'] for r in regions])
 a, b = tree.query([r['shape'] for r in regions], predicate='overlaps')
@@ -635,19 +639,18 @@ doc = {'cell': CELL,
 json.dump(doc, open(f'{OUT}/shapes.json', 'w'), separators=(',', ':'))
 print(f'{len(vert)} corners, {len(tri) // 3} triangles, {len(arcs)} arcs of {sum(len(p) for *_, p in arcs)} points, {len(rivers)} rivers')
 
-# ---- relief, a 60th of a degree to a point, and from it the terrain of each region
-high = tifffile.imread(f'{IN}/etopo60.tif').astype('float32')
+# ---- relief, a 30th of a degree to a point, and from it the terrain of each region
+high = tifffile.imread(f'{IN}/etopo60.tif')
 assert high.shape == (10800, 21600), high.shape
+high = np.concatenate([high[k:k + 600].reshape(300, 2, 10800, 2).mean((1, 3)) for k in range(0, 10800, 600)]).astype('float32')
 W, H = 4096, 2048
 ground = np.maximum(high, 0)
-lat = (90 - (np.arange(10800) + .5) / 60)[:, None]
-lit = np.zeros((H, W), 'float32'); level = np.zeros((H, W), 'float32'); rough = np.zeros((H, W), 'float32')
+lat = (90 - (np.arange(5400) + .5) / 30)[:, None]
 small = lambda a: np.asarray(Image.fromarray(a).resize((W, H), Image.BOX))
-# In strips, for the memory's sake.
-soft = nd.gaussian_filter(ground, 2.2, output='float32')
+soft = nd.gaussian_filter(ground, 1.1, output='float32')
 dy = np.zeros_like(soft); dy[1:-1] = (soft[2:] - soft[:-2]) / 2
 dx = (np.roll(soft, -1, 1) - np.roll(soft, 1, 1)) / 2; dx /= np.maximum(np.cos(lat * RAD), .12).astype('float32')
-lit = small(np.tanh((dx + dy) / 70).astype('float32')) * .5 + .5
+lit = small(np.tanh((dx + dy) / 140).astype('float32')) * .5 + .5
 rough = small(np.hypot(dx, dy).astype('float32'))
 del dx, dy, soft
 level = small(high); del high, ground
