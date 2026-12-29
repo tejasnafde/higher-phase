@@ -162,6 +162,9 @@ here ran at once, on the thread that draws. The next section says what is there 
   drawing thread fell from 2,823 to 18 ms while bots think and from 148 to 18 ms at a round close. The
   price: a command is applied after 267 ms, not 223, and a card preview is answered after 113 ms,
   not 72, because each may wait for a turn that is being played. `scripts/bench/stall.mjs` measures it.
+  The quick replay (`src/sim/incremental.ts`) then paid that back: measured in Node and not in a
+  browser, a command is applied after 107 ms, not 245. A field added to the state must be added to
+  its comparison too; `tests/sim/incremental-fields.test.ts` fails if it is not.
 - **Who may speak for a bot.** Acts of bots have a field of their own in a turn, and only a
   turn from the present host is read. A guest's message has no such field, and its commands count
   only for its own seat. The sim does not apply an act for a seat that a player holds, and none
