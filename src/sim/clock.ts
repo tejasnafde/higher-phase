@@ -92,7 +92,8 @@ export function createSim(scenario: Scenario, seed: number): Sim {
       for (const { command } of inOrder) if (applyCommand(c, command, null) === null) changed = true;
       if (changed) refresh(c);
       acted = [];
-      if (changed || !settled || bots?.length) {
+      if (bots?.length) settled = false;
+      if (changed || !settled) {
         settled = true;
         const play = (acts: readonly BotAct[]) => {
           for (const act of acts) {
