@@ -155,13 +155,13 @@ function palm(s: { seed: number; height: number; lean: number; trunk: number; ba
   const make = (level: number): Solid => {
     const rnd = chance(s.seed + 2);
     const g = new Solid();
-    const cuts = [5, 3, 1][level] as number;
+    const cuts = [5, 3, 1, 1][level] as number;
     const at = (t: number): P3 => [s.lean * t * (2 - t) * 0.5 + s.lean * 0.5 * t * t, s.height * t, s.lean * 0.3 * t * t];
     g.paint(s.bark, 'bark');
-    for (let i = 0; i < cuts; i += 1) g.bar(i === 0 ? [0, -0.1, 0] : at(i / cuts), at((i + 1) / cuts), s.trunk * (1.25 - (0.5 * i) / cuts), [7, 4, 3][level] as number, s.trunk * (1.25 - (0.5 * (i + 1)) / cuts));
+    for (let i = 0; i < cuts; i += 1) g.bar(i === 0 ? [0, -0.1, 0] : at(i / cuts), at((i + 1) / cuts), s.trunk * (1.25 - (0.5 * i) / cuts), [7, 4, 3, 3][level] as number, s.trunk * (1.25 - (0.5 * (i + 1)) / cuts));
     if (s.fruit && level === 0) { g.paint(s.fruit, 'plain'); for (let i = 0; i < 6; i += 1) g.lathe(top[0] + Math.cos(i * 1.05) * 0.32, top[1] - 0.5, top[2] + Math.sin(i * 1.05) * 0.32, [[0, 0], [0.16, 0.14], [0, 0.32]], 5); }
-    const n = Math.round(s.fronds * ([1, 0.8, 0.55][level] as number));
-    const pairs = [s.pairs, Math.ceil(s.pairs / 2), 2][level] as number;
+    const n = Math.round(s.fronds * ([1, 0.8, 0.55, 0.2][level] as number));
+    const pairs = [s.pairs, Math.ceil(s.pairs / 2), 2, 2][level] as number;
     for (let f = 0; f < n; f += 1) {
       const a = f * 2.39996 + rnd.span(-0.2, 0.2);
       const rise = rnd.span(0.1, 1.05) * (1 - (f / n) * 0.9) + 0.02;
@@ -169,8 +169,9 @@ function palm(s: { seed: number; height: number; lean: number; trunk: number; ba
       const [c, d] = [Math.cos(a), Math.sin(a)];
       const spine = (t: number): P3 => { const r = long * t * (0.96 - 0.16 * t); return [top[0] + c * r, top[1] + long * (rise * t - (1.05 - s.stiff) * t * t * 1.05), top[2] + d * r]; };
       g.paint(shades[Math.min(3, Math.floor(rnd.next() * 2.4 + rise * 1.6))] as string, 'plain', { sway: 0.55, open: 0.62 + 0.38 * Math.min(1, rise) });
-      const half = (s.wide ?? 0.16) * long;
-      if (level === 2) {
+      // Beyond two kilometres a head is a few broad fronds.
+      const half = (s.wide ?? 0.16) * long * (level === 3 ? 2.4 : 1);
+      if (level >= 2) {
         for (const e of [-1, 1]) { const [p, m, q] = [spine(0.03), spine(0.55), spine(1)]; const o: P3 = [m[0] - d * half * e, m[1] - half * 0.45, m[2] + c * half * e]; if (e > 0) g.tri(p, o, m).tri(m, o, q); else g.tri(p, m, o).tri(m, q, o); }
         continue;
       }
@@ -186,7 +187,7 @@ function palm(s: { seed: number; height: number; lean: number; trunk: number; ba
     }
     return g;
   };
-  return { finish: 'leaves', shade: 1, lods: [{ geometry: make(0).build(), until: 200 }, { geometry: make(1).build(), until: 600 }, { geometry: make(2).build(), until: 7000 }] };
+  return { finish: 'leaves', shade: 1, lods: [{ geometry: make(0).build(), until: 200 }, { geometry: make(1).build(), until: 600 }, { geometry: make(2).build(), until: 2200 }, { geometry: make(3).build(), until: 7000 }] };
 }
 
 const round = (t: number): number => Math.sqrt(Math.max(0.02, 1 - (t * 2 - 0.86) ** 2 / 1.32));

@@ -76,7 +76,7 @@ export const LOOKS: Readonly<Record<GroundProfile['climate'], Look>> = {
     sown: [{ crop: 'fodder', share: 100, colours: ['#dde3e6'], height: 0.08 }],
   },
   rainforest: {
-    year: [1.9, 1, 0, 0], far: [0.24, 0.42, 0.3], lush: 1, green: 1, trees: ['pipal', 'pipal', 'neem', 'shisham', 'pipal', 'coconut', 'bush'], wood: 118, open: 16, leaf: '#c2dcae', hill: '#3f5a30', earth: true,
+    year: [1.9, 1, 0, 0], far: [0.24, 0.42, 0.3], lush: 1, green: 1, trees: ['pipal', 'neem', 'pipal', 'shisham', 'neem', 'shisham', 'pipal', 'coconut', 'bush'], wood: 72, open: 9, leaf: '#c2dcae', hill: '#3f5a30', earth: true,
     sown: [{ crop: 'fodder', share: 62, colours: ['#6f8a45', '#7b9654', '#5f7d42'], height: 1.1 }, { crop: 'ploughed', share: 14, colours: ['#8a5a3c', '#7a4f36'] }, { crop: 'cane', share: 24, colours: ['#6f8a45'] }],
   },
 };

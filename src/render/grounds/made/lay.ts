@@ -404,7 +404,8 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
   }
 
   // Land nobody has built on: trees by the climate, paths, beasts.
-  const wild = (x: number, y: number, many: number, only?: (x: number, z: number) => boolean): void => {
+  const tall = look.trees.filter((t) => t !== 'bush' && t !== 'banana');
+  const wild = (x: number, y: number, many: number, only?: (x: number, z: number) => boolean, big = 1): void => {
     const [x0, z0] = [x * CELL, y * CELL];
     for (let i = 0; i < many; i += 1) {
       if (many < 1 && !rnd.odds(many)) continue;
@@ -412,7 +413,7 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
       if ((only && !only(px, pz)) || byTrack(px, pz, 20)) continue;
       // No tree stands above the line, nor on a face of rock.
       if (wide.hill(x, y)) { const on = bent.to(px, pz); const [a, b] = relief.lean(on[0], on[1], 10); if (relief.at(on[0], on[1]) > 330 || Math.hypot(a, b) > (look.lush > 0.5 ? 1.15 : 0.7)) continue; }
-      tree(px, pz, rnd.span(0.75, 1.15));
+      tree(px, pz, rnd.span(0.75, 1.15) * big, 0, rnd.of(big > 1 ? tall : look.trees));
     }
   };
   /** The side of a stream's valley on rolling land: nobody sows it, so trees stand there. */
@@ -430,7 +431,9 @@ export function layAny(m: MadeGround, lines?: readonly (readonly Flat[])[]): Lai
     const thin = away === 0 ? 1 : away < 8 ? 0.6 : 0.34;
     const patch = 0.45 + 1.1 * lot(Math.floor(x / 2), Math.floor(y / 2), m.seed);
     if (k !== 'j' && '.c'.includes(c) && !wide.hill(x, y) && !plotted.has(inside ? y * WIDE + x : -1) && beside(x, y, isWood)) wild(x, y, look.wood * thin * patch, inWood);
-    if (k === 'j') wild(x, y, look.wood * thin * patch, inWood);
+    // Deep in a wood only the crowns are seen: fewer trees with wider ones close it just as well, at half the cost.
+    if (k === 'j' && look.wood >= 40 && [-1, 0, 1].every((a) => [-1, 0, 1].every((b) => isWood(x + a, y + b)))) { const big = (away > 0 ? 1.75 : 1.5) * (profile.climate === 'rainforest' ? 1.3 : 1); wild(x, y, (look.wood * thin * patch * 1.1) / big ** 2, undefined, big); }
+    else if (k === 'j') wild(x, y, look.wood * thin * patch, inWood);
     else if (wide.hill(x, y)) wild(x, y, (wall2 ? 2 : look.wood * 0.3) * thin * patch);
     else if (steepSide(x, y)) { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 0.9, 40); wild(x, y, 22 * thin * patch); }
     else if (k === 'b') { map.rect(kit.area(x * CELL, y * CELL, x * CELL + CELL, y * CELL + CELL), 'green', 1, 30); if (lot(x, y, 21) < 0.13) ponds.push({ x: x * CELL + 100 * lot(x, y, 24) + ox, z: y * CELL + 100 * lot(x, y, 25) + oz, rx: 18 + 60 * lot(x, y, 22) ** 2, rz: 14 + 44 * lot(x, y, 23) ** 2, y: 0.06 }); for (let i = 0; i < 30; i += 1) tree(x * CELL + rnd.span(0, 100), y * CELL + rnd.span(0, 100), rnd.span(0.5, 1.3), 0, 'bush'); }
