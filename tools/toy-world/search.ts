@@ -22,7 +22,7 @@ export function fit(row: ArrayLike<number>): Int32Array {
 }
 export const toKnobs = (row: ArrayLike<number>): Knobs => Object.fromEntries(knobKeys.map((k, i) => [k, row[i]!])) as unknown as Knobs
 
-export interface Kind { tops: number[]; make: (row: Int32Array) => Player; starts: () => Int32Array[]; block: number }
+export interface Kind { tops: number[]; make: (row: Int32Array) => Player; starts: () => Int32Array[]; block: number; bend?: (row: Int32Array, other: Int32Array, d: Dice) => void }
 /** The strongest recipe we know how to write: what a player who looks did in the tuning worlds, averaged over the
  *  worlds and over each five years, and then read out blind. `spare` adds hours for governing, since nobody watches. */
 export function writeDown(p: Player, worlds: World[], spare: number): Int32Array {
@@ -101,7 +101,8 @@ export function search(kind: Kind, worlds: World[], games: number, seed: number,
   let tell = games / 8
   while (count.games < games) {
     const a = pool[Math.min(d.below(pool.length), d.below(pool.length))]!, row = a.row.slice(), how = d.below(10), wide = kind.block > 1
-    if (how === 0 && wide) { // a whole plan period, or everything after a year, from another plan
+    if (kind.bend && d.below(2)) kind.bend(row, pool[d.below(pool.length)]!.row, d)
+    else if (how === 0 && wide) { // a whole plan period, or everything after a year, from another plan
       const other = pool[d.below(pool.length)]!.row, p = d.below(8), end = d.below(2) ? p + 1 : 8
       for (let g = p * kind.block; g < end * kind.block; g++) row[g] = other[g]!
     } else if (how < 6 && wide) { // one line of the plan, up or down, for some years: a branch everywhere, a seat, or one kind of hours

@@ -30,3 +30,11 @@ search, for hours waited. SILENT may choose among several good habits, so that i
 **No mark, only reported.** ALL-SEEING is a ceiling. The distance from SILENT to ALL-SEEING is all that knowledge could buy in these
 rules; if it is under 10 percent, 2a cannot pass and the fault lies in the rules, not in the talk. Kinds of offer, years and groups are
 switched off one at a time. A second attempt with a changed rule is a second attempt: it cannot turn a no above into a yes.
+
+## Notes, added after the results (2026-12-30). No mark was moved
+- **A longer tuning** (`long`): 9,000 more games a table on seeds 1 to 24, from all tables' finds, judged on 4001 to 4080. Added because VETERAN came
+  out worse than SILENT. The veteran may now also give fewer orders than his limit. The verdict stays with the 3,000 game run.
+- **ALL-SEEING is not a ceiling:** it lacks the seats' habit of sending things unasked. SILENT with true and new reports stands in for it.
+- **The control of test 3** takes one works from offers of at most three in the first run, which is no trifle. The longer run has offers of up to seven.
+- **Test 1** got two more controls: the coarse plan of brief 18, and a yearly plan searched for waiting alone.
+- **The second attempt** (`match`) was tuned with 6,000 games a table and judged on 4001 to 4080.

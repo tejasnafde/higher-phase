@@ -42,6 +42,7 @@ const shape = {
   // D: parts in store and on the way, jobs that wait for one, branches that limp. E: the contested order
   spare$: S * B, spareOut: RING * S * B, spareComing: S * B, job: S * B, down: S * B, wind: S, sparesMade: 1, sparesUsed: 1, inTime: 1, late: 1,
   q: S, qLeft: S, lapsed: S, tilt: S * B, together: 1, wonYear: 1,
+  kin: S * B, // what a seat's plant and ground are good for, 1 to matchKinds. Never in a public report
 }
 type Field = keyof typeof shape
 const FIELDS = Object.keys(shape) as Field[]
@@ -132,6 +133,7 @@ export function makeWorld(seed: number): World {
     s.stock[i * G + gCHIPS] = at(T.openChips, i) * 900 + div(asks(s, i, F.usesChips) * div(at(F.coreShare, i), 10), 100) // only the core has parts in store
   }
   s.powers.fill(1)
+  if (variant.match) kinds(s, seed)
   s.carbon[0] = div(burn(s) * ROUNDS, 1000) * F.carbonRoom
   openingDay(s)
   s.open.set(s.cell)
@@ -221,6 +223,12 @@ export function step(s: State, world: World, o: Orders): void {
   ageAndWear(s, o, t)
   judge(s, o)
   s.t = t + 1
+  if (variant.match) kinds(s, world.seed)
+}
+function kinds(s: State, seed: number): void {
+  if (s.t % YEAR) return
+  const d = new Dice(seed * 6151 + s.t)
+  for (let c = 0; c < S * B; c++) s.kin[c] = 1 + d.below(F.matchKinds)
 }
 
 function arrive(s: State, slot: number): void {
@@ -534,7 +542,8 @@ function moveIdle(s: State, from: number, to: number, b: number, most: number, t
   if (n <= 0) return
   builders[from]! -= n * cost
   s.idle[f]! -= n; s.coming[c]! += n; s.moved[0]! += n; s.got[to]! += n; s.plantOut[((t + (home ? 1 : 2)) % RING) * S * B + c]! += n
-  s.prog[c]! += div(n * F.siteWork[b]! * (yard ? 200 + div(s.rig[from]!, 3) : 700), 1000)
+  const helped = (yard ? 200 + div(s.rig[from]!, 3) : 700) + (!variant.match || home ? 0 : s.kin[f] === s.kin[c] ? F.matchGain : -div(F.matchGain, 2))
+  s.prog[c]! += div(n * F.siteWork[b]! * clamp(helped, 0, 1000), 1000)
   s.rig[from] = Math.min(1300, s.rig[from]! + n * F.rigGain)
   if (home) return
   roomLeft[from]! -= n * F.plantWeight; roomLeft[to]! -= n * F.plantWeight
@@ -837,8 +846,8 @@ function judge(s: State, o: Orders): void {
 }
 
 // ---- a whole game --------------------------------------------------------------------------------
-/** What a search climbs: the last ten years, the third ending, or the shortest day over all forty years. */
-export const aim: { by: 'end' | 'year' | 'wait' } = { by: 'end' }
+/** What a search climbs: the last ten years, the third ending, the shortest day over all forty years, or the first and the last at once. */
+export const aim: { by: 'end' | 'year' | 'wait' | 'both' } = { by: 'end' }
 export interface Result { end: State; score: number; mark: number; worst: Int32Array; mean: Int32Array }
 /** The world's longest day: the longest day of any group in any seat, with a need unmet counted in hours. */
 export function worstDay(s: State): number {
@@ -870,6 +879,6 @@ export function play(world: World, player: Player, from?: State, until = ROUNDS,
   const score = div(sum, Math.max(1, n))
   let open = 0
   for (let k = 0; k < GOALS.length; k++) open += s.best[k]! < PERIOD ? 2 : s.best[k]! < 2 * PERIOD ? 1 : 0
-  const mark = s.lostAt[0] ? 1300 + ROUNDS - s.lostAt[0] : aim.by === 'end' ? score + 5 * open : aim.by === 'year' ? (s.wonYear[0] ? 400 + s.wonYear[0] : 950 - 50 * most + div(score, 10)) : div(mean.reduce((a, b) => a + b, 0), ROUNDS)
+  const mark = s.lostAt[0] ? 1300 + ROUNDS - s.lostAt[0] : aim.by === 'end' ? score + 5 * open : aim.by === 'year' ? (s.wonYear[0] ? 400 + s.wonYear[0] : 950 - 50 * most + div(score, 10)) : div(div(mean.reduce((a, b) => a + b, 0), ROUNDS) + (aim.by === 'both' ? score : 0), aim.by === 'both' ? 2 : 1)
   return { end: s, score, mark, worst, mean }
 }

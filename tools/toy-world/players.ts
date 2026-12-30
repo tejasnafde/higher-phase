@@ -65,7 +65,7 @@ function ways(s: State, o: Orders, k: number): void {
   }
 }
 /** Shut plant goes first to whatever the kits would go to first. It is taken where most of it stands idle, unless it covers a neighbour there. */
-function strip(s: State, o: Orders, most: number, build: number, orders = 8): void {
+export function strip(s: State, o: Orders, most: number, build: number, orders = 8): void {
   const list: [number, number, number][] = []
   for (let b = 0; b < B; b++) {
     if (b === HOMES) continue
@@ -114,7 +114,7 @@ function news(s: State, o: Orders, k: Pick<Knobs, 'way' | 'stores' | 'answer' | 
 }
 
 /** Teachers go from the fullest crew to the emptiest. */
-function lend(s: State, o: Orders, crews: number, mean: number): void {
+export function lend(s: State, o: Orders, crews: number, mean: number): void {
   for (let b = 0; b < B; b++) {
     if (b === HOMES) continue
     let to = -1, from = -1, most = 1, best = 7

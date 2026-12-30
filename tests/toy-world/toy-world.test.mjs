@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { B, F, G, S, variant } from '../../tools/toy-world/figures.ts';
 import { allMachines, careful, handsOff, KNOBS, rule, schedule, selfish, tops } from '../../tools/toy-world/players.ts';
+import { HABITS, minutes, report, seats } from '../../tools/toy-world/seats.ts';
+import { yearly } from '../../tools/toy-world/yearly.ts';
 import { CELLS, copy, Dice, freshOrders, makeWorld, play, step } from '../../tools/toy-world/world.ts';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -80,5 +82,41 @@ describe('the toy world', () => {
         if (name === 'spares') expect(s.inTime[0]).toBeGreaterThan(0);
       }
     } finally { variant[name] = 0; }
+  });
+
+  it('seats ten: the same game twice, from true reports only where they are true, and nothing out of nothing', () => {
+    variant.ways = variant.differ = variant.plant = 1;
+    try {
+      const w = makeWorld(4), ends = [];
+      for (const table of [{}, { talk: 'all' }, { talk: 'two' }, { veteran: true }, { veteran: true, asks: true }]) {
+        const p = seats(HABITS, table), s = copy(w.open), o = freshOrders(), was = count(s);
+        Object.assign(minutes, { on: true, opened: 0, yes: 0, changed: 0, refused: 0, unheard: 0 });
+        while (s.t < 160) {
+          const before = s.all$.slice();
+          p(s, o);
+          expect(s.all$).toEqual(before); // a head may think, and may not touch the world
+          step(s, w, o);
+        }
+        minutes.on = false;
+        expect(minutes.opened).toBe(minutes.yes + minutes.changed + minutes.refused + minutes.unheard);
+        expect(minutes.opened > 0).toBe(!!table.talk);
+        expect(count(s).people).toBe(was.people + s.born[0] - s.died[0]);
+        expect(count(s).works).toBe(was.works + s.kitsMade[0] + s.unboxed[0] - sum(s.worn));
+        expect(play(w, p).end.all$).toEqual(s.all$);
+        ends.push(s.all$.join());
+      }
+      expect(new Set(ends).size).toBe(ends.length);
+      const past = [w.open], told = report(past, 0, 1), exact = report(past, 0, 1, true);
+      expect(exact.all$).toEqual(w.open.all$);
+      expect(told.W).not.toEqual(w.open.W);
+      told.idle.forEach((n, c) => expect(n).toBeLessThanOrEqual(w.open.idle[c]));
+    } finally { variant.ways = variant.differ = variant.plant = 0; }
+  });
+
+  it('a plan by years sends what is written for that year', () => {
+    const plan = tops().map(() => 0), row = [...plan, ...new Array(40 * 32).fill(0)], o = freshOrders(), s = copy(makeWorld(1).open);
+    row.splice(plan.length + 7 * 32, 4, 1, 2, 3, 4);
+    s.t = 27; yearly(row)(s, o); expect(o.moves).toEqual([]);
+    s.t = 28; yearly(row)(s, o); expect(o.moves).toEqual([1, 2, 3, 4]);
   });
 });

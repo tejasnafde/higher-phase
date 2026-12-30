@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": { "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "types": [] },
-  "include": ["figures.ts", "world.ts", "players.ts", "search.ts", "eleven.ts"]
+  "include": ["figures.ts", "world.ts", "players.ts", "search.ts", "eleven.ts", "seats.ts", "yearly.ts"]
 }
