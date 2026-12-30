@@ -39,16 +39,18 @@ Where the text below still says otherwise, this section wins until the text is r
 - **Events:** many more than thirty, local to each region, and different when the world is near the higher phase or stuck below it. A Fable pass on all of them.
 - **Climate:** he asks for the largest roads too: forest on the scale of a continent, and a great effort on taking carbon out of the air. Both must be lines a table can choose, with their price shown.
 - **First game:** an adviser who shows what the screen does, in few steps, with "skip all". **Tooltips inside tooltips** on every figure and decision, giving its reason and its consequences, in the manner of Victoria 3.
+- **Our own offices can wrong people** through neglect. The wrong is named, and the player must free them and put it right. *Ruled.*
+- **Former owners vote** in their local council once the property is handed over and they work like others. Their children always can. *Ruled.*
+- **A movement from below can vote the player out** for a few rounds. The player argues and proposes from the opposition, then there is a new vote. *Ruled.*
+- **China, 1966 to 1976:** the movement was necessary, and it needed courts and recall that neither the rebels nor the army could override. *Ruled.*
+  Bots may argue the 1981 verdict and the view that it stopped too early. The deaths are stated and nobody defends them.
+- **Officials rotate** (owner). A new elite can therefore form only where rotation has failed: too few trained people, too few free hours, an
+  emergency term that is renewed, or the same few swapping posts. The game must show which one it is.
 
 ## Waiting for the owner
-Put to him again in plain words on 2026-12-30. The text below is written with the lead's proposals, marked (proposed).
-1. **Our own offices can wrong people** when nobody watches them. The wrong is named and must be put right.
-2. **China from 1966 to 1976:** what the game takes from it.
-3. **Former owners' vote** in their local council. New proposal: it comes back when the property is handed over and they work like others. Their children always have it.
-4. **A movement from below can vote the player out** for a few rounds.
-5. **How much machines can do differs from game to game,** and every world can be won without them. To be looked at again after brief 19c.
-6. **The climate goal is that the planet is healing,** and not a return to 1.5 degrees.
-7. **Shading the sun** can be proposed and fought over. It never counts as healing.
+1. **How much machines can do differs from game to game,** and every world can be won without them. To be looked at again after brief 19c.
+2. **The climate goal is that the planet is healing,** and not a return to 1.5 degrees.
+3. **Shading the sun** can be proposed and fought over. It never counts as healing.
 
 Also open, from the history: warheads disabled and under mixed guard, and the Congress in Dar es Salaam.
 
@@ -301,7 +303,7 @@ bourgeoisie as a class.
   depends on them and on whether the first year is run well.
 - A small landlord, a widow who lets one room and a hotel chain are not one class. The home a person lives in is theirs to live in.
   The rest goes on the common list.
-- They keep their vote and their right to speak (proposed). They lose property and command, and not their voice.
+- They may always speak. They vote in their local council once the property is handed over and they work like others. Their children always can (owner).
 
 ## Where people live and where they work
 Capital piled work where it paid and made people travel or crowd. A plan can choose both ends (owner).
@@ -355,9 +357,9 @@ granted, questioned, tried, custom.
 - **Teaching runs both ways.** "It is essential to educate the educator himself" (Marx, *Theses on Feuerbach*, 3). City youth who work a season on the land come home changed.
 - **Re-education is for everyone, and nobody is a case.** Former owners learn in the crew they join. Followers of a band get their cause settled first. Officials who hid a report answer to the people it was about. Comfortable
   regions go and see who paid for their comfort.
-- **There is no command for torture, shaming, forced confession, punishment by birth, or jail without a court.** A neglected office may still do such things (proposed). It is then a wrong with a name, to be stopped and repaired.
+- **There is no command for torture, shaming, forced confession, punishment by birth, or jail without a court.** A neglected office may still do such things (owner). It is then a wrong with a name, to be stopped and repaired.
 - **A cultural revolution cannot be ordered.** It starts by itself where an office has long decided for people and the young have free hours. The player may open the doors to it, shut them, or misuse it against
-  a rival. It has a question, an elected committee, courts that sit and an end date. It can vote the player out for a term (proposed), and nothing else wins back a captured region so cheaply.
+  a rival. It has a question, an elected committee, courts that sit and an end date. It can vote the player out for a few rounds (owner), and nothing else wins back a captured region so cheaply.
 
 ## Machines that write and machines that work
 **No machine frees the world by itself.** Most of the world's work is in fields, kitchens, cleaning and workshops. Pumps, tractors and common kitchens, shared out, shorten the day most.
