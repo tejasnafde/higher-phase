@@ -14,7 +14,7 @@
       aside { height: 100vh; overflow-y: auto; padding: 12px; box-sizing: border-box; background: #11161c; }
       form { display: flex; gap: 6px; margin: 0 0 10px; }
       select, input, button { font: inherit; color: #e6e5dc; background: #11161c; border: 1px solid #43484c; padding: 4px 10px; border-radius: 0; }
-      select { flex: 1; }
+      select { flex: 1; min-width: 0; }
       input { width: 80px; }
       button { cursor: pointer; }
       button:hover, button:focus-visible { background: #a3121a; }
@@ -39,6 +39,7 @@
     <aside>
       <form onsubmit="return false">
         <select id="kind" aria-label="Kind of country"></select>
+        <select id="region" aria-label="Region"></select>
         <input id="seed" type="number" min="0" aria-label="Seed" />
         <button id="next" type="button">Next seed</button>
       </form>

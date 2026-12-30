@@ -3,7 +3,7 @@
 // folded space); its fields are a sign for fields, as on any map of this scale.
 // The sheet comes in as single fields grow too small to be told apart, and goes
 // over into the night of the globe.
-import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, ShaderMaterial, ShapeUtils, TextureLoader, Vector2, type IUniform, type Texture, type Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, ShaderMaterial, ShapeUtils, TextureLoader, Vector2, type IUniform, type Texture, Vector4 } from 'three';
 import region from './globe/region.json';
 import { colour, Ink } from './ink';
 import { LIGHT_GLSL } from './light';
@@ -61,6 +61,7 @@ ${SEASON_GLSL}
 ${REGION_GLSL}
 uniform sampler2DArray uGroundMap;
 uniform vec4 uGroundRect[4];
+uniform vec2 uGroundPart[4];
 uniform vec4 uInsets[4];
 uniform float uLaid;
 varying vec2 vFlat; varying vec3 vAt;
@@ -91,7 +92,8 @@ void main() {
   // Read once and after the loop: a read inside it is paid for four times by every pixel of the sheet.
   if (at_ >= 0) {
     vec4 r = uGroundRect[at_];
-    plan = textureGrad(uGroundMap, vec3((p - r.xy) / r.zw, float(at_)), gx / r.zw, gy / r.zw);
+    vec2 part = uGroundPart[at_] / r.zw;
+    plan = textureGrad(uGroundMap, vec3((p - r.xy) * part, float(at_)), gx * part, gy * part);
     inset = 1.0;
     share_ = sharesAt(r.xy + r.zw * 0.5);
   }
@@ -257,7 +259,7 @@ export class Survey {
     g.setIndex(index);
     this.ground = new Mesh(g, new ShaderMaterial({
       name: 'survey', transparent: true, depthTest: false, depthWrite: false, vertexShader: VERTEX, fragmentShader: FRAGMENT,
-      uniforms: { ...stage.light.uniforms, ...grounds, uLaid: { value: 0 }, uInsets: { value: insets } },
+      uniforms: { ...stage.light.uniforms, ...grounds, uLaid: { value: 0 }, uInsets: { value: Array.from({ length: 4 }, (_, i) => insets[i] ?? new Vector4(1e9, 1e9, 1, 1)) } },
     }));
     [this.fine, this.ink] = [0, 1].map(() => { const m = new Mesh(new BufferGeometry(), inkMaterial(stage.light, stage.pixel, 1, false)); m.material.depthTest = false; return m; }) as [Mesh<BufferGeometry, ShaderMaterial>, Mesh<BufferGeometry, ShaderMaterial>];
     this.ground.renderOrder = 14;

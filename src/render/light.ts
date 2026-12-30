@@ -58,12 +58,17 @@ export function createLight(anisotropy: number): Light {
       uBounce: { value: rgb(0.4, 0.29, 0.17) },
       uHaze: { value: 0.0002 },
       uQuiet: { value: 0 },
+      // Where snow lies; see snowOn in material.ts. Nowhere, until a ground says so.
+      uSnow: { value: new Vector4(0, 0, 0, 0) },
+      uSnowLine: { value: new Vector4(0, 1, 0, 0) },
       uWet: { value: 0 },
       uFog: { value: 0 },
       uBroken: { value: 0 },
       uYear: { value: new Vector4(0, 1, 0, 1) },
       uMean: { value: new Vector3(1, 1, 1) },
       uLush: { value: 0 },
+      /** 1 where one made ground is all there is, and its year is everybody's. */
+      uAlone: { value: 0 },
       uFogOn: { value: new Vector4(0, 0, 1, 0) },
       uAnchors: { value: Array.from({ length: ANCHORS }, () => new Vector4()) },
       uLean: { value: [new Vector3(), new Vector3()] },
@@ -80,6 +85,10 @@ export function createLight(anisotropy: number): Light {
       uShadowTexel: { value: new Vector2(1, 1) },
       uShadowSize: { value: 2048 },
       uSpare: { value: 0 },
+      // Whether lamps burn, and where; see lamps.ts.
+      uLamps: { value: 0 },
+      uLampMap: { value: null as Texture | null },
+      uLampAt: { value: new Vector4(1e9, 1e9, 1, 1) },
     },
     dispose() {
       colour.dispose();
@@ -128,6 +137,15 @@ uniform vec2 uShadowTexel;
 uniform float uShadowSize;
 // 1 on the low grade: one look into the shadow map, and no grain on walls.
 uniform float uSpare;
+// Lamplight; see lamps.ts. The last number is metres over the ground.
+uniform float uLamps;
+uniform sampler2D uLampMap;
+uniform vec4 uLampAt;
+vec3 lampsOn(vec3 at, vec3 n, float above) {
+  vec2 g = (at.xz - uLampAt.xy) / uLampAt.zw;
+  float k = texture2D(uLampMap, g).r * step(max(abs(g.x - 0.5), abs(g.y - 0.5)), 0.5);
+  return vec3(1.0, 0.56, 0.23) * uLamps * k * (0.35 + k) * mix(0.55, 1.0, clamp(n.y, 0.0, 1.0)) * (1.0 - smoothstep(2.2, 8.5, above));
+}
 
 vec3 skyAlong(vec3 d) {
   float up = max(d.y, 0.0);

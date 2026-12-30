@@ -9,14 +9,20 @@ import { sweep, type Strip } from './models/landmarks';
 import { LIVERY } from './models/machines';
 import { CLOTH } from './models/people';
 import { WASHES } from './models/village';
+import { COATS, type CountryName } from './models/country';
+import { WASHES as FLAT_WASHES, type HomeName } from './models/homes';
+import { stirred } from './models/campaign';
+import { pieceOf, type PieceKey } from './models/pieces';
+import type { TreeName } from './models/trees';
 import type { Rect } from './place';
+import type { Relief } from './relief';
 import type { Parcel } from './plain/parcels';
 import { HOUSES, type ModelKey } from './registry';
 import type { Stand } from './scatter';
 import type { Solid, P3 } from './solid';
 
 /** One source of dust or smoke. */
-export interface Puff { x: number; y: number; z: number; way?: readonly [number, number, number, number]; life: number; size: number; rise: number; thick: number; ink: readonly [number, number, number]; many: number; /** It rises only between these times of the year, from 0 to 4. */ when?: readonly [number, number] }
+export interface Puff { x: number; y: number; z: number; /** What it rises from, when that is turned with the land. */ about?: readonly [number, number]; way?: readonly [number, number, number, number]; life: number; size: number; rise: number; thick: number; ink: readonly [number, number, number]; many: number; /** It rises only between these times of the year, from 0 to 4. */ when?: readonly [number, number] }
 export interface Span { from: P3; to: P3; sag: number; r: number }
 
 /** A district as it is laid out, before anything is drawn. */
@@ -30,9 +36,41 @@ export interface Layout {
   spans: Span[];
   puffs: Puff[];
   map: GroundMap;
+  /** The land, where it is not flat. What stands on it is lifted already; fields are laid over it when they are drawn. */
+  hills?: Hilly;
+  /** Water with a shore of its own. */
+  sheets?: readonly Sheet[];
+  /** Pieces of open sea for which the land makes way. */
+  floods?: readonly Rect[];
   /** Places out in the country where people live, round which nothing is sown. */
   towns?: readonly Town[];
 }
+/** Water as triangles: places, and how near the bank. */
+export interface Sheet { pos: readonly number[]; uv: readonly number[]; index?: readonly number[]; /** Of a reef: uv.x says how shallow it is, from 0 to 1. */ kind: 'sea' | 'reef' | 'river' | 'canal' }
+/** Land with height: its surface, the corner it is measured from, and what it is made of. */
+export interface Hilly {
+  relief: Relief;
+  ox: number;
+  oz: number;
+  /** Heights for whoever moves, and where they are asked for: metres from the corner. */
+  way(x: number, z: number): number;
+  /** The same for trains; null off the line. */
+  rail?(x: number, z: number): number | null;
+  over: Rect;
+  /** How the squares of the survey are bent on the land: from a place on them to where it is drawn, and back. */
+  bent?: { to(x: number, z: number): readonly [number, number]; from(x: number, z: number): readonly [number, number] };
+  /** The rock under it, and how much of a steep slope it takes. */
+  rock: string;
+  bare: number;
+  /** Metres between which the snow begins to lie, and how much of it lies on roofs. */
+  snow?: { from: number; to: number; roofs: number };
+}
+/** From where something is drawn to where it lies on the squares, both on the map. */
+export const unbent = (h: Hilly | undefined): ((x: number, z: number) => readonly [number, number]) | undefined => {
+  const b = h?.bent;
+  if (!h || !b) return undefined;
+  return (x, z) => { const [p, q] = b.from(x - h.ox, z - h.oz); return [p + h.ox, q + h.oz]; };
+};
 export interface Town { x: number; z: number; r: number }
 
 /** Top of the sleepers' bed, and of a platform. */
@@ -50,6 +88,30 @@ export const trackbed = (a: number, b: number): readonly Strip[] => [
   { from: [b + 9, 0], to: [b + 4.4, 0.42], colour: '#6e6a45', surface: 'grass' }, { from: [b + 4.4, 0.42], to: [b + 2.1, TRACK_Y], colour: '#8a7f76', surface: 'ballast' }, { from: [b + 2.1, TRACK_Y], to: [a - 2.1, TRACK_Y], colour: '#857a70', surface: 'ballast' },
   { from: [a - 2.1, TRACK_Y], to: [a - 4.4, 0.42], colour: '#8a7f76', surface: 'ballast' }, { from: [a - 4.4, 0.42], to: [a - 9, 0], colour: '#6e6a45', surface: 'grass' },
 ];
+
+/** A plan that can stand along a lane: one of the houses of the grain line, or a home of the campaign. */
+export type Plan = keyof typeof HOUSES | `home.${HomeName | CountryName}`;
+interface Lot { key: ModelKey; w: number; d: number; town: boolean; washes: readonly string[]; grows: readonly [low: number, high: number] }
+const lots = new Map<Plan, Lot>();
+export function lotOf(name: Plan): Lot {
+  let lot = lots.get(name);
+  if (!lot) {
+    if (name.startsWith('home.')) {
+      const p = pieceOf(name as PieceKey);
+      const own = name.slice(5);
+      lot = { key: name as PieceKey, w: p.w, d: p.d, town: false, washes: COATS[own as CountryName] ?? FLAT_WASHES[own as HomeName] ?? ['#ffffff'], grows: [0.93, 1.09] };
+    } else { const h = HOUSES[name as keyof typeof HOUSES]; lot = { key: `house.${name as keyof typeof HOUSES}`, w: h.w, d: h.d, town: h.kind === 'town', washes: WASHES, grows: [0.78, 1.24] }; }
+    lots.set(name, lot);
+  }
+  return lot;
+}
+/** What grows and lies about between houses: on a square, in a yard, on an empty lot. */
+export interface Growth { square: readonly TreeName[]; yard: readonly TreeName[]; lot: readonly TreeName[]; low: TreeName; heaps: readonly ModelKey[] }
+const MALWA: Growth = { square: ['pipal', 'neem', 'neem'], yard: ['neem', 'neem', 'shisham', 'kikar'], lot: ['neem', 'shisham'], low: 'kikar', heaps: ['yard.fuelStack', 'yard.brickStack', 'yard.strawRick'] };
+/** Metres of shade under each tree as it is made. */
+const TREE_SHADE: Readonly<Record<TreeName, number>> = {
+  eucalyptus: 3, poplar: 2.5, neem: 7, shisham: 6.5, kikar: 5, pipal: 13, bush: 1.6, spruce: 5, larch: 4, pine: 5, birch: 4, birchBare: 2, oak: 10, lime: 6.5, cypress: 1.8, coconut: 5, datePalm: 5, banana: 3, acacia: 8, baobab: 7,
+};
 
 export type Kit = ReturnType<typeof kitFor>;
 
@@ -74,8 +136,7 @@ export function kitFor(ground: Pick<GroundDef, 'at' | 'cell' | 'rows'>, seed: nu
   const cellOf = (x: number, z: number): number => Math.floor(z / ground.cell) * 1000 + Math.floor(x / ground.cell);
   const area = (x0: number, z0: number, x1: number, z1: number): Rect => ({ x0: x0 + ox, z0: z0 + oz, x1: x1 + ox, z1: z1 + oz });
   const cloth = (): string => rnd.of(CLOTH);
-  const TREE_SHADE = { eucalyptus: 3, poplar: 2.5, neem: 7, shisham: 6.5, kikar: 5, pipal: 13, bush: 1.6 } as const;
-  const tree = (name: keyof typeof TREE_SHADE, x: number, z: number, size = 1, cell?: number): void => {
+  const tree = (name: TreeName, x: number, z: number, size = 1, cell?: number): void => {
     const s = size * rnd.span(0.82, 1.18);
     put(`tree.${name}`, { x, z, turn: rnd.span(0, 360), size: [s, s * rnd.span(0.92, 1.12), s], own: rnd.next(), ...(cell === undefined ? {} : { cell }) });
     map.shade(x + ox, z + oz, TREE_SHADE[name] * s, TREE_SHADE[name] * s, 0.42);
@@ -97,9 +158,18 @@ export function kitFor(ground: Pick<GroundDef, 'at' | 'cell' | 'rows'>, seed: nu
     puffs.push({ x: x0 + ox, y: 0.6, z: z0 + oz, way: [(-turn * Math.PI) / 180, way, speed, at], life: 5, size: 5.5, rise: 0.25, thick: 0.13, ink: [0.6, 0.47, 0.32], many: 6 });
   };
 
+  /** A piece of the campaign with all that belongs to it: who works there, its trees, its smoke. */
+  const piece = (key: PieceKey, s: Stand): void => {
+    const p = pieceOf(key);
+    put(key, s);
+    const a = ((s.turn ?? 0) * Math.PI) / 180;
+    const to = (x: number, z: number): { x: number; z: number } => ({ x: s.x + x * Math.cos(a) - z * Math.sin(a), z: s.z + x * Math.sin(a) + z * Math.cos(a) });
+    for (const d of p.dress ?? []) put(d.key as ModelKey, { ...to(d.x, d.z), y: (s.y ?? 0) + (d.y ?? 0), turn: (d.turn ?? 0) + (s.turn ?? 0), size: d.size ?? 1, colour: d.colour ?? '#ffffff', own: rnd.next(), about: [s.x + ox, s.z + oz], ...stirred(d, s), ...(s.cell === undefined ? {} : { cell: s.cell }) });
+    if (!s.idle) for (const u of p.plumes ?? []) { const q = to(u.x, u.z); puffs.push({ x: q.x + ox, y: u.y + (s.y ?? 0), z: q.z + oz, about: [s.x + ox, s.z + oz], life: u.life, size: u.size, rise: u.rise, thick: u.thick, ink: u.ink, many: u.many }); }
+  };
   const taken: Rect[] = [];
   const free = (x0: number, z0: number, x1: number, z1: number): boolean => taken.every((t) => x1 < t.x0 || x0 > t.x1 || z1 < t.z0 || z0 > t.z1);
-  const settle = (r: Rect, names: readonly (keyof typeof HOUSES)[], lane: number, depth: number, fill: number, r2: Chance, wild = 1): void => {
+  const settle = (r: Rect, names: readonly Plan[], lane: number, depth: number, fill: number, r2: Chance, wild = 1, growth: Growth = MALWA): void => {
     // Lanes here were walked before they were drawn: the whole settlement bends a little.
     // The bend dies away at its edge, where the road and the fields are straight.
     const seedX = r.x0 * 0.013;
@@ -136,14 +206,14 @@ export function kitFor(ground: Pick<GroundDef, 'at' | 'cell' | 'rows'>, seed: nu
       const slack = lanes > 0 ? Math.min(lane * 0.8, Math.max(0, deep - whole * pair - odd * depth - lanes * lane) / lanes) : 0;
       // In some wards a square is left open, with its tree.
       const square = run > 75 && deep > depth * 4 && r2.odds(0.55) ? { u: run * r2.span(0.35, 0.65), v: deep * r2.span(0.3, 0.7), r: r2.span(12, 19) } : null;
-      if (square) { const [x, z] = bent(...to(square.u, square.v)); tree(r2.of(['pipal', 'neem', 'neem']), x, z, 0.85); map.disc(x + ox, z + oz, square.r, 'trodden', 0.9, 8); for (let i = 0; i < 4; i += 1) person(r2.of(['sits', 'sits', 'womanWalks']), x + r2.span(-6, 6), z + r2.span(-6, 6), r2.span(0, 360)); }
+      if (square) { const [x, z] = bent(...to(square.u, square.v)); tree(r2.of(growth.square), x, z, 0.85); map.disc(x + ox, z + oz, square.r, 'trodden', 0.9, 8); for (let i = 0; i < 4; i += 1) person(r2.of(['sits', 'sits', 'womanWalks']), x + r2.span(-6, 6), z + r2.span(-6, 6), r2.span(0, 360)); }
       for (let strip = 0; strip < strips; strip += 1) {
         const back = strip % 2 === 1;
         const v0 = Math.floor(strip / 2) * (pair + lane + slack) + (back ? depth + 0.4 : 0);
         let u = r2.span(0, 9);
         while (u < run - 8) {
           const name = r2.of(names);
-          const h = HOUSES[name];
+          const h = lotOf(name);
           if (u + h.w > run) break;
           const mid = back ? v0 + depth - h.d / 2 : v0 + h.d / 2;
           const [fx, fz] = to(u + h.w / 2, mid);
@@ -157,14 +227,14 @@ export function kitFor(ground: Pick<GroundDef, 'at' | 'cell' | 'rows'>, seed: nu
           const corner = Math.min(hx - r.x0, r.x1 - hx) < 42 && Math.min(hz - r.z0, r.z1 - hz) < 42;
           if (open && r2.odds(corner ? fill * 0.45 : fill)) {
             // The front faces the lane: rows along x face south or north, the others west or east.
-            put(`house.${name}`, { x: hx, z: hz, turn: (cross ? (back ? 270 : 90) : back ? 0 : 180) + skew + r2.span(-1.6, 1.6), size: [r2.span(0.95, 1.02), r2.span(0.78, 1.24), r2.span(0.84, 1.02)], colour: r2.of(WASHES), own: r2.next() });
+            put(h.key, { x: hx, z: hz, turn: (cross ? (back ? 270 : 90) : back ? 0 : 180) + skew + r2.span(-1.6, 1.6), size: [r2.span(0.95, 1.02), r2.span(...h.grows), r2.span(0.84, 1.02)], colour: r2.of(h.washes), own: r2.next() });
             map.shade(hx + ox, hz + oz, cross ? h.d : h.w, cross ? h.w : h.d, 0.62);
-            if (h.kind !== 'town' && r2.odds(0.36)) { const [tu, tv] = [r2.span(-0.32, 0.32) * h.w, (back ? 1 : -1) * h.d * 0.3]; tree(r2.of(['neem', 'neem', 'shisham', 'kikar']), hx + (cross ? tv : tu), hz + (cross ? tu : tv), r2.span(0.55, 0.85)); }
-          } else if (open && h.kind !== 'town') {
+            if (!h.town && r2.odds(0.36)) { const [tu, tv] = [r2.span(-0.32, 0.32) * h.w, (back ? 1 : -1) * h.d * 0.3]; tree(r2.of(growth.yard), hx + (cross ? tv : tu), hz + (cross ? tu : tv), r2.span(0.55, 0.85)); }
+          } else if (open && !h.town) {
             // An empty lot is never empty: fuel, straw, a tree with a bed under it.
-            put(r2.of(['yard.fuelStack', 'yard.brickStack', 'yard.strawRick']), { x: hx - 3, z: hz - 3, turn: r2.span(0, 360), size: r2.span(0.8, 1.1) });
-            tree(r2.of(['neem', 'shisham']), hx + 4, hz + 3, 1.05);
-            if (r2.odds(0.5)) tree('kikar', hx - 4, hz + 5, 0.9);
+            put(r2.of(growth.heaps), { x: hx - 3, z: hz - 3, turn: r2.span(0, 360), size: r2.span(0.8, 1.1) });
+            tree(r2.of(growth.lot), hx + 4, hz + 3, 1.05);
+            if (r2.odds(0.5)) tree(growth.low, hx - 4, hz + 5, 0.9);
           }
           u += h.w + (r2.odds(0.07) ? lane * 0.9 : 0.35);
         }
@@ -205,5 +275,5 @@ export function kitFor(ground: Pick<GroundDef, 'at' | 'cell' | 'rows'>, seed: nu
   /** A road with its trees, walkers left to the caller. */
   const road = (g: Solid, way: 'x' | 'z', a: number, b: number, at: number, half: number, y = 0.1): void => { sweep(g, way, way === 'x' ? ox + a : oz + a, way === 'x' ? ox + b : oz + b, way === 'x' ? oz + at : ox + at, roadway(half, y), 11, 0.3); };
 
-  return { rnd, ox, oz, W, D, stands, spans, puffs, towns, map, put, cellOf, area, cloth, tree, person, walker, drive, settle, taken, free, lay, wire, road };
+  return { rnd, ox, oz, W, D, stands, spans, puffs, towns, map, put, cellOf, area, cloth, tree, person, walker, drive, piece, settle, taken, free, lay, wire, road };
 }

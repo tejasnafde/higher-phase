@@ -100,6 +100,34 @@ export class Ink {
   }
 }
 
+/** Metres a line or a fill may go without asking how high the land is. */
+const STRIDE = 40;
+/** Lays what is printed on land with hills: long pieces are cut, and every corner goes up to the land under it. */
+export function drape(ink: Ink, high: (x: number, z: number) => number, near: (x: number, z: number) => boolean): void {
+  const { data } = ink;
+  const halves = new Map<number, number>();
+  const at = (i: number, k: number): number => data[i * CORNER + k] as number;
+  const half = (a: number, b: number): number => {
+    const key = Math.min(a, b) * 1e7 + Math.max(a, b);
+    let m = halves.get(key);
+    if (m === undefined) { m = ink.corners; halves.set(key, m); for (let k = 0; k < CORNER; k += 1) data.push((at(a, k) + at(b, k)) / 2); }
+    return m;
+  };
+  const long = (a: number, b: number): number => Math.hypot(at(a, 0) - at(b, 0), at(a, 2) - at(b, 2));
+  const out: number[] = [];
+  const todo = [...ink.index];
+  while (todo.length > 0) {
+    const [c, b, a] = [todo.pop() as number, todo.pop() as number, todo.pop() as number];
+    const [ab, bc, ca] = [long(a, b), long(b, c), long(c, a)];
+    const most = Math.max(ab, bc, ca);
+    if (most <= STRIDE || ![a, b, c].some((i) => near(at(i, 0), at(i, 2)))) { out.push(a, b, c); continue; }
+    if (most === ab) { const m = half(a, b); todo.push(a, m, c, m, b, c); } else if (most === bc) { const m = half(b, c); todo.push(a, b, m, a, m, c); } else { const m = half(c, a); todo.push(a, b, m, m, b, c); }
+  }
+  for (let i = 0; i < ink.corners; i += 1) data[i * CORNER + 1] = at(i, 1) + high(at(i, 0), at(i, 2));
+  ink.index.length = 0;
+  for (const i of out) ink.index.push(i);
+}
+
 /** Blocks of neighbouring cells as few rectangles: runs along the rows, stacked where they are equal. */
 export function blocks(cells: readonly { x: number; y: number }[]): { x: number; y: number; w: number; d: number }[] {
   const rows = new Map<number, number[]>();

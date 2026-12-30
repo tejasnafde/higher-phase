@@ -16,8 +16,10 @@ function bounds(g: BufferGeometry): { lo: number[]; hi: number[]; finite: boolea
 
 describe.each(PIECE_KEYS)('the piece %s', (key) => {
   const piece = pieceOf(key);
-  const { lods } = modelOf(key);
-  const [near, far] = lods.map((l) => l.geometry) as [BufferGeometry, BufferGeometry];
+  const model = modelOf(key);
+  const { lods } = model;
+  // Its forms go from whole through those that leave small parts out; the cheap one is that which throws the shadow.
+  const [near, far] = [lods[0]!.geometry, lods[model.shade!]!.geometry] as [BufferGeometry, BufferGeometry];
   it('is made of finite numbers, stands on the ground and keeps inside its footprint', () => {
     for (const g of [near, far]) {
       const { lo, hi, finite } = bounds(g);
@@ -36,6 +38,10 @@ describe.each(PIECE_KEYS)('the piece %s', (key) => {
     expect(count(near), `${key} near`).toBeLessThanOrEqual(piece.most ?? 3000);
     expect(count(far), `${key} far`).toBeLessThanOrEqual(Math.max(count(near) * (count(near) > 2500 ? 0.55 : 0.7), 250));
     expect(count(far)).toBeGreaterThan(0);
+  });
+  it('gets lighter with every form, and over 3,000 triangles are drawn only from near by', () => {
+    for (let i = 1; i < lods.length; i += 1) { expect(count(lods[i]!.geometry), `${key} ${i}`).toBeLessThan(count(lods[i - 1]!.geometry)); expect(lods[i]!.until).toBeGreaterThan(lods[i - 1]!.until); }
+    for (const l of lods) if (l.until > 900) expect(count(l.geometry), key).toBeLessThanOrEqual(3000);
   });
   it('has lights that sit within it, and people and trees that have a model', () => {
     const { lo, hi, finite } = bounds(modelOf(`lit.${key}`).lods[0]?.geometry as BufferGeometry);

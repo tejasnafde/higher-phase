@@ -8,12 +8,16 @@ import {
 } from 'three';
 import { eyeOf, LENS, type Pose } from './camera';
 import { followFold, type Fold } from './fold';
+import { Heights } from './heights';
+import { Lamps } from './lamps';
 import { createLight, type Light } from './light';
 import { GRADES, Pace } from './pace';
 import type { RenderQuality } from '../shared/render';
 
 /** Above this distance people and carts are too small for their shadows to be seen to move. */
 export const MOVERS_SEEN = 650;
+/** The shadow of a great rotor is seen to turn from much further. */
+const ROTORS_SEEN = 2600;
 const AO_VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 /** What a frame cost, for the measuring page. */
@@ -57,24 +61,26 @@ export class ShadowMap {
     this.stale = true;
   }
   /** Covers a disc of land. The middle goes by whole texels, so that edges do not crawl. */
-  fit(x: number, z: number, wanted: number, sun: Vector3, from: Matrix4): void {
+  fit(x: number, z: number, wanted: number, sun: Vector3, from: Matrix4, y = 0, hills = 0): void {
     this.right.set(-sun.z, 0, sun.x).normalize();
     this.up.crossVectors(sun, this.right).normalize();
-    this.spot.set(x, 0, z);
+    this.spot.set(x, y, z);
     // By the land and not by the map: along the sun's way the map reaches far, but what throws the shadows was picked by the disc.
-    const held = Math.hypot(x - this.at.x, z - this.at.z) + wanted <= this.radius;
+    const held = Math.hypot(x - this.at.x, z - this.at.z) + Math.abs(y - this.at.y) * 0.8 + wanted <= this.radius;
     if (held && this.radius < wanted * 1.75) return;
     this.stale = true;
     const radius = wanted * 1.22;
     this.radius = radius;
-    const half = radius * sun.y + Math.min(60, radius * 0.4);
+    // What stands high reaches further up the map than the land it stands on.
+    const rise = Math.min(hills, radius * 0.6);
+    const half = radius * sun.y + Math.max(Math.min(60, radius * 0.4), rise * Math.hypot(sun.x, sun.z));
     const tx = (2 * radius) / this.size;
     const ty = (2 * half) / this.size;
     this.at.copy(this.spot);
     const a = Math.round(this.spot.dot(this.right) / tx) * tx;
     const b = Math.round(this.spot.dot(this.up) / ty) * ty;
     const c = this.at.dot(sun);
-    const reach = radius * Math.hypot(sun.x, sun.z) + 160;
+    const reach = radius * Math.hypot(sun.x, sun.z) + 160 + rise;
     this.camera.left = -radius;
     this.camera.right = radius;
     this.camera.top = half;
@@ -101,8 +107,14 @@ export class Stage {
   readonly shades = [new Scene(), new Scene()] as const;
   /** What walks and drives throws its shadow apart from what stands still. */
   readonly movers = new Scene();
+  /** How many sorts of great rotors there are. */
+  rotors = 0;
   readonly camera = new PerspectiveCamera(LENS, 1, 1, 40000);
   readonly shadows = [new ShadowMap(GRADES.medium.shadow), new ShadowMap(GRADES.medium.shadow)] as const;
+  /** The land of grounds that have hills. */
+  readonly heights = new Heights();
+  /** The light of lamps on each ground, while they burn. */
+  readonly lamps: Lamps;
   /** Where the folded line lies on the Earth; null when it lies nowhere. */
   fold: Fold | null = null;
   setFold(fold: Fold | null): void {
@@ -153,6 +165,8 @@ export class Stage {
     this.renderer.autoClear = false;
     this.renderer.setClearColor(new Color(0, 0, 0), 1);
     this.light = createLight(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
+    Object.assign(this.light.uniforms, this.heights.uniforms);
+    this.lamps = new Lamps(this.light.uniforms);
     for (const s of [this.scene, ...this.shades, this.movers, this.flat]) s.matrixWorldAutoUpdate = false;
     this.scene.add(this.ground);
     this.cornerPass = new ShaderMaterial({
@@ -329,14 +343,24 @@ export class Stage {
     this.camera.aspect = this.width / this.height;
   }
 
+  /** How high the land lies round what is looked at, evened out so that the eye does not hop over every bank. */
+  lift(pose: Pick<Pose, 'at' | 'distance'>): number {
+    const { heights } = this;
+    if (!heights.any) return 0;
+    const r = Math.min(400, pose.distance * 0.14);
+    let sum = heights.at(pose.at.x, pose.at.z) * 2;
+    for (let k = 0; k < 8; k += 1) sum += heights.at(pose.at.x + Math.cos((k * Math.PI) / 4) * r, pose.at.z + Math.sin((k * Math.PI) / 4) * r);
+    return sum / 10;
+  }
   /** Points the camera. `shift` moves the middle of the picture, in CSS pixels, into the part no panel covers. */
   aim(pose: Pose, shiftX: number, shiftY: number): void {
     this.distance = pose.distance;
     const e = eyeOf(pose);
-    this.camera.position.set(e.x, e.y, e.z);
+    const lift = this.lift(pose);
+    this.camera.position.set(e.x, e.y + lift, e.z);
     this.camera.up.set(0, 1, 0);
     if (pose.slant > 80) this.camera.up.set(Math.sin((pose.heading * Math.PI) / 180), 0, -Math.cos((pose.heading * Math.PI) / 180));
-    this.camera.lookAt(this.target.set(pose.at.x, 0, pose.at.z));
+    this.camera.lookAt(this.target.set(pose.at.x, lift, pose.at.z));
     this.camera.near = Math.max(0.6, pose.distance * 0.06);
     this.camera.far = 24000 + pose.distance * 3;
     if (shiftX !== 0 || shiftY !== 0) this.camera.setViewOffset(this.width, this.height, -shiftX, -shiftY, this.width, this.height);
@@ -346,17 +370,19 @@ export class Stage {
     this.pixel.value = (2 * Math.tan((LENS * Math.PI) / 360)) / this.height;
     const u = this.light.uniforms;
     (u.uEye?.value as Vector3).copy(this.camera.position);
+    this.lamps.see(pose.at.x, pose.at.z);
     const sun = u.uSun?.value as Vector3;
     const a = (pose.heading * Math.PI) / 180;
     const wide = Math.max(1, this.camera.aspect / 1.6);
     const d = Math.min(pose.distance, 9000);
     const [near, broad] = this.shadows;
-    near.fit(pose.at.x + Math.sin(a) * d * 0.08, pose.at.z - Math.cos(a) * d * 0.08, d * 0.56 * wide, sun, u.uShadowFrom0?.value as Matrix4);
+    const hills = this.heights.any ? this.heights.top : 0;
+    near.fit(pose.at.x + Math.sin(a) * d * 0.08, pose.at.z - Math.cos(a) * d * 0.08, d * 0.56 * wide, sun, u.uShadowFrom0?.value as Matrix4, lift, hills);
     // Not both in one frame, if it can wait for one.
     if (near.stale && !this.held && broad.radius > 0) this.held = true;
     else {
       this.held = false;
-      broad.fit(pose.at.x + Math.sin(a) * d * 1.3, pose.at.z - Math.cos(a) * d * 1.3, d * 2.2 * wide, sun, u.uShadowFrom1?.value as Matrix4);
+      broad.fit(pose.at.x + Math.sin(a) * d * 1.3, pose.at.z - Math.cos(a) * d * 1.3, d * 2.2 * wide, sun, u.uShadowFrom1?.value as Matrix4, lift, hills);
     }
     (u.uShadowTexel?.value as Vector2).set(near.texel, broad.texel);
   }
@@ -378,7 +404,7 @@ export class Stage {
     const near = this.shadows[0];
     const slot = this.light.uniforms.uShadow0 as { value: Texture | null };
     slot.value = near.target.depthTexture;
-    if (this.distance > MOVERS_SEEN) return;
+    if (this.distance > (this.rotors > 0 ? ROTORS_SEEN : MOVERS_SEEN)) return;
     renderer.setRenderTarget(live);
     renderer.clear(true, true, false);
     const gl = renderer.getContext() as WebGL2RenderingContext;

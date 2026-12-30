@@ -26,6 +26,7 @@ const opening = openingState(grainLine, 1, []);
 
 export function worldOf(made: MadeGround): World {
   const { profile, ground, plots, stretches, places } = made;
+  const wet = profile.water === 'canal' ? 'canal' : 'water';
   const scenario: Scenario = {
     ...grainLine,
     sites: places.map((p) => ({ ...grainLine.sites[0]!, id: p.site, key: p.key, name: p.name, kind: p.kind, region: ground.region })),
@@ -33,9 +34,9 @@ export function worldOf(made: MadeGround): World {
       ...own, grounds: [ground], plots, stretches, buildings: [], tracks: [],
       buildingTypes: [
         ...own.buildingTypes,
-        type(WORKS.water, 'waterside works', 5, 4, [beside(profile.water === 'canal' ? 'canal' : 'water', 3)]),
+        type(WORKS.water, 'waterside works', 5, 4, [beside(wet, 3)]),
         // Where no train goes, the third works lies where a boat can.
-        type(WORKS.line, 'works by the track', 6, 3, [beside(profile.rail ? 'line' : 'water', profile.rail ? 2 : 3)]),
+        type(WORKS.line, 'works by the track', 6, 3, [beside(profile.rail ? 'line' : wet, profile.rail ? 2 : 3)]),
         type(WORKS.road, 'works by the road', 4, 4, [beside('road', 2)]),
         type(WORKS.homes, 'blocks of flats', 4, 3, [beside('road', 4)]),
       ],

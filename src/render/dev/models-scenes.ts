@@ -1,11 +1,14 @@
 // What stands where on the bench of the campaign's pieces.
-import { flat, INK, rails, rock } from '../models/campaign';
+import { damValley, type DamValley } from '../grounds/made/dam';
+import { flat, INK, rails } from '../models/campaign';
 import type { wires } from '../models/landmarks';
+import { COATS, COUNTRY, type CountryName } from '../models/country';
 import { WASHES, type HomeName } from '../models/homes';
 import { pieceOf, type PieceKey } from '../models/pieces';
 import { PYLON_HANGS, POLE_HANGS, strung, turnOfLine } from '../models/power';
 import { JOURNEYS, type Stage } from '../models/moving';
 import { LENGTH } from '../models/rail';
+import { TREES } from '../models/trees';
 import type { ModelKey } from '../registry';
 import type { Stand } from '../scatter';
 import type { Solid } from '../solid';
@@ -16,6 +19,8 @@ export interface Scene {
   look: readonly [x: number, z: number, distance: number, heading: number, slant?: number];
   ground(g: Solid): void;
   water?(g: Solid): void;
+  /** Land with heights, its waters and its picture, in the place of a flat one. */
+  valley?: DamValley;
   spans?: Parameters<typeof wires>[0];
   said?: string;
 }
@@ -52,7 +57,7 @@ export function journeyScene(plant: 'hall' | 'cement', stage: Stage): Scene {
 
 // ---- Plots ------------------------------------------------------------------
 type Spans = Parameters<typeof wires>[0][number][];
-const washed = (key: PieceKey, i: number): { colour?: string } => { const list = key.startsWith('home.') ? WASHES[key.slice(5) as HomeName] : undefined; return list ? { colour: list[i % list.length] as string } : {}; };
+const washed = (key: PieceKey, i: number): { colour?: string } => { const list = key.startsWith('home.') ? (WASHES[key.slice(5) as HomeName] ?? COATS[key.slice(5) as CountryName]) : undefined; return list ? { colour: list[i % list.length] as string } : {}; };
 /** Pieces side by side with their fronts on one line, and the ground each stands on. */
 function row(keys: readonly PieceKey[], z: number, gap: number, facing: 0 | 180 = 0, from?: number): Put[] {
   const wide = keys.map((k) => pieceOf(k).w);
@@ -71,8 +76,8 @@ function road(g: Solid, z: number, half: number, w = 7): void {
   for (let x = -half; x < half; x += 12) flat(g, x, z - 0.12, x + 5, z + 0.12, 0.05);
 }
 /** Masts at points with their wires between, each turned halfway from one stretch to the next. */
-function line(key: PieceKey, hangs: typeof POLE_HANGS, at: readonly (readonly [x: number, z: number])[], thick: number, spans: Spans): Put[] {
-  const feet = at.map(([x, z], i) => { const p = at[Math.max(0, i - 1)] as readonly [number, number]; const q = at[Math.min(at.length - 1, i + 1)] as readonly [number, number]; return { x, z, turn: turnOfLine({ x: p[0], z: p[1] }, { x: q[0], z: q[1] }) }; });
+function line(key: PieceKey, hangs: typeof POLE_HANGS, at: readonly (readonly [x: number, z: number])[], thick: number, spans: Spans, land?: (x: number, z: number) => number): Put[] {
+  const feet = at.map(([x, z], i) => { const p = at[Math.max(0, i - 1)] as readonly [number, number]; const q = at[Math.min(at.length - 1, i + 1)] as readonly [number, number]; return { x, z, ...(land ? { y: land(x, z) - 0.2 } : {}), turn: turnOfLine({ x: p[0], z: p[1] }, { x: q[0], z: q[1] }) }; });
   for (let i = 1; i < feet.length; i += 1) spans.push(...strung(hangs, feet[i - 1] as (typeof feet)[number], feet[i] as (typeof feet)[number], thick));
   return feet.map((f, i) => ({ key, ...f, tag: i === 0 }));
 }
@@ -83,7 +88,7 @@ function power(): Scene {
   const stands: Put[] = [
     { key: 'power.coal', x: -250, z: -110 }, { key: 'power.coalShut', x: 130, z: -110 }, ...field,
     { key: 'power.battery', x: 240, z: 100 }, { key: 'power.substation', x: 90, z: 110 },
-    ...[[-120, -420], [120, -470], [360, -430], [600, -480]].map(([x, z], i): Put => ({ key: 'power.turbine', x: x as number, z: z as number, turn: -20, tag: i === 0 })),
+    ...[[-120, -420], [120, -470], [360, -430], [600, -480]].map(([x, z], i): Put => ({ key: 'power.turbine', x: x as number, z: z as number, turn: -20, own: i * 0.31, idle: i === 1, tag: i === 0 })),
     ...line('power.pylon', PYLON_HANGS, [[60, 38], [-60, 78], [-330, 130], [-600, 150]], 0.05, spans),
     ...line('power.poleWood', POLE_HANGS, [[40, 168], [0, 172], [-40, 172], [-80, 172]], 0.02, spans),
     ...line('power.poleConcrete', POLE_HANGS, [[-130, 176], [-170, 176], [-210, 178]], 0.02, spans),
@@ -91,22 +96,34 @@ function power(): Scene {
   ];
   return { look: [90, 20, 860, -24, 24], stands, spans, ground: (g) => { land(g, GREEN); road(g, 190, 2000); } };
 }
-/** The dam needs a valley: the land behind it lies 47 metres above the land before it. */
-const dam = (): Scene => ({
-  look: [-20, 20, 400, -26, 17], stands: [{ key: 'power.dam', x: 0, z: 0 }],
-  ground: (g) => {
-    flat(g.paint(GREEN, 'grass'), -9000, -90, 9000, 9000, 0);
-    flat(g, -9000, -9000, -199, 100, 48.4); flat(g, 199, -9000, 9000, 100, 60.4);
-    rock(g, 196, 90, 760, 230, (u, v) => 61 * v ** 0.8 * (1 - u * 0.3), 16, 5, 9, '#847a62'); rock(g, -760, 90, -192, 230, (u, v) => 49 * v ** 0.8 * (0.8 + u * 0.2), 16, 5, 12, '#847a62');
-    flat(g.paint('#33504f', 'enamel'), -400, -9000, 400, -104, 47.1);
-    g.paint('#3d5a55', 'enamel').quad([-260, 0.4, 2000], [240, 0.4, 2000], [140, 0.4, 100], [-188, 0.4, 100]);
-  },
-});
+/** The dam in the valley made for it; the line from its powerhouse goes off over the hills. */
+function dam(): Scene {
+  const spans: Spans = [];
+  const valley = damValley();
+  return {
+    look: [-10, 40, 620, -30, 15], valley, spans,
+    stands: [{ key: 'power.dam', x: 0, z: 0 }, ...valley.trees.map((t): Put => ({ key: t.bush ? 'tree.bush' : t.own < 0.5 ? 'tree.shisham' : 'tree.neem', x: t.x, y: t.y, z: t.z, size: t.bush ? t.size * 1.5 : t.size, own: t.own, turn: t.own * 360 })), ...line('power.pylon', PYLON_HANGS, [[-236, -30], [-330, 120], [-420, 330], [-470, 580], [-560, 850], [-700, 1120]], 0.05, spans, valley.at).map((p) => ({ ...p, tag: false }))],
+    ground: valley.road,
+  };
+}
 function homes(): Scene {
   const north = row(['home.panel', 'home.walkupNorth', 'home.tenement', 'home.timber', 'home.timber', 'home.timber'], -62, 12);
   const south = row(['home.walkupSouth', 'home.selfBuilt', 'home.selfBuilt', 'home.selfBuilt', 'home.selfBuilt', 'home.informal', 'home.villa'], 6, 9);
   const west = row(['home.walkupWest', 'home.compound', 'home.compound', 'home.hotel'], 82, 12);
   return { look: [0, 10, 330, -24, 32], stands: [...north, ...south, ...west], ground: (g) => { land(g, GREEN); flat(g.paint(RED_EARTH, 'soil'), -400, -44, 400, 400, 0.01); plots(g, [...north, ...south, ...west], '#a08c6c'); for (const z of [-52, 17, 93]) road(g, z, 400); } };
+}
+/** The houses of the made grounds, each of its own country, in three rows. */
+function countries(): Scene {
+  const keys = Object.keys(COUNTRY).map((n) => `home.${n}` as PieceKey);
+  const rows3 = [0, 1, 2].map((r) => row(keys.filter((_, i) => i % 3 === r), -38 + r * 40, 8));
+  const all = rows3.flat();
+  return { look: [0, 4, 165, -20, 30], stands: all, ground: (g) => { land(g, GREEN); plots(g, all, '#a08c6c', 1); for (const z of [-32, 8, 48]) road(g, z, 400, 5); } };
+}
+/** Every tree and beast there is, in lines. */
+function growth(): Scene {
+  const trees = Object.keys(TREES).map((n, i): Put => ({ key: `tree.${n}` as ModelKey, x: -66 + (i % 10) * 14.5, z: Math.floor(i / 10) * 24 - 18, own: 0.5, tag: false }));
+  const beasts = (['buffalo', 'cow', 'cowPied', 'zebu', 'sheep', 'llama', 'camel', 'woodpile', 'granary'] as const).map((n, i): Put => ({ key: `yard.${n}`, x: -30 + i * 7, z: 26, turn: 60, tag: false }));
+  return { look: [0, 4, 120, -12, 14], stands: [...trees, ...beasts], ground: (g) => { land(g, GREEN); } };
 }
 function civic(): Scene {
   const back = row(['civic.school', 'civic.council', 'civic.kitchen'], -30, 14);
@@ -142,4 +159,4 @@ function street(): Scene {
     ground: (g) => { land(g, GREEN); flat(g.paint('#a08c6c', 'soil'), -300, -110, 300, 110, 0.01); flat(g.paint(RED_EARTH, 'soil'), 60, -110, 300, 110, 0.015); road(g, 0, 700); g.paint('#b0a28a', 'paving'); flat(g, -260, -8, 260, -4, 0.04); flat(g, -260, 4, 260, 8, 0.04); },
   };
 }
-export const VIEWS: Record<string, () => Scene> = { street, homes, civic, works, harbour, power, dam };
+export const VIEWS: Record<string, () => Scene> = { street, homes, countries, growth, civic, works, harbour, power, dam };

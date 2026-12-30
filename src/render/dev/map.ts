@@ -8,6 +8,7 @@ import { SEAT } from '../../shared/scenarios/grain-line-ids';
 import type { WorldState } from '../../shared/state';
 import type { ViewState } from '../../shared/view';
 import { createMap } from '..';
+import { madeScenario } from './made';
 import { roll, STATES } from './states';
 import { VIEWS } from './views';
 import { createFlight, type Measured } from './flight';
@@ -53,12 +54,14 @@ const SHOTS: Record<string, [x: number, z: number, distance: number, heading: nu
 const canvas = document.getElementById('map') as HTMLCanvasElement;
 const query = new URLSearchParams(location.search);
 const started = performance.now();
-const map = createMap(canvas);
+// ?made=andeanMine.3: a made ground in the place of the grain line.
+const made = query.has('made') ? madeScenario(query.get('made') ?? '') : null;
+const map = createMap(canvas, made?.scenario);
 Object.assign(window, { bench: map });
 // ?scenario=corridor: a scenario that has points and no ground.
 const plain = query.get('scenario') === 'corridor';
 const named = STATES[query.get('state') ?? (query.has('measure') ? 'full' : 'opening')] ?? (STATES.opening as () => WorldState);
-const frame: Frame = { scenario: plain ? corridor : grainLine, state: plain ? openingState(corridor, 1, [SEAT.plain]) : named(), events: [], sessionEvents: [], localSeat: SEAT.plain, alpha: 0 };
+const frame: Frame = { scenario: made ? made.scenario : plain ? corridor : grainLine, state: made ? made.state : plain ? openingState(corridor, 1, [SEAT.plain]) : named(), events: [], sessionEvents: [], localSeat: SEAT.plain, alpha: 0 };
 Object.assign(window, { benchFrame: frame });
 const nudge = { x: 0, y: 0, zoom: 0, turn: 0 };
 const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge };
@@ -72,7 +75,7 @@ function jump(name: string): void {
   map.look({ x: -5100 + x, z: -10000 + z }, distance, heading, slant);
 }
 const custom = query.get('at');
-if (custom) { const [x = 0, z = 0, d = 1000, h = 0, s] = custom.split(',').map(Number); map.look({ x: -5100 + x, z: -10000 + z }, d, h, s); } else if (!plain) jump(query.get('shot') ?? 'wide');
+if (made) { const [x = 2400, z = 1600, d = 2300, h = -24, s = 24] = (custom ?? '').split(',').filter(Boolean).map(Number); map.look({ x: -2400 + x, z: -1600 + z }, d, h, s); } else if (custom) { const [x = 0, z = 0, d = 1000, h = 0, s] = custom.split(',').map(Number); map.look({ x: -5100 + x, z: -10000 + z }, d, h, s); } else if (!plain) jump(query.get('shot') ?? 'wide');
 
 // ?train=5,120,30,12 looks at the engine of service 5 from 120 metres, 30 degrees off its way and 12 down.
 const followed = query.get('train')?.split(',').map(Number);

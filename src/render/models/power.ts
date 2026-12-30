@@ -3,16 +3,16 @@
 // village is the whole argument.
 import { hash2 } from '../chance';
 import type { Solid, P3 } from '../solid';
-import { bulb, crew, drum, face, fence, flat, front, grove, INK, rails, rock, round, shine, type Piece } from './campaign';
+import { bulb, crew, drum, face, fence, flat, front, grove, INK, rails, round, shine, type Dress, type Piece } from './campaign';
 
 /** A cooling tower's shell: its radius by height. Sized on those of Ferrybridge C in Yorkshire, 115 metres high. */
 const shell = (s: number): (readonly [number, number])[] => [[44, 7], [38, 24], [32.5, 44], [28.4, 66], [27, 84], [27.6, 100], [29.4, 115]].map(([r, y]) => [(r as number) * s, (y as number) * s] as const);
 function coolingTower(g: Solid, x: number, z: number, fine: boolean, dead: boolean): void {
-  const n = fine ? 26 : 14;
+  const n = fine ? 22 : 14;
   const p = shell(1);
   // Legs that let the air in, crossed like laths.
   g.paint('#a39a8a', 'concrete');
-  const legs = fine ? 22 : 12;
+  const legs = fine ? 18 : 12;
   for (let i = 0; i < legs; i += 1) { const [a, b, c] = [i, i + 0.5, i + 1].map((k) => (k / legs) * Math.PI * 2) as [number, number, number]; const at = (q: number, r: number, y: number): P3 => [x + Math.cos(q) * r, y, z + Math.sin(q) * r]; g.bar(at(a, 47, 0.4), at(b, 44, 7.2), 0.55, 3); if (fine) g.bar(at(c, 47, 0.4), at(b, 44, 7.2), 0.55, 3); }
   g.paint(dead ? '#a89c88' : '#c9bfac', 'concrete').lathe(x, 0, z, p, n);
   // Rain has drawn dark tongues down from the rim.
@@ -26,6 +26,7 @@ function coolingTower(g: Solid, x: number, z: number, fine: boolean, dead: boole
   g.paint(INK.concrete, 'concrete').lathe(x, 0, z, [[50, 0], [50, 1.1], [48.6, 1.1], [48.6, 0.2]], n);
 }
 
+const SET = (speed: number): Dress => ({ key: 'power.wheel', x: -46, y: 3.4, z: 21.2, walk: [0, speed, 0.03, 0] });
 function coal(dead: boolean): Piece {
   return {
     name: dead ? 'Coal station, shut' : 'Coal station, working', w: 330, d: 250, near: 1800, most: 4700,
@@ -64,6 +65,12 @@ function coal(dead: boolean): Piece {
         for (let i = 0; i < 10; i += 1) { const a = -58 + i * 11.8; face(g.paint(dead && i % 3 === 1 ? '#8a7a5e' : dead ? '#4a5250' : '#7d9598', dead && i % 3 === 1 ? 'wood' : 'panes'), a, 5, a + 8.4, 25, 20.1); if (!dead) shine(lit, a, 5, a + 8.4, 25, 20.1, 2, '#8a6436'); if (fine) g.paint(INK.concrete, 'concrete').box(a + 9.4, 0, 20, a + 10.6, 30, 21.2, 'nd'); }
         if (fine) { g.paint(INK.concrete, 'concrete'); for (let i = 0; i < 6; i += 1) g.box(-50 + i * 20, 30, -8, -42 + i * 20, 32.4, 8); }
       }));
+      // One set stands in the open at the end of the hall, as they do where frost is rare: boiler side, two low-pressure casings, alternator, and the fan.
+      g.within(-46, 0, 4, 0, () => {
+        g.paint(INK.concrete, 'concrete').box(-5, 0, -19, 5, 3.2, 17, 'd');
+        const casing = (z: number, long: number, r: number, colour: string): void => { g.paint(colour, 'enamel').within(0, 3.2, z, 0, () => g.lathe(0, 0, 0, [[0, 0], [r, 0.3], [r, long - 0.3], [0, long]], fine ? 12 : 7), 90); };
+        casing(-18, 6, 1.9, dead ? '#8a7f6c' : INK.steel); casing(-11, 8, 3.2, dead ? '#93866f' : INK.teal); casing(-2, 8, 3.2, dead ? '#93866f' : INK.teal); casing(7, 9, 2.5, dead ? '#7d5446' : INK.red);
+      });
       // Coal: the yard, the bridge that lays it down, the belt up to the bunkers.
       flat(g.paint(dead ? '#6f6a58' : '#3b3733', 'soil'), 96, -110, 160, 60, 0.07);
       if (dead) {
@@ -84,15 +91,20 @@ function coal(dead: boolean): Piece {
       if (dead) { for (let i = 0; i < 8; i += 1) g.paint(i % 2 ? INK.cream : INK.red, 'enamel').box(-8 + i * 2, 1, 121.9, -6 + i * 2, 1.6, 122.2, ''); }
       if (!dead) { for (const y of [100, 197]) for (const s of [-1, 1]) bulb(lit, 27 + s * 7, y, -106, 0.9, '#c02a14'); for (const [x, z] of [[-40, 76], [0, 76], [40, 76], [80, 76], [98, 50], [98, -50]] as const) bulb(lit, x, 11, z, 0.8, '#e0a85a'); if (fine) { g.paint(INK.iron, 'enamel'); for (const [x, z] of [[-40, 76], [0, 76], [40, 76], [80, 76], [98, 50], [98, -50]] as const) g.bar([x, 0, z], [x, 11, z], 0.2, 4); } }
     },
-    dress: dead ? [...crew([['walks', 104, 40, 0], ['works', 116, 20, 0], ['works', 128, -10, 40], ['carries', 112, -40, 0]]), ...grove('bush', [[104, 30, 1.2], [116, 30, 1.2], [128, 30, 1.2], [140, 30, 1.2], [104, -20, 1.2], [116, -20, 1.2], [128, -20, 1.2], [140, -20, 1.2], [104, -70, 1.2], [116, -70, 1.2], [128, -70, 1.2], [140, -70, 1.2], [-50, 100, 1.5], [60, 108, 1.4]])] : [...crew([['walks', -20, 84, 90, 0, 26], ['walks', 30, 80, 270, 0, 26], ['walks', 4, 116, 0, 0, 12]]), ...grove('shisham', [[-60, 104], [-48, 106], [-36, 104], [-90, 108], [-76, 106]])],
+    dress: dead ? [SET(0), ...crew([['walks', 104, 40, 0], ['works', 116, 20, 0], ['works', 128, -10, 40], ['carries', 112, -40, 0]]), ...grove('bush', [[104, 30, 1.2], [116, 30, 1.2], [128, 30, 1.2], [140, 30, 1.2], [104, -20, 1.2], [116, -20, 1.2], [128, -20, 1.2], [140, -20, 1.2], [104, -70, 1.2], [116, -70, 1.2], [128, -70, 1.2], [140, -70, 1.2], [-50, 100, 1.5], [60, 108, 1.4]])] : [SET(7), ...crew([['walks', -20, 84, 90, 0, 26], ['walks', 30, 80, 270, 0, 26], ['walks', 4, 116, 0, 0, 12]]), ...grove('shisham', [[-60, 104], [-48, 106], [-36, 104], [-90, 108], [-76, 106]])],
     ...(dead ? {} : { plumes: [...[-66, 44].map((z) => ({ x: -108, y: 112, z, size: 78, rise: 2.6, thick: 0.34, life: 40, many: 34, ink: [0.95, 0.94, 0.92] as const })), { x: 27, y: 198, z: -106, size: 60, rise: 1.6, thick: 0.14, life: 44, many: 20, ink: [0.6, 0.57, 0.53] as const }] }),
   };
 }
 
-/** A dam across a river. Its ground is a step: the lake lies 46 metres above the foot. */
-const LAKE = 46;
+/** White water that dies away from where it falls: a tongue with a torn edge, and flecks past it. */
+function foam(g: Solid, x: number, z: number, half: number, long: number, seed: number, fine: boolean): void {
+  const n = fine ? 7 : 3;
+  const at = (s: number, i: number, y: number): P3 => { const t = i / n; return [x + s * half * (1.05 - 0.75 * t * t) * (0.72 + 0.5 * hash2(i, s + 3, seed)), y, z + long * t * (0.86 + 0.22 * hash2(i, s + 5, seed))]; };
+  for (let i = 0; i < n; i += 1) g.paint(['#d3dcd7', '#b4c3bd', '#93a8a2', '#7b948f'][Math.min(3, Math.floor((i / n) * 4))] as string, 'plain').quad(at(-1, i, 0.8), at(-1, i + 1, 0.8), at(1, i + 1, 0.8), at(1, i, 0.8));
+}
+/** A dam across a river, for a gorge 318 metres wide; the lake stands 47 metres above its foot. */
 const dam: Piece = {
-  name: 'Hydro dam with its powerhouse', w: 400, d: 210, near: 1800, most: 4200,
+  name: 'Hydro dam with its powerhouse', w: 410, d: 120, near: 1800, most: 4200,
   // A third of the dam at Zaporizhzhia on the Dnipro (1932): bays of 13 metres between piers, 60 metres from bed to crown, bent against the water.
   draw(g, fine, lit) {
     const R = 460;
@@ -118,7 +130,7 @@ const dam: Piece = {
         flat(g.paint('#6d675e', 'asphalt'), -h - 0.3, -4.6, h + 0.3, 4.6, 60.05);
         if (fine) { g.paint(INK.cream, 'plaster').box(-h, 60, 6, h, 61.1, 6.4, 'd').box(-h, 60, -6.4, h, 61.1, -6, 'd'); if (i % 2 === 0) g.paint(INK.iron, 'enamel').bar([0, 60, 5.4], [0, 68, 5.4], 0.16, 4); }
         if (i % 2 === 0) bulb(lit, 0, 68, 5, 0.6);
-        if (open) flat(g.paint('#dfe6e2', 'plaster'), -h + 1.5, 36, h - 1.5, 62, 0.75);
+        if (open) foam(g, 0, 36, h - 1, 30, i, fine);
       }));
     }
     // The travelling crane that lifts the gates.
@@ -134,26 +146,20 @@ const dam: Piece = {
         if (fine) g.paint('#e6d8b8', 'plaster').box(x + 7.8, 9, 12, x + 10, 37, 13.4, 'nd');
         // Where the water comes out, white.
         g.paint('#3a3a36', 'plain', { open: 0.4 }).quad([x, 0.8, 18.06], [x + 7.6, 0.8, 18.06], [x + 7.6, 6.4, 18.06], [x, 6.4, 18.06]);
-        flat(g.paint('#dfe6e2', 'plaster'), x + 0.4, 18.2, x + 7, 34, 0.8);
+        foam(g, x + 3.8, 17.5, 4, 17, i + 20, fine);
       }
       g.paint(INK.red, 'enamel').box(-50.2, 34.8, -16.2, 50.2, 36.4, 12.2, 'ud');
       g.paint(INK.concrete, 'concrete').box(-50, 9, -40, 52, 47, -16);
       if (fine) { g.paint(INK.steel, 'enamel'); for (let i = 0; i < 9; i += 1) { g.box(-47 + i * 10.8, 47, -31, -42 + i * 10.8, 50.5, -25).paint('#6b3a2a', 'enamel').bar([-46 + i * 10.8, 50.5, -28], [-46 + i * 10.8, 53, -28], 0.25, 4).bar([-43 + i * 10.8, 50.5, -28], [-43 + i * 10.8, 53, -28], 0.25, 4).paint(INK.steel, 'enamel'); } }
     }));
-    // The two banks, of the rock the river has cut through.
-    rock(g, 128, -10, 200, 105, (u, v) => 62 * Math.min(1, u * 1.5 + v * 0.45) * Math.min(1, 0.12 + v * 1.7), fine ? 9 : 5, fine ? 10 : 5, 4);
-    rock(g, -200, 30, -188, 105, (_, v) => 46 * Math.min(1, v * 1.6), fine ? 3 : 2, fine ? 8 : 4, 7);
-    g.paint('#8d7f6c', 'soil').box(128, 0, -105, 200, 61, -10, 'dwn').box(-200, 0, -105, -188, 49, 30, 'd').box(-188, 0, -105, -86, 47, -18, 'dn');
-    flat(g.paint('#7f8450', 'grass'), 134, -105, 200, -14, 61.1); flat(g, -200, -105, -190, 28, 49.1);
-    // The lake behind and the river below.
-    flat(g.paint('#33504f', 'enamel'), -188, -105, 128, -18, LAKE + 1.2);
-    flat(g.paint('#3d5a55', 'enamel'), -188, 0, 140, 105, 0.6);
+    // Where the wall goes into the rock on both sides. The banks, the lake and the river are the valley's: see grounds/made/dam.ts.
+    g.paint('#cfc5b2', 'concrete').box(126, 0, -40, 146, 60, -8).box(-204, 0, -40, -186, 50, 24);
+    if (fine) g.paint('#bdb29d', 'concrete').box(126, 60, -40, 146, 61.1, -39.4, 'd').box(126, 60, -8.6, 146, 61.1, -8, 'd');
   },
-  dress: [...grove('bush', [[180, -60, 2], [160, -40, 1.6]]).map((d) => ({ ...d, y: 61 }))],
   plumes: [-59, 6.6, 20, 72].map((x) => ({ x, y: 3, z: 20, size: 26, rise: 0.8, thick: 0.3, life: 9, many: 14, ink: [0.95, 0.97, 0.97] as const })),
 };
 
-/** A wind turbine of about four megawatts: hub at 100 metres, blades of 65. Tower and rotor are one, and the rotor stands still. */
+/** A wind turbine of about four megawatts: hub at 100 metres, blades of 65. The rotor is a piece of its own, since it turns. */
 const turbine: Piece = {
   name: 'Wind turbine', w: 132, d: 24, near: 1500,
   draw(g, fine) {
@@ -161,17 +167,32 @@ const turbine: Piece = {
     g.paint('#e9e6da', 'enamel').lathe(0, 0.4, 0, [[2.3, 0], [2, 40], [1.4, 97]], fine ? 16 : 7);
     if (fine) g.paint(INK.teal, 'enamel').lathe(0, 0.4, 0, [[2.34, 0], [2.27, 9]], 16).paint(INK.dark, 'enamel').box(-0.5, 1, 2.1, 0.5, 3.2, 2.5, 'n');
     g.paint('#e9e6da', 'enamel').box(-2.1, 97, -8.5, 2.1, 101.6, 3.4, '');
-    g.within(0, 99.4, 3.4, 0, () => {
-      g.within(0, 0, 0, 0, () => g.lathe(0, 0, 0, [[2, 0], [1.9, 1.6], [1.1, 3], [0, 3.4]], fine ? 12 : 6), 90);
-      for (let k = 0; k < 3; k += 1) g.within(0, 0, 1.6, 0, () => {
-        const n = fine ? 9 : 3;
-        // A blade: broad near the root, thin at the tip, turned a little on itself.
-        const chord = (v: number): number => (v < 0.06 ? 1.1 : 3.9 * (1 - v) ** 0.8 + 0.5) / 2;
-        for (const s of [1, -1]) g.paint('#e9e6da', 'enamel').sheet(1, n, (u, v) => { const c = chord(v); const q = (u - 0.5) * 2 * s; return [q * c + (v < 0.06 ? 0 : c * 0.45), 1.6 + v * 63.4, q * c * 0.35 * (1 - v) + s * 0.22 * (1 - v * 0.8)]; }, 3, 64);
-        g.paint(INK.red, 'enamel');
-        for (const s of [1, -1]) g.quad([-0.5 * s, 52, 0.12 * s], [1.5 * s + (s < 0 ? 1 : 0), 52, 0.12 * s], [1.2 * s + (s < 0 ? 0.8 : 0), 57, 0.12 * s], [-0.4 * s, 57, 0.12 * s]);
-      }, 0, k * 120 + 14);
-    });
+  },
+  dress: [{ key: 'power.rotor', x: 0, y: 99.4, z: 3.4, walk: [0, 1.2, 0.04, 0] }],
+};
+/** What the wind turns, about its hub: a turn in five seconds. */
+const TURNS = { limb: 6 } as const;
+const rotor: Piece = {
+  name: 'Rotor of a wind turbine', w: 132, d: 8, near: 1500, afloat: true, turns: true,
+  draw(g, fine) {
+    g.paint('#e9e6da', 'enamel', TURNS).within(0, 0, 0, 0, () => g.lathe(0, 0, 0, [[2, 0], [1.9, 1.6], [1.1, 3], [0, 3.4]], fine ? 12 : 6), 90);
+    for (let k = 0; k < 3; k += 1) g.within(0, 0, 1.6, 0, () => {
+      const n = fine ? 9 : 3;
+      // A blade: broad near the root, thin at the tip, turned a little on itself.
+      const chord = (v: number): number => (v < 0.06 ? 1.1 : 3.9 * (1 - v) ** 0.8 + 0.5) / 2;
+      for (const s of [1, -1]) g.paint('#e9e6da', 'enamel', TURNS).sheet(1, n, (u, v) => { const c = chord(v); const q = (u - 0.5) * 2 * s; return [q * c + (v < 0.06 ? 0 : c * 0.45), 1.6 + v * 63.4, q * c * 0.35 * (1 - v) + s * 0.22 * (1 - v * 0.8)]; }, 3, 64);
+      g.paint(INK.red, 'enamel', TURNS);
+      for (const s of [1, -1]) g.quad([-0.5 * s, 52, 0.12 * s], [1.5 * s + (s < 0 ? 1 : 0), 52, 0.12 * s], [1.2 * s + (s < 0 ? 0.8 : 0), 57, 0.12 * s], [-0.4 * s, 57, 0.12 * s]);
+    }, 0, k * 120);
+  },
+};
+/** The fan at the end of a steam turbine's shaft, open to the air: by it one sees from outside whether the set runs. */
+const wheel: Piece = {
+  name: 'Fan wheel of a turbine set', w: 6, d: 2, near: 500, far: 3000, afloat: true, turns: true,
+  draw(g, fine) {
+    const n = fine ? 8 : 4;
+    g.paint(INK.dark, 'enamel', TURNS).within(0, 0, -0.4, 0, () => g.lathe(0, 0, 0, [[0.6, 0], [0.6, 0.9], [0, 1.1]], fine ? 10 : 6), 90);
+    for (let i = 0; i < n; i += 1) g.within(0, 0, 0, 0, () => { for (const s of [1, -1]) g.paint(i === 0 ? INK.red : INK.cream, 'enamel', TURNS).quad([-0.3 * s, 0.5, 0.2 * s], [0.3 * s, 0.5, -0.2 * s + 0.02], [0.75 * s, 2.5, -0.25 * s + 0.02], [-0.75 * s, 2.5, 0.25 * s]); }, 0, (i * 360) / n);
   },
 };
 
@@ -332,7 +353,7 @@ const substation: Piece = {
 };
 
 export const POWER = {
-  coal: coal(false), coalShut: coal(true), dam, turbine, solar, solarHouse, battery, substation, pylon,
+  coal: coal(false), coalShut: coal(true), dam, turbine, rotor, wheel, solar, solarHouse, battery, substation, pylon,
   poleWood: pole('wood', false), poleConcrete: pole('concrete', false), poleTransformer: pole('concrete', true),
 } as const satisfies Record<string, Piece>;
 export type PowerName = keyof typeof POWER;

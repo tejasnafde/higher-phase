@@ -15,17 +15,17 @@ const HANDOVER = [5200, 8200] as const;
 const VERTEX = /* glsl */ `
 ${LIGHT_GLSL}
 uniform vec3 uRight; uniform float uWide; uniform vec2 uShow;
-attribute vec4 iAt; attribute vec4 iInk; attribute vec3 iLook;
+attribute vec4 iAt; attribute vec4 iInk; attribute vec4 iLook;
 varying vec3 vAt; varying vec3 vN; varying vec3 vIn; flat varying vec3 vInk; flat varying vec2 vLook; flat varying float vFace; flat varying float vTall;
 void main() {
   vTall = iInk.w;
   vFace = abs(normal.y) > 0.5 ? 0.0 : abs(normal.x) > 0.5 ? 1.0 : 2.0;
-  // iAt: spot, place in the row, level. iInk: colour and how full. iLook: pattern, frame or full, near, far or both.
+  // iAt: spot, place in the row, level. iInk: colour and how full. iLook: pattern, frame or full, near, far or both, how high the land is.
   float show = iLook.z < 0.5 ? uShow.x : iLook.z < 1.5 ? uShow.y : 1.0;
   float w = uWide * show;
   vec3 p = position + vec3(0.0, 0.5, 0.0);
   vIn = p; vIn.y *= iInk.w;
-  vec3 at = unfold(vec3(iAt.x, 0.6, iAt.y)) + uRight * iAt.z * w;
+  vec3 at = unfold(vec3(iAt.x, 0.6 + iLook.w, iAt.y)) + uRight * iAt.z * w;
   vec3 fore = vec3(-uRight.z, 0.0, uRight.x);
   at += (uRight * p.x + fore * p.z) * w * 0.86;
   at.y += (iAt.w * 0.46 + p.y * 0.4 * iInk.w) * w;
@@ -77,7 +77,7 @@ export class Piles {
     const attribute = (name: string, size: number): InstancedBufferAttribute => { const a = new InstancedBufferAttribute(new Float32Array(ROOM * size), size).setUsage(DynamicDrawUsage) as InstancedBufferAttribute; g.setAttribute(name, a); return a; };
     this.at = attribute('iAt', 4);
     this.ink = attribute('iInk', 4);
-    this.look = attribute('iLook', 3);
+    this.look = attribute('iLook', 4);
     g.instanceCount = 0;
     const material = new ShaderMaterial({ name: 'piles', vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, uniforms: { ...stage.light.uniforms, uRight: { value: [1, 0, 0] }, uWide: { value: 20 }, uShow: { value: [1, 0] } } });
     this.mesh = new Mesh(g, material);
@@ -95,7 +95,7 @@ export class Piles {
       if (n >= ROOM) return;
       this.at.setXYZW(n, p.x, p.z, p.shift, level);
       this.ink.setXYZW(n, Math.sqrt(p.colour[0]), Math.sqrt(p.colour[1]), Math.sqrt(p.colour[2]), full);
-      this.look.setXYZ(n, PATTERN[p.pattern], empty ? 1 : 0, p.at === 'near' ? 0 : p.at === 'far' ? 1 : 2);
+      this.look.setXYZW(n, PATTERN[p.pattern], empty ? 1 : 0, p.at === 'near' ? 0 : p.at === 'far' ? 1 : 2, this.stage.heights.at(p.x, p.z));
       n += 1;
     };
     for (const p of piles) {
