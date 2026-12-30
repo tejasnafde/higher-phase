@@ -22,18 +22,35 @@ marked (owner). DESIGN.md describes each system. This file is about what runs be
 That model has one mind at the table and 100 of its 110 figures are invented. Nobody has tested ten people. **Build none of the campaign's new rules before the third
 round of the toy world.**
 
-## Waiting for the owner
-The text below is written with the lead's proposals, marked (proposed). Any of them can be turned round without rewriting the rest.
-1. **Taiwan** sits with China and Mongolia under a written compact, and votes again in 2035. The other choice is the Pacific Arc.
-2. **Our own offices can wrong people,** through neglect only. The wrong is named and must be put right.
-3. **China from 1966 to 1976:** the question was real, the harm was real, the method failed.
-4. **Former owners keep their vote** and their right to speak.
-5. **A movement from below can vote the player out** for one term.
-6. **How much thinking machines can do differs from game to game,** and every world can be won without them.
-7. **The climate goal is that the planet is healing,** and not a return to 1.5 degrees.
-8. **Shading the sun** can be proposed and fought over. It never counts as healing.
+## The owner's answers, 2026-12-30 (second round)
+Where the text below still says otherwise, this section wins until the text is rewritten.
+- **Taiwan** sits with China and Mongolia under a written compact, and votes again in 2035. *Ruled.*
+- **The opening stays 2030.** His reason belongs in the history: language models, world models, robots and self-improving research displace
+  knowledge work in a few years. That closes the way up that kept a middle class loyal in the rich countries, a class no longer needed
+  as a shield since the USSR is gone. Its people then compete for manual work, wages fall there too, and nobody is left who can buy what the
+  kitchens and shops sell. The working class faces revolution or ruin. `HISTORY.md` puts war, hunger and a data-centre *crash* first. It must be rewritten round this.
+- **Machines are more than chatbots.** Brief 19 judged language models and said too little about world models and robots. To be redone as brief 19c.
+  Care, teaching and governing grow under a plan. Under capital they do not, and the texts must not blur the two.
+- **No torture, shaming, punishment for family or jail without a court.** *Ruled.* **The courts are not liberal courts.** They are people's courts: elected, open,
+  recallable, and they do not guard property. "Magistrates and judges were to be elective, responsible, and revocable" (Marx, *The Civil War in France*, III).
+- **The old surveillance files: trust does not fall everywhere.** Regions are not of one mind. Catching a real band wins trust among those it hurt and among the most
+  committed. It is lost among those who sympathise with the other side, and among those named wrongly. Every use of trust must be read by group.
+- **Migration** always free and welcome, and **coal haze** as an honest mistake. *Agreed.*
+- **Events:** many more than thirty, local to each region, and different when the world is near the higher phase or stuck below it. A Fable pass on all of them.
+- **Climate:** he asks for the largest roads too: forest on the scale of a continent, and a great effort on taking carbon out of the air. Both must be lines a table can choose, with their price shown.
+- **First game:** an adviser who shows what the screen does, in few steps, with "skip all". **Tooltips inside tooltips** on every figure and decision, giving its reason and its consequences, in the manner of Victoria 3.
 
-Also open, from the history: warheads disabled and under mixed guard, the Congress in Dar es Salaam, and an opening in 2030 although three years is fast.
+## Waiting for the owner
+Put to him again in plain words on 2026-12-30. The text below is written with the lead's proposals, marked (proposed).
+1. **Our own offices can wrong people** when nobody watches them. The wrong is named and must be put right.
+2. **China from 1966 to 1976:** what the game takes from it.
+3. **Former owners' vote** in their local council. New proposal: it comes back when the property is handed over and they work like others. Their children always have it.
+4. **A movement from below can vote the player out** for a few rounds.
+5. **How much machines can do differs from game to game,** and every world can be won without them. To be looked at again after brief 19c.
+6. **The climate goal is that the planet is healing,** and not a return to 1.5 degrees.
+7. **Shading the sun** can be proposed and fought over. It never counts as healing.
+
+Also open, from the history: warheads disabled and under mixed guard, and the Congress in Dar es Salaam.
 
 ## The theory in one sentence
 **The world's working day is divided again, until nobody's day is spent to keep another's short.**

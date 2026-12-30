@@ -1,5 +1,8 @@
 # How the revolution won: December 2026 to the first Congress, 2030
 
+**To be rewritten (owner, 2026-12-30).** The opening stays 2030, and the main cause must be the displacement of knowledge work by machines: see
+"The owner's answers" in `CAMPAIGN.md`. Astra, Fable and Neon are giving their versions in `docs/panel/history-*.md`. Taiwan's place is settled.
+
 **Draft for the owner, 2026-12-30.** The summary, on one screen:
 
 1. It begins around the Indian Ocean in 2027. The Gulf is at war. Fuel and fertiliser stop coming through the Strait of Hormuz, and migrant workers in the Gulf stop being paid.
