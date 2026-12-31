@@ -1,0 +1,32 @@
+.dawn {
+  position: fixed; inset: 0; background: #090f16; color: #f4e9cf;
+  pointer-events: none; overflow: hidden;
+}
+.dawn > svg { position: absolute; width: 100%; height: 100%; }
+.dawn canvas {
+  position: absolute; left: 70%; top: 50%; width: 108vh; height: 108vh;
+  transform: translate(-50%, -50%); opacity: 0;
+}
+.dawn canvas.printed { opacity: 1; }
+.dawn h1, .dawn + * .title h1 {
+  margin: 0; font: 900 min(8.25vw,14.66vh)/.86 'Golos Text', Arial, sans-serif;
+  letter-spacing: -.062em; max-width: 4em; color: #f4e9cf;
+}
+.dawn h1, .dawn + * .title .name { position: absolute; left: 6vw; top: 13vh; }
+.dawn h1::before, .dawn + * .title h1::before {
+  content: ''; display: block; width: .92em; height: .12em;
+  background: #e03b28; margin-bottom: .22em;
+}
+.dawn.arrived h1, .dawn.arrived .arrival, .dawn + * .title .poster { display: none; }
+.dawn .arrival {
+  position: absolute; bottom: 11vh; left: 6vw; color: #c1c4bb;
+  font: 700 3.2vh 'PT Sans Narrow', Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.dawn.ready .arrival { color: #f4e9cf; font-size: 4.2vh; border-bottom: 4px solid #e03b28; padding-bottom: .2em; }
+.dawn + * .title { background: transparent; color: #f4e9cf; }
+.dawn + * .title .name p { font-size: max(3.2vh, 21px); }
+.dawn + * .title nav { bottom: 9vh; left: calc(6vw - 12px); }
+.dawn + * .title .button { font-size: max(3.4vh, calc(22 * var(--u))); line-height: 1.12; }
+.dawn + * .title .button.on { background: #f4e9cf; box-shadow: -6px 0 #e03b28; }
+.dawn + * .title ~ .word { left: 6vw; }

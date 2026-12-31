@@ -8,7 +8,7 @@ export const ROOM = 512;
 /** Seats there is room for: more than ten, so that a table of sixteen fits. */
 export const SEATS_ROOM = 24;
 
-const BALL = /* glsl */ `
+export const BALL = /* glsl */ `
 precision highp float;
 uniform vec3 uEye; uniform float uPixel; uniform float uDeg; // Degrees under a pixel at the middle.
 const float PI = 3.14159265;
