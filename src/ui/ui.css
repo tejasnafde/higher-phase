@@ -296,6 +296,7 @@
 .services tbody th { font-weight: 700; }
 .services .way { max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
 .services td.over { background: none; }
+@media (max-width: 1400px) { .large .services td, .large .services th { padding-inline: 3px; } }
 @media (max-width: 1240px) {
   .sheet.plan, .sheet.weeks, .sheet.minutes { grid-template-columns: minmax(0, 1fr) 246px; column-gap: 20px; } .dock { padding: 16px 16px; } .dock h3 { font-size: calc(22 * var(--u)); }
   .kind th small { white-space: normal; }
