@@ -1,5 +1,6 @@
 // Frame times of the real game, the grain line on its map, in one browser window: with no tooltip open, and with
-// three nested ones. The frame rate is not held to the screen, so an interval is what a frame costs.
+// three nested ones. The frame rate is not held to the screen. Frames then come in bunches, so compare the mean and
+// the slow end; the middle gap (p50) says little.
 //   BROWSER=<executable> PLAYWRIGHT=<folder of playwright-core> node scripts/bench/frames.mjs <seconds> <runs> <tips: 0 or 3> [folder of another checkout]
 // For a before and an after, unpack the older commit and link node_modules into it: git archive <commit> | tar -x -C <folder>
 import { cpus } from 'node:os';
@@ -50,7 +51,7 @@ try {
     const work = all.map((x) => x[1]).sort((a, b) => a - b);
     const at = (list, q) => Math.round(list[Math.min(list.length - 1, Math.floor(list.length * q))] * 100) / 100;
     const card = await page.evaluate(() => { const g = document.createElement('canvas').getContext('webgl2'); const x = g?.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; });
-    console.log(`BENCH ${JSON.stringify({ part: 'frames', cpu: cpus()[0]?.model, card, browser: browser.version(), src: other ?? '.', tips: [before, Number(tips) > 0 ? await open() : 0], frames: all.length, frame: { p50: at(gaps, 0.5), p95: at(gaps, 0.95), p99: at(gaps, 0.99) }, script: { p50: at(work, 0.5), p95: at(work, 0.95), p99: at(work, 0.99) } })}`);
+    console.log(`BENCH ${JSON.stringify({ part: 'frames', cpu: cpus()[0]?.model, card, browser: browser.version(), src: other ?? '.', tips: [before, Number(tips) > 0 ? await open() : 0], frames: all.length, frame: { mean: Math.round((all[all.length - 1][0] - all[0][0]) / (all.length - 1) * 100) / 100, p50: at(gaps, 0.5), p95: at(gaps, 0.95), p99: at(gaps, 0.99) }, script: { p50: at(work, 0.5), p95: at(work, 0.95), p99: at(work, 0.99) } })}`);
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
     await page.close();
   }
