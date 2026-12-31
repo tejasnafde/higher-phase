@@ -218,6 +218,26 @@ the first villages ask to move, a crop stops paying for its water, and carbon ro
 8. **Air capture, late:** a hall of machines at noon, or the same power for smelting.
 9. **Shading the sun:** table it, refuse it, or ban it for good.
 
+### Two very large roads (owner, 2026-12-30)
+The owner asked for both as roads a Congress can choose, with the price on the screen before the vote. Neither replaces ending coal, oil and methane.
+
+| | **The continental forest** | **The air works** |
+|---|---|---|
+| What it is | 100 million hectares, about a third of India's area, across several seats: let old forest grow back, plant where nothing returns | First years of laboratories and trial plants, then halls of machines that put carbon into rock |
+| What it gives | About 1.3 billion tonnes a year while young, so near 40 billion in 30 years: **0.02 degrees**. Also shade, rain held in the soil, wood, honey, a cooler working day nearby | At 1 billion tonnes a year, near 30 billion in 30 years: **0.014 degrees**. Nothing else |
+| What it asks | Land that is then not field or pasture, consent of those who live there, nurseries, fire crews, water in dry places | Power: 2,200 TWh a year at today's 8 GJ a tonne, 7 percent of all the world's electricity in 2025. Steel, pipes, chemists |
+| What investment changes | Which trees live, how fast crews work, how early a fire is seen | Energy for a tonne. One paper argues for about 3.4 GJ [C2*]; that is 950 TWh a year. Physics forbids less than about 0.44 (computed from the thinness of the gas in air) |
+| How it goes wrong | Planted in rows without the people there: dead trees, dry wells, herders shut out. Fire gives it all back | The search fails, or works late. Built too early, it takes light from homes |
+| Can it be lost? | Yes, at once by fire, slowly by neglect | No, once in rock |
+| Good when | Many hands are free, food is secure, regions agree | Clean power stands idle at noon and skilled people are free |
+
+**What the card must say:** all the forest that could grow back on Earth without taking fields would hold about 73 billion tonnes of carbon by 2050 [C1*], or 270 billion of carbon dioxide: 0.12 degrees. So
+the great forest is worth planting mostly for the people and the land under it. The air works are a gift to people not yet born. The screen says both plainly, and neither is the wrong choice.
+
+**How much it pays back differs by game**, like the robots: the energy a tonne ends up needing, and which land regrows by itself, are drawn once for each world. Trials and surveys show it early, at a cost in hands. *Proposed, to be tested in the toy world.*
+
+**A warning from the record:** the Great Green Wall across the Sahel covers 156 million hectares on paper; its accelerator counted 1.66 million under restoration five years on [C3*].
+
 ## 9. The goal, the defeat, the ending
 
 **The present text needs changing.** DESIGN.md asks that "the planet's stocks are inside their published limits". On the best path here heat is 1.66 in 2070, so a limit of 1.5 cannot be met. And its defeat, "a
@@ -258,3 +278,4 @@ On the script's numbers nobody reaches 2.5 by 2070, so defeat by climate comes t
 [N1*] UNEP and CCAC, *Global Methane Assessment*, 2021. [N2*] Günther and others 2020, *Nature Communications*. [F1*] Poorter and others 2021, *Science*. [F2*] WRI on the IPCC land report.
 [A1*] Carbon Brief, aerosol explainer; Shindell and Smith 2019, *Nature*. [A2*] Samset and others 2025. [T1] *Global Tipping Points Report 2025*, summary. [T2] Möller and others 2024, *Nature Communications*. [T3*] Smolders and others, arXiv 2406.11738; an EGU 2026 abstract, EGU26-14650.
 [S1*] Parker and Irvine 2018, *Earth's Future*. [S2*] AMCEN, 20th session, reported by SRM360 and ETC Group. [X1*] *Monthly Review*, July 2023; Jacobin's reply, July 2023. [X2*] Reviews only. [X3*] Verso and Grist, 2025. IPCC AR6: ipcc.ch.
+[C1*] Cook-Patton and others 2020, *Nature* 585, by way of Yale Environment 360; the rate of 13 tonnes of carbon dioxide per hectare a year used above assumes their area of 678 million hectares, which I recalled and did not check. [C2*] Eisenberger and Realff, arXiv: about 400 kWh of electricity and 2 GJ of heat a tonne, the authors' own estimate for one design. [C3*] UNCCD, *Five years on, Great Green Wall Accelerator*, 2026; it says its reporting is incomplete.

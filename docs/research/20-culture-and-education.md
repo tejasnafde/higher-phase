@@ -253,14 +253,14 @@ Each can also disappear.
 9. **The amateur stage.** A former hotel owner plays the landlord. He was asked and said yes. In another town he refused and nothing happened to him.
 10. **The open yard.** The store door stands wide with a chalked count on it. In places with a bad year behind them it is shut, with a dog.
 
-## 6. For the owner to decide
-1. **Do wrongs by our own offices appear on screen?** *Proposed:* yes, only through neglect, by name and without spectacle. Leaving them out would be the easier lie.
-2. **How does the game name 1966 to 1976?** *Proposed:* the question was real, the harm was real, and the method failed for the four gaps of section 2. Bots may
-   quote Yao and Chang, and the 1981 Resolution, against each other. No bot defends the harm.
-3. **Do former owners keep the vote and the right to speak?** *Proposed:* yes. They lose property and command. Soviet Russia took their vote, but Lenin said that
-   while the class must be suppressed, "it is not essential to deprive them of suffrage and of equality" (*Report on the Party Programme*, Eighth Congress, 19 March
-   1919).
-4. **Is a movement from below allowed to remove the player?** *Proposed:* yes, for one term, as with recall. The player then sits in the opposition.
+## 6. Decided by the owner (2026-12-30)
+1. **Wrongs by our own offices appear on screen.** They come through neglect. The wrong is named, and the player must free the person and put it right. No spectacle.
+2. **1966 to 1976:** the movement was necessary, and it needed courts and recall that neither the rebels nor the army could override. Bots may quote Yao and Chang,
+   and the 1981 Resolution, against each other. No bot defends the harm.
+3. **Former owners vote in their local council** once the property is handed over and they work like others. Their children always can. They may always speak. Soviet
+   Russia took their vote, but Lenin said that while the class must be suppressed, "it is not essential to deprive them of suffrage and of equality" (*Report on the
+   Party Programme*, Eighth Congress, 19 March 1919).
+4. **A movement from below can vote the player out** for a few rounds. The player argues and proposes from the opposition, then there is a new vote.
 
 ## 7. Missing, weak or not checked
 - **Not in the corpus, read on the web:** the Sixteen Points, the 1981 Resolution, Lenin's *Pages from a Diary* and 1921 speech, Makarenko (all marxists.org),
