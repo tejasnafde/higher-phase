@@ -83,7 +83,7 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
     }
     const rest = w.planned.runs.filter((r) => env.scenario.sites[r.site]!.region === region && !placed.has(`${r.site}:${r.process}`));
     if (rest.length > 0) {
-      body.push(h('tr.region', null, h('th', { colspan: 7 + rows.length }, 'Other work, in times done a round')));
+      body.push(h('tr.region', null, h('th', { colspan: 7 + rows.length, 'data-t': 'work' }, 'Other work, in times done a round')));
       for (const r of rest) { body.push(runRow(env, r.site, r.process, r.byRound, y, on)); y += 1; }
     }
   }
@@ -91,8 +91,8 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
   const nowYear = yearOf(env.scenario.length, env.state.clock.round);
   const table = h('table.kind', null,
     h('thead', null, h('tr', null,
-      h('th', null, 'Goods'), h('th.n', null, 'In store'), h('th.n', null, 'In reserve'), h('th.n', null, 'Used a round'), h('th.n', null, 'At least'),
-      ...rows.map((i) => h('th.n.round', { class: start + i === env.state.clock.round ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, 'Status'))),
+      h('th', null, 'Goods'), h('th.n', { 'data-t': 'stored' }, 'In store'), h('th.n', { 'data-t': 'reserve' }, 'In reserve'), h('th.n', { 'data-t': 'used' }, 'Used a round'), h('th.n', { 'data-t': 'floor' }, 'At least'),
+      ...rows.map((i) => h('th.n.round', { 'data-t': 'round', class: start + i === env.state.clock.round ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, 'Status'))),
     h('tbody', null, ...body));
   return h('section.sheet.plan', { key: 'plan' },
     h('div.main', null,
@@ -194,7 +194,7 @@ function goodRow(env: Game, m: Model, w: WorldState, region: RegionId, g: GoodDe
     h('td.n', null, g.lasts === 'stored' ? fig(stock) : ''), h('td.n', null, held > 0 ? fig(held) : ''),
     edit('setFinalUse', use?.perRound, wasUse, 26, 'How much people here get in each round.'),
     edit('setFloor', floor?.perRound, wasFloor, 32, 'This much is given to people here before any other use.'),
-    ...cells, h('td.n', null, ''), h('td.standing', null, use ? (free ? 'Free to all' : 'By work done') : ''));
+    ...cells, h('td.n', null, ''), h('td.standing', use ? { 'data-t': free ? 'free' : 'work-done' } : null, use ? (free ? 'Free to all' : 'By work done') : ''));
 }
 
 function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, start: number, y: number, on: string | null): VNode {
@@ -211,7 +211,7 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
     id: `order:${o.id}${again}`, x: 0, y, hint: 'Open the order: who gives, who has signed, and whether it is compulsory.',
     confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }), inspect: (mm) => openPanel(mm, { kind: 'order', order: o.id }), target: { kind: 'order', order: o.id },
   }, on, o.title, h('small', null, other === null ? 'nobody receives it yet' : `${env.seat === o.giver ? 'to' : 'from'} ${theSeat(env, other)}`));
-  const basis = h('td.standing', { class: forced(o) ? 'forced' : '' }, basisWord(o));
+  const basis = h('td.standing', { 'data-t': forced(o) ? 'compulsory' : 'signature', class: forced(o) ? 'forced' : '' }, basisWord(o));
   const attrs = { class: forced(o) ? 'forced' : '' };
   if (t.kind === 'delivery' || t.kind === 'travel') {
     const was = standing && (standing.terms.kind === 'delivery' || standing.terms.kind === 'travel') ? standing.terms.byRound : t.byRound;
@@ -281,8 +281,8 @@ function dock(env: Game, m: Model, on: string | null): VNode {
     h('h3', null, `${cap(goods(env, card.short, card.good))} short`),
     h('p.when', null, `${regionName(env, card.region)}, ${roundName(env.scenario.length, card.round)}`),
     last ? h('p.limit', null, h('span', null, 'Where it starts'), h('b', null, linkLine(env, last).what)) : null,
-    h('p.worth', null, `One more of that would give ${goods(env, card.oneMore.worth, card.oneMore.good)}.`),
-    h('h4', null, 'What can be done'),
+    h('p.worth', { 'data-t': 'one-more' }, `One more of that would give ${goods(env, card.oneMore.worth, card.oneMore.good)}.`),
+    h('h4', { 'data-t': 'remedy' }, 'What can be done'),
     ...card.remedies.slice(0, 4).map((r, n) => {
       const line = remedyLine(env, r);
       return cell('div.remedy', null, { id: `remedy:${n}`, x: 100, y: 110 + n * 3, hint: line.cost, confirm: (mm) => remedy(mm, env, card, n) }, on, h('b', null, line.what), h('small', null, line.cost));

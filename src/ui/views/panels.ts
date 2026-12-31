@@ -40,10 +40,10 @@ export function shortagePanel(env: Game, m: Model, index: number, on: string | n
       const line = linkLine(names, l);
       return h('li', { class: n === last ? 'binds' : '' }, h('span', null, line.what), h('b', null, line.figure), n === last ? h('em', null, 'It starts here') : null);
     })),
-    of ? null : h('p.worth', null, 'One more of that would give ', h('b', null, goods(env, c.oneMore.worth, c.oneMore.good)), '.'),
-    c.goesWithout.length === 0 ? null : h('h4', null, 'Who goes without if nothing changes'),
+    of ? null : h('p.worth', { 'data-t': 'one-more' }, 'One more of that would give ', h('b', null, goods(env, c.oneMore.worth, c.oneMore.good)), '.'),
+    c.goesWithout.length === 0 ? null : h('h4', { 'data-t': 'short' }, 'Who goes without if nothing changes'),
     c.goesWithout.length === 0 ? null : h('ul.without', null, ...c.goesWithout.map((g) => h('li', null, h('b', null, fig(g.short)), ` ${groupName(env, g.group)}`))),
-    h('h4', null, 'What can be done'),
+    h('h4', { 'data-t': 'remedy' }, 'What can be done'),
     ...c.remedies.map((r, n) => {
       const line = remedyLine(names, r);
       return button([h('b', null, line.what), h('small', null, line.cost)], { id: `remedy:${n}`, x: 0, y: n, hint: 'Adds it to your draft. Nothing takes effect until you send the draft.', confirm: (mm) => remedy(mm, env, c, n) }, on, 'remedy');
@@ -65,9 +65,9 @@ export function orderPanel(env: Game, m: Model, id: OrderId, on: string | null):
   const start = env.state.clock.round - thisRound(env);
   const sign = env.seat === o.giver && forced(o) ? 'Sign it as your own delivery' : 'Sign these terms';
   return h('div.panel', { key: `order:${id}` }, caption(o.title, termsLine(env, o.terms)),
-    h('p.basis', { class: forced(o) ? 'forced' : '' }, basisWord(o)), o.why ? h('p.note', null, kitOrCropReason(env, o.why)) : null,
+    h('p.basis', { 'data-t': forced(o) ? 'compulsory' : 'signature', class: forced(o) ? 'forced' : '' }, basisWord(o)), o.why ? h('p.note', null, kitOrCropReason(env, o.why)) : null,
     forced(o) ? h('p', null, claim?.endedAtStart || (o.claim !== null && env.state.claims[o.claim]?.ended) ? 'The old right to this delivery has ended, but the schedule still runs. It stops being compulsory when the delegation that gives signs for it, at this amount or a smaller one.' : 'It stops being compulsory when the delegation that gives signs for it.') : null,
-    h('ul.signatures', null, ...[o.giver, ...(o.recipient !== null && o.recipient !== o.giver ? [o.recipient] : [])].map((s) => h('li', { class: o.signedBy.includes(s) ? 'signed' : 'unsigned' }, h('b', null, seatName(env, s)), s === o.giver ? ' gives' : ' receives', h('em', null, o.signedBy.includes(s) ? ' signed' : ' not signed')))),
+    h('ul.signatures', { 'data-t': 'signature' }, ...[o.giver, ...(o.recipient !== null && o.recipient !== o.giver ? [o.recipient] : [])].map((s) => h('li', { class: o.signedBy.includes(s) ? 'signed' : 'unsigned' }, h('b', null, seatName(env, s)), s === o.giver ? ' gives' : ' receives', h('em', null, o.signedBy.includes(s) ? ' signed' : ' not signed')))),
     ...(party ? rounds.map((v, i) => setting(`Round ${roman(i + 1)}`, start + i < env.state.clock.round ? [fig(v), h('small', null, 'already sent')] : fig(v), { id: `round:${i}`, x: 0, y: -10 + i, hint: env.seat === o.giver ? 'How much you send in this round.' : 'You can ask for less. Only the delegation that gives can send more.', adjust: (mm, n, large) => (start + i < env.state.clock.round ? refuse(mm, 'That round is over. Its trains have left.') : setAmount(mm, env, o, i, stepped(v, n, large, 1, 5))) }, on)) : []),
     party && !signed ? button(sign, {
       id: 'sign', x: 0, y: 0, hint: 'Once both delegations have signed, the order is agreed and no longer compulsory.',
@@ -124,7 +124,7 @@ export function receiptPanel(env: Game, m: Model, id: ReceiptId, group: number, 
   const team = own[group % Math.max(1, own.length)];
   return h('div.panel', { key: `receipt:${id}` },
     caption(`${goodName(env, r.good)}, ${roundName(env.scenario.length, r.round)}`, `${regionName(env, r.from)} to ${regionName(env, r.to)}, by ${serviceName(env, r.service)}`),
-    h('table.entry', null, h('tbody', null,
+    h('table.entry', { 'data-t': 'receipt' }, h('tbody', null,
       h('tr', null, h('th', null, 'The order asked for'), h('td.n', null, fig(r.ordered))),
       h('tr', null, h('th', null, `${regionName(env, r.from)} says it sent`), h('td.n', null, fig(r.sent))),
       h('tr', null, h('th', null, `${regionName(env, r.to)} says it received`), h('td.n', null, fig(r.received))),

@@ -21,6 +21,7 @@ import { bar, MENU_NAMES, open, slip, strip } from './views/strip';
 import { loadingPanel, thingPanel } from './views/things';
 import { timetableSheet } from './views/timetable';
 import { recordPanel } from './views/record';
+import { secretary } from './adviser';
 import { rotaPanel, weeksSheet } from './views/weeks';
 
 export interface Page {
@@ -202,5 +203,6 @@ export function buildPage(env: Env, m: Model): Page {
     const id = opening(made.foci, m.panels.length === 0 && isSheet(m.screen));
     if (id !== null) { made = make(id); on = made.foci.find((f) => f.id === id) ?? null; }
   }
-  return { ...made, place, on };
+  const card = secretary(env, m, true);
+  return { ...made, ...(card ? { all: [...made.all, ...card.foci] } : {}), place, on };
 }

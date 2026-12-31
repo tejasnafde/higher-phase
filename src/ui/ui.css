@@ -499,3 +499,19 @@
 .then { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 3fr); gap: 36px; align-items: start; padding: 10px 0 18px; }
 .then th, .then td { padding: 3px 8px 3px 0; } .then thead th { position: static; } .then td { white-space: nowrap; } .then .n { text-align: right; } .then .total { font-weight: 700; } .then tbody tr { border-bottom: var(--hair); }
 .end h2 { font: 800 calc(28 * var(--u))/1.1 var(--head); padding: 26px 0 6px; } .record .then { grid-template-columns: 1fr; }
+
+/* Above the page: tooltips, and the adviser's card with a frame round what it is about. Only their paper stops the pointer. */
+.ui.layer { z-index: 10; pointer-events: none; }
+.tip, .secretary { position: fixed; left: 0; top: 0; pointer-events: auto; background: var(--paper); color: var(--ink); border: 2px solid var(--ink); outline: 1px solid var(--chalk); line-height: 1.24; }
+.tip { width: calc(340 * var(--u)); max-width: calc(100vw - 16px); overflow-y: auto; font-size: calc(17 * var(--u)); }
+.tip h4 { padding: 5px 12px 6px; font: 700 calc(17 * var(--u))/1.2 var(--head); border-bottom: 2px solid var(--ink); } .tip.pinned h4 { background: var(--ink); color: var(--chalk); }
+.tip > p { padding: 7px 12px 8px; } .tip .now, .tip .then { padding: 6px 12px 8px; border-top: var(--hair); } .tip .now { background: var(--shade); }
+.tip .now > b, .tip .then > b { display: block; font-size: calc(15 * var(--u)); } .tip li + li, .tip .then p + p { margin-top: 4px; }
+.tip .term { font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.tip .term:hover, .tip .term.open { background: var(--shade); } .tip .now .term:hover, .tip .now .term.open { background: var(--paper); }
+.tip .term.on { background: var(--ink); color: var(--paper); text-decoration: none; box-shadow: 0 0 0 2px var(--ink); }
+.ui .tip .keys { flex-wrap: wrap; padding: 4px 12px 5px; gap: 3px 14px; color: var(--soft); border-top: var(--hair); } .tip .keys kbd, .secretary .keys kbd { background: var(--ink); color: var(--chalk); }
+.secretary { width: calc(360 * var(--u)); padding: 9px 14px 12px; border-left-width: 10px; } .secretary .name { font-size: calc(15 * var(--u)); padding-bottom: 4px; } .secretary > p { font-size: calc(18 * var(--u)); }
+.secretary .row { display: flex; align-items: center; gap: 12px; padding: 10px 0 0; } .secretary .keys { color: var(--soft); margin-left: auto; }
+.ring { position: fixed; left: 0; top: 0; border: 3px solid var(--paper); outline: 2px solid var(--ink); }
+.layer.alone .ring, .layer.alone .secretary { display: none; }

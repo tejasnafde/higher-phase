@@ -5,7 +5,7 @@ import type { InputContext, InputDevice, InputSource, Intent, IntentType } from 
 const KEYS: Record<string, Intent> = {
   ArrowUp: { type: 'navigate', direction: 'up' }, ArrowDown: { type: 'navigate', direction: 'down' }, ArrowLeft: { type: 'navigate', direction: 'left' }, ArrowRight: { type: 'navigate', direction: 'right' },
   Enter: { type: 'confirm' }, Escape: { type: 'back' }, KeyI: { type: 'inspect' }, Minus: { type: 'adjust', steps: -1, large: false }, Equal: { type: 'adjust', steps: 1, large: false },
-  KeyQ: { type: 'page', by: -1 }, KeyE: { type: 'page', by: 1 }, Space: { type: 'ready' }, KeyP: { type: 'pause' }, KeyM: { type: 'menu' }, KeyX: { type: 'pin' }, KeyR: { type: 'radialOpen' },
+  KeyQ: { type: 'page', by: -1 }, KeyE: { type: 'page', by: 1 }, Space: { type: 'ready' }, KeyP: { type: 'pause' }, KeyM: { type: 'menu' }, KeyX: { type: 'pin' }, KeyR: { type: 'radialOpen' }, KeyH: { type: 'explain' }, KeyN: { type: 'advise' },
   PageUp: { type: 'changeScale', by: 1 }, PageDown: { type: 'changeScale', by: -1 }, Comma: { type: 'speed', by: -1 }, Period: { type: 'speed', by: 1 },
 };
 const NAMES: Record<InputDevice, Partial<Record<IntentType, string>>> = {
@@ -79,7 +79,7 @@ export function devInput(): InputSource & { setContext(context: InputContext, it
       const d = now[12] || y < -0.6 ? 'up' : now[13] || y > 0.6 ? 'down' : now[14] || x < -0.6 ? 'left' : now[15] || x > 0.6 ? 'right' : null;
       if (d === null && Math.abs(rx) < 0.6) wait = 0;
       else if (wait <= 0) { queue.push(d ? { type: 'navigate', direction: d } : { type: 'adjust', steps: Math.sign(rx), large: false }); wait = 0.18; }
-      const map: [number, Intent][] = [[0, { type: 'confirm' }], [1, { type: 'back' }], [2, { type: 'inspect' }], [3, { type: 'radialOpen' }], [4, { type: 'page', by: -1 }], [5, { type: 'page', by: 1 }], [8, { type: 'ready' }], [9, { type: 'menu' }]];
+      const map: [number, Intent][] = [[0, { type: 'confirm' }], [1, { type: 'back' }], [2, { type: 'inspect' }], [3, { type: 'radialOpen' }], [4, { type: 'page', by: -1 }], [5, { type: 'page', by: 1 }], [8, { type: 'ready' }], [9, { type: 'menu' }], [11, { type: 'explain' }]];
       for (const [n, i] of map) if (hit(n)) queue.push(i);
     }
     held = now;

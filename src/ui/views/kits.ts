@@ -75,7 +75,7 @@ export function kitsSheet(env: Game, m: Model, on: string | null): VNode {
   });
   const rows = cols.map((c) => small(env, c.technique));
   return h('section.sheet.kits', { key: 'kits' },
-    h('div.kitlist', null, h('h3', null, 'Kits to come'),
+    h('div.kitlist', null, h('h3', { 'data-t': 'kits' }, 'Kits to come'),
       ...all.map((o, n) => {
         const t = o.terms as KitTerms;
         return cell('div.kitorder', { class: o === order ? 'chosen' : '' }, {
@@ -108,7 +108,7 @@ export function kitsSheet(env: Game, m: Model, on: string | null): VNode {
         }))),
         h('tbody', null,
           ...(rows[0] ?? []).map((_, r) => h('tr', null, h('th', null, rows[0]![r]!.row), ...rows.map((c, n) => h('td', { class: kit.site === cols[n]!.site && kit.technique === cols[n]!.technique.id ? 'chosen' : '' }, c[r]!.cell)))),
-          h('tr.value', null, h('th', null, 'What one more kit is worth here'), ...cols.map((c) => {
+          h('tr.value', null, h('th', { 'data-t': 'kit-worth' }, 'What one more kit is worth here'), ...cols.map((c) => {
             const v = values?.find((x) => x.site === c.site && x.technique === c.technique.id);
             return h('td', { class: kit.site === c.site && kit.technique === c.technique.id ? 'chosen' : '' }, v ? [h('b.big', null, fig(v.needsMet)), h('small', null, ` needs met, ${fig(v.shifts)} shifts a week`)] : values ? 'Not valued' : 'Being worked out');
           }))))),

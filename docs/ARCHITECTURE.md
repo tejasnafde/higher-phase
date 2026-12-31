@@ -74,6 +74,20 @@ down, LAN and direct connect still work.
 | `signal/` | Room codes and the relay; voidstrike's Worker is the model |
 | `desktop/` | Electron shell and installers |
 
+## Tooltips and the adviser
+- **The text is in two files.** `src/ui/terms.ts` is the dictionary of all terms and what the
+  adviser says. `src/ui/reasons.ts` says why a figure stands where it does, and reads that
+  from the state, the planner's cards, the forecasts and the alerts. It never guesses a cause.
+- **`[[key|words]]` in a text opens the entry of that key.** A cell opens the entry that
+  `CELLS` in `reasons.ts` names for it. Anything else on a page is given one with `data-t`.
+  `tests/ui/tips.test.ts` fails when a mark has no entry, when nothing opens an entry, and
+  when a new cell has no tooltip and is not named as left out.
+- **`tips.ts` holds the row of open tooltips, `adviser.ts` the seven steps.** Both are drawn
+  on a layer above the page. What the player has heard is kept with the settings on his own
+  machine. Neither sends a command.
+- **Keys:** `explain` (H, or a press of the right stick) opens the tooltip of what is in focus,
+  and `advise` (N, or up on the pad while the clock layer is held) goes to the adviser's card.
+
 ## How large we aim
 The aim is a world as deep as the large studios' strategy games or deeper, on an ordinary
 laptop (owner, 2026-12-29). We write our own engine parts where they decide that: the

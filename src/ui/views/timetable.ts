@@ -243,7 +243,7 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
   const windows = env.scenario.rules.windows;
   const rounds = roundsOfYear(env);
   return h('div.scroll', null, h('table.services', null,
-    h('thead', null, h('tr', null, h('th', null, 'Train'), h('th', null, 'From, to'), h('th', null, 'Leaves in the'), h('th', null, 'On a shared line'), h('th', null, 'This year'),
+    h('thead', null, h('tr', null, h('th', { 'data-t': 'train' }, 'Train'), h('th', { 'data-t': 'route' }, 'From, to'), h('th', { 'data-t': 'departure' }, 'Leaves in the'), h('th', { 'data-t': 'goes-first' }, 'On a shared line'), h('th', { 'data-t': 'runs' }, 'This year'),
       ...rounds.map((i) => h('th.n.round', { class: start + i === env.state.clock.round ? 'now' : '' }, roman(i + 1))))),
     h('tbody', null, ...env.scenario.services.map((s, n) => {
       const now = w.services[s.id]!;

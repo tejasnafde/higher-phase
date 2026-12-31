@@ -8,15 +8,18 @@ import { patch } from './dom';
 import { cards, stalls } from './look';
 import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model, type Settings } from './model';
 import { alertsOf, pins, type Alarm } from './alerts';
-import { boxOf, cardAt } from './aside';
+import { besideOf, boxOf, cardAt, type Box } from './aside';
+import { noticed, secretary } from './adviser';
 import { cellsOf, ownStretches, whatOf } from './ground';
 import { kitProjects, lookAgain } from './modes';
-import { buildPage, isSheet, radialItems, type Page } from './page';
+import { buildPage, isSheet, placeOf, radialItems, type Page } from './page';
 import { readSaves, readSettings, rowOf, writeSaves, writeSettings } from './saves';
 import { addNews, newsOf } from './news';
 import { step } from './step';
+import { refOf } from './reasons';
+import { keyed, rest, straying, tipViews, type Over } from './tips';
 import { PROBLEM, REFUSED, UPDATE } from './words';
-import type { VNode } from './vnode';
+import { h, type VNode } from './vnode';
 import './ui.css';
 
 /** Where a link of a shortage stands on the map, or null. */
@@ -59,6 +62,9 @@ function handLights(e: Game, m: Model): { target: Target; reason: HighlightReaso
 /** Frames that a thing in the hand must rest before the simulation is asked about it. So no frame of a movement waits for the answer. */
 const CALM = 6;
 
+/** The pointer is over nothing that can be explained. */
+const NOTHING: Over = { depth: 0, at: null, ref: null };
+
 export const createUi: CreateUi = (root, deps): GameUi => {
   const { input } = deps;
   const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, mode: { kind: 'inspect' }, alerts: [], covered: { left: 0, top: 0, right: 0, bottom: 0 }, still: false };
@@ -88,6 +94,13 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   let still = CALM;
   let shown: VNode | null = null;
   let page: Page | null = null;
+  /** The tooltips and the adviser's card, on a sheet of their own above the page. */
+  let laid: VNode | null = null;
+  /** The page they were opened on. */
+  let laidOn = '';
+  /** What the pointer is over, how long it has rested there, and how long an open tooltip has been left alone. */
+  let over: Over = NOTHING;
+  const pointer = { rested: 0, away: 0, looked: '', drawn: 0, /** Closed or pressed here: nothing opens until the pointer has been elsewhere. */ quiet: '' };
   let dirty = true;
   let disposed = false;
   let toldContext = '';
@@ -110,18 +123,50 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   host.className = 'ui-host';
   root.append(host);
 
+  /** The thing on the page that a tooltip or the adviser points at. */
+  const anchor = (at: string): Element | null => {
+    const root = host.children[0];
+    if (!root) return null;
+    if (at.startsWith('f:')) return root.querySelector(`[data-f="${CSS.escape(at.slice(2))}"]`);
+    const [, ref = '', n = '0'] = /^t:(.*)#(\d+)$/.exec(at) ?? [];
+    return root.querySelectorAll(`[data-t="${CSS.escape(ref)}"]`)[Number(n)] ?? null;
+  };
+  const tipAt = (at: ScreenPoint): Over => {
+    const el = document.elementFromPoint(at.x, at.y);
+    if (!el || !host.contains(el)) return NOTHING;
+    const tip = el.closest('[data-tip]');
+    if (tip) {
+      const word = el.closest('[data-m]');
+      return { depth: Number(tip.getAttribute('data-tip')) + 1, at: word ? `m:${word.getAttribute('data-m')}` : null, ref: word?.getAttribute('data-r') ?? null };
+    }
+    for (let x = el.closest('[data-f], [data-t]'); x; x = x.parentElement?.closest('[data-f], [data-t]') ?? null) {
+      const cell = x.getAttribute('data-f');
+      const ref = cell === null ? null : refOf(env(), model, cell);
+      if (ref !== null) return { depth: 0, at: `f:${cell}`, ref };
+      const own = x.getAttribute('data-t');
+      if (own !== null) return { depth: 0, at: `t:${own}#${[...host.children[0]!.querySelectorAll(`[data-t="${CSS.escape(own)}"]`)].indexOf(x)}`, ref: own };
+    }
+    return NOTHING;
+  };
+  const seen = (at: string): boolean => {
+    const el = anchor(at);
+    const r = el?.getBoundingClientRect();
+    if (!el || !r || r.width === 0) return false;
+    const leaf = el.closest('.leaf') ? null : host.querySelector('.leaf')?.getBoundingClientRect();
+    return !leaf || r.right <= leaf.left || r.left >= leaf.right || r.bottom <= leaf.top || r.top >= leaf.bottom;
+  };
   const hit = (at: ScreenPoint): Hit | null => {
     const el = document.elementFromPoint(at.x, at.y);
     if (!el || !host.contains(el)) return null;
     const cell = el.closest('[data-f]')?.getAttribute('data-f');
     if (cell) return { cell, step: Number(el.closest('[data-step]')?.getAttribute('data-step') ?? 0) as -1 | 0 | 1 };
-    if (el.closest('.leaf')) return { paper: 'panel' };
+    if (el.closest('.leaf, .tip, .secretary')) return { paper: 'panel' };
     return el.closest('.sheet, .head, .foot, .legend, .slip') ? { paper: 'page' } : null;
   };
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim, asker,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
-    saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, update: news(), waitingFor, hit, cursor,
+    saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, update: news(), waitingFor, hit, tipAt, seen, cursor,
     pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
     project: (t) => deps.renderer.project(t), projectCell: (g, x, y) => deps.renderer.projectCell?.(g, x, y) ?? null, bearing: (t) => deps.renderer.bearing?.(t) ?? null,
     ground: deps.renderer.camera?.ground ?? null,
@@ -211,7 +256,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   function tellInput(): void {
     const top = model.panels[model.panels.length - 1];
     const e = env();
-    const context: InputContext = model.radial ? 'radial' : top?.kind === 'typing' ? 'text' : model.shown || (model.screen === 'map' && (!top || overMap())) ? 'map' : 'sheet';
+    const context: InputContext = model.radial ? 'radial' : top?.kind === 'typing' ? 'text' : keyed(model) || model.secretary !== null ? 'sheet' : model.shown || (model.screen === 'map' && (!top || overMap())) ? 'map' : 'sheet';
     const items = context === 'radial' ? radialItems(e, model).length : undefined;
     const told = `${context}:${items ?? ''}`;
     if (told === toldContext) return;
@@ -311,10 +356,85 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     put(host.querySelector('.cursor'), cursor.x, cursor.y);
   }
 
+  const boxAt = (el: Element): Box => { const { left, top, right, bottom } = el.getBoundingClientRect(); return { left, top, right, bottom }; };
+  const layerOf = (e: Env): VNode => {
+    const byHand = input.device === 'mouse';
+    const card = secretary(e, model, byHand);
+    return h('div.ui.layer', { class: `${model.settings.largeText ? 'large' : ''} ${model.settings.stillness ? 'still' : ''}` }, card ? [h('i.ring', { 'data-at': card.at }), card.root] : null, ...tipViews(e, model, page?.all ?? [], byHand));
+  };
+  /** Lays the tooltips and the adviser's card beside what they are about, and takes away those that have lost it. */
+  function lie(): void {
+    const layer = host.children[1];
+    if (!layer || layer.childElementCount === 0) return;
+    const whole: Box = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+    const keep: Box[] = [];
+    const put = (el: HTMLElement, on: Box): void => {
+      const size = { w: el.offsetWidth, h: el.scrollHeight + el.offsetHeight - el.clientHeight };
+      const now = JSON.stringify([on, size, whole, keep]);
+      if (el.dataset['lies'] !== now) {
+        const to = besideOf(size, whole, on, keep);
+        el.dataset['lies'] = now;
+        el.style.transform = `translate(${to.x}px,${to.y}px)`;
+        el.style.maxHeight = to.h < size.h ? `${to.h}px` : '';
+      }
+      keep.push(boxAt(el));
+    };
+    const ring = layer.querySelector<HTMLElement>('.ring');
+    if (ring) {
+      const on = host.children[0]!.querySelector(ring.dataset['at']!);
+      const b = on && boxAt(on);
+      const there = b !== null && b.right > b.left;
+      layer.classList.toggle('alone', !there);
+      if (b && there) {
+        const style = `translate(${Math.round(b.left) - 3}px,${Math.round(b.top) - 3}px)`;
+        if (ring.style.transform !== style) ring.style.transform = style;
+        const [w, ht] = [`${Math.round(b.right - b.left) + 6}px`, `${Math.round(b.bottom - b.top) + 6}px`];
+        if (ring.style.width !== w || ring.style.height !== ht) { ring.style.width = w; ring.style.height = ht; }
+        put(layer.querySelector<HTMLElement>('.secretary')!, b);
+      }
+    }
+    const papers = [...layer.querySelectorAll<HTMLElement>('.tip')];
+    model.tips.forEach((tip, n) => {
+      const paper = papers[n];
+      const on = n === 0 ? anchor(tip.at) : papers[n - 1]?.querySelector(`[data-m="${tip.at.slice(2)}"]`);
+      const b = on && boxAt(on);
+      if (paper && b && b.right > b.left && b.bottom > 0 && b.top < window.innerHeight) put(paper, b);
+      else if (model.tips.length > n) { model = { ...model, tips: model.tips.slice(0, n) }; dirty = true; }
+    });
+  }
+  /** What a resting pointer opens, and what closes when it has gone. */
+  function point(dt: number): void {
+    const may = input.device === 'mouse' && !model.radial && !model.held && !model.shown && model.mode.kind === 'inspect' && model.panels[model.panels.length - 1]?.kind !== 'typing';
+    if (!may) { over = NOTHING; pointer.looked = ''; return; }
+    const spot = `${cursor.x}:${cursor.y}:${pointer.drawn}`;
+    if (spot !== pointer.looked) {
+      pointer.looked = spot;
+      const now = tipAt(cursor);
+      if (now.at !== over.at || now.depth !== over.depth) pointer.rested = 0;
+      over = now;
+      if (`${over.depth}${over.at}` !== pointer.quiet) pointer.quiet = '';
+    }
+    pointer.rested = pointer.quiet === '' ? pointer.rested + dt : 0;
+    pointer.away = straying(model.tips, over) ? pointer.away + dt : 0;
+    const tips = rest(model.tips, over, pointer);
+    if (tips === model.tips) return;
+    const before = model;
+    model = noticed(env(), before, { ...model, tips }, []);
+    dirty = true;
+  }
+
   function draw(): void {
-    page = buildPage(env(), model);
+    const here = `${placeOf(model)}:${model.radial === null}`;
+    if (here !== laidOn && model.tips.length > 0) model = { ...model, tips: [] };
+    laidOn = here;
+    const e = env();
+    page = buildPage(e, model);
     patch(host, 0, shown, page.root);
     shown = page.root;
+    const layer = layerOf(e);
+    patch(host, 1, laid, layer);
+    laid = layer;
+    pointer.drawn += 1;
     dirty = false;
     if (model.settings !== written.settings || model.setup.name !== written.name) { written = { settings: model.settings, name: model.setup.name }; writeSettings(written.settings, written.name); }
     // A place remembers the cell it opened on, so that the first move starts from what is lit.
@@ -358,6 +478,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (intents.some((i) => i.type === 'pointerMove') && (model.mode.kind === 'line' || model.mode.kind === 'build')) still = 0;
       const r = step(model, intents, env());
       model = r.model;
+      if ((before.tips.length > 0 && model.tips.length === 0) || intents.some((i) => i.type === 'pointerDown')) pointer.quiet = `${over.depth}${over.at}`;
+      if (keyed(model) && model.tips[0] !== before.tips[0]) anchor(model.tips[0]!.at)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (model.mode !== before.mode) still = 0;
       if (r.cursor.x !== cursor.x || r.cursor.y !== cursor.y) { cursor = r.cursor; dirty ||= model.screen === 'map' && input.device !== 'mouse'; input.setCursor?.(cursor); }
       if (r.look) { view.focus = r.look.target; view.scale = r.look.scale; }
@@ -374,7 +496,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       tellInput();
       return r.commands;
     },
-    update(next) {
+    update(next, dt) {
       const was = frame;
       frame = next;
       if (next === null) {
@@ -392,7 +514,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
           // The session opens on its own sheet; the table stays on whatever each player was reading.
           if (e.type === 'phaseChanged' && e.phase === 'congress') model = { ...model, screen: 'congress', panels: [], held: null, notice: null };
           if (e.type === 'roundAdvanced') model = { ...model, news: [] };
-          if (e.type === 'gameEnded') model = { ...model, screen: 'end', panels: [], held: null, notice: null };
+          if (e.type === 'gameEnded') model = { ...model, settings: { ...model.settings, adviser: { ...model.settings.adviser, done: true } }, screen: 'end', panels: [], held: null, notice: null };
         }
         if (next.state.clock.turn !== turn || next.events.length > 0 || was?.state !== next.state) {
           turn = next.state.clock.turn;
@@ -421,8 +543,10 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (labels !== toldLabels) { toldLabels = labels; dirty = true; host.dataset['device'] = deps.input.device; }
       // Once the hand rests, what it holds is tried in the simulation, once for each place.
       if (still < CALM) { still += 1; const e = env(); if (still === CALM && inGame(e) && (model.mode.kind === 'line' || model.mode.kind === 'build')) { model = lookAgain(model, e); dirty = true; } }
+      point(dt);
       if (dirty) draw();
       hang();
+      lie();
       tellInput();
     },
     dispose() {

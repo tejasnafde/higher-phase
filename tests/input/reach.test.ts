@@ -42,6 +42,8 @@ const WAYS: Record<IntentType, Way> = {
   ready: { context: 'sheet', pad: [{ down: ['select'] }], keys: [['KeyT']] },
   pin: { context: 'map', pad: [{ down: ['rightTrigger'] }], keys: [['KeyP']] },
   menu: { context: 'sheet', pad: [{ down: ['start'] }], keys: [['KeyM']] },
+  explain: { context: 'map', pad: [{ down: ['rightStick'] }], keys: [['KeyH']] },
+  advise: { context: 'map', pad: [{ down: ['up'] }], keys: [['KeyN']] },
 };
 const ROWS = Object.entries(WAYS) as [IntentType, Way][];
 

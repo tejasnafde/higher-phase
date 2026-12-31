@@ -156,7 +156,7 @@ const NAMES: Record<IntentType, string> = {
   navigate: 'Move the focus', confirm: 'Confirm', back: 'Back', inspect: 'Inspect', adjust: 'Change a number', page: 'Next sheet',
   changeScale: 'Change scale', pan: 'Move the camera', radialOpen: 'Open the radial menu', radialAim: 'Aim in the menu',
   radialClose: 'Choose from the menu', pointerMove: 'Free pointer', pointerDown: 'Pointer down', pointerUp: 'Pointer up',
-  snapCursor: 'Snap the cursor', speed: 'Speed', pause: 'Pause', ready: 'Ready', pin: 'Pin for all', menu: 'Menu',
+  snapCursor: 'Snap the cursor', speed: 'Speed', pause: 'Pause', ready: 'Ready', pin: 'Pin for all', menu: 'Menu', explain: 'Explain', advise: 'The adviser',
 };
 const list = (Object.keys(NAMES) as IntentType[]).map((type) => {
   const tr = document.createElement('tr');

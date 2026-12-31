@@ -7,6 +7,7 @@ import { loadingAt } from '../alerts';
 import { stagesOf } from '../ground';
 import { booked, cards, localRegions, planned, thisRound } from '../look';
 import type { Env, Game, Model } from '../model';
+import type { TermKey } from '../terms';
 import { h, type VNode } from '../vnode';
 import { cap, fig, goodName, groupName, metres, plural, projectName, regionName, roundName, seatName, stallLine } from '../words';
 
@@ -14,6 +15,7 @@ export const OVERLAY_NAMES: Record<MapOverlay, string> = {
   none: '', weeks: 'Hours', meals: 'Meals', needs: 'Who goes without', freight: 'Freight', water: 'Water', land: 'Land', works: 'Works',
   ecology: 'Ecology', authority: 'Authority', causes: 'Causes', technique: 'Technique',
 };
+const OVERLAY_TERMS: Partial<Record<MapOverlay, TermKey>> = { weeks: 'week', meals: 'meals', needs: 'short', freight: 'freight', water: 'groundwater', land: 'plot', works: 'project' };
 /** The overlays of a scenario, in the order they turn. Those that need ground stay away where there is none. */
 export const overlaysOf = (env: Env): MapOverlay[] => (env.scenario?.map ? ['none', 'weeks', 'meals', 'needs', 'freight', 'water', 'land', 'works'] : ['none', 'weeks', 'meals', 'needs', 'freight']);
 
@@ -85,6 +87,6 @@ function lines(env: Game, m: Model): { note: string; all: Line[] } {
 export function legend(env: Game, m: Model): VNode | null {
   if (m.overlay === 'none' || m.screen !== 'map') return null;
   const { note, all } = lines(env, m);
-  return h('aside.legend', { key: `legend:${m.overlay}` }, h('h3', null, OVERLAY_NAMES[m.overlay]), h('p', null, note),
+  return h('aside.legend', { key: `legend:${m.overlay}` }, h('h3', { 'data-t': OVERLAY_TERMS[m.overlay] }, OVERLAY_NAMES[m.overlay]), h('p', null, note),
     h('dl', null, ...all.flatMap((l) => [h('dt', null, l.name), h('dd', { class: l.bad ? 'short' : '' }, l.figure)])));
 }

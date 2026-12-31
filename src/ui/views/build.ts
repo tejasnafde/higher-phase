@@ -98,7 +98,7 @@ export function placePanel(env: Game, m: Model, p: Extract<Panel, { kind: 'place
   return h('div.panel.place', { key: 'place' },
     caption(cap(workName(env, what)), n.plot ? `${n.plot.name}. ${holderLine(env, n.plot.holder)}.` : null),
     h('ul.needs', null, ...needLines(env, n), n.kit ? h('li', null, 'The year\'s kit, for the last stage') : null, n.trained > 0 ? h('li', null, h('b', null, fig(n.trained)), ' trained shifts a week in the last stage') : null),
-    h('h4', null, 'Who builds it', h('span.count', { class: given < n.shifts ? 'lacks' : '' }, `${fig(given)} of ${fig(n.shifts)} shifts a week`)),
+    h('h4', { 'data-t': 'shift' }, 'Who builds it', h('span.count', { class: given < n.shifts ? 'lacks' : '' }, `${fig(given)} of ${fig(n.shifts)} shifts a week`)),
     ...crews.map((c, k) => {
       const v = has(c.group, c.sex);
       const then = (c.week + div(v, c.crews)) as Fixed;

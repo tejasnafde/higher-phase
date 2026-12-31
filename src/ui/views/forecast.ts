@@ -58,11 +58,11 @@ export function forecastPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'fo
       const does = doesOf(env, s);
       return h('li', { class: out ? 'out' : '' }, h('b', null, s.name), h('span', null, is), out ? null : h('small', null, does.length === 0 ? 'An ordinary year. Nothing changes' : does.map((d) => `${d}.`).join(' ')));
     })),
-    known ? null : h('h4', null, 'What can be done now'), known ? null : h('ul.can', null, ...def.prepare.map((x) => h('li', null, x))),
+    known ? null : h('h4', { 'data-t': 'remedy' }, 'What can be done now'), known ? null : h('ul.can', null, ...def.prepare.map((x) => h('li', null, x))),
     h('h4', null, known ? 'What can be done' : 'If the worst happens'), h('p', null, def.repair),
     ...roundIt(env, m, known ? stretchesOf(o.worst.effects) : [...new Set(def.steps.flatMap((s, i) => ((now.weights[i] ?? 0) > 0 ? stretchesOf(s.effects) : [])))], -10, on),
     at ? button('Show the place', { id: 'place', x: 0, y: 0, target: at, hint: o.mine ? 'It would affect your district or your trains.' : 'It would not affect your district or your trains.', confirm: (mm) => ({ ...select(mm, at), look: { target: at, scale: at.kind === 'stretch' ? 'region' : 'district' } }) }, on, 'strong') : null,
-    all.length > 1 ? h('h4', null, 'The other forecasts') : null,
+    all.length > 1 ? h('h4', { 'data-t': 'forecast' }, 'The other forecasts') : null,
     ...all.filter((x) => x !== o).map((x, n) => button([h('span', null, headline(env, x)), h('small', null, sayOf(x))], { id: `other:${x.key}`, x: 0, y: 1 + n, hint: spanOf(x), confirm: (mm) => changePanel(mm, paperOf(x)) }, on, 'line')),
     close(50));
 }
@@ -73,7 +73,7 @@ export function restsLines(env: Game, rests: readonly { condition: number; round
   const open = outlooks(env).filter((o) => o.now.step === null && rests.some((r) => r.condition === o.now.condition && r.round === o.now.round));
   const later = rests.filter((r) => !open.some((o) => o.now.condition === r.condition && o.now.round === r.round));
   const names = [...new Set(later.map((r) => uncap(env.scenario.conditions?.[r.condition]?.name ?? '')))].filter(Boolean);
-  return [h('h4', null, 'This depends on the weather'),
+  return [h('h4', { 'data-t': 'forecast' }, 'This depends on the weather'),
     ...open.map((o, n) => button([h('span', null, headline(env, o)), h('small', null, sayOf(o))], { id: `rests:${o.key}`, x: 0, y: 40 + n, hint: spanOf(o), confirm: (mm) => openPanel(mm, paperOf(o)) }, on, 'line')),
     names.length > 0 ? h('p.note', null, `${open.length > 0 ? 'And on' : 'It depends on'} something no forecast covers yet: ${names.join(', ')}.`) : h('span', null)];
 }
