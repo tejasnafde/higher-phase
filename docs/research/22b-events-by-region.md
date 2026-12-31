@@ -25,6 +25,8 @@ The interface names the mark of a stuck card. The card text only shows it, and t
 
 **The header of each event** gives its time, its kind (*dice* for nature's, *story* for people's), its tone (**G** good, **H** hard, **M** mixed) and the form the text takes. The answer marked * is what the council does alone. The *For* line holds one sentence for each answer, as a decent comrade would argue it. The player does not see it. Which answer is best is not graded here: the lead tests each card on readers who see only the text and the answers.
 
+**Also settled by.** Where it is true, a card has this line: what the player could have done on the map with ordinary tools (a train, a building, an order, a crew sent) that meets the need. If it has been done, the card closes without a choice and says so. Forty-two cards have the line. The others turn on a wrong, a right or a quarrel that no delivery settles, or the only such deed is already one of the answers.
+
 **Trust** is named by group in the "Later" lines and never counted.
 
 **Counts.** 11 events a seat: 4 early, 4 nearing, 3 stuck, and at least two of nature's dice. The table near the end lists them.
@@ -106,6 +108,7 @@ The seat's contradiction is women's hours and Dalit skill locked away. It needs 
 - *Odds:* the bites follow night watering in the hot months. Mark: records that differ from the ground.
 - *Later:* A: bites at pumps stop. The works council protests, and pump output falls a tenth. B: deaths fall and bites do not. The page is brought again. C: then the wells drop unless noon pumping is counted.
 - *Other time:* **Second time (early), full card:** "From 212 women of Kaij, Beed. Field power comes from midnight to six. Our men water in the dark, and two were bitten this season. We know the towns are short. Write day power into the plan with a year beside it, so we have a page to hold up." A*: Write it in, three years ahead: 300 kilometres of line then fall due. B: Day power this summer. The Aurangabad pump works lose a shift. C: Alternate days and nights by line. The works lose half a shift. *Later:* A wins the farm women's trust, and the page falls due. B: the works are short of pumps. C halves the bites, and both sides call it a trick. **Nearing: cannot happen.** The pumps run on the noon sun.
+- *Also settled by:* solar pumps delivered to the district before the summer, so that fields are watered by day.
 - *Why here:* this grid spared its towns by watering its fields at night. Farmers in Kolhapur once released snakes in the collector's office over it. The state has promised day power since 2017, and in 2026 still rotated days and nights [S10]. No report was found of bites in Beed itself.
 
 **S11. Which side of the bank** (stuck, dice, H; a clock) "Manchar lake, Sindh, is a hand below the top of its bank. Sehwan town lies on one side, the villages of Bubak on the other. Flood Commissioner Abro's emergency term has been renewed every monsoon for years. He wants to cut on Bubak's side tonight. He did so twice, unannounced."
@@ -114,6 +117,7 @@ The seat's contradiction is women's hours and Dalit skill locked away. It needs 
 - *Odds:* 1 in 15 in a monsoon, after rain in the Kirthar hills. Double when the Indus runs high. Mark: an emergency term renewed.
 - *Later:* A: Sehwan is dry, and the landlords' and shrine-keepers' men find listeners in Bubak. B holds two times in three. C: the villagers cut where the water runs back to the Indus soonest. Abro's office says it was luck, and it was close.
 - *Other time:* **Second time (nearing), full card:** "Manchar is a hand below the top. Bubak's flood committee has marked the cut at the old Aral channel. Abro, whose post ended years ago, has come in his own boat and says the mark is two hundred metres wrong. The chair, Zulekha Mallah, says he may hold the lamp." A*: The committee's mark, tonight: 300 hands. If Abro is right, fields stay wet longer. B: Abro's mark: the same hands, and the committee overruled by a man without a post. C: Cut both, small: 600 hands, and twice the bank to mend. *Later:* A: the water runs home in four days: likely. B: a day sooner: possible, and the committee meets less eagerly. C works and settles nothing. **Early:** dealt as written without Abro, and C is locked.
+- *Also settled by:* Sehwan's wall raised in a dry season, before the lake rose.
 - *Why here:* on 4 September 2022 this bank was cut to save Sehwan, and Bubak went under a metre of water [M1].
 
 **S15. Forty sacks returned** (stuck, story, G; a lorry driver's report) "Lorry report, Horowpothana, Sri Lanka. The reservoir fell to a third. The district water committee, short of members, sent no order. I took forty relief sacks. The village refused them: it had shared its wet fields among all ninety households, by custom, after eleven nights' argument. Was given lunch."
@@ -136,6 +140,7 @@ The seat's contradiction is an industrial enclave that can lift its neighbours o
 - *Odds:* certain once, in the first year.
 - *Later:* A: greens in Nairobi through the dry months. The agent still feeds sixty men and will find uses for them. B: most come over: likely. The dozen who stay are the agent's own. C: the rooms are open in an hour, and two guards' families stop coming to meetings: possible.
 - *Other time:* **Nearing: becomes news.** House fourteen sent roses to Kisumu for a wedding, on no order. **Stuck: becomes news.** The cold rooms are a store with a waiting list.
+- *Also settled by:* a cold store built at the railway siding.
 - *Why here:* a lake town that grew one flower for another continent. The lake has risen for a decade and flooded the workers' estate at Kihoto in 2025 [E1]. The guard company is the seat's reaction in HISTORY.md, 7b.
 
 **E2. Nine in a hundred** (early, dice, H; an argument) "Kariba dam, Zambezi. Nine parts in a hundred of its water are left: four hundred megawatts, wanted twice. Chipo Banda, control room: 'Lusaka has had three hours a day since June.' Kelvin Mwansa, smelter steward: 'A furnace gone cold is rebuilt from the bricks. We voted to stay on.'"
@@ -144,6 +149,7 @@ The seat's contradiction is an industrial enclave that can lift its neighbours o
 - *Odds:* a dry year on the Zambezi, 1 in 10, three times that in an El Niño year.
 - *Later:* A: the world is short of wire for a year, and the smelter crew asks in writing who will reline its furnace. B: a third of Lusaka's ward delegates are recalled. C is right two years in three. In the third the furnaces freeze anyway.
 - *Other time:* **Nearing: becomes news.** Noon runs on the sun and the lake stays above half. In a wet year the floodgates open and people drive out to watch.
+- *Also settled by:* a power line from another river's dam, or a solar field, built before the dry year.
 - *Why here:* one lake, two countries, and the smelters on the same wire as the wards. In 2024 Kariba fell below five parts in a hundred, Zambia cut homes off for up to twenty-one hours a day, and rationing reached the mines [E2].
 
 **E3. Two crews short** (early, story, H; a man at a gate) "Carletonville gold mine went down two crews short. Forty rock drillers have gone home to Mozambique. Armando Macuácua said at the gate that his hostel bed was burned in the winter of 2028, that the men who lit it collect minibus fares outside, and that the board mentions neither."
@@ -160,6 +166,7 @@ The seat's contradiction is an industrial enclave that can lift its neighbours o
 - *Odds:* needs the data workers' claim on the machines honoured, and free hours in Nairobi.
 - *Later:* A: the boy lives: likely. The handset goes to sixty clinics and no interpreter is trained. B: he arrives alive: likely, and the lorry misses its rounds. C: the watchman is woken every night after that.
 - *Other time:* **Stuck: becomes news,** and bad: the same wrong word in sixty clinics on one morning. **Nearing: cannot happen.** Illeret has two Daasanach nurses.
+- *Also settled by:* a nurse who speaks Daasanach posted to Illeret.
 - *Why here:* Nairobi's data workers "list who taught the machines, and claim them" (HISTORY.md, 2029); their real association dates from 2025. At Illeret most people speak only the local language and most health staff come from elsewhere [E4].
 
 **E5. Sacks at Chalinze** (nearing, story, M; a letter from a vain man) "From Juma Mrisho, Chalinze, Tanzania. Forty of my sacks sit by the road. Lorries no longer stop, because Dar es Salaam cooks on electricity. Good. I have made the best charcoal on this road for forty years, and I know which woods I spared. Tell me what I am for."
@@ -229,6 +236,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* certain once in the first two years, in every hand-cut crop.
 - *Later:* A: Pruitt still holds eight hundred people, and someone else rents them. B: every contractor in the valley asks for the same terms, and the Restored have a payroll. C: six hundred come over: likely, and there is a fight at the camp gate: possible.
 - *Other time:* **Nearing: cannot happen.** Machines do the bending and people cut for four hours.
+- *Also settled by:* trained cutting crews sent by train from another valley before the ten days.
 - *Why here:* the seat ate from fields that people from another seat cut. One contractor has built its own housing for visa crews in this valley since 2017, and the county had more than 8,100 such visas in 2023 [A1]. Who gains under B: the contractors of HISTORY.md, 7b.
 
 **A2. Forty places at Lima** (early, story, M; a form) "Lima, Ohio. Electrical repair course: forty places, six hundred applicants, a written test. Curtis Hale, freight driver, under 'reason for applying': I was promised."
@@ -237,6 +245,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* needs the first course's mark from the opening.
 - *Later:* A: the band in the Ohio hills loses followers: likely. Two of the best analysts leave for Michigan. B: a good class, and Hale's name on the band's list: possible. C: an ice storm finds twelve linemen in a classroom: 1 winter in 3.
 - *Other time:* **Second time (stuck), full card:** "Lima repair course, forty places. The first class has run the district board for three terms, and sets the test. Their children are coached for it. Curtis Hale's grandson Devon has failed twice. He rewired the pumps on his street without a certificate. His 'reason for applying': ask Maple Street." A*: By test score: a sound class, with the same surnames again. B: A practical trial judged by outside line crews: twenty inspectors for a month. C: Draw lots among all who pass a plain bar: a slightly weaker class. *Later:* A: Devon wires without a certificate. B: he passes, and the board says outsiders judged its school. C: the board resigns in protest: possible. **Nearing: cannot happen.** There are more places than applicants.
+- *Also settled by:* a second repair school built in the county and staffed from outside it.
 - *Why here:* HISTORY.md, section 5: the first course "went to people with diplomas". Bellevue yard, where Hale drove, is the second largest sorting yard on the continent [A2].
 
 **A3. Minus ten at Memphis** (early, dice, H; a worker and a number) "Memphis. The river is at a record low, and two thousand barges of maize promised to Mumbai are tied up. Captain Darnell Pickett can push twenty-five barges where he pushed forty, each loaded lighter. The dredge crews can hold a channel if they get the diesel the towboats want."
@@ -245,6 +254,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* 1 in 9 an autumn. Double after a dry summer on the Ohio and the Missouri.
 - *Later:* A: most of it gets through. A grounding shuts the river for four days: possible. B: the delivery is kept. C: the channel holds, and Mumbai plans without us next year.
 - *Other time:* **Nearing: becomes news.** Less maize is grown and it goes by rail. The barges sit, and children walk out to Tower Rock.
+- *Also settled by:* a diesel train to Memphis, enough for the dredges and the towboats.
 - *Why here:* the continent's grain goes down one river. The Memphis gauge set a record low near minus twelve feet in October 2023. Below minus five, barges carry 900 tons in place of 1,500 [A3].
 
 **A4. The crew at Chilchinbeto** (early, story, G; three wishes) "Chilchinbeto, Navajo Nation. A Phoenix line crew, invited, wired four hundred homes. Ten thousand are still dark. The crew wants to stay, and Phoenix wants it back before summer. Crew chief Lorraine Yazzie has forty Diné apprentices and two bucket trucks. She wants neither: 'Leave the trucks. Take your men.'"
@@ -253,6 +263,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* needs a request from the Nation's own utility. Nothing is sent that was not asked for.
 - *Later:* A: sixteen years to the last house. B: when the crew leaves the apprentices still have two trucks. C: the Navajo utility wires the rest in five years. A July outage in Phoenix lasts three days: possible, and old people die in it.
 - *Other time:* **Second time (stuck), full card:** "Chilchinbeto. Phoenix's records have said 'reservation substantially electrified' for years. Nine thousand homes are dark. Crews came for three summers and stopped. The community has built its own solar from salvage. It asks for sixty miles of wire and no crew." A: Send the wire, taken from Phoenix's substation rebuild, which waits a year. B*: Send ten surveyors first. The homes stay dark another season. C: Wire and six trucks: Phoenix's rebuild waits, and its outage repairs slow. *Later:* A: lit in three years by their own hands, and they thank nobody. B: the survey confirms nine thousand. C: lit in two, and twenty years late. **Nearing: cannot happen.** Every home has a line.
+- *Also settled by:* bucket trucks ordered from a works for the Diné crew.
 - *Why here:* lines carried power from this land to Phoenix for fifty years, past these houses. In 2025 the Nation's utility put the homes without power between 10,400 and 13,500, and visiting crews connect about two hundred a year [A4]. Yazzie is from HISTORY.md, 2029.
 
 **A5. Fences in Gove County** (nearing, story, H; a blockade) "Gove County, Kansas, voted 61 in 100 to take down its fences. The wells are dry. The Cheyenne and Arapaho Tribes will bring four hundred buffalo. Nineteen wheat farmers have parked combines across the roads. Herd manager Darrell Whiteshield says the Tribes can also not come."
@@ -276,6 +287,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* a wet April on bare ground, 1 year in 6, once fertiliser upstream has fallen by a third.
 - *Later:* A: Punjab's delegates ask what a promise from a mended river is worth. B: Punjab's wells are treated by winter. A wet May follows: possible. C: both are half covered, and neither thanks you.
 - *Other time:* **Stuck: becomes news.** The plant runs 150 days a year. **Early: cannot happen.** It runs every spring, and nobody would ask for it.
+- *Also settled by:* a second set of vessels ordered from a works a year earlier.
 - *Why here:* a city that filters its farms out of its drinking water. The plant ran a record 193 days in 2026; the record before was 177, in 2015 [A7].
 
 **A12. Hook and line** (nearing, story, M; an exchange of letters) "Bonavista, Newfoundland. The plan office counts the cod at its best in forty years and asks for 120,000 tonnes, by trawler. The inshore committee offers 40,000, by hook and line. Its chair, Gord Abbott, wrote back: 'In 1988 your office counted plenty. We said few. Who was right?'"
@@ -300,6 +312,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* where the working day has not fallen. Mark: a council without its quorum.
 - *Later:* A: the eleven settle the list among people they know. B: three hundred come, and half say nothing for a quarter. C: some say they were drafted, and half of those drawn stand again.
 - *Other time:* **Second time (early), full card:** "Toledo east ward. Fourteen hundred came to a hall for six hundred. Ray Kowalczyk was elected secretary because he had a pen, and counted hands through the doorway. The housing list passed, 512 to 480. Eight hundred in the car park could not hear the motion." A*: Loudspeakers, and the vote again next week: six electricians, and housing waits. B: Split the ward in three: three secretaries to train, and three housing lists. C: Forty delegates by workshop and shift. People without a workshop get none. *Later:* A: the list passes again by more. B: three lists that do not agree. C: orderly, and the jobless are outside again. **Nearing: cannot happen.** The day is five hours.
+- *Also settled by:* enough hands sent to the plant to bring its day down to six hours.
 - *Why here:* the vote to seek power was taken in this city. The Jeep complex employed about 4,400 in 2024, before a shift was cut [A10].
 
 **A13. The count** (stuck, story, G; a radio report) "Pond Inlet, Nunavut. The records give north Baffin four thousand caribou, from a survey eleven years old, and hunting is shut. The hunters' committee radios that caribou crossed below the hamlet for two days, more than its eldest has seen. Its own count: thirty thousand. Three walked past the school."
@@ -308,6 +321,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* where a survey is more than five years old. Mark: records that differ from the ground.
 - *Later:* A: the survey agrees with the hunters: likely, and the hamlet does not believe the office next time. B: three other hamlets send in counts with no survey behind them. C: one number, a method kept, and a winter of beef.
 - *Other time:* **Early: cannot happen.** The herd is small, and the closed hunt is the hunters' own choice. **Nearing: becomes news.** The count is joint every spring.
+- *Also settled by:* a survey flight sent in autumn, before the hunt.
 - *Why here:* Baffin's caribou were put at about 4,600 in 2014 and the hunt was shut from January 2015. The survey of 2024 and 2025 found nearly 49,000 [A13]. Needs a reader from Nunavut.
 
 ---
@@ -330,6 +344,7 @@ The seat's contradiction is that the world wants both its ore and its forest. Ev
 - *Odds:* needs plan fuel short for three months, near a band that holds creeks.
 - *Later:* A: the soot lifts, there is no bread for a week, and the gang moves two creeks east. B: the bakers stop buying: likely, and the wharf sells to the next shortage. C: the gang loses its best cooks.
 - *Other time:* **Nearing: cannot happen.** The delta's ovens are electric and the last pot is cold. **Stuck:** dealt as written. The ledger is thicker.
+- *Also settled by:* a small lawful refinery built at Port Harcourt.
 - *Why here:* bush refineries worked in at least fourteen districts of Rivers State, and black soot has fallen on Port Harcourt since 2016 [W2]. The door is the wharf, the good is diesel, the reason is twenty-one drums that did not come.
 
 **W3. The seedling lorry** (early, story, G; a worker and a count) "Near Aguié, Niger. A lorry brings twelve thousand seedlings for a belt against the dunes, which reached the next village's wells. Hadiza Moussa asks who waters them in March. Her fields carry thirty trees a hectare: she spared the shoots from old stumps. Half the district's fields have no stumps."
@@ -346,6 +361,7 @@ The seat's contradiction is that the world wants both its ore and its forest. Ev
 - *Odds:* 1 in 40 a year at the forest's edge, where bats and people share fruit trees.
 - *Later:* A: this village is cleared in a month. Three more cut their tracks, and the sick are carried into the forest. B: he asks for C: likely. C: two mourners fall ill: possible. The bridge is mended by the men who cut it.
 - *Other time:* **Nearing: becomes news.** A Kissi nurse at the village clinic sees the first case and the family buries with her. **Stuck:** dealt as written, and the suits are the only stock the district has.
+- *Also settled by:* a clinic in the district staffed by Kissi nurses before the fever came.
 - *Why here:* the West African Ebola outbreak began in this prefecture in December 2013. In 2014 twenty-six Kissi villages cut bridges and felled trees to keep response teams out; families hid the sick and buried at night, and the teams' handling of the dead was a main cause [W12]. Replaces W4.
 
 **W5. The core** (nearing, story, H; a hearing) "Mambele, Cameroon. A hearing on closing two thousand square kilometres of Lobéké forest to all people. For the Baka, Ndongo Jeanne: 'The last office that came to protect this forest beat my brother for carrying honey out. We were here before it had a name, and it still stands.'"
@@ -362,6 +378,7 @@ The seat's contradiction is that the world wants both its ore and its forest. Ev
 - *Odds:* an early, heavy August, 1 year in 3. The spill is certain then. Only the harm moves.
 - *Later:* A: the rice arrives. Ayamga plants further from the river and harvests less each year. B: the White Volta floods one year in ten. Bagré's rice growers, twelve thousand families, lose a third of their income. C: it holds: likely. If it does not, both countries bury people.
 - *Other time:* **Early:** dealt as written without B: Bagré has no second crop yet, and no rice to send. **Stuck: becomes news.** The warning came after the water.
+- *Also settled by:* a dyke along Bawku West's bank, built in a dry season.
 - *Why here:* Bagré has spilled into the White Volta nearly every year since 1999, flooding farms in Ghana's Upper East. In 2025 a farmer drowned saving crops before the spill, and in 2026 farmers were again told to move [W13]. The second rice crop is invented. Replaces W6.
 
 **W7. Smoke at Joal** (nearing, story, M; a complaint and its answer) "Joal, Senegal. The fish are back and the canoes come in full. The mangrove wardens complain that the women who smoke fish now burn four times the wood, cut from the channels at night. Awa Sarr, for the smokers, wrote underneath: smoked fish feeds Mali. Bring ovens or bring wood."
@@ -411,14 +428,16 @@ The seat's contradiction is that the world wants both its ore and its forest. Ev
 - *Odds:* certain once in the first six years, where the ore for the world's wire lies under farmland.
 - *Later:* A: the spring runs, and six regions string their lines a year late. B: the ore is on time. "Moved first, with wells" was said in 2020 too, and the women say so. C: other seats ask what Guinea's bauxite is for, if not this.
 - *Other time:* **Nearing: cannot happen.** Aluminium is remelted and the pits are being filled. **Stuck: becomes news.** The haul road reached the spring in {year}.
+- *Also settled by:* a rail spur already laid to the far plateau.
 - *Why here:* the world's largest bauxite deposits lie here. The village of Hamdallaye was moved in March 2020 to a site with one working well, and thirteen villages complained to the lenders' ombudsman [W4]. Fassaly is named from memory as one of the thirteen. The joint survey of the second pass is gone: the women's claim about the far rock is taken as true, so the card is not W1 again.
 
-**W6. Eleven surgeons** (nearing, story, M; a letter) "Nurse Ayisha Mahama of Tamale buried two children this year for want of a heart operation. Accra's heart unit, the only one, answers the Congress: 'You ask four of our eleven surgeons. Seven do half the work. We will teach anyone. We will not be dismantled politely.'"
+**W6. Eleven surgeons** (nearing, story, M; a letter) "Nurse Ayisha Mahama of Tamale buried two children for want of a heart operation. Accra's heart unit, the only one, answers the Congress: 'You ask four of our eleven surgeons. Seven do half the work. We will teach anyone. We will not be dismantled politely.'"
 - *Answers:* A*: The unit stays whole and trains twelve northerners. The north waits six years. B: Send the four. Tamale operates next year; Accra's waiting list doubles. C: Northern patients come south by train, with companion, bed and hostel. Accra's list lengthens. D: The whole unit works at Tamale three months yearly. Accra's theatre shuts.
 - *For:* A: the team is the instrument, and breaking the only one in the country gives the north a quarter of nothing. B, Mahama: a child with a hole in the heart cannot wait six years for a principle about teams. C: move the patients and not the surgeons, while the twelve are trained. D: the surgeons are right about teams, and the Congress is right about the north.
 - *Odds:* needs care free and on time in the south, and a waiting list in the north.
 - *Later:* A: six years of northern children who go without. B: 300 operations a year in the north. Two of Accra's seven ask to leave: possible. C: 400 northerners a year are operated on; train seats and hostel beds are taken, and Accra's own patients wait longer, since the list is shared by need. An emergency cannot travel 600 kilometres, and Mahama still buries some. D: the team stays a team. Accra's emergencies go to Kumasi for three months.
 - *Other time:* **Early: cannot happen.** The unit is short of nurses, and the news is who left. **Stuck: becomes news.** The four went north, and two came back.
+- *Also settled by:* a heart theatre built at Tamale and a team trained for it, begun six years before.
 - *Why here:* the public heart centre at Korle Bu is the only one in the country equipped for open-heart surgery. Thousands of Ghana's nurses left for work abroad between 2022 and 2024 [W6]. How doctors are spread between south and north was not checked. The north's voice and answer C are the owner's.
 
 ---
@@ -433,6 +452,7 @@ The seat's contradiction is that its harvest eats its forest. The others need it
 - *Odds:* certain once in the first three years, on any road where forest was cleared within ten.
 - *Later:* A: clearing slows where inspectors reach. Valdir joins the road blockade when Brandão calls one: likely. B: forty neighbours clear a little more before they apply. C: Brandão raises his price for a season, then burns a lorry: possible.
 - *Other time:* **Second time (nearing), full card:** "Novo Progresso. Forest has closed over half of Valdir Antunes's old pasture, and he is paid to keep it. His son Wesley wants to clear ten hectares of it for cacao under shade trees: 'It is still trees.' The neighbours are waiting to hear the answer." A*: Refuse. Wesley leaves for Santarém, and the plot loses its young hands. B: Cacao on open pasture only: he plants shade from nothing, six years to a crop. C: Allow the ten hectares. Forty neighbours apply within the month. *Later:* A: the forest stands and the road grows old. B: he does it, and tells everyone what it cost. C: the regrowth along the road is thinned by a third. **Stuck: becomes news.** Brandão's grandson has the lorry.
+- *Also settled by:* a slaughterhouse built on the forest road.
 - *Why here:* ranchers and land grabbers along this road set the "day of fire" of August 2019, and clearing went on: a landowner was arrested at kilometre 46 in 2025 [L1]. The followers are the settlers told to stop clearing (brief 25). The door is the lorry, the good is a price for calves.
 
 **L2. Four roofs in five** (early, dice, H; a request) "Baracoa, Cuba. The hurricane took four roofs in five. The province moved 700,000 people beforehand and lost nobody. Across the strait, Haiti's south coast had no warning and counts hundreds dead. Haiti asks for Cuba's medical brigade and roofing crews. Baracoa's own people are sleeping in its schools."
@@ -441,6 +461,7 @@ The seat's contradiction is that its harvest eats its forest. The others need it
 - *Odds:* a major hurricane on the eastern provinces, 1 year in 6. Only the harm moves.
 - *Later:* A: Haiti's delegates remember who had roofing crews. B: Baracoa's children lose a school term, and its council is recalled: possible. C: sixty die on the crossing or waiting for it: possible. Guantánamo's own sick wait.
 - *Other time:* **Nearing: becomes news.** Both coasts had the warning, and both lost roofs and nobody. **Stuck:** dealt as written.
+- *Also settled by:* roofing crews sent to Baracoa from other provinces, which frees its own for Haiti.
 - *Why here:* in October 2025 a hurricane crossed Santiago de Cuba after about 735,000 people were moved, with no early deaths reported in Cuba and at least twenty-five in Haiti [L2]. The seat is proud of its doctors (HISTORY.md, section 7).
 
 **L3. Block C** (early, story, H; a crack) "Muzema, Rio de Janeiro. A gang of former policemen built these six-storey blocks without an engineer and sold flats. Block C has a crack a hand wide. Rosângela Pires paid eight years for her flat. The gang's man says the council wants the land, and he will mend it."
@@ -449,6 +470,7 @@ The seat's contradiction is that its harvest eats its forest. The others need it
 - *Odds:* certain once in the first four years, where a band built and sold homes.
 - *Later:* A: nobody dies. The gang houses twenty of the families by evening, and tells the rest who put them out. B: it holds through the tests: likely. C: people who never paid a gang wait longer, and say so.
 - *Other time:* **Second time (stuck), full card:** "Muzema. Block C was emptied twenty years ago, 'for a season'. Its families are still in the school. The housing chair, in his third term, reports their flats 'out to tender'. The gang's sons have reopened block C and let rooms. Rosângela Pires has moved back in." A: Empty it again: 200 hands, and the families go back to the school. B*: Leave them there and build the promised flats: 300 builders taken from other wards. C: Recall the chair, and build nothing until inspectors have read every tender: a year. *Later:* A: she moves back in a third time. B: the crack is still there. C: the chair loses: likely, and the tenders name his brother-in-law. **Nearing: cannot happen.** The blocks were replaced.
+- *Also settled by:* ninety-six flats built in the district beforehand.
 - *Why here:* on 12 April 2019 two blocks built and sold by a militia collapsed in Muzema, killing twenty-four. Such militias, made up of former police, became large builders in Rio's west [L3]. They are this seat's reaction in HISTORY.md, 7b. The door is a flat.
 
 **L4. Salt and water** (early, story, M; two resolutions) "Salinas Grandes, Argentina. The world wants lithium, which lies in the brine under this salt flat. Pumping would dry the wells of thirty-three Kolla communities, who own it. Their assembly voted no. The lithium workers' union nearby calls that a veto over every bus on Earth."
@@ -457,6 +479,7 @@ The seat's contradiction is that its harvest eats its forest. The others need it
 - *Odds:* certain once in the first six years.
 - *Later:* A: the communities trust the next office that comes. Three seats ask why their buses wait on one basin. B: the first well drops in the third year: possible, and both sides say they warned us. C: it works at half the hoped yield: likely.
 - *Other time:* **Nearing: cannot happen.** Lithium is recovered from old batteries. **Stuck: becomes news.** The pumps ran, and the communities' own measurements are the only ones.
+- *Also settled by:* a works for batteries that need no lithium, built elsewhere.
 - *Why here:* thirty-three Kolla and Atacama communities of this basin have fought lithium pumping in the courts since 2010, over water, and wrote their own rules for being consulted [L4]. Needs a Kolla reader.
 
 **L5. The old line** (nearing, story, H; a vote and an answer) "Querência, Brazil. The world needs less soya, and a third of these fields are due back to forest. The soya co-operative voted to keep planting: 'We feed people.' Downstream the Kisêdjê once moved their village away from the spray. Their answer: 'You are fed. Now stop.'"
@@ -488,6 +511,7 @@ The seat's contradiction is that its harvest eats its forest. The others need it
 - *Odds:* an eruption with flows, 1 year in 4. One alarm in three is followed by a flow.
 - *Later:* A: nothing comes down, two times in three, and the next order is obeyed by fewer. B: they leave in time: likely. C: half sell the new houses within five years and go back up.
 - *Other time:* **Early:** dealt as written without C: there are no new houses. **Stuck:** dealt as written, and the shelter's stores are short.
+- *Also settled by:* drying yards and a guarded store built on the plain before the harvest.
 - *Why here:* the flows of 3 June 2018 buried San Miguel Los Lotes; whether it was warned is disputed. Survivors were rehoused on the plain at La Dignidad, where heat and poor water led some to sell. In August 2026 evacuated families went home during new activity [L8]. Theft from emptied houses is reported.
 
 **L9. Twelve on the list** (stuck, story, H; a night nurse's note) "Guantánamo, Cuba. The clinic's staff list shows twelve doctors. Five are here. Seven have been 'on mission abroad' for nine years, and their posts cannot be filled while they are listed. Nurse Yudelkis Ferrer runs the night ward alone. The hosts abroad say they cannot spare the seven."
@@ -496,6 +520,7 @@ The seat's contradiction is that its harvest eats its forest. The others need it
 - *Odds:* where doctors were lent in the first years. Mark: records that differ from the ground.
 - *Later:* A: the night ward has a doctor by summer, and two host councils protest in the Congress. B: Ferrer leaves nursing in the third year: possible. C: four stay abroad: likely.
 - *Other time:* **Second time (early), full card:** "Havana. Forty regions ask for Cuban doctors. The health workers' union moves that no brigade leaves a district short of its own family doctors. The Party's committee answers: 'In 1963 half our doctors had fled, and we still sent a brigade to Algeria.'" A: The union's floor: six thousand fewer doctors go abroad this year. B*: Send as asked. Nine hundred clinics at home open on alternate days. C: Send teachers and build medical schools abroad: ten years to the first graduates. *Later:* A: the clinics at home hold, and children elsewhere die of what a doctor treats. B: the pride is kept and the stuck card is sown. C: slow, and it lasts. **Nearing: cannot happen.** Every seat trains its own.
+- *Also settled by:* a medical school built years earlier where the seven serve.
 - *Why here:* Cuba's registered doctors fell from 106,131 in 2021 to 71,635 at the end of 2025, and thousands of family clinics closed [L9]. The brigade to Algeria in 1963 is from general knowledge. The sources are mostly hostile to the Cuban state; the figures are its own.
 
 **L10. The roll** (stuck, story, G; a notice on a door) "A land commune in the Mixteca, Oaxaca. Its roll has 212 members. Ninety are dead or gone north, so it has not met lawfully in years. The young who farm, and shared the water through the drought, have no vote. Now eleven men are home from California, wanting their fields."
@@ -526,6 +551,7 @@ The seat's contradiction is the workshop of the world: lead or level? The others
 - *Odds:* certain once in the first three years, in any city with towers sold unbuilt.
 - *Later:* A: the firm's petition gets four thousand names. B: the firm has nothing to offer, and "I paid" is an argument in every housing list. C: the tower is finished by autumn, and three other sites stand still for want of cement.
 - *Other time:* **Second time (nearing), full card:** "Zhengzhou. Tower nine's building crew has waited thirty years for its own flats, and the cement has come at last. Beira's port in Mozambique, flooded twice, asks for that cement and the crew's pump fitters, for a sea wall. Bricklayer Geng says his crew always comes second." A*: Cement and fitters to Beira. The crew waits two more years. B: The crew's flats first. Beira's wall waits through two more storm seasons. C: Half each. The crew is housed in four years, and Beira gets half a wall. *Later:* A: the wall holds, and six of the crew leave building for good. B: the port floods again: 1 in 3. C: the half wall is overtopped: possible, and both are angry. **Stuck: becomes news.** The forty families are still without lifts.
+- *Also settled by:* a cement train and a crane sent to the site.
 - *Why here:* Zhengzhou was the centre of the 2022 refusal to pay mortgages on unfinished flats, and buyers moved into bare towers. The city later bought some 100,000 unsold flats [C1]. The savers who lost flats are whom the reaction recruits (HISTORY.md, 7b). The door is a building, the good is cement.
 
 **C2. The winter file** (early, story, H; two requests) "Shenyang. In the old power's last winter, 312 people were held without a hearing. Deputy Tang, who signed, still has his desk. The Party's discipline committee wants to judge him itself. Tang calls anything else 1967 again. Wen Xiuying, held forty-one days, wants an elected court, in the open."
@@ -542,6 +568,7 @@ The seat's contradiction is the workshop of the world: lead or level? The others
 - *Odds:* a great earthquake on Taiwan's east coast, 1 year in 20. Only the harm moves.
 - *Later:* A: Taiwan's own crews reach the gorge on the third day, and some there have died: likely. B: they are out by morning. Leaflets call it the landing. C: Japan's crews come, and the mainland's delegates feel it.
 - *Other time:* **Nearing: becomes news.** Taiwan asks, the engineers come, and they leave on the day stated. **Stuck:** dealt as written, and the leaflets are already printed.
+- *Also settled by:* heavy helicopters and rescue crews of Taiwan's own, built up beforehand.
 - *Why here:* after the Hualien earthquake of April 2024, Taiwan declined the mainland's offer of help; it has taken money after past quakes and never rescue teams [C4]. The compact and the vote of 2035 are the owner's ruling.
 
 **C5. Twelve hours** (early, story, M; a vote) "Suqian, Jiangsu. The solar works runs two shifts of twelve hours, and six regions wait for its panels. The cell shop has voted, 1,900 to 300, for eight hours next month. Branch secretary Hu says dark villages abroad have no vote in Suqian. The shop says neither have its children."
@@ -550,6 +577,7 @@ The seat's contradiction is the workshop of the world: lead or level? The others
 - *Odds:* certain once in the first five years, in any works the world is waiting on.
 - *Later:* A: the panels ship. A fifth of the shop leaves within the year, and the vote is remembered. B: three regions say the workshop of the world has gone home early. C: output is back in eight months, and the first batches fail in the field: possible.
 - *Other time:* **Second time (nearing), full card:** "Suqian. The day is five hours, and the world has more panels than roofs. The works is asked to halve its output. The cell shop votes to run every line and store the panels: 'We do one thing better than anyone alive.' Hu, retired, sweeps the yard outside, loudly." A*: Halve it. Three thousand retrain as fitters and work abroad for two years. B: Run on: silver, glass and power for a warehouse of panels. C: Turn half the lines to taking old panels apart: a year idle, 600 fitters. *Later:* A: the best cell makers alive are putting up brackets in Niger. B: the warehouse fills in fourteen months. C: it is dirtier work, and the shop votes on that too. **Stuck: becomes news.** The shifts are twelve hours.
+- *Also settled by:* a second solar works built in another province or abroad.
 - *Why here:* the world's solar panels are mostly made here; modules are made at Suqian. In the real 2025 the industry had twice the capacity the world installed and shed a third of its staff [C5]. Twelve-hour shifts in these works were not confirmed by search.
 
 **C3. White winter** (nearing, dice, H; a request) "Arkhangai, Mongolia. Nobody here is poor now, and the herds have doubled. This winter ice sealed the grass, and seven million animals are dying. Herder Tsetsegmaa asks for lorries to take her last animals to reserve pasture in Bulgan. Bulgan's herders say their grass is counted to the last sheep."
@@ -558,6 +586,7 @@ The seat's contradiction is the workshop of the world: lead or level? The others
 - *Odds:* an ice winter, 1 year in 5 and rising. The harm grows with the herd.
 - *Later:* A: half the animals are saved, and the herd is back in four years with the same grass. B: Bulgan asks who will send lorries for Bulgan. C: the steppe recovers in ten years. Ulaanbaatar's edge gains forty thousand people.
 - *Other time:* **Early:** dealt as written without C: nobody can be paid to keep fewer. **Stuck:** dealt as written, and the wagons are late.
+- *Also settled by:* fodder stores built and filled in each province in good years.
 - *Why here:* the winter of 2023 to 2024 killed between five and seven million animals. Mongolia's herd has more than doubled in thirty years, to over sixty million, and herders who lose animals move to the capital [C3]. The reserve pasture in Bulgan was not confirmed by search.
 
 **C6. Fifty years of concentrate** (nearing, story, H; a demand) "Erdenet, Mongolia. For fifty years this mine has sent copper concentrate south and bought back wire. Its council asks for a smelter. The smelter at Baotou replies that a second halves the work of the first, and that Erdenet lacks water. Erdenet's delegate, Batbayar: 'We found water for your concentrate.'"
@@ -643,6 +672,7 @@ The seat's contradiction is that it must be the first to leave what it lives on.
 - *Odds:* a dry year on both rivers, 1 in 4 and rising. Double if the year before was dry.
 - *Later:* A: Basra drinks. Urfa's delegates ask what the downstream will give in a wet year. B: the hospitals fill, and Basra remembers who kept the water. C: the barrier holds from the third summer, and the marshes above it change.
 - *Other time:* **Nearing: becomes news.** The barrier holds, and the releases are agreed each spring. **Stuck:** dealt as written, and nobody in Basra expects an answer.
+- *Also settled by:* the barrier across the river mouth built in an earlier, wetter year.
 - *Why here:* in September 2025 salinity in central Basra reached 29,000 parts per million, the worst in 89 years by the ministry's account, for want of releases upstream; a barrier was under study [M4]. Naming Turkey's dams is from general knowledge.
 
 **M5. The gate at Abadan** (nearing, story, H; a vote) "Abadan, Iran. The refinery is due to close this year, the first of the great ones. Its council has voted to keep running. Reza Karimi, at the gate: 'In 1978 we shut this plant and the Shah fell. We will say when it shuts again.' Nine thousand people work there."
@@ -651,6 +681,7 @@ The seat's contradiction is that it must be the first to leave what it lives on.
 - *Odds:* needs five goals held, and a closing date reached.
 - *Later:* A: the council obeys under protest: likely. If it does not, the choice is troops at a gate our own history honours. B: the tenth becomes a fifth within three years: possible. C: Ras Tanura and Basra vote the same within the month.
 - *Other time:* **Second time (early), full card:** "Abadan, the first year. The world still needs fuel and the refinery runs flat out. It is ninety years old, and the fumes are in the houses. The crew asks for a six-hour day. The plan wants every barrel until the solar fields are built." A*: Every barrel, eight hours, for three years. The crew's lungs pay for it. B: Six hours now: a quarter less fuel, and tractors elsewhere stand still. C: Six hours and a fourth shift: two thousand learners in a plant that punishes mistakes. *Later:* A: the fuel arrives, and the vote in the nearing card is sown. B: the harvest in two regions is late. C: a fire in the second year: possible. **Stuck: becomes news.** The closing date has moved five times.
+- *Also settled by:* new works built in Abadan before the date, with posts for the nine thousand.
 - *Why here:* the strike of Abadan's refinery workers from October 1978 was a fatal blow to the monarchy. The plant refines about half a million barrels a day [M5]. The seat's contradiction is CAMPAIGN.md's.
 
 **M6. Sweet water** (nearing, story, M; two letters) "Egypt. Bread is plentiful, and desert farms west of the Delta grow a third of the wheat on Nile water lifted by canal. In Kafr el-Sheikh, by the sea, Umm Hassan's rice field is white with salt: too little river remains. The desert engineers call the Delta a museum."
@@ -659,6 +690,7 @@ The seat's contradiction is that it must be the first to leave what it lives on.
 - *Odds:* needs the food goal held, and the sea a hand higher.
 - *Later:* A: sixty thousand desert workers want to know what they built. B: a million people leave the northern Delta over twenty years. C: both limp, and the walls are finished when the sea is higher again.
 - *Other time:* **Early: cannot happen.** Every field is short. **Stuck: becomes news.** Umm Hassan farms fish.
+- *Also settled by:* desalting plants on the coast for the desert farms.
 - *Why here:* fields near Mutubes in Kafr el-Sheikh are salting as the sea rises, and farmers say Nile water and silt once kept the salt in check [M6]. The desert farms' water was not confirmed by search.
 
 **M7. One queue** (nearing, story, G; a line of joy) "Jubail. The water plant's canteen has one queue. Rafiq Mia has stopped noticing. Faisal al-Dossari noticed for a year, and then stopped."
@@ -674,6 +706,7 @@ The seat's contradiction is that it must be the first to leave what it lives on.
 - *Odds:* a hatching after cyclone rain, 1 year in 8.
 - *Later:* A: no swarm. The honey is gone for ten years, and Bamatraf's sons leave. B: a swarm crosses to Somalia: likely, and their delegates learn why. C: a small swarm flies. The teams must return for three seasons.
 - *Other time:* **Early:** dealt as written without B: there are no lorries. **Stuck:** dealt as written, and the spray aircraft is unserviceable: A is locked.
+- *Also settled by:* lorries sent for the hives at the first locust report, a fortnight earlier.
 - *Why here:* Hadramawt is Yemen's first honey province. In 2020 Yemen's locust centre held back from spraying for fear of killing bees, and spraying in Ethiopia in those years is blamed for the loss of billions [M8].
 
 **M9. Three signatures** (stuck, story, H; a blank form) "Tripoli, Lebanon. Every order of the power board needs three signatures, one director from each community. It was an emergency rule, for a year. One of the three is always absent, so the board orders nothing. The city has six hours of power. Generator owners sell the rest."
@@ -698,6 +731,7 @@ The seat's contradiction is that it must be the first to leave what it lives on.
 - *Odds:* where the seat's own closing date has passed. Mark: an emergency term renewed.
 - *Later:* A: a hard winter in the north, and its delegates say this region broke the grid. B: the sixteenth is asked for in advance. C: it holds if the north builds its half: possible.
 - *Other time:* **Early: cannot happen.** The pumping is in the plan. **Nearing: cannot happen.** The field is shut.
+- *Also settled by:* solar fields and heat stores built for the northern cities before the tenth year.
 - *Why here:* in 2015 the people of In Salah protested for months against gas drilling that threatened the deep aquifer all their water comes from. Algeria sent Europe some forty billion cubic metres of gas in 2025 [M11].
 
 ---
@@ -712,6 +746,7 @@ The seat's contradiction is core and periphery in one seat. The others need its 
 - *Odds:* certain every year until the co-operative has food land or a store.
 - *Later:* A: the lease is refused. Panay and Cebu eat less, and say so. B: the lease is signed at night in half the co-operatives. C: the first food crop comes after this dead season, and the mill runs short.
 - *Other time:* **Second time (stuck), full card:** "Negros. The register lists 212 co-operatives on the old estates. Most have leased the land back to its old family, and cut cane for a wage. Their chairmen have held office since the handover. Each has a new house. The family's guards are back at the mill gate." A: Cancel every lease and recall every chairman: 600 militia, and the guards will shoot. B*: Leave the leases, and audit the chairmen: forty inspectors. The cane is cut for wages. C: Rice for the dead months first, then a vote on each lease: 900 wagons. *Later:* A: the land is back, and eleven people are dead: possible. B: nine chairmen go, and the family stays. C: half vote to end the lease: likely. **Nearing: cannot happen.** There is no dead season.
+- *Also settled by:* a rice store built on Negros and filled after the harvest.
 - *Why here:* Negros cane workers go hungry in the months between planting and harvest, and landlords' credit carried them. By one union's count seven tenths of the cane land given out in land reform was leased back to its old owners [P1]. Landed clans with private armies are this seat's reaction (HISTORY.md, 7b). The door is a sack of rice.
 
 **P2. Sand** (early, dice, H; an offer) "Funafuti, Tuvalu. The year's highest tide came over both shores and met in the middle, at the airstrip. Australia's council offers every islander a home in Queensland. Tuvalu's council replies, by its elder Lemisio Falani: 'We asked for sand. You have offered us Brisbane.'"
@@ -744,6 +779,7 @@ The seat's contradiction is core and periphery in one seat. The others need its 
 - *Odds:* needs five goals held, and a yard in the periphery ready to build.
 - *Later:* A: Subic launches in three years. Geoje's council says it was stripped. B: the Philippines' delegates use the word colony. C: a third go: likely. Subic gets the homesick, and Geoje keeps the settled.
 - *Other time:* **Second time (early), full card:** "Geoje, the first year. The migrant welders sleep in containers behind the dry dock, on two thirds pay, through a subcontractor. The yard committee, all Korean, votes them equal pay 'when output allows'. The welders have put down their torches on a gas carrier Mumbai is waiting for." A*: Equal pay and beds in the yard hostel now, out of the Korean crews' bonus. B: Hold to the committee's vote. The carrier is late until the strike breaks. C: Seat the welders on the committee first, then vote again: a fortnight's delay. *Later:* A: the carrier sails, and the Korean crews hold a meeting of their own. B: the conglomerate's old guards offer to clear the dock. C: the vote passes by two. **Stuck: becomes news.** The containers are still there.
+- *Also settled by:* a welding school at Subic, staffed from a third country.
 - *Why here:* foreign workers are about 15 to 23 parts in a hundred of Korea's shipyard workforce, hired mostly through subcontractors, and six in ten want to leave for the pay and conditions [P5]. A reopened yard at Subic was not confirmed by search.
 
 **P6. Hungry water** (nearing, story, M; Party to Party) "The Mekong. Laos sells power from its dams, which were built on debt. The dams hold back the silt. In Vietnam's delta the banks fall into the river, and on Cambodia's great lake nets come up light. Hanoi's Party writes to Vientiane's, comrade to comrade. Vientiane answers: you developed first."
@@ -752,6 +788,7 @@ The seat's contradiction is core and periphery in one seat. The others need its 
 - *Odds:* needs the power goal held downstream, and the delta losing ground for five years.
 - *Later:* A: Laos's schools and clinics are short for a decade. B: the delta shrinks behind its dykes. C: Vietnam and Cambodia pay for ten years, and their own plans slip.
 - *Other time:* **Early: becomes news.** Everybody needs the power. **Stuck: becomes news.** The letter is unanswered.
+- *Also settled by:* other power built for Laos's buyers, so that the sluices can open at no loss.
 - *Why here:* the Xayaburi dam has run since 2019. Water starved of silt eats the banks downstream, and catches on the Tonle Sap have fallen steeply, though sand mining shares the blame [P6]. Vietnam and Laos were already led by communist parties (HISTORY.md).
 
 **P7. Nena's list** (nearing, story, G; a line of joy) "Lahug, Cebu. Nena's shop list has no debts on it. She keeps the book anyway. Jun Abella still buys rice by the sack, and cannot say why."
@@ -770,7 +807,7 @@ The seat's contradiction is core and periphery in one seat. The others need its 
 - *Why here:* the inquiry into the fires of 2019 and 2020 found that Aboriginal people had not been supported to burn their country. Yuin elders have since led burns on the south coast, small ones, and workshops for the fire service that have not yet changed its practice [P8]. Needs a Yuin reader.
 
 **P9. Interim** (stuck, story, H; a register) "Okuma, Fukushima. The law said the soil scraped from the contaminated towns would leave this prefecture by 2045. It lies here still, under green sheeting, on former rice fields. The register says 'interim'. No other prefecture will take one lorry. Okuma's returned families ask which word the council prefers."
-- *Answers:* A: Say that it stays. Okuma's fields never come back, and a law is broken aloud. B*: Renew 'interim' for twenty years. C: Share it among all prefectures as road fill: 9,000 lorries a year, and forty-six fights.
+- *Answers:* A: Say that it stays. Okuma's fields never come back, and a law is broken aloud. B*: Renew 'interim' for twenty years. Okuma farms round the sheeting. C: Share it among all prefectures as road fill: 9,000 lorries a year, and forty-six fights.
 - *For:* A: a lie everybody can see through costs more than the truth. B: twenty years halves what the soil gives off, and makes sharing easier. C: every prefecture used that power, and the promise was made in all their names.
 - *Odds:* where a promise has a date and the date has passed. Mark: records that differ from the ground.
 - *Later:* A: Okuma's young families leave. Its council is the first in years to be believed. B: the same card in twenty years. C: nine prefectures refuse the lorries at the border.
@@ -791,6 +828,7 @@ The seat's contradiction is core and periphery in one seat. The others need its 
 - *Odds:* where a siege rule outlived the siege. Mark: an emergency term renewed.
 - *Later:* A: Luzon harvests. A cold summer here: 1 in 6, and then Pak is believed for a generation. B: the order is renewed, and Manila's delegate reads the store's tonnage aloud at the congress. C: Luzon is supplied by spring, and the shifts vote on the twelve hours after one winter.
 - *Other time:* **Early: cannot happen.** The siege ended last year and the store is still being filled. **Nearing: becomes news.** The store holds one season, and the ship to Luzon is on the timetable.
+- *Also settled by:* a fertiliser works built on Luzon.
 - *Why here:* builders sent by East Germany rebuilt bombed Hamhung and Hungnam between 1955 and 1962, and the Hungnam fertiliser works is central to the country's food [P12]. The famine of the 1990s is from general knowledge. The owner's main criticism of the present leadership here is its lack of internationalism; the card lets two workers argue it, and giving half is not costless. Needs a Korean reader.
 
 ---
@@ -821,6 +859,7 @@ The seat's contradiction is that it knows planning best, bad habits included. Th
 - *Odds:* a block condemned, 2 years in 3 and rising with each warm summer.
 - *Later:* A: the blocks hold. A smelter stoppage for want of repair steel: possible. B: shift crews quit after two seasons: likely, and output falls a fifth. C: two families to a flat for four winters.
 - *Other time:* **Nearing:** dealt as written. The world needs less nickel, and B has more friends. **Stuck:** dealt as written, and the note stays in a drawer.
+- *Also settled by:* new blocks built on rock before the thaw reached the old ones.
 - *Why here:* nearly six in ten of Norilsk's buildings are deformed by thawing ground, over a hundred blocks have been emptied, and the town began cooling the ground in 2021 [R3]. The street and the count are invented.
 
 **R4. A quarter kept back** (early, story, M; an argument) "Nizhny Tagil, Russia. The wagon works reports that it can build 600 wagons a month. Its old norm-setter, Zinaida Markovna, says 800, and that she hid the difference for thirty years. Director Ruslan Gataullin: 'Take 800 now, and by spring you will ask for 1,000.'"
@@ -869,6 +908,7 @@ The seat's contradiction is that it knows planning best, bad habits included. Th
 - *Odds:* certain when an emergency body outlives its term where a vote on leaving is due. Mark: an emergency term renewed.
 - *Later:* A: the south is short of power for a year. Ukraine votes to stay: likely. B: the vote goes to the leavers: possible. C: the plant runs well, and answers to no council.
 - *Other time:* **Early: cannot happen.** The reactors are cold and the command is new. **Nearing: becomes news.** The command ended on its date, and the lights did not flicker.
+- *Also settled by:* enough Ukrainian operators trained beforehand for the command to end with no reactor idle.
 - *Why here:* the Zaporizhzhia plant at Enerhodar has six reactors, was seized in March 2022 and has stood shut down since (general knowledge). Ukraine sits in this seat by its own decision with the right to leave, and Lenin warned that distrust "wears off and disappears only very slowly" (*Letter to the Workers and Peasants of the Ukraine*, 1919; HISTORY.md, 7).
 
 **R10. Behind the washery** (stuck, story, M, good; a confession) "Karaganda, Kazakhstan. A blizzard shut the railway for nine days, and the power station's bunkers were empty on the fourth. The town stayed warm. The mine had 40,000 tonnes stacked behind the old washery, on no book. Foreman Serik Abenov asks whether he is to be thanked or charged."
@@ -885,6 +925,7 @@ The seat's contradiction is that it knows planning best, bad habits included. Th
 - *Odds:* possible where one specialist has held a district's instrument for three terms. Mark: a post held three terms.
 - *Later:* A: the third figure falls between the two. B: he was right about the flasks: possible, and no radiologist will take the post. C: the milk is clean, and the wheat from the same fields is not asked about.
 - *Other time:* **Early: cannot happen.** The post is elected for the first time. **Nearing: becomes news.** The district has four radiologists, and they disagree in public.
+- *Also settled by:* a second radiologist posted to the district.
 - *Why here:* a test in 2016 found strontium in milk from a farm beside the Chernobyl zone at ten times the Belarusian limit, and the dairy disputed it; the Khoiniki dairy tests every delivery, and a Belarusian study reports no milk over the limit since 2023 [R11]. The two people are invented.
 
 ---
@@ -915,6 +956,7 @@ The seat's contradiction is that its good life was partly paid for by others. Th
 - *Odds:* a cold calm of a week or more, 1 winter in 3.
 - *Later:* A: the old are moved into warm halls. Some are not moved in time: possible. B: three continents count the cost of Brabant's warm fortnight. C: a dry spring: 1 in 4, and Norway rations.
 - *Other time:* **Nearing:** dealt as written. There is more storage, and the calm must last longer to bite. **Stuck:** dealt as written, and the reservoirs were already low.
+- *Also settled by:* heat stores and batteries built in Brabant in the years before.
 - *Why here:* in November and December 2024 cold, dark calms cut German wind power to about a hundredth of its record and sent prices to ten times the year's average [U3]. The only works that builds the most advanced chip-printing machines is at Veldhoven (general knowledge).
 
 **U4. Nine years to learn** (early, story, M; a resolution) "Stuttgart, Germany. The lathe works' council votes its fitters a skill supplement, a third above the common share. Lagos and Pune queue for these lathes. Jürgen Maier: 'To each according to his work. Ours takes nine years to learn.' The Lagos delegate asks who paid for the nine years."
@@ -955,6 +997,7 @@ The seat's contradiction is that its good life was partly paid for by others. Th
 - *Odds:* the gauge under 40 centimetres for a month, 1 summer in 3 and rising.
 - *Later:* A: the lathes arrive. Stranded passengers remember it at the next election. B: barges run at any level, and the salmon brought back since 1990 are gone. C: Pune's delegate asks what "ours first" means in German.
 - *Other time:* **Early:** dealt as written. **Stuck:** dealt as written, and the gauge is posted a week late.
+- *Also settled by:* a second freight track along the Rhine.
 - *Why here:* at Kaub a large barge carries about a quarter of its load when the gauge reads 75 centimetres, and far less below 40. The gauge fell to 25 centimetres in 2018 and lower in 2026 [U8]. A sill of rock sets the depth there (general knowledge).
 
 **U9. The cap** (stuck, story, H; a parcel) "Lampedusa, Italy. The limit on ferry places from Sfax was set for one season, while hostels were built. It has been renewed seven times. The hostels were not built, and small boats put out again. A fisherman, Calogero Brignone, sent the council what his net brought up: a child's shoe."
@@ -963,6 +1006,7 @@ The seat's contradiction is that its good life was partly paid for by others. Th
 - *Odds:* certain when a temporary limit on crossings is renewed past its third season. Mark: an emergency term renewed.
 - *Later:* A: the boats stop. Two school halls are attacked in the north: possible. B: sixty drowned in a season, counted this time. C: the last small boat sails in fourteen months.
 - *Other time:* **Second time (early), full card:** "Lampedusa. The coastguard's cutters are ours, and so are their crews. Eleven officers turned boats back in 2027, on orders. The rescue station is short of every trade they have. Survivors of one of those boats live in the hostel by the harbour, and have seen the crew list." A: Dismiss the eleven. The station runs at half strength for a season. B*: They serve under an elected crew, with a survivor on its board. Some survivors refuse. C: Try them: two years of hearings. Every former guard on the coast stops helping. *Later:* A: one rescue comes late: possible. B: four of the eleven resign rather than serve. C: three convictions, and a coast of closed mouths. **Nearing: cannot happen.** The ferry takes whoever comes.
+- *Also settled by:* the hostels built: beds for forty thousand.
 - *Why here:* in September 2023 about 11,000 people reached Lampedusa in four days, most from Sfax, and four wrecks in five days that August drowned about 131 [U9]. The drowned on its sea border are this seat's shame, and former border guards part of its reaction (HISTORY.md, 7 and 7b).
 
 **U10. Present: eight** (stuck, story, H; minutes) "Vaslui county, Romania. Minutes: 'Commune council, 21 seats. Present: 8. No quorum, fourteenth month. No candidate under sixty.' The commune's children are carers in Bologna and builders in Stuttgart. The eight ask that it be noted who has been washing Europe's parents."
