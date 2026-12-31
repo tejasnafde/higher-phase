@@ -66,6 +66,17 @@ Where the text below still says otherwise, this section wins until the text is r
   An office hardens only where several have been let go, and the map shows which.
 - **Xi Jinping and Kim Jong Un are named in the history** (owner, 2026-12-31). *Ruled.* His main criticism of both is **their lack of internationalism.** It is made in the
   history as our own criticism from the left. *Proposed:* it is also the live question of the China and Korea seats in play: what a country that built itself up owes to those that could not.
+- **The same problem may come up in several places** (owner, 2026-12-31). *Ruled.* Two regions can both have it, and players can compare how they answered.
+- **What happens to somebody who is removed from an office** (asked by the owner, 2026-12-31). *Proposed:*
+  **Required:** hand over keys, books and arms; a public hearing where they may answer; give back what was taken; train the successor; stay out of that post for a set time. A crime goes to an
+  open people's court, apart from the removal. They keep home, food, care, vote and an ordinary job at the same terms as others, and nothing falls on their family.
+  **Offered, never forced:** hear the people they wronged and mend it with them, study, teach what they know, and stand again when the time is up. The people they wronged are asked first.
+  **If the removal was wrong,** the name is cleared as widely as it was blackened, and the post is offered back.
+  In play: with no way back, officials cling to posts and hide their errors, which is how an office hardens. With too easy a way back, those who were wronged stop believing in recall.
+  Mao calls it curing the sickness to save the patient (*On the Ten Major Relationships*, IX).
+- **An event is settled by what happens on the map as well as by its answers** (proposed, from his question about the heart unit in Accra). The card names the need. If the player meets it in an
+  ordinary way, by train, building or order, the card closes and says so. *Example:* patients from the north travel to Accra by train with somebody from home, a bed and a hostel, while others are trained.
+  The price is seats, beds and a longer list in Accra, shared by need and not by address. Emergencies cannot travel.
 - **The history needs small moments throughout** that show scarcity teaching people to cooperate where it could have led to fascism, and leaders from every
   region, some of them real public figures (owner, 2026-12-31). *Ruled.* This ends the old rule that no living person appears.
 
