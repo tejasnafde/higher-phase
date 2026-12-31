@@ -41,7 +41,7 @@
 .head .value { display: block; font-size: calc(18 * var(--u)); } .head .value b { font-size: calc(20 * var(--u)); line-height: 1.05; }
 .head .unit { display: block; font-size: calc(14 * var(--u)); color: var(--dust); } .head .unit small { display: none; font-size: inherit; color: inherit; }
 .head .here { background: #2a3238; }
-.head .who { min-width: 0; margin-right: auto; } .head .who .label { font: 800 calc(19 * var(--u))/1.2 var(--head); color: var(--chalk); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; } .head .who .value { font-size: calc(16 * var(--u)); color: var(--dust); padding-top: 3px; }
+.head .who { margin-right: auto; } .head .who .label { max-width: 12em; font: 800 calc(19 * var(--u))/1.2 var(--head); color: var(--chalk); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; } .head .who .value { font-size: calc(16 * var(--u)); color: var(--dust); padding-top: 3px; }
 /* What an alert is about has a rule under it. What falls short carries a stamp, in the red of the plan table. */
 .head .loud { box-shadow: inset 0 -4px 0 var(--chalk); } .head .lacks { box-shadow: inset 0 -4px 0 var(--red); }
 .ui .head em.short { display: inline-block; margin-left: 7px; padding: 1px 6px; background: var(--red); color: var(--chalk); font-size: calc(15 * var(--u)); line-height: 1.15; vertical-align: 1px; }
@@ -57,6 +57,7 @@
 @media (min-width: 1800px) { .head .unit small { display: inline; } }
 @media (max-width: 1430px) { .head .tally { display: block; } .head .seats ul { display: none; } .head .seats { align-items: flex-start; padding-top: 7px; } }
 @media (max-width: 1660px) { .large .head .tally { display: block; } .large .head .seats ul { display: none; } .large .head .seats { align-items: flex-start; padding-top: 8px; } }
+@media (max-width: 1430px) { .large .head .cell { padding-inline: 5px; } }
 @media (max-width: 1240px) { .head { padding: 0 2px; } .head .cell { padding-left: 6px; padding-right: 6px; } .head .label { font-size: calc(14 * var(--u)); } .head .unit { font-size: calc(13.5 * var(--u)); } }
 
 /* The bar: one sentence, then the clock, what can be built and the desk. */
