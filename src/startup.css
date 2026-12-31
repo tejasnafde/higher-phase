@@ -9,8 +9,8 @@
 }
 .dawn canvas.printed { opacity: 1; }
 .dawn h1, .dawn + * .title h1 {
-  margin: 0; font: 900 min(8.25vw,14.66vh)/.86 'Golos Text', Arial, sans-serif;
-  letter-spacing: -.062em; max-width: 4em; color: #f4e9cf;
+  margin: 0; font: 900 min(7.95vw,14.13vh)/.97 'Golos Text', Arial, sans-serif;
+  letter-spacing: -.012em; max-width: 4em; color: #f4e9cf;
 }
 .dawn h1, .dawn + * .title .name { position: absolute; left: 6vw; top: 13vh; }
 .dawn h1::before, .dawn + * .title h1::before {
@@ -30,3 +30,11 @@
 .dawn + * .title .button { font-size: max(3.4vh, calc(22 * var(--u))); line-height: 1.12; }
 .dawn + * .title .button.on { background: #f4e9cf; box-shadow: -6px 0 #e03b28; }
 .dawn + * .title ~ .word { left: 6vw; }
+@media (max-height: 670px) {
+  .dawn + * .title .button { font-size: 3.7vh; padding-block: .55vh; }
+  .dawn + * .title .name p { padding-top: 1.6vh; font-size: 3.4vh; }
+  .dawn + * .title nav { bottom: 7vh; }
+}
+@media (max-aspect-ratio: 3/2) {
+  .dawn canvas { width: 75vw; height: 75vw; left: 76%; }
+}

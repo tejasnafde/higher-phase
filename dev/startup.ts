@@ -104,5 +104,6 @@ function tick(now: number): void {
   requestAnimationFrame(tick);
 }
 
+document.getElementById('first')?.remove();
 replay(query.get('choice') === '3' ? 3 : 1);
 requestAnimationFrame(tick);

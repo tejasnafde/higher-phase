@@ -76,17 +76,17 @@ export function startup(root: HTMLElement, short: boolean): Opening {
         sky.classList.add('arrived');
         settle = now;
       }
-      if (globe && (now - last >= 1000 / 24 || p !== previousProgress || (!whole && globe.whole))) {
+      if (!globe) return menu;
+      const changed = p !== previousProgress || whole !== globe.whole || !Number.isFinite(last) || quiet !== wasQuiet;
+      if (changed || (!quiet && now - last >= 1000 / 24)) {
         const seconds = Number.isFinite(last) ? Math.min((now - last) / 1000, 0.15) : 0;
         if (!quiet) longitude += seconds * (menu ? 0.9 : 1.6);
         const t = quiet || short || cut ? 1 : menu ? Math.min(1, (now - settle) / 850) : 0;
         const zoom = t * t * (3 - 2 * t);
-        if (!quiet || !wasQuiet || p !== previousProgress || !Number.isFinite(last) || whole !== globe.whole) {
-          globe.orbit.look(22 - zoom * 6, longitude, 4.34 + zoom * 0.47, true);
-          globe.illuminate(p);
-          globe.draw(seconds);
-          canvas.classList.add('printed');
-        }
+        globe.orbit.look(22 - zoom * 6, longitude, 4.34 + zoom * 0.47, true);
+        globe.illuminate(p);
+        globe.draw(seconds);
+        canvas.classList.add('printed');
         previousProgress = p;
         whole = globe.whole;
         wasQuiet = quiet;
