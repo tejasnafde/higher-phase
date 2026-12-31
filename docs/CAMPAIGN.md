@@ -29,7 +29,9 @@ Where the text below still says otherwise, this section wins until the text is r
   knowledge work in a few years. That closes the way up that kept a middle class loyal in the rich countries, a class no longer needed
   as a shield since the USSR is gone. Its people then compete for manual work, wages fall there too, and nobody is left who can buy what the
   kitchens and shops sell. The working class faces revolution or ruin. `HISTORY.md` puts war, hunger and a data-centre *crash* first. It must be rewritten round this.
-- **Machines are more than chatbots.** Brief 19 judged language models and said too little about world models and robots. To be redone as brief 19c.
+- **The machines' owners stay rich to the end** (owner, 2026-12-31). They sell to each other, to the rich and to the state while the rest are ruined. The banks,
+  landlords and shops fall, from unpaid debts. So the machines work, and the quarrel is over who owns them. In 2030 more of them are left working. *Ruled.*
+- **Machines are more than chatbots.** Brief 19 judged language models and said too little about world models and robots. Redone as `research/19c-robots-and-demand.md`.
   Care, teaching and governing grow under a plan. Under capital they do not, and the texts must not blur the two.
 - **No torture, shaming, punishment for family or jail without a court.** *Ruled.* **The courts are not liberal courts.** They are people's courts: elected, open,
   recallable, and they do not guard property. "Magistrates and judges were to be elective, responsible, and revocable" (Marx, *The Civil War in France*, III).
@@ -48,7 +50,7 @@ Where the text below still says otherwise, this section wins until the text is r
   emergency term that is renewed, or the same few swapping posts. The game must show which one it is.
 
 ## Waiting for the owner
-1. **How much machines can do differs from game to game,** and every world can be won without them. To be looked at again after brief 19c.
+1. **How much machines can do differs from game to game,** and every world can be won without them. Asked again 2026-12-31, after brief 19c, which proposes 5, 50 or 110 minutes a day by 2060.
 2. **The climate goal is that the planet is healing,** and not a return to 1.5 degrees.
 3. **Shading the sun** can be proposed and fought over. It never counts as healing.
 
