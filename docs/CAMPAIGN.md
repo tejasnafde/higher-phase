@@ -54,6 +54,11 @@ Where the text below still says otherwise, this section wins until the text is r
 - **Counter-revolution exists everywhere** (owner, 2026-12-31). *Ruled.* **Within:** old conditioning and lost trust, answered by re-education in the sense of
   schools, argument, example and shared work, inside the ruling above on courts and shaming. **Outside:** people with capital and resources who defend capitalism by force.
   The Restored stay in 2030 and are rethought as one local form of it. Brief: `research/25-counter-revolution.md`.
+- **Mass line, active participation, planning at the local level** (owner, 2026-12-31). *Ruled as a direction.* It is how plans get made in every system, so it cannot be
+  only a kind answer on an event card. *Proposed way to play it:* a plan is a draft until the place has worked on it. The place answers with what it knows (a well that is dry, a
+  crew that is missing, a better site), the player takes it in, refuses it with a reason, or tries it in one place first, and the result goes back to the people who spoke.
+  It costs hours and it slows the first years. Skipping it is faster now and leaves the plan blind to what nobody told it. Local bodies also start plans of their own.
+  Who has no free hours cannot take part, so the shorter day and shared kitchens are what make it real.
 - **The history needs small moments throughout** that show scarcity teaching people to cooperate where it could have led to fascism, and leaders from every
   region, some of them real public figures (owner, 2026-12-31). *Ruled.* This ends the old rule that no living person appears.
 
