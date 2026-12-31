@@ -136,6 +136,7 @@ The price was high. Thirty thousand died in the winter of the hostels. To draw p
 - **The lists.** Under the Cordon several port cities kept lists of suspected wreckers. About 40,000 people were held without a hearing. Most had done nothing. Some died in custody.
 - **Migrants left off.** Boards in Verona, Phoenix and Gauteng struck migrants from their lists in the winter of the hostels.
 - **Risings too early.** Istanbul and Santos rose in 2028 before the barracks were won, and were put down in days.
+- **Clinics.** Imported insulin, dialysis parts and cancer drugs ran out. Nobody had planned for it.
 - **Who was not asked.** The landless loaders at Sangrur were the first. In Ohio the first repair course went to people with diplomas, and train drivers who had been promised work recognised the names.
 - **Habits already set.** The women who cooked through the Mumbai strike still wash up after every ward meeting. The clerks have become permanent chairs.
 - **The dead.** The first Congress's commission puts the dead of the three years at nine to fourteen million, about one in thirty of them by arms.
@@ -153,6 +154,7 @@ System numbers are those of `DESIGN.md`.
 | **Trust begins low, and differs by place** | The Cordon taught secrecy. The seed, the lists and the hostels taught that a council can also take and lie. Lowest where seed was taken. Manual workers remember who came only when hungry | 5 |
 | **Keep something back** | Five months of siege in which a hidden sack fed a ward. Shaila still keeps one off the books | 5 |
 | **Armed bands** | See below | 7, 9 |
+| **The old files** | Police drone records and the leagues' lists survive | 7 |
 | **The drain stops in round one** | The Suspension stopped the interest. The Bridge kept coffee, cobalt and cloth sailing until 31 March 2030, and fuel and parts came back along it | 6 |
 | **One vote per delegation** | At Colombo the first draft weighed votes by tonnage, and three ports would have outvoted sixty. The ports settled on one each. A Congress may change the rule | Congress |
 | **Little carbon room** | About 150 billion tonnes of CO2 were left from 2027 for an even chance of 1.5 C [C1*]. Invented yearly totals of 40, 35 and 31 leave about 45 | 6 |

@@ -28,7 +28,7 @@ Where the text below still says otherwise, this section wins until the text is r
 - **The opening stays 2030.** His reason belongs in the history: language models, world models, robots and self-improving research displace
   knowledge work in a few years. That closes the way up that kept a middle class loyal in the rich countries, a class no longer needed
   as a shield since the USSR is gone. Its people then compete for manual work, wages fall there too, and nobody is left who can buy what the
-  kitchens and shops sell. The working class faces revolution or ruin. `HISTORY.md` puts war, hunger and a data-centre *crash* first. It must be rewritten round this.
+  kitchens and shops sell. The working class faces revolution or ruin. `HISTORY.md` was rewritten round this on 2026-12-31.
 - **The machines' owners stay rich to the end** (owner, 2026-12-31). They sell to each other, to the rich and to the state while the rest are ruined. The banks,
   landlords and shops fall, from unpaid debts. So the machines work, and the quarrel is over who owns them. In 2030 more of them are left working. *Ruled.*
 - **Machines are more than chatbots.** Brief 19 judged language models and said too little about world models and robots. Redone as `research/19c-robots-and-demand.md`.
@@ -265,7 +265,8 @@ ones running. The seat in Lima could have chosen either, years before.
 
 ## The world at the opening
 `HISTORY.md` tells how this came about, and each opening fact has an event behind it. Five months of siege taught people to hide stores and say little. Seed was taken by committees who meant well, and
-about 40,000 people were held without a hearing. That is why trust begins low, and lowest in the places where it happened. Bands stand where soldiers came home without work. The old deliveries sailed on under an
+about 40,000 people were held without a hearing. That is why trust begins low, and lowest in the places where it happened. Bands stand where soldiers came home without work, round the estates of the old owners' guards, and where the Restored hold ground:
+leagues of ruined managers, shopkeepers and small landlords who want 2025 back. The old deliveries sailed on under an
 agreement that ends on the first day of the game, so the drain stops in round one.
 
 Ten seats from brief 03 (or about sixteen). Each has something the others need, a contradiction no transfer can solve, and an early
@@ -276,7 +277,7 @@ success. This is where the branches sit.
 | North America | Grain, machines, research | Trust, public transport, labour it no longer imports | Use less while giving land back |
 | Europe | Machine tools, lithography, rail | Power, hands | Its good life was partly paid for by others |
 | Northern Eurasia | Metals, energy, planning experience | Homes and towns not built on oil and gas | It knows planning best, bad habits included |
-| China and Mongolia | The largest works, solar, rail builders, chips from Taiwan (proposed) | Clean power, rest | Workshop of the world: lead or level? |
+| China and Mongolia | The largest works, solar, rail builders, chips from Taiwan | Clean power, rest | Workshop of the world: lead or level? |
 | South Asia | Hands, science, peasant organisation | Water, homes, kitchens | Women's hours and Dalit skill locked away |
 | Pacific Arc | Ships, chip tools and materials, rice | Safe coasts, land for food | Core and periphery in one seat |
 | West Asia and North Africa | Energy skill, sun, ports | Water, food | It must be the first to leave what it lives on |
@@ -286,7 +287,8 @@ success. This is where the branches sit.
 
 ## The first year gives and takes at once
 **What can be shared out without building anything:** idle homes, second and summer homes, food that was destroyed to hold a price, drawings that were secret, idle
-plant, and the hours of people who worked at advertising, speculation and arms.
+plant, and the hours of people who worked at advertising, speculation and arms. Machines had already put many of the first two out of work by 2028,
+so the gift there is people without a post more than hours set free.
 
 **What breaks in the same months:** the drain stops. The former core loses labour it never counted, between 52 and 85 percent of its own hours (brief 10; the
 setup says which figure was chosen). Regions that lived from one export lose their buyer and their fuel, spare parts and fertiliser with it. And a finance clerk does not become a
