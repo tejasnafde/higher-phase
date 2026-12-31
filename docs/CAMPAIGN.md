@@ -67,8 +67,9 @@ Where the text below still says otherwise, this section wins until the text is r
 - **Xi Jinping and Kim Jong Un are named in the history** (owner, 2026-12-31). *Ruled.* His main criticism of both is **their lack of internationalism.** It is made in the
   history as our own criticism from the left. *Proposed:* it is also the live question of the China and Korea seats in play: what a country that built itself up owes to those that could not.
   **The two are not alike** (owner, 2026-12-31). The DPRK's failing is far easier to understand: it is isolated, with no leverage beyond threats and no goodwill to draw on. China has great leverage,
-  goes on selling cheap goods, and does not use its reach to build a counter-culture either. *Proposed in play:* China can open its films, games, platforms and schools as a common stage for
-  other peoples' work, which moves habits and trust abroad and gives up some say at home about what is shown.
+  goes on selling cheap goods, and does not use its reach to build a counter-culture either. **China can make revolutionary films, music, games and
+  news and publish them everywhere, and this costs it no say at home** (owner, 2026-12-31, against the lead's first proposal). *Proposed around it:* any seat can do it; it costs studio hours, translators and
+  screens; it wakes hope and questions that are already there, and people then ask the sender for deeds. Published while the sender's own acts say the opposite, it does little or turns against the sender.
 - **Russia's Communist Party is in the history without Gennady Zyuganov** (owner, 2026-12-31). *Ruled.* Its rail workers and members against the war join the soldiers' peace first, and the leadership follows months later. They are invented.
 - **The same problem may come up in several places** (owner, 2026-12-31). *Ruled.* Two regions can both have it, and players can compare how they answered.
 - **What happens to somebody who is removed from an office** (owner, 2026-12-31). *Ruled:*
