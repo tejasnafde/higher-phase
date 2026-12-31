@@ -1,6 +1,6 @@
 # 22b. Events by region: South Asia, Eastern and Southern Africa, North America
 
-**How to read this.** A first batch of 33 events for three seats, in the format of brief 22, which it extends and does not replace. Everything dated 2027 or later is invented, and so is every person. A star marks a real-world fact I did not look up; the list is at the end. Odds are guesses. Written 2026-12-31.
+**How to read this.** A first batch of 33 events for three seats, in the format of brief 22, which it extends and does not replace. Everything dated 2027 or later is invented, and so is every person. Three real-world facts were checked by web search and are sourced at the end. The rest is general knowledge. A star after an event's header means it holds one of the least sure facts, listed there. Odds are guesses. Written 2026-12-31.
 
 ## The shape
 
@@ -25,7 +25,7 @@ A stuck card always says which of the four marks called it. That is the owner's 
 
 **The header of each event** gives its time, its kind (*dice* for nature's, *story* for people's) and its tone: **G** good, **H** hard, **M** mixed. The answer marked * is what the council does alone. "Why here" is the test the owner set: if the event could be moved to another continent by changing the names, it was rewritten.
 
-**Counts.** 11 events a seat: 4 early, 4 nearing, 3 stuck. 8 are nature's dice or called by weather. 13 are good news, and 4 of those ask for nothing. Seven grow out of the history (S1, S3, S9, E3, E4, A2, A10).
+**Counts.** 11 events a seat: 4 early, 4 nearing, 3 stuck. 6 are nature's dice. 12 are good news, and 5 of those ask for nothing. Seven grow out of the history (S1, S3, S9, E3, E4, A2, A10).
 
 **Trust** is named by group in the "Later" lines and never counted.
 
@@ -47,7 +47,7 @@ The seat's contradiction is women's hours and Dalit skill locked away. It needs 
 - *Odds:* a hot March, 1 in 12 across Punjab, Haryana and western Uttar Pradesh, more as heat rises. The grain is thin only where wheat went in after 20 November, because the paddy came off late.
 - *Later:* A: small growers report true weights next year. B: thin grain is sold from the back of a tractor and leaves the books. C saves a tenth of the crop, and Madhya Pradesh's own late fields wait.
 - *Other time:* Nearing: half the paddy is gone, wheat is sown three weeks sooner and fills before the heat. The same March comes and is a line of news. Stuck: the same card. The rule book was not changed after the last time, and Gurmeet knows what the yard will say.
-- *Why here:* wheat after rice on one field is this plain's rotation, and the reason its wheat meets March.
+- *Why here:* wheat after rice on one field is this plain's rotation, and the reason its wheat meets March. In 2022 the limit of six in a hundred was raised to eighteen for Punjab and Haryana [W1].
 
 **S3. The seed train** (early, story, M) "Two wagons of seed wheat have stood at Jhanjharpur station for nine days. The Darbhanga committee sent them to repay what it took in 2028. Nobody from the villages has come. Ram Sagar Paswan says they will collect it when the people who took it come and say so under the banyan."
 - *Answers:* A: Send them: eleven committee members, forty villages, three rounds away from their posts. B*: Leave the wagons, with a notice. C: An elected court hears the taking, in the open, at Jhanjharpur.
@@ -68,7 +68,7 @@ The seat's contradiction is women's hours and Dalit skill locked away. It needs 
 - *Odds:* certain once, five years after the gates at Farakka are rebuilt to let fish through, if the fishers on the Padma downstream have kept the closed season too.
 - *Later:* hilsa at Prayagraj within ten years. Cooks in Kolkata dispute in print whether a fish caught so far upstream is worth eating.
 - *Other time:* Stuck: the fish pass was built in year six. It has been shut since a flood, on an emergency order from the navigation office that nobody renewed and nobody ended. The fish crowd below the barrage, and it is a full card: open the gates, or hear the office first.
-- *Why here:* one fish, one barrage (1975) and two countries of this seat.
+- *Why here:* one fish, one barrage (1975) and two countries of this seat. Before the barrage hilsa reached Prayagraj, and the catch was largest around Buxar [F1].
 
 **S6. Notice on the board** (nearing, story, G) "On the council board in a village near Jind: Pooja and Sandeep will marry on 14 February and ask for the use of the chaupal. Her family are Jats. His are Valmikis. The council gave it by thirty-one votes to four. The four say they will come, and eat."
 - *Answers:* none.
@@ -77,22 +77,22 @@ The seat's contradiction is women's hours and Dalit skill locked away. It needs 
 - *Other time:* Early: the same two are at Jind bus stand with one bag, and it is a hard card. A: a room and work in Rohtak today, which is what they asked for. B: twenty district delegates go to the village with them and stay a week. C*: an elected court sits in the village and hears every threat made. Their leaving counts as *forced* until they can visit. Stuck: the notice goes up and the council has had no quorum since harvest. They marry in Rohtak.
 - *Why here:* it touches a grief people there really have. Needs a reader from Haryana, and a second writer.
 
-**S7. The half canal** (nearing, story, M) "The Sutlej-Yamuna canal has lain half dug since 1990. Buffalo stand in it at Kapoori. Punjab grows a third of the paddy it did and its wells are rising, so Haryana has stopped asking for the water. Both councils want to know what to do with a ditch two hundred kilometres long."
+**S7. The half canal** (nearing, story, M)\* "The Sutlej-Yamuna canal has lain half dug since 1990. Buffalo stand in it at Kapoori. Punjab grows a third of the paddy it did and its wells are rising, so Haryana has stopped asking for the water. Both councils want to know what to do with a ditch two hundred kilometres long."
 - *Answers:* A: Fill it and give back the land: 2,000 hands, two rounds. B*: Leave it to the buffalo. C: Line it to carry monsoon overflow into the ground: four loads of cement.
 - *Odds:* needs groundwater rising for five years on both sides.
 - *Later:* C lifts wells around Ambala and Patiala in wet years, and is the first thing the two councils run together.
 - *Other time:* Early: the wells fall on both sides, each council claims the river, and two letters reach the Congress in one week. The honest answer is less paddy, which neither has asked for.
 - *Why here:* a real canal and a quarrel since 1982, which only less paddy can end.
 
-**S8. Two leagues, one yard** (nearing, story, G) "The mill lorry yard in SITE, Karachi, is empty after two now. The tape-ball league took it in March: forty teams, a tennis ball wound in electrical tape, stumps drawn on a wall. The women's league has thirty-one teams and nowhere flat. It asks for the same yard at the same hours."
+**S8. Two leagues, one yard** (nearing, story, G)\* "The mill lorry yard in SITE, Karachi, is empty after two now. The tape-ball league took it in March: forty teams, a tennis ball wound in electrical tape, stumps drawn on a wall. The women's league has thirty-one teams and nowhere flat. It asks for the same yard at the same hours."
 - *Answers:* A*: Alternate days. B: Pave the next yard: thirty builders, one round. C: Let the two leagues settle it, and print what they settle.
 - *Odds:* needs a day of five hours or less, and women's free hours within one of men's.
 - *Later:* C: they settle on mixed sides on Sundays, which no council member had thought of: possible.
 - *Other time:* Early: the yard is full until ten at night. The league plays in the road under a lamp, and the card is about a clinic window. Stuck: the yard is empty because the mill is short of cotton. The men play. The women's league folded when the kitchen closed.
 - *Why here:* tape ball is this city's own game.
 
-**S9. Only he can read it** (stuck, story, H) "Vinod Sawant has chaired the Thane ration committee for twenty-one years. He is elected unopposed each time, because the ledger is in his own system and nobody else can read it. On Monday he was in hospital and no grain moved. He is back, and asks who is going to learn."
-- *Answers:* A: Six people learn it beside him, on half shifts, for a year. B*: Elect him again. C: Forty former clerks rewrite the ledger so that any shift can read it. Rations run slow for two rounds.
+**S9. Only he can read it** (stuck, story, H) "Vinod Sawant has chaired the Thane ration committee for twenty-one years. He is elected unopposed, because the ledger is in his own system and nobody else can read it. On Monday he was in hospital and no grain moved. He is back, and asks who will learn."
+- *Answers:* A: Six people learn it beside him, on half shifts, for a year. B*: Elect him again. C: Forty former clerks rewrite the ledger so any shift can read it. Rations run slow for two rounds.
 - *Odds:* called by the mark "a post held three terms", where too few people were trained.
 - *Later:* A: the office rotates in two years, and he teaches. C finds eleven thousand names of the dead and a store nobody knew of: possible.
 - *Other time:* Early: he has chaired for fourteen months and is good at it. No card, only a line: "re-elected, unopposed". That line is the sign, shown twenty years ahead.
@@ -105,12 +105,12 @@ The seat's contradiction is women's hours and Dalit skill locked away. It needs 
 - *Other time:* Early: the same power at the same hour, as a request. The page is not yet written. Answer A then wins the farm women's trust. When stuck it only stops the loss.
 - *Why here:* this grid has spared its towns by watering its fields at night.
 
-**S11. Which side of the bund** (stuck, dice, H) "Manchar lake is a hand below the top of its bund. Sehwan lies on one side, and the villages of Bubak on the other. Flood Commissioner Abro has held his powers since the flood of {year}. He wants to cut the bund on the Bubak side tonight. He has cut twice before without asking."
+**S11. Which side of the bund** (stuck, dice, H) "Manchar lake is a hand below the top of its bund. Sehwan lies on one side, and the villages of Bubak on the other. Flood Commissioner Abro, in office since the flood of {year}, wants to cut on the Bubak side tonight. He has cut twice before without asking."
 - *Answers:* A*: Cut tonight. Bubak gets six hours and boats. B: Hold, and raise Sehwan's ring bund: 4,000 hands. It may fail. C, needs village flood committees: Bubak chooses where the cut goes, by dawn.
 - *Odds:* 1 in 15 in a monsoon round, after rain in the Kirthar hills. Double when the Indus runs high and the lake cannot drain.
 - *Later:* A: Sehwan is dry, Bubak loses its wheat sowing, and the landlords' men find listeners there. C: the villagers cut where the water runs back to the Indus soonest.
 - *Other time:* Early: the same water, and no commissioner. The council has never seen this lake full, and C is locked for everyone. Nearing: the committees exist, C is what the council does alone, and Abro's post ended years ago.
-- *Why here:* in 2022 this bund was cut on purpose, to save the town.
+- *Why here:* on 4 September 2022 this bund was cut to save Sehwan, and Bubak went under a metre of water [M1].
 
 ---
 
@@ -118,15 +118,15 @@ The seat's contradiction is women's hours and Dalit skill locked away. It needs 
 
 The seat's contradiction is an industrial enclave that can lift its neighbours or drain them. It needs light in villages and repair shops.
 
-**E1. House fourteen** (early, story, M) "The roses at Naivasha went to Amsterdam by air, and no plane has come since April. Forty thousand people work in the rose houses, most of them women. In house fourteen Wanjiru Kamau has planted tomatoes and sukuma wiki between the rows. The drip lines work. The lake is lower than it should be."
+**E1. House fourteen** (early, story, M)\* "The roses at Naivasha went to Amsterdam by air, and no plane has come since April. Forty thousand people work in the rose houses, mostly women. In house fourteen Wanjiru Kamau has planted tomatoes and sukuma wiki between the rows. The lake is lower than it should be."
 - *Answers:* A*: Vegetables for Nairobi in every house: two cold wagons a day. B: Close half the houses and leave the water in the lake. Homes and work in Nakuru for whoever wants them. C: The workers decide, house by house.
 - *Odds:* certain once, in the first year.
 - *Later:* A: greens in Nairobi through the dry months, and a low lake. B: the lake is back in six years, and the fishers at Karagita remember who was asked. C is slow, and keeps a tenth in roses for weddings and funerals.
 - *Other time:* Nearing: a line of news. House fourteen sent roses to Kisumu for a wedding. Nobody ordered it.
 - *Why here:* a whole lake town that grew one flower for another continent.
 
-**E2. Nine parts in a hundred** (early, dice, H) "Nine parts in a hundred of Lake Kariba's working water are left. Lusaka and Harare have power six hours a day. Chipo Banda, in the north bank control room, has two requests on her desk for the same four hundred megawatts. One is from the Copperbelt smelters. The other is from the hospitals and the water pumps."
-- *Answers:* A*: Pumps, clinics and homes. A third less copper for a year. B: The smelters. Their copper is owed solar fields by China and Mongolia within two years, if they sign. C: Draw below the line and hope for rain in November.
+**E2. Nine in a hundred** (early, dice, H)\* "Nine parts in a hundred of Kariba's working water are left. Lusaka and Harare have power six hours a day. Chipo Banda, in the north bank control room, has two requests for the same four hundred megawatts: the Copperbelt smelters, and the hospitals and water pumps."
+- *Answers:* A*: Pumps, clinics and homes. A third less copper this year. B: The smelters. The copper brings solar fields from China and Mongolia in two years, if they sign. C: Draw below the line and hope for rain.
 - *Odds:* a dry year on the Zambezi, 1 in 10, three times that in an El Niño year. How low the lake stands depends on what both banks drew in the two years before.
 - *Later:* A: the world is short of wire. B: two dark years, then solar at noon and Kariba kept for the evening. C is right two years in three. In the third both stations stop.
 - *Other time:* Nearing: the dry year comes at the same odds, noon runs on the sun, and the lake stays above half. In a wet year the floodgates open and people drive out to watch.
@@ -158,16 +158,16 @@ The seat's contradiction is an industrial enclave that can lift its neighbours o
 - *Odds:* certain once, when every household in Kakuma has a house, water and a vote.
 - *Later:* Kakuma sends its own delegate. She asks first for a secondary school.
 - *Other time:* Stuck: there are still tents on the north side. An office lists 61,000 people as "awaiting return" and has not asked one of them in twenty years. That is a wrong with a name, and a full card: close the list and enrol them where they live.
-- *Why here:* a camp that stood for sixty years.
+- *Why here:* a camp that stood for more than fifty years.
 
-**E7. Less water downhill** (nearing, story, G) "Johannesburg has mended its pipes and needs a fifth less water from Katse. Lesotho's council asks to keep the difference. 'Mamello Mokhethi farms at Mafeteng, where the maize fails two years in five. She has watched that water leave through a tunnel for most of her life."
+**E7. Less water downhill** (nearing, story, G)\* "Johannesburg has mended its pipes and needs a fifth less water from Katse. Lesotho's council asks to keep the difference. 'Mamello Mokhethi farms at Mafeteng, where the maize fails two years in five. She has watched that water leave through a tunnel for most of her life."
 - *Answers:* A*: Lesotho keeps it: a canal to Mafeteng, 900 builders, three years. B: Gauteng goes on drawing, and stores it against a dry year. C: Split it, and pipe the villages beside the lake first.
 - *Odds:* needs Gauteng's leaks mended.
 - *Later:* A: Mafeteng's maize holds in a dry year. C: the lakeside villages, which the dam passed by, get taps before anyone gets a canal.
 - *Other time:* Early: Johannesburg's pipes lose four litres in ten and there are no crews. Villages above the lake carry buckets past the dam wall. A hard card: 2,000 pipe fitters that Gauteng does not have, or go on drawing.
 - *Why here:* a mountain country's water runs by tunnel to the enclave.
 
-**E8. The hut in the vanilla** (nearing, story, G) "Voahangy is nine. She asked what the hut in the vanilla field at Sambava is for. Her grandmother slept in it for three months before every harvest, with a machete, and pricked the family's mark into each green pod. Nobody has slept there for six years. The goats use it."
+**E8. The hut in the vanilla** (nearing, story, G)\* "Voahangy is nine. She asked what the hut in the vanilla field at Sambava is for. Her grandmother slept in it for three months before every harvest, with a machete, and pricked the family's mark into each green pod. Nobody has slept there for six years. The goats use it."
 - *Answers:* none.
 - *Odds:* needs "mine first" gone to custom, and needs free for five years.
 - *Later:* nothing.
@@ -188,8 +188,8 @@ The seat's contradiction is an industrial enclave that can lift its neighbours o
 - *Other time:* Early: the same dust, and no promise yet. It is a request, and A competes with homes.
 - *Why here:* the gold dumps stand inside the city, beside the townships that were put there.
 
-**E11. The school moves again** (stuck, dice, H) "For the third time the lake has reached the school at Kampi ya Samaki. The relocation office moved it in year nine and in year sixteen, and has a flat site ready near the water. The Ilchamus elders have picked a ridge five kilometres from the boats. Teacher Lekirimpoto holds classes in the church."
-- *Answers:* A: Build on the ridge: sixty builders, two rounds, and a lorry for the boat crews. B*: The office's site. Likely wet within fifteen years. C: The ridge, and close the office. Its maps go to the elders.
+**E11. The school moves again** (stuck, dice, H)\* "For the third time the lake has reached the school at Kampi ya Samaki. The relocation office moved it in year nine and year sixteen, and has a flat site ready near the water. The Ilchamus elders want a ridge five kilometres from the boats. Teacher Lekirimpoto is using the church."
+- *Answers:* A: The ridge: sixty builders, two rounds, a lorry for the boat crews. B*: The office's site. Likely wet within fifteen years. C: The ridge, and close the office. Its maps go to the elders.
 - *Odds:* Lake Baringo rises 1 in 8 in a wet year. Called as a card by the mark "an emergency term renewed".
 - *Later:* C: the next move, if there is one, is decided in a week.
 - *Other time:* Early: the first move. There is no office, so elders and council choose together. Nearing: the lake rises at the same odds and the school is already on the ridge.
@@ -201,8 +201,8 @@ The seat's contradiction is an industrial enclave that can lift its neighbours o
 
 The seat's contradiction is to use less while giving land back. It holds most of the computing halls and much grain, and no longer imports the labour it lived on.
 
-**A1. Ten days at Salinas** (early, story, H) "Three thousand hectares of lettuce at Salinas must be cut in ten days. The crews from Michoacán and Oaxaca have gone home, or onto the six-hour boards in the cities. Six hundred former claims adjusters volunteered. They cut a third as fast, and two fainted on Monday. Lupe Herrera, who stayed, is showing them how to hold the knife."
-- *Answers:* A*: Lupe's people teach. Half the crop is lost. B: Ask Latin America for crews this season: same board, same vote, homes ready. C: Plough in two thirds and sow beans that a machine can cut.
+**A1. Ten days at Salinas** (early, story, H) "Three thousand hectares of lettuce at Salinas must be cut in ten days. The crews from Michoacán and Oaxaca have gone home, or onto the six-hour boards. Six hundred former claims adjusters volunteered. They cut a third as fast, and two fainted on Monday. Lupe Herrera, who stayed, is showing them the knife."
+- *Answers:* A*: Lupe's people teach. Half the crop is lost. B: Ask Latin America for crews: same board, same vote, homes ready. C: Plough in two thirds and sow beans a machine can cut.
 - *Odds:* certain once in the first two years, in every hand-cut crop.
 - *Later:* A: a school of cutting, and salad in Chicago two months a year. B needs that seat's signature, and is remembered as asked or as summoned. C ends the hardest stoop work in the valley.
 - *Other time:* Nearing: machines do the bending and people cut for four hours. Cannot happen. Lupe's school sends teachers to Yuma.
@@ -218,25 +218,25 @@ The seat's contradiction is to use less while giving land back. It holds most of
 **A3. Minus ten at Memphis** (early, dice, H) "The river gauge at Memphis reads minus ten feet. Two thousand barges are tied up between Cairo and Baton Rouge, loaded with maize and soya that the Convention owes to Mumbai and Mombasa. Captain Darnell Pickett can push fifteen barges where he pushed forty, each half full."
 - *Answers:* A*: Half-loaded tows: three times the crews and the diesel. B: Rail to the Gulf: forty trains a round, taken from steel. C: North through Duluth, before the Seaway freezes in December.
 - *Odds:* 1 in 9 an autumn. Double after a dry summer on the Ohio and the Missouri.
-- *Later:* grain that arrives when promised is the cheapest answer this seat has to the Cordon. Late, Mumbai plans without it.
+- *Later:* a delivery kept is a promise kept, the known cause of trust in the southern ports. Late, Mumbai plans without it.
 - *Other time:* Nearing: less maize is grown and it goes by wire-fed rail. The river falls at the same odds. The barges sit, and children walk out to Tower Rock.
 - *Why here:* the continent's grain goes down one river.
 
-**A4. The crew at Chilchinbeto** (early, story, G) "A line crew from Columbus has wired four hundred homes in Chilchinbeto chapter in six weeks. The Navajo utility asked for them, and the chapter fed them. Thirteen thousand homes are still dark. The crew wants to stay until spring. Ohio wants its linemen back before the ice."
+**A4. The crew at Chilchinbeto** (early, story, G)\* "A line crew from Columbus has wired four hundred homes in Chilchinbeto chapter in six weeks. The Navajo utility asked for them, and the chapter fed them. Thirteen thousand homes are still dark. The crew wants to stay until spring. Ohio wants its linemen back before the ice."
 - *Answers:* A*: Home on the day agreed. Forty Diné apprentices carry on, more slowly. B: Stay until spring. Ohio's outages last longer. C: The apprentices winter in Columbus on storm repair, and go home as crew chiefs.
 - *Odds:* needs a request from the nation's own utility. Nothing is sent that was not asked for.
 - *Later:* C: the Navajo utility wires the rest itself in four years.
 - *Other time:* Stuck: nine thousand homes are still dark in year 22. Crews came for three summers and stopped. The chapter has built its own solar and asks for wire only.
 - *Why here:* lines carried power from this land to Phoenix for fifty years, past these houses.
 
-**A5. Fences in Gove County** (nearing, story, M) "Gove County voted to take its fences down, 61 in 100. The irrigation wells gave out years ago. The Cheyenne and Arapaho council will bring four hundred buffalo and run the herd with the county. Marlene Zerr, seventy-one, voted yes. Her son grows dryland wheat next door and voted no."
-- *Answers:* A*: Fences down on the yes farms. A patchwork, with more fence than before. B: Wait a year, with the wheat farmers seated on the herd council. C: Return the title to the Cheyenne and Arapaho. Farms stay, by their leave.
+**A5. Fences in Gove County** (nearing, story, M) "Gove County voted to take its fences down, 61 in 100. The irrigation wells gave out years ago. The Cheyenne and Arapaho council will bring four hundred buffalo and run the herd with the county. Marlene Zerr voted yes. Her son grows dryland wheat and voted no."
+- *Answers:* A*: Fences down on the yes farms only, with more fence than before. B: Wait a year. Seat the wheat farmers on the herd council. C: Return the title to the Cheyenne and Arapaho. Farms stay, by their leave.
 - *Odds:* needs the aquifer spent and a first act of land returned elsewhere.
 - *Later:* C is the promise of 2030 kept in one county. Other counties ask whether they are next, some in hope.
 - *Other time:* Early: the wells still give a little, the county votes no, and nobody has yet asked the Cheyenne and Arapaho what they want.
 - *Why here:* the seat's contradiction, in one county.
 
-**A6. The oaks on Claiborne** (nearing, story, G) "The road on stilts over Claiborne Avenue came down in {year}, and oaks were planted where it stood. On Sunday the second line came up the avenue in their shade. Odell Fontenot is eighty-four. Her mother used to describe the old oaks, cut in the sixties. Odell walked the whole route."
+**A6. The oaks on Claiborne** (nearing, story, G)\* "The road on stilts over Claiborne Avenue came down in {year}, and oaks were planted where it stood. On Sunday the second line came up the avenue in their shade. Odell Fontenot is eighty-four. Her mother used to describe the old oaks, cut in the sixties. Odell walked the whole route."
 - *Answers:* none.
 - *Odds:* certain once, twelve years after the road is taken down.
 - *Later:* nothing.
@@ -271,7 +271,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Other time:* Early: fourteen hundred came to a hall that holds six hundred. The card was about loudspeakers in the car park.
 - *Why here:* the vote to seek power was taken in this city.
 
-**A11. Powell at 3,490** (stuck, dice, H) "Lake Powell stands at 3,490 feet. Any lower and the turbines at Glen Canyon take in air. The shortage order is in its seventh year and divides the river as in 1922. The river council, with the tribal nations and the delta on it, has not met since year nine. Phoenix has ninety days stored."
+**A11. Powell at 3,490** (stuck, dice, H)\* "Lake Powell stands at 3,490 feet. Any lower and the turbines at Glen Canyon take in air. The shortage order is in its seventh year and divides the river as in 1922. The river council, with the tribal nations and the delta on it, has not met since year nine. Phoenix has ninety days stored."
 - *Answers:* A*: Renew the order. Arizona's canal loses most. B: Rest the Imperial Valley's alfalfa for a year. C: Call the river council and be bound by its count.
 - *Odds:* a dry year on the upper Colorado, 1 in 4. Called as a card by the mark "an emergency term renewed".
 - *Later:* C: the nations with the oldest rights divide the water, and the delta, in another seat, signs.
@@ -281,11 +281,14 @@ The seat's contradiction is to use less while giving land back. It holds most of
 ---
 
 ## Not checked, and weak points
-- **Nothing here was looked up.** No web search was made. Every real-world fact is from general knowledge.
-- **Starred, least sure:** S2, that the 2022 limit for shrivelled grain was six in a hundred and was raised. S5, that hilsa once reached Buxar. S7, the canal's length. S8, that tape ball began in Karachi. S11, where the Manchar bund was cut in 2022. E1, the number of rose workers. E2, that the two banks overdrew Kariba. E7, Johannesburg's leak rate. E8, that pods were pricked with a mark. E11, why the Rift lakes rise. A4, the count of dark homes. A6, the year the oaks were cut. A11, that 3,490 feet is the lowest level for power.
+- **Three facts were checked by search, and only as search summaries:** the grain limit of 2022 [W1], hilsa at Buxar [F1], the cut at Manchar [M1]. Every other real-world fact is from general knowledge.
+- **Least sure:** S7, the canal's length. S8, that tape ball began in Karachi. E1, the number of rose workers. E2, that the two banks overdrew Kariba. E7, Johannesburg's leak rate. E8, that pods were pricked with a mark. E11, why the Rift lakes rise. A4, the count of dark homes. A6, the year the oaks were cut. A11, that 3,490 feet is the lowest level for power.
 - **Needs a reader from the place before release** (brief 22, rule 8): S3, S4 and S6 on caste; E3 on the hostels; E6 on Kakuma; A4, A5, A8 and A11 on the nations named. I am none of these readers. Family names carry caste and nation and were chosen from memory.
 - **The seats are unevenly covered.** South Asia has no event in Nepal, Sri Lanka or Bangladesh. Eastern and Southern Africa has none in Ethiopia or the Horn. North America has one in Canada and none in the Arctic.
 - **Seven events grow from the history,** where the hub's brief said two or three. Cut S9 and A10 first.
 - **The three "times" and their reads are proposals.** "Five of seven goals" and "year 20" were not run in the toy world. Odds, crews and loads are guesses and were not weighed against each other.
 - The years in the cards are fixed where the history fixes them. Elsewhere `{year}` must be filled.
 - No card was read aloud, translated, or tried with a controller.
+
+## Sources
+[W1] Press Information Bureau, Ministry of Consumer Affairs, Food and Public Distribution, 15 May 2022, https://pib.gov.in/PressReleasePage.aspx?PRID=1825532. [F1] "No silver sheen in the Ganga", Dialogue Earth, 15 April 2016, https://dialogue.earth/en/pollution/no-silver-sheen-in-the-ganga/; catch figures in *Down To Earth*, "Fishing in barraged waters". [M1] *Dawn*, "'Relief cut' on Manchhar dyke aggravates flooding in five Sindh UCs", September 2022, https://www.dawn.com/news/1708583. Inside the repo: brief 22, HISTORY.md, CAMPAIGN.md.
