@@ -132,6 +132,12 @@ Office machines come on top. For the world's average day I take 2 minutes (slow)
 
 **Reading.** The gate narrows first. I found **no** measured fall in manual wages caused by office workers coming down. The owner's chain is a sound forecast, and not yet an observed fact.
 
+**India, added 2026-12-31 after the owner's objection.** There the crowding is older than these machines. Nearly 40% of graduates under 25 are unemployed, and the rate has
+stood between 35% and 40% since 1983 ([State of Working India 2026, in The Wire](https://thewire.in/labour/nearly-40-of-indian-graduates-under-the-age-of-25-are-unemployed-azim-premji-report)*).
+In a survey of 924 food delivery workers of one company in 2022, almost 40% of those in Tier 2 cities were graduates ([NCAER](https://www.ncaer.org/?p=20921)*). National data for 2023-24
+say otherwise: about 90% of gig workers have secondary schooling or less (cited by [Ipsos](https://www.ipsos.com/sites/default/files/ct/publication/documents/2025-04/Beyond%20the%20Gig_Shaping%20the%20Future%20for%20India%26%23039%3Bs%20Emerging%20Workforce.pdf)*).
+So a lack of office jobs is a likely cause of gig work there. How far graduates lower the riders' pay I did not find measured. Machines would lengthen a queue that already exists.
+
 ### Marx and Lenin
 - **The reserve army.** Accumulation makes "a disposable industrial reserve army, that belongs to capital quite as absolutely as if the latter had bred it at its own cost". In ordinary times it "weighs down the active labour-army" (*Capital* vol. 1, ch. 25, s. 3). Those set free include "their future substitutes in the rising generation" (ch. 25, s. 3). That is the missing young hire of 2026. So a lawyer's lost post lowers a cook's wage by competition, and nobody has to decide it.
 - **Selling is not making.** "The conditions of direct exploitation, and those of realising it, are not identical." Sales are limited by "consumer power based on antagonistic conditions of distribution" (vol. 3, ch. 15).
