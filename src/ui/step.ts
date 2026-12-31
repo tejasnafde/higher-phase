@@ -39,11 +39,11 @@ export interface StepResult {
 }
 
 /** A full table takes the whole window; the paper on it, and then the table, are put away one by one. */
-function back(m: Model): Result {
+function back(m: Model, env: Env): Result {
   if (m.held) return go(m, { held: null }, 'back');
   if (m.panels.length > 0) return go(m, { panels: m.panels.slice(0, -1) }, 'back');
   if (m.screen === 'lobby') return { ...go(m, { screen: 'title' }, 'back'), effects: [{ type: 'leaveLobby' }] };
-  if (isSheet(m.screen)) return go(m, { screen: 'map' }, 'back');
+  if (isSheet(m.screen)) return go(m, { screen: env.state?.end ? 'end' : 'map' }, 'back');
   if (m.screen === 'solo' || m.screen === 'saves' || m.screen === 'settings') return go(m, { screen: 'title' }, 'back');
   return { model: m };
 }
@@ -108,13 +108,15 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
     case 'navigate': {
       if (m.held && inGame(env)) return carry(m, env, i.direction);
       if (map) return { model: m };
-      const id = moveFocus(page.foci, page.on?.id ?? null, i.direction);
+      // The bar can hide draft buttons and wrap forecasts out of sight.
+      const visible = page.foci.filter((f) => f.y !== 900 || (env.seen?.(`f:${f.id}`) ?? true));
+      const id = moveFocus(visible, page.on?.id ?? null, i.direction);
       return id === page.on?.id ? { model: m } : { model: focusOn(id), sound: 'move' };
     }
     case 'confirm':
       if (m.held && inGame(env)) return putDown(m, env, m.held);
       return page.on?.confirm?.(m) ?? page.on?.inspect?.(m) ?? { model: m };
-    case 'back': return back(m);
+    case 'back': return back(m, env);
     case 'inspect':
       if (m.screen === 'congress' && m.panels.length === 0 && page.on?.target && inGame(env)) {
         return showOnMap(m, env, page.on.target);
@@ -160,7 +162,7 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
           const t = env.pick(i.at).target;
           return t ? select(m, t) : go(m, { panels: [], selection: null, alert: null }, 'back');
         }
-        return m.panels.length > 0 ? back(m) : { model: m };
+        return m.panels.length > 0 ? back(m, env) : { model: m };
       }
       const f = page.all.find((x) => x.id === id)!;
       const at = focusOn(id);
@@ -199,7 +201,7 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
     }
     case 'explain': case 'advise': return { model: m };
     case 'menu':
-      if (m.screen === 'lobby') return back(m);
+      if (m.screen === 'lobby') return back(m, env);
       if (!inGame(env)) return m.screen === 'title' ? { model: m } : go(m, { screen: 'title', panels: [] }, 'back');
       return m.panels.some((p) => p.kind === 'menu') ? go(m, { panels: [] }, 'back') : openPanel({ ...m, panels: [], held: null }, { kind: 'menu' });
   }

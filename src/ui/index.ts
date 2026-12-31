@@ -152,6 +152,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     const el = anchor(at);
     const r = el?.getBoundingClientRect();
     if (!el || !r || r.width === 0) return false;
+    const outlook = el.closest('.outlook')?.getBoundingClientRect();
+    if (outlook && r.top >= outlook.bottom) return false;
     const leaf = el.closest('.leaf') ? null : host.querySelector('.leaf')?.getBoundingClientRect();
     return !leaf || r.right <= leaf.left || r.left >= leaf.right || r.bottom <= leaf.top || r.top >= leaf.bottom;
   };
@@ -502,6 +504,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (next === null) {
         if (was !== null) { dirty = true; if (isSheet(model.screen) || model.screen === 'map' || model.screen === 'end') model = { ...model, screen: 'title', panels: [], held: null }; }
       } else {
+        if (was === null && next.state.end) model = { ...model, screen: 'end' };
         for (const e of next.sessionEvents) {
           dirty = true;
           if (e.type === 'waitingFor') waitingFor = e.seats;
