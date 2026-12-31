@@ -36,18 +36,18 @@ export const ROWS: Record<ComparisonRow, string> = {
 export const STAGES: Record<CongressStage, { name: string; task: string }> = {
   readback: { name: 'Promises', task: 'What each delegation promised last session, and what was received.' },
   dispute: { name: 'The dispute', task: 'The Congress takes up one order and one appeal this session.' },
-  drafts: { name: 'Drafts', task: 'The delegation the order affects writes the first draft. Any other delegation may write one alternative.' },
+  drafts: { name: 'Proposals', task: 'The delegation the order affects writes the first proposal. Any other delegation may write one alternative.' },
   amendments: { name: 'Amendments', task: 'An amendment changes one order and what is given in return for it. A delegation that is asked for more must sign.' },
-  draftVote: { name: 'First ballot', task: 'Choose between the drafts. In a tie the affected delegation\'s draft goes forward.' },
-  finalVote: { name: 'Final ballot', task: 'The draft that won, against no change.' },
+  draftVote: { name: 'First ballot', task: 'Choose between the proposals. In a tie the affected delegation\'s proposal goes forward.' },
+  finalVote: { name: 'Final ballot', task: 'The proposal that won, against no change.' },
 };
 
 export const REFUSED: Record<RefusalReason, string> = {
   roundGone: 'That round is over. Its trains have left.', wrongPhase: 'That cannot be done at this stage.', notYourSeat: 'Another delegation decides that.',
   unknownId: 'That no longer exists.', badAmount: 'That amount is not allowed.', notSigned: 'A delegation that is asked for more has not signed yet.',
-  oldVersion: 'The draft has changed since you opened it.', noVote: 'Your delegation has no vote.', limitReached: 'Your delegation has used all it is allowed this session.',
+  oldVersion: 'The proposal has changed since you opened it.', noVote: 'Your delegation has no vote.', limitReached: 'Your delegation has used all it is allowed this session.',
   needsCongress: 'Only a Congress can decide that.', notCreditor: 'Only the delegation a promise is owed to can release it.',
-  startsSuspended: 'No new building can start until the next Congress adopts a draft.', slotTaken: 'That slot on the train is taken.', notPossible: 'That cannot be done here.',
+  startsSuspended: 'No new building can start until the next Congress adopts a proposal.', slotTaken: 'That slot on the train is taken.', notPossible: 'That cannot be done here.',
   badGround: 'It cannot be built there.', trainGone: 'That train has left. You can change it when the next round opens.',
 };
 export const PROBLEM: Record<SessionProblem, string> = {
@@ -159,7 +159,7 @@ export function linkLine(n: Names, l: ShortageLink): { what: string; figure: str
 /** Why a project has stopped, to follow a colon. */
 export function stallLine(n: Names, r: StallReason): string {
   switch (r.kind) {
-    case 'startsSuspended': return 'no new building may start until the Congress adopts a draft';
+    case 'startsSuspended': return 'no new building may start until the Congress adopts a proposal';
     case 'goods': return `${goods(n, r.short, r.good)} short`;
     case 'kit': return 'its machine kit has not come';
     case 'season': return `it waits for ${roundName(n.scenario.length, r.nextRound)}`;
@@ -198,7 +198,7 @@ export function placementLine(n: Names, r: PlacementReason, under: readonly Terr
     case 'wrongLength': return `A siding is ${metres(n, r.least, ground)} to ${metres(n, r.most, ground)} long, so that a whole train fits`;
     case 'notJoined': return 'Neither end joins the railway line';
     case 'tooMany': return 'There is no room for another';
-    case 'startsSuspended': return 'No new building can start until the Congress adopts a draft';
+    case 'startsSuspended': return 'No new building can start until the Congress adopts a proposal';
   }
 }
 /** Who holds a plot, as a sentence without its full stop. */
@@ -260,7 +260,7 @@ export function reasonLine(r: BotReason): string {
     case 'unmetNeeds': return `Fewer needs missed${d}`;
     case 'brokenObligations': return `Keeps more signed promises${d}`;
     case 'linePriority': return r.row ? `Chose on ${uncap(ROWS[r.row])}${d ? `: the choices differ${d}` : ''}` : `Its line decided it${d}`;
-    case 'draftOrder': return 'No difference, so it chose the draft that came first';
+    case 'draftOrder': return 'No difference, so it chose the proposal that came first';
   }
 }
 export function measureLine(n: Names, m: Measure): string {

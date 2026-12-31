@@ -90,7 +90,7 @@ export function strip(env: Game, m: Model, on: string | null): VNode {
   const water = env.scenario.stocks.filter((s) => s.counts === 'level');
   const good = (g: GoodDef): VNode => {
     const f = figure(env, m, g);
-    return box(`row:${g.id}`, f.table, g.name, h('b', null, f.value), f.unit, `${g.name}, counted in: ${g.unit}.${g.lasts === 'stored' && !g.meansOfProduction ? ' Reserves are not in this figure.' : ''} Opens the full table.`, `${f.short ? '.lacks' : ''}${loud(f.short !== null || alarms.some((a) => a.about.goods.includes(g.id)))}`, f.short);
+    return box(`row:${g.id}`, f.table, g.name, h('b', null, f.value), f.unit, `${g.name}${g.short && g.unit.startsWith(`${g.short} of `) ? `: one ${g.short} is ${g.unit.slice(g.short.length + 4)}` : ''}.${g.lasts === 'stored' && !g.meansOfProduction ? ' Reserves are not in this figure.' : ''} Opens the full table.`, `${f.short ? '.lacks' : ''}${loud(f.short !== null || alarms.some((a) => a.about.goods.includes(g.id)))}`, f.short);
   };
   const shown = env.scenario.goods.filter((g) => g.onSheet).slice(0, 12);
   const moves = (g: GoodDef): boolean => g.source === 'freightSlots' || g.source === 'passengerSeats';

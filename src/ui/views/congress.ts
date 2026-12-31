@@ -110,7 +110,7 @@ function dispute(env: Game, m: Model, c: CongressState, on: string | null): VNod
       h('tr', null, h('th', null, 'Owed to'), h('td', null, o.recipient === null ? 'nobody yet' : seatName(env, o.recipient))),
       h('tr', null, h('th', null, 'It runs because of'), h('td', null, { compulsory: 'compulsion', emergency: 'an emergency power', voluntary: 'the giver\'s signature', pledged: 'a promise', adopted: 'a vote of the Congress' }[o.basis])),
       h('tr', null, h('th', null, 'Who may go without'), h('td', null, d.region === null ? 'nobody so far. It was chosen because it is due soonest' : `${regionName(env, d.region)}${d.dueRound === null ? '' : `, ${roundName(env.scenario.length, d.dueRound)}`}`)),
-      h('tr', null, h('th', null, 'Writes the first draft'), h('td', null, h('b', null, seatName(env, d.affected)))))),
+      h('tr', null, h('th', null, 'Writes the first proposal'), h('td', null, h('b', null, seatName(env, d.affected)))))),
     where(env, o.id, 'where', 20, 200, on)),
   appeals(env, m, c, on));
 }
@@ -171,15 +171,15 @@ function drafts(env: Game, m: Model, c: CongressState, on: string | null): VNode
   return h('div', null,
     comparison(env, cols, (n) => {
       const d = cols[n]!.draft;
-      if (!d) return canTable && !mine ? button(role === 'repair' ? 'Write the first draft' : 'Write an alternative', {
-        id: 'table', x: 20, y: 200, hint: role === 'repair' ? 'The order affects your delegation, so you write the first draft.' : 'Any delegation may write one alternative.',
+      if (!d) return canTable && !mine ? button(role === 'repair' ? 'Write the first proposal' : 'Write an alternative', {
+        id: 'table', x: 20, y: 200, hint: role === 'repair' ? 'The order affects your delegation, so you write the first proposal.' : 'Any delegation may write one alternative.',
         confirm: (mm) => openPanel(mm, { kind: 'draft', role, terms: firstDraft(env, c) }),
       }, on, 'strong') : null;
       const signs = env.seat !== null && asked(d.terms).includes(env.seat);
       const signed = env.seat !== null && d.signedBy.includes(env.seat);
       return h('div.stack', null,
         signs ? button(signed ? 'You have signed' : `Sign what version ${d.version} asks of you`, {
-          id: `sign:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 200, hint: 'A draft is dropped before the vote unless every delegation it asks more of has signed.',
+          id: `sign:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 200, hint: 'A proposal is dropped before the vote unless every delegation it asks more of has signed.',
           confirm: (mm) => (signed ? { model: mm } : send(mm, env, [{ type: 'signBurden', draft: d.id, version: d.version }], { notice: `Signed: version ${d.version}.` })),
         }, on, signed ? 'done' : 'strong') : null,
         amend && env.seat !== null ? button(left > 0 ? 'Offer an amendment' : 'Your amendment is in', {
@@ -197,7 +197,7 @@ function drafts(env: Game, m: Model, c: CongressState, on: string | null): VNode
       const answers = d?.sponsor === env.seat && a.answer === 'open';
       return h('div.amendment', { class: a.answer }, h('p', null, h('b', null, seatName(env, a.seat)), ` to "${d?.terms.title ?? ''}", version ${a.version}: `, amendmentLine(env, a.terms), h('em', null, { open: ' Waiting for the sponsor\'s answer.', accepted: ' Accepted.', declined: ' Declined.' }[a.answer])),
         answers ? h('div.row', null,
-          button('Accept', { id: `accept:${a.id}`, x: 20, y: 220 + n, hint: 'The draft becomes a new version. Everyone who signed must sign again.', confirm: (mm) => answer(mm, env, a.id, true) }, on, 'strong'),
+          button('Accept', { id: `accept:${a.id}`, x: 20, y: 220 + n, hint: 'The proposal becomes a new version. Everyone who signed must sign again.', confirm: (mm) => answer(mm, env, a.id, true) }, on, 'strong'),
           button('Decline', { id: `decline:${a.id}`, x: 40, y: 220 + n, confirm: (mm) => answer(mm, env, a.id, false) }, on)) : null);
     })),
     c.drafts.length > 0 ? botsLine(env, c, null, on) : null);
@@ -235,7 +235,7 @@ function botsLine(env: Game, c: CongressState, hypothetical: { draft: DraftId; t
     })));
 }
 const choiceName = (c: CongressState, id: DraftId | null, which: 'draftVote' | 'finalVote'): string =>
-  (id === null ? (which === 'draftVote' ? 'Neither draft' : 'No change') : c.drafts.find((d) => d.id === id)?.terms.title ?? 'A draft that was dropped');
+  (id === null ? (which === 'draftVote' ? 'Neither proposal' : 'No change') : c.drafts.find((d) => d.id === id)?.terms.title ?? 'A proposal that was dropped');
 
 function ballot(env: Game, m: Model, c: CongressState, on: string | null): VNode {
   const which = c.stage === 'draftVote' ? 'draftVote' : 'finalVote';
@@ -255,7 +255,7 @@ function ballot(env: Game, m: Model, c: CongressState, on: string | null): VNode
       }, on, h('svg.box', { viewBox: '0 0 40 40', width: 40, height: 40, 'aria-hidden': 'true' }, h('rect', { x: 2, y: 2, width: 36, height: 36 }), chosen ? h('path', { d: 'M6 34 L34 6' }) : null),
       h('b', null, choiceName(c, id, which)), h('p.voters', null, votes.length === 0 ? 'No vote yet' : list(votes.map((v) => seatName(env, v.seat)))));
     })),
-    h('p.plain', null, which === 'finalVote' ? `One vote for each delegation. The draft is adopted with ${majority} votes of ${voters.length}. If it is not, the orders run as they are, no new building can start, and a delivery that was compulsory stays as it is.`
+    h('p.plain', null, which === 'finalVote' ? `One vote for each delegation. The proposal is adopted with ${majority} votes of ${voters.length}. If it is not, the orders run as they are, no new building can start, and a delivery that was compulsory stays as it is.`
       : `${plural(c.ballots.filter((b) => b.ballot === which).length, 'vote')} of ${voters.length} cast.`),
     comparison(env, cols),
     c.ballots.some((b) => b.ballot === which && b.reason !== null) ? h('table.bots', null, h('thead', null, h('tr', null, h('th', { colspan: 3 }, 'What decided it'))),
@@ -374,7 +374,7 @@ function changeEditor(env: Game, x: OrderChange, on: string | null, y: number, s
   const o = env.state.orders.find((q) => q.id === x.order);
   const t = x.terms;
   const end = setting('The order', t === null ? 'ends' : 'continues, with these terms', {
-    id: 'end', x: 0, y, hint: 'A draft can also end the order.', ...choice([false, true], t === null, (mm, ended) => set(mm, { ...x, terms: ended ? null : o?.terms ?? null })),
+    id: 'end', x: 0, y, hint: 'A proposal can also end the order.', ...choice([false, true], t === null, (mm, ended) => set(mm, { ...x, terms: ended ? null : o?.terms ?? null })),
   }, on);
   if (t === null) return [end];
   if (t.kind === 'kit') {
@@ -426,15 +426,15 @@ export function draftPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'draft
   const pledge = p.terms.pledges[0];
   const own = burdensOf(env, x);
   const ready = x.terms === null || x.terms.kind !== 'kit' || x.terms.site !== null;
-  return h('div.panel.wide', { key: 'draft' }, caption(p.role === 'repair' ? 'The first draft' : 'An alternative', p.terms.title),
+  return h('div.panel.wide', { key: 'draft' }, caption(p.role === 'repair' ? 'The first proposal' : 'An alternative', p.terms.title),
     h('div.two', null,
       h('div', null, ...changeEditor(env, x, on, 0, (mm, c) => { const t = withChange(env, p.terms, c); return set(mm, { ...t, burdens: [...t.burdens, ...t.pledges.flatMap(burdenOfPledge)] }); }),
         ...pledgeEditor(env, pledge, on, 20, (mm, q) => set(mm, { ...p.terms, pledges: q ? [q] : [], burdens: [...own, ...(q ? burdenOfPledge(q) : [])] })),
         h('h4', { 'data-t': 'burden' }, 'Who must sign'), h('ul.signatures', null, ...asked(p.terms).map((s) => h('li', null, h('b', null, seatName(env, s)), ` ${p.terms.burdens.filter((b) => b.seat === s).map((b) => burdenLine(env, b)).join('; ')}`)), asked(p.terms).length === 0 ? h('li', null, 'Nobody. It asks nothing new of anyone.') : null)),
-      comparison(env, [{ title: 'No change', c: compare(env, null) }, { title: 'This draft', c: compare(env, p.terms) }])),
+      comparison(env, [{ title: 'No change', c: compare(env, null) }, { title: 'This proposal', c: compare(env, p.terms) }])),
     h('div.row', null, button('Put it to the Congress', {
       id: 'tabled', x: 0, y: 60, hint: 'Every delegation sees it from now on. Until now only you could.',
-      confirm: (mm) => (ready ? send(mm, env, [{ type: 'tableDraft', role: p.role, draft: p.terms }], { close: true, notice: 'Your draft is before the Congress.' }) : refuse(mm, 'Choose where the kit goes first.')),
+      confirm: (mm) => (ready ? send(mm, env, [{ type: 'tableDraft', role: p.role, draft: p.terms }], { close: true, notice: 'Your proposal is before the Congress.' }) : refuse(mm, 'Choose where the kit goes first.')),
     }, on, 'strong'), button('Cancel', { id: 'close', x: 30, y: 60, confirm: closePanel }, on)));
 }
 
@@ -446,7 +446,7 @@ export function amended(t: DraftTerms, a: AmendmentTerms): DraftTerms {
 export function amendPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'amend' }>, on: string | null): VNode {
   const c = env.state.congress;
   const d = c?.drafts.find((x) => x.id === p.draft);
-  if (!c || !d) return h('div.panel', { key: 'amend' }, caption('That draft was dropped'), button('Close', { id: 'close', x: 0, y: 0, confirm: closePanel }, on));
+  if (!c || !d) return h('div.panel', { key: 'amend' }, caption('That proposal was dropped'), button('Close', { id: 'close', x: 0, y: 0, confirm: closePanel }, on));
   const set = (mm: Model, terms: AmendmentTerms): Result => changePanel(mm, { ...p, terms: { ...terms, burdens: terms.pledges.flatMap(burdenOfPledge) } });
   const terms = hypothetical(p, d.terms);
   const stale = d.version !== p.version;
@@ -456,10 +456,10 @@ export function amendPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'amend
       ...pledgeEditor(env, p.terms.pledges[0], on, 20, (mm, q) => set(mm, { ...p.terms, pledges: q ? [q] : [] }))),
     h('div', null, comparison(env, [{ title: 'No change', c: compare(env, null) }, { title: `Version ${d.version}`, c: d.comparison }, { title: 'As amended', c: compare(env, terms) }]),
       botsLine(env, c, { draft: d.id, terms }, on))),
-    stale ? h('p.warn', null, `The draft is now at version ${d.version}. Close this and start a new amendment.`) : null,
+    stale ? h('p.warn', null, `The proposal is now at version ${d.version}. Close this and start a new amendment.`) : null,
     h('div.row', null, button('Offer it', {
       id: 'offer', x: 0, y: 60, hint: 'The sponsor accepts or declines it. If accepted, every delegation it asks more of must sign.',
-      confirm: (mm) => (stale ? refuse(mm, 'The draft has changed since you opened it.') : send(mm, env, [{ type: 'amend', draft: p.draft, version: p.version, amendment: p.terms }], { close: true, notice: 'Your amendment is with the sponsor.' })),
+      confirm: (mm) => (stale ? refuse(mm, 'The proposal has changed since you opened it.') : send(mm, env, [{ type: 'amend', draft: p.draft, version: p.version, amendment: p.terms }], { close: true, notice: 'Your amendment is with the sponsor.' })),
     }, on, 'strong'), button('Cancel', { id: 'close', x: 30, y: 60, confirm: closePanel }, on)));
 }
 /** One object for one panel, so that its preview is worked once. */
