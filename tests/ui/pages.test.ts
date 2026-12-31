@@ -99,6 +99,13 @@ describe('menus', () => {
     for (const e of p.effects) if (e.type === 'lobby') e.act(lobby);
     expect(done).toEqual(['ready', 'line']);
   });
+  it('leave the room when returning to the title by keyboard or controller', () => {
+    for (const type of ['back', 'menu'] as const) {
+      const p = menu('lobby').give({ type });
+      expect(p.model.screen).toBe('title');
+      expect(p.effects).toEqual([{ type: 'leaveLobby' }]);
+    }
+  });
   it('resume and erase a save', () => {
     expect(menu('saves').press('resume:0').effects).toMatchObject([{ type: 'resume', save: 0 }]);
   });

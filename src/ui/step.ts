@@ -42,6 +42,7 @@ export interface StepResult {
 function back(m: Model): Result {
   if (m.held) return go(m, { held: null }, 'back');
   if (m.panels.length > 0) return go(m, { panels: m.panels.slice(0, -1) }, 'back');
+  if (m.screen === 'lobby') return { ...go(m, { screen: 'title' }, 'back'), effects: [{ type: 'leaveLobby' }] };
   if (isSheet(m.screen)) return go(m, { screen: 'map' }, 'back');
   if (m.screen === 'solo' || m.screen === 'saves' || m.screen === 'settings') return go(m, { screen: 'title' }, 'back');
   return { model: m };
@@ -198,6 +199,7 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
     }
     case 'explain': case 'advise': return { model: m };
     case 'menu':
+      if (m.screen === 'lobby') return back(m);
       if (!inGame(env)) return m.screen === 'title' ? { model: m } : go(m, { screen: 'title', panels: [] }, 'back');
       return m.panels.some((p) => p.kind === 'menu') ? go(m, { panels: [] }, 'back') : openPanel({ ...m, panels: [], held: null }, { kind: 'menu' });
   }
