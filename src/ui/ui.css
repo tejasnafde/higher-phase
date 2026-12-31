@@ -57,7 +57,12 @@
 @media (min-width: 1800px) { .head .unit small { display: inline; } }
 @media (max-width: 1430px) { .head .tally { display: block; } .head .seats ul { display: none; } .head .seats { align-items: flex-start; padding-top: 7px; } }
 @media (max-width: 1660px) { .large .head .tally { display: block; } .large .head .seats ul { display: none; } .large .head .seats { align-items: flex-start; padding-top: 8px; } }
-@media (max-width: 1430px) { .large .head .cell { padding-inline: 5px; } }
+@media (max-width: 1500px) {
+  .large .head .cell, .head:has(.short) .cell { padding-inline: 5px; }
+  .large .head:has(.short) { padding-inline: 2px; }
+  .large .head:has(.short) .cell { padding-inline: 3px; }
+  .large .head em.short { margin-left: 4px; padding-inline: 3px; }
+}
 @media (max-width: 1240px) { .head { padding: 0 2px; } .head .cell { padding-left: 6px; padding-right: 6px; } .head .label { font-size: calc(14 * var(--u)); } .head .unit { font-size: calc(13.5 * var(--u)); } }
 
 /* The bar: one sentence, then the clock, what can be built and the desk. */
