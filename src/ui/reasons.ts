@@ -62,6 +62,14 @@ function pathLines(c: Ctx, paths: readonly number[], what: 'slots' | 'seats', i 
   });
 }
 
+/** What one of a unit is, where the scenario's words for it say more than the name of the unit. A unit with an entry of its own is told there. */
+function unitLine(g: { name: string; unit: string; short?: string }, named = false): string | null {
+  if (!g.short || (!named && isTerm(g.short))) return null;
+  const one = named ? `A ${g.short} of ${uncap(g.name)}` : `One ${g.short}`;
+  if (g.unit.startsWith(`${g.short} of `)) return `${one} is ${g.unit.slice(g.short.length + 4)}.`;
+  return !named && /^(a|an|the) /.test(g.unit) ? `${one} is ${g.unit}.` : null;
+}
+
 function good(c: Ctx, id: number): Part {
   const { env, w, own, i, start } = c;
   const g = env.scenario.goods[id];
@@ -84,7 +92,7 @@ function good(c: Ctx, id: number): Part {
   } else if (g.lasts === 'stored') {
     for (const r of own) {
       const s = inStore(env, w, r, g.id);
-      now.push(`${regionName(env, r)}: ${fig(s.stock)} in store${s.held > 0 ? `, and ${fig(s.held)} of it is held in ${mark('reserve', 'reserve')}` : ''}.`);
+      now.push(`${regionName(env, r)}: ${fig(s.stock)} in store${s.held > 0 ? `, ${fig(s.held)} of it held in ${mark('reserve', 'reserve')}` : ''}.`);
     }
     for (const o of w.orders) {
       const t = o.terms;
@@ -96,7 +104,7 @@ function good(c: Ctx, id: number): Part {
     const made = w.planned.runs.filter((r) => own.includes(env.scenario.sites[r.site]!.region)).flatMap((r) => { const p = env.scenario.processes[r.process]!; const out = p.outputs.find((q) => q.good === g.id); const v = out ? Math.round(((r.byRound[i] ?? 0) * out.amount) / 1000) : 0; return v > 0 ? [`${uncap(p.name)} ${fig(v as Fixed)}`] : []; });
     if (made.length > 0) now.push(`Planned this round: ${list(made)}.`);
   }
-  return { title: g.name, now: [`Counted in: ${g.unit}.`, ...(card.length > 0 ? card : now)] };
+  return { title: g.name, now: [g.source === 'freightSlots' || g.source === 'passengerSeats' || g.source === 'trainedShifts' ? null : unitLine(g), ...(card.length > 0 ? card : now)] };
 }
 
 function stock(c: Ctx, id: number): Part {
@@ -106,7 +114,7 @@ function stock(c: Ctx, id: number): Part {
   if (!s || !x) return {};
   const toWin = env.scenario.win.conditions.some((k) => k.kind === 'insideLimits' && k.stocks.includes(s.id));
   const limit = toWin ? `${TERMS[s.counts === 'level' ? 'groundwater' : 'carbon'].then} ${mark('win', 'To win')}, ${s.counts === 'level' ? `it may fall ${fig(s.limit)} m at most` : `no more than ${fig(s.limit)} may be used in a year`}.` : null;
-  if (s.counts !== 'level') return { title: s.name, now: [`${fig(x.level)} used this year, of ${fig(s.limit)}.`], ...(limit ? { then: limit } : {}) };
+  if (s.counts !== 'level') return { title: s.name, now: [`${fig(x.level)} of ${fig(s.limit)} used this year.`], ...(limit ? { then: limit } : {}) };
   const draws = w.planned.runs.map((r) => ({ p: env.scenario.processes[r.process]!, v: r.byRound.reduce((a, b) => a + b, 0) })).flatMap(({ p, v }) => p.ecology.filter((e) => e.stock === s.id).map((e) => ({ name: p.name, v: Math.round((v * e.amount) / 1000) }))).filter((d) => d.v !== 0).sort((a, b) => b.v - a.v);
   return {
     now: [`It has fallen ${fig(x.level)} m. The limit is ${fig(s.limit)} m.`, ...draws.slice(0, 3).map((d) => `${d.name}: ${d.v > 0 ? 'takes' : 'gives back'} ${fig(Math.abs(d.v) as Fixed)} m a year as planned.`),
@@ -131,7 +139,7 @@ function week(c: Ctx, id: number): Part {
     const each = (kinds: (l: (typeof week)[number]) => boolean): string => fig(div(sum(week.filter(kinds).map((l) => l.shifts)), g.crews[sex]));
     now.push(`${cap(sex)}: ${fig(w.groups[g.id]!.weekPerCrew[sex])} shifts for each crew, ${each((l) => l.kind === 'assigned')} ${mark('paid', 'paid')} and ${each((l) => l.kind !== 'assigned')} ${mark('unpaid', 'unpaid')}. At the start it was ${fig(opened[sex])}.`);
     const places = week.filter((l) => l.kind === 'assigned' && l.shifts > 0).sort((a, b) => b.shifts - a.shifts).slice(0, 2).map((l) => `${fig(l.shifts)} ${l.project !== undefined ? `on ${projectName({ ...env, state: w }, l.project)}` : `at ${siteName(env, l.site ?? -1)}`}`);
-    if (places.length > 0) now.push(`Their paid shifts together: ${list(places)}.`);
+    if (places.length > 0) now.push(`Their paid shifts, largest first: ${list(places)}.`);
   }
   const aims = (['women', 'men'] as const).flatMap((sex) => { const to = relievedTo(env.scenario, g.id, sex); return to === null ? [] : [`${mark('win', 'To win')}, the week of the ${sex} here can be ${fig(to)} at most.`]; });
   return { title: `${g.name}: the week`, now, then: `${TERMS.week.then} ${aims.join(' ') || (nobodyWorse(env.scenario) ? `${mark('win', 'To win')}, nobody may work more at the end than at the start.` : `${mark('win', 'To win')}, a week may grow to ${fig(averageOpeningWeek(env.scenario))} at most, or stay as long as it was.`)}` };
@@ -190,7 +198,7 @@ function rivals(c: Ctx, id: number): string[] {
 
 const forecastPart = (c: Ctx, o: Outlook): Part => ({
   title: `${o.def.name}, ${whenOf(c.env, o.now.round)}`,
-  now: [spanOf(o), o.now.step === null ? `The worst is ${sayOf(o).split(', ').pop()}.` : 'This has come.', ...doesOf(c.env, o.worst).map(stop), o.mine ? 'It would touch your district or your trains.' : o.at ? 'It would not touch your district or your trains.' : null],
+  now: [spanOf(o), o.now.step === null ? `The worst is ${sayOf(o).split(', ').pop()}.` : 'It has come.', ...doesOf(c.env, o.worst).map(stop), o.mine ? 'It would touch your district or your trains.' : o.at ? 'It would not touch your district or your trains.' : null],
 });
 
 function compared(c: Ctx, row: 'needsMissed' | 'longestWeek' | 'reserves' | 'losesShift'): (string | null)[] {
@@ -221,7 +229,7 @@ const NOW: Partial<Record<TermKey, (c: Ctx, a: number, b: number, d: number, res
   },
   round: (c) => ({ now: [`This is ${roundName(c.env.scenario.length, c.env.state.clock.round)}${c.env.scenario.length.years === null ? '' : `, of ${plural(c.env.scenario.length.years, 'year')}`}.`,
     ...outlooks(c.env).filter((o) => o.now.round === c.env.state.clock.round).slice(0, 3).map((o) => `${mark(`forecast:${o.key}`, o.def.name)}: ${uncap(sayOf(o))}.`)] }),
-  load: (c) => ({ now: c.env.scenario.goods.filter((g) => g.onSheet && g.short === 'load').map((g) => `${g.name}: ${g.unit}.`) }),
+  load: (c) => ({ now: c.env.scenario.goods.filter((g) => g.onSheet && g.short === 'load').map((g) => unitLine(g, true)) }),
   crew: (c) => ({ now: [`One crew is ${c.env.scenario.rules.crewSize} people.`] }),
   shift: (c) => ({ now: [`One shift is ${fig(c.env.scenario.rules.shiftHours)} hours.`] }),
   week: (c, g) => week(c, g),
@@ -253,8 +261,8 @@ const NOW: Partial<Record<TermKey, (c: Ctx, a: number, b: number, d: number, res
     const asked = Math.round(w.planned.runs.filter((r) => r.site === site).reduce((a, r) => a + (sum(env.scenario.processes[r.process]!.shifts.map((s) => s.shifts)) * (r.byRound[i] ?? 0)) / 1000, 0)) as Fixed;
     const given = sum(w.groups.flatMap((g) => g.week.filter((l) => l.kind === 'assigned' && l.site === site).map((l) => l.shifts)));
     return { title: p.name, what: `${TERMS.work.what} This is done at ${siteName(env, site)}.`, now: [
-      `Round ${roman(i + 1)}: ${fig(runs(process))} times.`, p.inputs.length > 0 ? `Once takes ${flow(env, p.inputs)}.` : null, p.outputs.length > 0 ? `Once gives ${flow(env, p.outputs)}.` : null,
-      each > 0 ? `Once takes ${fig(each)} ${mark('shift', 'shifts')} a week. All the work here asks for ${fig(asked)}, and ${fig(given)} are assigned.` : null,
+      `Round ${roman(i + 1)}: ${fig(runs(process))} times.`, p.inputs.length > 0 ? `Doing it once takes ${flow(env, p.inputs)}.` : null, p.outputs.length > 0 ? `Doing it once gives ${flow(env, p.outputs)}.` : null,
+      each > 0 ? `Doing it once takes ${fig(each)} ${mark('shift', 'shifts')} a week. All the work here asks for ${fig(asked)}, and ${fig(given)} are assigned.` : null,
       ...p.ecology.map((e) => { const s = env.scenario.stocks[e.stock]!; return `${s.counts === 'level' ? mark('groundwater', 'Groundwater') : s.name}: once ${e.amount > 0 ? 'takes' : 'gives back'} ${fig(Math.abs(e.amount) as Fixed)}${s.counts === 'level' ? ' m' : ''}.`; }),
     ] };
   },
@@ -303,7 +311,7 @@ const NOW: Partial<Record<TermKey, (c: Ctx, a: number, b: number, d: number, res
   loading: (c, ground) => {
     const region = c.env.scenario.map?.grounds[ground]?.region ?? c.own[0];
     const l = region === undefined ? null : loadingAt(c.env, region, c.start, c.w);
-    return { now: l ? [`${regionName(c.env, region!)} can handle ${fig(l.can)} a round.`, `Booked this year: ${l.rounds.map((v, i) => `${fig(v)} in round ${roman(i + 1)}`).join(', ')}.`] : [] };
+    return { now: l ? [`${regionName(c.env, region!)} can load and unload ${fig(l.can)} loads a round.`, `Booked this year: ${l.rounds.map((v, i) => `${fig(v)} in round ${roman(i + 1)}`).join(', ')}.`] : [] };
   },
   request: (c) => {
     const n = c.env.state.services.reduce((a, s) => a + (s.asks ?? []).filter((x) => x.answer === undefined).length, 0) + (c.env.state.works?.projects.reduce((a, p) => a + p.asks.length, 0) ?? 0);
@@ -356,9 +364,9 @@ const NOW: Partial<Record<TermKey, (c: Ctx, a: number, b: number, d: number, res
   },
   congress: (c) => { const x = c.env.state.congress; return { now: x ? [`Session ${x.session} is sitting: ${uncap(STAGES[x.stage].name)}.`] : [c.env.state.pledges.length === 0 ? 'No promise has been made yet.' : `${plural(c.env.state.pledges.filter((p) => p.status === 'open').length, 'promise')} still to be kept.`] }; },
   stages: (c) => { const x = c.env.state.congress; return x ? { now: [`Now: ${uncap(STAGES[x.stage].name)}. ${STAGES[x.stage].task}`] } : {}; },
-  dispute: (c) => { const d = c.env.state.congress?.dispute; return { now: d ? [`${mark(`order:${d.order}`, orderTitle(c.env, d.order))}.`, d.region !== null && d.dueRound !== null ? `It threatens ${regionName(c.env, d.region)} ${at(c, d.dueRound)}.` : 'It threatens nobody yet. It is due soonest.', `${cap(theSeat(c.env, d.affected))} writes the first draft.`] : [] }; },
+  dispute: (c) => { const d = c.env.state.congress?.dispute; return { now: d ? [`${mark(`order:${d.order}`, orderTitle(c.env, d.order))}.`, d.region !== null && d.dueRound !== null ? `It threatens ${regionName(c.env, d.region)} ${at(c, d.dueRound)}.` : 'It threatens nobody yet. It is due soonest.', `${cap(theSeat(c.env, d.affected))} writes the first proposal.`] : [] }; },
   burden: (c, id) => { const d = c.env.state.congress?.drafts.find((x) => x.id === id); return d ? { now: d.terms.burdens.map((b) => `${cap(theSeat(c.env, b.seat))}: ${b.shifts > 0 ? `${fig(b.shifts)} shifts a week` : ''}${b.shifts > 0 && b.goods.length > 0 ? ' and ' : ''}${b.goods.length > 0 ? flow(c.env, b.goods) : ''}${b.shifts === 0 && b.goods.length === 0 ? 'no new shifts' : ''}, ${d.signedBy.includes(b.seat) ? 'signed' : 'not signed'}.`) } : {}; },
-  vote: (c) => { const n = c.env.state.seats.filter((s) => s.votes).length; return { now: [`${n} delegations have a vote. ${cap(count(((Math.floor(n / 2) + 1) * 1000) as Fixed))} carry a draft.`] }; },
+  vote: (c) => { const n = c.env.state.seats.filter((s) => s.votes).length; return { now: [`${n} delegations have a vote. ${cap(count(((Math.floor(n / 2) + 1) * 1000) as Fixed))} carry a proposal.`] }; },
   'bot-vote': (c, seat) => {
     const x = c.env.state.congress;
     if (!x || Number.isNaN(seat)) return {};
@@ -366,7 +374,7 @@ const NOW: Partial<Record<TermKey, (c: Ctx, a: number, b: number, d: number, res
     const v = voteIf(c.env, seat as never, which, null, null);
     return { title: `How ${theSeat(c.env, seat)} votes`, now: [`Its line: ${c.env.scenario.lines[c.env.state.seats[seat]!.line]!.name}.`, v ? `${reasonLine(v.reason)}.` : null] };
   },
-  appeal: (c) => { const n = c.env.state.congress?.appeals.length ?? 0; return { now: [n === 0 ? 'No appeal is waiting in a session.' : `${plural(n, 'appeal')} waiting.`] }; },
+  appeal: (c) => { const n = c.env.state.congress?.appeals.length ?? 0; return { now: [n === 0 ? 'No appeal is waiting.' : `${plural(n, 'appeal')} ${n === 1 ? 'is' : 'are'} waiting.`] }; },
   promise: (c, id) => { const p = c.env.state.pledges.find((x) => x.id === id); return { now: p ? [`${cap(theSeat(c.env, p.terms.giver))} to ${theSeat(c.env, p.terms.recipient)}: ${uncap(thingLine(c.env, p.terms.thing))}, by ${roundName(c.env.scenario.length, p.terms.dueRound)}.`, `${fig(p.received)} received so far.`, `If it is missed: ${uncap(fallbackLine(c.env, p.terms.fallback))}.`] : [c.env.state.pledges.length === 0 ? 'No promise has been made.' : `${plural(c.env.state.pledges.length, 'promise')} made so far.`] }; },
   prediction: (c) => ({ now: [c.env.state.theses.length === 0 ? 'No prediction is registered.' : `${plural(c.env.state.theses.length, 'prediction')} registered.`] }),
   'your-line': (c) => { const l = c.env.seat === null ? undefined : c.env.scenario.lines[c.env.state.seats[c.env.seat]!.line]; return { now: l ? [`${l.name}: ${l.argument}`, `Bots with this line change their mind when: ${uncap(l.changesMindWhen)}`] : [] }; },
