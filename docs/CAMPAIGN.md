@@ -48,11 +48,18 @@ Where the text below still says otherwise, this section wins until the text is r
   Bots may argue the 1981 verdict and the view that it stopped too early. The deaths are stated and nobody defends them.
 - **Officials rotate** (owner). A new elite can therefore form only where rotation has failed: too few trained people, too few free hours, an
   emergency term that is renewed, or the same few swapping posts. The game must show which one it is.
+- **How good robots get depends on what people choose,** for one on whether they invest in them (owner, 2026-12-31). *Ruled.* His wider idea, which he
+  is not sure plays well: every line leads to a better world, the best world has everything made good, and the tension is in the timing, the order
+  and the region. *To be tested in the toy world.* The danger is one best order for every game.
+- **Counter-revolution exists everywhere** (owner, 2026-12-31). *Ruled.* **Within:** old conditioning and lost trust, answered by re-education in the sense of
+  schools, argument, example and shared work, inside the ruling above on courts and shaming. **Outside:** people with capital and resources who defend capitalism by force.
+  The Restored stay in 2030 and are rethought as one local form of it. Brief: `research/25-counter-revolution.md`.
+- **The history needs small moments throughout** that show scarcity teaching people to cooperate where it could have led to fascism, and leaders from every
+  region, some of them real public figures (owner, 2026-12-31). *Ruled.* This ends the old rule that no living person appears.
 
 ## Waiting for the owner
-1. **How much machines can do differs from game to game,** and every world can be won without them. Asked again 2026-12-31, after brief 19c, which proposes 5, 50 or 110 minutes a day by 2060.
-2. **The climate goal is that the planet is healing,** and not a return to 1.5 degrees.
-3. **Shading the sun** can be proposed and fought over. It never counts as healing.
+1. **The climate goal is that the planet is healing,** and not a return to 1.5 degrees.
+2. **Shading the sun** can be proposed and fought over. It never counts as healing.
 
 Also open, from the history: warheads disabled and under mixed guard, and the Congress in Dar es Salaam.
 
@@ -368,7 +375,7 @@ granted, questioned, tried, custom.
 ## Machines that write and machines that work
 **No machine frees the world by itself.** Most of the world's work is in fields, kitchens, cleaning and workshops. Pumps, tractors and common kitchens, shared out, shorten the day most.
 - **What we inherit** is mostly power, wires and buildings. The first question is which halls stay lit and what homes get instead. Halls for advertising and trading stop at once.
-- **What they save differs by world, and nobody knows it at the opening (proposed):** about 5, 20 or 60 minutes of the world's average day. The highest needs capable robots after 2045, and those need factories, copper, chips, power and crews
+- **What they save depends on what the table invests (owner). That the same effort also pays back differently in each world is still proposed:** about 5, 20 or 60 minutes of the world's average day. The highest needs capable robots after 2045, and those need factories, copper, chips, power and crews
   that kitchens and tractors want too. Trials show which world this is, over years 5 to 25.
 - **Every world can be won with no hall lit.** The pace of the game is set on that road.
 - **A machine's draft hides its own gaps.** Where nobody reported, it fills in a likely figure. Nobody lied and nobody knows. So the same tool is right where trust is high and wrong where people hide things.
