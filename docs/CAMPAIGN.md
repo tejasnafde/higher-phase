@@ -64,6 +64,8 @@ Where the text below still says otherwise, this section wins until the text is r
   *Proposed checks,* each a thing a player can build, starve or suspend, and each failing in its own way: recall, rotation of posts, open books compared with the yard,
   inspection by workers from another district, courts no office appoints, arms held by the district and not by an office, an end date on every emergency power.
   An office hardens only where several have been let go, and the map shows which.
+- **Xi Jinping and Kim Jong Un are named in the history** (owner, 2026-12-31). *Ruled.* His main criticism of both is **their lack of internationalism.** It is made in the
+  history as our own criticism from the left. *Proposed:* it is also the live question of the China and Korea seats in play: what a country that built itself up owes to those that could not.
 - **The history needs small moments throughout** that show scarcity teaching people to cooperate where it could have led to fascism, and leaders from every
   region, some of them real public figures (owner, 2026-12-31). *Ruled.* This ends the old rule that no living person appears.
 
