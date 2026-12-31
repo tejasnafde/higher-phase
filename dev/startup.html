@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Higher Phase | Openings</title>
+    <link rel="icon" href="data:,">
+    <style>
+      body { background: #090f16; margin: 0; overflow: hidden; }
+      #controls {
+        position: fixed; z-index: 10; right: 0; top: 0; display: flex; align-items: center;
+        background: #090f16; color: #ddd8c8; font: 16px 'PT Sans Narrow', sans-serif;
+      }
+      #controls button { font: inherit; border: none; padding: 6px 12px; color: inherit; background: none; cursor: pointer; }
+      #controls button:hover, #controls [aria-pressed=true] { background: #a3121a; color: white; }
+      #controls span { padding: 0 10px; border-left: 1px solid #54595d; }
+      #controls[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="first" style="position:fixed;left:6vw;top:13vh;font:900 min(7.95vw,14.13vh)/.97 Arial,sans-serif;color:#f4e9cf;letter-spacing:-.012em">
+      <div style="width:.92em;height:.12em;margin-bottom:.22em;background:#e03b28"></div>Higher<br>Phase
+    </div>
+    <div id="preview" class="ui-host"><div class="ui"></div></div>
+    <nav id="controls" aria-label="Replay">
+      <button data-choice="1">1 Printed Earth</button>
+      <button data-choice="2">2 From space</button>
+      <button data-choice="3">3 History</button>
+      <span>Load</span>
+      <button data-time="1">1 s</button><button data-time="3">3 s</button><button data-time="10">10 s</button>
+      <button data-time="30" hidden>30 s</button>
+      <button id="live">Real load</button>
+      <button id="short">Short</button>
+    </nav>
+    <script type="module" src="./startup.ts"></script>
+  </body>
+</html>

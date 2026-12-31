@@ -6,6 +6,7 @@ import { ease, LENS } from '../camera';
 import towns from './cities.json';
 import { crowdOf, figuresOf } from './figures';
 import { FIGURE_FRAGMENT, LAND_FRAGMENT, LAND_VERTEX, LINE, LINE_FRAGMENT, LINE_VERTEX, ROOM, SEA_FRAGMENT, SEA_VERTEX, SEATS_ROOM, STAMP_VERTEX, TOWN_FRAGMENT } from './ink';
+import { LAMP_FRAGMENT, LAMP_VERTEX, lights, NIGHT_LAND, NIGHT_SEA, order } from './night';
 import { Names } from './names';
 import { Orbit, pointOf, type Vec } from './orbit';
 import { LAKE, NONE, REGIONS, SEAT_OF, SHAPES } from './planet';
@@ -68,23 +69,26 @@ export class Globe {
   private readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(LENS, 1, 0.01, 20);
-  private readonly names: Names;
-  private readonly towns: Mesh;
-  private readonly people: Mesh;
-  private readonly over: Mesh;
+  private readonly names?: Names;
+  private readonly towns?: Mesh;
+  private readonly people?: Mesh;
+  private readonly over?: Mesh;
   private readonly made: { dispose(): void }[] = [];
   private readonly all = {
     uEye: { value: new Vector3() }, uRight: { value: new Vector3(1, 0, 0) }, uPixel: { value: 1 }, uDeg: { value: 0.1 }, uSize: { value: new Vector2(1, 1) },
     uLayer: { value: new Vector3(1, 0, 0) }, uHover: { value: NONE - 1 }, uPicked: { value: NONE - 1 }, uRelief: { value: null as Texture | null }, uFacts: { value: null as DataTexture | null },
     uMiddle: { value: Array.from({ length: SEATS_ROOM }, () => new Vector3(0, 0, 1)) },
   };
+  private readonly space = { value: 0 };
+  private readonly progress = { value: 0 };
+  private disposed = false;
   private readonly town = { value: 1 };
   private layer: Layer = 'relief';
   private dirty = true;
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setClearColor(0x10161d);
+  constructor(canvas: HTMLCanvasElement, night = false) {
+    this.renderer = new WebGLRenderer({ canvas, alpha: night, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setClearColor(0x10161d, night ? 0 : 1);
     const { scene } = this;
     scene.matrixAutoUpdate = false;
     if (REGIONS.length > ROOM || SEATS.length > SEATS_ROOM) throw new Error('more regions or seats than the sheets have room for');
@@ -92,28 +96,37 @@ export class Globe {
     middles.forEach((m, i) => this.all.uMiddle.value[i]?.set(m.x, m.y, m.z));
     this.all.uFacts.value = this.facts();
 
-    this.add(new SphereGeometry(1, 128, 64), SEA_VERTEX, SEA_FRAGMENT, 0, false);
-    this.add(this.land(), LAND_VERTEX, LAND_FRAGMENT, 1, false);
-    const lines = this.lines();
-    this.add(lines, LINE_VERTEX, LINE_FRAGMENT, 2, true, { uOver: { value: 0 } });
-    this.over = this.add(lines, LINE_VERTEX, LINE_FRAGMENT, 3, true, { uOver: { value: 1 } });
-    const dots = (towns as [string, number, number, number][]).map(([, lon, lat, m]) => ({ lat, lon, size: Math.sqrt(m) }));
-    this.towns = this.add(this.stamps(dots), STAMP_VERTEX, TOWN_FRAGMENT, 4, true, { uShow: this.town }, { TOWN: '' });
-    this.people = this.add(this.stamps(figuresOf(REGIONS).map((f) => ({ ...f, size: f.tall }))), STAMP_VERTEX, FIGURE_FRAGMENT, 5, true);
-    this.names = new Names(middles, this.all as unknown as Record<string, IUniform>);
-    scene.add(this.names.mesh);
+    this.add(new SphereGeometry(1, 128, 64), SEA_VERTEX, night ? NIGHT_SEA : SEA_FRAGMENT, 0, false, { uSpace: this.space });
+    this.add(this.land(), LAND_VERTEX, night ? NIGHT_LAND : LAND_FRAGMENT, 1, false, { uProgress: this.progress, uSpace: this.space });
+    if (night) {
+      const lamps = lights();
+      const g = this.stamps(lamps);
+      g.setAttribute('iWhen', new InstancedBufferAttribute(Float32Array.from(lamps, (l) => l.when), 1));
+      this.add(g, LAMP_VERTEX, LAMP_FRAGMENT, 2, true, { uProgress: this.progress });
+    } else {
+      const lines = this.lines();
+      this.add(lines, LINE_VERTEX, LINE_FRAGMENT, 2, true, { uOver: { value: 0 } });
+      this.over = this.add(lines, LINE_VERTEX, LINE_FRAGMENT, 3, true, { uOver: { value: 1 } });
+      const dots = (towns as [string, number, number, number][]).map(([, lon, lat, m]) => ({ lat, lon, size: Math.sqrt(m) }));
+      this.towns = this.add(this.stamps(dots), STAMP_VERTEX, TOWN_FRAGMENT, 4, true, { uShow: this.town }, { TOWN: '' });
+      this.people = this.add(this.stamps(figuresOf(REGIONS).map((f) => ({ ...f, size: f.tall }))), STAMP_VERTEX, FIGURE_FRAGMENT, 5, true);
+      this.names = new Names(middles, this.all as unknown as Record<string, IUniform>);
+      scene.add(this.names.mesh);
+    }
 
     const loader = new TextureLoader();
     const relief = loader.loadAsync(reliefUrl).then((t) => {
+      if (this.disposed) { t.dispose(); return; }
       t.minFilter = LinearMipmapLinearFilter;
       t.magFilter = LinearFilter;
       t.wrapS = RepeatWrapping;
       t.anisotropy = 8;
       this.all.uRelief.value = t;
+      this.dirty = true;
       this.made.push(t);
     });
-    const face = document.fonts.load('700 28px "PT Sans Narrow"').then(() => this.names.write(), () => undefined);
-    void Promise.all([relief, face]).then(() => { this.whole = true; this.dirty = true; });
+    const face = night ? undefined : document.fonts.load('700 28px "PT Sans Narrow"').then(() => { if (!this.disposed) this.names?.write(); }, () => undefined);
+    void Promise.allSettled([relief, face]).then(() => { this.whole = true; this.dirty = true; });
   }
   private add(g: BufferGeometry, vertexShader: string, fragmentShader: string, order: number, transparent: boolean, more: Record<string, IUniform> = {}, defines: Record<string, string> = {}): Mesh {
     const m = new ShaderMaterial({ name: `world ${order}`, vertexShader, fragmentShader, uniforms: { ...this.all, ...more }, defines, transparent, depthTest: false, depthWrite: false, side: FrontSide });
@@ -131,7 +144,7 @@ export class Globe {
     REGIONS.forEach((r, i) => {
       const seat = SEATS[SEAT_OF[i] as number];
       data.set(seat ? [...rgb(seat.ink), SEAT_OF[i] as number] : [0.7, 0.7, 0.7, -1], i * 4);
-      data.set([crowdOf(r), 0, r.terrain === 'ice' ? 1 : r.terrain === 'cold' ? 0.22 : 0, seat ? MARKS.indexOf(seat.mark) : -1], (ROOM + i) * 4);
+      data.set([crowdOf(r), order(i), r.terrain === 'ice' ? 1 : r.terrain === 'cold' ? 0.22 : 0, seat ? MARKS.indexOf(seat.mark) : -1], (ROOM + i) * 4);
     });
     const t = new DataTexture(data, ROOM, 2, RGBAFormat, FloatType);
     t.minFilter = NearestFilter;
@@ -192,6 +205,11 @@ export class Globe {
     this.all.uSize.value.set(width * pixel, height * pixel);
     this.dirty = true;
   }
+  illuminate(progress: number, space: number): void {
+    this.space.value = space;
+    this.progress.value = progress;
+    this.dirty = true;
+  }
   show(layer: Layer, now = false): void {
     this.layer = layer;
     if (now) this.all.uLayer.value.set(layer === 'relief' ? 1 : 0, layer === 'seats' ? 1 : 0, layer === 'people' ? 1 : 0);
@@ -222,17 +240,18 @@ export class Globe {
     all.uRight.value.set(orbit.right.x, orbit.right.y, orbit.right.z);
     all.uDeg.value = orbit.degreesPerPixel;
     this.town.value = l.x;
-    this.towns.visible = l.x > 0.05;
-    this.people.visible = l.z > 0.5;
-    this.over.visible = all.uHover.value > NONE || all.uPicked.value > NONE;
-    this.names.place(orbit, l.z > 0.5);
+    if (this.towns) this.towns.visible = l.x > 0.05;
+    if (this.people) this.people.visible = l.z > 0.5;
+    if (this.over) this.over.visible = all.uHover.value > NONE || all.uPicked.value > NONE;
+    this.names?.place(orbit, l.z > 0.5);
     this.renderer.render(this.scene, camera);
     this.cost.calls = this.renderer.info.render.calls;
     this.cost.triangles = this.renderer.info.render.triangles;
     return true;
   }
   dispose(): void {
-    this.names.dispose();
+    this.disposed = true;
+    this.names?.dispose();
     for (const m of this.made) m.dispose();
     this.renderer.dispose();
   }
