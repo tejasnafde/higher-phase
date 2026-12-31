@@ -8,6 +8,8 @@ import { habitKeys, HABITS, HABIT_TOPS, KINDS, minutes, N, raise, seats } from '
 import type { Habits, Table } from './seats.ts'
 import { carefuls, fit, schedules, search, toKnobs, tuningWorlds } from './search.ts'
 import type { Found, Kind } from './search.ts'
+import { game, h, less, line, mean, NAMES, range, TABLES, toHabits } from './tables.ts'
+import type { Game } from './tables.ts'
 import { aim, CELLS, copy, div, freshOrders, makeWorld, play, says, step } from './world.ts'
 import type { Player, World } from './world.ts'
 import { yearly, years } from './yearly.ts'
@@ -26,33 +28,8 @@ const [what = 'judge', which = 'all', size = '3000'] = process.argv.slice(2).fil
 /** Long: 9,000 more games on 24 tuning worlds, from everything that any table found, judged on worlds nobody has seen. */
 const long = process.argv.includes('long') ? 'long ' : ''
 
-const TABLES: Record<string, Table> = { silent: {}, talking: { talk: 'all' }, veteran: { veteran: true }, asks: { veteran: true, asks: true }, two: { talk: 'two' } }
-const toHabits = (row: ArrayLike<number>): Habits => Object.fromEntries(habitKeys.map((k, i) => [k, row[i] ?? HABITS[k]])) as unknown as Habits
 const START = Int32Array.from([...old.player.row, ...habitKeys.slice(old.player.row.length).map(k => HABITS[k])])
 const kind = (t: Table): Kind => ({ tops: habitKeys.map(k => HABIT_TOPS[k]), make: row => seats(toHabits(row), t), block: 1, starts: () => [START] })
-
-const range = (from: number, n: number) => Array.from({ length: n }, (_, k) => makeWorld(from + k))
-const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length)
-const mid = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return (b[(b.length - 1) >> 1]! + b[b.length >> 1]!) / 2 }
-const h = (x: number) => (x / 100).toFixed(3)
-interface Game { wait: number; groups: number[]; decades: number[]; score: number; won: number; lost: number }
-/** Hours a day above four, over forty years: for all, for each group and in each decade. With the last day and the third ending. */
-function game(w: World, p: Player): Game {
-  const sum = new Array<number>(CELLS * 4).fill(0), people = new Array<number>(CELLS * 4).fill(0), add = (a: number[]) => a.reduce((x, y) => x + y, 0)
-  const r = play(w, p, undefined, ROUNDS, s => {
-    const d = Math.min(3, div(s.t - 1, 40)) * CELLS
-    for (let i = 0; i < S; i++) for (let c = 0; c < CELLS; c++) { const n = s.adults[i]! * F.groupShare[i * 3 + (c >> 1)]!; people[d + c]! += n; sum[d + c]! += n * Math.max(0, s.cell[i * CELLS + c]! + div(s.hunger[i]!, 2) - F.goalDay) }
-  })
-  const part = (f: (k: number) => boolean) => add(sum.filter((_, k) => f(k))) / add(people.filter((_, k) => f(k)))
-  return { wait: part(() => true), groups: Array.from({ length: CELLS }, (_, c) => part(k => k % CELLS === c)), decades: [0, 1, 2, 3].map(d => part(k => div(k, CELLS) === d)), score: r.score, won: r.end.wonYear[0]!, lost: r.end.lostAt[0]! }
-}
-/** How much less `b` waits than `a`, on the same worlds, with two standard errors. */
-function less(a: Game[], b: Game[]): string {
-  const d = a.map((g, i) => g.wait - b[i]!.wait), m = mean(d), two = 2 * Math.sqrt(mean(d.map(x => (x - m) ** 2)) / (d.length - 1))
-  return `${((m / mean(a.map(g => g.wait))) * 100).toFixed(1)}% less (${h(m)} +- ${h(two)} h, better in ${d.filter(x => x > 0).length} of ${d.length}${Math.abs(m) > two ? '' : ', within noise'})`
-}
-const NAMES = ['town women', 'town men', 'country women', 'country men', 'kept-out women', 'kept-out men']
-const line = (n: string, g: Game[]) => `${n}: waited ${h(mean(g.map(x => x.wait)))} (middle ${h(mid(g.map(x => x.wait)))}); decades ${[0, 1, 2, 3].map(d => h(mean(g.map(x => x.decades[d]!)))).join(' ')}; ${NAMES.map((q, c) => `${q} ${h(mean(g.map(x => x.groups[c]!)))}`).join(', ')}; last day ${h(mean(g.map(x => x.score)))} / ${h(mid(g.map(x => x.score)))}; third ending ${g.filter(x => x.won).length}, year ${(mid(g.filter(x => x.won).map(x => x.won)) / 4).toFixed(1)}; lost ${g.filter(x => x.lost).length}`
 
 const row = (n: string) => { const f = read()[mark + long + n] ?? (mark ? undefined : read()[n]); if (!f) throw new Error(`tune ${n} first`); return f.row }
 const player = (n: string, more: Table = {}): Player => (n === 'seeing' ? careful(toKnobs(row(n))) : seats(toHabits(row(n)), { ...TABLES[n], ...more }))

@@ -153,6 +153,11 @@ const table = {
   // third round, a second attempt: only the town knows what its shut plant can still do, only the place knows what it can take
   matchKinds: invented(3, 'kinds of each plant and of each place, dealt again every year; they fit when they are the same'),
   matchGain: invented(600, 'part of the erecting saved when they fit, in 1000. Half of it is lost when they do not, so blind sending gains nothing'),
+  // fourth round. J, joint works, and W, weightier matters
+  rainLoss: invented(500, 'plant that is unloaded where no ground is ready, lost in 1000'),
+  readyPart: invented(333, 'of the work of taking down and loading, what the receiver does with ground and crew, in 1000'),
+  smallMove: invented(1, 'works a giver may still send in silence each round'),
+  lot: invented(12, 'works in one weighty job, or all that stands or is wanted if less'),
 } satisfies Record<string, Figure>
 
 type Table = typeof table
@@ -175,6 +180,6 @@ export function scaleFigure(name: FigureName, num: number, den: number): void {
 }
 
 /** Three cures to try if a recipe wins, one at a time. All off in the base world. */
-export const variant = { sharp: 0, scarce: 0, blows: 0, ways: 0, differ: 0, plant: 0, spares: 0, question: 0, match: 0 }
+export const variant = { sharp: 0, scarce: 0, blows: 0, ways: 0, differ: 0, plant: 0, spares: 0, question: 0, match: 0, joint: 0, weighty: 0 }
 /** In 1000 of the figures: output of machine shops, and hours by hand. Hours by hand are set for each variant so that all are equally hard. */
 export const pace = { kits: 1000, hand: 1000 }

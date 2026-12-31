@@ -45,3 +45,7 @@ nothing, and the change of all waiting against brief 23's rules.
 
 **New invented figures: 5.** Loss in the rain 500 of 1000, the receiver's part of the work 333 of 1000, the small removal 1 works, the job 12 works, three neighbours in the short calendar.
 **After this the round stops.** No third or fourth variant is looked for, whatever comes out.
+
+## Notes. No mark was moved
+- **Before any tuning:** the trial on worlds 2001 to 2024 showed agreed joint works failing because a giver in a long blow (line down, drought) did not
+  know it and promised all the same. In J and W every seat now knows the blow it is in, and others learn it as they learn everything else. It is the same for all tables.
