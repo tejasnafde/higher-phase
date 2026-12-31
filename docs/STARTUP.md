@@ -1,10 +1,12 @@
 # Higher Phase openings
 
-Run `corepack pnpm dev --port 5368` and open [/dev/startup.html](http://localhost:5368/dev/startup.html). **1** replays printed Earth. **2** starts in space, then drops the cloud and air glow as the same globe settles into print. Pick a 1, 3 or 10 second load, or **Real load** for the map's actual preparation and shader passes. **Short** models a later launch. A key, click or gamepad button skips the introduction. A real load must still finish. Add `?bare` to hide the controls.
+Run `corepack pnpm dev --port 5368` and open [the preview](http://localhost:5368/dev/startup.html). **1** replays printed Earth. **2** starts in space and fades into the same print. **3** replays six posters from [History, section 3](HISTORY.md#3-the-story-invented), ending in March 2030.
 
-## Cost at 1280 by 720
+Choose 1, 3 or 10 seconds, **Real load** for actual map preparation or 30 seconds to read the posters. **Short** models later launches. Other keys, clicks and gamepad buttons skip the opening. A real load must still finish. Add `?bare` to hide the controls.
 
-Apple M1, Chromium 150 headless, three fresh pages per production build, medians. A disposable entry ran the same game with the new opening, the name in the first HTML and no second map drawn underneath the menu. Menu time excludes waiting for a key. Frame times are the median and 95th percentile of 120 menu frame intervals. Heap is live JS after collection, excluding GPU memory. Download is the extra uncompressed payload relative to build 86ad7e4.
+## Measurements
+
+Apple M1, headless Chromium 150, 1280 by 720. Medians of three fresh pages per production build. A temporary entry used the game's real loader and menu, with the name in the HTML and the hidden map paused at the menu. Times exclude waiting for a key. Frames show median and 95th percentile over 120 menu intervals. Heap is live JS after collection, excluding GPU memory. Extra bytes are uncompressed relative to 86ad7e4.
 
 | Opening | First paint | Menu | Frame ms | Heap | Extra |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -12,8 +14,12 @@ Apple M1, Chromium 150 headless, three fresh pages per production build, medians
 | Printed Earth | 60 ms | 3.259 s | 16.7 / 18.6 | 298 MiB | 2.41 MiB |
 | From space | 52 ms | 3.241 s | 16.7 / 18.7 | 298 MiB | 2.41 MiB |
 
-## Handoff
+Both use the world map, one light per region plus town and density marks. The clouds are procedural. Geometry and relief account for most extra bytes. To reduce the 254 to 272 ms menu delay, try drawing only on progress changes during real loading and capping the canvas at 720 pixels.
 
-The dev page previews the actual title view, without actions. No shipped entry changed. In `src/main.ts`, replace the loading screen with `startup(uiRoot, short, space)`, keep polling input and pass `renderer.loaded` to `opening.show(progress, now, ui.view.still)`. Send skip input to `opening.skip()`. When show returns true, show the existing UI. Keep calling show at 1 behind the title and dispose on departure. Keep the first HTML name, record a completed launch, and test the desktop update and Quit rows with a controller.
+History alone in the preview, one three-second run, took 48 ms to first paint, 16.7 / 18.4 ms per frame and 1.8 MiB of JS heap. Its source is 10.5 KiB, 4 KiB gzipped.
 
-The world map draws its own land and sea. Each region gets a light. The other marks use town populations and regional density, with illustrative positions. The extra cost is mostly the world geometry and relief. To trim the 254 to 272 ms menu delay, draw only on progress changes during loading and cap the opening canvas at 720 pixels.
+## To ship
+
+The preview draws the real menu without actions. Leave the game's menu intact. In `src/main.ts` replace the loader with `startup(uiRoot, short, space)`. Feed `renderer.loaded` to `opening.show(progress, now, ui.view.still)`, route skip input to `opening.skip()`, and enable the UI when show returns true. Keep drawing at 1 behind the title, dispose on exit and recreate on return. Preserve the early HTML name, remember completed launches and test desktop update, Quit and pad focus.
+
+Call `history(root, false)` only on the first solo campaign. Save completion or skip locally and offer replay. The campaign hook is pending.

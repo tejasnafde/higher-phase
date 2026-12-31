@@ -15,7 +15,7 @@ function repeat(count: number, draw: (i: number) => string): string {
 const scenes = [
   {
     date: 'May 2027', title: ['Mumbai'],
-    caption: ['The cooks vote to strike.', 'Anyone may eat, also on a day', 'when they have turned a shift down.'],
+    caption: ['The cooks vote to strike.', 'The cooks offer to cook all 1,200', 'plates and give the rest to the people', 'outside and their families.'],
     art: `<path fill="${red}" d="M425 720L868 0H1280V720Z"/>
     <circle cx="971" cy="292" r="256" fill="${gold}"/>
     <path fill="url(#tone)" d="M420 720L956 0H1016L550 720Z"/>
@@ -64,7 +64,7 @@ const scenes = [
     date: 'December 2028', title: ['Ningbo'],
     caption: ['The machinists ask why pumps', 'stand in the yard while ports run dry.', 'The shipyard branches vote to load', 'the pumps themselves.'],
     art: `<circle cx="966" cy="359" r="330" fill="${red}"/>
-    <path fill="url(#tone)" d="M498 395L1295 -94V59Z"/>
+    <path fill="url(#tone)" d="M536 395L1295 -94V59Z"/>
     <g transform="rotate(-9 925 350)">
       <path fill="${ink}" d="M917 408V66H932V408ZM842 165H1006V175H842ZM880 193H981V203H880Z"/>
       <path fill="${paper}" stroke="${ink}" stroke-width="3" d="M927 69L1092 45L1060 83L1092 99L927 122Z"/>
@@ -150,7 +150,7 @@ function print(index: number): string {
     <g transform="translate(68 122) rotate(-7)">
       <path fill="${red}" d="M0 -39H249V13H0Z"/>
       <text x="14" fill="${paper}" font-size="29" font-weight="850">${scene.date}</text>
-      ${scene.title.map((line,i)=>`<text x="-5" y="${109+i*90}" font-size="${line.length>9?87:106}" font-weight="900" letter-spacing="-6" fill="${ink}">${line}</text>`).join('')}
+      ${scene.title.map((line,i)=>`<text x="-5" y="${109+i*90}" font-size="${line.length>9?87:106}" font-weight="900" letter-spacing="-1" fill="${ink}">${line}</text>`).join('')}
     </g>
     <g font-family="PT Sans Narrow, sans-serif" fill="${ink}" font-weight="700" font-size="34">
       ${scene.caption.map((line,i)=>`<text x="80" y="${captionY+i*41}">${line}</text>`).join('')}

@@ -20,6 +20,7 @@ let live = query.has('live');
 let renderer: MapRenderer | undefined;
 let choice = 1;
 let duration = Number(query.get('seconds')) || 3;
+let readingTime = Number(query.get('seconds')) || 30;
 let short = query.has('short');
 let start = 0;
 let opening: Opening;
@@ -35,12 +36,12 @@ function replay(next: number): void {
   liveButton.hidden = choice === 3;
   controls.querySelector<HTMLButtonElement>('[data-time="30"]')!.hidden = choice !== 3;
   if (choice === 3) live = false;
-  if (choice !== 3 && duration === 30) duration = 3;
+  const seconds = choice === 3 ? readingTime : duration;
   ui.replaceChildren();
   liveButton.setAttribute('aria-pressed', String(live));
   shortButton.setAttribute('aria-pressed', String(short));
   for (const b of controls.querySelectorAll<HTMLButtonElement>('[data-time], [data-choice]')) {
-    const on = b.dataset.time ? !live && Number(b.dataset.time) === duration : Number(b.dataset.choice) === choice;
+    const on = b.dataset.time ? !live && Number(b.dataset.time) === seconds : Number(b.dataset.choice) === choice;
     b.setAttribute('aria-pressed', String(on));
   }
   opening = choice === 3 ? history(preview, short) : startup(preview, short, choice === 2);
@@ -63,7 +64,8 @@ controls.onclick = (event) => {
   if (b === liveButton) live = true;
   if (b.dataset.time) {
     live = false;
-    duration = Number(b.dataset.time);
+    if (choice === 3) readingTime = Number(b.dataset.time);
+    else duration = Number(b.dataset.time);
   }
   replay(Number(b.dataset.choice) || choice);
 };
@@ -71,7 +73,7 @@ controls.onclick = (event) => {
 function skip(): void {
   if (menu) return;
   opening.skip();
-  start = performance.now() - duration * 1000;
+  start = -Infinity;
 }
 window.addEventListener('keydown', (event) => {
   if (event.repeat) return;
@@ -83,27 +85,36 @@ window.addEventListener('click', (event) => {
 });
 
 function tick(now: number): void {
+  if (menu) {
+    if (choice !== 3) opening.show(1, now);
+    requestAnimationFrame(tick);
+    return;
+  }
   let pressed = false;
   try {
     pressed = navigator.getGamepads?.().some((pad) => pad?.buttons.some((b) => b.pressed)) ?? false;
   } catch { /* The browser may deny gamepad access. */ }
   if (pressed && !held) skip();
   held = pressed;
-  const seconds = short && choice === 3 ? Math.min(duration, 3) : duration;
+  const seconds = choice !== 3 ? duration : short ? Math.min(readingTime, 3) : readingTime;
   let progress = Math.min(1, Math.max(0, (now - start) / (1000 * seconds)));
   if (live) {
     if (renderer && !renderer.whole) renderer.update(null, view, 1 / 60);
     progress = renderer?.whole ? 1 : Math.min(0.999, renderer?.loaded ?? 0);
   }
-  if ((!menu || choice !== 3) && opening.show(progress, now) && !menu) {
+  const ready = opening.show(progress, now);
+  if (ready) {
     menu = true;
     // Use the game's title artwork, labels and first focus. No game actions here.
-    const env = { findScenario, scenarioKeys: SCENARIOS.map((s) => s.key) } as Env;
-    patch(ui, 0, null, titleScreen(env, openingModel(), 'solo'));
+    const env: Pick<Env, 'findScenario' | 'scenarioKeys' | 'update'> = {
+      findScenario, scenarioKeys: SCENARIOS.map((s) => s.key),
+    };
+    patch(ui, 0, null, titleScreen(env as Env, openingModel(), 'solo'));
   }
   requestAnimationFrame(tick);
 }
 
 document.getElementById('first')?.remove();
-replay(Number(query.get('choice')) || 1);
+const requested = Number(query.get('choice'));
+replay(requested === 2 || requested === 3 ? requested : 1);
 requestAnimationFrame(tick);
