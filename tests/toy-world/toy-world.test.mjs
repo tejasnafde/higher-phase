@@ -113,6 +113,37 @@ describe('the toy world', () => {
     } finally { variant.ways = variant.differ = variant.plant = 0; }
   });
 
+  it.each([['joint'], ['weighty'], ['joint', 'weighty']])('needs two hands for a removal: %s %s', (...names) => {
+    const on = [...names, 'ways', 'differ', 'plant'];
+    for (const n of on) variant[n] = 1;
+    try {
+      const w = makeWorld(4);
+      for (const meet of [0, 1, 2, 3, 4]) for (const table of [{}, { talk: 'all' }, { veteran: true, asks: true }]) {
+        const p = seats({ ...HABITS, meet }, table), s = copy(w.open), o = freshOrders(), was = count(s);
+        while (s.t < 160) {
+          p(s, o); step(s, w, o);
+          const now = count(s);
+          expect(now.works).toBe(was.works + s.kitsMade[0] + s.unboxed[0] - sum(s.worn));
+          expect(sum(s.coming)).toBe(sum(s.kitsOut) + sum(s.plantOut));
+          expect(Math.min(...s.idle, ...s.owe, ...s.coming)).toBeGreaterThanOrEqual(0);
+        }
+        expect(play(w, p).end.all$).toEqual(s.all$);
+      }
+      // one removal, once with ground ready and once without
+      const from = Array.from({ length: S }, (_, i) => i).sort((a, b) => w.open.idle[b * B] - w.open.idle[a * B])[0];
+      const send = (ready) => {
+        const s = copy(w.open), o = freshOrders(), to = Array.from({ length: S }, (_, i) => i).filter((i) => i !== from).sort((a, b) => s.cover[a * B] - s.cover[b * B])[0];
+        s.trust.fill(600); s.guard.fill(0); o.hours.fill(100); o.ask = 1; s.hours.fill(100);
+        o.moves.push(from, to, 0, 4); if (ready) o.ready.push(to, from, variant.weighty ? F.lot : 4, 1);
+        step(s, w, o); return s;
+      };
+      const good = send(true), bad = send(false);
+      expect(good.moved[0]).toBeGreaterThan(0);
+      expect(good.rained[0]).toBe(0);
+      if (variant.joint) { expect(bad.rained[0]).toBeGreaterThan(0); expect(bad.moved[0]).toBeLessThan(good.moved[0]); } else expect(bad.moved[0]).toBe(good.moved[0]);
+    } finally { for (const n of on) variant[n] = 0; }
+  });
+
   it('a plan by years sends what is written for that year', () => {
     const plan = tops().map(() => 0), row = [...plan, ...new Array(40 * 32).fill(0)], o = freshOrders(), s = copy(makeWorld(1).open);
     row.splice(plan.length + 7 * 32, 4, 1, 2, 3, 4);

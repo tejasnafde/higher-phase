@@ -107,6 +107,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   let toldLabels = '';
   /** What the strip and the bar cover, and what they cover with a panel beside them. */
   let alarms: Alarm[] = [];
+  const pinWidths = new Map<string, number>();
   let brought = '';
   let strips: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
 
@@ -152,6 +153,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     const el = anchor(at);
     const r = el?.getBoundingClientRect();
     if (!el || !r || r.width === 0) return false;
+    const outlook = el.closest('.outlook')?.getBoundingClientRect();
+    if (outlook && r.top >= outlook.bottom) return false;
     const leaf = el.closest('.leaf') ? null : host.querySelector('.leaf')?.getBoundingClientRect();
     return !leaf || r.right <= leaf.left || r.left >= leaf.right || r.bottom <= leaf.top || r.top >= leaf.bottom;
   };
@@ -166,7 +169,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim, asker,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
-    saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, update: news(), waitingFor, hit, tipAt, seen, cursor,
+    saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, update: news(), waitingFor, hit, tipAt, seen, cursor, pinWidths,
     pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
     project: (t) => deps.renderer.project(t), projectCell: (g, x, y) => deps.renderer.projectCell?.(g, x, y) ?? null, bearing: (t) => deps.renderer.bearing?.(t) ?? null,
     ground: deps.renderer.camera?.ground ?? null,
@@ -310,6 +313,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
 
   /** Pins and the card of the ghost follow the camera on every frame, without a new page. */
   function hang(): void {
+    const boxes: Box[] = [];
+    view.captionBoxes = boxes;
     if (model.screen !== 'map') return;
     const e = env();
     if (!inGame(e)) return;
@@ -318,16 +323,18 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     host.classList.toggle('far', far);
     const put = (el: HTMLElement | null, x: number, y: number): void => { if (el) { const to = `translate(${Math.round(x)}px,${Math.round(y)}px)`; if (el.style.transform !== to) el.style.transform = to; } };
     const all = [...host.querySelectorAll<HTMLElement>('[data-pin]')];
+    pinWidths.clear();
+    for (const el of all) pinWidths.set(el.dataset['pin']!, el.offsetWidth);
     for (const p of pins(e, alarms)) {
       const el = all.find((x) => x.dataset['pin'] === p.alarm.key);
       if (!el) continue;
-      // The words go to the side where there is room.
-      const left = p.at.x + el.offsetWidth > e.clear.right - 8;
-      el.classList.toggle('left', left);
+      el.classList.toggle('left', p.facesLeft);
       el.classList.toggle('edge', p.edge !== null);
       el.style.setProperty('--stem', `${p.stem}px`);
       if (p.edge !== null) el.style.setProperty('--way', `${p.edge}deg`);
-      put(el, left ? p.at.x - el.offsetWidth + 14 : p.at.x - 14, p.at.y - 14);
+      put(el, p.left, p.at.y - 14);
+      boxes.push({ left: p.left, right: p.right, top: p.at.y - 14, bottom: p.at.y + 14 });
+      if (p.stem) boxes.push({ left: p.at.x - 2, right: p.at.x + 2, top: p.at.y + 14, bottom: p.at.y + 14 + p.stem });
     }
     const beside = (el: HTMLElement | null, at: ScreenPoint, gap: number): void => {
       if (!el) return;
@@ -352,6 +359,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       // From the globe the name of what is chosen stands at the foot, clear of the names of places.
       if (far) put(name, (e.clear.left + e.clear.right - name.offsetWidth) / 2, e.clear.bottom - name.offsetHeight - 14);
       else beside(name, deps.renderer.project(model.selection) ?? cursor, 18);
+      boxes.push(boxAt(name));
     }
     put(host.querySelector('.cursor'), cursor.x, cursor.y);
   }
@@ -502,6 +510,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (next === null) {
         if (was !== null) { dirty = true; if (isSheet(model.screen) || model.screen === 'map' || model.screen === 'end') model = { ...model, screen: 'title', panels: [], held: null }; }
       } else {
+        if (was === null && next.state.end) model = { ...model, screen: 'end' };
         for (const e of next.sessionEvents) {
           dirty = true;
           if (e.type === 'waitingFor') waitingFor = e.seats;

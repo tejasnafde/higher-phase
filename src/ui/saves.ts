@@ -41,6 +41,6 @@ export const rowOf = (s: SaveFile, find: FindScenario): SaveRow => {
   const scenario = find(s.replay.scenario.key);
   return {
     name: s.name, scenario: scenario?.title ?? s.replay.scenario.key,
-    seats: s.replay.seats.filter((x) => !x.bot).map((x) => `${x.name}, ${scenario?.seats[x.seat]?.name ?? ''}`).join('; '),
+    seats: s.replay.seats.filter((x) => !x.bot).map((x) => [x.name, scenario?.seats[x.seat]?.name].filter(Boolean).join(', ')).join('; '),
   };
 };

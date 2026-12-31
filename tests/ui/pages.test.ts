@@ -60,6 +60,23 @@ describe('sheets', () => {
     expect(seen).toEqual([...SHEETS.slice(1), SHEETS[0]]);
     expect(p.give({ type: 'back' }).model.screen).toBe('map');
   });
+  it('skip controls hidden on a narrow bar when moving the focus', () => {
+    const { scenario, state } = PLANNER[0]!.make(0 as SeatId);
+    const p = new Player(scenario, state, 0 as SeatId, 'plan', { seen: (at) => !['f:desk', 'f:adopt'].includes(at) });
+    p.model = { ...p.model, focus: { plan: 'desk:1' } };
+    expect(p.give({ type: 'navigate', direction: 'right' }).page.on?.id).toBe('ready');
+    expect(p.give({ type: 'navigate', direction: 'left' }).page.on?.id).toBe('desk:1');
+  });
+  it('return from the final minutes to the result, with no clock or ready buttons', () => {
+    for (const key of ['won', 'lost']) {
+      const { scenario, state } = CONGRESS.find((c) => c.key === key)!.make(0 as SeatId);
+      const p = new Player(scenario, state, 0 as SeatId, 'end').press('minutes');
+      expect(p.text).toContain('Back to the result');
+      expect(p.page.foci.some((f) => f.id === 'ready' || f.id.startsWith('speed:'))).toBe(false);
+      expect(p.give({ type: 'back' }).model.screen).toBe('end');
+      expect(p.press('minutes').press('map').model.screen).toBe('end');
+    }
+  });
   it('keep seed and unpaid work in sight on every one', () => {
     const { scenario, state } = PLANNER[0]!.make(1 as SeatId);
     for (const s of [...SHEETS, 'map'] as Screen[]) {
@@ -98,6 +115,13 @@ describe('menus', () => {
     const p = menu('lobby').press('ready').turnBy('line', 1);
     for (const e of p.effects) if (e.type === 'lobby') e.act(lobby);
     expect(done).toEqual(['ready', 'line']);
+  });
+  it('leave the room when returning to the title by keyboard or controller', () => {
+    for (const type of ['back', 'menu'] as const) {
+      const p = menu('lobby').give({ type });
+      expect(p.model.screen).toBe('title');
+      expect(p.effects).toEqual([{ type: 'leaveLobby' }]);
+    }
   });
   it('resume and erase a save', () => {
     expect(menu('saves').press('resume:0').effects).toMatchObject([{ type: 'resume', save: 0 }]);

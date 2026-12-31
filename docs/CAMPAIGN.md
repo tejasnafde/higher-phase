@@ -469,10 +469,18 @@ A seat has about thirty regions. Nobody can run thirty grain lines, and **no one
 follow in the time.
 
 **Tested once, and not solved** (brief 23). The veteran does not win: ten who talk do better than ten who obey him. But ten who talk do hardly better than ten who play well in silence, 1.4 percent and then 7 where 10 was needed.
-What one seat keeps secret does not help. Too many moves are nearly equal, and a gift sent in silence works as well as an agreed one. Next to be tested, none of it a rule yet (proposed):
-- **Work that needs two seats in the same round.** One strips and loads while the other has ground, crew and power ready. Otherwise the plant stands in the rain.
-- **Fewer and weightier matters,** so that a refusal hurts and the next seat will not do.
-- **Room for two matters a round** in the first ten years.
+What one seat keeps secret does not help. Too many moves are nearly equal, and a gift sent in silence works as well as an agreed one.
+
+**Tested again, and still not solved** (brief 24). Each result is from two separate tunings; both had to reach 10 percent.
+
+| Tried | Talking waits less than silence by |
+|---|---|
+| Work that needs two seats in the same round, or the plant stands in the rain | 5.6 and 0.5 percent |
+| Fewer and weightier jobs | 3.6 and 5.8 |
+| Both | 7.0 and 3.8 |
+| Both, and two matters a round | 9.1 and 7.2 |
+
+Silent seats that keep one fixed calendar of partners do nearly all that talk does. So talk would need matters that no calendar can foresee, which is a reading and not yet tested. Whether any of these rules enters the game is open.
 
 What a player should remember a year later: one woman's day as a clock face, 2030 beside 2070. The dry year in Taiwan arriving in Punjab. The night the lamps went off for the comet. The quiet region that turned out to be captured, or the power the
 table voted away and never needed again.
@@ -548,12 +556,12 @@ ask what a table of friends would notice. Round two has already seen half of tes
 | 12 | **Few dull years** | The two best choices are nearly equal in fewer than one year in ten, and a seat on "ready" does clearly worse than one that is played |
 | 13 | **No win over tired people** | No group lacks the hours to govern at the moment of winning |
 
-**Results so far** (brief 23): test 1 passes. Tests 2 and 3 fail. Tests 4 to 13 have not been run, and wait until 2 and 3 pass, because a rule that adds nothing between people is not worth proving.
+**Results so far** (briefs 23 and 24): test 1 passes. Test 2 has failed in both rounds. Test 3 failed in brief 23 and passes in brief 24, but only because its control was made gentler: the old rules pass that way too, so it proves nothing new. Tests 4 to 13 have not been run. They were to wait until 2 and 3 pass; whether to keep waiting is open.
 
 The marks are first guesses. They are fixed in writing before the round is run, and do not move afterwards.
 
 ## Where this may be wrong
-- **Test 2 is the one that matters, and it failed the first time** (brief 23). As the rules stand, the campaign has no proven reason to be a game for ten. The model has no friendship, blame or persuasion in it, so it can show that the rules give people nothing to settle, but not that a table of friends would be bored.
+- **Test 2 is the one that matters, and it has failed twice** (briefs 23 and 24). As the rules stand, the campaign has no proven reason to be a game for ten. The model has no friendship, blame or persuasion in it, so it can show that the rules give people nothing to settle, but not that a table of friends would be bored.
 - **Too much at once.** Climate, habits, events and machines each looked sound alone in a brief. Together they may only be noise. Test 4 is there to cut.
 - **Climate, culture, events and machines have never been run,** and their figures are mostly guesses. Those of brief 21 with a star must be checked before they go on a screen.
 - **Governing may still feel like a tax.** The first attempt to cure it failed.
