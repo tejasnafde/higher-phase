@@ -18,7 +18,7 @@ import { MapPlayer } from './map-player';
 import { Player } from './player';
 
 /** Cells that say all there is to say in their own word or hint. */
-const LEFT_OUT = /^(solo|host|join|saves|settings|shut|update|scenario|name|letter|close|back|map|menu|table|save|leave|resume|erase|news|turn|again|where|place|minutes|key|space|delete|done|begin|ready|quit|room|code|copy|entry|cancel|show)(:|$)/;
+const LEFT_OUT = /^open$|^(solo|host|join|saves|settings|shut|update|scenario|name|letter|close|back|map|menu|table|save|leave|resume|erase|news|turn|again|where|place|minutes|key|space|delete|done|begin|ready|quit|room|code|copy|entry|cancel|show)(:|$)/;
 
 const bad = /undefined|\bNaN\b|\[object|\bnull\b|infeasible|[\u2013\u2014\u2190-\u21ff\u2600-\u27bf]|\[\[|\]\]|\.\.| \.| ,/;
 const said = (t: { title: string; what: string; now: string[]; then: string | null; press: string | null }): string[] => [t.title, t.what, ...t.now, t.then ?? '', t.press ?? ''];
@@ -97,8 +97,19 @@ describe('what the tooltips say', () => {
       for (const selection of things) readAll(env, { ...open, selection: selection as Model['selection'], panels: [{ kind: 'thing' }] }, `${c.key} ${JSON.stringify(selection)}`, known);
     }
   });
+  it('and a project that waits behind another', () => {
+    const p = new MapPlayer('stalled', SEAT.plain);
+    const state = structuredClone(p.state!);
+    const first = state.works!.projects[0]!;
+    state.works!.projects.push({ ...structuredClone(first), id: (first.id + 100) as typeof first.id, rank: first.rank + 1 });
+    p.changed(state);
+    readAll(p.env, { ...p.model, selection: { kind: 'project', project: first.id }, panels: [{ kind: 'thing' }] }, 'two projects', new Set());
+  });
   it('and nothing is left without a tooltip but what is named here', () => {
     for (const screen of ['title', 'solo', 'settings', 'saves', 'lobby'] as Screen[]) { const p = new Player(null, null, null, screen); readAll(p.env, p.model, screen, new Set()); }
+    // The map's quality is known only where a map is drawn.
+    const p = new Player(null, null, null, 'settings');
+    readAll(p.env, { ...p.model, settings: { ...p.model.settings, quality: 'high' } }, 'settings', new Set());
     expect([...mute].filter((id) => !LEFT_OUT.test(id)).sort()).toEqual([]);
   });
   it('with no entry that nothing opens', () => {
@@ -143,6 +154,8 @@ describe('with keys or a controller', () => {
     expect(p.model.tips[0]!.on).toBe(1);
     p.give({ type: 'confirm' });
     expect(p.model.tips[1]).toMatchObject({ at: 'm:1', ref: marks[1] });
+    const deeper = marksOf(p.env, p.model, p.model.tips[1]!, p.page.all);
+    expect(deeper.length, marks[1]).toBeGreaterThan(0);
     p.give({ type: 'confirm' });
     expect(depth(p)).toBe(3);
     expect(p.page.on!.id).toBe(lit);
@@ -156,6 +169,13 @@ describe('with keys or a controller', () => {
     p.give({ type: 'page', by: 1 });
     expect(depth(p)).toBe(1);
     expect(p.model.tips[0]!.at).not.toBe(at);
+  });
+  it('starts from the next thing with an entry where the lit one has none', () => {
+    const p = start().give({ type: 'menu' });
+    expect(refOf(p.env, p.model, p.page.on!.id)).toBeNull();
+    p.give({ type: 'explain' });
+    const all = p.page.all.map((f) => `f:${f.id}`);
+    expect(all.indexOf(p.model.tips[0]!.at)).toBeGreaterThan(all.indexOf(`f:${p.page.on!.id}`));
   });
   it('closes them all when another page opens', () => {
     const p = start().give({ type: 'explain' }, { type: 'confirm' });

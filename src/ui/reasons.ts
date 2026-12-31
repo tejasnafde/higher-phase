@@ -472,7 +472,7 @@ export function refOf(env: Env, m: Model, id: string): string | null {
   if (top?.kind === 'thing' && m.selection?.kind === 'service' && ['window', 'first', 'runs', 'way', 'route'].includes(head)) return `${CELLS[under] ?? CELLS[head]}:${m.selection.service}`;
   if (top?.kind === 'rota' && (head === 'line' || head === 'limit')) return `${CELLS[under] ?? CELLS[head]}:${top.group}`;
   if (top?.kind === 'order' && ['sign', 'appeal'].includes(head)) return `${CELLS[head]}:${top.order}`;
-  if (top?.kind === 'power') { const k = CELLS[under] ?? CELLS[head]; return k ? `${k}:${top.power}` : null; }
+  if (top?.kind === 'power') { const k = CELLS[under] ?? CELLS[head]; if (k === 'emergency') return `${k}:${top.power}`; }
   if (head === 'loading') return `loading${m.selection?.kind === 'site' ? `:${scenario?.map?.grounds.find((g) => g.region === scenario.sites[(m.selection as { site: number }).site]?.region)?.id ?? ''}` : ''}`;
   if (head === 'kit' && rest.length > 0) return `order${tail}`;
   const key = CELLS[id] !== undefined ? CELLS[id] : CELLS[under] !== undefined ? CELLS[under] : CELLS[head];

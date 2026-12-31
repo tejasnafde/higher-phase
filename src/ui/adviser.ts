@@ -56,10 +56,10 @@ export function noticed(env: Env, before: Model, after: Model, sent: readonly Co
   return s && s.did(after, sent) ? hear(after, s.key) : after;
 }
 
-/** Her card. Its two buttons are always there. */
+/** Her card. Its two buttons are always there. She waits while a tooltip is open. */
 export function secretary(env: Env, m: Model, pointer: boolean): { root: VNode; at: string; foci: Focus[] } | null {
   const s = stepNow(env, m);
-  if (!s || !inGame(env)) return null;
+  if (!s || !inGame(env) || m.tips.length > 0) return null;
   const on = m.secretary === null ? null : `adviser:${m.secretary}`;
   const name = env.label('advise');
   const root = h('aside.secretary', { key: `step:${s.key}`, 'data-step-key': s.key, role: 'status' },

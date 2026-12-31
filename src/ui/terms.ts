@@ -22,7 +22,7 @@ export const TERMS = {
   trained: { title: 'Trained crew shifts', what: 'Shifts in a [[week|week]] that only trained [[crew|crews]] can work. The first figure is what the plan asks for, the second what they can give.', then: 'Work that asks for more trained shifts than there are is not done in full. [[training|Training]] adds more.' },
   groundwater: { title: 'Groundwater', what: 'How far the water under the fields has fallen since the start, in metres.', then: 'It falls when more is pumped than the rain puts back. [[crop-choice|What is planted]] decides how much is pumped.' },
   carbon: { title: 'Carbon', what: 'Loads carried by rail, counted once for every [[line|railway line]] they cross. The plan sets a limit for each year.', then: 'A shorter [[route|route]] or fewer [[load|loads]] uses less of it.' },
-  seed: { title: 'Seed', what: 'Grain kept for the next sowing. The first figure is what is still kept or already in the ground, the second what was kept at the start.', then: 'Seed that is eaten or sent away cannot be sown, and the next harvest is smaller.' },
+  seed: { title: 'Seed', what: '[[grain|Grain]] kept for the next sowing. The first figure is what is still kept or already in the ground, the second what was kept at the start.', then: 'Seed that is eaten or sent away cannot be sown, and the next harvest is smaller.' },
 
   // How the plan counts.
   round: { title: 'Round', what: 'A quarter of a plan year. Every train runs once in a round.', then: 'Goods that arrive in one round can be used from the next.' },

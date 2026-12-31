@@ -26,19 +26,22 @@ export interface Anchor { at: string; ref: string }
 export const REST = 0.35;
 export const AWAY = 0.5;
 
-/** Everything on a page that can be explained, in reading order. */
-export function anchorsOf(env: Env, m: Model, root: VNode): Anchor[] {
-  const out: Anchor[] = [];
+/** Every cell and figure of a page, in reading order. One without an entry has a null for it. */
+function thingsOf(env: Env, m: Model, root: VNode): { at: string; ref: string | null }[] {
+  const out: { at: string; ref: string | null }[] = [];
   const seen = new Map<string, number>();
   const walk = (n: VNode): void => {
     const own = n.attrs['data-t'];
-    if (n.focus) { const ref = refOf(env, m, n.focus.id); if (ref !== null) out.push({ at: `f:${n.focus.id}`, ref }); }
+    if (n.focus) out.push({ at: `f:${n.focus.id}`, ref: refOf(env, m, n.focus.id) });
     if (typeof own === 'string') { const k = seen.get(own) ?? 0; seen.set(own, k + 1); out.push({ at: `t:${own}#${k}`, ref: own }); }
     for (const k of n.kids) if (typeof k !== 'string') walk(k);
   };
   walk(root);
   return out;
 }
+const known = (a: { at: string; ref: string | null }): a is Anchor => a.ref !== null;
+/** Everything on a page that can be explained, in reading order. */
+export const anchorsOf = (env: Env, m: Model, root: VNode): Anchor[] => thingsOf(env, m, root).filter(known);
 
 const cellIn = (all: readonly Focus[], at: string): Focus | undefined => (at.startsWith('f:') ? all.find((f) => f.id === at.slice(2)) : undefined);
 /** The texts of a tooltip cut at their marks, in the order they are printed. */
@@ -84,11 +87,11 @@ export function tipStep(env: Env, m: Model, i: Intent, page: { root: VNode; all:
     if (top && top.on !== null) return set(m, [], 'back');
     // What the pointer opened is taken over by the keys, and stays.
     if (top) return set(m, [...tips.slice(0, -1).map((t) => ({ ...t, pinned: true })), { ...first(env, m, top, all) }]);
-    const list = anchorsOf(env, m, page.root).filter((a) => env.seen?.(a.at) ?? true);
+    const list = thingsOf(env, m, page.root).filter((a) => env.seen?.(a.at) ?? true);
     const lit = page.on?.id ?? (m.alert === null ? null : `alert:${m.alert}`);
-    const over = env.tipAt?.(env.cursor);
-    const at = over && over.depth === 0 && over.at !== null ? over.at : `f:${lit}`;
-    const start = list.find((a) => a.at === at) ?? list[0];
+    // What is lit comes first. Where it has no entry, the next thing on the page that has one.
+    const at = lit === null ? env.tipAt?.(env.cursor)?.at : `f:${lit}`;
+    const start = list.slice(Math.max(0, list.findIndex((a) => a.at === at))).find(known) ?? list.find(known);
     return start ? set(m, [first(env, m, start, all)]) : { model: m };
   }
   if (!top) return null;
@@ -144,8 +147,8 @@ export function tipViews(env: Env, m: Model, all: readonly Focus[], pointer: boo
     const top = n === m.tips.length - 1;
     out.push(h('aside.tip', { key: `${tip.at}|${tip.ref}`, 'data-tip': n, role: 'tooltip', class: tip.pinned ? 'pinned' : '' },
       h('h4', null, t.title), h('p', null, ...run(t.what)),
-      t.now.length === 0 ? null : h('div.now', null, h('b', null, FRAME.why), h('ul', null, ...t.now.map((x) => h('li', null, ...run(x))))),
-      t.then === null && t.press === null ? null : h('div.then', null, h('b', null, FRAME.then), t.then === null ? null : h('p', null, ...run(t.then)), t.press === null ? null : h('p', null, t.press)),
+      t.now.length === 0 ? null : h('div.cause', null, h('b', null, FRAME.why), h('ul', null, ...t.now.map((x) => h('li', null, ...run(x))))),
+      t.then === null && t.press === null ? null : h('div.effect', null, h('b', null, FRAME.then), t.then === null ? null : h('p', null, ...run(t.then)), t.press === null ? null : h('p', null, t.press)),
       !top ? null : h('p.keys', null, tip.on === null ? pointer && !tip.pinned ? key('explain', FRAME.hold) : key('back', FRAME.close) : [tip.on < 0 ? null : key('navigate', FRAME.move), tip.on < 0 ? null : key('confirm', FRAME.open), n === 0 ? key('page', FRAME.turn) : null, key('back', FRAME.close)])));
   }
   return out;

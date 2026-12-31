@@ -24,6 +24,8 @@ describe('the adviser', () => {
     p.give({ type: 'explain' });
     expect(p.model.tips).toHaveLength(1);
     expect(p.model.settings.adviser.heard).toEqual(['figures']);
+    // She waits until it is closed.
+    expect(secretary(p.env, p.model, false)).toBeNull();
     p.give({ type: 'back' });
     expect(key(p)).not.toBe('figures');
   });

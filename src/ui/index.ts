@@ -439,7 +439,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     if (model.settings !== written.settings || model.setup.name !== written.name) { written = { settings: model.settings, name: model.setup.name }; writeSettings(written.settings, written.name); }
     // A place remembers the cell it opened on, so that the first move starts from what is lit.
     if (page.on && model.focus[page.place] !== page.on.id) model = { ...model, focus: { ...model.focus, [page.place]: page.on.id } };
-    host.querySelector('.cell.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    (keyed(model) ? anchor(model.tips[0]!.at) : host.querySelector('.cell.on'))?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const field = host.querySelector<HTMLInputElement>('input.typed');
     if (field && document.activeElement !== field && deps.input.device !== 'gamepad') field.focus();
     const typing = model.panels[model.panels.length - 1];
