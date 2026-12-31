@@ -300,7 +300,7 @@ function createWindow() {
     minHeight: 600,
     useContentSize: true,
     show: false,
-    backgroundColor: '#11161c',
+    backgroundColor: '#090f16',
     title: checking ? 'Higher Phase: automatic check, closes by itself' : 'Higher Phase',
     focusable: !checking,
     webPreferences: {

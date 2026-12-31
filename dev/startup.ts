@@ -33,10 +33,10 @@ function replay(next: number): void {
   renderer = undefined;
   menu = false;
   choice = next;
-  liveButton.hidden = choice === 3;
-  controls.querySelector<HTMLButtonElement>('[data-time="30"]')!.hidden = choice !== 3;
-  if (choice === 3) live = false;
-  const seconds = choice === 3 ? readingTime : duration;
+  liveButton.hidden = choice === 2;
+  controls.querySelector<HTMLButtonElement>('[data-time="30"]')!.hidden = choice !== 2;
+  if (choice === 2) live = false;
+  const seconds = choice === 2 ? readingTime : duration;
   ui.replaceChildren();
   liveButton.setAttribute('aria-pressed', String(live));
   shortButton.setAttribute('aria-pressed', String(short));
@@ -44,7 +44,7 @@ function replay(next: number): void {
     const on = b.dataset.time ? !live && Number(b.dataset.time) === seconds : Number(b.dataset.choice) === choice;
     b.setAttribute('aria-pressed', String(on));
   }
-  opening = choice === 3 ? history(preview, short) : startup(preview, short, choice === 2);
+  opening = choice === 2 ? history(preview, short) : startup(preview, short);
   start = performance.now();
   if (live) {
     const current = opening;
@@ -64,7 +64,7 @@ controls.onclick = (event) => {
   if (b === liveButton) live = true;
   if (b.dataset.time) {
     live = false;
-    if (choice === 3) readingTime = Number(b.dataset.time);
+    if (choice === 2) readingTime = Number(b.dataset.time);
     else duration = Number(b.dataset.time);
   }
   replay(Number(b.dataset.choice) || choice);
@@ -86,7 +86,7 @@ window.addEventListener('click', (event) => {
 
 function tick(now: number): void {
   if (menu) {
-    if (choice !== 3) opening.show(1, now);
+    if (choice !== 2) opening.show(1, now);
     requestAnimationFrame(tick);
     return;
   }
@@ -96,7 +96,7 @@ function tick(now: number): void {
   } catch { /* The browser may deny gamepad access. */ }
   if (pressed && !held) skip();
   held = pressed;
-  const seconds = choice !== 3 ? duration : short ? Math.min(readingTime, 3) : readingTime;
+  const seconds = choice !== 2 ? duration : short ? Math.min(readingTime, 3) : readingTime;
   let progress = Math.min(1, Math.max(0, (now - start) / (1000 * seconds)));
   if (live) {
     if (renderer && !renderer.whole) renderer.update(null, view, 1 / 60);
@@ -116,5 +116,5 @@ function tick(now: number): void {
 
 document.getElementById('first')?.remove();
 const requested = Number(query.get('choice'));
-replay(requested === 2 || requested === 3 ? requested : 1);
+replay(requested === 2 ? 2 : 1);
 requestAnimationFrame(tick);

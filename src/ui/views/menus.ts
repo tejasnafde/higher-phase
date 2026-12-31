@@ -1,7 +1,7 @@
 // Outside a game and at its end: the title, a solo game, the room, saves,
 // settings, the minutes and the last page.
 import { GAME_NAME } from '../../shared/constants';
-import { sum, type Fixed } from '../../shared/fixed';
+import { type Fixed } from '../../shared/fixed';
 import { averageOpeningWeek, nobodyWorse } from '../../shared/opening';
 import type { MinuteEntry, WorldState } from '../../shared/state';
 import type { Scenario, SeatDef, WinCondition } from '../../shared/scenario';
@@ -19,26 +19,9 @@ export const SHEET_NAMES: Record<Sheet, string> = { plan: 'The plan', timetable:
 const back = (y: number, on: string | null): VNode => button('Back', { id: 'back', x: 0, y, confirm: (m) => go(m, { screen: 'title' }, 'back') }, on);
 const scenarioOf = (env: Env, m: Model): Scenario | null => env.findScenario(env.scenarioKeys[m.setup.scenario] ?? '');
 
-/** The compulsory train of the scenario on offer: as many wagons as the schedule asks for in a year. */
-function poster(s: Scenario | null): VNode {
-  const order = s?.orders.find((o) => o.basis === 'compulsory' && o.terms.kind === 'delivery');
-  const count = order?.terms.kind === 'delivery' ? Math.min(16, Math.ceil(sum(order.terms.byRound) / 1000)) : 8;
-  const wagon = 640 / count;
-  return h('svg.poster', { viewBox: '0 0 1280 800', preserveAspectRatio: 'xMaxYMid slice', 'aria-hidden': 'true' },
-    h('g', { transform: 'translate(575 742) rotate(-42)' },
-      h('rect.bed', { x: -400, y: -6, width: 1900, height: 5 }), h('rect.bed', { x: -400, y: 6, width: 1900, height: 5 }),
-      ...Array.from({ length: 48 }, (_, i) => h('rect.sleeper', { x: -400 + i * 40, y: -16, width: 9, height: 36 })),
-      ...Array.from({ length: count }, (_, i) => {
-        // The last one has been uncoupled.
-        const x = i === count - 1 ? -70 : 70 + (count - 2 - i) * wagon;
-        return h('g', null, h('rect', { class: i === count - 1 ? 'wagon last' : 'wagon', x, y: -92, width: wagon - 10, height: 76 }), h('rect.floor', { x, y: -26, width: wagon - 10, height: 6 }));
-      }),
-      h('path.engine', { d: `M${70 + (count - 1) * wagon} -16 V-122 H${150 + (count - 1) * wagon} V-92 H${330 + (count - 1) * wagon} L${380 + (count - 1) * wagon} -16 Z` })));
-}
-
 export function titleScreen(env: Env, m: Model, on: string | null): VNode {
   const s = scenarioOf(env, m);
-  return h('section.title', { key: 'title' }, poster(s),
+  return h('section.title', { key: 'title' },
     h('div.name', null, h('h1', null, GAME_NAME), s ? h('p', null, s.title) : null),
     h('nav', null,
       env.update ? button(env.update, { id: 'update', x: 0, y: -1, confirm: (mm) => ({ model: mm, effects: [{ type: 'update' }], sound: 'confirm' }) }, on) : null,

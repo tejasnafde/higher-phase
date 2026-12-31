@@ -474,8 +474,6 @@
 @media (max-height: 800px) { .large .footed .main { margin-bottom: -8px; } .large .firstyear { --u: 1px; padding-bottom: 32px; } .large .rake { display: none; } .large .firstyear ol { margin-top: 20px; counter-reset: round; } .large .firstyear li b::before { counter-increment: round; content: counter(round, upper-roman) '. '; } }
 .word { position: absolute; left: 64px; bottom: 20px; color: var(--ink); max-width: 60ch; } .title ~ .word { color: var(--chalk); }
 .title { position: absolute; inset: 0; background: var(--night); color: var(--chalk); overflow: hidden; }
-.poster { position: absolute; inset: 0; width: 100%; height: 100%; }
-.poster .bed { fill: #58606680; } .poster .sleeper { fill: #2c343b; } .poster .wagon { fill: var(--red); } .poster .floor { fill: var(--night); } .poster .engine { fill: var(--chalk); }
 .title .name { position: absolute; left: 64px; top: 52px; } .title h1 { font: 900 calc(88 * var(--u))/.88 var(--head); letter-spacing: -.045em; max-width: 5.5em; } .title .name p { font-size: calc(24 * var(--u)); padding-top: 18px; }
 .title nav { position: absolute; left: 52px; bottom: 60px; display: flex; flex-direction: column; align-items: flex-start; }
 .title .button { border: 0; font-size: calc(24 * var(--u)); padding: 5px 12px; } .title .button.on { background: var(--chalk); color: var(--night); }

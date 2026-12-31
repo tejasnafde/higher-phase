@@ -6,13 +6,17 @@
     <title>Higher Phase</title>
     <link rel="icon" href="data:," />
     <style>
-      html, body { margin: 0; height: 100%; background: #10161d; color: #efe6d2; overflow: hidden; }
+      html, body { margin: 0; height: 100%; background: #090f16; color: #efe6d2; overflow: hidden; }
       #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
       #ui { position: fixed; inset: 0; }
     </style>
   </head>
   <body>
     <canvas id="game"></canvas>
+    <!-- The name stands here before any script has loaded. src/startup.ts puts its own in the same place. -->
+    <div id="first" style="position:fixed;left:6vw;top:13vh;font:900 min(7.95vw,14.13vh)/.97 'Golos Text',Arial,sans-serif;color:#f4e9cf;letter-spacing:-.012em">
+      <div style="width:.92em;height:.12em;margin-bottom:.22em;background:#e03b28"></div>Higher<br>Phase
+    </div>
     <div id="ui"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -17,7 +17,7 @@
   content: ''; display: block; width: .92em; height: .12em;
   background: #e03b28; margin-bottom: .22em;
 }
-.dawn.arrived h1, .dawn.arrived .arrival, .dawn + * .title .poster { display: none; }
+.dawn.arrived h1, .dawn.arrived .arrival { display: none; }
 .dawn .arrival {
   position: absolute; bottom: 11vh; left: 6vw; color: #c1c4bb;
   font: 700 3.2vh 'PT Sans Narrow', Arial, sans-serif;

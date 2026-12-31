@@ -26,8 +26,10 @@ async function start(...extra) {
   const child = app.process();
   const exited = new Promise((done) => child.once('exit', (code, signal) => done(signal ?? code)));
   const page = await app.firstWindow();
+  // The first run of a profile waits for a key when the map is ready. Later runs go on to the menu.
+  await page.waitForSelector('.dawn.ready', { timeout: 120_000, state: 'attached' });
+  await page.mouse.click(5, 5);
   await page.waitForSelector('.title', { timeout: 60_000, state: 'attached' });
-  await page.waitForSelector('[role="progressbar"]', { timeout: 120_000, state: 'detached' });
   return {
     app, child, page,
     /** Through Electron's own way in: Playwright's keys go past the shell. */

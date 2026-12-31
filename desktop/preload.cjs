@@ -70,7 +70,7 @@ window.addEventListener('DOMContentLoaded', () => {
       tell('firstFrame', { at: Date.now(), gpu: cardOf(canvas) });
     }
     if (!loaded) {
-      if (document.querySelector('[role="progressbar"]')) return;
+      if (!document.querySelector('.dawn.ready')) return;
       loaded = true;
       last = since = now;
       tell('loaded', { at: Date.now() });
