@@ -2,7 +2,7 @@
   position: fixed; inset: 0; background: #090f16; color: #f4e9cf;
   pointer-events: none; overflow: hidden;
 }
-.dawn > svg { position: absolute; width: 100%; height: 100%; }
+.dawn > svg { opacity: var(--print, 1); position: absolute; width: 100%; height: 100%; }
 .dawn canvas {
   position: absolute; left: 70%; top: 50%; width: 108vh; height: 108vh;
   transform: translate(-50%, -50%); opacity: 0;

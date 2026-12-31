@@ -11,9 +11,10 @@ export interface Opening {
   dispose(): void;
 }
 
-export function startup(root: HTMLElement, short: boolean): Opening {
+export function startup(root: HTMLElement, short: boolean, space = false): Opening {
   const sky = document.createElement('div');
   sky.className = 'dawn';
+  if (space) sky.style.setProperty('--print', '0');
   sky.innerHTML = `<svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <g transform="rotate(-26 896 360)" fill="none">
       <ellipse cx="896" cy="360" rx="632" ry="187" stroke="#d23424" stroke-width="4"/>
@@ -77,14 +78,16 @@ export function startup(root: HTMLElement, short: boolean): Opening {
         settle = now;
       }
       if (!globe) return menu;
-      const changed = p !== previousProgress || whole !== globe.whole || !Number.isFinite(last) || quiet !== wasQuiet;
+      const changed = p !== previousProgress || whole !== globe.whole || !Number.isFinite(last) || quiet !== wasQuiet || (menu && settle === now);
       if (changed || (!quiet && now - last >= 1000 / 24)) {
         const seconds = Number.isFinite(last) ? Math.min((now - last) / 1000, 0.15) : 0;
         if (!quiet) longitude += seconds * (menu ? 0.9 : 1.6);
         const t = quiet || short || cut ? 1 : menu ? Math.min(1, (now - settle) / 850) : 0;
         const zoom = t * t * (3 - 2 * t);
         globe.orbit.look(22 - zoom * 6, longitude, 4.34 + zoom * 0.47, true);
-        globe.illuminate(p);
+        const atmosphere = space ? (menu ? 1 - zoom : 1) : 0;
+        globe.illuminate(p, atmosphere);
+        if (space) sky.style.setProperty('--print', String(1 - atmosphere));
         globe.draw(seconds);
         canvas.classList.add('printed');
         previousProgress = p;

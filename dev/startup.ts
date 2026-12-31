@@ -43,7 +43,7 @@ function replay(next: number): void {
     const on = b.dataset.time ? !live && Number(b.dataset.time) === duration : Number(b.dataset.choice) === choice;
     b.setAttribute('aria-pressed', String(on));
   }
-  opening = choice === 3 ? history(preview, short) : startup(preview, short);
+  opening = choice === 3 ? history(preview, short) : startup(preview, short, choice === 2);
   start = performance.now();
   if (live) {
     const current = opening;
@@ -95,7 +95,7 @@ function tick(now: number): void {
     if (renderer && !renderer.whole) renderer.update(null, view, 1 / 60);
     progress = renderer?.whole ? 1 : Math.min(0.999, renderer?.loaded ?? 0);
   }
-  if ((!menu || choice === 1) && opening.show(progress, now) && !menu) {
+  if ((!menu || choice !== 3) && opening.show(progress, now) && !menu) {
     menu = true;
     // Use the game's title artwork, labels and first focus. No game actions here.
     const env = { findScenario, scenarioKeys: SCENARIOS.map((s) => s.key) } as Env;
@@ -105,5 +105,5 @@ function tick(now: number): void {
 }
 
 document.getElementById('first')?.remove();
-replay(query.get('choice') === '3' ? 3 : 1);
+replay(Number(query.get('choice')) || 1);
 requestAnimationFrame(tick);

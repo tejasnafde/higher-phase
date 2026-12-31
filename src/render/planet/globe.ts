@@ -79,6 +79,7 @@ export class Globe {
     uLayer: { value: new Vector3(1, 0, 0) }, uHover: { value: NONE - 1 }, uPicked: { value: NONE - 1 }, uRelief: { value: null as Texture | null }, uFacts: { value: null as DataTexture | null },
     uMiddle: { value: Array.from({ length: SEATS_ROOM }, () => new Vector3(0, 0, 1)) },
   };
+  private readonly space = { value: 0 };
   private readonly progress = { value: 0 };
   private disposed = false;
   private readonly town = { value: 1 };
@@ -95,8 +96,8 @@ export class Globe {
     middles.forEach((m, i) => this.all.uMiddle.value[i]?.set(m.x, m.y, m.z));
     this.all.uFacts.value = this.facts();
 
-    this.add(new SphereGeometry(1, 128, 64), SEA_VERTEX, night ? NIGHT_SEA : SEA_FRAGMENT, 0, false);
-    this.add(this.land(), LAND_VERTEX, night ? NIGHT_LAND : LAND_FRAGMENT, 1, false, { uProgress: this.progress });
+    this.add(new SphereGeometry(1, 128, 64), SEA_VERTEX, night ? NIGHT_SEA : SEA_FRAGMENT, 0, false, { uSpace: this.space });
+    this.add(this.land(), LAND_VERTEX, night ? NIGHT_LAND : LAND_FRAGMENT, 1, false, { uProgress: this.progress, uSpace: this.space });
     if (night) {
       const lamps = lights();
       const g = this.stamps(lamps);
@@ -204,7 +205,8 @@ export class Globe {
     this.all.uSize.value.set(width * pixel, height * pixel);
     this.dirty = true;
   }
-  illuminate(progress: number): void {
+  illuminate(progress: number, space: number): void {
+    this.space.value = space;
     this.progress.value = progress;
     this.dirty = true;
   }
