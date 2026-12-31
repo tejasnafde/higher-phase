@@ -247,6 +247,8 @@ CAMPAIGN.md allows no new rules before the third toy world. Test A needs only pa
 - **Not found:** first-hand accounts by followers of any band.
 
 ## 8. For the owner to choose
+**All three answered yes by the owner, 2026-12-31.** On the second he added that there must be checks. See `CAMPAIGN.md`, the owner's answers.
+
 1. **Can people you know by name go over to the other side, and be killed or come back?** The cook from year two might open a door in year six. *I recommend yes.* The price is that it can hurt.
 2. **May the last and worst enemy be our own people, under our own flag?** *I recommend yes,* but only where the player let an office harden, with all five steps visible.
 3. **When you have judged somebody wrongly, does the game always tell you in the end?** *I recommend yes, within about two years,* by a letter, a witness or an open file. Never knowing is truer to life, but then nobody can put it right.

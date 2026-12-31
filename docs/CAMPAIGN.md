@@ -59,6 +59,11 @@ Where the text below still says otherwise, this section wins until the text is r
   crew that is missing, a better site), the player takes it in, refuses it with a reason, or tries it in one place first, and the result goes back to the people who spoke.
   It costs hours and it slows the first years. Skipping it is faster now and leaves the plan blind to what nobody told it. Local bodies also start plans of their own.
   Who has no free hours cannot take part, so the shorter day and shared kitchens are what make it real.
+- **Brief 25's three choices** (owner, 2026-12-31). *Ruled.* People known by name can go over to the other side, and die or come back. The last and worst enemy can be our own
+  people under our own flag, and there must be checks on this. Whoever was judged wrongly, the player always learns it in the end, within about two years.
+  *Proposed checks,* each a thing a player can build, starve or suspend, and each failing in its own way: recall, rotation of posts, open books compared with the yard,
+  inspection by workers from another district, courts no office appoints, arms held by the district and not by an office, an end date on every emergency power.
+  An office hardens only where several have been let go, and the map shows which.
 - **The history needs small moments throughout** that show scarcity teaching people to cooperate where it could have led to fascism, and leaders from every
   region, some of them real public figures (owner, 2026-12-31). *Ruled.* This ends the old rule that no living person appears.
 
