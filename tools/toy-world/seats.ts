@@ -20,10 +20,11 @@ export const N = {
 /** Habits beside the careful player's knobs. `habit` 0: each acts on what it sees itself, 1: each does its part of the plan that anyone can
  *  work out from the public reports. `gift`: how many things a seat sends unasked. Then the weight of plant, teachers and stores
  *  when a matter is raised (0: never), questions, and how many of his orders the
- *  veteran cares to give. */
-export interface Habits extends Knobs { habit: number; gift: number; plant: number; crews: number; parts: number; asks: number; use: number }
-export const HABITS: Habits = { ...KNOBS, moves: 8, habit: 0, gift: 1, plant: 4, crews: 4, parts: 4, asks: 2, use: 40 }
-export const HABIT_TOPS: Habits = { ...KNOB_TOPS, habit: 2, gift: 4, plant: 9, crews: 9, parts: 9, asks: 6, use: 41 }
+ *  veteran cares to give. `meet`, for joint works nobody spoke of: 0 none, 1 as each sees it, 2 by the public reports, 3 a calendar of
+ *  all nine partners in turn, 4 a calendar of three neighbours. */
+export interface Habits extends Knobs { habit: number; gift: number; plant: number; crews: number; parts: number; asks: number; use: number; meet: number }
+export const HABITS: Habits = { ...KNOBS, moves: 8, habit: 0, gift: 1, plant: 4, crews: 4, parts: 4, asks: 2, use: 40, meet: 0 }
+export const HABIT_TOPS: Habits = { ...KNOB_TOPS, habit: 2, gift: 4, plant: 9, crews: 9, parts: 9, asks: 6, use: 41, meet: 1 }
 export const habitKeys = Object.keys(HABITS) as (keyof Habits)[]
 
 export interface Table {
@@ -40,7 +41,7 @@ export interface Matter { kind: number; from: number; to: number; b: number; n: 
 /** What was said, for whoever wants to count it. */
 export const minutes = { on: false, opened: 0, yes: 0, changed: 0, refused: 0, unheard: 0, kinds: [0, 0, 0] }
 
-const ROWS = ['kids', 'adults', 'old', 'W', 'crew', 'dirty', 'site', 'stock', 'teach', 'water', 'soil', 'trust', 'guard', 'coming', 'day', 'cell', 'cover', 'lost', 'spare', 'load', 'alt', 'lean', 'idle', 'rig', 'hours', 'kin'] as const
+const ROWS = ['kids', 'adults', 'old', 'W', 'crew', 'dirty', 'site', 'stock', 'teach', 'water', 'soil', 'trust', 'guard', 'coming', 'day', 'cell', 'cover', 'lost', 'spare', 'load', 'alt', 'lean', 'idle', 'rig', 'hours', 'kin', 'owe', 'hurt'] as const
 function row(to: State, from: State, i: number): void {
   for (const f of ROWS) { const a = to[f], w = a.length / S, b = from[f]; for (let k = i * w; k < i * w + w; k++) a[k] = b[k]! }
 }
@@ -99,7 +100,9 @@ function weigh(v: View, k: Habits, kind: number, from: number, to: number, b: nu
   if (kind === 0) {
     const idle = s.idle[f]!
     if (b === HOMES || !k.plant || idle <= 0 || s.trust[from]! < 200 || s.guard[from]! > 250 || v.o.w[c]! <= 0 || v.gap[c]! <= 0) return m
-    m.n = Math.min(k.moves, idle, v.gap[c]!)
+    if (s.hurt[from]! > 400) return m // not this season, and the town knows it
+    if (variant.weighty && s.owe[from]! * 100 >= Math.max(1, s.hours[from * 4]! * s.adults[from]!)) return m // still busy with the last job
+    m.n = Math.min(variant.weighty ? F.lot : k.moves, idle, v.gap[c]!)
     const eased = Math.min(60, idle) + div(s.rig[from]!, 40) + (s.crew[f]! * 10 >= s.W[f]! * 9 && s.crew[f]! >= 6 ? 20 : 0) - ((b === POWER || b === RAIL || b === CHIPS) && idle * F.coverPer <= 500 ? 25 : 0)
     m.value = div(m.n * v.o.w[c]! * (100 + eased) * k.plant, 400)
     if (variant.match && s.kin[f] && s.kin[c]) m.value = div(m.value * (s.kin[f] === s.kin[c] ? 1000 + F.matchGain : 1000 - div(F.matchGain, 2)), 1000)
@@ -140,7 +143,7 @@ function best(v: View, k: Habits, all: Matter[], most: number, done: (m: Matter)
 /** What was agreed is known at once to whoever agreed it. */
 function note(v: View, m: Matter): void {
   const s = v.s, f = m.from * B + m.b, c = m.to * B + m.b
-  if (m.kind === 0) { s.idle[f]! -= Math.min(m.n, s.idle[f]!); s.coming[c]! += m.n; v.gap[c] = Math.max(0, v.gap[c]! - m.n) }
+  if (m.kind === 0) { s.idle[f]! -= Math.min(m.n, s.idle[f]!); s.coming[c]! += m.n; v.gap[c] = Math.max(0, v.gap[c]! - m.n); if (variant.weighty) s.owe[m.from] = 1e9 }
   else if (m.kind === 1) { s.crew[f]! -= Math.min(m.n, s.crew[f]!); s.teach[c]! += m.n }
   else s.lost[m.to * K + (m.b === gCHIPS ? 4 : 5)] = 0
 }
@@ -167,7 +170,7 @@ export function seats(k: Habits, table: Table = {}): Player {
     })
     if (table.told) for (let i = 0; i < S; i++) for (let j = 0; j < S; j++) if (i !== j) tell(views[i]!, views[j]!, j)
 
-    o.teachers.length = 0; o.moves.length = 0
+    o.teachers.length = 0; o.moves.length = 0; o.ready.length = 0
     const agreed: Matter[] = [], agree = (m: Matter, heads: number[]) => { agreed.push(m); for (const i of new Set(heads)) note(views[i]!, m) }
 
     const live = !table.years || (t >= table.years[0] && t < table.years[1])
@@ -182,7 +185,7 @@ export function seats(k: Habits, table: Table = {}): Player {
         if (minutes.on) minutes.opened++
         if (answered[j]!++ >= N.answers) { // no time for this one: a gift goes as it would have gone in silence
           if (minutes.on) minutes.unheard++
-          if (m.from === i) { const still = weigh(me, k, m.kind, m.from, m.to, m.b); if (still.value > 0) agree(still, [i, j]) }
+          if (m.from === i) { const still = alone(weigh(me, k, m.kind, m.from, m.to, m.b)); if (still.value > 0) agree(still, [i, j]) }
           continue
         }
         tell(you, me, i); tell(me, you, j); heard[i * S + j] = t; heard[j * S + i] = t
@@ -191,7 +194,7 @@ export function seats(k: Habits, table: Table = {}): Player {
         const reply = other && mine.value * 10 < other.value * 9 ? other : mine
         // the revision: take it, or go to somebody else with what is mine to give
         const next = list(me, k, off, f => f === i).find(x => x.to !== j)
-        const final = next && next.value > reply.value ? next : reply
+        const final = next && next.value > reply.value && !(variant.joint && next.kind === 0) ? next : reply // a joint job needs the third seat's yes
         if (minutes.on) { if (reply.value <= 0) minutes.refused++; else if (reply !== mine || final !== reply) minutes.changed++; else minutes.yes++; if (final.value > 0) minutes.kinds[final.kind]!++ }
         if (final.value > 0) agree(final, [i, final.from === i ? final.to : final.from])
       }
@@ -210,27 +213,45 @@ export function seats(k: Habits, table: Table = {}): Player {
     }
 
     // the habits, after what was agreed
-    for (const m of agreed) carry(o, m)
+    for (const m of agreed) carry(o, m, 1)
+    const busy = new Set(agreed.filter(m => m.kind === 0).map(m => m.from))
     const gifts: Matter[] = [], plan = freshOrders(), common = see(pub, mind, k.level)
-    if (k.habit) { plan.w.set(common.o.w); cross(pub, plan, k, common.mean) }
+    if (k.habit || (variant.joint && k.meet === 2)) { plan.w.set(common.o.w); cross(pub, plan, k, common.mean) }
     for (let i = 0; i < S; i++) {
       const v = views[i]!, own = v.o
       for (let b = 0; b < B; b++) { o.w[i * B + b] = own.w[i * B + b]!; o.way[i * B + b] = own.way[i * B + b]! }
       for (let h = 0; h < 4; h++) o.hours[i * 4 + h] = own.hours[i * 4 + h]!
       o.reserve[i] = own.reserve[i]!; o.share[i] = own.share[i]!
       const seen = freshOrders(); seen.w.set(own.w); cross(v.s, seen, k, v.mean)
-      for (let q = 0; q < seen.moves.length; q += 4) if (seen.moves[q] === i && (!k.habit || seen.moves[q + 1] === i)) o.moves.push(...seen.moves.slice(q, q + 4))
-      for (const [list, to] of [[k.habit ? plan.moves : [], o.moves], [k.habit ? plan.teachers : seen.teachers, o.teachers]] as const) for (let q = 0; q < list.length; q += 4) if (list[q] === i && list[q + 1] !== i) to.push(...list.slice(q, q + 4))
-      if (k.gift) best(v, k, list(v, k, [], f => f === i), k.gift, m => { note(v, m); gifts.push(m); carry(o, m) })
+      for (let q = 0; q < seen.moves.length; q += 4) if (seen.moves[q] === i && ((!k.habit && !variant.joint) || seen.moves[q + 1] === i)) o.moves.push(...seen.moves.slice(q, q + 4))
+      if (variant.joint) meet(i, v, k, t, k.meet === 2 ? plan : seen, busy, o)
+      for (const [list, to] of [[k.habit && !variant.joint ? plan.moves : [], o.moves], [k.habit ? plan.teachers : seen.teachers, o.teachers]] as const) for (let q = 0; q < list.length; q += 4) if (list[q] === i && list[q + 1] !== i) to.push(...list.slice(q, q + 4))
+      if (k.gift && variant.joint && !variant.weighty && !busy.has(i)) best(v, k, list(v, k, [1, 2], f => f === i), 1, m => { m = alone(m); note(v, m); carry(o, m) })
+      if (k.gift) best(v, k, list(v, k, variant.joint ? [0] : [], f => f === i), k.gift, m => { note(v, m); gifts.push(m); carry(o, m) })
     }
     for (const m of [...gifts, ...agreed]) if (m.kind === 2) release(o, m)
-    for (let q = 0; q < o.moves.length; q += 4) o.hours[o.moves[q]! * 4] = Math.max(o.hours[o.moves[q]! * 4]!, k.build)
+    for (const list of [o.moves, o.ready]) for (let q = 0; q < list.length; q += 4) o.hours[list[q]! * 4] = Math.max(o.hours[list[q]! * 4]!, k.build)
     o.home = 0; o.force = 0; o.open = k.open; o.ask = k.ask; o.pledge = 800; o.coal = common.o.coal; o.retire.set(common.o.retire)
   }
 }
 function cross(s: State, o: Orders, k: Habits, mean: number): void { if (k.moves) strip(s, o, k.moves, k.build); if (k.teachers) lend(s, o, k.teachers, mean) }
 const release = (o: Orders, m: Matter) => { o.reserve[m.from] = 0; o.share[m.to] = 4000 }
-function carry(o: Orders, m: Matter): void {
+/** What is left of a matter when nobody answers: of joint works, the small gift. */
+const alone = (m: Matter): Matter => (variant.joint && m.kind === 0 ? { ...m, n: Math.min(m.n, F.smallMove), value: variant.weighty ? 0 : m.value } : m)
+/** Joint works nobody spoke of: both ends keep one convention, and each acts on what it sees itself. */
+function meet(i: number, v: View, k: Habits, t: number, plan: Orders, busy: Set<number>, o: Orders): void {
+  if (k.meet === 1 || k.meet === 2) {
+    for (let q = 0; q < plan.moves.length; q += 4) if (plan.moves[q] === i && plan.moves[q + 1] !== i && !busy.has(i)) o.moves.push(...plan.moves.slice(q, q + 4))
+    for (let q = 0; q < plan.ready.length; q += 4) if (plan.ready[q] === i) o.ready.push(...plan.ready.slice(q, q + 4))
+  } else if (k.meet) {
+    const step = 1 + (t % (k.meet === 3 ? S - 1 : 3)), to = (i + step) % S, from = (i + S - step) % S, off = [1, 2]
+    const load = list(v, k, off, (f, q) => f === i && q === to)[0], wait = list(v, k, off, (f, q) => f === from && q === i)[0]
+    if (load && !busy.has(i)) o.moves.push(i, to, load.b, load.n)
+    if (wait && (variant.weighty || wait.n > F.smallMove)) o.ready.push(i, from, wait.n, 0)
+  }
+}
+function carry(o: Orders, m: Matter, agreed = 0): void {
+  if (variant.joint && m.kind === 0 && (variant.weighty || m.n > F.smallMove)) o.ready.push(m.to, m.from, m.n, agreed)
   if (m.kind === 2) release(o, m)
   else (m.kind ? o.teachers : o.moves).push(m.from, m.to, m.b, m.n)
 }

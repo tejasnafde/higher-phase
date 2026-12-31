@@ -4,7 +4,7 @@ import { CAUSES, div, gapOf, longest, meanDay, need, POWERS, side, wayCost, WAYS
 import type { Orders, Player, State } from './world.ts'
 
 const K = CAUSES.length
-const clear = (o: Orders) => { o.teachers.length = 0; o.moves.length = 0; o.home = 0; o.force = 0 }
+const clear = (o: Orders) => { o.teachers.length = 0; o.moves.length = 0; o.ready.length = 0; o.home = 0; o.force = 0 }
 
 // ---- fixed schedules -----------------------------------------------------------------------------
 // Eight five-year plans, written out in full. In each: the share of kits for every seat and branch, four kinds of
@@ -75,7 +75,7 @@ export function strip(s: State, o: Orders, most: number, build: number, orders =
       const c = to * B + b, gap = gapOf(s, to, b)
       if (gap <= 0 || !o.w[c]) continue
       let from = -1, best = -1
-      for (let i = 0; i < S; i++) if (left[i]! > 0 && s.trust[i]! >= 200 && s.guard[i]! <= 250) {
+      for (let i = 0; i < S; i++) if (left[i]! > 0 && s.trust[i]! >= 200 && s.guard[i]! <= 250 && s.hurt[i]! <= 400) {
         const v = (i === to ? 60 : 0) + Math.min(60, left[i]!) + div(s.rig[i]!, 40) + (s.crew[i * B + b]! * 10 >= s.W[i * B + b]! * 9 && s.crew[c]! < s.W[c]! + s.site[c]! ? 20 : 0) - ((b === POWER || b === RAIL || b === CHIPS) && left[i]! * F.coverPer <= 500 ? 25 : 0)
         if (v > best) { best = v; from = i }
       }
@@ -85,7 +85,9 @@ export function strip(s: State, o: Orders, most: number, build: number, orders =
   list.sort((a, b) => b[0] - a[0] || a[1] - b[1])
   const sent = new Array<number>(S).fill(0) // two loads to a seat: its track takes no more
   for (const [, c, from] of list.filter(x => sent[div(x[1], B)]!++ < 2).slice(0, orders)) {
-    o.moves.push(from, div(c, B), c % B, most)
+    const to = div(c, B), n = variant.joint || variant.weighty ? Math.min(variant.weighty ? F.lot : most, s.idle[from * B + (c % B)]!, gapOf(s, to, c % B)) : most
+    o.moves.push(from, to, c % B, n)
+    if (variant.joint && from !== to && (variant.weighty || n > F.smallMove)) { o.ready.push(to, from, n, 0); o.hours[to * 4] = Math.max(o.hours[to * 4]!, build) }
     o.hours[from * 4] = Math.max(o.hours[from * 4]!, build) // stripping is the source's own work
   }
 }

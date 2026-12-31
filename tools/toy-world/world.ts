@@ -42,6 +42,7 @@ const shape = {
   // D: parts in store and on the way, jobs that wait for one, branches that limp. E: the contested order
   spare$: S * B, spareOut: RING * S * B, spareComing: S * B, job: S * B, down: S * B, wind: S, sparesMade: 1, sparesUsed: 1, inTime: 1, late: 1,
   q: S, qLeft: S, lapsed: S, tilt: S * B, together: 1, wonYear: 1,
+  hurt: S, owe: S, rained: 1, stood: 1, // J and W: the blow a seat is in, work begun and not yet done, works lost in the rain, works that a crew waited for in vain
   kin: S * B, // what a seat's plant and ground are good for, 1 to matchKinds. Never in a public report
 }
 type Field = keyof typeof shape
@@ -171,17 +172,20 @@ export interface Orders {
   answer: Int32Array // S: 1 or 2 = which side of a contested order; 0 = whichever branch gets more kits
   teachers: number[] // from, to, branch, crews; again and again
   moves: number[] // from, to, branch, works; again and again
+  ready: number[] // to, from, works, 1 if agreed; ground and crew that wait for a joint job
 }
 export const freshOrders = (): Orders => ({
   hours: new Int32Array(S * 4), w: new Int32Array(S * B), share: new Int32Array(S).fill(1000), reserve: new Int32Array(S).fill(1),
-  open: 3, coal: 0, home: 0, ask: 0, force: 0, pledge: 900, retire: new Int32Array(POWERS), teachers: [], moves: [],
+  open: 3, coal: 0, home: 0, ask: 0, force: 0, pledge: 900, retire: new Int32Array(POWERS), teachers: [], moves: [], ready: [],
   way: new Int32Array(S * B), aims: new Int32Array(S * B), first: new Int32Array(S * B), answer: new Int32Array(S),
 })
 export type Player = (s: State, o: Orders) => void
 /** Links can be cut one at a time, for test 4 and to trace a blow. */
 export const cut = { track: 0, wire: 0, air: 0, people: 0, promises: 0 }
 /** To ask what an answer is worth: turns round what one town says about one removal. `key` is from * 1000 + to * 10 + branch. */
-export const says = { key: -1, from: 0, to: 0 }
+export const says = { key: -1, from: 0, to: 0, less: 0 }
+/** How joint works went, for whoever wants to count: by convention, and agreed. */
+export const hands = { on: false, jobs: [0, 0], failed: [0, 0], short: [0, 0] }
 
 // ---- one round ---------------------------------------------------------------------------------
 const FIRST = [RAIL, CARE, FOOD, HOUSE, HOMES, CLOTH, CHIPS, STEEL, MACH] // what people live on runs first
@@ -309,6 +313,7 @@ function blows(s: State, world: World, t: number): void {
     for (let k = 0; k < WIRES.length; k += 2) if (WIRES[k] === i || WIRES[k + 1] === i) stands += s.idle[(WIRES[k]! + WIRES[k + 1]! - i) * B + b]!
     hit[i * N + n] = div(hit[i * N + n]! * (1000 - Math.min(500, stands * F.coverPer)), 1000)
   }
+  if (variant.joint || variant.weighty) for (let i = 0; i < S; i++) s.hurt[i] = hit[i * N]! + hit[i * N + 1]! + hit[i * N + 2]!
 }
 
 /** Hours for building, learning, governing and land. Asked, people come as far as they trust; ordered, all come, once. */
@@ -509,11 +514,13 @@ function beginKit(s: State, to: number, b: number, t: number, only: number): boo
 
 /** Plant that stands is taken down, carried and put up again. Nobody works it meanwhile. */
 function movePlant(s: State, o: Orders, t: number): void {
-  for (let i = 0; i < S; i++) builders[i] = div(s.hours[i * 4]! * s.adults[i]!, 100)
+  for (let i = 0; i < S; i++) { builders[i] = div(s.hours[i * 4]! * s.adults[i]!, 100); const pay = Math.min(s.owe[i]!, builders[i]!); s.owe[i]! -= pay; builders[i]! -= pay }
   if (cut.track) return
+  const waits = variant.joint ? o.ready.map((n, k) => (k & 3) === 3 ? 0 : n) : [], small = new Int32Array(S) // the fourth number counts what came
   for (let k = 0; k + 3 < o.moves.length; k += 4) {
     const from = o.moves[k]!, to = o.moves[k + 1]!, b = o.moves[k + 2]!, f = from * B + b, asked = o.ask === 1 || s.powers[1] === 0
-    if (variant.plant && s.idle[f]! > 0) { moveIdle(s, from, to, b, o.moves[k + 3]!, t, asked); continue }
+    if (variant.plant && s.idle[f]! > 0) { moveIdle(s, from, to, b, o.moves[k + 3]!, t, asked, waits, small); continue }
+    if (from !== to && (variant.joint || variant.weighty)) continue // only shut plant is a job
     if (from === to || b === HOMES || (asked && (s.trust[from]! < 250 || s.guard[from]! > 250))) continue // the town says no
     const n = Math.min(o.moves[k + 3]!, b === POWER ? s.W[f]! - s.dirty[from]! : s.W[f]!, div(builders[from]!, F.takeDown), div(roomLeft[from]!, F.plantWeight), div(roomLeft[to]!, F.plantWeight))
     if (n <= 0) continue
@@ -525,25 +532,46 @@ function movePlant(s: State, o: Orders, t: number): void {
       trust(s, from, -2 * n)
     } else { trust(s, from, -12 * n); s.landless[from] = Math.min(400, s.landless[from]! + 4 * n) }
   }
+  for (let k = 0; k < waits.length; k += 4) { // a crew that was ready for nothing has lost its hours
+    const to = waits[k]!, left = waits[k + 2]!, came = waits[k + 3]!, who = o.ready[k + 3]!
+    builders[to]! -= Math.min(builders[to]!, left * readyWork(s, waits[k + 1]!)); s.stood[0]! += left
+    if (hands.on) { hands.jobs[who]!++; if (!came) hands.failed[who]!++; else if (left) hands.short[who]!++ }
+  }
 }
+const readyWork = (s: State, from: number) => div(div(F.takeDown * 1000, 700 + s.rig[from]!) * F.readyPart, 1000)
+/** Work that is more than this round can do is owed. */
+function spend(s: State, i: number, work: number): void { builders[i]! -= work; if (builders[i]! < 0) { s.owe[i]! -= builders[i]!; builders[i] = 0 } }
 
 /** C: shut plant goes where it is wanted, or is opened again at home. Those who have done it before are quicker and send it half erected.
  *  The source answers whether crews come too; the receiver whether its own yard puts it up or the riggers must stay and do it. */
-function moveIdle(s: State, from: number, to: number, b: number, most: number, t: number, asked: boolean): void {
+function moveIdle(s: State, from: number, to: number, b: number, most: number, t: number, asked: boolean, waits: number[], small: Int32Array): void {
   const f = from * B + b, c = to * B + b, home = from === to
   if (asked && (s.trust[from]! < 200 || s.guard[from]! > 250)) return
   if (hit[from * N]! + hit[from * N + 1]! + hit[from * N + 2]! > 400) return // not this season: the town needs its people
   let waiting = 0
   for (let k = 0; k < B; k++) waiting += (s.site[to * B + k]! + s.coming[to * B + k]!) * F.siteWork[k]!
   const { crewComes, yard } = answers(s, from, to, b, waiting, asked), skill = 700 + s.rig[from]!
-  const cost = div(F.takeDown * (home ? 500 : 1000), skill) + (yard ? 0 : div(F.siteWork[b]!, 2))
-  let n = Math.min(most, s.idle[f]!, gapOf(s, to, b), div(builders[from]!, cost))
+  const job = !home && !!variant.weighty, both = !home && !!variant.joint && (job || most > F.smallMove), theirs = both ? readyWork(s, from) : 0
+  const cost = div(F.takeDown * (home ? 500 : 1000), skill) + (yard ? 0 : div(F.siteWork[b]!, 2)) - theirs
+  if (job && (s.owe[from]! > 0 || builders[from]! <= 0)) return // one job at a time
+  if (variant.joint && !home && !both) most = Math.min(most, F.smallMove - small[from]!)
+  let n = Math.min(job ? F.lot : most, s.idle[f]!, gapOf(s, to, b), job ? F.lot : div(builders[from]!, cost))
   if (!home) n = Math.min(n, div(roomLeft[from]!, F.plantWeight), div(roomLeft[to]!, F.plantWeight))
   if (n <= 0) return
-  builders[from]! -= n * cost
-  s.idle[f]! -= n; s.coming[c]! += n; s.moved[0]! += n; s.got[to]! += n; s.plantOut[((t + (home ? 1 : 2)) % RING) * S * B + c]! += n
+  if (variant.joint && !home && !both) small[from]! += n
+  spend(s, from, n * cost)
+  s.idle[f]! -= n
+  let dry = n
+  if (both) {
+    dry = 0
+    for (let k = 0; k < waits.length && !dry; k += 4) if (waits[k] === to && waits[k + 1] === from) { dry = Math.min(n, waits[k + 2]!, job ? n : div(builders[to]!, theirs)); waits[k + 2]! -= dry; waits[k + 3]! += dry; spend(s, to, dry * theirs) }
+    const lost = Math.min(n - dry, div((n - dry) * F.rainLoss + 999, 1000))
+    n -= lost; s.worn[b]! += lost; s.rained[0]! += lost
+    if (!n) return
+  }
+  s.coming[c]! += n; s.moved[0]! += n; s.got[to]! += n; s.plantOut[((t + (home ? 1 : 2)) % RING) * S * B + c]! += n
   const helped = (yard ? 200 + div(s.rig[from]!, 3) : 700) + (!variant.match || home ? 0 : s.kin[f] === s.kin[c] ? F.matchGain : -div(F.matchGain, 2))
-  s.prog[c]! += div(n * F.siteWork[b]! * clamp(helped, 0, 1000), 1000)
+  s.prog[c]! += div(dry * F.siteWork[b]! * clamp(helped - (says.less && says.key === from * 1000 + to * 10 + b ? 50 : 0), 0, 1000), 1000)
   s.rig[from] = Math.min(1300, s.rig[from]! + n * F.rigGain)
   if (home) return
   roomLeft[from]! -= n * F.plantWeight; roomLeft[to]! -= n * F.plantWeight
