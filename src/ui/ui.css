@@ -456,10 +456,14 @@
 .firstyear ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 28px var(--engine) 0 0; } .firstyear li { padding: 0 22px 0 0; line-height: 1.25; }
 .firstyear li:nth-child(2) { margin-top: -5.24%; } .firstyear li:nth-child(3) { margin-top: -10.48%; } .firstyear li:nth-child(4) { margin-top: -15.72%; }
 .firstyear li b { display: block; font: 700 calc(18 * var(--u))/1.15 var(--head); padding-bottom: 5px; } .firstyear li p { font-size: calc(16 * var(--u)); max-width: 44ch; }
-.footed:has(.firstyear) ~ .word { color: var(--dust); left: 64px; }
+/* The hint stays below the scrolling first year, however tall the seat's text is. */
+.ui:has(> .footed .firstyear) { display: grid; grid-template-rows: minmax(0, 1fr) auto; background: var(--night); }
+.ui .footed:has(.firstyear) { position: relative; }
+.footed:has(~ .word) .firstyear { padding-bottom: 10px; }
+.footed:has(.firstyear) ~ .word { position: static; max-width: none; padding: 0 64px 16px; color: var(--dust); }
 @media (min-height: 860px) { .firstyear { --u: 1.15px; } }
 @media (min-height: 1000px) and (min-width: 1500px) { .firstyear { --u: 1.5px; } }
-@media (max-width: 1240px) { .footed .caption p { font-size: calc(16.5 * var(--u)); } .sheet.footed { --edge: 40px; padding-top: 20px; } .firstyear { padding-bottom: 40px; padding-top: calc(5.24vw + 6px); --engine: 90px; } .firstyear h3 { font-size: calc(30 * var(--u)); } .footed:has(.firstyear) ~ .word { left: 40px; bottom: 12px; } .firstyear li { padding-right: 16px; } .rake { height: calc(48 * var(--u)); } .rake b { font-size: calc(30 * var(--u)); line-height: calc(44 * var(--u)); } .firstyear li p { font-size: calc(15 * var(--u)); } }
+@media (max-width: 1240px) { .footed .caption p { font-size: calc(16.5 * var(--u)); } .sheet.footed { --edge: 40px; padding-top: 20px; } .firstyear { padding-bottom: 40px; padding-top: calc(5.24vw + 6px); --engine: 90px; } .firstyear h3 { font-size: calc(30 * var(--u)); } .footed:has(.firstyear) ~ .word { padding: 0 40px 12px; } .firstyear li { padding-right: 16px; } .rake { height: calc(48 * var(--u)); } .rake b { font-size: calc(30 * var(--u)); line-height: calc(44 * var(--u)); } .firstyear li p { font-size: calc(15 * var(--u)); } }
 /* Large text in a low window: the wagons make room for the words, and their figures move to the facts. */
 @media (max-height: 800px) { .large .footed .main { margin-bottom: -8px; } .large .firstyear { --u: 1px; padding-bottom: 32px; } .large .rake { display: none; } .large .firstyear ol { margin-top: 20px; counter-reset: round; } .large .firstyear li b::before { counter-increment: round; content: counter(round, upper-roman) '. '; } }
 .word { position: absolute; left: 64px; bottom: 20px; color: var(--ink); max-width: 60ch; } .title ~ .word { color: var(--chalk); }
