@@ -66,8 +66,12 @@ Where the text below still says otherwise, this section wins until the text is r
   An office hardens only where several have been let go, and the map shows which.
 - **Xi Jinping and Kim Jong Un are named in the history** (owner, 2026-12-31). *Ruled.* His main criticism of both is **their lack of internationalism.** It is made in the
   history as our own criticism from the left. *Proposed:* it is also the live question of the China and Korea seats in play: what a country that built itself up owes to those that could not.
+  **The two are not alike** (owner, 2026-12-31). The DPRK's failing is far easier to understand: it is isolated, with no leverage beyond threats and no goodwill to draw on. China has great leverage,
+  goes on selling cheap goods, and does not use its reach to build a counter-culture either. *Proposed in play:* China can open its films, games, platforms and schools as a common stage for
+  other peoples' work, which moves habits and trust abroad and gives up some say at home about what is shown.
+- **Russia's Communist Party is in the history without Gennady Zyuganov** (owner, 2026-12-31). *Ruled.* Its rail workers and members against the war join the soldiers' peace first, and the leadership follows months later. They are invented.
 - **The same problem may come up in several places** (owner, 2026-12-31). *Ruled.* Two regions can both have it, and players can compare how they answered.
-- **What happens to somebody who is removed from an office** (asked by the owner, 2026-12-31). *Proposed:*
+- **What happens to somebody who is removed from an office** (owner, 2026-12-31). *Ruled:*
   **Required:** hand over keys, books and arms; a public hearing where they may answer; give back what was taken; train the successor; stay out of that post for a set time. A crime goes to an
   open people's court, apart from the removal. They keep home, food, care, vote and an ordinary job at the same terms as others, and nothing falls on their family.
   **Offered, never forced:** hear the people they wronged and mend it with them, study, teach what they know, and stand again when the time is up. The people they wronged are asked first.
@@ -77,6 +81,10 @@ Where the text below still says otherwise, this section wins until the text is r
 - **An event is settled by what happens on the map as well as by its answers** (proposed, from his question about the heart unit in Accra). The card names the need. If the player meets it in an
   ordinary way, by train, building or order, the card closes and says so. *Example:* patients from the north travel to Accra by train with somebody from home, a bed and a hostel, while others are trained.
   The price is seats, beds and a longer list in Accra, shared by need and not by address. Emergencies cannot travel.
+  *How it is reckoned (proposed, after his question on rewards):* there is no separate reward. Every event names a **need**: who, what, how much, by when. An answer on a card is a set of
+  ready-made orders. So both roads go through the same sum: goods, hands and time spent are really spent, and trust moves by how much of the need was met, for how many people, and how late.
+  Half met counts half. The harm of waiting falls on the people named until it is met. If the order took something from another place, that place reacts by the same rule.
+  The card shows this forecast for its own answers and for whatever the player has drafted on the map. A card may still hold what no order can do, such as an apology or a ruling.
 - **The history needs small moments throughout** that show scarcity teaching people to cooperate where it could have led to fascism, and leaders from every
   region, some of them real public figures (owner, 2026-12-31). *Ruled.* This ends the old rule that no living person appears.
 
