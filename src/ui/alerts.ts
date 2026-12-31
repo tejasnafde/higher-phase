@@ -248,9 +248,10 @@ function rise(env: Env, target: Target, at: ScreenPoint): number {
   return Math.max(8, Math.min(HIGHEST, at.y - Math.min(...seen.map((p) => p.y)) + half));
 }
 
-export interface Pin { alarm: Alarm; at: ScreenPoint; edge: number | null; stem: number }
+interface Anchor { at: ScreenPoint; edge: number | null; stem: number }
+export interface Pin extends Anchor { alarm: Alarm; left: number; right: number; facesLeft: boolean }
 /** Where a pin hangs: above its place, on a short stem, or at the edge of the clear part with the way to go. */
-export function pinAt(env: Env, target: Target, n: number): Omit<Pin, 'alarm'> {
+export function pinAt(env: Env, target: Target, n: number): Anchor {
   const c = env.clear;
   const p = env.project(target);
   if (p && p.x >= c.left && p.x <= c.right && p.y >= c.top && p.y <= c.bottom) {
@@ -271,12 +272,16 @@ export function pins(env: Env, all: readonly Alarm[]): Pin[] {
   const out: Pin[] = [];
   all.forEach((alarm, n) => {
     const p = pinAt(env, alarm.at, n);
+    const width = env.pinWidths?.get(alarm.key) ?? HALF * 2;
+    const facesLeft = p.at.x + width > env.clear.right - 8;
+    const left = facesLeft ? p.at.x - width + HALF : p.at.x - HALF;
+    const right = left + width;
     let { y } = p.at;
     const middle = (env.clear.top + env.clear.bottom) / 2;
     const step = p.stem > 0 ? (y - 32 * all.length > env.clear.top ? -32 : 32) : y > middle ? -32 : 32;
-    while (out.some((o) => Math.abs(o.at.x - p.at.x) < 150 && Math.abs(o.at.y - y) < 32)) y += step;
+    while (out.some((o) => o.left < right + 4 && o.right > left - 4 && Math.abs(o.at.y - y) < 32)) y += step;
     // One that was moved up keeps its foot where it was; one that was moved down has none.
-    out.push({ alarm, at: { x: p.at.x, y }, edge: p.edge, stem: y > p.at.y ? 0 : p.stem > 0 ? p.stem + p.at.y - y : 0 });
+    out.push({ alarm, left, right, facesLeft, at: { x: p.at.x, y }, edge: p.edge, stem: y > p.at.y ? 0 : p.stem > 0 ? p.stem + p.at.y - y : 0 });
   });
   return out;
 }

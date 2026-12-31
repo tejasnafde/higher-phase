@@ -403,6 +403,18 @@ describe('alerts', () => {
     expect(at().at.y).toBeGreaterThanOrEqual(50);
     expect(at().at.y).toBeLessThanOrEqual(726);
   });
+  it('stack long captions that meet even when the marks are far apart', () => {
+    const env = game(play());
+    const a = alertsOf(env)[0]!;
+    const b = { ...a, key: 'other', at: { kind: 'region' as const, region: env.scenario.regions[1]!.id } };
+    const project = (t: typeof a.at) => ({ x: t === a.at ? 700 : 1100, y: 400 });
+    const pinWidths = new Map([[a.key, 350], [b.key, 260]]);
+    const [first, second] = pins({ ...env, project, projectCell: () => null, pinWidths }, [a, b]);
+    expect(first!.facesLeft).toBe(false);
+    expect(second!.facesLeft).toBe(true);
+    expect(first!.right).toBeGreaterThan(second!.left);
+    expect(Math.abs(first!.at.y - second!.at.y)).toBeGreaterThanOrEqual(32);
+  });
   it('stand above what they point at, so that its marks stay in sight', () => {
     const p = play('stalled');
     const pin = pins(p.env, alertsOf(game(p)))[0]!;

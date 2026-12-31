@@ -6,7 +6,7 @@
 // over it belong to the pins of the interface.
 import { CanvasTexture, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector2 } from 'three';
 import type { Scenario } from '../shared/scenario';
-import type { ScreenPoint } from '../shared/view';
+import type { Insets, ScreenPoint } from '../shared/view';
 import { ease, LENS } from './camera';
 import type { RegionId } from '../shared/ids';
 import { placedOn, unfold, type Fold } from './fold';
@@ -85,6 +85,15 @@ export function namesOf(scenario: Scenario, stations: readonly { name: string; a
 
 /** What is known of a name in a frame: where it falls on the window, its half size, and whether it is shown. */
 export interface Spot { x: number; y: number; w: number; h: number; wanted: boolean; shown: boolean }
+/** Map coordinates have their origin in the middle of the window and y pointing up. */
+export function underCaption(s: Spot, boxes: readonly Insets[], width: number, height: number, size: number): boolean {
+  const x = width / 2 + s.x * size;
+  const y = height / 2 - s.y * size;
+  const w = s.w * size + 2;
+  const h = s.h * size + 2;
+  return boxes.some((b) => x + w > b.left && x - w < b.right && y + h > b.top && y - h < b.bottom);
+}
+
 /** Decides which are shown: in their order, and none on another. One that is shown keeps its place unless it is truly in the way. */
 export function thin(spots: readonly Spot[], size = 1): void {
   for (let i = 0; i < spots.length; i += 1) {
@@ -374,8 +383,8 @@ export class Names {
     this.stage.scene.add(this.mesh);
   }
   hide(): void { if (this.mesh) this.mesh.visible = false; }
-  /** Call for each frame once the camera is set. `quiet` leaves out the names that the ui has taken over. */
-  see(dt: number): void {
+  /** Call for each frame once the camera is set. */
+  see(dt: number, boxes: readonly Insets[] = []): void {
     const { mesh, at, off, lead, stage, spots, names, p } = this;
     if (!mesh || !at || !off || !lead) return;
     const d = stage.distance;
@@ -437,6 +446,9 @@ export class Names {
     }
     off.needsUpdate = true;
     lead.needsUpdate = true;
+    for (const spot of spots) {
+      if (spot.wanted && underCaption(spot, boxes, stage.width, stage.height, size)) spot.wanted = false;
+    }
     thin(spots);
     let some = false;
     for (let i = 0; i < names.length; i += 1) {

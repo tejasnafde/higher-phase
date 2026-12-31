@@ -14,7 +14,7 @@ import region from '../../src/render/globe/region.json';
 import coast from '../../src/render/globe/coast.json';
 import { stationsOf } from '../../src/render/grounds/country';
 import { plainOf } from '../../src/render/high';
-import { countryOf, fan, namesOf, seatOf, thin, type Post, type Spot } from '../../src/render/names';
+import { countryOf, fan, namesOf, seatOf, thin, underCaption, type Post, type Spot } from '../../src/render/names';
 import { Network } from '../../src/render/network';
 import { pickable, pickAt, placeOnScreen, type Scene } from '../../src/render/pick';
 import { flatOf } from '../../src/render/place';
@@ -180,6 +180,12 @@ describe('names', () => {
     expect(signs.length).toBe(grainLine.regions.length);
     expect(all.slice(0, signs.length)).toEqual(signs);
     expect(new Set(signs.map((n) => n.sign)).size).toBe(4);
+  });
+  it('leave room for a pin stem even when the map names shrink', () => {
+    const name = { x: -400, y: 100, w: 52, h: 10, wanted: true, shown: true };
+    const stem = [{ left: 302, right: 306, top: 266, bottom: 284 }];
+    expect(underCaption(name, stem, 1280, 720, 0.8)).toBe(true);
+    expect(underCaption(name, stem, 1280, 720, 1)).toBe(false);
   });
   it('give way to the one before, and do not flicker at the edge', () => {
     const spot = (x: number, shown = false): Spot => ({ x, y: 0, w: 20, h: 8, wanted: true, shown });
