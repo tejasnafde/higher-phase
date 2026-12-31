@@ -4,13 +4,13 @@
 // Controller, by place:
 //   everywhere  south confirm (east on Switch), east back, west inspect, start menu,
 //               select ready, right trigger pin, north held or tapped: radial menu,
-//               left stick click: free pointer on or off
+//               left stick click: free pointer on or off, right stick click: explain
 //   map         left stick snaps the cursor, right stick moves the camera, shoulders
-//               change scale, d-pad is the clock: left slower, right faster, down pause
+//               change scale, d-pad is the clock: left slower, right faster, down pause; up: the adviser
 //   sheet       left stick and d-pad navigate, right stick adjusts, shoulders turn the page
 //   left trigger held is the second layer: the shoulders swap the two jobs above, the
 //               right stick turns and zooms the camera or adjusts coarsely, and the
-//               d-pad is the clock on a sheet too
+//               d-pad is the clock and the adviser on a sheet too
 // Keyboard: see KEYS below and labels.ts.
 import { RADIAL_REACH } from '../shared/input';
 import type { Direction4, InputContext, InputDevice, Intent } from '../shared/input';
@@ -118,6 +118,8 @@ const KEYS: Record<string, Intent> = {
   KeyT: { type: 'ready' },
   KeyP: { type: 'pin' },
   KeyM: { type: 'menu' },
+  KeyH: { type: 'explain' },
+  KeyN: { type: 'advise' },
 };
 const CONFIRM_KEYS = ['Enter', 'NumpadEnter'];
 const BACK_KEYS = ['Escape', 'Backspace'];
@@ -478,6 +480,7 @@ class Pass {
     if (this.rose('select')) this.out.push({ type: 'ready' });
     if (this.rose('rightTrigger')) this.out.push({ type: 'pin' });
     if (this.rose('leftStick')) this.togglePointer();
+    if (this.rose('rightStick')) this.out.push({ type: 'explain' });
     for (const [button, by] of [['leftShoulder', -1], ['rightShoulder', 1]] as const) {
       if (this.rose(button)) this.out.push({ type: (this.mode === 'map') !== this.layer ? 'changeScale' : 'page', by });
     }
@@ -485,6 +488,7 @@ class Pass {
       if (this.rose('left')) this.out.push({ type: 'speed', by: -1 });
       if (this.rose('right')) this.out.push({ type: 'speed', by: 1 });
       if (this.rose('down')) this.out.push({ type: 'pause' });
+      if (this.rose('up')) this.out.push({ type: 'advise' });
     }
     if (this.rose('north')) this.openRadial('gamepad');
   }

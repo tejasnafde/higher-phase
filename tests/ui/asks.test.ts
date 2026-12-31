@@ -236,7 +236,7 @@ describe('settings on this machine', () => {
   };
   it('are read as they were written', () => {
     disk(null);
-    const settings = { master: 3, score: 0, effects: 10, largeText: true, stillness: true, quality: 'low' as const };
+    const settings = { master: 3, score: 0, effects: 10, largeText: true, stillness: true, quality: 'low' as const, adviser: { done: true, heard: ['figures' as const] } };
     writeSettings(settings, 'Asha');
     expect(readSettings()).toEqual({ settings, name: 'Asha' });
   });
@@ -246,6 +246,6 @@ describe('settings on this machine', () => {
     expect(readSettings()).toEqual({ settings: { score: 4, stillness: true }, name: null });
     vi.stubGlobal('localStorage', { getItem: () => { throw new Error('shut'); }, setItem: () => { throw new Error('full'); } });
     expect(readSettings()).toEqual({ settings: {}, name: null });
-    expect(() => writeSettings({ master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null }, 'x')).not.toThrow();
+    expect(() => writeSettings({ master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null, adviser: { done: false, heard: [] } }, 'x')).not.toThrow();
   });
 });

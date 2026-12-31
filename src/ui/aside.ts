@@ -36,3 +36,34 @@ export function cardAt(size: { w: number; h: number }, clear: Box, keep: readonl
   }
   return best;
 }
+
+/** Between a tooltip and what it explains, and between it and the edge of the window. */
+const NEAR = 8;
+/**
+ * Where a tooltip lies: beside what it explains and never on it, whole inside the window, off what is in `keep` where
+ * there is room, and near. Where no side is high enough it says how high it may be, and the rest is scrolled.
+ */
+export function besideOf(size: { w: number; h: number }, window: Box, on: Box, keep: readonly Box[] = []): ScreenPoint & { h: number } {
+  const [left, top, right, bottom] = [window.left + NEAR, window.top + NEAR, window.right - NEAR, window.bottom - NEAR];
+  const x = (v: number): number => Math.max(left, Math.min(right - size.w, v));
+  const tries: (ScreenPoint & { h: number })[] = [];
+  const below = (at: number, y: number): void => { const from = Math.max(top, y); tries.push({ x: x(at), y: from, h: Math.min(size.h, bottom - from) }); };
+  const above = (at: number, foot: number): void => { const to = Math.min(bottom, foot); const h = Math.min(size.h, to - top); tries.push({ x: x(at), y: to - h, h }); };
+  const level = (at: number, y: number): void => { if (at >= left && at + size.w <= right) { const h = Math.min(size.h, bottom - top); tries.push({ x: at, y: Math.max(top, Math.min(bottom - h, y)), h }); } };
+  for (const b of [on, ...keep]) {
+    for (const at of [on.left, on.right - size.w, b.left, b.right + NEAR, b.left - NEAR - size.w]) { below(at, Math.max(on.bottom, b === on ? 0 : b.bottom) + NEAR); above(at, Math.min(on.top, b === on ? Infinity : b.top) - NEAR); below(at, on.bottom + NEAR); above(at, on.top - NEAR); }
+    level(b.right + NEAR, on.top - NEAR);
+    level(b.left - NEAR - size.w, on.top - NEAR);
+  }
+  let best = tries[0]!;
+  let least = Infinity;
+  for (const t of tries) {
+    const box: Box = { left: t.x, top: t.y, right: t.x + size.w, bottom: t.y + t.h };
+    if (t.h <= 0 || over(box, on) > 0) continue;
+    const gap = Math.hypot(Math.max(0, box.left - on.right, on.left - box.right), Math.max(0, box.top - on.bottom, on.top - box.bottom));
+    // Losing height costs most, then lying on another paper, then distance.
+    const cost = (size.h - t.h) * 100 + keep.reduce((n, b) => n + over(box, b), 0) * 0.05 + gap + Math.abs(t.x - x(on.left)) * 0.01;
+    if (cost < least - 0.001) { least = cost; best = t; }
+  }
+  return { x: Math.round(best.x), y: Math.round(best.y), h: Math.floor(best.h) };
+}

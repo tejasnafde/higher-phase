@@ -125,7 +125,8 @@ export function settingsLines(m: Model, on: string | null, y = 0): VNode[] {
   return [volume('Volume', 'master', 0), volume('Music', 'score', 1), volume('Sound effects', 'effects', 2),
     setting('Text size', m.settings.largeText ? 'Large' : 'Normal', { id: 'text', x: 0, y: y + 3, ...choice([false, true], m.settings.largeText, (mm, largeText) => set(mm, { largeText })) }, on),
     setting('Animation', m.settings.stillness ? 'Off' : 'On', { id: 'still', x: 0, y: y + 4, ...choice([false, true], m.settings.stillness, (mm, stillness) => set(mm, { stillness })) }, on),
-    ...(m.settings.quality === null ? [] : [setting('Map quality', cap(m.settings.quality), { id: 'quality', x: 0, y: y + 5, hint: 'Lower it if the map stutters.', ...choice(['low', 'medium', 'high'] as const, m.settings.quality, (mm, quality) => set(mm, { quality })) }, on)])];
+    ...(m.settings.quality === null ? [] : [setting('Map quality', cap(m.settings.quality), { id: 'quality', x: 0, y: y + 5, hint: 'Lower it if the map stutters.', ...choice(['low', 'medium', 'high'] as const, m.settings.quality, (mm, quality) => set(mm, { quality })) }, on)]),
+    setting('Adviser', m.settings.adviser.done ? 'Off' : 'On', { id: 'adviser', x: 0, y: y + 6, hint: 'Turned on, the secretary of your delegation shows you the screen again.', ...choice([false, true], m.settings.adviser.done, (mm, done) => set(mm, { adviser: { done, heard: [] } })) }, on)];
 }
 export const settingsScreen = (_env: Env, m: Model, on: string | null): VNode => h('section.sheet.page', { key: 'settings' }, h('div.main.narrow', null, caption('Settings'),
   setting('Your name', m.setup.name, { id: 'name', x: 0, y: -1, confirm: (mm) => openPanel(mm, { kind: 'typing', field: 'name', value: mm.setup.name }) }, on), ...settingsLines(m, on), back(10, on)));
@@ -231,10 +232,10 @@ export function endScreen(env: Game, _m: Model, on: string | null): VNode {
     h('h1', { class: won ? 'won' : 'lost' }, won ? env.scenario.win.conditions.some((c) => c.kind === 'deliveriesVoluntary') ? 'Nothing here is taken by order' : 'The plan worked' : 'The plan fell short'),
     h('p.lead', null, won ? 'Every condition below was met when the last year ended.' : 'The last year ended with at least one condition below unmet.'),
     env.scenario.spare ? h('p.lead.fed', null, `In other cities ${peopleFed(env, (env.state.sentOn ?? []).reduce((n, x) => n + x.amount, 0) as Fixed)} were fed for a year with grain that nobody here needed.`) : null,
-    h('ol.conditions', null, ...env.scenario.win.conditions.map((c, n) => { const v = env.state.verdict.win[n]!; return h('li', { class: v.holds ? 'holds' : 'fails' }, h('span', null, conditionLine(env, c)), h('b', null, v.holds ? 'Met' : 'Not met')); })),
+    h('ol.conditions', { 'data-t': 'win' }, ...env.scenario.win.conditions.map((c, n) => { const v = env.state.verdict.win[n]!; return h('li', { class: v.holds ? 'holds' : 'fails' }, h('span', null, conditionLine(env, c)), h('b', null, v.holds ? 'Met' : 'Not met')); })),
     h('div.row', null, button('Read the minutes', { id: 'minutes', x: 0, y: 0, confirm: (mm) => go(mm, { screen: 'minutes' }, 'paper') }, on), button('Play another delegation', { id: 'again', x: 20, y: 0, hint: 'The same start, seen from another district.', confirm: (mm) => ({ model: { ...mm, panels: [], screen: 'solo' }, effects: [{ type: 'quit' }], sound: 'paper' }) }, on, 'strong'),
       button('Leave', { id: 'leave', x: 40, y: 0, confirm: (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' }) }, on)),
-    h('h2', null, 'At the start, and now'), ...thenAndNow(env),
+    h('h2', { 'data-t': 'record' }, 'At the start, and now'), ...thenAndNow(env),
     h('div', null,
       h('div', null, h('h3', null, 'Predictions, by delegation'), h('table.trust', null, h('tbody', null, ...env.state.seats.map((s) => h('tr', null, h('th', null, seatName(env, s.id)), h('td', null, `${s.record.confirmed.length} confirmed, ${s.record.refuted.length} refuted, ${s.record.corrected.length} corrected`))))),
         h('p', null, honour ? `Credit for the improvement that spread: ${seatName(env, honour.originator)} began it, ${honour.critic === null ? 'nobody changed it' : `${seatName(env, honour.critic)} improved it`}, and ${seatName(env, honour.replicator)} made it work in a second place.` : 'No improvement was made to work in a second place, so no credit is given for one.')))));

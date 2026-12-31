@@ -43,9 +43,9 @@ export function cropChoice(env: Game, m: Model, site: SiteId, y: number, on: str
   const stocks = rows[0]!.x.draws.map((d) => scenario.stocks[d.stock]!);
   const why = w.planned.runs.find((r) => r.site === site && all.includes(r.process) && r.why)?.why;
   return [
-    h('h4', null, `What to plant in round ${roman(i + 1)}`),
+    h('h4', { 'data-t': 'crop-choice' }, `What to plant in round ${roman(i + 1)}`),
     h('table.kind.crops', null,
-      h('thead', null, h('tr', null, h('th', null, ''), h('th.n', null, 'Loads grown'), ...stocks.map((s) => h('th.n', null, s.dangerIs === 'above' ? `${s.name.split(',')[0]} falls, ${s.unit}s` : `${s.name.split(',')[0]}, ${s.unit}s`)), h('th.n', null, 'Shifts'))),
+      h('thead', null, h('tr', null, h('th', null, ''), h('th.n', { 'data-t': 'load' }, 'Loads grown'), ...stocks.map((s) => h('th.n', null, s.dangerIs === 'above' ? `${s.name.split(',')[0]} falls, ${s.unit}s` : `${s.name.split(',')[0]}, ${s.unit}s`)), h('th.n', { 'data-t': 'shift' }, 'Shifts'))),
       h('tbody', null, ...rows.map(({ mix, x }, n) => h('tr.sub', { class: is(w, mix) ? 'chosen' : '' },
         own ? cell('th', { class: is(w, mix) && !is(state, mix) ? 'changed' : '' }, { id: `plant:${n}`, x: 0, y: y + n * 0.1, hint: mix.map((q) => scenario.processes[q.process]!.note).join(' '), confirm: (mm) => plant(mm, mix) }, on, name(mix), is(w, mix) ? h('small', null, 'as planned') : null)
           : h('th', null, name(mix), is(w, mix) ? h('small', null, 'as planned') : null),

@@ -93,10 +93,10 @@ export function weeksSheet(env: Game, m: Model, on: string | null): VNode {
         h('span', null, h('svg', { width: 12, height: 20, 'aria-hidden': 'true' }, h('path.opening', { d: 'M6 0 V20 M2 0 H10' })), 'how long the week was at the start'),
         h('span', null, h('svg', { width: 24, height: 18, 'aria-hidden': 'true' }, h('rect.freed', { x: 1, y: 2, width: 22, height: 14 })), 'shifts freed since')),
       h('div.scroll', null, h('table.weektable', null,
-        h('thead', null, h('tr', null, h('th', null, 'Group'), h('th', null, ''), h('th.n', null, 'Crews'), h('th', null, 'Work in a week'), h('th.n', null, 'Shifts'), h('th.n', null, 'Since the start'), h('th', null, ''))),
+        h('thead', null, h('tr', null, h('th', null, 'Group'), h('th', null, ''), h('th.n', { 'data-t': 'crew' }, 'Crews'), h('th', { 'data-t': 'week' }, 'Work in a week'), h('th.n', { 'data-t': 'shift' }, 'Shifts'), h('th.n', { 'data-t': 'record' }, 'Since the start'), h('th', null, ''))),
         h('tbody', null, ...rows)))),
     h('aside.dock', null, longest ? [
-      h('h3', null, `${fig(longest.shifts)} shifts`), h('p.when', null, `The longest week: ${groupName(env, longest.group)}, ${longest.sex}, ${regionName(env, env.scenario.groups[longest.group]!.region).replace(/^The /, 'the ')}.`),
+      h('h3', { 'data-t': 'longest-week' }, `${fig(longest.shifts)} shifts`), h('p.when', null, `The longest week: ${groupName(env, longest.group)}, ${longest.sex}, ${regionName(env, env.scenario.groups[longest.group]!.region).replace(/^The /, 'the ')}.`),
       h('p', null, `That is ${fig((longest.shifts * (env.scenario.rules.shiftHours / FIXED_ONE)) as Fixed)} hours a week. It was ${fig(mark)} shifts at the start.`),
       target && target.kind === 'longestWeekCut' ? h('p.limit', null, h('span', null, 'To win'), h('b', null, `${fig(sub(mark, target.shifts))} at most.`)) : null,
       env.scenario.win.conditions.some((c) => c.kind === 'longestWeekCut' || c.kind === 'groupWeekCut') ? h('p', null, nobodyWorse(env.scenario) ? 'A week can get longer for a time to shorten a longer one. To win, nobody may work more in the last round than at the start.' : `A week can get longer to shorten a longer one, up to ${fig(averageOpeningWeek(env.scenario))} shifts, the average at the start. A week that started above that may not be longer than it was.`) : null,

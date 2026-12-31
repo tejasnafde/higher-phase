@@ -6,7 +6,7 @@ const KEYBOARD: Record<IntentType, string> = {
   navigate: 'Arrow keys', confirm: 'Enter', back: 'Esc', inspect: 'I', adjust: '- / =', page: 'Tab',
   changeScale: '[ / ]', pan: 'W A S D', radialOpen: 'R', radialAim: 'Arrow keys', radialClose: 'Enter',
   pointerMove: 'F, then arrow keys', pointerDown: 'F, then Enter', pointerUp: 'F, then Enter', snapCursor: 'Arrow keys',
-  speed: ', / .', pause: 'Space', ready: 'T', pin: 'P', menu: 'M',
+  speed: ', / .', pause: 'Space', ready: 'T', pin: 'P', menu: 'M', explain: 'H', advise: 'N',
 };
 
 /** What the mouse does itself. For the rest a hand is on the keyboard. */
@@ -18,25 +18,25 @@ const MOUSE: Partial<Record<IntentType, string>> = {
 interface PadNames {
   south: string; east: string; west: string; north: string;
   leftShoulder: string; rightShoulder: string; leftTrigger: string; rightTrigger: string;
-  select: string; start: string; leftClick: string;
+  select: string; start: string; leftClick: string; rightClick: string;
 }
 
 const PADS: Record<PadFamily, PadNames> = {
   xbox: {
     south: 'A', east: 'B', west: 'X', north: 'Y', leftShoulder: 'LB', rightShoulder: 'RB', leftTrigger: 'LT', rightTrigger: 'RT',
-    select: 'View', start: 'Menu', leftClick: 'LS',
+    select: 'View', start: 'Menu', leftClick: 'LS', rightClick: 'RS',
   },
   playstation: {
     south: 'Cross', east: 'Circle', west: 'Square', north: 'Triangle', leftShoulder: 'L1', rightShoulder: 'R1',
-    leftTrigger: 'L2', rightTrigger: 'R2', select: 'Create', start: 'Options', leftClick: 'L3',
+    leftTrigger: 'L2', rightTrigger: 'R2', select: 'Create', start: 'Options', leftClick: 'L3', rightClick: 'R3',
   },
   switch: {
     south: 'B', east: 'A', west: 'Y', north: 'X', leftShoulder: 'L', rightShoulder: 'R', leftTrigger: 'ZL', rightTrigger: 'ZR',
-    select: 'Minus', start: 'Plus', leftClick: 'Left stick click',
+    select: 'Minus', start: 'Plus', leftClick: 'Left stick click', rightClick: 'Right stick click',
   },
   generic: {
     south: 'Bottom button', east: 'Right button', west: 'Left button', north: 'Top button', leftShoulder: 'L1', rightShoulder: 'R1',
-    leftTrigger: 'L2', rightTrigger: 'R2', select: 'Select', start: 'Start', leftClick: 'Left stick click',
+    leftTrigger: 'L2', rightTrigger: 'R2', select: 'Select', start: 'Start', leftClick: 'Left stick click', rightClick: 'Right stick click',
   },
 };
 
@@ -62,6 +62,8 @@ function padLabel(intent: IntentType, family: PadFamily, context: InputContext):
     case 'ready': return p.select;
     case 'pin': return p.rightTrigger;
     case 'menu': return p.start;
+    case 'explain': return p.rightClick;
+    case 'advise': return onSheet ? layer('D-pad up') : 'D-pad up';
   }
 }
 

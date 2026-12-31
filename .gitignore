@@ -8,3 +8,4 @@ release/
 .pnpm-store/
 test-results/
 desktop/build-info.json
+.vite-frames/

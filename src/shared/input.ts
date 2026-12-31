@@ -50,7 +50,11 @@ export type Intent =
   /** Pin what is under the cursor for everyone at the table to see. */
   | { type: 'pin' }
   /** Open the menu. */
-  | { type: 'menu' };
+  | { type: 'menu' }
+  /** Have the focused thing explained, or put its explanations away. */
+  | { type: 'explain' }
+  /** Turn to the adviser's card, or away from it. */
+  | { type: 'advise' };
 
 /** The word that names an intent. */
 export type IntentType = Intent['type'];

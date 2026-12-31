@@ -15,6 +15,8 @@ import type { AmendmentTerms, DraftTerms, WorldState } from '../shared/state';
 import type { MandateTerms, OrderTerms, ThesisTerms } from '../shared/terms';
 import type { CameraScale, MapMode, MapOverlay, PickFor, PickResult, ScreenPoint, Target } from '../shared/view';
 import type { News } from './news';
+import type { Heard } from './adviser';
+import type { Over, Tip } from './tips';
 import type { BuildingSpot, BuildingTypeDef, LinePlace, TrackSpot } from '../shared/works';
 
 /** The full tables of a game, in the order they turn. They open from the strip; the map lies under them. */
@@ -67,7 +69,7 @@ export interface Held {
   amount: Fixed;
 }
 
-export interface Settings { master: number; score: number; effects: number; largeText: boolean; stillness: boolean; /** Null where the map has no levels to choose from. */ quality: RenderQuality | null }
+export interface Settings { master: number; score: number; effects: number; largeText: boolean; stillness: boolean; /** Null where the map has no levels to choose from. */ quality: RenderQuality | null; /** The secretary who shows a new player the screen. */ adviser: Heard }
 
 export interface Model {
   screen: Screen;
@@ -100,6 +102,10 @@ export interface Model {
   /** The siding as it was when the button went down on it, while it is held and can be drawn out longer. */
   laid: TrackSpot | null;
   overlay: MapOverlay;
+  /** Open tooltips, each hanging on a word of the one before. */
+  tips: readonly Tip[];
+  /** The button of the adviser's card that the keys stand on, or null while they are elsewhere. */
+  secretary: 'next' | 'skip' | null;
   /** A place of the Congress that is being looked at. The next press goes back to the hall. */
   shown: Target | null;
 }
@@ -162,6 +168,10 @@ export interface Env {
   waitingFor: readonly SeatId[];
   /** What lies under a point: a cell, one of its two steps, bare paper, or null for the open map. */
   hit(at: ScreenPoint): Hit | null;
+  /** What lies under a point that can be explained, on the page or in a tooltip. */
+  tipAt?(at: ScreenPoint): Over | null;
+  /** Whether a thing that can be explained is on the screen at all. */
+  seen?(at: string): boolean;
   pick(at: ScreenPoint, wanted?: PickFor): PickResult;
   pickToward(at: ScreenPoint, degrees: number, wanted?: PickFor): PickResult;
   /** Where things and cells are on the screen, or null when out of sight or not known. */
@@ -188,8 +198,8 @@ export function openingModel(seat: SeatId | null = null): Model {
   const s = seat ?? (0 as SeatId);
   return {
     screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, radial: null,
-    notice: null, news: [], asked: {}, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', shown: null,
-    settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null },
+    notice: null, news: [], asked: {}, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', tips: [], secretary: null, shown: null,
+    settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null, adviser: { done: false, heard: [] } },
     setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '' },
   };
 }

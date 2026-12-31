@@ -67,12 +67,12 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
       h('tbody', null, ...kept.map((r) => reserveRow(env, m, id, r, y++, on)), ...runs.map((r) => runRow(env, r.site, r.process, r.byRound, y++, on)))) : null,
     ...cropChoice(env, m, id, y++, on), ...harvests(env, id),
     ...(sp && (sp.from === id || (sp.store.site !== id && cropsAt(env.scenario, id).length > 1)) ? spareChoice(env, m, y++, on) : []), ...(sp?.store.site === id ? storeStands(env, m) : []),
-    crews.length > 0 ? h('h4', null, 'Who works here') : null,
+    crews.length > 0 ? h('h4', { 'data-t': 'crew' }, 'Who works here') : null,
     ...crews.map((c) => button([h('span', null, `${groupName(env, c.g)}, ${c.sex}`), h('b', null, `${fig(c.shifts)} shifts`)], { id: `crew:${c.g}:${c.sex}`, x: 0, y: y++, hint: 'Opens this group\'s working week.', target: { kind: 'group', group: c.g }, confirm: (mm) => openPanel(mm, { kind: 'rota', group: c.g }) }, on, 'line')),
     ground && main && w.works ? button([h('span', null, 'Loading and unloading'), h('b', null, `${fig(loadingOf(env.scenario, w.works, ground.id))} loads a round`)], { id: 'loading', x: 0, y: y++, hint: 'Loads booked on trains here, against how many can be loaded.', confirm: (mm) => openPanel(mm, { kind: 'loading', ground: ground.id }) }, on, 'line') : null,
     ...orders.map((o) => button([h('span', null, o.title), h('small', null, o.basis === 'compulsory' ? 'compulsory' : '')], { id: `order:${o.id}`, x: 0, y: y++, target: { kind: 'order', order: o.id }, hint: 'Opens the order.', confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }) }, on, 'line')),
-    plots.length > 0 ? h('h4', null, 'Plots') : null, ...plots.map((p) => goTo(p.name, `plot:${p.id}`, y++, { kind: 'plot', plot: p.id }, on, `${metres(env, p.w, p.ground)} by ${metres(env, p.d, p.ground)}`)),
-    s.kitSlots > 0 && s.techniques.some((t) => env.scenario.techniques[t]!.kits.count > 0) ? h('h4', null, 'What a kit would do here') : null,
+    plots.length > 0 ? h('h4', { 'data-t': 'plot' }, 'Plots') : null, ...plots.map((p) => goTo(p.name, `plot:${p.id}`, y++, { kind: 'plot', plot: p.id }, on, `${metres(env, p.w, p.ground)} by ${metres(env, p.d, p.ground)}`)),
+    s.kitSlots > 0 && s.techniques.some((t) => env.scenario.techniques[t]!.kits.count > 0) ? h('h4', { 'data-t': 'kit-worth' }, 'What a kit would do here') : null,
     ...(s.kitSlots > 0 ? s.techniques.filter((t) => env.scenario.techniques[t]!.kits.count > 0) : []).map((t) => button(techniqueName(env, t), { id: `card:${t}`, x: 0, y: y++, confirm: (mm) => openPanel(mm, { kind: 'technique', order: null, site: id, technique: t }) }, on, 'line')),
     close(on));
 }
@@ -136,7 +136,7 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
   const rows: Kid[] = [];
   if (own || lends) {
     if (command) rows.push(h('p.note', null, 'Only in your draft. Send the draft to start it.'));
-    rows.push(h('h4', null, lends ? 'Lend your track gangs' : 'Who builds it', h('span.count', { class: given < wanted ? 'lacks' : '' }, `${fig(given)} of ${fig(wanted)} shifts a week`)),
+    rows.push(h('h4', null, lends ? 'Lend your track gangs' : 'Who builds it', h('span.count', { 'data-t': 'shift', class: given < wanted ? 'lacks' : '' }, `${fig(given)} of ${fig(wanted)} shifts a week`)),
       ...crews.map((c) => {
         const v = has(c.group, c.sex);
         const set = (mm: Model, shifts: Fixed): Result => {
@@ -240,9 +240,9 @@ function pathRows(env: Game, m: Model, path: PathId): VNode {
   const w = planned(env, m);
   const start = env.state.clock.round - thisRound(env);
   const trains = env.scenario.services.filter((s) => w.services[s.id]!.runs && routeOf(env, w, s.id).includes(path));
-  return h('table.kind', null, h('thead', null, h('tr', null, h('th', null, 'Loads'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))))),
+  return h('table.kind', null, h('thead', null, h('tr', null, h('th', { 'data-t': 'load' }, 'Loads'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))))),
     h('tbody', null, ...trains.map((s) => h('tr', null, h('th', null, s.name), ...roundsOfYear(env).map((i) => h('td.n', null, fig(sum(w.orders.filter((o) => serviceOf(o) === s.id).map((o) => loadIn(env, o, start, i).slots))))))),
-      h('tr.good', null, h('th', null, 'Loads booked / loads that can pass'), ...roundsOfYear(env).map((i) => { const b = booked(env, w, path, start, i); return h('td.n', { class: b.slots > b.openSlots ? 'over' : '' }, `${fig(b.slots)}/${fig(b.openSlots)}`); }))));
+      h('tr.good', null, h('th', { 'data-t': 'freight' }, 'Loads booked / loads that can pass'), ...roundsOfYear(env).map((i) => { const b = booked(env, w, path, start, i); return h('td.n', { class: b.slots > b.openSlots ? 'over' : '' }, `${fig(b.slots)}/${fig(b.openSlots)}`); }))));
 }
 
 function stretch(env: Game, m: Model, id: StretchId, on: string | null): VNode {
@@ -325,7 +325,7 @@ export function loadingPanel(env: Game, m: Model, ground: GroundId, on: string |
   return h('div.panel.thing', { key: `loading:${ground}` }, caption(total > leaves ? `${cap(count(total))} loads are booked this year, ${count(leaves)} can be loaded` : 'Every load booked here can be loaded', `${g.name}. It can load ${fig(l.can)} a round.`),
     h('table.kind', null, h('thead', null, h('tr', null, h('th', null, ''), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))))),
       h('tbody', null, h('tr', null, h('th', null, 'Booked'), ...l.rounds.map((v) => h('td.n', { class: v > l.can ? 'over' : '' }, fig(v)))), h('tr', null, h('th', null, 'Can be loaded'), ...l.rounds.map(() => h('td.n', null, fig(l.can)))))),
-    own ? h('h4', null, 'What can be done') : foreign(env, w.regions[g.region]!.seat),
+    own ? h('h4', { 'data-t': 'remedy' }, 'What can be done') : foreign(env, w.regions[g.region]!.seat),
     ...(own ? [
       ...sidings.map((x) => button([h('b', null, x.name), h('small', null, `${fig(x.loading)} more a round`)], { id: `line:${x.id}`, x: 0, y: y++, hint: x.note, confirm: (mm) => take(mm, env, { kind: 'line', work: x.id }, env.cursor) }, on, 'remedy')),
       // What a building waits for is the step to take: choosing the remedy begins with it.

@@ -2,6 +2,7 @@
 import type { FindScenario, SaveFile } from '../shared/net';
 import type { RenderQuality } from '../shared/render';
 import type { SaveRow, Settings } from './model';
+import { STEPS, type StepKey } from './terms';
 
 const KEY = 'higher-phase:saves';
 
@@ -27,6 +28,8 @@ export function readSettings(): { settings: Partial<Settings>; name: string | nu
   for (const k of ['largeText', 'stillness'] as const) { const v = all[k]; if (typeof v === 'boolean') settings[k] = v; }
   const quality = LEVELS.find((q) => q === all['quality']);
   if (quality) settings.quality = quality;
+  const told = all['adviser'] as { done?: unknown; heard?: unknown } | null | undefined;
+  if (typeof told === 'object' && told !== null) settings.adviser = { done: told.done === true, heard: Array.isArray(told.heard) ? told.heard.filter((k): k is StepKey => typeof k === 'string' && Object.hasOwn(STEPS, k)) : [] };
   const { name } = all;
   return { settings, name: typeof name === 'string' && name.trim() !== '' ? name.trim().slice(0, 24) : null };
 }

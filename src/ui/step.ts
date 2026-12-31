@@ -11,7 +11,9 @@ import { plotUnder } from './ground';
 import { command, go, inGame, looking, openPanel, SHEETS, type Effect, type Env, type Game, type Model, type Result } from './model';
 import { onMap, openNews, select, showOnMap } from './modes';
 import { slipHasKeys, slipOf } from './news';
-import { aimedAt, buildPage, isSheet, radialItems } from './page';
+import { aimedAt, buildPage, isSheet, placeOf, radialItems } from './page';
+import { answer, noticed } from './adviser';
+import { passes, tipStep } from './tips';
 import { moveFocus } from './vnode';
 import { overlaysOf } from './views/legend';
 import { ready } from './views/strip';
@@ -55,6 +57,11 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
   const focusOn = (id: string | null): Model => (id === null || id === page.on?.id ? m : { ...m, focus: { ...m.focus, [page.place]: id }, notice: null });
   const map = m.screen === 'map' && m.panels.length === 0;
   const reach = (at: ScreenPoint): string | null => { const hit = env.hit(at); return hit && 'cell' in hit && page.all.some((f) => f.id === hit.cell) ? hit.cell : null; };
+
+  const asked = m.radial ? null : answer(env, m, i) ?? tipStep(env, m, i, page);
+  if (asked) return asked;
+  // Whatever else is pressed puts the tooltips away first, and then does what it does.
+  if (m.tips.length > 0 && !passes(i)) m = { ...m, tips: [] };
 
   // The hall is put aside to look at a place. Looking around keeps it aside; any press brings it back.
   if (m.shown) {
@@ -189,6 +196,7 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
       out.pin = t;
       return t ? { model: { ...m, notice: 'Pinned here. Only you can see the pin so far.' }, sound: 'confirm' } : { model: m };
     }
+    case 'explain': case 'advise': return { model: m };
     case 'menu':
       if (!inGame(env)) return m.screen === 'title' ? { model: m } : go(m, { screen: 'title', panels: [] }, 'back');
       return m.panels.some((p) => p.kind === 'menu') ? go(m, { panels: [] }, 'back') : openPanel({ ...m, panels: [], held: null }, { kind: 'menu' });
@@ -208,7 +216,10 @@ export function step(model: Model, intents: readonly Intent[], env: Env): StepRe
     const r = one(out.model, { ...env, cursor: out.cursor }, i, out);
     const before = out.model.news;
     const quiet = out.model.panels.length === 0 && out.model.mode.kind === 'inspect' && !out.model.held && !out.model.radial;
-    out.model = afresh(out.model, r.model);
+    const last = out.model;
+    out.model = noticed(env, last, afresh(last, r.model), r.commands ?? []);
+    // What they hung on is gone with its page.
+    if (out.model.tips.length > 0 && (placeOf(last) !== placeOf(out.model) || out.model.radial)) out.model = { ...out.model, tips: [] };
     // A piece of news stands until it is opened, put away with back, or its round is over.
     if (i.type === 'back' && before.length > 0 && quiet && out.model.news === before) {
       const first = (inGame(env) ? slipOf(env, out.model) : undefined) ?? before.find((n) => !n.slip);
