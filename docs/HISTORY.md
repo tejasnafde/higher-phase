@@ -89,7 +89,7 @@ The government sends troops to take back the stores. At the first depot they sho
 
 **Cairo, March.** In Imbaba a baker sells half his subsidised flour out of the back door, and the loaves at the front get smaller. The queue burns the bakery. The next one is forty minutes' walk away, and its own queue lets no strangers in. The street goes without cheap bread until July.
 
-**1 May, Detroit.** The United Auto Workers under Shawn Fain (r) strike on the date the union had named years before [P2]. They win for their members. The contract holds nothing for the queue outside, and the union halls stay shut to it for another year.
+**1 May, Detroit.** The United Auto Workers under Shawn Fain (r) strike on the date the union had named [P2]. They win for their members. The contract holds nothing for the queue outside, and the union halls stay shut to it for another year.
 
 **The Allowance.** In June the rich states rescue the largest banks and begin paying every adult a monthly allowance. It keeps most families there away from the boards for a year. No country that suspended can pay one.
 
