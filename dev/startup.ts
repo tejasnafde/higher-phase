@@ -1,3 +1,4 @@
+import { history } from './history';
 import { startup, type Opening } from '../src/startup';
 import { findScenario, SCENARIOS } from '../src/shared/scenarios';
 import type { MapRenderer } from '../src/render';
@@ -31,6 +32,10 @@ function replay(next: number): void {
   renderer = undefined;
   menu = false;
   choice = next;
+  liveButton.hidden = choice === 3;
+  controls.querySelector<HTMLButtonElement>('[data-time="30"]')!.hidden = choice !== 3;
+  if (choice === 3) live = false;
+  if (choice !== 3 && duration === 30) duration = 3;
   ui.replaceChildren();
   liveButton.setAttribute('aria-pressed', String(live));
   shortButton.setAttribute('aria-pressed', String(short));
@@ -38,7 +43,7 @@ function replay(next: number): void {
     const on = b.dataset.time ? !live && Number(b.dataset.time) === duration : Number(b.dataset.choice) === choice;
     b.setAttribute('aria-pressed', String(on));
   }
-  opening = startup(preview, short);
+  opening = choice === 3 ? history(preview, short) : startup(preview, short);
   start = performance.now();
   if (live) {
     const current = opening;
@@ -84,12 +89,13 @@ function tick(now: number): void {
   } catch { /* The browser may deny gamepad access. */ }
   if (pressed && !held) skip();
   held = pressed;
-  let progress = Math.min(1, Math.max(0, (now - start) / (1000 * duration)));
+  const seconds = short && choice === 3 ? Math.min(duration, 3) : duration;
+  let progress = Math.min(1, Math.max(0, (now - start) / (1000 * seconds)));
   if (live) {
     if (renderer && !renderer.whole) renderer.update(null, view, 1 / 60);
     progress = renderer?.whole ? 1 : Math.min(0.999, renderer?.loaded ?? 0);
   }
-  if (opening.show(progress, now) && !menu) {
+  if ((!menu || choice === 1) && opening.show(progress, now) && !menu) {
     menu = true;
     // Use the game's title artwork, labels and first focus. No game actions here.
     const env = { findScenario, scenarioKeys: SCENARIOS.map((s) => s.key) } as Env;
@@ -98,5 +104,5 @@ function tick(now: number): void {
   requestAnimationFrame(tick);
 }
 
-replay(Number(query.get('choice')) || 1);
+replay(query.get('choice') === '3' ? 3 : 1);
 requestAnimationFrame(tick);
