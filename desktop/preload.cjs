@@ -77,7 +77,8 @@ window.addEventListener('DOMContentLoaded', () => {
       return;
     }
     // A frame in which the graphics card was behind draws nothing, so pictures are counted and not frames.
-    if (canvas.dataset.drawn === drawn) return;
+    // The map rests while the menu is up, and that is not a slow frame.
+    if (canvas.dataset.drawn === drawn) { if (!inGame) last = now; return; }
     drawn = canvas.dataset.drawn;
     const took = now - last;
     last = now;
