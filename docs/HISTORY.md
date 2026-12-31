@@ -25,13 +25,15 @@
 **Machines.**
 - On a test of real freelance projects the best system finished 2.5 percent in October 2025 and 52.92 percent in December 2026 [19:R1].
 - An outside audit of one laboratory found research going about twice as fast as before [19c:S2].
-- Robots are behind. In a July test of 18 real tasks the best model managed 12.8 percent, and a person steering the same robots managed all of them [19c:R2]. Over 22,000 humanoids shipped in the first half of 2026, under a fifth of them to factories and warehouses [19c:R7*].
+- Robots are behind. In a July test of 18 real tasks the best model managed 12.8 percent, and a person steering the same robots managed all of them [19c:R2].
 
-**Jobs.** In the United States, workers aged 22 to 25 in exposed jobs stand 19 percent below where they would be, because fewer are hired [19c:J1]. That is the whole of the evidence. Unemployment there is 4.0 percent [19c:J4]. Nobody has measured manual pay falling because office workers came down. The chain in section 3 is a forecast.
+**Jobs.** In the United States, workers aged 22 to 25 in exposed jobs stand 19 percent below where they would be, because fewer are hired [19c:J1]. That is all the evidence. Unemployment there is 4.0 percent [19c:J4]. Nobody has measured manual pay falling because office workers came down. The chain in section 3 is a forecast.
+
+**India already has the queue.** Nearly 40 percent of graduates under 25 are unemployed, and about 20 percent at 25 to 29. The rate has stood between 35 and 40 percent since 1983, so machines did not cause it [G1*]. In a 2022 survey of one company's food delivery workers, almost 40 percent of those in second-tier cities were graduates [G2*]. National figures put about 90 percent of gig workers at secondary schooling or less [G3*]. No study was found of whether graduates push riders' pay down.
 
 **Who buys.** Building for artificial intelligence is the leading source of growth in United States private investment [19c:D3], and the top tenth of households does about 45 percent of the consumer spending there [19c:D2*]. Capital already has customers who are not wage earners.
 
-**What meets it.** War in the Gulf since February, with ships in the Strait of Hormuz still attacked in late December [W1*]. 51 developing countries spend more on interest than on health or on education [W3*]. November was 2.05 C above the pre-industrial level [W4*]. The United States has cut off Cuba's fuel and bombed Havana's harbour [W9*].
+**What meets it.** War in the Gulf since February, with ships in the Strait of Hormuz still attacked in late December [W1*]. 51 developing countries spend more on interest than on health or on education [W3*]. November was 2.05 C above the pre-industrial level [W4*].
 
 **Workers who have begun to act together.** Unions counted 300 million on strike in India on 12 February [W10*]. And at two garment factories outside Delhi, in the spring of 2026, tailors were made to wear cameras on their heads. Nobody would tell them what for. Some pulled out the memory cards and watched the clips on their phones. Then they stopped wearing the cameras, and after two weeks the trial was shelved [IF].
 
@@ -49,7 +51,9 @@ Nilu works nights checking hospital bills for an American insurer. From January 
 ### 2027: the gate shuts
 **The offices of the south go first.** Outsourced work is the best specified, so it is the easiest to hand over. By March one floor handles the appeals of six, and Nilu is out. Contracts end within months in Pune, Cebu, Nairobi and Krakow, and no dole is paid in any of them. In the rich countries firms stop hiring graduates, then close floors. The insurer's last recruits in Leeds borrowed to study. They apply for a hospital porter's job.
 
-**May, Mumbai.** Nilu takes three shifts washing pans at her old office for 400 rupees. Shaila More was paid 600 for those shifts the week before. Shaila waits for her at the bus stop and asks for the difference. Nilu has spent it.
+**May, Mumbai.** Nilu takes three shifts washing pans at her old office for 400 rupees each. Shaila More was paid 600 for those shifts the week before. Shaila waits for her at the bus stop and asks for the difference. Nilu has spent it.
+
+A clerk at the kitchen door is no new sight here. The machines cut into a queue that was already standing, and some of the riders who wait outside the gate hold degrees too.
 
 The cooks vote to strike. The contractor can replace all of them from the queue at the gate. Shaila gets the union to let the queue into the next meeting, and Nilu brings page six. That day 482 ate. The cooks offer to cook all 1,200 plates and give the rest to the people outside and their families. Anyone may eat, also on a day when they have turned a shift down. In return the applicants take work only at the old rate, with a place on the rota and a vote. Shaila gives up one regular shift a week to get the other two back.
 
@@ -93,9 +97,9 @@ The government sends troops to take back the stores. At the first depot they sho
 
 **The work rule.** In February the United States cuts the Allowance and makes it conditional on taking a suitable job. The grocers had wanted it kept. The warehouse contractors wanted it stopped, because people on it could refuse a night shift, and they now certify what is suitable. The leagues support the rule. Many soldiers' wives and husbands are on the roll.
 
-**Europe and beyond.** By June rail and hospital unions have joined the ports in running the towns of southern Europe. Troops fire on a crowd in Lyon. German works councils hold out for a share of the profits of automation, for permanent staff only, until in October their own apprentices win the vote to admit the unemployed. In Russia and Ukraine, soldiers who had exchanged prisoners organise the trains home together. In Santos, where a rising failed in 2028, the farm unions offer discharged soldiers a place in the land settlements, and whole units come over.
+**Europe.** By June rail and hospital unions have joined the ports in running the towns of southern Europe. German works councils hold out for a share of the profits of automation, for permanent staff only, until in October their own apprentices win the vote to admit the unemployed. In Russia and Ukraine, soldiers who had exchanged prisoners organise the trains home together.
 
-**The switch.** Power and water crews in Ohio, Virginia and Ireland put a condition on supply: a hall runs if its work is listed in public. Halls that refuse go dark. Dismissed engineers walk the crews through the buildings. In Nairobi the people who had tagged the data [19:L1] list who taught the machines, and claim them.
+**The switch.** Power and water crews in Ohio, Virginia and Ireland put a condition on supply: a hall runs if its work is listed in public. Halls that refuse go dark. In Nairobi the people who had tagged the data [19:L1] list who taught the machines, and claim them.
 
 **Ohio.** Under the work rule the first jobs on offer are those of striking warehouse workers. The union kitchens feed everyone who refuses. The clerks who hear appeals publish notices in pairs: one firm has reported a man for refusing a shift and offered his place to another at half the rate. Arrests break the first strike in August. The second starts among the clerks in September. They go on paying the Allowance and refuse to hear any case against a striker. Washington freezes payments to those counties, and grain co-operatives and rail crews deliver direct. In October the governor calls out the Guard to protect the trains, and the dispatchers send them to the kitchens.
 
@@ -132,7 +136,6 @@ The price was high. Thirty thousand died in the winter of the hostels. To draw p
 - **The lists.** Under the Cordon several port cities kept lists of suspected wreckers. About 40,000 people were held without a hearing. Most had done nothing. Some died in custody.
 - **Migrants left off.** Boards in Verona, Phoenix and Gauteng struck migrants from their lists in the winter of the hostels.
 - **Risings too early.** Istanbul and Santos rose in 2028 before the barracks were won, and were put down in days.
-- **Clinics.** Imported insulin, dialysis parts and cancer drugs ran out. Nobody had planned for it.
 - **Who was not asked.** The landless loaders at Sangrur were the first. In Ohio the first repair course went to people with diplomas, and train drivers who had been promised work recognised the names.
 - **Habits already set.** The women who cooked through the Mumbai strike still wash up after every ward meeting. The clerks have become permanent chairs.
 - **The dead.** The first Congress's commission puts the dead of the three years at nine to fourteen million, about one in thirty of them by arms.
@@ -150,7 +153,6 @@ System numbers are those of `DESIGN.md`.
 | **Trust begins low, and differs by place** | The Cordon taught secrecy. The seed, the lists and the hostels taught that a council can also take and lie. Lowest where seed was taken. Manual workers remember who came only when hungry | 5 |
 | **Keep something back** | Five months of siege in which a hidden sack fed a ward. Shaila still keeps one off the books | 5 |
 | **Armed bands** | See below | 7, 9 |
-| **The old files** | Police drone records and the leagues' lists survive | 7 |
 | **The drain stops in round one** | The Suspension stopped the interest. The Bridge kept coffee, cobalt and cloth sailing until 31 March 2030, and fuel and parts came back along it | 6 |
 | **One vote per delegation** | At Colombo the first draft weighed votes by tonnage, and three ports would have outvoted sixty. The ports settled on one each. A Congress may change the rule | Congress |
 | **Little carbon room** | About 150 billion tonnes of CO2 were left from 2027 for an even chance of 1.5 C [C1*]. Invented yearly totals of 40, 35 and 31 leave about 45 | 6 |
@@ -159,14 +161,14 @@ System numbers are those of `DESIGN.md`.
 - **Owners' guards** with drones, round a few estates and halls. **Machine-breakers** who kill technicians.
 - **The Restored,** in the interior West, the Po valley and Saxony. Followers: families afraid for their last house.
 - **Ohio and Appalachia.** Former warehouse owners and their guards. Followers: train drivers passed over for the repair course.
-- **Sindh, north Bihar, Upper Egypt.** Landlords' men. Followers: people whose seed was taken. Older bands stand in Kivu, Rondonia and the Donets bend.
+- **Sindh, north Bihar, Upper Egypt.** Landlords' men. Followers: people whose seed was taken.
 
 **Two proposals, not yet decided by the owner.**
 - *The warheads.* About 12,187 exist in nine states [W7*]. Proposed: in 2029 the crews of the nine arsenals took out the firing parts and exchanged them, and mixed crews guard them until they are taken apart.
 - *The Congress sits in Dar es Salaam.*
 
 ## 7. The ten seats
-**North America.** It came last, from the claims offices and warehouses of Ohio. It remembers nine days in Toledo. The Convention's first act recognised the tribal nations as full members. It is ashamed of the Cordon, whose ships it paid for. It holds most of the world's computing halls, much grain, and a promise about land that it has not begun to keep.
+**North America.** It came last, from the claims offices and warehouses of Ohio. The Convention's first act recognised the tribal nations as full members. It is ashamed of the Cordon, whose ships it paid for. It holds most of the world's computing halls, much grain, and a promise about land that it has not begun to keep.
 
 **Europe.** The southern ports went first, from a canteen in Genoa. It is proud that hospitals and trains ran through 2029 under their own staff. It is ashamed of the drowned on its sea border, of the hostels, and of unions that spent a year asking for a higher Allowance.
 
@@ -176,7 +178,7 @@ System numbers are those of `DESIGN.md`.
 
 **South Asia.** It began here, with a lunch contract. The seat is proud that kitchen and queue went out in pairs. It is ashamed of Bihar's seed, and that in many villages the first committee was led by the same castes as the old one. It has more former office workers than any other seat, and thirty years of falling wells.
 
-**Pacific Arc.** Three histories in one seat. Cebu and Manila lost their offices in the first year. Japan and Korea changed last. Vietnam and Laos were already led by communist parties, and Vietnam sent rice through the Cordon. The DPRK sent engineers and medical teams and opened its border by stages; how far decisions there may be questioned from below is still argued. Korea has two councils and no agreed word for what they are to each other.
+**Pacific Arc.** Cebu and Manila lost their offices in the first year. Japan and Korea changed last. Vietnam and Laos were already led by communist parties, and Vietnam sent rice through the Cordon. The DPRK sent engineers and medical teams and opened its border by stages; how far decisions there may be questioned from below is still argued. Korea has two councils and no agreed word for what they are to each other.
 
 **West Asia and North Africa.** Migrant crews without papers kept the Gulf's water plants running and sent fuel to the ports that fed their families. The seat remembers 2011, when it won a square and lost the state. It is ashamed of the camps the migrants were kept in. The right of Palestinians to return is recognised, and how land and homes are shared by all who live there is on the first agenda. It must be the first seat to leave what it lives on.
 
@@ -184,7 +186,7 @@ System numbers are those of `DESIGN.md`.
 
 **Eastern and Southern Africa.** Mombasa closed to arms and opened to food, and gave the Bridge its name. Nairobi's data workers wrote the list of who taught the machines. It is ashamed of the Gauteng hostels.
 
-**Latin America and Caribbean.** It remembers Chile in 1973, and Santos taught the lesson again. Cuba held out through blockade and bombardment and sent doctors into the Cordon while its own wards were dark. The seat is proud of its doctors and ashamed of the forest.
+**Latin America and Caribbean.** It remembers Chile in 1973, and Santos taught the lesson again. Cuba held out through blockade and bombardment [W9*] and sent doctors into the Cordon while its own wards were dark. The seat is proud of its doctors and ashamed of the forest.
 
 ## 8. Taiwan
 **Ruled by the owner:** Taiwan sits with China and Mongolia under a written compact and votes again in 2035.
@@ -245,10 +247,11 @@ The claim is kept small on purpose: by 2030 no government that defends capital c
 | The six-hour board; Columbus and the named refusal; the split inside capital; the Allowance; the drone summer; the switch; Nairobi's list; the Restored; documents 2 to 6 (6 corrected) | Fable |
 | Chattogram, the Suspension, the Cordon, the Unpaid Cargoes, the Mombasa Bridge, one vote per delegation, the seed, the lists, the count of the dead, the ten seats, the two proposals | Old draft |
 | "Act while labour is still needed" as the answer to "who buys" | Brief 19c |
+| India's queue of graduates was there before the machines | Owner, 2026-12-31 |
 | One calendar; the leagues' city halls and the hostels; the army's earlier causes; the Allowance cut and the work rule as one event | New in the merge |
 
 ## 12. Sources
-**Research briefs.** Keys beginning `19:` are in `docs/research/19-ai-and-automation.md`: [R1] Remote Labor Index; [E1] data-centre electricity, 2025; [L1] Kapania and others on Kenyan data workers, CHI 2026; [B8] Humlum and Vestergaard on Denmark. Keys beginning `19c:` are in `docs/research/19c-robots-and-demand.md`: [S2] METR, 5 November 2026; [R2] RoboDojo; [R7*] humanoid shipments; [R8*] makers of humanoids; [J1] Brynjolfsson, Chandar and Chen; [J4] Indeed Hiring Lab, November 2026; [D2*] and [D3] who buys; [W2] Obinger and Schmitt.
+**Research briefs.** Keys beginning `19:` are in `docs/research/19-ai-and-automation.md`: [R1] Remote Labor Index; [E1] data-centre electricity, 2025; [L1] Kapania and others on Kenyan data workers, CHI 2026; [B8] Humlum and Vestergaard on Denmark. Keys beginning `19c:` are in `docs/research/19c-robots-and-demand.md`: [S2] METR, 5 November 2026; [R2] RoboDojo; [R8*] makers of humanoids; [J1] Brynjolfsson, Chandar and Chen; [J4] Indeed Hiring Lab, November 2026; [D2*] and [D3] who buys; [W2] Obinger and Schmitt.
 
 **The world in 2026.**
 - [IF] Anumeha Yadav, "AI Needs Human Hands. Indian Workers Resist", *The India Forum*, 23 July 2026, first published by openDemocracy. https://www.theindiaforum.in/economy/ai-needs-human-hands-indian-workers-resist
@@ -257,6 +260,7 @@ The claim is kept small on purpose: by 2030 no government that defends capital c
 - [W4*] Copernicus and WMO figures in the press, https://iol.co.za/news/environment/2026-12-13-record-november-heatwave-hits-over-one-billion-as-scientists-warn-2026-could-be-hottest-year-yet/
 - [W7*] SIPRI Yearbook 2026, ch. 8, https://www.sipri.org/yearbook/2026/08
 - [W9*] Al Jazeera, 28 Dec 2026, https://www.aljazeera.com/news/2026/12/28/us-launches-strike-on-cuba-what-we-know
+- [G1*] *State of Working India 2026*, Azim Premji University, as reported by *The Wire*, https://thewire.in/labour/nearly-40-of-indian-graduates-under-the-age-of-25-are-unemployed-azim-premji-report. [G2*] NCAER, 2022 survey of 924 food delivery workers of one company, https://www.ncaer.org/?p=20921. [G3*] Labour-force data for 2023-24 as cited by Ipsos, *Beyond the Gig*, April 2025. All three seen only as search summaries, supplied by the owner's session and not opened here.
 - [W10*] IndustriALL, https://www.industriall-union.org/india-300-million-workers-mobilize (the unions' own count)
 - [C1*] Global Carbon Project 2026, via Enerdata and others
 
