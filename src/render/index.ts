@@ -269,7 +269,7 @@ export function createMap(canvas: HTMLCanvasElement, first: Scenario = grainLine
     if (frame) world.lay(frame.state.works?.stretches ?? NO_STRETCHES);
     if (frame) high.see(frame.scenario, frame.state.works?.stretches ?? NO_STRETCHES);
     // Behind the title there is land and no names on it.
-    if (frame) names.see(dt); else names.hide();
+    if (frame) names.see(dt, view.captionBoxes); else names.hide();
     if (bare) { if (frame) print.see(frame, view, dt, pose.heading, rails); } else if (!stage.without.has('fill')) { world.season(skies.year); world.see(pose.heading, frame, dt, survey.laid); print.see(frame, view, dt, pose.heading, rails); }
     stage.draw();
     report.scale = scaleAt(pose.distance);

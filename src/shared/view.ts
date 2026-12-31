@@ -138,6 +138,8 @@ export interface ViewState {
   mode?: MapMode;
   /** Alerts, the most urgent first. The renderer lights the place; the ui draws the pin. */
   alerts?: readonly MapAlert[];
+  /** Alert captions and other map labels drawn by the UI, in window pixels. */
+  captionBoxes?: readonly Insets[];
   /** What panels cover. */
   covered?: Insets;
   /** Hold the camera and the weather still, for players who ask for less movement. Trains still run. */

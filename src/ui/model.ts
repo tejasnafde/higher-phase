@@ -172,6 +172,8 @@ export interface Env {
   tipAt?(at: ScreenPoint): Over | null;
   /** Whether a thing that can be explained is on the screen at all. */
   seen?(at: string): boolean;
+  /** Width of each pin, including any words beside its mark. */
+  pinWidths?: ReadonlyMap<string, number>;
   pick(at: ScreenPoint, wanted?: PickFor): PickResult;
   pickToward(at: ScreenPoint, degrees: number, wanted?: PickFor): PickResult;
   /** Where things and cells are on the screen, or null when out of sight or not known. */

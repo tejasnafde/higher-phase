@@ -128,7 +128,7 @@ function clock(env: Game, on: string | null): VNode {
   const { clock: c } = env.state;
   const phase = { revision: 'Planning. The clock is stopped', dispatch: c.speed === 0 ? 'Paused' : 'Trains are running', congress: 'The Congress is in session', ended: 'The game is over' }[c.phase];
   return h('div.clock', null,
-    h('div.speeds', null, ...SPEEDS.map((s, n) => cell('span', { class: c.speed === n ? 'here' : '', 'aria-label': n === 0 ? 'Pause' : `Speed ${s}` }, { id: `speed:${n}`, x: n * 2, y: 900, hint: n === 0 ? 'Pauses the game for every player.' : 'Sets the speed for every player.', confirm: (mm) => setSpeed(mm, env, n) }, on, n === 0 ? h('svg', { width: 11, height: 12, 'aria-hidden': 'true' }, h('path', { d: 'M1 0h3v12h-3zM7 0h3v12h-3z', fill: 'currentColor' })) : String(s)))),
+    c.phase === 'ended' ? null : h('div.speeds', null, ...SPEEDS.map((s, n) => cell('span', { class: c.speed === n ? 'here' : '', 'aria-label': n === 0 ? 'Pause' : `Speed ${s}` }, { id: `speed:${n}`, x: n * 2, y: 900, hint: n === 0 ? 'Pauses the game for every player.' : 'Sets the speed for every player.', confirm: (mm) => setSpeed(mm, env, n) }, on, n === 0 ? h('svg', { width: 11, height: 12, 'aria-hidden': 'true' }, h('path', { d: 'M1 0h3v12h-3zM7 0h3v12h-3z', fill: 'currentColor' })) : String(s)))),
     rounds(env, on, phase),
     h('span.phase', null, phase));
 }
@@ -176,6 +176,7 @@ export function slip(env: Game, m: Model, on: string | null): VNode | null {
 export function bar(env: Game, m: Model, on: string | null, focus: Focus | null): VNode {
   const desk = deskOf(m);
   const mine = env.seat !== null && env.state.seats[env.seat]!.readyStage === env.state.clock.stage;
+  const ended = env.state.clock.phase === 'ended';
   const voting = env.state.congress !== null && (env.state.congress.stage === 'draftVote' || env.state.congress.stage === 'finalVote');
   // What will be short is said once, for the draft that is open. A draft says it for itself only where it differs from the plan that runs.
   const missed = (list: ReturnType<typeof cardsFor>): string => goodsList(env, list.map((c) => ({ good: c.good, amount: c.shortInAll })));
@@ -187,8 +188,8 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
     : hold === 'build' ? [key('confirm', 'place'), key('inspect', 'turn'), key('back', 'leave')]
       : hold === 'line' ? [key('confirm', 'place'), env.scenario.map!.lineWorks[(m.mode as { work: number }).work]!.kind === 'siding' ? key('inspect', 'longer') : null, key('back', 'leave')]
         : hold !== null && hold !== 'inspect' ? [key('confirm', 'choose'), key('back', 'leave')]
-          : hold === 'inspect' ? [key('confirm', 'open'), key('radialOpen', env.scenario.map ? 'build' : 'tables'), key('page', 'overlay'), key('ready', 'ready')]
-            : [key('confirm', 'choose'), focus?.adjust ? key('adjust', 'change') : null, focus?.inspect ? key('inspect', 'open') : null, map ? null : key('page', 'tables'), key('back', m.panels.length > 0 ? 'close' : 'map')];
+          : hold === 'inspect' ? [key('confirm', 'open'), key('radialOpen', env.scenario.map ? 'build' : 'tables'), key('page', 'overlay'), ended ? null : key('ready', 'ready')]
+            : [key('confirm', 'choose'), focus?.adjust ? key('adjust', 'change') : null, focus?.inspect ? key('inspect', 'open') : null, map ? null : key('page', 'tables'), key('back', m.panels.length > 0 ? 'close' : ended ? 'result' : 'map')];
   const say = m.shown ? 'Press any button to go back to the Congress.' : m.notice ?? env.problem ?? (hold !== null && hold !== 'inspect' ? null : focus?.hint) ?? guidance(env, m);
   const first = m.shown || m.notice !== null || env.problem !== null || (hold !== null && hold !== 'inspect') || (focus?.hint && focus.id !== 'news') ? undefined : m.news.find((n) => !n.slip);
   const told = (d: 0 | 1): string => { const now = missed(cardsFor(env, m.desks[d])); return now === standing || d === m.desk ? '' : now === '' ? ', nothing short' : `, ${now} short`; };
@@ -197,7 +198,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
   return h('footer.foot', null,
     h('div.say', { role: 'status' }, first ? cell('p.news', null, { id: 'news', x: 0, y: 890, target: first.at ?? undefined, confirm: (mm) => openNews(mm, first) }, on, first.words, first.at ? h('b', null, 'Show it') : null) : h('p', { class: m.notice ? 'notice' : hold !== null && hold !== 'inspect' ? 'guide' : '' }, say), h('div.keys', null, ...keys)),
     h('div.bar', null, clock(env, on), outlook(env, on),
-      !map ? h('div.builds', null, button('Back to the map', { id: 'map', x: 14, y: 900, confirm: (mm) => go(mm, { screen: 'map', held: null, panels: [] }, 'back') }, on, 'strong'))
+      !map ? h('div.builds', null, button(ended ? 'Back to the result' : 'Back to the map', { id: 'map', x: 14, y: 900, confirm: (mm) => go(mm, { screen: ended ? 'end' : 'map', held: null, panels: [] }, 'back') }, on, 'strong'))
         : m.mode.kind !== 'inspect' ? modeBar(env, m, on)
           : env.scenario.map && env.state.works ? h('div.builds', null, ...MENUS.map((menu, n) => {
             const top = m.panels[m.panels.length - 1];
@@ -211,6 +212,6 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
       h('div.desk', null, draft(0, 30), draft(1, 34),
         button('See changes', { id: 'desk', x: 38, y: 900, hint: 'Lists the changes in this draft.', confirm: (mm) => openPanel(mm, { kind: 'desk' }) }, on, desk.commands.length === 0 ? 'faint' : ''),
         button(desk.commands.length === 0 ? 'Nothing to send' : `Send ${plural(desk.commands.length, 'change')}`, { id: 'adopt', x: 45, y: 900, hint: 'Sends this draft. The changes take effect and every delegation sees them.', confirm: (mm) => adopt(mm, env) }, on, desk.commands.length === 0 ? 'faint' : 'strong'),
-        voting ? null : button(mine ? 'Ready. Undo' : 'Ready', { id: 'ready', x: 60, y: 900, hint: 'When every delegation is ready, the game moves to the next stage.', confirm: (mm) => ready(mm, env) }, on, mine ? 'done' : ''),
+        ended || voting ? null : button(mine ? 'Ready. Undo' : 'Ready', { id: 'ready', x: 60, y: 900, hint: 'When every delegation is ready, the game moves to the next stage.', confirm: (mm) => ready(mm, env) }, on, mine ? 'done' : ''),
         button('Menu', { id: 'menu', x: 75, y: 900, confirm: (mm) => openPanel(mm, { kind: 'menu' }) }, on))));
 }
