@@ -30,7 +30,7 @@
 
 **Jobs.** In the United States, workers aged 22 to 25 in exposed jobs stand 19 percent below where they would be, because fewer are hired [19c:J1]. That is all the evidence. Unemployment there is 4.0 percent [19c:J4]. Nobody has measured manual pay falling because office workers came down. The chain in section 3 is a forecast.
 
-**India already has the queue.** Nearly 40 percent of graduates under 25 are unemployed, and about 20 percent at 25 to 29. The rate has stood between 35 and 40 percent since 1983, so machines did not cause it [G1*]. In a 2022 survey of one company's food delivery workers, almost 40 percent of those in second-tier cities were graduates [G2*]. National figures put about 90 percent of gig workers at secondary schooling or less [G3*]. No study was found of whether graduates push riders' pay down.
+**India already has the queue.** Nearly 40 percent of the graduates under 25 who are in the labour force are unemployed, and about 20 percent at 25 to 29. The rate has stood between 35 and 40 percent since 1983, so machines did not cause it [G1*]. In a 2022 survey of one company's food delivery workers, almost 40 percent of those in second-tier cities were graduates [G2*]. National figures put about 90 percent of gig workers at secondary schooling or less [G3*]. No study was found of whether graduates push riders' pay down.
 
 **Who buys.** Building for artificial intelligence is the leading source of growth in United States private investment [19c:D3], and the top tenth of households does about 45 percent of the consumer spending there [19c:D2*]. Capital already has customers who are not wage earners.
 

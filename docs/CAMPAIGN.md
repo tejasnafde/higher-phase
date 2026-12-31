@@ -369,11 +369,11 @@ This is also how uneven development evens out over decades, which it cannot do w
 **The world of 2030 stands at about 1.5 degrees.** The room for carbon is about 350 billion tonnes if warming is to stop at 1.7: some eight years at the pace before the slump. (Brief 21 has 330 without the slump of the
 revolution. With the history's 40, 35 and 31 billion tonnes for 2027 to 2029 it is about 350. For 1.5 degrees the room is spent, or nearly: the sources differ.) Emissions fell because plants stood dark, and they rise again as life improves.
 
-- **It bites from round one, as hours too hot to work.** In much of South Asia and Africa heat already takes about an hour from a farm worker's day. Shade, night work, machines and better homes win part of it back.
+- **It bites from round one, as hours too hot to work.** In the middle band of countries by development, heat already takes about an hour a day from the average worker, and farm work loses the most (brief 21b). Shade, night work, machines and better homes win part of it back.
 - **For ten years the good road and the bad one feel the same.** What differs is who is safe. Whether a great rain kills depends on the dam, the drain, the warning and the home.
 - **Three levers, in the order each table chooses.** *Coal* is the largest cause, and its smoke also shades us, so closing it alone warms the world for some years. *Methane* from rice, herds,
   leaks and dumps is the quick lever, felt in about ten years. *Shelter* saves people while the other two work.
-- **Healing is slow and uneven.** Wet peat takes ten years, soil a generation, forest a lifetime. Machines that take carbon from the air are a small help late, when power lies idle at noon.
+- **Healing is slow and uneven.** Wet peat takes ten years, soil a generation, forest a lifetime. Machines that take carbon from the air are a small help late. They need some electricity and much more heat, shown apart, and nobody has yet built them at that size.
 - **A good game peaks near 1.75 degrees about 2050 and stands near 1.65 in 2070, falling.** The sea still rises, and most reefs and many glaciers are gone. The ending says so.
 - **A tonne to be removed later never pays for a tonne burnt now.**
 
@@ -407,8 +407,10 @@ granted, questioned, tried, custom.
 ## Machines that write and machines that work
 **No machine frees the world by itself.** Most of the world's work is in fields, kitchens, cleaning and workshops. Pumps, tractors and common kitchens, shared out, shorten the day most.
 - **What we inherit** is mostly power, wires and buildings. The first question is which halls stay lit and what homes get instead. Halls for advertising and trading stop at once.
-- **What they save depends on what the table invests (owner). That the same effort also pays back differently in each world is still proposed:** about 5, 20 or 60 minutes of the world's average day. The highest needs capable robots after 2045, and those need factories, copper, chips, power and crews
-  that kitchens and tractors want too. Trials show which world this is, over years 5 to 25.
+- **What they save depends on what the table invests (owner).** The sums give about **5, 50 or 100 minutes** a person a day by 2060 (briefs 19c and 21b). These are sums on assumptions, not forecasts: no source
+  sets a range for 2060. The high one needs many robots, fast, on long shifts, with few rescues and suitable jobs, all at once.
+- **What to invest in:** making the robots, reliability, training people, repairs, and rebuilding the work sites to suit. They need factories, copper, chips, power and crews that kitchens and tractors want too. Order, timing and region are the tension, still to be tested.
+- **That the same effort pays back differently in each world is proposed,** not ruled. If so, trials show which world this is.
 - **Every world can be won with no hall lit.** The pace of the game is set on that road.
 - **A machine's draft hides its own gaps.** Where nobody reported, it fills in a likely figure. Nobody lied and nobody knows. So the same tool is right where trust is high and wrong where people hide things.
 - **A machine holds no mandate.** It cannot vote, sign or be recalled, and its work never counts as governing. This is a fourth wall, beside the three against money. A decision about a person has a named signer and an appeal.
@@ -563,7 +565,7 @@ The marks are first guesses. They are fixed in writing before the round is run, 
 ## Where this may be wrong
 - **Test 2 is the one that matters, and it has failed twice** (briefs 23 and 24). As the rules stand, the campaign has no proven reason to be a game for ten. The model has no friendship, blame or persuasion in it, so it can show that the rules give people nothing to settle, but not that a table of friends would be bored.
 - **Too much at once.** Climate, habits, events and machines each looked sound alone in a brief. Together they may only be noise. Test 4 is there to cut.
-- **Climate, culture, events and machines have never been run,** and their figures are mostly guesses. Those of brief 21 with a star must be checked before they go on a screen.
+- **Climate, culture, events and machines have never been run,** and their figures are mostly guesses. Those of briefs 19c and 21 were checked in brief 21b: 62 hold, 14 were wrong and 8 could not be confirmed. Where they differ, 21b is right.
 - **Governing may still feel like a tax.** The first attempt to cure it failed.
 - **Councils that play better than you** make you a spectator.
 - **Real people's grief.** Caste, faith, Taiwan, Palestine, Korea and the China of 1966 need readers from there before release.

@@ -1,5 +1,7 @@
 # 21. The climate: warming, its harms, and the slow work of bringing it back
 
+**Checked in [21b](21b-climate-and-machines-check.md), sections 1 and 2. Where the two differ, 21b is right.**
+
 **How to read this.** *Stated*: a source says it. A star, such as [W1*], means I saw only a search excerpt or a press text, not the
 paper. *Computed*: my arithmetic, shown. *Guess*: mine, no source. Temperatures are above 1850-1900. Researched 2026-12-30.
 

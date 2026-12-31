@@ -1,5 +1,7 @@
 # 19c. Robots, world models, and who buys
 
+**Checked in [21b](21b-climate-and-machines-check.md), sections 3 and 4. Where the two differ, 21b is right.** The fast case is about 102 minutes, not 110.
+
 **Verdict.**
 1. The owner is right. Models that move robots made a large jump in 2026. Expect more in 2027.
 2. Ability is not yet work. Under a fifth of humanoids go to factories and warehouses, and one maker puts their pace at a third to half of a person's.
