@@ -8,6 +8,7 @@ import { effectsOf, hasLeft, theTrain, waysOf } from '../../src/ui/asks';
 import { GROUNDS } from '../../src/ui/dev/grounds';
 import { inGame, type Game } from '../../src/ui/model';
 import { addNews, newsOf, slipOf } from '../../src/ui/news';
+import { FIRST_KEYS } from '../../src/shared/keys';
 import { DEFAULTS } from '../../src/ui/settings';
 import { outlooks } from '../../src/ui/outlook';
 import { readSettings, writeSettings } from '../../src/ui/saves';
@@ -237,7 +238,7 @@ describe('settings on this machine', () => {
   };
   it('are read as they were written', () => {
     disk(null);
-    const settings = { master: 3, score: 0, effects: 10, size: 1.3, shadows: false, fps: 30, stillness: true, hush: true, tipWait: 1, quality: 'low' as const, autosave: 'year' as const, keepSaves: 5, tell: { line: 'pause' as const, weather: 'off' as const, harvest: 'show' as const, request: 'show' as const, forecast: 'off' as const }, adviser: { done: true, heard: ['figures' as const] } };
+    const settings = { master: 3, score: 0, effects: 10, size: 1.3, shadows: false, fps: 30, stillness: true, hush: true, keys: { ...FIRST_KEYS, pause: 'KeyZ' }, buzz: false, panSpeed: 1.6, edge: true, tipWait: 1, quality: 'low' as const, autosave: 'year' as const, keepSaves: 5, tell: { line: 'pause' as const, weather: 'off' as const, harvest: 'show' as const, request: 'show' as const, forecast: 'off' as const }, adviser: { done: true, heard: ['figures' as const] } };
     writeSettings(settings, 'Asha');
     expect(readSettings()).toEqual({ settings, name: 'Asha' });
   });

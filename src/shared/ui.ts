@@ -20,7 +20,7 @@ export interface UiDeps {
   /** To ask the same without waiting. Without one, `sim` answers at once. */
   asker?: Asker;
   /** To say what the player is doing, and to name buttons. */
-  input: Pick<InputSource, 'device' | 'padFamily' | 'setContext' | 'setCursor' | 'label' | 'rumble'>;
+  input: Pick<InputSource, 'device' | 'padFamily' | 'setContext' | 'setCursor' | 'label' | 'rumble' | 'setKeys' | 'nextKey' | 'padLabel'>;
   /** For sounds of the interface and the volume settings. */
   audio: Pick<GameAudio, 'play' | 'setVolume'>;
   /** To ask what is under the cursor and where to hang a label. */

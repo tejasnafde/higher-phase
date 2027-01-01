@@ -1,6 +1,7 @@
 // createInput with a window made of plain event targets.
 import { describe, expect, it, vi } from 'vitest';
 import { createInput, type InputEnv } from '../../src/input';
+import { bind, FIRST_KEYS } from '../../src/shared/keys';
 import { pad } from './helpers';
 
 function room() {
@@ -68,5 +69,60 @@ describe('createInput', () => {
     input.dispose();
     send(window, 'keydown', { code: 'KeyP' });
     expect(input.poll(0.016)).toEqual([]);
+  });
+
+  describe('with keys of the player\'s own', () => {
+    const keys = { ...FIRST_KEYS, menu: 'KeyZ' };
+    const swapped = bind(FIRST_KEYS, 'menu', 'KeyP')!.keys;
+
+    it('takes the new key and leaves the old one without a meaning', () => {
+      const { window, input, send } = room();
+      input.setKeys!(keys);
+      send(window, 'keydown', { code: 'KeyZ' });
+      expect(input.poll(0.016)).toContainEqual({ type: 'menu' });
+      send(window, 'keyup', { code: 'KeyZ' });
+      send(window, 'keydown', { code: 'KeyM' });
+      expect(input.poll(0.016)).toEqual([]);
+    });
+
+    it('lets two actions change places', () => {
+      const { window, input, send } = room();
+      input.setKeys!(swapped);
+      send(window, 'keydown', { code: 'KeyP' });
+      send(window, 'keydown', { code: 'KeyM' });
+      const types = input.poll(0.016).map((i) => i.type);
+      expect(types.indexOf('menu')).toBeGreaterThanOrEqual(0);
+      expect(types.indexOf('pin')).toBeGreaterThan(types.indexOf('menu'));
+    });
+
+    it('moves the map with the new key until it comes up', () => {
+      const { window, input, send } = room();
+      input.setKeys!({ ...FIRST_KEYS, north: 'KeyZ' });
+      send(window, 'keydown', { code: 'KeyZ' });
+      expect(input.poll(0.016).map((i) => i.type)).toContain('pan');
+      send(window, 'keyup', { code: 'KeyZ' });
+      input.poll(0.016);
+      expect(input.poll(0.016)).toEqual([]);
+    });
+
+    it('hands the next key to who asked and to nothing else', () => {
+      const { window, input, send } = room();
+      const take = vi.fn();
+      input.nextKey!(take);
+      expect(send(window, 'keydown', { code: 'KeyM' }).defaultPrevented).toBe(true);
+      expect(take).toHaveBeenCalledExactlyOnceWith('KeyM');
+      expect(input.poll(0.016)).toEqual([]);
+      send(window, 'keyup', { code: 'KeyM' });
+      send(window, 'keydown', { code: 'KeyM' });
+      expect(input.poll(0.016)).toContainEqual({ type: 'menu' });
+    });
+
+    it('names the key that is in use', () => {
+      const { input } = room();
+      expect(input.label('menu')).toBe('M');
+      input.setKeys!(keys);
+      expect(input.label('menu')).toBe('Z');
+      expect(input.padLabel!('menu')).toBeNull();
+    });
   });
 });

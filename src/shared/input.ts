@@ -1,5 +1,6 @@
 // Keyboard, mouse and controller as one stream of intents. The ui never asks
 // which device is in use, except to name a button.
+import type { Keys } from './keys';
 import type { ScreenPoint } from './view';
 
 /** The device used last. */
@@ -83,6 +84,12 @@ export interface InputSource {
   ): void;
   /** The ui says where the snapping cursor stands, so that the free pointer sets out from there. Call it when the cursor moves. */
   setCursor?(at: ScreenPoint): void;
+  /** Puts the actions on the keys a player chose. */
+  setKeys?(keys: Keys): void;
+  /** Hands the next key that goes down to `take` and to nothing else; null takes the wish back. */
+  nextKey?(take: ((code: string) => void) | null): void;
+  /** Name of the button for an intent on the controller that is connected, or null without one. */
+  padLabel?(intent: IntentType): string | null;
   /** Name of the key or button for an intent on the device in use, for example 'A' or 'Enter'. */
   label(intent: IntentType): string;
   /** Rumble, 0 to 1 for each motor; does nothing without support. */

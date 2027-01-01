@@ -7,6 +7,7 @@ import type { Act, Command, PlanDraft, ProjectCrew } from '../shared/commands';
 import { FIXED_ZERO, type Fixed } from '../shared/fixed';
 import type { BuildingTypeId, DraftId, GroundId, GroupId, LineId, LineWorkId, OrderId, PlotId, PowerId, ReceiptId, SeatId, SiteId, TechniqueId } from '../shared/ids';
 import type { IntentType } from '../shared/input';
+import type { KeyAction, Keys } from '../shared/keys';
 import type { FindScenario, Lobby } from '../shared/net';
 import type { RenderQuality } from '../shared/render';
 import type { Scenario } from '../shared/scenario';
@@ -60,6 +61,8 @@ export type Panel =
   /** What the game opened with beside what holds now. */
   | { kind: 'record' }
   | { kind: 'menu' }
+  /** Waits for the key that an action is to have. */
+  | { kind: 'key'; action: KeyAction }
   /** Asks once before something is lost: leaving, closing, loading a save by its number, or putting a tab of the settings back. */
   | { kind: 'sure'; of: 'quit' | 'shut' | 'reset' | number }
   | { kind: 'typing'; field: 'name' | 'code' | 'save'; value: string };
@@ -93,6 +96,13 @@ export interface Settings {
   master: number; score: number; effects: number;
   /** No sound while another window is in front. */
   hush: boolean;
+  /** The key of each action. */
+  keys: Keys;
+  /** Whether the controller shakes. */
+  buzz: boolean;
+  panSpeed: number;
+  /** Whether the map moves while the mouse is at the edge of the window. */
+  edge: boolean;
   stillness: boolean;
   /** Seconds the pointer rests before a tooltip opens. */
   tipWait: number;
@@ -211,6 +221,8 @@ export interface Env {
   alone?: boolean;
   /** Whether leaving now would lose something that no save holds. */
   loses?(): boolean;
+  /** Name of the button for an intent on the connected controller, or null without one. */
+  padLabel?(intent: IntentType): string | null;
   /** Whether the packaged game has the full screen. Missing where there is no window to change. */
   full?: boolean | null;
   /** Seats the game waits for. */

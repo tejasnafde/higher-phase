@@ -121,6 +121,9 @@ export const TERMS = {
   autosave: { title: 'Automatic saves', what: 'The game writes a save on this computer when a round or a year begins, and when you leave. With friends, the host\'s computer does it.', then: 'Load shows them apart from the saves you made.' },
   news: { title: 'News during the game', what: 'A short line at the foot of the screen says what has just happened. What needs attention stays listed on the map whatever you choose here.' },
   'tip-wait': { title: 'Tooltips', what: 'These notes open when the pointer rests on a thing. A longer wait keeps them away while you move across the screen.' },
+  keys: { title: 'Keys', what: 'Which key does what. If a new key is already in use, the two actions change places, so no key means two things.' },
+  'map-moves': { title: 'Moving the map', what: 'How fast the map follows the keys, the stick and the edge of the window.' },
+  vibration: { title: 'Vibration', what: 'The controller shakes briefly when something cannot be done.' },
   'map-quality': { title: 'Map quality', what: 'How much detail the map shows. A lower setting is easier on the computer.' },
   adviser: { title: 'The adviser', what: 'The secretary of your delegation explains the screen in a few steps, each when you first need it.', then: 'Turning it on starts again from the first step.' },
 } satisfies Record<string, Term>;

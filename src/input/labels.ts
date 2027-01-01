@@ -1,12 +1,31 @@
 // What a key or button is called, for each device and controller family. Words
 // only: the ui draws shapes if it wants them.
 import type { InputContext, InputDevice, IntentType, PadFamily } from '../shared/input';
+import { FIRST_KEYS, keyName, type KeyAction, type Keys } from '../shared/keys';
 
-const KEYBOARD: Record<IntentType, string> = {
-  navigate: 'Arrow keys', confirm: 'Enter', back: 'Esc', inspect: 'I', adjust: '- / =', page: 'Tab', sheet: '1 to 6',
-  changeScale: '[ / ]', pan: 'W A S D', radialOpen: 'R', radialAim: 'Arrow keys', radialClose: 'Enter',
-  pointerMove: 'F, then arrow keys', pointerDown: 'F, then Enter', pointerUp: 'F, then Enter', snapCursor: 'Arrow keys',
-  speed: ', / .', pause: 'Space', ready: 'T', pin: 'P', menu: 'M', explain: 'H', advise: 'N',
+const keyboard = (intent: IntentType, k: Keys): string => {
+  const two = (a: KeyAction, b: KeyAction): string => `${keyName(k[a])} / ${keyName(k[b])}`;
+  switch (intent) {
+    case 'navigate': case 'radialAim': case 'snapCursor': return 'Arrow keys';
+    case 'confirm': case 'radialClose': return 'Enter';
+    case 'back': return 'Esc';
+    case 'inspect': return keyName(k.inspect);
+    case 'adjust': return two('farther', 'closer');
+    case 'page': return 'Tab';
+    case 'sheet': return '1 to 6';
+    case 'changeScale': return two('scaleOut', 'scaleIn');
+    case 'pan': return [k.north, k.west, k.south, k.east].map(keyName).join(' ');
+    case 'radialOpen': return keyName(k.radial);
+    case 'pointerMove': return `${keyName(k.pointer)}, then arrow keys`;
+    case 'pointerDown': case 'pointerUp': return `${keyName(k.pointer)}, then Enter`;
+    case 'speed': return two('slower', 'faster');
+    case 'pause': return keyName(k.pause);
+    case 'ready': return keyName(k.ready);
+    case 'pin': return keyName(k.pin);
+    case 'menu': return keyName(k.menu);
+    case 'explain': return keyName(k.explain);
+    case 'advise': return keyName(k.advise);
+  }
 };
 
 /** What the mouse does itself. For the rest a hand is on the keyboard. */
@@ -67,7 +86,7 @@ function padLabel(intent: IntentType, family: PadFamily, context: InputContext):
   }
 }
 
-export function labelFor(intent: IntentType, device: InputDevice, family: PadFamily | null, context: InputContext): string {
+export function labelFor(intent: IntentType, device: InputDevice, family: PadFamily | null, context: InputContext, keys: Keys = FIRST_KEYS): string {
   if (device === 'gamepad') return padLabel(intent, family ?? 'generic', context);
-  return (device === 'mouse' && MOUSE[intent]) || KEYBOARD[intent];
+  return (device === 'mouse' && MOUSE[intent]) || keyboard(intent, keys);
 }

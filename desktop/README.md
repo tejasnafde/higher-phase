@@ -147,13 +147,14 @@ The room server's address comes from the repository variable `VITE_SIGNAL_URL`.
 - **Closed in:** the page has no Node, opens no windows and cannot leave
   `app://game/`. The content policy lets nothing onto the network but
   WebSockets, for rooms. No `unsafe-eval`: the game does not need it.
-- **Frames** follow the display. They do not slow down when the window is
+- **Frames** follow the display, or 30 or 60 a second if the player sets it. They do not slow down when the window is
   covered. Sound starts without a click.
 - **Full screen** at the first start, then as it was left (`window.json`).
   F11 or Alt+Enter, on a Mac Ctrl+Cmd+F. Escape is the game's "back" and does not
-  leave full screen.
+  leave full screen. Settings, Display, Window does the same: the page sends
+  `full` with true or false, and `main.mjs` drops anything else.
 - **Way out:** "Quit" on the title page (`src/ui/views/menus.ts`), shown only in the
-  packaged game. In a game: Menu, "Leave the game", then "Quit".
+  packaged game. In a game: Menu, then "Quit".
 - **Log:** `higher-phase.log`, with the run before in
   `higher-phase.previous.log`, at most 1 MB each, in `%APPDATA%\Higher Phase` or
   `~/Library/Application Support/Higher Phase`. Build, system, displays, the

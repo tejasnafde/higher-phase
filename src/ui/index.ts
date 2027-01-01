@@ -6,7 +6,7 @@ import type { HighlightReason, Insets, ScreenPoint, Target, ViewState } from '..
 import type { ShortageLink } from '../shared/state';
 import { patch } from './dom';
 import { cards, stalls } from './look';
-import { command, inGame, openingModel, OVER_GAME, waits, type Effect, type Env, type Game, type Hit, type Model, type SaveRow, type Settings } from './model';
+import { command, inGame, openingModel, OVER_GAME, waits, type Panel, type Effect, type Env, type Game, type Hit, type Model, type SaveRow, type Settings } from './model';
 import { alertsOf, pins, type Alarm } from './alerts';
 import { besideOf, boxOf, cardAt, NEAR, type Box } from './aside';
 import { noticed, secretary } from './adviser';
@@ -15,6 +15,8 @@ import { kitProjects, lookAgain } from './modes';
 import { buildPage, isSheet, placeOf, radialItems, type Page } from './page';
 import { createAutosaver, type Saved } from './autosave';
 import { addAuto, addNamed, erase, readKept, readSettings, rowOf, writeSettings, type Kept } from './saves';
+import type { Keys } from '../shared/keys';
+import { takeKey } from './views/settings';
 import { addNews, newsOf } from './news';
 import { step } from './step';
 import { refOf } from './reasons';
@@ -80,11 +82,17 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   model = { ...model, settings: { ...model.settings, ...kept.settings, quality: deps.renderer.setQuality ? kept.settings.quality ?? deps.renderer.quality ?? 'medium' : null }, setup: { ...model.setup, name: kept.name ?? model.setup.name } };
   /** Another window is in front of this one. */
   let behind = !document.hasFocus();
+  /** The mouse has left the window. */
+  let outside = false;
+  const gone = (e: Event): void => { outside = e.type === 'mouseleave'; };
+  for (const type of ['mouseenter', 'mouseleave'] as const) document.documentElement.addEventListener(type, gone);
   const front = (e: Event): void => { behind = e.type === 'blur'; if (model.settings.hush) applySettings(model.settings); };
   for (const type of ['focus', 'blur'] as const) window.addEventListener(type, front);
+  let held: Keys | null = null;
   const applySettings = (s: Settings): void => {
     for (const part of ['master', 'score', 'effects'] as const) deps.audio.setVolume(part, part === 'master' && s.hush && behind ? 0 : s[part] / 10);
     if (s.quality !== null) deps.renderer.setQuality?.(s.quality);
+    if (s.keys !== held) { held = s.keys; input.setKeys?.(held); }
     deps.renderer.setDetail?.({ shadows: s.shadows, fps: s.fps });
   };
   applySettings(model.settings);
@@ -188,7 +196,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim, asker,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
-    saves: rows, problem, update: news(), full: shell?.full?.() ?? null, waitingFor, alone: session?.role === 'offline', loses: () => frame !== null && session !== null && autosaver.loses(frame, session, model.settings.autosave), hit, tipAt, seen, cursor, pinWidths,
+    saves: rows, problem, update: news(), padLabel: (i) => input.padLabel?.(i) ?? null, full: shell?.full?.() ?? null, waitingFor, alone: session?.role === 'offline', loses: () => frame !== null && session !== null && autosaver.loses(frame, session, model.settings.autosave), hit, tipAt, seen, cursor, pinWidths,
     pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
     project: (t) => deps.renderer.project(t), projectCell: (g, x, y) => deps.renderer.projectCell?.(g, x, y) ?? null, bearing: (t) => deps.renderer.bearing?.(t) ?? null,
     ground: deps.renderer.camera?.ground ?? null,
@@ -292,9 +300,22 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   /** With a mouse on the ground beside a panel, the wheel and the drag still belong to the map. */
   const overMap = (): boolean => input.device === 'mouse' && hit(cursor) === null;
 
+  let asksKey: Panel | null = null;
+  /** The map moves while the mouse lies at the edge of a window that is in front. */
+  const edge = (): { x: number; y: number } => {
+    if (!model.settings.edge || behind || outside || input.device !== 'mouse' || model.screen !== 'map' || model.radial || model.panels.length > 0) return { x: 0, y: 0 };
+    const at = (v: number, size: number): number => (v <= 1 ? -1 : v >= size - 2 ? 1 : 0);
+    return { x: at(cursor.x, window.innerWidth), y: -at(cursor.y, window.innerHeight) };
+  };
+
   /** Says to the input what the player is doing, once each time it changes. */
   function tellInput(): void {
     const top = model.panels[model.panels.length - 1];
+    const wanted = top?.kind === 'key' ? top : null;
+    if (wanted !== asksKey) {
+      asksKey = wanted;
+      input.nextKey?.(wanted && ((code) => { asksKey = null; const r = takeKey(model, wanted.action, code); model = r.model; r.effects?.forEach(run); if (r.sound) deps.audio.play(r.sound); dirty = true; }));
+    }
     const e = env();
     const context: InputContext = model.radial ? 'radial' : top?.kind === 'typing' ? 'text' : keyed(model) || model.secretary !== null ? 'sheet' : model.shown || (model.screen === 'map' && (!top || overMap())) ? 'map' : 'sheet';
     const items = context === 'radial' ? radialItems(e, model).length : undefined;
@@ -514,7 +535,9 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   return {
     view,
     handle(intents) {
-      view.nudge = { x: 0, y: 0, zoom: 0, turn: 0 };
+      view.nudge = { ...edge(), zoom: 0, turn: 0 };
+      const push = (n: ViewState['nudge']): ViewState['nudge'] => { const k = model.settings.panSpeed; return { x: n.x * k, y: n.y * k, turn: n.turn * k, zoom: n.zoom }; };
+      view.nudge = push(view.nudge);
       if (intents.length === 0) return [];
       const before = model;
       // The first frame of a movement counts as moving too.
@@ -526,14 +549,14 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (model.mode !== before.mode) still = 0;
       if (r.cursor.x !== cursor.x || r.cursor.y !== cursor.y) { cursor = r.cursor; dirty ||= model.screen === 'map' && input.device !== 'mouse'; input.setCursor?.(cursor); }
       if (r.look) { view.focus = r.look.target; view.scale = r.look.scale; }
-      view.nudge = r.nudge;
+      { const e = edge(); view.nudge = push({ ...r.nudge, x: r.nudge.x || e.x, y: r.nudge.y || e.y }); }
       if (r.scale !== 0) {
         const scales = ['globe', 'region', 'district'] as const;
         view.scale = scales[Math.max(0, Math.min(2, scales.indexOf(view.scale) + r.scale))]!;
       }
       if (r.pin) pinned = r.pin;
       for (const s of new Set(r.sounds)) deps.audio.play(s);
-      if (r.sounds.includes('refuse')) deps.input.rumble(0.4, 0, 90);
+      if (r.sounds.includes('refuse')) model.settings.buzz && deps.input.rumble(0.4, 0, 90);
       r.effects.forEach(run);
       if (model !== before || r.effects.length > 0 || r.pin) dirty = true;
       tellInput();
@@ -602,6 +625,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       disposed = true;
       window.removeEventListener('pagehide', closing);
       for (const type of ['focus', 'blur'] as const) window.removeEventListener(type, front);
+      for (const type of ['mouseenter', 'mouseleave'] as const) document.documentElement.removeEventListener(type, gone);
       lobby?.leave();
       leaveLobby();
       host.remove();

@@ -1,6 +1,7 @@
 // Collects what the browser reports and hands it to mapInput once per frame.
 // All meaning is in mapping.ts; this file only listens.
 import type { InputContext, InputSource } from '../shared/input';
+import { FIRST_KEYS, meant, type Keys } from '../shared/keys';
 import type { ScreenPoint } from '../shared/view';
 import { labelFor } from './labels';
 import { mapInput, START, TAKEN_KEYS, type MapState, type PointerButton, type RawEvent } from './mapping';
@@ -60,6 +61,8 @@ export function createInput(target: HTMLElement, env: InputEnv = browser()): Dev
   let context: InputContext = 'map';
   let radialItems = 8;
   let cursor: ScreenPoint | null = null;
+  let keys: Keys = FIRST_KEYS;
+  let take: ((code: string) => void) | null = null;
 
   const padNow = (): Gamepad | null => env.getGamepads().find((p) => p?.connected && p.index === state.padIndex) ?? null;
   const family = (): ReturnType<typeof padFamily> | null => {
@@ -69,13 +72,26 @@ export function createInput(target: HTMLElement, env: InputEnv = browser()): Dev
 
   listen(env.window, 'keydown', (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (take) {
+      e.preventDefault();
+      if (e.repeat) return;
+      const to = take;
+      take = null;
+      to(e.code);
+      return;
+    }
     const field = usesKeys(e.target);
-    if (!field && context !== 'text' && TAKEN_KEYS.has(e.code)) e.preventDefault();
+    // What is typed is typed, whatever the key means in the game.
+    const code = field || context === 'text' ? e.code : meant(keys, e.code);
+    if (!field && context !== 'text' && TAKEN_KEYS.has(code)) e.preventDefault();
     // In a long text, a list or a slider, Enter and the arrows belong to the control.
     if (field && !oneLine(e.target) && e.code !== 'Escape') return;
-    if (!e.repeat) events.push({ type: 'keyDown', code: e.code, field });
+    if (!e.repeat) events.push({ type: 'keyDown', code, field });
   });
-  listen(env.window, 'keyup', (e: KeyboardEvent) => events.push({ type: 'keyUp', code: e.code }));
+  listen(env.window, 'keyup', (e: KeyboardEvent) => {
+    // Both meanings come up: the key may have gone down while something was typed.
+    for (const code of new Set([e.code, meant(keys, e.code)])) events.push({ type: 'keyUp', code });
+  });
 
   // What each button of the mouse went down as: Ctrl may be let go before the button.
   const pressed = new Map<number, PointerButton>();
@@ -133,7 +149,16 @@ export function createInput(target: HTMLElement, env: InputEnv = browser()): Dev
     setCursor(to) {
       cursor = to;
     },
-    label: (intent) => labelFor(intent, state.device, family(), context),
+    setKeys(next) {
+      keys = next;
+      // A key that is down now would never be seen coming up under its new name.
+      events.push({ type: 'blur' });
+    },
+    nextKey(to) {
+      take = to;
+    },
+    label: (intent) => labelFor(intent, state.device, family(), context, keys),
+    padLabel: (intent) => { const pad = family(); return pad && labelFor(intent, 'gamepad', pad, 'map'); },
     rumble(weak, strong, ms) {
       // A controller lying on the desk must not buzz.
       const motors = state.device === 'gamepad' ? padNow()?.vibrationActuator : null;

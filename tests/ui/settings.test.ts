@@ -1,10 +1,12 @@
 // The settings in their tabs, the menu of a game, and what is asked before
 // something is lost.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FIRST_KEYS, KEY_ACTIONS, readKeys } from '../../src/shared/keys';
 import { SEAT } from '../../src/shared/scenarios/grain-line-ids';
 import { waits, type Env, type Screen } from '../../src/ui/model';
 import { NEWS_KINDS, newsOf } from '../../src/ui/news';
 import { DEFAULTS, readEach, resetTab, SETTINGS_TABS } from '../../src/ui/settings';
+import { KEY_COLUMNS, takeKey } from '../../src/ui/views/settings';
 import { MapPlayer } from './map-player';
 import { Player } from './player';
 
@@ -52,6 +54,41 @@ it('offers the window only in a game that has one, and keeps nothing of it itsel
   expect(ids(at(null))).not.toContain('full:0');
   expect(at(false).press('full:0').effects).toEqual([{ type: 'full', on: true }]);
   expect(at(true).press('full:1').effects).toEqual([{ type: 'full', on: false }]);
+});
+
+describe('the keys', () => {
+  const at = (more: Partial<Env> = {}): Player => { const p = new Player(null, null, null, 'settings', more); p.model = { ...p.model, tab: 'keys' }; return p; };
+  const take = (p: Player, code: string): void => { const top = p.model.panels.at(-1) as { action: 'pause' }; const r = takeKey(p.model, top.action, code); p.model = r.model; };
+  it('are changed by pressing one and then the new key', () => {
+    const p = at().press('bind:pause');
+    expect(p.text).toContain('Pause: press a key');
+    take(p, 'KeyZ');
+    expect(p.model.settings.keys).toEqual({ ...FIRST_KEYS, pause: 'KeyZ' });
+    expect(p.model.panels).toEqual([]);
+  });
+  it('all have a place on the screen', () => expect(KEY_COLUMNS.flat().sort()).toEqual([...KEY_ACTIONS].sort()));
+  it('change places when the new one is taken, and the screen says so', () => {
+    const p = at().press('bind:pause');
+    take(p, 'KeyP');
+    expect(p.model.settings.keys).toMatchObject({ pause: 'KeyP', pin: 'Space' });
+    expect(p.model.notice).toBe('Pause has P now, and Pin has Space.');
+  });
+  it('that work the screens are refused, and Esc leaves all as it was', () => {
+    for (const code of ['Enter', 'Tab', 'ArrowUp', 'Digit1', 'ShiftLeft', 'Escape']) { const p = at().press('bind:pause'); take(p, code); expect(p.model.settings.keys).toEqual(FIRST_KEYS); expect(p.model.panels).toEqual([]); }
+  });
+  it('are read one by one and never mean two things', () => {
+    expect(readKeys({ pause: 'KeyZ', pin: 7, ready: 'Enter' })).toEqual({ ...FIRST_KEYS, pause: 'KeyZ' });
+    const twice = readKeys({ pause: 'KeyZ', pin: 'KeyZ' });
+    expect(new Set(Object.values(twice)).size).toBe(KEY_ACTIONS.length);
+    const swapped = { ...FIRST_KEYS, pause: 'KeyP', pin: 'KeyT', ready: 'Space' };
+    expect(readKeys(swapped)).toEqual(swapped);
+  });
+  it('show the controller only where one is connected', () => {
+    expect(ids(at())).not.toContain('buzz');
+    const p = at({ padLabel: (i) => `<${i}>` });
+    expect(ids(p)).toContain('buzz');
+    expect(p.text).toContain('<radialOpen>');
+  });
 });
 
 describe('what was kept', () => {

@@ -339,7 +339,7 @@ export function menuPanel(env: Env, m: Model, on: string | null): VNode {
 /** One question before something is lost. */
 export function surePanel(env: Env, m: Model, p: Extract<Panel, { kind: 'sure' }>, on: string | null): VNode {
   const [title, words, act, yes]: [string, string, string, (mm: Model) => Result] =
-    p.of === 'reset' ? [`Reset ${TAB_WORDS[m.tab].word.toLocaleLowerCase()} settings?`, 'The other tabs stay as they are.', 'Reset', (mm) => { const settings = resetTab(mm.settings, mm.tab); return { model: { ...mm, settings, panels: mm.panels.slice(0, -1) }, effects: [{ type: 'settings', settings }], sound: 'confirm' }; }]
+    p.of === 'reset' ? [`Reset ${TAB_WORDS[m.tab].word}?`, 'The other tabs stay as they are.', 'Reset', (mm) => { const settings = resetTab(mm.settings, mm.tab); return { model: { ...mm, settings, panels: mm.panels.slice(0, -1) }, effects: [{ type: 'settings', settings }], sound: 'confirm' }; }]
       : p.of === 'quit' || p.of === 'shut' ? ['Leave without saving?', 'What was done since the last save will be lost.', 'Leave', p.of === 'quit' ? quit : (mm) => ({ model: mm, effects: [{ type: 'shut' }] })]
         : ['Load without saving?', 'What was done since the last save will be lost.', 'Load', (mm) => ({ model: { ...mm, panels: [] }, effects: [{ type: 'resume', save: p.of as number }], sound: 'confirm' })];
   return h('div.panel.sure', { key: 'sure' }, caption(title, words), h('div.row', null,

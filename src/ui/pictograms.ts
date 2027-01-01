@@ -49,6 +49,7 @@ export const SIGN_NAMES = {
   screen: 'Display',
   sound: 'Sound',
   access: 'Accessibility',
+  keys: 'Controls',
   // Who works. Each is told apart by what is carried or worn, and never by a face.
   labourer: 'Landless labourers', owner: 'Households with land', seasonal: 'Seasonal workers', settlement: 'Workers of the informal settlements', instructor: 'Instructors', fitter: 'Fitters', trainCrew: 'Train crews', cook: 'Kitchen crews',
   // What is done, and what stands in the way.
@@ -133,6 +134,7 @@ const DRAWN: Record<Sign, () => VNode[]> = {
   player: () => [ring(14, 13, 7.2), ring(34, 13, 7.2), ink('M2 36V28L7 22.5H21L23 25L25 22.5H41L46 28V36ZM2 39H46V45H2Z'), cut('M23 27H25V36H23Z')],
   screen: () => [ink('M1 5H47V37H1ZM13 41H35V46H13Z'), cut('M6 10H42V32H6Z'), ink('M10 28L19 17L25 24L30 19L38 28Z')],
   sound: () => [ink('M2 17H12L25 6V42L12 31H2ZM30 15L34 12C40 18 40 30 34 36L30 33C34 28 34 20 30 15ZM37 9L41 6C49 15 49 33 41 42L37 39C43 31 43 17 37 9Z')],
+  keys: () => [ink('M1 11H47V38H1Z'), cut('M6 16H12V22H6ZM16 16H22V22H16ZM26 16H32V22H26ZM36 16H42V22H36ZM6 27H12V33H6ZM16 27H32V33H16ZM36 27H42V33H36Z')],
   access: () => [ring(24, 7, 6), ink('M3 15L5 10.5L18 15H30L43 10.5L45 15L31 21V29L37 46H31.5L25 32H23L16.5 46H11L17 29V21Z')],
   globe: () => [ring(24, 24, 22.5), ring(24, 24, 18.5, 'cut'), ink('M4 22H44V26H4ZM22 4H26V44H22Z'), h('path', { class: 'line', d: 'M24 4C12 13 12 35 24 44M24 4C36 13 36 35 24 44' })],
   // A hoe, its blade to the right.
