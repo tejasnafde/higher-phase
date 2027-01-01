@@ -634,7 +634,7 @@ The seat's contradiction is the workshop of the world: lead or level? The others
 - *Odds:* where reports are still cleared before they rise. Mark: records that differ from the ground.
 - *Later:* A: nurses report. The teams tire, and the hundredth alarm is answered slowly. B: the next sister waits. C: reports rise in a day, and the district has nobody who can read them for a year.
 - *Other time:* **Early: becomes news.** A report is held eleven days. **Nearing: cannot happen.** Nobody may hold a report.
-- *Why here:* the WHO's China office knew of Wuhan's pneumonia cases on 31 December 2019. By 3 January 2020, 44 cases had been reported to the WHO [C11]. No living person is in the card.
+- *Why here:* Wuhan's first cases were not reported through the national direct reporting network, and a study blames the need for approval from above. Police reprimanded a doctor who had warned colleagues; in March 2020 an official inquiry called that "not appropriate", and the police revoked it and apologised to his family [C11]. No living person is in the card.
 
 ---
 
