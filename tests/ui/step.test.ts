@@ -60,7 +60,7 @@ describe('planning acts', () => {
     const p = player(SEAT.harbour).turnBy(`amount:${ORDER.grain}:0`, 1);
     expect(p.model.desks[0].commands).toEqual([]);
     expect(p.model.notice).not.toBeNull();
-    const works = player(SEAT.works, 'timetable').turnBy(`load:${ORDER.grain}:0`, -1);
+    const works = player(SEAT.works, 'timetable').press(`train:${SERVICE.grainTrain}`).turnBy(`load:${ORDER.grain}:0`, -1);
     expect(works.model.desks[0].commands).toEqual([]);
   });
 });
@@ -68,7 +68,7 @@ describe('planning acts', () => {
 describe('the desk', () => {
   it('sends nothing before the plan is adopted, whatever is changed', () => {
     const p = player(SEAT.plain);
-    p.press(`order:${ORDER.grain}`).press('sign').turnBy(`amount:${ORDER.grain}:0`, -1).turnBy(`reserve:${SITE.barn}:${GOOD.grain}:seed`, -1).sheet('timetable').turnBy(`window:${SERVICE.grainTrain}`, 1);
+    p.press(`order:${ORDER.grain}`).press('sign').turnBy(`amount:${ORDER.grain}:0`, -1).turnBy(`reserve:${SITE.barn}:${GOOD.grain}:seed`, -1).sheet('timetable').press(`train:${SERVICE.grainTrain}`).press('window:1');
     p.press('desk:1').sheet('weeks').give({ type: 'back' }, { type: 'inspect' }, { type: 'radialOpen' }, { type: 'radialClose', choose: false });
     expect(p.sent).toEqual([]);
     expect(p.model.desks[0].commands.length).toBeGreaterThan(1);
@@ -122,6 +122,18 @@ describe('a wagon', () => {
     expect(p.model.desks[0].commands).toMatchObject([{ terms: { byRound: [fx(3), fx(3), fx(3), fx(1)] } }]);
     over(p, `load:${ORDER.grain}:0`).give({ type: 'pointerDown', at: point, button: 'primary' }, { type: 'pointerUp', at: point, button: 'primary' });
     expect(p.model.held).not.toBeNull();
+    // Away from the rounds it hangs where it came from, so letting go there changes nothing.
+    over(p, `load:${ORDER.grain}:2`);
+    p.under = null;
+    p.give({ type: 'pointerMove', at: point });
+    expect(p.model.held).toMatchObject({ over: 0 });
+    over(p, `load:${ORDER.grain}:off`);
+    expect(p.model.held).toMatchObject({ over: null });
+  });
+  it('shows the round it hangs over, with the room there before and after', () => {
+    const p = player(SEAT.plain, 'timetable').press(`load:${ORDER.grain}:0`).give({ type: 'navigate', direction: 'right' });
+    expect(p.text).toMatch(/Trains in round II/);
+    expect(p.text).toMatch(/One load from I to II/);
   });
 });
 

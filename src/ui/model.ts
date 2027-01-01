@@ -79,6 +79,8 @@ export interface Model {
   desks: readonly [PlanDraft, PlanDraft];
   desk: 0 | 1;
   held: Held | null;
+  /** The round of the year whose trains are shown, or null for the one that runs. */
+  trainRound: number | null;
   /** The radial menu: what is aimed at, the ring that is open, and the plot it was opened over. */
   radial: { aim: number | null; menu?: Menu; plot?: PlotId | null } | null;
   notice: string | null;
@@ -207,7 +209,7 @@ const emptyDesk = (seat: SeatId, name: string): PlanDraft => ({ seat, name, comm
 export function openingModel(seat: SeatId | null = null): Model {
   const s = seat ?? (0 as SeatId);
   return {
-    screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, radial: null,
+    screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, trainRound: null, radial: null,
     notice: null, news: [], asked: {}, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', tips: [], secretary: null, shown: null,
     settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null, adviser: { done: false, heard: [] } },
     setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '', friends: false, door: 'title' },

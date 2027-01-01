@@ -273,13 +273,13 @@ function ballot(env: Game, m: Model, c: CongressState, on: string | null): VNode
     const id = draft?.id ?? null;
     const cast = c.ballots.filter((b) => b.ballot === which && b.choice === id);
     return h('div.stack', null, press(choiceName(c, id, which), {
-      id: `vote:${id ?? 'none'}`, ...subjectOf(draft?.terms), x: 20 + n * 25, y: 200, hint: may ? 'Casts your delegation\'s one vote for this. It also marks you ready.' : 'Your delegation can speak here and has no vote.',
+      id: `vote:${id ?? 'none'}`, ...subjectOf(draft?.terms), x: 20 + n * 25, y: 200, later: id === null, hint: may ? 'Casts your delegation\'s one vote for this. It also marks you ready.' : 'Your delegation can speak here and has no vote.',
       confirm: (mm) => (may ? { ...send(mm, env, [{ type: 'vote', ballot: which, choice: id }], { notice: 'Your vote is cast.' }), sound: 'ballot' } : refuse(mm, 'Your delegation can speak here and has no vote.')),
     }, on, { sign: 'ballot', kind: 'vote', chosen: mine !== undefined && mine.choice === id, ...(may ? {} : { off: 'Your delegation can speak here and has no vote.' }) }),
     cast.length === 0 ? h('p.small', null, 'No votes yet') : h('p.voters', null, ...cast.map((v) => h('span', null, sign(seatSign(env.scenario, v.seat)), seatName(env, v.seat)))), ...shown(env, draft, n, on));
   });
   const cast = c.ballots.filter((b) => b.ballot === which).length;
-  return h('div', null,
+  return h('div.voting', null,
     h('div.rule', null, sign('ballot'), h('p', null, which === 'finalVote' ? [h('b', null, `${majority} of ${voters.length} votes adopt the proposal. `), 'Each delegation has one vote. Otherwise every order continues as it is. A compulsory delivery stays compulsory. No new building can start until the next Congress adopts a proposal.']
       : [h('b', null, 'The proposal with most votes goes to the final vote. '), `${plural(cast, 'vote')} of ${voters.length} cast.`])),
     comparison(env, cols, [{ name: 'Your vote', term: null, sign: null, cells: votes, kind: 'acts-of' }, ...texts(env, cols)]),

@@ -17,6 +17,8 @@ export interface Focus {
   inspect?: (m: Model) => Result;
   /** Pressing the pointer picks this up, and letting go elsewhere puts it down. */
   drag?: boolean;
+  /** A page does not start here while it has another cell to start at. */
+  later?: boolean;
   /** What the map lights while this is in focus. */
   target?: import('../shared/view').Target;
 }

@@ -161,6 +161,15 @@ export const setsTrains = (env: Game): boolean => keeper(env) === null || keeper
 /** The paths a service runs now: those a council has sent it by, else the scenario's. */
 export const routeOf = (env: Game, state: WorldState, s: ServiceId): readonly PathId[] => state.services[s]?.route ?? env.scenario.services[s]?.route ?? [];
 
+/** The train shown on the sheet of trains: the one chosen, else the first that carries something for this seat, else the first that carries. */
+export function shownTrain(env: Game, m: Model): ServiceId {
+  if (m.held) { const o = env.state.orders.find((x) => x.id === m.held!.order); const s = o && serviceOf(o); if (s !== null && s !== undefined) return s; }
+  if (m.selection?.kind === 'service') return m.selection.service;
+  const carry = planned(env, m).orders.filter((o) => serviceOf(o) !== null && o.status !== 'ended');
+  const own = carry.find((o) => o.giver === env.seat || o.recipient === env.seat) ?? carry[0];
+  return (own ? serviceOf(own) : null) ?? env.scenario.services[0]!.id;
+}
+
 /** What is booked on a path in a round, against what it can carry. */
 export function booked(env: Game, state: WorldState, path: PathId, start: number, i: number) {
   const on = state.orders.filter((o) => {

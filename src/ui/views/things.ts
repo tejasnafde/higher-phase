@@ -230,27 +230,36 @@ function offerFor(m: Model, env: Game, p: ProjectState): Result {
   return openPanel(m, { kind: 'offer', recipient: p.seat, terms: { kind: 'delivery', good: a.good, from: train.from, to: train.to, service: train.id, byRound: roundsOfYear(env).map((n) => (n === i ? a.amount : FIXED_ZERO)) } });
 }
 
-function train(env: Game, m: Model, id: ServiceId, on: string | null): VNode {
+/** What a train does in this round, and what is in its way. */
+export function trainStatus(env: Game, m: Model, id: ServiceId): VNode[] {
   const w = planned(env, m);
-  const s = env.scenario.services[id]!;
   const live = env.state.works?.trains.find((t) => t.service === id);
-  const start = env.state.clock.round - thisRound(env);
   const i = thisRound(env);
   // A train held behind nobody waits for a closed line to open.
-  const behind = live?.status === 'held' ? live.behind : waitsBehind(env, w, id, start, i)?.behind ?? null;
-  const orders = w.orders.filter((o) => serviceOf(o) === id && roundsOfYear(env).some((n) => { const l = loadIn(env, o, start, n); return l.slots > 0 || l.seats > 0; }));
+  const behind = live?.status === 'held' ? live.behind : waitsBehind(env, w, id, env.state.clock.round - i, i)?.behind ?? null;
   const held = live?.status === 'held' && live.behind === null;
   const shut = held ? shutFor(env, id) : null;
   const status: [Sign, string] = live ? ({ standing: ['round', 'Not left yet'], loading: ['into', 'Being loaded'], running: ['freight', 'On its way'], held: ['stopped', 'Held at a signal'], unloading: ['out', 'Being unloaded'], arrived: ['tick', 'Arrived'] } as const)[live.status] as [Sign, string] : w.services[id]!.runs ? ['round', 'Not left yet'] : ['stopped', 'Does not run'];
+  return [
+    held || behind !== null ? null : fact(...status),
+    held ? trouble(`It waits for the line to open${shut === null ? '' : ` between ${env.scenario.map!.stretches[shut.stretch]!.name}. ${shut.by}`}.`) : null,
+    behind !== null ? trouble(live?.status === 'held' ? `Waits behind ${serviceName(env, behind)}` : `Will wait behind ${serviceName(env, behind)}`) : null,
+  ].filter((x) => x !== null);
+}
+
+function train(env: Game, m: Model, id: ServiceId, on: string | null): VNode {
+  const w = planned(env, m);
+  const s = env.scenario.services[id]!;
+  const start = env.state.clock.round - thisRound(env);
+  const i = thisRound(env);
+  const orders = w.orders.filter((o) => serviceOf(o) === id && roundsOfYear(env).some((n) => { const l = loadIn(env, o, start, n); return l.slots > 0 || l.seats > 0; }));
   const now = orders.map((o) => loadIn(env, o, start, i));
   const loads = sum(now.map((l) => l.slots));
   const seats = sum(now.map((l) => l.seats));
   const freight = s.freightSlots > 0;
   const [used, room] = freight ? [loads, s.freightSlots] : [seats, s.passengerSeats];
   return side(`service:${id}`, 'thing', head(trainSign(env.scenario, id), s.name, `${regionName(env, s.from)} to ${regionName(env, s.to)}`, key(`${fig(used)} of ${fig(room)}`, freight ? 'loads this round' : 'seats this round', freight ? repeated('freight', used / 1000, 0) : null, used > room)),
-    held || behind !== null ? null : fact(...status),
-    held ? trouble(`It waits for the line to open${shut === null ? '' : ` between ${env.scenario.map!.stretches[shut.stretch]!.name}. ${shut.by}`}.`) : null,
-    behind !== null ? trouble(live?.status === 'held' ? `Waits behind ${serviceName(env, behind)}` : `Will wait behind ${serviceName(env, behind)}`) : null,
+    ...trainStatus(env, m, id),
     ...trainAsks(env, m, id, on),
     freight && s.passengerSeats > 0 ? fact('seats', 'seats this round', `${fig(seats)} of ${fig(s.passengerSeats)}`) : null,
     h('div.rows', null, ...orders.map((o, n) => { const l = now[n]!; return row(orderSign(env.scenario, o), o.title, { id: `order:${o.id}`, x: 0, y: n, target: { kind: 'order', order: o.id }, confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }) }, on, { end: l.slots > 0 ? [fig(l.slots), h('small', null, 'loads')] : l.seats > 0 ? [fig(l.seats), h('small', null, 'seats')] : h('small', null, 'not now'), goes: true }); })),
