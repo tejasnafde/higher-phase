@@ -89,11 +89,13 @@ export function todo(env: Game, m: Model, on: string | null): VNode | null {
 export const KIND_SIGN: Record<AlertKind, Sign> = { needMissed: 'meals', projectStalled: 'stopped', trainHeld: 'timetable', idle: 'stopped', full: 'freight', asked: 'ask', limit: 'water', band: 'warn' };
 export const alarmSign = (a: Alarm): Sign => (a.letter === 'W' ? 'rain' : KIND_SIGN[a.kind]);
 
+/** PLACEHOLDER WORDS. What is wrong, in two or three words; the place stands under it. */
+const KIND_WORDS: Record<AlertKind, string> = { needMissed: 'Too little to eat', projectStalled: 'Building has stopped', trainHeld: 'A train is held', idle: 'Nobody works here', full: 'More than can be carried', asked: 'You are asked for something', limit: 'Water is running low', band: 'The line is closed' };
 const MOST = 3;
 /** The short list: the worst first, each a way to its place. */
 export function attention(env: Game, m: Model, on: string | null, nameOf: (t: Target) => string): VNode | null {
   if (m.mode.kind !== 'inspect' || m.overlay !== 'none' || m.shown || m.panels[0]?.kind === 'build') return null;
-  const all = alertsOf(env).filter((a) => nameOf(a.at) !== '').slice(0, MOST);
+  const all = alertsOf(env).filter((a, n, list) => nameOf(a.at) !== '' && (a.letter !== 'W' || list.findIndex((x) => x.letter === 'W') === n)).slice(0, MOST);
   return all.length === 0 ? null : h('nav.attention', { 'aria-label': 'Needs attention' }, h('span.small', null, 'Needs attention'),
-    ...all.map((a, n) => press(nameOf(a.at), { id: `need:${a.key}`, x: -5, y: 20 + n, hint: a.words, target: a.at, confirm: (mm) => openAlarm(mm, a) }, on, { sign: alarmSign(a), goes: true, kind: a.urgency === 'now' ? 'now' : '' })));
+    ...all.map((a, n) => press([h('b', null, a.letter === 'W' ? 'Bad weather' : KIND_WORDS[a.kind]), h('span.small', null, nameOf(a.at))], { id: `need:${a.key}`, x: -5, y: 20 + n, hint: a.words, target: a.at, confirm: (mm) => openAlarm(mm, a) }, on, { sign: alarmSign(a), goes: true, kind: a.urgency === 'now' ? 'now' : '' })));
 }

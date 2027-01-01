@@ -11,7 +11,9 @@ import {
 } from '../look';
 import { go, openPanel, refuse, send, type Game, type Model, type Result } from '../model';
 import { h, type Kid, type VNode } from '../vnode';
-import { cap, fig, goods, linkLine, list, plural, regionName, remedyLine, roman, roundName, seatName, siteName, theSeat } from '../words';
+import { head, key } from './place';
+import { cap, fig, linkLine, list, plural, regionName, remedyLine, roman, roundName, seatName, siteName, theSeat, uncap, unitOf } from '../words';
+import { TERMS } from '../terms';
 import { enterBuild, enterLine, select } from '../modes';
 import { picks, press, tag } from '../controls';
 import { goodSign, sign, type Sign } from '../pictograms';
@@ -92,7 +94,7 @@ export function planSheet(env: Game, m: Model, on: string | null): VNode {
   const table = h('table.kind', null,
     h('thead', null, h('tr', null,
       h('th', null, 'Goods'), h('th.n', { 'data-t': 'stored' }, 'In store'),
-      ...rows.map((i) => h('th.n.round', { 'data-t': 'round', class: start + i === env.state.clock.round ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, ''))),
+      ...rows.map((i) => h('th.n.round', { 'data-t': 'round', class: start + i === env.state.clock.round ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'All year'), h('th', null, ''))),
     h('tbody', null, ...body));
   return h('section.sheet.plan', { key: 'plan' },
     h('div.main', null,
@@ -112,9 +114,9 @@ export function reserveRow(env: Game, m: Model, site: SiteId, r: WorldState['sit
   const def = env.scenario.sites[site]!;
   const was = env.state.sites[site]!.reserves.find(same)?.amount ?? 0;
   const opening = def.reserves.find(same)?.amount ?? r.amount;
-  const purpose = { seed: 'Seed', emergency: 'Emergency reserve', working: 'Working stock' }[r.purpose];
+  const purpose = { seed: 'Seed kept back', emergency: 'Kept for an emergency', working: 'Kept to work with' }[r.purpose];
   return h('tr.sub', null,
-    h('th', null, `${purpose}, ${def.name}`),
+    h('th', null, purpose, ' ', h('small', null, def.name)),
     edited('td.n.edit', { class: r.amount !== was ? 'changed' : '' }, {
       id: `reserve:${site}:${r.good}:${r.purpose}`, x: 20, y,
       hint: r.purpose === 'seed' ? 'Seed grain you release now cannot be sown next time.' : 'Lower it to release the reserve. A reserve can be used once.',
@@ -175,7 +177,7 @@ function goodRows(env: Game, m: Model, w: WorldState, region: RegionId, g: GoodD
       const v = t.byRound[i] ?? 0;
       return a + (t.to === region ? v : 0) - (t.from === region ? v : 0);
     }, 0) as Fixed;
-    return h('td.n', { class: now }, net === 0 ? '' : net > 0 ? `+${fig(net)}` : fig(net));
+    return h('td.n', { class: now }, net === 0 ? '' : [fig(Math.abs(net) as Fixed), h('small', null, net > 0 ? ' in' : ' out')]);
   });
   // The same in every round, so one number stands across all four.
   const edit = (kind: 'setFinalUse' | 'setFloor', name: string, term: string, value: Fixed | undefined, was: Fixed | undefined, at: number, hint: string): VNode | null =>
@@ -183,11 +185,11 @@ function goodRows(env: Game, m: Model, w: WorldState, region: RegionId, g: GoodD
       id: `${kind}:${region}:${g.id}`, x: 40, y: at, hint,
       adjust: (mm, n, large) => lay(mm, env, { type: kind, region, good: g.id, perRound: stepped(value, n, large, 1, 5) }),
     }, on, fig(value)), h('td', { colspan: 2 })));
-  const named = [sign(goodSign(env.scenario, g.id)), h('span', null, g.name, ' ', counted(g))];
+  const named = [sign(goodSign(env.scenario, g.id)), h('span', null, h('span', { 'data-t': g.key in TERMS ? g.key : null }, g.name), ' ', counted(g))];
   return [h('tr.good', null, h('th', null, ...named), h('td.n', null, g.lasts === 'stored' ? fig(stock) : ''), ...cells, h('td.n', null, ''),
-    h('td.standing', null, use ? press(free ? 'Free to all' : 'By work done', { id: `free:${region}:${g.id}`, x: 80, y, hint: free ? 'Free to all here. Confirm to share it by work done again.' : 'Shared by work done. Confirm to make it free to all here.', confirm: (mm) => lay(mm, env, { type: 'freeGood', region, good: g.id, free: !free }) }, on) : null)),
-  edit('setFinalUse', 'Used a round', 'used', use?.perRound, wasUse, y + 0.3, 'How much people here get in each round.'),
-  edit('setFloor', 'At least', 'floor', floor?.perRound, wasFloor, y + 0.6, 'This much is given to people here before any other use.')].filter((x) => x !== null);
+    h('td.standing', null, use ? press(free ? 'Free to all' : 'Shared by work done', { id: `free:${region}:${g.id}`, x: 80, y, hint: free ? 'Free to all here. Confirm to share it by work done again.' : 'Shared by work done. Confirm to make it free to all here.', confirm: (mm) => lay(mm, env, { type: 'freeGood', region, good: g.id, free: !free }) }, on) : null)),
+  edit('setFinalUse', `${g.name} people get each round`, 'used', use?.perRound, wasUse, y + 0.3, 'How much people here get in each round.'),
+  edit('setFloor', 'Never less than', 'floor', floor?.perRound, wasFloor, y + 0.6, 'This much is given to people here before any other use.')].filter((x) => x !== null);
 }
 
 function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, start: number, y: number, on: string | null): VNode {
@@ -197,10 +199,9 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
   const first = localRegions(env).find((r) => (t.kind !== 'delivery' && t.kind !== 'travel') || t.from === r || t.to === r);
   const again = first === region ? '' : `:${region}`;
   const standing = env.state.orders.find((x) => x.id === o.id);
-  const outward = 'from' in t && t.from === region;
   const other = o.giver === env.seat ? o.recipient : o.giver;
   const mayact = env.seat === o.giver || env.seat === o.recipient;
-  const name = h('th', null, press([o.title, ' ', h('small', null, other === null ? 'nobody receives it yet' : `${env.seat === o.giver ? 'to' : 'from'} ${theSeat(env, other)}`)], {
+  const name = h('th', null, press([o.title, ' ', h('small', null, other === null ? 'nobody receives it yet' : `${env.seat === o.giver ? 'sent to' : 'comes from'} ${theSeat(env, other)}`)], {
     id: `order:${o.id}${again}`, x: 0, y, hint: 'Open the order: who gives, who has signed, and whether it is compulsory.',
     confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }), inspect: (mm) => openPanel(mm, { kind: 'order', order: o.id }), target: { kind: 'order', order: o.id },
   }, on));
@@ -219,8 +220,8 @@ function orderRow(env: Game, w: WorldState, region: RegionId, o: OrderState, sta
           hint: r && gap > 0 ? `${fig(r.sent)} sent, ${fig(r.received)} received. Open the receipt.` : mayact ? 'Raise or lower what is sent in this round.' : 'This order is between two other delegations.',
           adjust: (mm, n, large) => setAmount(mm, env, o, i, stepped(v, n, large, 1, 5)),
           confirm: (mm) => openPanel(mm, r && gap > 0 ? { kind: 'receipt', receipt: r.id, group: 0 } : { kind: 'order', order: o.id }),
-        }, on, r && past ? `${fig(r.received)}/${fig(r.sent)}` : `${outward && v > 0 ? '-' : ''}${fig(v)}`, v !== was[i] ? h('small.was', null, fig(was[i] ?? (0 as Fixed))) : null);
-      }), h('td.n', null, `${outward ? '-' : ''}${fig(sum(t.byRound))}`), basis);
+        }, on, r && past ? `${fig(r.received)}/${fig(r.sent)}` : fig(v), v !== was[i] ? h('small.was', null, fig(was[i] ?? (0 as Fixed))) : null);
+      }), h('td.n', null, fig(sum(t.byRound))), basis);
   }
   const kit = t.kind === 'kit' ? t : null;
   return h('tr.sub.order', attrs, name,
@@ -234,7 +235,7 @@ export function runRow(env: Game, site: number, process: number, byRound: readon
   const p = env.scenario.processes[process]!;
   const s = env.scenario.sites[site]!;
   const was = env.state.planned.runs.find((r) => r.site === site && r.process === process)?.byRound ?? [];
-  return h('tr.sub.run', null, h('th', { colspan: 2 }, p.name, ' ', h('small', null, s.name)),
+  return h('tr.sub.run', null, h('th', { colspan: 2 }, p.name, ' ', h('small', null, `times done, ${uncap(s.name)}`)),
     ...byRound.map((v, i) => {
       const open = inSeason(env.scenario.length, p.season, i);
       return open ? edited('td.n.edit', { class: v !== was[i] ? 'changed' : '' }, {
@@ -272,16 +273,17 @@ function dock(env: Game, m: Model, on: string | null): VNode {
       deskOf(m).commands.length > 0 ? h('p', null, 'This is true of your draft. Until you send it, the old plan runs.') : null);
   }
   const last = card.chain[card.chain.length - 1];
-  return h('aside.dock.shortage', null,
-    h('h3', null, sign(goodSign(env.scenario, card.good)), h('span', null, `${cap(goods(env, card.short, card.good))} short`)),
-    h('p.when', null, `${regionName(env, card.region)}, ${roundName(env.scenario.length, card.round)}`),
-    last ? h('p.limit', null, h('span', null, 'Where it starts'), h('b', null, linkLine(env, last).what)) : null,
+  // The same order as the panel of a place: what it is, one number, why, what can be done, and the details.
+  const good = env.scenario.goods[card.good]!;
+  return h('aside.dock.shortage.first', null,
+    head(goodSign(env.scenario, card.good), `${good.name} will run short`, `${regionName(env, card.region)}, ${roundName(env.scenario.length, card.round)}`, key(fig(card.short), `${unitOf(env, card.good, card.short)} missing`.trim(), null, true)),
+    last ? h('p.limit', null, h('span', null, 'Because'), h('b', null, linkLine(env, last).what)) : null,
     h('h4', { 'data-t': 'remedy' }, 'What can be done'),
-    ...card.remedies.slice(0, 3).map((r, n) => {
+    ...card.remedies.slice(0, 2).map((r, n) => {
       const line = remedyLine(env, r);
       return press([h('b', null, line.what), h('small', null, line.cost)], { id: `remedy:${n}`, x: 100, y: 110 + n * 3, hint: line.cost, confirm: (mm) => remedy(mm, env, card, n) }, on, { sign: REMEDY_SIGNS[r.kind] ?? null, kind: 'full' });
     }),
-    press('Why, and who goes without', { id: 'card', x: 100, y: 140, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 0 }) }, on),
+    h('div.ends', null, h('span', null), press('Details', { id: 'card', x: 100, y: 140, hint: 'Why, and who goes without.', confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 0 }) }, on, { goes: true })),
     all.length > 1 ? press(`${plural(all.length - 1, 'more shortage')} after this`, { id: 'card2', x: 100, y: 145, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 1 }) }, on) : null);
 }
 

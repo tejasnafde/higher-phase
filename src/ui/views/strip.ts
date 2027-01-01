@@ -10,7 +10,7 @@ import { h, type Focus, type Kid, type VNode } from '../vnode';
 import { cap, fig, goodsList, list, plural, roman, seatName, serviceName, siteName, theSeat, unitOf } from '../words';
 import { alertsOf } from '../alerts';
 import { asksTrains, theTrain, waitsFor } from '../asks';
-import { firstReason, plotUnder } from '../ground';
+import { firstReason } from '../ground';
 import { enterDemolish, openNews } from '../modes';
 import { slipHasKeys, slipOf } from '../news';
 import { outlook, rounds } from './forecast';
@@ -18,6 +18,7 @@ import { adopt } from './panels';
 import { away, figure as drawn, goal, press } from '../controls';
 import { giftsOf, goodSign, MENU_SIGNS, sign, type Sign } from '../pictograms';
 import { button, cell } from './parts';
+import { near } from './place';
 
 export const MENU_NAMES: Record<Menu, string> = { rail: 'Rail', stores: 'Stores', kitchens: 'Kitchens', care: 'Care', homes: 'Homes', water: 'Water', works: 'Works' };
 /** Opens a full table. What was in the hand is put away. */
@@ -112,7 +113,7 @@ export function strip(env: Game, m: Model, on: string | null): VNode {
       })),
     h('div.set', null, ...shown.filter(moves).map(good)),
     h('div.set', null, ...shown.filter((g) => g.source === 'trainedShifts').map(good),
-      box('open:weeks', 'weeks', 'home', 'Unpaid work at home', [sign('women'), fig(now.women), sign('men'), fig(now.men)], 'shifts a week', `Cooking, housework and care. Nobody is paid for it.${change === 0 ? '' : ` It is ${fig(Math.abs(change) as Fixed)} shifts a week ${change < 0 ? 'less' : 'more'} than at the start.`} Opens the weeks.`, '.home')),
+      box('open:weeks', 'weeks', 'home', 'Unpaid work at home', [sign('women'), fig(near(now.women)), sign('men'), fig(near(now.men))], 'shifts a week', `Cooking, housework and care. Nobody is paid for it.${change === 0 ? '' : ` It is ${fig(Math.abs(change) as Fixed)} shifts a week ${change < 0 ? 'less' : 'more'} than at the start.`} Opens the weeks.`, '.home')),
     cell('div.press.go.fig', { class: m.screen === 'congress' ? 'here' : '' }, { id: 'open:congress', x: (x += 5), y: 0, hint: `${readyLine(env)} Opens promises, appeals and the Congress.`, confirm: (mm) => open(mm, 'congress') }, on,
       drawn('people', `${env.state.seats.filter((s) => s.readyStage === clock.stage).length} of ${env.state.seats.length}`, 'ready')));
 }
@@ -213,7 +214,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
             const open = top?.kind === 'build' && top.menu === menu;
             return press(h('span.small', null, MENU_NAMES[menu]), {
               id: `menu:${menu}`, x: 12 + n * 2, y: 900, hint: 'What you can build here, and what each thing costs.',
-              confirm: (mm) => (open ? go(mm, { panels: [] }, 'back') : go(mm, { panels: [{ kind: 'build', menu, plot: mm.selection?.kind === 'plot' ? mm.selection.plot : plotUnder(env, env.cursor) }], notice: null }, 'paper')),
+              confirm: (mm) => (open ? go(mm, { panels: [] }, 'back') : go(mm, { panels: [{ kind: 'build', menu, plot: mm.selection?.kind === 'plot' ? mm.selection.plot : null }], notice: null }, 'paper')),
             }, on, { sign: MENU_SIGNS[menu], chosen: open, kind: 'entry' });
           }), press(h('span.small', null, 'Take down'), { id: 'menu:down', x: 28, y: 900, hint: 'Remove a building or a siding. It takes crews for a round.', confirm: (mm) => enterDemolish(mm, env) }, on, { sign: 'down', kind: 'entry' })) : null,
       map || lacking === '' ? null : press([h('b', null, `${lacking} short`), h('span.small', null, `over the next ${plural(env.scenario.rules.previewRounds, 'round')}`)], { id: 'missing', x: 28, y: 900, hint: `Added up for every delegation over the next ${plural(env.scenario.rules.previewRounds, 'round')}. Opens the first shortage.`, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 0 }) }, on, { goes: true, sign: 'warn', kind: 'missing' }),

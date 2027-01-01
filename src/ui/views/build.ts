@@ -10,7 +10,7 @@ import { take } from '../modes';
 import { h, type Kid, type VNode } from '../vnode';
 import { cap, fig, goodName, goods, groupName, holderLine, metres, plotName, plural, roundName, stretchName, uncap, workName } from '../words';
 import { away, press } from '../controls';
-import { buildTile, costKey } from './place';
+import { buildTile } from './place';
 import { button, caption, choice, lay, setting, stepped } from './parts';
 import { MENU_NAMES } from './strip';
 import { tooLong } from './weeks';
@@ -38,7 +38,7 @@ export function buildPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'build
   const fit = rows.filter((r) => r.against === null);
   const shown = p.all ? rows : fit;
   const rest = rows.length - fit.length;
-  return h('div.panel.lens', { key: `build:${p.menu}` }, h('header', null, h('h2', null, MENU_NAMES[p.menu]), p.plot === null ? null : h('span.small', null, plotName(env, p.plot)), costKey('')),
+  return h('div.panel.lens', { key: `build:${p.menu}` }, h('header', null, h('h2', null, MENU_NAMES[p.menu]), p.plot === null ? null : h('span.small', null, plotName(env, p.plot))),
     fit.length === 0 && !p.all ? h('p', null, 'Nothing of this kind fits here.') : h('div.tiles', null, h('div', null, ...shown.map((r, n) => buildTile(env, m, r, p.plot, ground, { x: n * 10, y: 0 }, on)))),
     h('div.ends', null, away('Close', { id: 'close', x: 0, y: 60, confirm: closePanel }, on),
       rest === 0 ? null : press(p.all ? 'Only what fits' : `${rest} that ${rest === 1 ? 'does' : 'do'} not fit`, { id: 'rest', x: 10, y: 60, confirm: (mm) => changePanel(mm, { ...p, all: !p.all }) }, on, { goes: true })));

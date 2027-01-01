@@ -40,18 +40,19 @@ describe('the first look', () => {
     expect(p.text).not.toContain('To start');
     for (const seat of s.seats) expect(p.text).toContain(seat.name);
   });
-  it('keeps the year, the argument and the line behind More', () => {
+  it('keeps the year, the argument and the line in the details', () => {
     const p = screen(grainLine, 'solo').press('show');
     expect(p.page.foci.some((f) => f.id === 'line:0')).toBe(true);
-    for (const r of grainLine.seats[0]!.firstYear!) expect(p.text).toContain(r);
+    for (const r of grainLine.seats[0]!.firstYear!.flat()) expect(p.text).toContain(r);
     p.give({ type: 'back' });
     expect(p.model.screen).toBe('solo');
     expect(p.page.foci.some((f) => f.id === 'line:0')).toBe(false);
   });
-  it('gives the line that was picked under More to the game that starts', () => {
+  it('gives the line that was picked in the details to the game that starts', () => {
     const p = screen(grainLine, 'solo').press('show');
     const other = p.page.foci.filter((f) => f.id.startsWith('line:')).at(-1)!.id;
-    p.press(other).give({ type: 'back' }).press('begin');
+    p.model = { ...p.model, focus: { ...p.model.focus, 'solo/1:record': other } };
+    p.give({ type: 'confirm' }).give({ type: 'back' }).press('begin');
     const start = p.effects.find((e) => e.type === 'playOffline');
     expect(start).toBeDefined();
     expect(start).toMatchObject({ line: Number(other.slice(5)) });

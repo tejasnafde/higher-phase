@@ -137,7 +137,7 @@ const ROMAN = ['I', 'II', 'III', 'IV'];
 function firstYear(seat: SeatDef): VNode | null {
   if (!seat.firstYear) return null;
   return h('section.firstyear', { key: 'firstyear' },
-    h('header', null, h('h3', null, 'The first ten minutes'), h('p', null, h('b', null, `${seat.name}, year 1.`), ' The clock stands still while you plan. Each round then takes two minutes.')),
+    h('header', null, h('h3', null, 'Your first year'), h('p', null, h('b', null, `${seat.name}, year 1.`), ' The clock is stopped while you plan. A round is three months and takes two minutes.')),
     h('div.rake', { 'aria-hidden': 'true' }, ...seat.firstYear.map((_, n) => h('b', null, ROMAN[n] ?? String(n + 1))), h('svg.engine', { viewBox: '0 0 300 100', preserveAspectRatio: 'xMinYMax meet' }, h('path', { d: 'M0 100 V0 H78 V26 H300 V100 Z' }))),
     h('ol', null, ...seat.firstYear.map(([fact, detail]) => h('li', null, h('b', null, fact), h('p', null, detail)))));
 }
@@ -163,7 +163,7 @@ const LINE_HINT = 'A line is a public argument about what to do first. It gives 
 
 /** The foot: who is looked at, in a sentence. Under it the way out on the left and the way on at the right. */
 const band = (head: Kid, text: Kid, out: Kid, on: Kid): VNode => h('div.band', null, h('div.about', null, h('h3', null, head), h('p', null, text)), h('div.acts', null, h('div', null, out), h('div', null, on)));
-const saysOf = (s: Scenario, seat: SeatDef, on: string | null): [string, string] => (on?.startsWith('scenario') ? [s.title, s.premise] : [seat.name, seat.gives]);
+const saysOf = (s: Scenario, seat: SeatDef, on: string | null): [string, string] => (on?.startsWith('scenario') ? [s.title, s.premise] : [seat.name, seat.contradiction]);
 
 export function soloScreen(env: Env, m: Model, on: string | null): VNode {
   const s = scenarioOf(env, m);
@@ -177,19 +177,19 @@ export function soloScreen(env: Env, m: Model, on: string | null): VNode {
   return h('section.sheet.setup', { key: 'solo' },
     h('header', null, h('h2', null, 'Choose your place'), tables(env, env.scenarioKeys[m.setup.scenario] ?? '', (mm, key) => set(mm, { scenario: env.scenarioKeys.indexOf(key), seat: 0, line: null }), on)),
     railway(s, seat, seen, on, (stop) => ({ focus: { id: `seat:${s.seats.indexOf(stop.seat)}`, x: stop.x / 10, y: 1, confirm: (mm) => pick(mm, stop.seat) }, under: marks(s, stop.seat) })),
-    band(...saysOf(s, seen, on), [away('Back', { id: 'back', x: 0, y: 101, confirm: (mm) => go(mm, { screen: 'title' }, 'back') }, on), more(10, 101, s.seats.indexOf(seat), on)],
+    band(...saysOf(s, seen, on), [away('Back', { id: 'back', x: 0, y: 99, confirm: (mm) => go(mm, { screen: 'title' }, 'back') }, on), more(10, 99, s.seats.indexOf(seat), on)],
       goal('Start', { id: 'begin', x: 100, y: 100, confirm: (mm) => ({ model: mm, effects: [{ type: 'playOffline', scenarioKey: s.key, seat: seat.id, line: mm.setup.line }], sound: 'stamp' }) }, on)));
 }
 /** Which of the scenarios is on the table. They can share a title, and their maps tell them apart. */
 function tables(env: Env, now: string, set: (m: Model, key: string) => Result, on: string | null): VNode | null {
   if (env.scenarioKeys.length < 2) return null;
-  const small = (key: string): Kid => {
+  const small = (key: string, n: number): Kid => {
     const s = env.findScenario(key);
     if (!s) return key;
     const rail = railwayOf(s);
-    return h('svg.smallmap', { viewBox: '60 120 1160 300', role: 'img', 'aria-label': s.title }, ...rail.lines.map((l) => h('path', { d: `M${l.map((p) => p.join(' ')).join('L')}` })), ...rail.stops.map((x) => h('rect', { x: x.x - 52, y: x.y - 52, width: 104, height: 104 })));
+    return [`Map ${n + 1}`, h('svg.smallmap', { viewBox: '60 120 1160 300', role: 'img', 'aria-label': s.title }, ...rail.lines.map((l) => h('path', { d: `M${l.map((p) => p.join(' ')).join('L')}` })), ...rail.stops.map((x) => h('rect', { x: x.x - 52, y: x.y - 52, width: 104, height: 104 })))];
   };
-  return picks(null, env.scenarioKeys.map((key) => ({ value: key, word: small(key) })), now, { id: 'scenario', x: 90, y: 0 }, set, on);
+  return picks('Two maps to play', env.scenarioKeys.map((key, n) => ({ value: key, word: small(key, n) })), now, { id: 'scenario', x: 90, y: 0 }, set, on);
 }
 
 export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
@@ -199,7 +199,7 @@ export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
   const mine = l.seats.find((x) => x.peer === l.selfId);
   const host = l.selfId === l.hostId;
   const act = (run: (lobby: NonNullable<Env['lobby']>) => void, sound: Result['sound'] = 'confirm') => (mm: Model): Result => ({ model: mm, effects: [{ type: 'lobby', act: run }], sound });
-  const leave = away('Leave the room', { id: 'leave', x: 0, y: 101, confirm: (mm) => ({ model: { ...mm, screen: 'title' }, effects: [{ type: 'leaveLobby' }], sound: 'back' }) }, on);
+  const leave = away('Leave the room', { id: 'leave', x: 0, y: 99, confirm: (mm) => ({ model: { ...mm, screen: 'title' }, effects: [{ type: 'leaveLobby' }], sound: 'back' }) }, on);
   if (!s) return h('section.sheet.page', { key: 'lobby' }, h('div.main', null, caption(l.scenarioKey, env.problem ?? undefined), leave));
   const waiting = l.seats.filter((x) => x.peer !== null && !x.ready);
   const own = mine ? s.seats[mine.seat] : undefined;
@@ -222,12 +222,12 @@ export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
         under: h('span.who', null, free ? 'Bot' : [`${x.name} `, tag(x.ready ? 'tick' : null, x.ready ? 'Ready' : 'Not ready', x.ready ? 'sound' : 'plain')]),
       };
     }),
-    band(...saysOf(s, seen, on), [leave, more(10, 101, s.seats.indexOf(first), on)], waits ? [start, ready] : [ready, start ?? h('p', null, 'The host starts the game.')]),
+    band(...saysOf(s, seen, on), [leave, more(10, 99, s.seats.indexOf(first), on)], waits ? [start, ready] : [ready, start ?? h('p', null, 'The host starts the game.')]),
     l.watching.length > 0 || env.problem ? h('p.aside', null, l.watching.length > 0 ? `Watching: ${list(l.watching.map((w) => w.name))}.` : null, env.problem ? h('span.warn', null, env.problem) : null) : null);
 }
 
 export function savesScreen(env: Env, m: Model, on: string | null): VNode {
-  return h('section.sheet.page', { key: 'saves' }, h('div.main', null, caption('Saved games', 'A save holds the whole game, for every delegation. Any player can make one.'),
+  return h('section.sheet.page', { key: 'saves' }, h('div.main', null, caption('Saved games', 'A save holds the whole game. Any player can make one.'),
     env.saves.length === 0 ? h('p.plain', null, 'No games are saved on this computer yet.') : h('table.lobbyseats', null, h('tbody', null, ...env.saves.map((s, n) => h('tr', null, h('th', null, s.name), h('td', null, s.scenario), h('td', null, s.seats),
       h('td', null, button('Play alone', { id: `resume:${n}`, x: 40, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'resume', save: n }], sound: 'confirm' }) }, on)),
       h('td', null, button('Host it', { id: `host:${n}`, x: 60, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: '', save: n }], sound: 'confirm' }) }, on)),
@@ -242,7 +242,7 @@ export function settingsLines(m: Model, on: string | null, y = 0): VNode[] {
     setting('Text size', m.settings.largeText ? 'Large' : 'Normal', { id: 'text', x: 0, y: y + 3, ...choice([false, true], m.settings.largeText, (mm, largeText) => set(mm, { largeText })) }, on),
     setting('Animation', m.settings.stillness ? 'Off' : 'On', { id: 'still', x: 0, y: y + 4, ...choice([false, true], m.settings.stillness, (mm, stillness) => set(mm, { stillness })) }, on),
     ...(m.settings.quality === null ? [] : [setting('Map quality', cap(m.settings.quality), { id: 'quality', x: 0, y: y + 5, hint: 'Lower it if the map stutters.', ...choice(['low', 'medium', 'high'] as const, m.settings.quality, (mm, quality) => set(mm, { quality })) }, on)]),
-    setting('Adviser', m.settings.adviser.done ? 'Off' : 'On', { id: 'adviser', x: 0, y: y + 6, hint: 'Turned on, the secretary of your delegation shows you the screen again.', ...choice([false, true], m.settings.adviser.done, (mm, done) => set(mm, { adviser: { done, heard: [] } })) }, on)];
+    setting('Adviser', m.settings.adviser.done ? 'Off' : 'On', { id: 'adviser', x: 0, y: y + 6, hint: 'Turn it on to have your delegation\'s secretary explain the screen again.', ...choice([false, true], m.settings.adviser.done, (mm, done) => set(mm, { adviser: { done, heard: [] } })) }, on)];
 }
 export const settingsScreen = (_env: Env, m: Model, on: string | null): VNode => h('section.sheet.page', { key: 'settings' }, h('div.main.narrow', null, caption('Settings'),
   setting('Your name', m.setup.name, { id: 'name', x: 0, y: -1, confirm: (mm) => openPanel(mm, { kind: 'typing', field: 'name', value: mm.setup.name }) }, on), ...settingsLines(m, on), back(10, on)));
@@ -307,7 +307,7 @@ export function minutesSheet(env: Game, _m: Model, on: string | null): VNode {
   const entries = [...env.state.minutes].reverse();
   const open = env.state.proposals.filter((p) => p.status === 'open');
   let round = -1;
-  return h('section.sheet.minutes', { key: 'minutes' }, h('div.main', null, caption('The minutes', 'Every decision, newest first. An entry is never changed afterwards.'),
+  return h('section.sheet.minutes', { key: 'minutes' }, h('div.main', null, caption('The minutes', 'Every decision, newest first. Entries are never changed.'),
     entries.length === 0 ? h('p.plain', null, 'Nothing has been decided yet.') : h('div.scroll', null, h('dl.entries', null, ...entries.flatMap((e, n) => {
       const head = e.round !== round; round = e.round;
       return [head ? h('dt', null, cap(roundName(env.scenario.length, e.round))) : null, cell('dd', null, { id: `entry:${n}`, x: 0, y: 100 + n }, on, h('b', null, e.seat === null ? 'The Congress' : seatName(env, e.seat)), h('span', null, minuteLine(env, e)))].filter((x) => x !== null);

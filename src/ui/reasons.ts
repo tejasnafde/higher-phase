@@ -33,7 +33,7 @@ type Part = Partial<Pick<Told, 'title' | 'what' | 'then'>> & { now?: (string | n
 
 interface Ctx { env: Game; m: Model; w: WorldState; own: readonly RegionId[]; i: number; start: number }
 /** As many reasons as can be read at one look. */
-const MOST = 6;
+const MOST = 3;
 
 const stop = (s: string): string => (/[.?!]$/.test(s) ? s : `${s}.`);
 const at = (c: Ctx, round: number): string => (round <= c.env.state.clock.round ? 'now' : `in ${yearOf(c.env.scenario.length, round) === yearOf(c.env.scenario.length, c.env.state.clock.round) ? `round ${roman(roundOfYear(c.env.scenario.length, round))}` : roundName(c.env.scenario.length, round)}`);

@@ -493,7 +493,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (intents.some((i) => i.type === 'pointerMove') && (model.mode.kind === 'line' || model.mode.kind === 'build')) still = 0;
       const r = step(model, intents, env());
       model = r.model;
-      if ((before.tips.length > 0 && model.tips.length === 0) || intents.some((i) => i.type === 'pointerDown')) pointer.quiet = `${over.depth}${over.at}`;
+      if ((before.tips.length > 0 && model.tips.length === 0) || intents.some((i) => i.type === 'pointerDown')) { over = tipAt(r.cursor); pointer.quiet = `${over.depth}${over.at}`; }
       if (keyed(model) && model.tips[0] !== before.tips[0]) anchor(model.tips[0]!.at)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (model.mode !== before.mode) still = 0;
       if (r.cursor.x !== cursor.x || r.cursor.y !== cursor.y) { cursor = r.cursor; dirty ||= model.screen === 'map' && input.device !== 'mouse'; input.setCursor?.(cursor); }

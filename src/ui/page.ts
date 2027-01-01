@@ -133,6 +133,8 @@ function paper(env: Env, m: Model, on: string | null): VNode | null {
     }, on);
   }
   if (p.kind === 'menu') return menuPanel(env, m, on);
+  // The details of the setup screens lie in the place of the screen itself.
+  if (p.kind === 'record' && (m.screen === 'solo' || m.screen === 'lobby')) return null;
   if (!inGame(env)) return null;
   switch (p.kind) {
     case 'shortage': return shortagePanel(env, m, p.index, on, p.of);

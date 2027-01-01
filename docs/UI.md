@@ -26,22 +26,24 @@ railways, this setting or our systems. So:
    something is a plate with a dark edge below. A button that *goes* somewhere is a
    plate with a cut corner, no edge, and a small arrow where there is room.
    Information has no plate at all.
-4. **One control for each kind of choice** [owner; B4, B rule 5]. Two to four named
-   things: all in sight. Five or more: a list. Yes or no: a switch. Only an amount
+4. **One control for each kind of choice** [owner; B4, B rule 5]. Two to five named
+   things: all in sight. Six or more: a list. Yes or no: a switch. Only an amount
    has a minus and a plus, with the amount between them.
 5. **Symbol, number, word, together** [A2, B3]. The word goes only where the same
    row is repeated and its label is already on the screen. Hover is never the only
    way to learn a symbol. At most four new symbols at a time.
 6. **Repeat a sign to say how many, and add the number.** Up to six. Never enlarge
    a sign to mean more [B3, Neurath 1936]. A part is a sign cut short.
-7. **A panel reads from top to bottom** [A1]: its name and what it is; its picture
+7. **A panel reads from top to bottom** [A1]: its name and its plain kind ("Mandi yard, Sangrur", "Grain
+   market"); its picture
    beside *one* large number; two or three labelled bars; goods in, arrow, goods
    out; what can be done. No explanatory sentence.
 8. **One level of Details, never a third** [B4]. Details stands lower right in a
    panel and beside the way out on a menu.
 9. **An action stands beside the number it changes, and shows it before and after**:
-   2, arrow, 5 [A5, B2, B rule 1]. What it costs stands under it [B6]. On the map
-   the ghost shows the same.
+   2, arrow, 5 [A5, B2, B rule 1]. The work and the time it
+   takes stand under it, each with its word; the goods it needs are in the hint line
+   [B6]. On the map the ghost shows the same.
 10. **Choose the action, then the place** [A6]. An entry of the bottom bar is a
     lens: it lights the ground where that can stand and folds away what fits
     nowhere. Pointing at a place first and then choosing stays the way back.
@@ -59,6 +61,9 @@ railways, this setting or our systems. So:
 15. **Mouse, keys and controller reach the same things** [B5, XAG 112]. Each control
     has an `id` and an `x, y`. A control that cannot be used says why. An empty panel
     says what is missing and what to do [A rule 10].
+16. **No false precision.** At first look a week is rounded to half a shift. The exact
+    figure is in Details, and a number the player sets is never rounded.
+17. **A hint is one short sentence**, like "Opens this group's working week."
 
 ## States
 | State | Look |
@@ -107,8 +112,8 @@ that carry no meaning.
 | Way | `press` with `goes` | Opens another place |
 | Goal | `goal` | The one main action, lower right |
 | Way out | `away` | Back, Close, lower left |
-| Picks | `picks` | Two to four named things |
-| List | `lister` | Five or more named things |
+| Picks | `picks` | Two to five named things |
+| List | `lister` | Six or more named things |
 | Switch | `toggle` | Yes or no |
 | Amount | `amount` | A number that goes up and down |
 | Figure | `figure` | Symbol, number, word |
@@ -135,10 +140,10 @@ Done: the setup screen, the room, the year of the plan and a building's use. All
 | asks | Leaves in the | Picks |
 | asks | On a shared line (goes first or waits) | Picks |
 | asks | This year (runs or not) | Switch |
-| asks | Route | Picks; list from five |
+| asks | Route | Picks; list from six |
 | panels: shortage | Shortage 1 of n | List, each with its symbol |
 | panels: order, goods | Round I to IV | Amount, one for each round |
-| panels: order | Good | Picks with symbols; list from five |
+| panels: order | Good | Picks with symbols; list from six |
 | panels: order | Train | List |
 | panels: party | Who goes | List |
 | panels: power | Where; who takes over the work after | Picks |
@@ -160,7 +165,7 @@ Done: the setup screen, the room, the year of the plan and a building's use. All
 | congress | What is measured | List |
 | congress | The kit goes to; how it is fitted; who holds it | Picks |
 | congress | Round I to IV; how much; it will change by | Amount |
-| congress | In return; to; in | Picks; list from five |
+| congress | In return; to; in | Picks; list from six |
 | congress | By the end of | List of rounds |
 | congress | The line | Picks |
 | congress | Without harm to | List |
