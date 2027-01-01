@@ -62,9 +62,9 @@ export function shortagePanel(env: Game, m: Model, index: number, on: string | n
       : head(goodSign(env.scenario, c.good), `${good.name} short`, when, key(fig(c.short), `${unitOf(env, c.good, c.short)} short. ${fig(c.shortInAll)} over ${plural(env.scenario.rules.previewRounds, 'round')}`, null, true, 'short')),
     chainPicture(names, c),
     cause ? h('p.starts', null, h('b', null, 'It starts here'), ' ', linkLine(names, cause).what) : null,
-    of ? null : h('p.worth', { 'data-t': 'one-more' }, '1 more there gives ', sign(goodSign(env.scenario, c.oneMore.good)), h('b', null, goods(env, c.oneMore.worth, c.oneMore.good))),
     c.goesWithout.length === 0 ? null : [part('Who goes without', 'short'), h('ul.without', null, ...c.goesWithout.map((g) => h('li', null, sign(groupSign(env.scenario, g.group)), h('b', null, fig(g.short)), h('span.small', null, groupName(env, g.group)))))],
     c.remedies.length === 0 ? null : [part('What can be done', 'remedy'), remedyTiles(env, m, c, on, { x: 0, y: 0 })],
+    of ? null : h('p.worth', { 'data-t': 'one-more' }, '1 more there gives ', sign(goodSign(env.scenario, c.oneMore.good)), h('b', null, goods(env, c.oneMore.worth, c.oneMore.good))),
     ...restsLines(env, c.restsOn, on), ends(on));
 }
 
