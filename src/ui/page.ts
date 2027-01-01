@@ -173,7 +173,7 @@ function radial(env: Env, m: Model): VNode | null {
 
 /** First where a sheet is most often worked, so that a controller starts on the matter and not on a tab. */
 function opening(foci: readonly Focus[], underStrip: boolean): string | null {
-  return (foci.find((f) => f.y >= 100 && f.y < 900) ?? foci.find((f) => f.id !== 'close' && f.y < 900 && !(underStrip && f.y === 0)) ?? foci.find((f) => f.id !== 'close') ?? foci[0])?.id ?? null;
+  return (foci.find((f) => f.y >= 100 && f.y < 900) ?? foci.find((f) => f.id !== 'close' && f.y >= 0 && f.y < 900 && !(underStrip && f.y === 0)) ?? foci.find((f) => f.id !== 'close') ?? foci[0])?.id ?? null;
 }
 
 /** Hangs the pointer of "Show me how" on one cell, wherever on the page it is. */
