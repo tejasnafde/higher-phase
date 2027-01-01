@@ -11,7 +11,7 @@ export const SIGN_NAMES = {
   kit: 'Machine kit',
   steel: 'Steel',
   timetable: 'Timetable',
-  gang: 'Track gang',
+  gang: 'Track crews',
   crew: 'Unloading crew',
   seed: 'Seed',
   meals: 'Meals',
@@ -46,6 +46,13 @@ export const SIGN_NAMES = {
   year: 'Years',
   player: 'Players',
   globe: 'The whole world',
+  // Who works. Each is told apart by what is carried or worn, and never by a face.
+  labourer: 'Landless labourers', owner: 'Households with land', seasonal: 'Seasonal workers', settlement: 'Workers of the informal settlements', instructor: 'Instructors', fitter: 'Fitters', trainCrew: 'Train crews', cook: 'Kitchen crews',
+  // What is done, and what stands in the way.
+  harvest: 'Harvest', signature: 'Signature', appeal: 'Appeal', pause: 'Pause', go: 'Start', less: 'Less', limit: 'Limit', route: 'Route', closed: 'Line closed', idle: 'Idle',
+  heat: 'Heat', fog: 'Fog', flood: 'Flood on the line',
+  well: 'Well', dock: 'Dock', clinic: 'Clinic', power: 'Power', mine: 'Mine',
+  plan: 'Plan', minutes: 'Minutes',
 } as const;
 export type Sign = keyof typeof SIGN_NAMES;
 
@@ -122,11 +129,49 @@ const DRAWN: Record<Sign, () => VNode[]> = {
   // Two heads at one table.
   player: () => [ring(14, 13, 7.2), ring(34, 13, 7.2), ink('M2 36V28L7 22.5H21L23 25L25 22.5H41L46 28V36ZM2 39H46V45H2Z'), cut('M23 27H25V36H23Z')],
   globe: () => [ring(24, 24, 22.5), ring(24, 24, 18.5, 'cut'), ink('M4 22H44V26H4ZM22 4H26V44H22Z'), h('path', { class: 'line', d: 'M24 4C12 13 12 35 24 44M24 4C36 13 36 35 24 44' })],
+  // A hoe, its blade to the right.
+  labourer: () => [ring(15, 8.5, 5.8), ink('M7 16H23V34H19.8V47H16.1V34H13.9V47H10.2V34H7ZM23 18.5H33V23H23Z'), ink('M32 3H36.5V47H32ZM36.5 3H47V8L36.5 12.5Z')],
+  // Two people on their own furrows.
+  owner: () => [ring(14, 7, 5.4), ring(34, 7, 5.4), ink('M6.5 14H21.5V31H6.5ZM26.5 14H41.5V31H26.5Z'), ink('M1 34H47V38H1ZM1 48L7 41H13L9 48ZM16 48L19 41H25L24 48ZM31 48L29 41H35L39 48Z')],
+  // All one owns in a bundle on a stick.
+  seasonal: () => [ring(14, 10, 5.8), ink('M7 17.5H21V33L27 47H21.6L15.5 34.5L10 47H4.6L8.5 33Z'), ink('M18 26L16 22.5L33 12L35 15.5Z'), ring(37, 13, 9.5), ink('M34 2H40V6H34Z')],
+  // One in front of a house of sheet iron.
+  settlement: () => [ink('M17 17L47 9V14L44.5 14.7V46H19.5V21.4L17 22Z'), cut('M29 27H37.5V46H29ZM24 21.5H26V42H24ZM40.5 18H42.5V42H40.5Z'), cut('M1 47V22L5 17.5A8 8 0 1 1 19 17.5L23.5 22V47Z'), ring(12, 12.5, 5.6), ink('M4 20H20V36H17V47H13.4V36H10.6V47H7V36H4Z')],
+  instructor: () => [ink('M21 2H47V25H21Z'), cut('M25 6.5H37V9.5H25ZM25 12H33V15H25Z'), ring(11, 12, 5.8), ink('M3 19.5H19V37H15.8V47H12.1V37H9.9V47H6.2V37H3ZM18 19.5L38 15L39 18.5L19 25.5Z')],
+  // A spanner on the chest.
+  fitter: () => [ring(24, 9, 7.2), ink('M8 46V24L14 18H34L40 24V46Z'), cut('M15.5 39.5L25 30A6.5 6.5 0 0 1 33.5 22L30 25.8L32.4 28.2L36 24.6A6.5 6.5 0 0 1 28 33L18.6 42.6Z')],
+  // A cap with a peak, and a hand lamp.
+  trainCrew: () => [ink('M14.5 9.5V6L18 1H30L33.5 6V9.5H39V13H14.5Z'), ink('M17 14.5H31A7 7 0 0 1 17 14.5Z'), ink('M8 47V28L14 23H34L40 28V47Z'), ring(24, 35, 9, 'cut'), ring(24, 35, 5)],
+  cook: () => [ring(24, 12.5, 6.4), ink('M15 7.5A5 5 0 0 1 19.5 1H28.5A5 5 0 0 1 33 7.5Z'), ink('M8 47V27L14 21.5H34L40 27V47Z'), cut('M13.5 31.5H34.5C34.5 38 31 41.5 27.5 42.5V44.5H20.5V42.5C17 41.5 13.5 38 13.5 31.5ZM19 25H22V29.5H19ZM26 25H29V29.5H26Z')],
+  // A sickle round an ear.
+  harvest: () => [ink('M10 38C-2 18 13 0 38 2L46 7C25 6 14 18 19 34Z'), ink('M8.5 38.5L20.5 35L23.5 44L11.5 48Z'), ink('M34 12L38 17L34 22L30 17ZM35.3 31V27L40 22H45V25.5L40 31ZM32.7 31V27L28 22H23V25.5L28 31ZM32.4 32H35.6V47H32.4Z')],
+  signature: () => [ink('M36.5 1L47 11.5L23.5 35L10 38.5L13 24.5Z'), cut('M31.2 7.5L33.4 5.3L42.7 14.6L40.5 16.8Z'), ink('M2 42H46V46.5H2Z')],
+  // A paper held up so that all can see it.
+  appeal: () => [ink('M24 1H46V21H24Z'), cut('M28.5 5.5H41.5V8.5H28.5ZM28.5 11.5H37V14.5H28.5Z'), ring(13, 16, 5.8), ink('M5 47V24H21L28 18V23H33V21H33V27L22 36V47Z')],
+  pause: () => [ink('M7 4H20V44H7ZM28 4H41V44H28Z')],
+  go: () => [ink('M8 2L44 24L8 46Z')],
+  less: () => [ink('M17 2H31V19H43L24 38L5 19H17ZM4 41H44V46.5H4Z')],
+  limit: () => [ink('M2 2H46V9H2ZM24 12L41 29H31V46H17V29H7Z')],
+  route: () => [ring(9, 38, 7.5), ring(9, 38, 3, 'cut'), ring(39, 10, 7.5), ring(39, 10, 3, 'cut'), ink('M18 35H31V27H17V7H30V12.5H22.5V21.5H36.5V40.5H18Z')],
+  // A trestle across the rails.
+  closed: () => [ink('M2 7H46V21H2Z'), cut('M9 9.5H16L10.5 18.5H4.5ZM23 9.5H30L24.5 18.5H17.5ZM37 9.5H43.5L38.5 18.5H31.5Z'), ink('M8 21H13V35H8ZM35 21H40V35H35ZM0 37H48V41.5H0ZM6 41.5H11V47H6ZM21.5 41.5H26.5V47H21.5ZM37 41.5H42V47H37Z')],
+  idle: () => [h('path', { d: gear(24, 24, 16, 22) }), ring(24, 24, 7, 'cut'), cut('M0 36L36 0L48 12L12 48Z'), ink('M3 40.5L40.5 3L45 7.5L7.5 45Z')],
+  heat: () => [ring(24, 24, 10.5), ink('M21.5 1H26.5V10H21.5ZM21.5 38H26.5V47H21.5ZM1 21.5H10V26.5H1ZM38 21.5H47V26.5H38ZM6 9.5L9.5 6L15.8 12.3L12.3 15.8ZM32.2 35.7L35.7 32.2L42 38.5L38.5 42ZM38.5 6L42 9.5L35.7 15.8L32.2 12.3ZM12.3 32.2L15.8 35.7L9.5 42L6 38.5Z')],
+  fog: () => [ink('M8 5H46V11H8ZM2 16H34V22H2ZM12 27H47V33H12ZM3 38H38V44H3Z')],
+  flood: () => [ink('M2 4H46V10H2ZM8 10H13V17H8ZM21.5 10H26.5V17H21.5ZM35 10H40V17H35Z'), ink('M1 23L9 19L18 24L27 19L36 24L47 19V27L36 32L27 27L18 32L9 27L1 31ZM1 38L9 34L18 39L27 34L36 39L47 34V42L36 47L27 42L18 47L9 42L1 46Z')],
+  well: () => [ink('M2 27H46V33H42V47H6V33H2Z'), cut('M10 36H21V39H10ZM25 36H38V39H25ZM14 42H30V45H14Z'), ink('M24 1L31.5 12.5A8.8 8.8 0 1 1 16.5 12.5Z')],
+  dock: () => [ink('M6 9L15 2H19V9H46V15H19V38H10V15H2V9ZM38 15H41V22H38ZM33 22H46V31H33ZM1 40H47V46H1Z')],
+  clinic: () => [ink('M24 2L46 17V46H2V17Z'), cut('M20 18H28V25H35V33H28V40H20V33H13V25H20Z')],
+  power: () => [ink('M28 1L8 27H21L17 47L40 18H26Z')],
+  mine: () => [ink('M1 46V24A23 23 0 0 1 47 24V46H38V25A14 14 0 0 0 10 25V46Z'), ink('M14 27H34L31.5 38H16.5ZM12 43H36V47H12Z'), ring(20, 40.5, 2.8), ring(28, 40.5, 2.8)],
+  plan: () => [ink('M2 3H46V45H2Z'), cut('M6.5 15H17.5V21H6.5ZM21 15H30V21H21ZM33.5 15H42V21H33.5ZM6.5 25H17.5V31H6.5ZM21 25H30V31H21ZM6.5 35H17.5V41H6.5ZM33.5 35H42V41H33.5Z')],
+  // The book lies open.
+  minutes: () => [ink('M1 7C9 4 17 5 22.5 9V45C17 41 9 40 1 43ZM47 7C39 4 31 5 25.5 9V45C31 41 39 40 47 43Z'), cut('M5.5 14C10 13 14.5 13.6 18 15.5V19C14.5 17 10 16.5 5.5 17.5ZM5.5 24C10 23 14.5 23.6 18 25.5V29C14.5 27 10 26.5 5.5 27.5ZM42.5 14C38 13 33.5 13.6 30 15.5V19C33.5 17 38 16.5 42.5 17.5Z')],
 };
 
-/** A pictogram with its name. Inside another drawing it takes a place and a size. */
+/** A pictogram with its name for a screen reader. No `title`: the browser would show a tooltip of its own over ours. Inside another drawing it takes a place and a size. */
 export function sign(what: Sign, at: { x: number; y: number; size: number } | null = null): VNode {
-  return h('svg.pic', { viewBox: '0 0 48 48', role: 'img', 'aria-label': SIGN_NAMES[what], ...(at ? { x: at.x, y: at.y, width: at.size, height: at.size } : {}) }, at ? null : h('title', null, SIGN_NAMES[what]), ...DRAWN[what]());
+  return h('svg.pic', { viewBox: '0 0 48 48', role: 'img', 'aria-label': SIGN_NAMES[what], ...(at ? { x: at.x, y: at.y, width: at.size, height: at.size } : {}) }, ...DRAWN[what]());
 }
 
 /** What each delegation gives, the main thing first. It says in pictures what `SeatDef.gives` says in words. */
@@ -164,4 +209,4 @@ const TERM_SIGNS: Partial<Record<string, Sign>> = {
   grain: 'grain', meals: 'meals', kits: 'kit', freight: 'freight', seats: 'seats', trained: 'trained', groundwater: 'water', seed: 'seed', round: 'round', load: 'freight', crew: 'crew', shift: 'shifts', week: 'shifts', unpaid: 'home', delegation: 'people', stored: 'store', short: 'warn',
   forecast: 'rain', emergency: 'warn', order: 'freight', compulsory: 'order', train: 'freight', line: 'rail', loading: 'freight', request: 'ask', 'take-down': 'down', 'line-work': 'rail', repair: 'gang', 'crop-choice': 'fields', training: 'school', ready: 'people',
 };
-export const termSign = (ref: string): Sign | null => TERM_SIGNS[ref.split(':')[0]!] ?? null;
+export const termSign = (ref: string): Sign | null => { const [key = '', of = ''] = ref.split(':'); return key === 'build' ? MENU_SIGNS[of as Menu] ?? null : TERM_SIGNS[key] ?? null; };

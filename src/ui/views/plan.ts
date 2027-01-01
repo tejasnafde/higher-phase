@@ -241,7 +241,7 @@ export function runRow(env: Game, site: number, process: number, byRound: readon
       return open ? edited('td.n.edit', { class: v !== was[i] ? 'changed' : '' }, {
         id: `runs:${site}:${process}:${i}`, x: 40 + i * 6, y, hint: p.note || 'How many times this work is done in the round.', target: { kind: 'site', site: s.id },
         adjust: (mm, n, large) => lay(mm, env, { type: 'setRuns', site: s.id, process: p.id, byRound: byRound.map((b, at) => (at === i ? stepped(b, n, large, 1, 4) : b)) }),
-      }, on, fig(v)) : h('td.off', { title: 'Out of season', 'aria-label': 'Out of season' });
+      }, on, fig(v)) : h('td.off', { 'aria-label': 'Out of season' });
     }), h('td.n', null, fig(sum(byRound))), h('td.standing', null, ''));
 }
 

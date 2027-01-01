@@ -109,7 +109,7 @@ function tick(now: number): void {
     const env: Pick<Env, 'findScenario' | 'scenarioKeys' | 'update'> = {
       findScenario, scenarioKeys: SCENARIOS.map((s) => s.key),
     };
-    patch(ui, 0, null, titleScreen(env as Env, openingModel(), 'solo'));
+    patch(ui, 0, null, titleScreen(env as Env, openingModel(), 'new'));
   }
   requestAnimationFrame(tick);
 }

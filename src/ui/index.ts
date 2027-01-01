@@ -8,7 +8,7 @@ import { patch } from './dom';
 import { cards, stalls } from './look';
 import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model, type Settings } from './model';
 import { alertsOf, pins, type Alarm } from './alerts';
-import { besideOf, boxOf, cardAt, type Box } from './aside';
+import { besideOf, boxOf, cardAt, NEAR, type Box } from './aside';
 import { noticed, secretary } from './adviser';
 import { buildRows, cellsOf, ownStretches, whatOf } from './ground';
 import { kitProjects, lookAgain } from './modes';
@@ -17,7 +17,7 @@ import { readSaves, readSettings, rowOf, writeSaves, writeSettings } from './sav
 import { addNews, newsOf } from './news';
 import { step } from './step';
 import { refOf } from './reasons';
-import { keyed, rest, straying, tipViews, type Over } from './tips';
+import { alike, attend, attentive, bridged, keyed, NOTHING, rest, silenced, tipViews, type Attention, type Over } from './tips';
 import { PROBLEM, REFUSED, UPDATE } from './words';
 import { h, type VNode } from './vnode';
 import './ui.css';
@@ -69,9 +69,6 @@ function handLights(e: Game, m: Model, on: string | null): { target: Target; rea
 /** Frames that a thing in the hand must rest before the simulation is asked about it. So no frame of a movement waits for the answer. */
 const CALM = 6;
 
-/** The pointer is over nothing that can be explained. */
-const NOTHING: Over = { depth: 0, at: null, ref: null };
-
 export const createUi: CreateUi = (root, deps): GameUi => {
   const { input } = deps;
   const view: ViewState = { scale: 'district', focus: null, selection: null, highlights: [], overlay: 'none', nudge: { x: 0, y: 0, zoom: 0, turn: 0 }, mode: { kind: 'inspect' }, alerts: [], covered: { left: 0, top: 0, right: 0, bottom: 0 }, still: false };
@@ -105,9 +102,10 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   let laid: VNode | null = null;
   /** The page they were opened on. */
   let laidOn = '';
-  /** What the pointer is over, how long it has rested there, and how long an open tooltip has been left alone. */
-  let over: Over = NOTHING;
-  const pointer = { rested: 0, away: 0, looked: '', drawn: 0, /** Closed or pressed here: nothing opens until the pointer has been elsewhere. */ quiet: '' };
+  /** What the pointer is over and how long it has rested there, what was looked at last, and how often the page was drawn. */
+  let pointer: Attention = attentive(cursor);
+  let looked = '';
+  let drawn = 0;
   let dirty = true;
   let disposed = false;
   let toldContext = '';
@@ -426,17 +424,11 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   /** What a resting pointer opens, and what closes when it has gone. */
   function point(dt: number): void {
     const may = input.device === 'mouse' && !model.radial && !model.held && !model.shown && model.mode.kind === 'inspect' && model.panels[model.panels.length - 1]?.kind !== 'typing';
-    if (!may) { over = NOTHING; pointer.looked = ''; return; }
-    const spot = `${cursor.x}:${cursor.y}:${pointer.drawn}`;
-    if (spot !== pointer.looked) {
-      pointer.looked = spot;
-      const now = tipAt(cursor);
-      if (now.at !== over.at || now.depth !== over.depth) pointer.rested = 0;
-      over = now;
-      if (`${over.depth}${over.at}` !== pointer.quiet) pointer.quiet = '';
-    }
-    pointer.rested = pointer.quiet === '' ? pointer.rested + dt : 0;
-    pointer.away = straying(model.tips, over) ? pointer.away + dt : 0;
+    if (!may) { pointer = { ...pointer, over: NOTHING, rested: 0 }; looked = ''; return; }
+    const spot = `${cursor.x}:${cursor.y}:${drawn}`;
+    const over = spot === looked ? pointer.over : alike(env(), model, bridged(tipAt(cursor), cursor, [...host.querySelectorAll('.tip')].map(boxAt), NEAR + 1), page?.all ?? []);
+    looked = spot;
+    pointer = attend(pointer, over, cursor, model.tips, dt);
     const tips = rest(model.tips, over, pointer);
     if (tips === model.tips) return;
     const before = model;
@@ -447,6 +439,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   function draw(): void {
     const here = `${placeOf(model)}:${model.radial === null}`;
     if (here !== laidOn && model.tips.length > 0) model = { ...model, tips: [] };
+    // Another page under a mouse that lies still is not a question.
+    if (here !== laidOn) pointer = { ...pointer, still: cursor };
     laidOn = here;
     const e = env();
     page = buildPage(e, model);
@@ -455,12 +449,14 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     const layer = layerOf(e);
     patch(host, 1, laid, layer);
     laid = layer;
-    pointer.drawn += 1;
+    drawn += 1;
     dirty = false;
     if (model.settings !== written.settings || model.setup.name !== written.name) { written = { settings: model.settings, name: model.setup.name }; writeSettings(written.settings, written.name); }
     // A place remembers the cell it opened on, so that the first move starts from what is lit.
     if (page.on && model.focus[page.place] !== page.on.id) model = { ...model, focus: { ...model.focus, [page.place]: page.on.id } };
-    (keyed(model) ? anchor(model.tips[0]!.at) : host.querySelector('.cell.on'))?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // The keys bring what they stand on into sight. A mouse is there already, and a list that moved under it would change what it points at.
+    if (keyed(model)) anchor(model.tips[0]!.at)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    else if (input.device !== 'mouse') host.querySelector('.cell.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const field = host.querySelector<HTMLInputElement>('input.typed');
     if (field && document.activeElement !== field && deps.input.device !== 'gamepad') field.focus();
     const typing = model.panels[model.panels.length - 1];
@@ -499,7 +495,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (intents.some((i) => i.type === 'pointerMove') && (model.mode.kind === 'line' || model.mode.kind === 'build')) still = 0;
       const r = step(model, intents, env());
       model = r.model;
-      if ((before.tips.length > 0 && model.tips.length === 0) || intents.some((i) => i.type === 'pointerDown')) { over = tipAt(r.cursor); pointer.quiet = `${over.depth}${over.at}`; }
+      if ((before.tips.length > 0 && model.tips.length === 0) || intents.some((i) => i.type === 'pointerDown')) pointer = silenced(pointer, tipAt(r.cursor));
       if (keyed(model) && model.tips[0] !== before.tips[0]) anchor(model.tips[0]!.at)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (model.mode !== before.mode) still = 0;
       if (r.cursor.x !== cursor.x || r.cursor.y !== cursor.y) { cursor = r.cursor; dirty ||= model.screen === 'map' && input.device !== 'mouse'; input.setCursor?.(cursor); }

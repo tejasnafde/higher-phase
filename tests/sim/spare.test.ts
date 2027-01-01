@@ -45,7 +45,7 @@ describe('sending grain on', () => {
     g.round();
     expect(sent(g)).toBe(fx(1));
   });
-  it('is for the council of the Plain to settle, within the slots of the line', () => {
+  it('is for the council of Punjab to settle, within the slots of the line', () => {
     const g = ground(5, 12);
     expect(set(g, 'cities', 1, SEAT.harbour)).toBe('notYourSeat');
     expect(set(g, 'cities', 3)).toBe('badAmount');

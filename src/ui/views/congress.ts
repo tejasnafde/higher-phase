@@ -45,7 +45,7 @@ function lineCell(env: Game, on: string | null): VNode | null {
 function disputeLine(env: Game, c: CongressState): VNode | null {
   if (!c.dispute || c.stage === 'dispute' || c.stage === 'readback') return null;
   return h('p.before', null, h('span', null, 'In dispute'), h('b', null, orderTitle(env, c.dispute.order)),
-    c.dispute.region !== null && c.dispute.dueRound !== null ? `, which threatens ${regionName(env, c.dispute.region)} in ${roundName(env.scenario.length, c.dispute.dueRound)}` : '');
+    c.dispute.region !== null && c.dispute.dueRound !== null ? `. ${regionName(env, c.dispute.region)} may go short in ${roundName(env.scenario.length, c.dispute.dueRound)}` : '');
 }
 
 function promise(env: Game, p: PledgeState): VNode[] {
@@ -56,11 +56,11 @@ const STATUS = { open: 'Open', kept: 'Kept', missed: 'Missed', madeGood: 'Made g
 function readback(env: Game, m: Model, c: CongressState, on: string | null): VNode {
   const rows = c.readback.map((r) => ({ r, p: env.state.pledges.find((p) => p.id === r.pledge) })).filter((x) => x.p !== undefined);
   return h('div', null,
-    rows.length === 0 ? h('p.plain', null, 'No promise was due since the last session. Below is what was sent and received.') : h('table.readback', null,
+    rows.length === 0 ? h('p.plain', null, 'No promise fell due since the last session.') : h('table.readback', null,
       h('thead', null, h('tr', null, ...['Promise', 'What', 'Due', 'If missed', 'Received', ''].map((x) => h('th', x === 'Promise' ? { 'data-t': 'promise' } : null, x)))),
       h('tbody', null, ...rows.map(({ r, p }) => h('tr', { class: r.kept ? '' : 'missed' }, ...promise(env, p!), h('td.n', null, fig(r.received)), h('td.verdict', null, r.kept ? 'Kept' : 'Missed'))))),
     receipts(env),
-    c.audit.length === 0 ? null : h('table.readback', null, h('thead', null, h('tr', null, h('th', { 'data-t': 'emergency' }, 'Emergency powers'), h('th', null, 'What is still being done'), h('th', null, ''))),
+    c.audit.length === 0 ? null : h('table.readback', null, h('thead', null, h('tr', null, h('th', { 'data-t': 'emergency' }, 'Emergency powers'), h('th', null, 'Still in use for'), h('th', null, ''))),
       h('tbody', null, ...c.audit.map((a) => h('tr', { class: a.retired ? '' : 'missed' }, h('td', null, a.power !== null ? env.scenario.powers[a.power]?.name : env.state.forces.find((f) => f.id === a.force)?.name),
         h('td', null, a.stillDone.length === 0 ? 'Nothing' : list(a.stillDone.map(functionWord))), h('td.verdict', null, a.retired ? 'Ended' : 'Not ended'))))),
     appeals(env, m, c, on));
@@ -84,33 +84,33 @@ function appeals(env: Game, _m: Model, c: CongressState | null, on: string | nul
   const waiting = c?.appeals ?? [];
   const mine = env.state.orders.filter((o) => o.status !== 'ended' && !waiting.some((a) => a.seat === env.seat && 'order' in a.about && a.about.order === o.id) && (o.lastRound === null || o.lastRound >= env.state.clock.round));
   return h('div.floor', null, h('h3', { 'data-t': 'appeal' }, 'Appeals'),
-    ...waiting.map((a) => h('p', null, h('b', null, seatName(env, a.seat)), `: ${about(env, a.about)}`, h('small', null, a.first ? ' is heard first, because a promise to it was missed' : ` made in ${roundName(env.scenario.length, a.round)}`), c?.appeal === a.id ? h('em', null, ' being heard now') : null)),
+    ...waiting.map((a) => h('p', null, h('b', null, seatName(env, a.seat)), `: ${about(env, a.about)}`, h('small', null, a.first ? ', heard first because a promise to it was missed' : `, made in ${roundName(env.scenario.length, a.round)}`), c?.appeal === a.id ? h('em', null, '. Heard now') : null)),
     waiting.length === 0 ? h('p', null, 'No appeal is waiting.') : null,
     env.seat === null ? null : h('div.row', null, ...mine.slice(0, 6).map((o, n) => cell('div.button', null, {
-      id: `appeal:${o.id}`, x: 20 + (n % 3) * 20, y: 300 + Math.floor(n / 3), hint: 'The Congress hears one appeal a session, the oldest first.', target: { kind: 'order', order: o.id },
-      confirm: (mm) => send(mm, env, [{ type: 'appeal', about: { order: o.id } }], { notice: 'Your appeal is in. The Congress hears the oldest first.' }),
+      id: `appeal:${o.id}`, x: 20 + (n % 3) * 20, y: 300 + Math.floor(n / 3), hint: 'Asks the Congress to take up this order. It hears one appeal a session, the oldest first.', target: { kind: 'order', order: o.id },
+      confirm: (mm) => send(mm, env, [{ type: 'appeal', about: { order: o.id } }], { notice: 'Your appeal is entered. The Congress hears the oldest first.' }),
     }, on, `Appeal: ${o.title}`))));
 }
 
 /** Shows the ground an order is about, with the hall put aside. */
 const where = (env: Game, order: OrderId, id: string, x: number, y: number, on: string | null): VNode =>
-  button('Show it on the map', { id, x, y, hint: 'Shows the place. Press any button to come back to the Congress.', target: { kind: 'order', order }, confirm: (m) => showOnMap(m, env, { kind: 'order', order }) }, on);
+  button('Show on the map', { id, x, y, hint: 'Shows the place this order is about. Any button returns to the Congress.', target: { kind: 'order', order }, confirm: (m) => showOnMap(m, env, { kind: 'order', order }) }, on);
 /** The order a draft changes first, so that its cells can show the place as well. */
 const subjectOf = (t: DraftTerms | undefined): { target?: Target } => { const order = t?.changes.find((c) => c.order !== null)?.order ?? null; return order === null ? {} : { target: { kind: 'order', order } }; };
 
 function dispute(env: Game, m: Model, c: CongressState, on: string | null): VNode {
   const d = c.dispute;
   const o = d ? env.state.orders.find((x) => x.id === d.order) : undefined;
-  if (!d || !o) return h('div', null, h('p.plain', null, 'No order is in dispute. All orders run as they are.'), appeals(env, m, c, on));
+  if (!d || !o) return h('div', null, h('p.plain', null, 'No order is in dispute. Every order continues as it is.'), appeals(env, m, c, on));
   return h('div', null, h('div.disputed', { 'data-t': 'dispute' },
     h('h3', null, o.title),
     h('p', null, termsLine(env, o.terms), '.'),
     h('table.facts', null, h('tbody', null,
-      h('tr', null, h('th', null, 'Given by'), h('td', null, seatName(env, o.giver))),
-      h('tr', null, h('th', null, 'Owed to'), h('td', null, o.recipient === null ? 'nobody yet' : seatName(env, o.recipient))),
-      h('tr', null, h('th', null, 'It runs because of'), h('td', null, { compulsory: 'compulsion', emergency: 'an emergency power', voluntary: 'the giver\'s signature', pledged: 'a promise', adopted: 'a vote of the Congress' }[o.basis])),
-      h('tr', null, h('th', null, 'Who may go without'), h('td', null, d.region === null ? 'nobody so far. It was chosen because it is due soonest' : `${regionName(env, d.region)}${d.dueRound === null ? '' : `, ${roundName(env.scenario.length, d.dueRound)}`}`)),
-      h('tr', null, h('th', null, 'Writes the first proposal'), h('td', null, h('b', null, seatName(env, d.affected)))))),
+      h('tr', null, h('th', null, 'Gives'), h('td', null, seatName(env, o.giver))),
+      h('tr', null, h('th', null, 'Receives'), h('td', null, o.recipient === null ? 'nobody yet' : seatName(env, o.recipient))),
+      h('tr', null, h('th', null, 'In force by'), h('td', null, { compulsory: 'Compulsion. The giver has not signed', emergency: 'An emergency power', voluntary: 'The giver\'s signature', pledged: 'A promise', adopted: 'A vote of the Congress' }[o.basis])),
+      h('tr', null, h('th', null, 'Who goes short'), h('td', null, d.region === null ? 'Nobody yet. This order is due soonest' : `${regionName(env, d.region)}${d.dueRound === null ? '' : `, ${roundName(env.scenario.length, d.dueRound)}`}`)),
+      h('tr', null, h('th', null, 'Proposes first'), h('td', null, h('b', null, seatName(env, d.affected)))))),
     where(env, o.id, 'where', 20, 200, on)),
   appeals(env, m, c, on));
 }
@@ -127,7 +127,7 @@ export function comparison(env: Game, cols: { title: Kid; c: Comparison | null; 
     const base = now && value(now, row);
     const unit = (c: Comparison, v: Fixed): string => (row === 'needsMissed' ? needUnit(env, v) : row === 'longestWeek' ? v === FIXED_ONE ? 'shift' : 'shifts' : row === 'carbon' ? carbonUnit(env)
       : c.reserves.length === 1 ? goods(env, v, c.reserves[0]!.good).replace(/^\S+ /, '') : 'in all');
-    return h('tr', { class: view === row ? 'view' : '' }, h('th', { 'data-t': ROW_TERMS[row] }, ROWS[row], view === row ? h('small', null, 'your line puts this first') : null), ...cols.map((x, n) => {
+    return h('tr', { class: view === row ? 'view' : '' }, h('th', { 'data-t': ROW_TERMS[row] }, ROWS[row], view === row ? h('small', null, 'first for your line') : null), ...cols.map((x, n) => {
       if (!x.c) return worked();
       const v = value(x.c, row);
       const d = (base === null ? 0 : v - base) as Fixed;
@@ -139,7 +139,7 @@ export function comparison(env: Game, cols: { title: Kid; c: Comparison | null; 
   return h('table.compare', null,
     h('thead', null, h('tr', null, h('th', null, `Over the next ${plural(env.scenario.rules.previewRounds, 'round')}`), ...cols.map((x, n) => h('th', n === 0 ? { 'data-t': 'no-change' } : null, x.mark ? h('small', null, x.mark) : null, x.title)))),
     h('tbody', null, line('needsMissed'), line('longestWeek'), line('reserves'), line('carbon'),
-      h('tr.loses', null, h('th', { 'data-t': 'longer' }, 'Whose week gets longer'), ...cols.map((x) => !x.c ? worked() : h('td', null, x.c.losesShift.length === 0 ? h('span.none', null, 'Nobody')
+      h('tr.loses', null, h('th', { 'data-t': 'longer' }, 'Longer weeks'), ...cols.map((x) => !x.c ? worked() : h('td', null, x.c.losesShift.length === 0 ? h('span.none', null, 'Nobody')
         : x.c.losesShift.map((l) => h('div.longer', null, h('b.big', null, signedShifts(l.shifts)), h('span.unit', null, l.shifts === FIXED_ONE ? ' shift a week' : ' shifts a week'), h('p', null, `${groupName(env, l.group)}, ${l.sex}`)))))),
       focusCells ? h('tr.acts', null, h('th', null, ''), ...cols.map((_, n) => h('td', null, focusCells(n)))) : null));
 }
@@ -154,7 +154,7 @@ const signedShifts = (v: Fixed): string => `+${fig(v)}`;
 
 const columns = (env: Game, c: CongressState): { title: Kid; c: Comparison | null; mark?: string; draft: DraftState | null }[] => [
   { title: 'No change', c: compare(env, null), draft: null },
-  ...c.drafts.map((d) => ({ title: d.terms.title, c: d.comparison, draft: d, mark: `${d.role === 'repair' ? 'First proposal' : 'Alternative'}, ${seatName(env, d.sponsor)}, version ${d.version}` })),
+  ...c.drafts.map((d) => ({ title: d.terms.title, c: d.comparison, draft: d, mark: `${d.role === 'repair' ? 'First proposal' : 'Alternative'} by ${seatName(env, d.sponsor)}, version ${d.version}` })),
 ];
 
 /** Councils that a version of a draft still needs. */
@@ -172,47 +172,48 @@ function drafts(env: Game, m: Model, c: CongressState, on: string | null): VNode
     comparison(env, cols, (n) => {
       const d = cols[n]!.draft;
       if (!d) return canTable && !mine ? button(role === 'repair' ? 'Write the first proposal' : 'Write an alternative', {
-        id: 'table', x: 20, y: 200, hint: role === 'repair' ? 'The order affects your delegation, so you write the first proposal.' : 'Any delegation may write one alternative.',
+        id: 'table', x: 20, y: 200, hint: role === 'repair' ? 'The order in dispute affects your delegation, so you propose first.' : 'Each delegation may write one alternative to the first proposal.',
         confirm: (mm) => openPanel(mm, { kind: 'draft', role, terms: firstDraft(env, c) }),
       }, on, 'strong') : null;
       const signs = env.seat !== null && asked(d.terms).includes(env.seat);
       const signed = env.seat !== null && d.signedBy.includes(env.seat);
       return h('div.stack', null,
-        signs ? button(signed ? 'You have signed' : `Sign what version ${d.version} asks of you`, {
-          id: `sign:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 200, hint: 'A proposal is dropped before the vote unless every delegation it asks more of has signed.',
+        signs ? button(signed ? 'Signed' : `Sign version ${d.version}`, {
+          id: `sign:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 200, hint: 'This proposal asks more of your delegation. Without your signature it is dropped before the vote.',
           confirm: (mm) => (signed ? { model: mm } : send(mm, env, [{ type: 'signBurden', draft: d.id, version: d.version }], { notice: `Signed: version ${d.version}.` })),
         }, on, signed ? 'done' : 'strong') : null,
-        amend && env.seat !== null ? button(left > 0 ? 'Offer an amendment' : 'Your amendment is in', {
-          id: `amend:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 201, hint: 'Change one order and what is given in return for it.',
-          confirm: (mm) => (left > 0 ? openPanel(mm, { kind: 'amend', draft: d.id, version: d.version, terms: firstAmendment(env, d) }) : refuse(mm, 'Your delegation has used its amendments for this session.')),
+        amend && env.seat !== null ? button(left > 0 ? 'Offer an amendment' : 'Amendment offered', {
+          id: `amend:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 201, hint: 'Changes one order in this proposal, and what is given in return.',
+          confirm: (mm) => (left > 0 ? openPanel(mm, { kind: 'amend', draft: d.id, version: d.version, terms: firstAmendment(env, d) }) : refuse(mm, 'Your delegation has no amendment left this session.')),
         }, on) : null,
-        !amend && env.seat !== null && d.role === 'alternative' && d.sponsor !== env.seat ? button(d.endorsedBy.includes(env.seat) ? 'You support it' : 'Support it', {
-          id: `endorse:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 201, hint: 'If there are several alternatives, the one with most support goes to the vote.',
+        !amend && env.seat !== null && d.role === 'alternative' && d.sponsor !== env.seat ? button(d.endorsedBy.includes(env.seat) ? 'Supported' : 'Support it', {
+          id: `endorse:${d.id}`, ...subjectOf(d.terms), x: 20 + n * 25, y: 201, hint: 'Of several alternatives, the one with most support goes to the vote.',
           confirm: (mm) => (d.endorsedBy.includes(env.seat!) ? { model: mm } : send(mm, env, [{ type: 'endorseDraft', draft: d.id }])),
         }, on) : null);
     }),
     h('div.texts', null, ...c.drafts.map((d, n) => draftText(env, d, n, on))),
-    c.amendments.length === 0 ? null : h('div.amendments', null, h('h3', { 'data-t': 'amendment' }, 'Amendments offered'), ...c.amendments.map((a, n) => {
+    c.amendments.length === 0 ? null : h('div.amendments', null, h('h3', { 'data-t': 'amendment' }, 'Amendments'), ...c.amendments.map((a, n) => {
       const d = c.drafts.find((x) => x.id === a.draft);
       const answers = d?.sponsor === env.seat && a.answer === 'open';
-      return h('div.amendment', { class: a.answer }, h('p', null, h('b', null, seatName(env, a.seat)), ` to "${d?.terms.title ?? ''}", version ${a.version}: `, amendmentLine(env, a.terms), h('em', null, { open: ' Waiting for the sponsor\'s answer.', accepted: ' Accepted.', declined: ' Declined.' }[a.answer])),
+      return h('div.amendment', { class: a.answer }, h('p', null, h('b', null, seatName(env, a.seat)), ` to "${d?.terms.title ?? ''}", version ${a.version}: `, amendmentLine(env, a.terms), h('em', null, { open: ' No answer yet.', accepted: ' Accepted.', declined: ' Refused.' }[a.answer])),
         answers ? h('div.row', null,
-          button('Accept', { id: `accept:${a.id}`, x: 20, y: 220 + n, hint: 'The proposal becomes a new version. Everyone who signed must sign again.', confirm: (mm) => answer(mm, env, a.id, true) }, on, 'strong'),
-          button('Decline', { id: `decline:${a.id}`, x: 40, y: 220 + n, confirm: (mm) => answer(mm, env, a.id, false) }, on)) : null);
+          button('Accept', { id: `accept:${a.id}`, x: 20, y: 220 + n, hint: 'The proposal becomes a new version. Every delegation that signed must sign again.', confirm: (mm) => answer(mm, env, a.id, true) }, on, 'strong'),
+          button('Refuse', { id: `decline:${a.id}`, x: 40, y: 220 + n, confirm: (mm) => answer(mm, env, a.id, false) }, on)) : null);
     })),
     c.drafts.length > 0 ? botsLine(env, c, null, on) : null);
 }
 const answer = (m: Model, env: Game, amendment: AmendmentId, accept: boolean): Result =>
-  send(m, env, [{ type: 'answerAmendment', amendment, accept }], { notice: accept ? 'Accepted. The new version needs every signature again.' : 'Declined.' });
+  send(m, env, [{ type: 'answerAmendment', amendment, accept }], { notice: accept ? 'Accepted. The new version needs every signature again.' : 'Refused.' });
 
 export function changeLine(env: Game, c: OrderChange): string {
   const name = c.order === null ? 'A new order' : orderTitle(env, c.order);
-  return c.terms === null ? `${name} is ended.` : `${name}: ${termsLine(env, c.terms)}.`;
+  const from = roundName(env.scenario.length, c.firstRound);
+  return c.terms === null ? `${name} ends from ${from}.` : `${name}, from ${from}: ${termsLine(env, c.terms)}.`;
 }
-export const burdenLine = (env: Game, b: Burden): string => `${b.group === null ? 'The whole region' : groupName(env, b.group)}: ${[
-  ...(b.shifts > 0 ? [`${fig(b.shifts)} shifts a week`] : []), ...b.goods.map((q) => goods(env, q.amount, q.good)),
-].join(' and ') || 'no new shifts'}`;
-const pledgeLine = (env: Game, p: PledgeTerms): string => `${seatName(env, p.giver)} promises ${seatName(env, p.recipient)} ${uncap(thingLine(env, p.thing))} by ${roundName(env.scenario.length, p.dueRound)}. If not: ${uncap(fallbackLine(env, p.fallback))}.`;
+export const burdenLine = (env: Game, b: Burden): string => `${b.group === null ? 'The whole district' : groupName(env, b.group)}: ${[
+  ...(b.shifts > 0 ? [`${fig(b.shifts)} shifts a week more`] : []), ...b.goods.map((q) => `${goods(env, q.amount, q.good)} more`),
+].join(' and ') || 'nothing more'}`;
+const pledgeLine = (env: Game, p: PledgeTerms): string => `${seatName(env, p.giver)} promises ${seatName(env, p.recipient)} ${uncap(thingLine(env, p.thing))} by ${roundName(env.scenario.length, p.dueRound)}. If it is missed: ${uncap(fallbackLine(env, p.fallback))}.`;
 export const amendmentLine = (env: Game, t: AmendmentTerms): string => [t.change ? changeLine(env, t.change) : '', ...t.burdens.map((b) => `${seatName(env, b.seat)} is asked for more. ${burdenLine(env, b)}.`), ...t.pledges.map((p) => pledgeLine(env, p))].filter(Boolean).join(' ');
 
 function draftText(env: Game, d: DraftState, n: number, on: string | null): VNode {
@@ -228,14 +229,14 @@ function botsLine(env: Game, c: CongressState, hypothetical: { draft: DraftId; t
   const bots = env.state.seats.filter((s) => s.control !== 'player' && s.votes);
   if (bots.length === 0) return null;
   const which = c.stage === 'finalVote' || c.drafts.length < 2 ? 'finalVote' : 'draftVote';
-  return h('table.bots', null, h('thead', null, h('tr', null, h('th', { colspan: 3, 'data-t': 'bot-vote' }, hypothetical ? 'How the bots would vote if this amendment is accepted' : 'How the bots would vote now'))),
+  return h('table.bots', null, h('thead', null, h('tr', null, h('th', { colspan: 3, 'data-t': 'bot-vote' }, hypothetical ? 'Bot votes if amended' : 'Bot votes now'))),
     h('tbody', null, ...bots.map((s, n) => {
       const v = voteIf(env, s.id, which, hypothetical?.draft ?? null, hypothetical?.terms ?? null);
       return h('tr', null, cell('th', null, { id: `bot:${s.id}`, x: 45, y: 40 + (hypothetical ? 0 : 200) + n, hint: 'A bot compares the choices row by row, in the order its line ranks the rows. The first row that differs decides its vote.' }, on, seatName(env, s.id)), ...(v ? [h('td', null, choiceName(c, v.choice, which)), h('td', null, reasonLine(v.reason))] : [worked(), h('td', null)]));
     })));
 }
 const choiceName = (c: CongressState, id: DraftId | null, which: 'draftVote' | 'finalVote'): string =>
-  (id === null ? (which === 'draftVote' ? 'Neither proposal' : 'No change') : c.drafts.find((d) => d.id === id)?.terms.title ?? 'A proposal that was dropped');
+  (id === null ? (which === 'draftVote' ? 'Neither proposal' : 'No change') : c.drafts.find((d) => d.id === id)?.terms.title ?? 'A dropped proposal');
 
 function ballot(env: Game, m: Model, c: CongressState, on: string | null): VNode {
   const which = c.stage === 'draftVote' ? 'draftVote' : 'finalVote';
@@ -250,13 +251,13 @@ function ballot(env: Game, m: Model, c: CongressState, on: string | null): VNode
       const chosen = mine !== undefined && mine.choice === id;
       const votes = c.ballots.filter((b) => b.ballot === which && b.choice === id);
       return cell('div.option', { class: chosen ? 'chosen' : '' }, {
-        id: `vote:${id ?? 'none'}`, ...subjectOf(c.drafts.find((d) => d.id === id)?.terms), x: 20 + n * 25, y: 200, hint: may ? 'Voting also marks you ready.' : 'Your delegation can speak here and has no vote.',
+        id: `vote:${id ?? 'none'}`, ...subjectOf(c.drafts.find((d) => d.id === id)?.terms), x: 20 + n * 25, y: 200, hint: may ? 'Casts your delegation\'s one vote for this. It also marks you ready.' : 'Your delegation can speak here and has no vote.',
         confirm: (mm) => (may ? { ...send(mm, env, [{ type: 'vote', ballot: which, choice: id }], { notice: 'Your vote is cast.' }), sound: 'ballot' } : refuse(mm, 'Your delegation can speak here and has no vote.')),
       }, on, h('svg.box', { viewBox: '0 0 40 40', width: 40, height: 40, 'aria-hidden': 'true' }, h('rect', { x: 2, y: 2, width: 36, height: 36 }), chosen ? h('path', { d: 'M6 34 L34 6' }) : null),
-      h('b', null, choiceName(c, id, which)), h('p.voters', null, votes.length === 0 ? 'No vote yet' : list(votes.map((v) => seatName(env, v.seat)))));
+      h('b', null, choiceName(c, id, which)), h('p.voters', null, votes.length === 0 ? 'No votes yet' : list(votes.map((v) => seatName(env, v.seat)))));
     })),
-    h('p.plain', null, which === 'finalVote' ? `One vote for each delegation. The proposal is adopted with ${majority} votes of ${voters.length}. If it is not, the orders run as they are, no new building can start, and a delivery that was compulsory stays as it is.`
-      : `${plural(c.ballots.filter((b) => b.ballot === which).length, 'vote')} of ${voters.length} cast.`),
+    h('p.plain', null, which === 'finalVote' ? `Each delegation has one vote. ${majority} of ${voters.length} votes adopt the proposal. Otherwise every order continues as it is. A compulsory delivery stays compulsory. No new building can start until the next Congress adopts a proposal.`
+      : `The proposal with most votes goes to the final vote. ${plural(c.ballots.filter((b) => b.ballot === which).length, 'vote')} of ${voters.length} cast.`),
     comparison(env, cols),
     c.ballots.some((b) => b.ballot === which && b.reason !== null) ? h('table.bots', null, h('thead', null, h('tr', null, h('th', { colspan: 3 }, 'What decided it'))),
       h('tbody', null, ...c.ballots.filter((b) => b.ballot === which && b.reason !== null).map((b, n) => h('tr', null, cell('th', null, { id: `bot:${b.seat}`, x: 45, y: 240 + n, hint: 'The first row on which the choices differed, in the order its line ranks them.' }, on, seatName(env, b.seat)), h('td', null, choiceName(c, b.choice, which)), h('td', null, reasonLine(b.reason!)))))) : botsLine(env, c, null, on));
@@ -273,12 +274,12 @@ function between(env: Game, m: Model, on: string | null): VNode {
     if (at > env.state.clock.round) { next = at; break; }
   }
   return h('section.sheet.congress.between', { key: 'between' }, h('div.main', null,
-    caption(next === null ? 'No further session is planned' : `The Congress sits before ${roundName(l, next)}`, 'Until then promises stay in force, and you can appeal at any time.'),
+    caption(next === null ? 'The Congress does not meet again' : `The Congress meets before ${roundName(l, next)}`, 'Until then every promise holds. You can appeal at any time.'),
     h('h3', { 'data-t': 'promise' }, 'Promises'),
     env.state.pledges.length === 0 ? h('p.plain', null, 'No promise has been made. A promise names who gives, who receives, how much, by when, and what happens if it is missed.')
       : h('table.readback', null, h('thead', null, h('tr', null, ...['Promise', 'What', 'Due', 'If missed', 'Received', ''].map((x) => h('th', x === 'Promise' ? { 'data-t': 'promise' } : null, x)))), h('tbody', null, ...env.state.pledges.map((p, n) => h('tr', { class: p.status === 'missed' ? 'missed' : '' }, ...promise(env, p), h('td.n', null, fig(p.received)),
         p.status === 'open' || p.status === 'missed' ? (p.terms.recipient === env.seat ? cell('td.verdict.edit', null, {
-          id: `release:${p.id}`, x: 80, y: 200 + n, hint: 'It is owed to you, so only you can release it. Released, it no longer has to be kept.', confirm: (mm) => send(mm, env, [{ type: 'releasePledge', pledge: p.id }], { notice: 'The promise is released.' }),
+          id: `release:${p.id}`, x: 80, y: 200 + n, hint: 'It is owed to you, so only you can release it. A released promise need not be kept.', confirm: (mm) => send(mm, env, [{ type: 'releasePledge', pledge: p.id }], { notice: 'The promise is released.' }),
         }, on, `${STATUS[p.status]}. Release it`) : h('td.verdict', null, STATUS[p.status])) : h('td.verdict', null, STATUS[p.status]))))),
     forecasts(env, on),
     appeals(env, m, null, on)));
@@ -289,10 +290,10 @@ function forecasts(env: Game, on: string | null): VNode {
     : h('table.readback', null, h('tbody', null, ...env.state.theses.map((t, n) => h('tr', { class: t.verdict === 'refuted' ? 'missed' : '' }, h('td', null, h('b', null, seatName(env, t.seat))), h('td', null, thesisLine(env, t.terms)), h('td', null, cap(roundName(env.scenario.length, t.terms.dueRound))),
       t.verdict === 'open' && t.seat === env.seat ? cell('td.verdict.edit', null, {
         id: `correct:${t.id}`, x: 80, y: 250 + n, hint: 'The prediction stays on record, with your correction beside it.',
-        confirm: (mm) => send(mm, env, [{ type: 'correctThesis', thesis: t.id, text: 'We were wrong in this, and say so before it falls due.', saves: t.order }], { notice: 'The correction is in the minutes.' }),
+        confirm: (mm) => send(mm, env, [{ type: 'correctThesis', thesis: t.id, text: 'We were wrong about this, and we say so before the date.', saves: t.order }], { notice: 'The correction is in the minutes.' }),
       }, on, 'Open. Correct it in public') : h('td.verdict', null, cap(t.verdict)))))));
 }
-const thesisLine = (env: Game, t: ThesisTerms): string => `${measureLine(env, t.measure)}: ${t.change > 0 ? '+' : ''}${fig(t.change)}${t.protects ? `, without harm to: ${uncap(measureLine(env, t.protects))}` : ''}${t.forecastsFailure ? '. It predicts that the order will fail' : ''}`;
+const thesisLine = (env: Game, t: ThesisTerms): string => `${measureLine(env, t.measure)}: ${t.change > 0 ? '+' : ''}${fig(t.change)}${t.protects ? `, without harm to: ${uncap(measureLine(env, t.protects))}` : ''}${t.forecastsFailure ? '. It says the order will fail' : ''}`;
 
 // Writing a draft or an amendment.
 
@@ -400,7 +401,7 @@ function changeEditor(env: Game, x: OrderChange, on: string | null, y: number, s
 function pledgeEditor(env: Game, p: PledgeTerms | undefined, on: string | null, y: number, set: (m: Model, p: PledgeTerms | null) => Result): VNode[] {
   const seats = env.state.seats.map((s) => s.id);
   const me = env.seat ?? seats[0]!;
-  if (!p) return [setting('In return', 'nothing is promised', { id: 'pledge', x: 0, y, hint: 'Add a promise to the delegations that are asked for more, or from them.', confirm: (mm) => set(mm, firstPledge(env, seats.find((s) => s !== me)!, me)), adjust: (mm) => set(mm, firstPledge(env, seats.find((s) => s !== me)!, me)) }, on)];
+  if (!p) return [setting('In return', 'nothing is promised', { id: 'pledge', x: 0, y, hint: 'Adds a promise: what one delegation owes another in return, and by when.', confirm: (mm) => set(mm, firstPledge(env, seats.find((s) => s !== me)!, me)), adjust: (mm) => set(mm, firstPledge(env, seats.find((s) => s !== me)!, me)) }, on)];
   const t = p.thing;
   const kind = t.kind === 'shifts' ? 'shifts' : 'goods';
   const renew = (giver: SeatId, recipient: SeatId, k: 'goods' | 'shifts' = kind): PledgeTerms => ({ ...p, giver, recipient, thing: thingOf(env, k, giver, recipient, amountOf(t)), fallback: { kind: 'firstAppeal' } });
@@ -430,10 +431,10 @@ export function draftPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'draft
     h('div.two', null,
       h('div', null, ...changeEditor(env, x, on, 0, (mm, c) => { const t = withChange(env, p.terms, c); return set(mm, { ...t, burdens: [...t.burdens, ...t.pledges.flatMap(burdenOfPledge)] }); }),
         ...pledgeEditor(env, pledge, on, 20, (mm, q) => set(mm, { ...p.terms, pledges: q ? [q] : [], burdens: [...own, ...(q ? burdenOfPledge(q) : [])] })),
-        h('h4', { 'data-t': 'burden' }, 'Who must sign'), h('ul.signatures', null, ...asked(p.terms).map((s) => h('li', null, h('b', null, seatName(env, s)), ` ${p.terms.burdens.filter((b) => b.seat === s).map((b) => burdenLine(env, b)).join('; ')}`)), asked(p.terms).length === 0 ? h('li', null, 'Nobody. It asks nothing new of anyone.') : null)),
+        h('h4', { 'data-t': 'burden' }, 'Who must sign'), h('ul.signatures', null, ...asked(p.terms).map((s) => h('li', null, h('b', null, seatName(env, s)), ` ${p.terms.burdens.filter((b) => b.seat === s).map((b) => burdenLine(env, b)).join('; ')}`)), asked(p.terms).length === 0 ? h('li', null, 'Nobody. It asks no delegation for more.') : null)),
       comparison(env, [{ title: 'No change', c: compare(env, null) }, { title: 'This proposal', c: compare(env, p.terms) }])),
-    h('div.row', null, button('Put it to the Congress', {
-      id: 'tabled', x: 0, y: 60, hint: 'Every delegation sees it from now on. Until now only you could.',
+    h('div.row', null, button('Put to the Congress', {
+      id: 'tabled', x: 0, y: 60, hint: 'Every delegation will see it and can vote on it. So far only you can see it.',
       confirm: (mm) => (ready ? send(mm, env, [{ type: 'tableDraft', role: p.role, draft: p.terms }], { close: true, notice: 'Your proposal is before the Congress.' }) : refuse(mm, 'Choose where the kit goes first.')),
     }, on, 'strong'), button('Cancel', { id: 'close', x: 30, y: 60, confirm: closePanel }, on)));
 }
@@ -457,9 +458,9 @@ export function amendPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'amend
     h('div', null, comparison(env, [{ title: 'No change', c: compare(env, null) }, { title: `Version ${d.version}`, c: d.comparison }, { title: 'As amended', c: compare(env, terms) }]),
       botsLine(env, c, { draft: d.id, terms }, on))),
     stale ? h('p.warn', null, `The proposal is now at version ${d.version}. Close this and start a new amendment.`) : null,
-    h('div.row', null, button('Offer it', {
-      id: 'offer', x: 0, y: 60, hint: 'The sponsor accepts or declines it. If accepted, every delegation it asks more of must sign.',
-      confirm: (mm) => (stale ? refuse(mm, 'The proposal has changed since you opened it.') : send(mm, env, [{ type: 'amend', draft: p.draft, version: p.version, amendment: p.terms }], { close: true, notice: 'Your amendment is with the sponsor.' })),
+    h('div.row', null, button('Offer the amendment', {
+      id: 'offer', x: 0, y: 60, hint: 'The delegation that wrote the proposal accepts or refuses it. If accepted, every delegation asked for more must sign.',
+      confirm: (mm) => (stale ? refuse(mm, 'The proposal has changed since you opened it.') : send(mm, env, [{ type: 'amend', draft: p.draft, version: p.version, amendment: p.terms }], { close: true, notice: 'Your amendment is offered. The delegation that wrote the proposal answers.' })),
     }, on, 'strong'), button('Cancel', { id: 'close', x: 30, y: 60, confirm: closePanel }, on)));
 }
 /** One object for one panel, so that its preview is worked once. */
@@ -481,7 +482,7 @@ export function linePanel(env: Game, m: Model, p: Extract<Panel, { kind: 'line' 
   return h('div.panel', { key: 'line' }, caption('Your line', 'A line is the argument your delegation makes in public about what to do first. It gives no bonus and has no cost.'),
     setting('The line', l.name, { id: 'line', x: 0, y: 0, ...choice(env.scenario.lines.map((x) => x.id), p.line, (mm, line) => changePanel(mm, { kind: 'line', line })) }, on),
     h('p.argument', null, l.argument), h('dl.facts', null, h('dt', null, 'Where kits should go'), h('dd', null, l.onKits), h('dt', null, 'What would change its mind'), h('dd', null, l.changesMindWhen)),
-    l.id === now.id ? h('p.plain', null, 'This is your line now.') : button('Change to this line', {
+    l.id === now.id ? h('p.plain', null, 'This is your line now.') : button('Take this line', {
       id: 'take', x: 0, y: 1, hint: open ? 'The change goes in the minutes. Your open predictions are still judged.' : 'You can change your line only while the Congress is in session.',
       confirm: (mm) => (open ? send(mm, env, [{ type: 'changeLine', line: l.id, reason: now.changesMindWhen }], { close: true, notice: 'Your line is changed. The minutes record it.' }) : refuse(mm, 'You can change your line only while the Congress is in session.')),
     }, on, 'strong'),

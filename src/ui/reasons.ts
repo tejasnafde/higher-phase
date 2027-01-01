@@ -21,6 +21,7 @@ import { effectLine } from './views/things';
 import { statusLine } from './views/legend';
 import { conditionLine } from './views/menus';
 import { basisWord, forced } from './views/plan';
+import { MENU_NAMES } from './views/strip';
 import type { Focus } from './vnode';
 import {
   cap, count, fallbackLine, fig, goodName, goods, goodsList, groupName, holderLine, kitOrCropReason, linkLine, list, orderTitle, pathName, peopleFed, plotName, plural, projectName, reasonLine, regionName, roman, roundName, serviceName,
@@ -45,7 +46,7 @@ function cardLines(c: Ctx, card: ShortageCard | undefined): string[] {
   const last = card.chain.length - 1;
   const rests = (card.restsOn ?? []).flatMap((r) => outlooks(c.env).filter((o) => o.now.condition === r.condition && o.now.round === r.round));
   return [
-    `${cap(goods(c.env, card.short, card.good))} ${mark('short', 'short')} at ${regionName(c.env, card.region)} ${at(c, card.round)}.`,
+    `${cap(goods(c.env, card.short, card.good))} ${mark('short', 'short')} in ${regionName(c.env, card.region)} ${at(c, card.round)}.`,
     ...card.chain.map((l, n) => { const x = linkLine(names, l); return `${n === last ? 'It starts here: ' : ''}${n === last ? uncap(x.what) : x.what}${x.figure ? `, ${x.figure}` : ''}.`; }).slice(-3),
     ...rests.slice(0, 1).map((o) => `This counts on the ${mark(`forecast:${o.key}`, 'forecast')} for ${whenOf(c.env, o.now.round)}: ${uncap(sayOf(o))}.`),
   ];
@@ -324,7 +325,7 @@ const NOW: Partial<Record<TermKey, (c: Ctx, a: number, b: number, d: number, res
 
   build: (c, _a, _b, _d, [menu]) => {
     const all = MENUS.includes(menu as Menu) && c.env.scenario.map && c.w.works ? buildRows(c.env, c.m, menu as Menu, null, groundUnder(c.env, c.env.cursor)) : [];
-    return { now: all.map((r) => `${r.name}: ${r.against === null ? 'it can be built here' : uncap(r.against)}.`) };
+    return { ...(menu !== undefined && menu in MENU_NAMES ? { title: MENU_NAMES[menu as Menu] } : {}), now: all.map((r) => `${r.name}: ${r.against === null ? 'it can be built here' : uncap(r.against)}.`) };
   },
   building: (c, id, _b, _d, [, type]) => {
     const { env, w } = c;
@@ -362,11 +363,11 @@ const NOW: Partial<Record<TermKey, (c: Ctx, a: number, b: number, d: number, res
     const v = kitValues(c.env)?.find((k) => k.site === site && k.technique === id);
     return { ...x, title: siteName(c.env, site), what: TERMS['kit-place'].what, now: [...(x.now ?? []), v ? `${mark('kit-worth', 'One more kit')} here: ${fig(v.needsMet)} needs met, ${fig(v.shifts)} shifts a week.` : null], then: TERMS['kit-place'].then };
   },
-  congress: (c) => { const x = c.env.state.congress; return { now: x ? [`Session ${x.session} is sitting: ${uncap(STAGES[x.stage].name)}.`] : [c.env.state.pledges.length === 0 ? 'No promise has been made yet.' : `${plural(c.env.state.pledges.filter((p) => p.status === 'open').length, 'promise')} still to be kept.`] }; },
+  congress: (c) => { const x = c.env.state.congress; return { now: x ? [`Session ${x.session} is meeting: ${uncap(STAGES[x.stage].name)}.`] : [c.env.state.pledges.length === 0 ? 'No promise has been made yet.' : `${plural(c.env.state.pledges.filter((p) => p.status === 'open').length, 'promise')} still to be kept.`] }; },
   stages: (c) => { const x = c.env.state.congress; return x ? { now: [`Now: ${uncap(STAGES[x.stage].name)}. ${STAGES[x.stage].task}`] } : {}; },
-  dispute: (c) => { const d = c.env.state.congress?.dispute; return { now: d ? [`${mark(`order:${d.order}`, orderTitle(c.env, d.order))}.`, d.region !== null && d.dueRound !== null ? `It threatens ${regionName(c.env, d.region)} ${at(c, d.dueRound)}.` : 'It threatens nobody yet. It is due soonest.', `${cap(theSeat(c.env, d.affected))} writes the first proposal.`] : [] }; },
+  dispute: (c) => { const d = c.env.state.congress?.dispute; return { now: d ? [`${mark(`order:${d.order}`, orderTitle(c.env, d.order))}.`, d.region !== null && d.dueRound !== null ? `${regionName(c.env, d.region)} may go short ${at(c, d.dueRound)}.` : 'Nobody goes short yet. This order is due soonest.', `${cap(theSeat(c.env, d.affected))} writes the first proposal.`] : [] }; },
   burden: (c, id) => { const d = c.env.state.congress?.drafts.find((x) => x.id === id); return d ? { now: d.terms.burdens.map((b) => `${cap(theSeat(c.env, b.seat))}: ${b.shifts > 0 ? `${fig(b.shifts)} shifts a week` : ''}${b.shifts > 0 && b.goods.length > 0 ? ' and ' : ''}${b.goods.length > 0 ? flow(c.env, b.goods) : ''}${b.shifts === 0 && b.goods.length === 0 ? 'no new shifts' : ''}, ${d.signedBy.includes(b.seat) ? 'signed' : 'not signed'}.`) } : {}; },
-  vote: (c) => { const n = c.env.state.seats.filter((s) => s.votes).length; return { now: [`${n} delegations have a vote. ${cap(count(((Math.floor(n / 2) + 1) * 1000) as Fixed))} carry a proposal.`] }; },
+  vote: (c) => { const n = c.env.state.seats.filter((s) => s.votes).length; return { now: [`${n} delegations have a vote. ${cap(count(((Math.floor(n / 2) + 1) * 1000) as Fixed))} votes adopt a proposal.`] }; },
   'bot-vote': (c, seat) => {
     const x = c.env.state.congress;
     if (!x || Number.isNaN(seat)) return {};

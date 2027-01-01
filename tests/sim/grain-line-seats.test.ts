@@ -15,7 +15,7 @@ import { careful, game } from './people';
 // A whole game with bots takes some three seconds, and ten times that when the machine is busy.
 vi.setConfig({ testTimeout: 180000 });
 
-/** Lays a loop where the single line is tightest, with the Junction's own steel. */
+/** Lays a loop where the single line is tightest, with Rewari's own steel. */
 const loop: Route = { 0: (sim) => [{ seat: SEAT.junction, act: {
   type: 'placeLineWork', work: LINE_WORK.loop, start: true, crews: [{ group: G.trainCrews, sex: 'men', shifts: fx(10) }],
   place: { kind: 'stretch', stretch: tightestStretch(s, sim.state.works!.stretches, PATH.singleLine)!.stretch },
@@ -36,7 +36,7 @@ describe('one person with three bots', () => {
 });
 
 describe('what is sown', () => {
-  /** What the bot at the Plain has on its fields for the summer, by round, each time it changes, and why. */
+  /** What the bot in Punjab has on its fields for the summer, by round, each time it changes, and why. */
   const chosen = (scenario: Scenario) => {
     const seen: { round: number; paddy: number; maize: number; why: SowingReason | SowingNeed }[] = [];
     botGame(scenario, 1, (sim) => {
@@ -85,7 +85,7 @@ describe('beside a winning route', () => {
   };
   /** A load of steel up the single line in the second monsoon, when three loads of grain come down it. */
   const steelUp: Route = { 4: () => [{ seat: SEAT.works, act: {
-    type: 'offerOrder', title: 'Steel for the Plain', recipient: SEAT.plain, firstRound: 5, lastRound: 5,
+    type: 'offerOrder', title: 'Steel for Punjab', recipient: SEAT.plain, firstRound: 5, lastRound: 5,
     terms: { kind: 'delivery', good: GOOD.steelwork, from: REGION.works, to: REGION.plain, service: SERVICE.worksNorth, byRound: [0, 1, 0, 0].map(fx) },
   } }] };
 

@@ -81,13 +81,13 @@ describe('sheets', () => {
     const { scenario, state } = PLANNER[0]!.make(1 as SeatId);
     for (const s of [...SHEETS, 'map'] as Screen[]) {
       const text = new Player(scenario, state, 1 as SeatId, s).text;
-      expect(text).toMatch(/Seed 4 of 4 Seed/);
-      expect(text).toMatch(/Women 32 Men 15 Unpaid work at home/);
+      expect(text).toMatch(/ 4 of 4 Seed/);
+      expect(text).toMatch(/ 32 15 Unpaid work at home/);
     }
   });
   it('count seed in the ground as kept', () => {
     const { scenario, state } = PLANNER.find((c) => c.key === 'waiting')!.make(1 as SeatId);
-    expect(new Player(scenario, state, 1 as SeatId, 'plan').text).toMatch(/Seed 4 of 4 Seed/);
+    expect(new Player(scenario, state, 1 as SeatId, 'plan').text).toMatch(/ 4 of 4 Seed/);
   });
 });
 
@@ -96,7 +96,7 @@ describe('menus', () => {
   const done: string[] = [];
   const act = (name: string) => () => { done.push(name); };
   const lobby = { code: 'K7RM2', selfId: 'a', hostId: 'a', scenarioKey: 'corridor', seats, watching: [], takeSeat: act('seat'), setLine: act('line'), setReady: act('ready'), setScenario: act('scenario'), start: act('start'), leave: act('leave'), onChange: () => () => {}, onStart: () => () => {}, onError: () => () => {} } as unknown as Lobby;
-  const saves: Env['saves'] = [{ name: 'Year two', scenario: corridor.title, seats: 'The Harbour' }];
+  const saves: Env['saves'] = [{ name: 'Year two', scenario: corridor.title, seats: 'Mumbai' }];
   const menu = (screen: Screen): Player => new Player(null, null, null, screen, { findScenario: () => corridor, lobby: screen === 'lobby' ? lobby : null, saves });
 
   it('are reached cell by cell', () => {

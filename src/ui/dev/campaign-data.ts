@@ -53,7 +53,7 @@ export function days(s: State): GroupDay[] {
   const n = NOW[s];
   return [
     { id: 'clinic', name: 'Clinic staff', place: 'Dresden', at: [13.7, 51], year: n.year, days: [{ who: 'everyone', then: CLINIC, now: n.clinic }] },
-    { id: 'malwa', name: 'Families without land', place: 'The Malwa', at: [75.5, 30.5], year: n.year, days: pair(MALWA, n.malwa) },
+    { id: 'malwa', name: 'Families without land', place: 'Punjab', at: [75.5, 30.5], year: n.year, days: pair(MALWA, n.malwa) },
     { id: 'lanes', name: 'Families of the mill lanes', place: 'Mumbai', at: [72.8, 18.4], year: n.year, days: pair(LANES, n.lanes) },
     { id: 'track', name: 'Families on the line', place: 'Mbeya', at: [33.4, -8.9], year: n.year, days: pair(TRACK, n.track) },
   ];
@@ -78,7 +78,7 @@ export function freed(s: State): RegionHours {
       g('holders', 'Small farmers', HOMES.holders, [['Shared pumps', 3]], [2, 1, 0, 0]), g('loaders', 'Mandi loaders', HOMES.loaders, [['Railhead', 6]], [0, 6, 0, 0]), g('office', 'Plan office staff', HOMES.staff, [['New machines', 7]], [2, 0, 1, 4]),
     ],
   }[s];
-  return { region: 'The Malwa', from: 2035, until: 2040, groups };
+  return { region: 'Punjab', from: 2035, until: 2040, groups };
 }
 
 /** Round India, through the strait and up to Taiwan. */

@@ -182,7 +182,7 @@ export const STATES: Readonly<Record<string, () => WorldState>> = {
   },
   quayEmpty: () => { const s = fresh(); for (const g of [GOOD.grain, GOOD.steelwork, GOOD.masonry, GOOD.kits]) stock(s, SITE.docks, g, 0); return s; },
   quayFull: () => { const s = fresh(); stock(s, SITE.docks, GOOD.grain, 6); stock(s, SITE.docks, GOOD.steelwork, 2); return s; },
-  /** One of every sort on the Plain, at work; then the same idle, and shut. */
+  /** One of every sort in Punjab, at work; then the same idle, and shut. */
   built: () => every(null),
   idle: () => every('noCrew'),
   shut: () => every('shut'),

@@ -87,7 +87,7 @@ const shed: DraftTerms = {
   burdens: [{ seat: SEAT.works, group: GROUP.fitters, shifts: fx(2), goods: [] }], pledges: [],
 };
 const jig: DraftTerms = {
-  title: 'The second kit stays at the Works as a jig',
+  title: 'The second kit stays in Faridabad as a jig',
   changes: [{ order: ORDER.kitYear2, terms: kitTerms(SITE.kitShop, TECHNIQUE.jig, null), giver: SEAT.works, recipient: SEAT.works, firstRound: 7, lastRound: 7 }],
   burdens: [{ seat: SEAT.works, group: GROUP.fitters, shifts: fx(2), goods: [] }], pledges: [],
 };

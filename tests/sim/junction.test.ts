@@ -1,4 +1,4 @@
-// What only the Junction decides: the timetable, the way a train takes, what
+// What only Rewari decides: the timetable, the way a train takes, what
 // goes first, and where the gangs of the line are sent.
 import { describe, expect, it } from 'vitest';
 import type { Act } from '../../src/shared/commands';
@@ -23,7 +23,7 @@ describe('the timetable', () => {
     { type: 'setService', service: SERVICE.grainTrain, runs: true, window: 2, priority: false },
     { type: 'setRoute', service: SERVICE.grainTrain, route: [PATH.oldLine, PATH.trunkSouth] },
   ];
-  it('is set by the Junction and by nobody else', () => {
+  it('is set by Rewari and by nobody else', () => {
     for (const act of acts) {
       const g = new Ground();
       for (const seat of [SEAT.plain, SEAT.harbour, SEAT.works]) expect(g.act(seat, act)).toBe('notYourSeat');
@@ -53,7 +53,7 @@ describe('asking for a train', () => {
   const ask: Act = { type: 'askForTrain', service, wish };
   const answer = (agree: boolean): Act => ({ type: 'answerTrain', service, from: SEAT.harbour, agree });
   const row = (g: Ground) => g.w.services[service]!;
-  it('changes nothing until the Junction agrees, and then everything asked for', () => {
+  it('changes nothing until Rewari agrees, and then everything asked for', () => {
     const g = new Ground();
     const before = structuredClone(row(g));
     expect(g.act(SEAT.harbour, ask)).toBeNull();
@@ -77,7 +77,7 @@ describe('asking for a train', () => {
     expect(g.act(SEAT.plain, { type: 'askForTrain', service, wish: null })).toBeNull();
     expect(g.act(SEAT.plain, { type: 'askForTrain', service, wish: null })).toBe('notPossible');
   });
-  it('is refused for what could not be done, for what is so already, and from the Junction itself', () => {
+  it('is refused for what could not be done, for what is so already, and from Rewari itself', () => {
     const g = new Ground();
     const now = row(g);
     expect(g.act(J, ask)).toBe('notPossible');
@@ -102,7 +102,7 @@ describe('the gangs of the line', () => {
   });
 });
 
-describe('a bot at the Junction', () => {
+describe('a bot at Rewari', () => {
   const does = (g: Ground) => botCommands(g.w, s, J);
   it('sends the grain round a line that is shut, and brings it back when the line is clear', () => {
     const g = came('winterFog', 2, 7);
@@ -121,7 +121,7 @@ describe('a bot at the Junction', () => {
   });
 });
 
-describe('a bot at the Junction that is asked for a train', () => {
+describe('a bot in Rewari that is asked for a train', () => {
   const service = SERVICE.grainTrain;
   const round = [PATH.oldLine, PATH.trunkSouth];
   const usual = s.services[service]!.route;
@@ -175,7 +175,7 @@ describe('a bot at the Junction that is asked for a train', () => {
 
 describe('the other bots', () => {
   const asks = (g: Ground, seat: SeatId) => botCommands(g.w, s, seat).filter((x) => x.type === 'askForTrain');
-  it('ask a person at the Junction to send the grain round the fog, once, and not again when it is refused', () => {
+  it('ask a person in Rewari to send the grain round the fog, once, and not again when it is refused', () => {
     const g = came('winterFog', 2, 7);
     g.w.seats[J]!.control = 'player';
     const [act, ...more] = asks(g, SEAT.harbour);

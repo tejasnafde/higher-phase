@@ -38,7 +38,7 @@ export function cardAt(size: { w: number; h: number }, clear: Box, keep: readonl
 }
 
 /** Between a tooltip and what it explains, and between it and the edge of the window. */
-const NEAR = 8;
+export const NEAR = 8;
 /**
  * Where a tooltip lies: beside what it explains and never on it, whole inside the window, off what is in `keep` where
  * there is room, and near. Where no side is high enough it says how high it may be, and the rest is scrolled.

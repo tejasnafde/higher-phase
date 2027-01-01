@@ -58,7 +58,7 @@ export const tag = (what: Sign | null, word: Kid, kind: 'bad' | 'sound' | 'plain
 
 /** A number as it is and as it would be. It stands where one decides, before anything is sent. */
 export const becomes = (what: Sign, from: Kid, to: Kid, name: string, worse = false): VNode =>
-  h('span.becomes', { class: worse ? 'bad' : null, title: name }, sign(what), h('b', null, from), h('i', { 'aria-label': 'becomes' }), h('b', null, to), h('span.small', null, name));
+  h('span.becomes', { class: worse ? 'bad' : null, 'aria-label': name }, sign(what), h('b', null, from), h('i', { 'aria-label': 'becomes' }), h('b', null, to), h('span.small', null, name));
 
 /** What to do now: a symbol, one action, its place or its reason, and the ways to ask about it. */
 export function task(what: Sign, action: string, under: string | null, asks: Kid): VNode {

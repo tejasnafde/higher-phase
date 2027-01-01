@@ -34,7 +34,7 @@ export const PROCESS = {
 } as const;
 /** The one trade. */
 export const SKILL = { trained: id<SkillId>(0) } as const;
-/** Population groups. The Plain is three, because it is not one class. */
+/** Population groups. Punjab is three, because it is not one class. */
 export const GROUP = {
   owners: id<GroupId>(0), labourers: id<GroupId>(1), migrants: id<GroupId>(2), settlement: id<GroupId>(3), dockers: id<GroupId>(4),
   instructors: id<GroupId>(5), engineers: id<GroupId>(6), worksCooks: id<GroupId>(7), trainCrews: id<GroupId>(8), colony: id<GroupId>(9),
@@ -53,7 +53,7 @@ export const TECHNIQUE = {
   openPlinths: id<TechniqueId>(0), railhead: id<TechniqueId>(1), commonKitchen: id<TechniqueId>(2), benchClass: id<TechniqueId>(3),
   workshop: id<TechniqueId>(4), kitByHand: id<TechniqueId>(5), jig: id<TechniqueId>(6),
 } as const;
-/** The one sort of kit: a year of the Works' spare capacity. */
+/** The one sort of kit: a year of Faridabad's spare capacity. */
 export const KIT = id<KitTypeId>(0);
 /** Ecological stocks. */
 export const STOCK = { freightBudget: id<StockId>(0), groundwater: id<StockId>(1) } as const;

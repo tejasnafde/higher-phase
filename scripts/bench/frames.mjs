@@ -29,9 +29,8 @@ try {
     });
     await page.goto('http://localhost:5315/');
     const cell = (id) => page.locator(`[data-f="${id}"]`).first();
-    await cell('solo').waitFor({ timeout: 120_000 });
-    await cell('solo').click();
-    for (let n = 0; n < 6 && !(await page.locator('h2').allInnerTexts()).join(' ').match(/grain/i); n += 1) await cell('scenario').click();
+    await cell('new').waitFor({ timeout: 120_000 });
+    for (const id of ['new', 'scenarios', 'place']) await cell(id).click();
     await cell('begin').click();
     await cell('ready').waitFor({ timeout: 120_000 });
     await page.waitForTimeout(12_000);

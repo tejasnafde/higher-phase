@@ -34,7 +34,7 @@ railways, this setting or our systems. So:
    way to learn a symbol. At most four new symbols at a time.
 6. **Repeat a sign to say how many, and add the number.** Up to six. Never enlarge
    a sign to mean more [B3, Neurath 1936]. A part is a sign cut short.
-7. **A panel reads from top to bottom** [A1]: its name and its plain kind ("Mandi yard, Sangrur", "Grain
+7. **A panel reads from top to bottom** [A1]: its name and its plain kind ("Grain market yard, Sangrur", "Grain
    market"); its picture
    beside *one* large number; two or three labelled bars; goods in, arrow, goods
    out; what can be done. No explanatory sentence.

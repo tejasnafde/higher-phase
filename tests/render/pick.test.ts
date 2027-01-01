@@ -18,7 +18,7 @@ import { screenOf } from '../../src/render/sight';
 const net = new Network(grainLineMap);
 const rails: Rails = { lines: net.lines, train: () => null };
 const frameOf = (state: string): Frame => ({ scenario: grainLine, state: (STATES[state] as () => Frame['state'])(), events: [], sessionEvents: [], localSeat: SEAT.plain, alpha: 0 });
-/** A window of 1440 by 900 over a point of the Plain, in metres from its corner. */
+/** A window of 1440 by 900 over a point of Punjab, in metres from its corner. */
 function sceneAt(state: string, x: number, z: number, distance: number, heading = 0, slant = slantAt(distance), trains: Rails = rails): Scene {
   const pose = { at: { x: x - 5100, z: z - 10000 }, distance, heading, slant };
   const camera = new PerspectiveCamera(LENS, 1.6, Math.max(0.6, distance * 0.06), 24000 + distance * 3);

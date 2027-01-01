@@ -20,7 +20,7 @@ const travel = (...byRound: number[]): Act => ({
 const openStore: Act = { type: 'setReserve', site: SITE.store, good: GOOD.grain, amount: fx(0), purpose: 'emergency' };
 
 describe('two ways to end the draw', () => {
-  it('wins by the shed: ten loads again, on the Plain\'s own word, and a trained crew on the quay', () => {
+  it('wins by the shed: ten loads again, on Punjab\'s own word, and a trained crew on the quay', () => {
     const byStage: Record<number, { seat: SeatId; act: Act }[]> = {
       0: [
         { seat: SEAT.plain, act: { type: 'setOrder', order: ORDER.grain, terms: grain(3, 3, 2, 0) } },

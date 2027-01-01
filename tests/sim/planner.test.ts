@@ -9,13 +9,13 @@ const state = createSim(corridor, 1).state;
 const eight = desk(SEAT.plain, { type: 'setOrder', order: ORDER.grain, terms: grain(3, 3, 2, 0) });
 
 describe('the planner on the corridor', () => {
-  it('shows what ten loads do: the Plain misses six in rounds 3 and 7, the Harbour two in round 4', () => {
+  it('shows what ten loads do: Punjab misses six in rounds 3 and 7, Mumbai two in round 4', () => {
     const cards = previewPlan(state, corridor, nothing);
     expect(cards).toMatchObject([
       { round: 3, region: REGION.plain, good: GOOD.meals, short: fx(6), shortInAll: fx(12) },
       { round: 4, region: REGION.harbour, good: GOOD.meals, short: fx(2), shortInAll: fx(2) },
     ]);
-    // The Harbour's shortage leads back to the Plain's barn.
+    // Mumbai's shortage leads back to Punjab's barn.
     expect(cards[1]!.chain.map((l) => l.kind)).toEqual(['need', 'good', 'process', 'good', 'good']);
     expect(cards[1]!.chain.at(-1)).toEqual({ kind: 'good', region: REGION.plain, good: GOOD.grain, short: fx(0.5) });
   });

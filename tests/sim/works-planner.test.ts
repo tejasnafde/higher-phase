@@ -34,7 +34,7 @@ describe('a project that stands still', () => {
     const card = look(g).stalls[0]!;
     expect(card.chain.map((l) => l.kind)).toEqual(['project', 'good']);
     expect(card).toMatchObject({ good: GOOD.steelwork, project: CANTEEN });
-    // The Works makes steel, and can only be asked.
+    // Faridabad makes steel, and can only be asked.
     expect(card.remedies).toContainEqual(expect.objectContaining({ kind: 'askSeat', seat: SEAT.works, good: GOOD.steelwork }));
     expect(card.remedies.some((r) => r.kind === 'cutUse')).toBe(false);
   });
@@ -50,7 +50,7 @@ describe('a project that stands still', () => {
 });
 
 describe('remedies on the ground', () => {
-  it('leads the Harbour\'s hunger to the hands at the mandi, and offers what would load more', () => {
+  it('leads Mumbai\'s hunger to the hands at the mandi, and offers what would load more', () => {
     const g = new Ground();
     const card = look(g).cards.find((x) => x.region === 1)!;
     expect(card.chain.at(-1)).toMatchObject({ kind: 'loading', region: 0 });

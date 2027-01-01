@@ -24,8 +24,8 @@ Not railways, not Indian farming, not the setting, not how the game works.
   one fact in a sentence.
 - Say what happens, to whom, how much and when. "Landless labourers, men: 12
   shifts a week. That is 2 too many."
-- A number has a unit and an owner. Not "2 short" but "2 loads of grain short at
-  the Harbour".
+- A number has a unit and an owner. Not "2 short" but "2 loads of grain short in
+  Mumbai".
 - Say the cost next to the gain, and who carries it. Never hide a hard fact
   (people go without, a week grows, somebody dies) behind a softer word.
 - Political terms are used where they are the right word, and explained once by
@@ -127,6 +127,35 @@ An event is a card: something happened at a place, and the delegation answers.
   walking over from the next village to look."
 - After: "It came up wet at nine metres. The groundwater here has risen for
   five years. People are walking over from the next village to look."
+
+## Congress: what each part must say
+For whoever lays out the Congress screens. Most important first: if there is
+room for only three things, they are the first three. The words are in
+`src/ui/views/congress.ts`, `STAGES` in `src/ui/words.ts` and the Congress
+entries of `src/ui/terms.ts`.
+
+| # | Part | It must say | Words now |
+|---|---|---|---|
+| 1 | What is proposed | One sentence for each change: who sends whom how much, by which train, and from which round | "The Schedule: grain for Mumbai, from year 2, round IV: Punjab sends Mumbai 8 loads of grain a year by Grain train (2, 2, 2, 2 by round)." |
+| 2 | Who gives more | Each delegation asked for more than now, what it is (shifts a week, loads), and whether it has signed | "Punjab is asked for more. The whole district: 2 loads of grain more." with "signed" or "not signed" |
+| 3 | What my vote does | One vote each, how many adopt, and what happens if the proposal falls | "Each delegation has one vote. 3 of 4 votes adopt the proposal. Otherwise every order continues as it is. ..." |
+| 4 | When it starts | The first round the new terms hold. It stands in the sentence of part 1, never alone | "from year 2, round IV" |
+| 5 | Who gains, who loses | The four rows for "No change" and each proposal, with the difference in words: needs missed, longest week, reserves left, carbon, then whose week gets longer | "Needs missed", "Longest week", "Reserves left", "Carbon", "Longer weeks" |
+| 6 | What is in dispute | The order's name, who gives, who receives, why it is in force, who may go short and when, who proposes first | "Gives", "Receives", "In force by", "Who goes short", "Proposes first" |
+| 7 | What is given in return | A promise: who owes whom what, by which round, and what follows if it is missed | "Mumbai promises Punjab 2 shifts a week in Punjab by year 3, round III. If it is missed: its appeal is heard first at the next Congress." |
+| 8 | Where the session is | The stage now, in one or two words, and the one thing to do in it | "Promises", "Dispute", "Proposals", "Amendments", "First vote", "Final vote" |
+| 9 | How the bots would vote | Each bot's choice and the one row that decides it | "Bot votes now" |
+| 10 | Promises, appeals, predictions | What was promised and whether it was kept; which appeal is heard; what each delegation predicted | "Kept", "Missed", "Appeals", "Predictions" |
+
+Rules for these screens:
+- The signature rule is exact and is never paraphrased: the giver's signature
+  alone ends a compulsory order; both signatures make an order agreed.
+- A proposal is "put to the Congress" by the delegation that "wrote" it. Not
+  tabled, moved or sponsored. The two votes are the "first vote" and the "final
+  vote", not ballots. An amendment is "accepted" or "refused".
+- A delegation "gives" and "receives". Nobody wins a vote: a proposal is
+  "adopted" or "falls".
+- No sentence that only explains the screen. A stage says what is decided in it.
 
 ## Tells to refuse
 A line with one of these is rewritten or cut.

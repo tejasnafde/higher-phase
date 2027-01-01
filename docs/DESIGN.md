@@ -728,6 +728,8 @@ Four delegations share the grain line from Punjab to Mumbai:
 | The Works | Faridabad |
 | The Harbour | Mumbai, with the Mumbai-Thane rationing area |
 
+On screen each delegation and its region now carry the name of the place (2027-01-02): the Plain is Punjab, the Harbour is Mumbai, the Works is Faridabad, the Junction is Rewari. This document and the older research keep the old names; the keys in code (`SEAT.plain`, `key: 'plain'`) keep them too.
+
 The old order tied this Harbour to this Plain by a **Schedule**: ten loads of
 grain a year, whatever the harvest, the water or the trains. One load is
 50,000 tonnes, one silo complex, about 19 trains. The Harbour's claim is

@@ -363,11 +363,11 @@ export function minuteLine(env: Game, e: MinuteEntry): string {
     case 'ruling': return 'A ruling was made on people who were accused.';
     case 'exoneration': return 'People wrongly accused were cleared, as publicly as they had been charged.';
     case 'settlementOffered': return `Terms were offered to the people of ${regionName(env, w.region)}.`;
-    case 'settlementBroken': return `The terms offered at ${regionName(env, w.region)} were broken.`;
+    case 'settlementBroken': return `The terms offered in ${regionName(env, w.region)} were broken.`;
     case 'withdrew': return `${regionName(env, w.region)} left the common plan.`;
     case 'returned': return `${regionName(env, w.region)} came back to the common plan.`;
-    case 'crisisOpened': case 'crisisClosed': { const c = env.state.crises.find((x) => x.id === w.crisis); return `${cap(c?.kind ?? 'A crisis')} ${w.kind === 'crisisOpened' ? 'opened' : 'closed'}${c ? ` at ${regionName(env, c.region)}` : ''}.`; }
-    case 'deaths': return `${w.people} people died at ${regionName(env, w.region)}, of ${w.cause}.`;
+    case 'crisisOpened': case 'crisisClosed': { const c = env.state.crises.find((x) => x.id === w.crisis); return `${cap(c?.kind ?? 'A crisis')} ${w.kind === 'crisisOpened' ? 'opened' : 'closed'}${c ? ` in ${regionName(env, c.region)}` : ''}.`; }
+    case 'deaths': return `${w.people} people died in ${regionName(env, w.region)}, of ${w.cause}.`;
     case 'workBegun': case 'workFinished': case 'workGivenUp': {
       const land = w.landOf === null ? '' : `, on land held by ${groupName(env, w.landOf)}`;
       return `${{ workBegun: 'Begun', workFinished: 'Finished', workGivenUp: 'Abandoned' }[w.kind]} at ${siteName(env, w.site)}: ${workName(env, w.work)}${land}.`;

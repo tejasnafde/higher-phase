@@ -1,4 +1,4 @@
-// Where everything stands on the Plain's ground. The letters of the rows say
+// Where everything stands on Punjab's ground. The letters of the rows say
 // what each hundred metres is; this file says what that looks like. It gives
 // plain lists: what stands where, the long bodies, the wires, the dust. What
 // lies on ground that can be built on carries its cell, so that it makes way.

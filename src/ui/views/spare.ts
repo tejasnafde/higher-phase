@@ -38,7 +38,7 @@ export function spareChoice(env: Game, m: Model, y: number, on: string | null): 
     plan.cities > 0 ? h(plan.cities > free ? 'p.warn' : 'p', null, `It takes ${fig(plan.cities)} of the ${fig(x.slots)} slots on ${line}. ${x.trains > 0 ? `Trains for ${city} take ${fig(x.trains)} in this round, and they go first.` : `That is also the way round for grain trains to ${city} when the main line is shut.`}`) : null,
     dial('store', `Kept for ${city}`, `${store} filled to ${fig(plan.store)} of ${fig(def.store.holds)} loads`, `What is missing goes there on the ${uncap(serviceName(env, def.store.service))}, with the slots and crews left over once the grain for meals is loaded.`, def.store.holds, 1),
     storeLine(env, x.held, x.eaten),
-    h('p.note', null, 'Both use grain left at the mandi, wheat included, after the trains have taken what is ordered. How much other cities need is invented for this scenario.'),
+    h('p.note', null, 'Both use grain left at the grain market, wheat included, after the trains have taken what is ordered. How much other cities need is invented for this scenario.'),
   ].filter((v): v is VNode => v !== null);
 }
 

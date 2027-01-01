@@ -63,10 +63,10 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-screen]')) b
 
 interface Mark { name: string; x: number; y: number; wagon: boolean }
 const marks: Mark[] = [
-  { name: 'The Plain', x: -310, y: 120, wagon: false },
-  { name: 'The Junction', x: -40, y: 20, wagon: false },
-  { name: 'The Works', x: 70, y: -170, wagon: false },
-  { name: 'The Harbour', x: 310, y: -60, wagon: false },
+  { name: 'Punjab', x: -310, y: 120, wagon: false },
+  { name: 'Rewari', x: -40, y: 20, wagon: false },
+  { name: 'Faridabad', x: 70, y: -170, wagon: false },
+  { name: 'Mumbai', x: 310, y: -60, wagon: false },
   { name: 'Grain, wagon 1', x: -229, y: 90, wagon: true },
   { name: 'Grain, wagon 2', x: -167, y: 67, wagon: true },
   { name: 'Machine kit', x: 20, y: -84, wagon: true },
@@ -117,7 +117,7 @@ function toward(from: ScreenPoint, degrees: number): Mark | null {
 // The sheet
 
 const ROWS: { name: string; cells: (number | string)[] }[] = [
-  { name: 'Grain to the Harbour', cells: [4, 3, 3, 0] },
+  { name: 'Grain to Mumbai', cells: [4, 3, 3, 0] },
   { name: 'Meals in common', cells: [10, 10, 10, 10] },
   { name: 'Trained shifts', cells: [120, 120, 90, 60] },
   { name: 'Rumble', cells: ['Light motor', 'Heavy motor', 'Short tick', 'Hard stop'] },

@@ -21,7 +21,7 @@ export function rounds(env: Game, on: string | null, title: string): VNode {
   const all = outlooks(env);
   const { round, progress } = env.state.clock;
   const now = thisRound(env);
-  return h('ol', { title }, ...roundsOfYear(env).map((i) => {
+  return h('ol', { 'aria-label': title }, ...roundsOfYear(env).map((i) => {
     const attrs = { class: i < now ? 'past' : i === now ? 'now' : '', style: i === now ? `--done:${Math.floor((progress / TURNS_PER_ROUND) * 100)}%` : null };
     const here = all.filter((o) => (o.now.round - round + now) % roundsOfYear(env).length === i);
     if (here.length === 0) return h('li', attrs, roman(i + 1));

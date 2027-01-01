@@ -1,5 +1,5 @@
 // The first ten minutes of docs/DESIGN.md, "The first ten minutes on the grain
-// line", in the Plain's seat, by controller alone: a fixed list of what the
+// line", in Punjab's seat, by controller alone: a fixed list of what the
 // input hands over, and no full table on the way.
 import { expect, it } from 'vitest';
 import type { Command } from '../../src/shared/commands';
@@ -30,8 +30,8 @@ const MINUTES: { name: string; intents: Intent[]; sent: object[]; says: RegExp }
   { name: 'the railhead beside it', intents: [Y, ...aim(0), ...aim(0)], sent: [], says: /2 masonry of/ },
   { name: 'who builds that', intents: [A, down, down, A, down, down, down, down, down, A], sent: [], says: /Send 1 change/ },
   { name: 'adopted', intents: ADOPT, sent: [{ type: 'placeBuilding', building: BUILDING.railhead, start: true }], says: /Sent: / },
-  { name: 'the pin above it, and the card', intents: [stick(0), A], sent: [], says: /0\.9 loads of steelwork short.*Ask The Works for 0\.9 loads of steelwork/ },
-  { name: 'the Works asked for steel', intents: [A, ...ADOPT], sent: [{ type: 'askForGoods', from: SEAT.works, good: GOOD.steelwork }], says: /Sent: / },
+  { name: 'the pin above it, and the card', intents: [stick(0), A], sent: [], says: /0\.9 loads of steelwork short.*Ask Faridabad for 0\.9 loads of steelwork/ },
+  { name: 'Faridabad asked for steel', intents: [A, ...ADOPT], sent: [{ type: 'askForGoods', from: SEAT.works, good: GOOD.steelwork }], says: /Sent: / },
 ];
 it('plays from the pin to the ask without a table and without a pointer', () => {
   const p = new MapPlayer('opening', SEAT.plain);
