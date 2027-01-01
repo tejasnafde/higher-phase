@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Choose the soundtrack - Higher Phase</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root { --ground: #10161d; --panel: #18212b; --paper: #efe6d2; --dim: #a9a797; --red: #c8371f; --line: #34404c; --lamp: #e8a33d; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--ground); color: var(--paper); font: 17px/1.5 "PT Sans", "Helvetica Neue", Arial, sans-serif; }
+      main { max-width: 1160px; margin: 0 auto; padding: 0 24px 64px; }
+      header { border-top: 12px solid var(--red); padding: 24px 0 8px; }
+      h1, h2, h3 { font-family: "PT Sans Narrow", "Arial Narrow", Arial, sans-serif; line-height: 1.1; margin: 0; text-wrap: balance; }
+      h1 { font-size: 44px; margin-bottom: 12px; }
+      h2 { font-size: 27px; margin-top: 40px; border-top: 3px solid var(--paper); padding-top: 10px; }
+      h3 { font-size: 22px; }
+      p { margin: 8px 0 0; max-width: 70ch; }
+      .dim { color: var(--dim); }
+      .wrong { color: var(--lamp); }
+      .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px; margin-top: 20px; }
+      .line { display: grid; grid-template-columns: 8.5em 1fr; gap: 4px 12px; align-items: center; margin-top: 12px; }
+      .line output { grid-column: 2; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 15px; }
+      button { font: inherit; font-weight: 700; color: #fff; background: var(--red); border: 0; min-height: 44px; padding: 0 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
+      button:hover { background: #a92c17; }
+      :focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+      input { width: 100%; accent-color: var(--lamp); margin: 0; }
+      details { margin-top: 10px; }
+      summary { cursor: pointer; color: var(--dim); }
+      ul { margin: 6px 0 0; padding-left: 20px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Three directions for the soundtrack</h1>
+        <p>The same two pieces in each, all set to the same loudness. The tune is the same too: a call that climbs two notes and then reaches, higher each time. One note is kept back from it, and it is heard only when life has become better.</p>
+        <p class="dim">A piece takes some seconds to make the first time. It was written and measured by a program that cannot hear.</p>
+      </header>
+      <h2>The main theme: opening and title</h2>
+      <div class="three" id="theme"></div>
+      <h2>Planning with the clock stopped, then a round that goes well</h2>
+      <div class="three" id="round"></div>
+    </main>
+    <script type="module" src="/src/audio/dev/soundtrack.ts"></script>
+  </body>
+</html>
