@@ -1,4 +1,4 @@
-// The Last Compulsory Delivery on its real ground: grain from the Malwa plain
+// Grain for Mumbai (first called The Last Compulsory Delivery) on its real ground: grain from the Malwa plain
 // of Punjab to Mumbai, 2030 to 2034 (docs/DESIGN.md, "The first playable";
 // docs/research/09).
 //
@@ -108,9 +108,9 @@ const publicLand: Scenario['regions'][number]['tenure'] = [{ form: 'public', sha
 export const grainLine: Scenario = {
   key: 'grainLine',
   version: 3,
-  title: 'The Last Compulsory Delivery',
+  title: 'Grain for Mumbai',
   premise:
-    'April 2030. An old rule still takes ten trainloads of grain a year from Punjab for Mumbai. Only eight can be loaded. The other two would be next year\'s seed.',
+    'In 2030 Mumbai needs ten trainloads of grain a year from Punjab, and Punjab can load only eight. Four delegations have four years to feed Mumbai without taking grain by order or sending next year\'s seed.',
   mode: 'scenario',
   length: LENGTH,
 

@@ -1,4 +1,4 @@
-// The Last Compulsory Delivery: the first scenario (docs/DESIGN.md, "The first
+// Eight loads for ten (first called The Last Compulsory Delivery): the first scenario (docs/DESIGN.md, "The first
 // playable"; docs/research/05, sections 2 and 4). An invented place.
 //
 // Mumbai's right to draw ten loads of grain a year has ended. The schedule
@@ -159,9 +159,9 @@ function byRound(...amounts: number[]): Fixed[] {
 export const corridor: Scenario = {
   key: 'corridor',
   version: 1,
-  title: 'The Last Compulsory Delivery',
+  title: 'Eight loads for ten (no map)',
   premise:
-    'The revolution ended Mumbai\'s right to ten trainloads of Punjab\'s grain a year. The schedule still calls for ten. Two of them would be next year\'s seed.',
+    'The first, smaller version of Grain for Mumbai: no map, only the tables of stores, trains and working weeks. Punjab can spare eight of the ten trainloads of grain Mumbai eats, and each year you choose the one workplace that gets new machines.',
   mode: 'scenario',
   length: LENGTH,
 
