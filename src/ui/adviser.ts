@@ -8,6 +8,7 @@ import { deskOf } from './look';
 import { inGame, type Env, type Game, type Model, type Result } from './model';
 import { ADVISER, FRAME, STEPS, type StepKey } from './terms';
 import { button } from './views/parts';
+import { lessonNow } from './guide';
 import { fociOf, h, type Focus, type VNode } from './vnode';
 
 /** What is remembered of her between games. */
@@ -41,6 +42,8 @@ export const ORDER: readonly Step[] = [
 export function stepNow(env: Env, m: Model): Step | null {
   const { done, heard } = m.settings.adviser;
   if (done || !inGame(env) || env.seat === null || env.state.clock.phase === 'ended' || m.radial || m.held || m.shown) return null;
+  // One voice at a time: she waits while the map says what to do now.
+  if (lessonNow(env, m) !== null) return null;
   return ORDER.find((s) => !heard.includes(s.key) && s.when(env, m)) ?? null;
 }
 const hear = (m: Model, key: StepKey): Model => {

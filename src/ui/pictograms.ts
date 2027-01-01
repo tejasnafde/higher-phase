@@ -32,7 +32,7 @@ export const SIGN_NAMES = {
   ask: 'Request',
   order: 'By order',
   rail: 'Rail',
-  store: 'Store',
+  store: 'In store',
   care: 'Care',
   homes: 'Homes',
   works: 'Works',
@@ -68,7 +68,7 @@ const DRAWN: Record<Sign, () => VNode[]> = {
   // The end of a beam.
   steel: () => [ink('M3 19H29V26.5H20.5V38.5H29V46H3V38.5H11.5V26.5H3ZM5.2 16.5L18.7 3H43.5L30 16.5ZM31.5 18.5L45 5V12L31.5 25.5ZM31.5 38L45 24.5V31.5L31.5 45ZM23 28.5H32L40 20.5V26L29.5 36.5H23Z')],
   // Two arms on one mast: one train may go, the other waits.
-  timetable: () => [ink('M9 1H16V42H23V47H2V42H9Z'), ink('M18.5 15.5L36.5 1.5L42.5 9.2L24.5 23.2H18.5ZM18.5 27H46V36H18.5Z'), cut('M32.5 4.6L36 2L42 9.6L38.5 12.3ZM37 27H41.5V36H37Z')],
+  timetable: () => [ink('M9 1H16V42H23V47H2V42H9Z'), ink('M18.5 15.5L36.5 1.5L42.5 9.2L24.5 23.2H18.5ZM18.5 27H46V36H18.5Z'), cut('M29.3 7.1L32.8 4.4L38.8 12.1L35.3 14.8ZM34 27H38V36H34Z')],
   // Two carry a rail to where it is laid.
   gang: () => [ring(12, 6.5, 5.2), ring(36, 6.5, 5.2), ink('M5 14H19V40H13.3V30H10.7V40H5ZM29 14H43V40H37.3V30H34.7V40H29Z'), cut('M0 18.5H48V28.5H0Z'), ink('M0 20.5H48V26.5H0ZM0 42H48V46.5H0Z')],
   // One with a sack on the shoulder.

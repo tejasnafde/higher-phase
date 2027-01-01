@@ -465,6 +465,7 @@ export function refOf(env: Env, m: Model, id: string): string | null {
   // The page itself says who the place is that is pointed at.
   if (head === 'seat' && (m.screen === 'solo' || m.screen === 'lobby')) return null;
   if (id === 'menu' || m.screen === 'lobby' && id === 'ready') return null;
+  if (head === 'need') return `alert${tail}`;
   if (head === 'type') return `building:${tail}`;
   if (head === 'drop') return 'draft';
   if (head === 'runs' && rest.length === 3) return `work${tail}`;

@@ -37,7 +37,7 @@ export type Panel =
   /** What is selected on the map. */
   | { kind: 'thing' }
   /** What can be built, under one entry of the menu. */
-  | { kind: 'build'; menu: Menu; plot: PlotId | null }
+  | { kind: 'build'; menu: Menu; plot: PlotId | null; /** Also what fits nowhere here, with the reason. */ all?: boolean }
   /** A ghost that was put down: who builds it, and whether it is sent now. */
   | { kind: 'place'; what: Placing; start: boolean; crews: readonly ProjectCrew[] }
   /** What a district can load against what is booked there. */
@@ -106,6 +106,8 @@ export interface Model {
   tips: readonly Tip[];
   /** The button of the adviser's card that the keys stand on, or null while they are elsewhere. */
   secretary: 'next' | 'skip' | null;
+  /** What was asked about a step of the first year: to mark the control, or the reason. */
+  taught?: { step: string; how: boolean; why: boolean };
   /** A place of the Congress that is being looked at. The next press goes back to the hall. */
   shown: Target | null;
 }

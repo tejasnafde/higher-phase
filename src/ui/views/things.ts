@@ -64,7 +64,7 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
   let y = 0;
   return h('div.panel.thing', { key: `site:${id}` }, caption(s.name, regionName(env, s.region)), foreign(env, env.state.regions[s.region]!.seat),
     stock.length > 0 || s.reserves.length > 0 ? h('p', null, 'In store: ', stock.length === 0 ? 'nothing' : list(stock.map((q) => goods(env, q.amount, q.good))), '.') : null,
-    runs.length > 0 || kept.length > 0 ? h('table.kind', null, h('thead', null, h('tr', null, h('th', { colspan: 5 }, 'Work, in times done a round'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, ''))),
+    runs.length > 0 || kept.length > 0 ? h('table.kind', null, h('thead', null, h('tr', null, h('th', { colspan: 2 }, 'Work, in times done a round'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, ''))),
       h('tbody', null, ...kept.map((r) => reserveRow(env, m, id, r, y++, on)), ...runs.map((r) => runRow(env, r.site, r.process, r.byRound, y++, on)))) : null,
     ...cropChoice(env, m, id, y++, on), ...harvests(env, id),
     ...(sp && (sp.from === id || (sp.store.site !== id && cropsAt(env.scenario, id).length > 1)) ? spareChoice(env, m, y++, on) : []), ...(sp?.store.site === id ? storeStands(env, m) : []),

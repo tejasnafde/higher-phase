@@ -6,16 +6,8 @@ are 1440 by 900, but `solo-after`, `congress-after` (1280 by 800) and
 `plan-after` (1260 by 720) are smaller to stay under 150 KB. The map in them is the flat dev drawing, so the land itself was
 not judged.
 
-The direction: one narrow table face and one heavy display face, ink on paper,
-one red, one lamp yellow, hairlines. No rounded cards, soft gradients, shadows,
-decorative icons or uppercase tracked labels.
-
-## What each colour means
-- **Red**: compulsory, short, broken, or a week that gets longer.
-- **Lamp yellow**: hours that are people's own. Rest in the campaign, lit
-  windows, and the shifts freed since the start in the table of weeks. Nothing
-  else is yellow, and focus is never a colour: ink and paper change places.
-- **Green**: a council, or something that is sound.
+The rules that stood here are in `docs/UI.md`. This page only keeps what was
+checked on that day.
 
 ## Fixed
 1. **Top strip** (`map-card`): a unit stands under every figure, and "x of y"

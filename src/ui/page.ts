@@ -1,6 +1,6 @@
 // The whole page: the strip and the bar, the map or a full table between them,
 // and whatever paper lies on top.
-import type { AlertKind, Target } from '../shared/view';
+import type { Target } from '../shared/view';
 import { alertsOf, pins } from './alerts';
 import { buildRows, groundUnder, type BuildRow } from './ground';
 import { deskOf, planned } from './look';
@@ -17,8 +17,9 @@ import { adopt, deskPanel, offerPanel, orderPanel, powerPanel, receiptPanel, sho
 import { cell } from './views/parts';
 import { planSheet } from './views/plan';
 import { forecastPanel } from './views/forecast';
-import { bar, MENU_NAMES, open, slip, strip, todo } from './views/strip';
-import { sign, type Sign } from './pictograms';
+import { bar, MENU_NAMES, open, slip, strip } from './views/strip';
+import { alarmSign, attention, marked, todo } from './guide';
+import { sign } from './pictograms';
 import { loadingPanel, thingPanel } from './views/things';
 import { timetableSheet } from './views/timetable';
 import { recordPanel } from './views/record';
@@ -77,13 +78,10 @@ function onMap(env: Game, m: Model, on: string | null): VNode {
   return h('section.onmap', { key: 'map' }, legend(env, m),
     ...all.map((p, n) => cell('div.pin', { key: p.alarm.key, 'data-pin': p.alarm.key, class: `${p.alarm.urgency}${p.edge === null ? '' : ' edge'}${(n === 0 && m.mode.kind === 'inspect') || m.alert === p.alarm.key || on === `alert:${p.alarm.key}` ? ' says' : ''}${m.alert === p.alarm.key ? ' chosen' : ''}${n === 0 ? ' first' : ''}` },
       { id: `alert:${p.alarm.key}`, x: 10 + n * 5, y: 50, hint: p.alarm.words, confirm: (mm) => openAlarm(mm, p.alarm) }, on,
-      h('i.mark', null, sign(p.alarm.letter === 'W' ? 'rain' : KIND_SIGN[p.alarm.kind])), h('span.what', null, p.alarm.words, p.alarm.under ? h('small', null, p.alarm.under) : null), p.alarm.where ? h('span.where', null, p.alarm.where) : null)),
-    name ? h('p.sign', { 'data-sign': 'true' }, name) : null, ghostCard(env, m), todo(env, m, on),
+      h('i.mark', null, sign(alarmSign(p.alarm))), h('span.what', null, p.alarm.words, p.alarm.under ? h('small', null, p.alarm.under) : null), p.alarm.where ? h('span.where', null, p.alarm.where) : null)),
+    name ? h('p.sign', { 'data-sign': 'true' }, name) : null, ghostCard(env, m), attention(env, m, on, (t) => targetName(env, m, t)), todo(env, m, on),
     h('i.cursor', null));
 }
-/** A symbol for each sort of alert, so that a pin is told apart without its colour. */
-const KIND_SIGN: Record<AlertKind, Sign> = { needMissed: 'meals', projectStalled: 'stopped', trainHeld: 'timetable', idle: 'stopped', full: 'freight', asked: 'ask', limit: 'water', band: 'warn' };
-
 function targetName(env: Game, m: Model, t: Target): string {
   const w = { ...env, state: planned(env, m) };
   switch (t.kind) {
@@ -175,6 +173,12 @@ function opening(foci: readonly Focus[], underStrip: boolean): string | null {
   return (foci.find((f) => f.y >= 100 && f.y < 900) ?? foci.find((f) => f.id !== 'close' && f.y < 900 && !(underStrip && f.y === 0)) ?? foci.find((f) => f.id !== 'close') ?? foci[0])?.id ?? null;
 }
 
+/** Hangs the pointer of "Show me how" on one cell, wherever on the page it is. */
+function mark(n: VNode, id: string): boolean {
+  if (n.focus?.id === id) { n.attrs['class'] = `${n.attrs['class'] ?? ''} shown-how`; n.kids.push(h('i.hand-mark', { 'aria-hidden': 'true' })); return true; }
+  return n.kids.some((k) => typeof k !== 'string' && mark(k, id));
+}
+
 export function buildPage(env: Env, m: Model): Page {
   const place = placeOf(m);
   const wanted = m.focus[place] ?? null;
@@ -195,6 +199,8 @@ export function buildPage(env: Env, m: Model): Page {
     const list = m.panels[m.panels.length - 1]?.kind === 'build';
     const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${m.shown ? 'peek' : ''}` },
       ...(framed ? parts(focus) : first), top ? h(list ? 'div.leaf.low' : 'div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m), note);
+    const at = map ? marked(env as Game, m) : null;
+    if (at !== null) mark(root, at);
     return { root, foci, all: top && map ? [...foci, ...below.filter((f) => !foci.some((x) => x.id === f.id))] : top && note ? [...foci, ...fociOf(note)] : foci };
   };
   let made = make(wanted);

@@ -11,11 +11,11 @@ import { cap, fig, goodsList, list, plural, roman, seatName, serviceName, siteNa
 import { alertsOf } from '../alerts';
 import { asksTrains, theTrain, waitsFor } from '../asks';
 import { firstReason, plotUnder } from '../ground';
-import { enterDemolish, openNews, select } from '../modes';
+import { enterDemolish, openNews } from '../modes';
 import { slipHasKeys, slipOf } from '../news';
 import { outlook, rounds } from './forecast';
 import { adopt } from './panels';
-import { away, figure as drawn, goal, press, task } from '../controls';
+import { away, figure as drawn, goal, press } from '../controls';
 import { giftsOf, goodSign, MENU_SIGNS, sign, type Sign } from '../pictograms';
 import { button, cell } from './parts';
 
@@ -85,7 +85,7 @@ export function strip(env: Game, m: Model, on: string | null): VNode {
   const change = now.women + now.men - was.women - was.men;
   let x = 0;
   // A symbol, its number and its name. What the number is counted in is said when it is pointed at.
-  const box = (id: string, table: Screen, what: Sign, label: Kid, value: Kid, unit: string, hint: string, kind = '', short: string | null = null): VNode => cell(`div.press.fig${kind}`, { class: m.screen === table ? 'here' : '' }, { id, x: (x += 5), y: 0, hint: `${unit ? `${cap(unit)}. ` : ''}${hint}`, confirm: (mm) => open(mm, table) }, on, drawn(what, value, label, short));
+  const box = (id: string, table: Screen, what: Sign, label: Kid, value: Kid, unit: string, hint: string, kind = '', short: string | null = null): VNode => cell(`div.press.go.fig${kind}`, { class: m.screen === table ? 'here' : '' }, { id, x: (x += 5), y: 0, hint: `${unit ? `${cap(unit)}. ` : ''}${hint}`, confirm: (mm) => open(mm, table) }, on, drawn(what, value, label, short));
   // What an alert is about stands forward; the other figures are there to be looked up.
   const alarms = alertsOf(env);
   const loud = (yes: boolean): string => (yes ? '.loud' : '');
@@ -94,25 +94,26 @@ export function strip(env: Game, m: Model, on: string | null): VNode {
     const f = figure(env, m, g);
     return box(`row:${g.id}`, f.table, goodSign(env.scenario, g.id), g.name, f.value, f.unit, `${g.name}${g.short && g.unit.startsWith(`${g.short} of `) ? `: one ${g.short} is ${g.unit.slice(g.short.length + 4)}` : ''}.${g.lasts === 'stored' && !g.meansOfProduction ? ' Reserves are not in this figure.' : ''} Opens the full table.`, `${f.short ? '.lacks' : ''}${loud(f.short !== null || alarms.some((a) => a.about.goods.includes(g.id)))}`, f.short);
   };
-  const shown = env.scenario.goods.filter((g) => g.onSheet).slice(0, 12);
+  // Seats and trained crews are in the plan. They come up here when they run short.
+  const shown = env.scenario.goods.filter((g) => g.onSheet && ((g.source !== 'passengerSeats' && g.source !== 'trainedShifts') || figure(env, m, g).short !== null)).slice(0, 12);
   const moves = (g: GoodDef): boolean => g.source === 'freightSlots' || g.source === 'passengerSeats';
   const sown = sum(all.map((s) => s.sown));
   // Three groups with a heavier rule between them: what is in store, the trains, the work.
   return h('header.head', null,
-    cell('div.press.who', { class: m.screen === 'minutes' ? 'here' : '' }, { id: 'open:minutes', x: (x += 5), y: 0, hint: 'Open the minutes: every decision, and who made it.', confirm: (mm) => open(mm, 'minutes') }, on,
+    cell('div.press.go.who', { class: m.screen === 'minutes' ? 'here' : '' }, { id: 'open:minutes', x: (x += 5), y: 0, hint: 'Open the minutes: every decision, and who made it.', confirm: (mm) => open(mm, 'minutes') }, on,
       sign((env.seat === null ? undefined : giftsOf(env.scenario, env.scenario.seats[env.seat]!)[0]) ?? 'people'), h('span', null, h('b', null, env.seat === null ? 'Watching' : seatName(env, env.seat)), h('span.small', null, `Year ${yearOf(l, clock.round)}, round ${roman(roundOfYear(l, clock.round))}`))),
     h('div.set', null, ...shown.filter((g) => g.source === 'process').map(good),
       all.length === 0 ? null : box('open:plan', 'plan', 'seed', 'Seed', `${fig(sum(all.map((s) => Math.min(s.whole, add(s.held, s.sown)) as Fixed)))} of ${fig(sum(all.map((s) => s.whole)))}`, sown > 0 ? `${unitOf(env, all[0]!.good, 0 as Fixed)}, ${fig(sown)} in the ground` : `${unitOf(env, all[0]!.good, 0 as Fixed)} kept`,
         `Seed grain for the next sowing, at ${list(all.map((s) => siteName(env, s.site)))}. Opens the plan.`, `.seed${loud(all.some((s) => s.held + s.sown < s.whole))}`, all.some((s) => s.held + s.sown < s.whole) ? 'part used' : null),
       ...water.map((s) => {
         const level = env.state.stocks[s.id]!;
-        return cell(`div.press.fig${level.insideLimit ? '' : '.lacks'}${loud(!level.insideLimit || alarms.some((a) => a.about.stock === s.id))}`, { class: m.overlay === 'water' && m.screen === 'map' ? 'here' : '' }, { id: `water:${s.id}`, x: (x += 5), y: 0, hint: `${s.name}: fallen ${fig(level.level)} m. The limit is ${fig(s.limit)} m. Shows it on the map.`, confirm: (mm) => go({ ...mm, panels: [] }, { screen: 'map', overlay: mm.overlay === 'water' ? 'none' : 'water' }, 'paper') }, on,
+        return cell(`div.press.go.fig${level.insideLimit ? '' : '.lacks'}${loud(!level.insideLimit || alarms.some((a) => a.about.stock === s.id))}`, { class: m.overlay === 'water' && m.screen === 'map' ? 'here' : '' }, { id: `water:${s.id}`, x: (x += 5), y: 0, hint: `${s.name}: fallen ${fig(level.level)} m. The limit is ${fig(s.limit)} m. Shows it on the map.`, confirm: (mm) => go({ ...mm, panels: [] }, { screen: 'map', overlay: mm.overlay === 'water' ? 'none' : 'water' }, 'paper') }, on,
           drawn('water', `${fig(level.level)} m`, 'Groundwater', level.insideLimit ? null : 'over the limit'));
       })),
     h('div.set', null, ...shown.filter(moves).map(good)),
     h('div.set', null, ...shown.filter((g) => g.source === 'trainedShifts').map(good),
       box('open:weeks', 'weeks', 'home', 'Unpaid work at home', [sign('women'), fig(now.women), sign('men'), fig(now.men)], 'shifts a week', `Cooking, housework and care. Nobody is paid for it.${change === 0 ? '' : ` It is ${fig(Math.abs(change) as Fixed)} shifts a week ${change < 0 ? 'less' : 'more'} than at the start.`} Opens the weeks.`, '.home')),
-    cell('div.press.fig', { class: m.screen === 'congress' ? 'here' : '' }, { id: 'open:congress', x: (x += 5), y: 0, hint: `${readyLine(env)} Opens promises, appeals and the Congress.`, confirm: (mm) => open(mm, 'congress') }, on,
+    cell('div.press.go.fig', { class: m.screen === 'congress' ? 'here' : '' }, { id: 'open:congress', x: (x += 5), y: 0, hint: `${readyLine(env)} Opens promises, appeals and the Congress.`, confirm: (mm) => open(mm, 'congress') }, on,
       drawn('people', `${env.state.seats.filter((s) => s.readyStage === clock.stage).length} of ${env.state.seats.length}`, 'ready')));
 }
 /** Who the table waits for, by name. */
@@ -148,29 +149,6 @@ function guidance(env: Game, m: Model): string {
     case 'demolish': return mode.allowed ? 'This can be taken down.' : 'Choose a building or a siding to take down.';
     case 'inspect': return '';
   }
-}
-
-/**
- * PLACEHOLDER WORDS. The first thing each delegation does on the grain line, and the symbol for it. The real ones come from
- * docs/FIRST-GAME.md on the copy branch and belong in the scenario.
- */
-const FIRST_TASKS: Record<string, readonly [Sign, string]> = {
-  plain: ['rail', 'Lay a side track here, so that a whole train can stop and be loaded'],
-  harbour: ['care', 'Open a place here where children are looked after'],
-  works: ['steel', 'Send steel to a place that is waiting to build'],
-  junction: ['rail', 'Lay a second track here, so that two trains can pass'],
-};
-/** What to do now, over the map. First the one thing to do, and once it is begun, to say that one is ready. */
-export function todo(env: Game, m: Model, on: string | null): VNode | null {
-  const { clock: c } = env.state;
-  if (env.seat === null || m.screen !== 'map' || m.mode.kind !== 'inspect' || m.overlay !== 'none' || m.panels.length > 0 || m.shown || c.round > 0 || c.phase !== 'revision' || !env.scenario.map || env.state.seats[env.seat]!.readyStage === c.stage) return null;
-  const seat = env.scenario.seats[env.seat]!;
-  const first = FIRST_TASKS[seat.key];
-  if (!first) return null;
-  if (deskOf(m).commands.length > 0) return task('out', 'Send your changes. Then they begin', null, null);
-  if (planned(env, m).works?.projects.some((p) => p.seat === env.seat)) return task('people', 'Press Ready. The trains leave when all are ready', null, null);
-  const at = { kind: 'site', site: seat.firstSite } as const;
-  return task(first[0], first[1], siteName(env, seat.firstSite), press('Show me', { id: 'where', x: 0, y: 880, target: at, confirm: (mm) => ({ ...select(mm, at), look: { target: at, scale: 'district' } }) }, on));
 }
 
 function modeBar(env: Game, m: Model, on: string | null): VNode {
@@ -222,7 +200,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
   const draft = (d: 0 | 1, x: number): VNode => press([`Draft ${m.desks[d].name}`, h('small', null, m.desks[d].commands.length === 0 ? 'No changes' : `${plural(m.desks[d].commands.length, 'change')}${map ? '' : told(d)}`)], { id: `desk:${d}`, x, y: tray, hint: 'You can keep two drafts and compare them. Nothing takes effect until you send one.', confirm: (mm) => go(mm, { desk: d }, 'paper') }, on, { chosen: m.desk === d, kind: hidden });
   const sends = desk.commands.length > 0;
   const top = m.panels[m.panels.length - 1];
-  const menuKey = press('Menu', { id: 'menu', x: -5, y: 900, confirm: (mm) => openPanel(mm, { kind: 'menu' }) }, on);
+  const menuKey = press('Menu', { id: 'menu', x: -5, y: 900, confirm: (mm) => openPanel(mm, { kind: 'menu' }) }, on, { goes: true, kind: 'quiet' });
   return h('footer.foot', { class: some ? 'drafting' : '' },
     h('div.say', { role: 'status' }, first ? cell('p.news', null, { id: 'news', x: 0, y: 890, target: first.at ?? undefined, confirm: (mm) => openNews(mm, first) }, on, first.words, first.at ? h('b', null, 'Show it') : null) : say ? h('p', { class: m.notice ? 'notice' : hold !== null && hold !== 'inspect' ? 'guide' : '' }, say) : null, h('div.keys', null, ...keys),
       h('div.tray', null, draft(0, 30), draft(1, 34), press('See changes', { id: 'desk', x: 38, y: tray, hint: 'Lists the changes in this draft.', confirm: (mm) => openPanel(mm, { kind: 'desk' }) }, on, { kind: sends ? '' : 'faint' }))),
@@ -238,7 +216,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
               confirm: (mm) => (open ? go(mm, { panels: [] }, 'back') : go(mm, { panels: [{ kind: 'build', menu, plot: mm.selection?.kind === 'plot' ? mm.selection.plot : plotUnder(env, env.cursor) }], notice: null }, 'paper')),
             }, on, { sign: MENU_SIGNS[menu], chosen: open, kind: 'entry' });
           }), press(h('span.small', null, 'Take down'), { id: 'menu:down', x: 28, y: 900, hint: 'Remove a building or a siding. It takes crews for a round.', confirm: (mm) => enterDemolish(mm, env) }, on, { sign: 'down', kind: 'entry' })) : null,
-      map || lacking === '' ? null : press([h('b', null, `${lacking} short`), h('span.small', null, `over the next ${plural(env.scenario.rules.previewRounds, 'round')}`)], { id: 'missing', x: 28, y: 900, hint: `Added up for every delegation over the next ${plural(env.scenario.rules.previewRounds, 'round')}. Opens the first shortage.`, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 0 }) }, on, { sign: 'warn', kind: 'missing' }),
+      map || lacking === '' ? null : press([h('b', null, `${lacking} short`), h('span.small', null, `over the next ${plural(env.scenario.rules.previewRounds, 'round')}`)], { id: 'missing', x: 28, y: 900, hint: `Added up for every delegation over the next ${plural(env.scenario.rules.previewRounds, 'round')}. Opens the first shortage.`, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 0 }) }, on, { goes: true, sign: 'warn', kind: 'missing' }),
       h('div.desk', null,
         ended || voting ? null : (mine || sends ? press : goal)(mine ? 'Ready. Undo' : 'Ready', { id: 'ready', x: 60, y: 900, hint: 'When every delegation is ready, the game moves to the next stage.', confirm: (mm) => ready(mm, env) }, on),
         (sends ? goal : press)(sends ? `Send ${plural(desk.commands.length, 'change')}` : 'Nothing to send', { id: 'adopt', x: sends ? 75 : 45, y: 900, hint: 'Sends this draft. The changes take effect and every delegation sees them.', confirm: (mm) => adopt(mm, env) }, on, sends ? undefined : { kind: 'faint' }))));

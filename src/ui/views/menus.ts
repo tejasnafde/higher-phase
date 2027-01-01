@@ -146,7 +146,7 @@ function firstYear(seat: SeatDef): VNode | null {
  * All there is to read before a game. It lies on the screen as a panel, so that "back" closes it. Outside a game the page has
  * nothing of its own to draw for a record, and the screen draws this in its place.
  */
-const more = (x: number, y: number, n: number, on: string | null): VNode => press('More', { id: 'show', x, y, confirm: (m) => openPanel({ ...m, focus: { ...m.focus, [`${m.screen}/1:record`]: `show:${n}` } }, { kind: 'record' }) }, on);
+const more = (x: number, y: number, n: number, on: string | null): VNode => press('Details', { id: 'show', x, y, confirm: (m) => openPanel({ ...m, focus: { ...m.focus, [`${m.screen}/1:record`]: `show:${n}` } }, { kind: 'record' }) }, on, { goes: true });
 const reads = (m: Model): boolean => m.panels[m.panels.length - 1]?.kind === 'record';
 function reading(s: Scenario, on: string | null, mine: SeatDef, pick: ((m: Model, seat: SeatDef) => Result) | null, lineOf: (seat: SeatDef) => number, setLine: ((m: Model, line: number) => Result) | null): VNode {
   const seat = aimed(s, on) ?? mine;
@@ -163,7 +163,7 @@ const LINE_HINT = 'A line is a public argument about what to do first. It gives 
 
 /** The foot: who is looked at, in a sentence. Under it the way out on the left and the way on at the right. */
 const band = (head: Kid, text: Kid, out: Kid, on: Kid): VNode => h('div.band', null, h('div.about', null, h('h3', null, head), h('p', null, text)), h('div.acts', null, h('div', null, out), h('div', null, on)));
-const saysOf = (s: Scenario, seat: SeatDef, on: string | null): [string, string] => (on?.startsWith('scenario') ? [s.title, s.premise] : [seat.name, seat.contradiction]);
+const saysOf = (s: Scenario, seat: SeatDef, on: string | null): [string, string] => (on?.startsWith('scenario') ? [s.title, s.premise] : [seat.name, seat.gives]);
 
 export function soloScreen(env: Env, m: Model, on: string | null): VNode {
   const s = scenarioOf(env, m);
@@ -175,7 +175,7 @@ export function soloScreen(env: Env, m: Model, on: string | null): VNode {
   if (reads(m)) return reading(s, on, seat, pick, lineOf, (mm, l) => set(mm, { line: l as LineId }));
   const seen = aimed(s, on) ?? seat;
   return h('section.sheet.setup', { key: 'solo' },
-    h('header', null, h('h2', null, s.title), tables(env, env.scenarioKeys[m.setup.scenario] ?? '', (mm, key) => set(mm, { scenario: env.scenarioKeys.indexOf(key), seat: 0, line: null }), on)),
+    h('header', null, h('h2', null, 'Choose your place'), tables(env, env.scenarioKeys[m.setup.scenario] ?? '', (mm, key) => set(mm, { scenario: env.scenarioKeys.indexOf(key), seat: 0, line: null }), on)),
     railway(s, seat, seen, on, (stop) => ({ focus: { id: `seat:${s.seats.indexOf(stop.seat)}`, x: stop.x / 10, y: 1, confirm: (mm) => pick(mm, stop.seat) }, under: marks(s, stop.seat) })),
     band(...saysOf(s, seen, on), [away('Back', { id: 'back', x: 0, y: 101, confirm: (mm) => go(mm, { screen: 'title' }, 'back') }, on), more(10, 101, s.seats.indexOf(seat), on)],
       goal('Start', { id: 'begin', x: 100, y: 100, confirm: (mm) => ({ model: mm, effects: [{ type: 'playOffline', scenarioKey: s.key, seat: seat.id, line: mm.setup.line }], sound: 'stamp' }) }, on)));
@@ -212,7 +212,7 @@ export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
   const ready = mine ? (waits ? goal : press)(waits ? 'Ready' : 'Not ready', { id: 'ready', x: 90, y: 100, confirm: act((y) => y.setReady(!mine.ready), 'ready') }, on) : null;
   const start = host ? (waits ? press : goal)('Start', { id: 'begin', x: 80, y: 100, hint: 'Bots play the delegations nobody took.', confirm: (mm) => (waiting.length > 0 ? refuse(mm, `Waiting for ${list(waiting.map((w) => w.name))}.`) : act((y) => y.start(), 'stamp')(mm)) }, on) : null;
   return h('section.sheet.setup.lobby', { key: 'lobby' },
-    h('header', null, h('h2', null, s.title), h('p.code', null, 'Room ', h('b', null, l.code)), host ? tables(env, l.scenarioKey, (mm, key) => act((x) => x.setScenario(key))(mm), on) : null),
+    h('header', null, h('h2', null, 'Choose your place'), h('p.code', null, 'Room ', h('b', null, l.code)), host ? tables(env, l.scenarioKey, (mm, key) => act((x) => x.setScenario(key))(mm), on) : null),
     railway(s, own, seen, on, (stop) => {
       const x = sat(stop.seat);
       const free = x?.peer == null;
