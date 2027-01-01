@@ -186,7 +186,7 @@ export const grainLineMap: MapDef = {
   buildingTypes: [
     building({
       id: BUILDING.railhead, key: 'railhead', name: 'Railhead', menu: 'rail', size: { w: 4, d: 2 },
-      note: 'Silo, bulk loading, cleaning and a dryer for paddy, beside a siding a whole train fits in. It ends the carrying of sacks, and the wage of those who carry them.',
+      note: 'Loads grain into wagons by machine. It needs a siding beside it. It ends the carrying of sacks, and the wage of those who carry them.',
       siteKinds: ['store'], touches: [{ what: 'track', type: null, within: 1, length: 7 }], most: 1, kit: oneKit, technique: TECHNIQUE.railhead,
       stages: [groundwork([need(GOOD.masonry, 2)], 8), frame([need(GOOD.steelwork, 1)], 10), fitting],
       uses: [{ key: 'open', name: 'Loading trains', effects: [{ kind: 'loading', slots: fx(3) }] }],
@@ -194,7 +194,7 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.commonKitchen, key: 'commonKitchen', name: 'Common kitchen', menu: 'kitchens', size: { w: 2, d: 2 },
-      note: 'A block of kitchens with boilers. Part of the plate is jowar, bajra and pulses from Maharashtra. Whoever lives near it stops cooking at home; whoever does not, cooks on.',
+      note: 'Cooks for everyone living near it, so nobody there cooks at home. It uses less grain from the Plain.',
       siteKinds: ['kitchen', 'homes'], touches: [besideRoad], most: 1, kit: oneKit, technique: TECHNIQUE.commonKitchen,
       stages: [groundwork([need(GOOD.masonry, 2)], 6), frame([need(GOOD.steelwork, 1)], 6), fitting],
       uses: [{ key: 'open', name: 'Cooking for the lanes', effects: [] }],
@@ -202,7 +202,7 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.coveredStore, key: 'coveredStore', name: 'Covered store', menu: 'stores', size: { w: 2, d: 2 },
-      note: 'A roof over the plinths. It saves little grain, because little is lost. It saves the work of covering the stacks, and trains can be loaded in the rain.',
+      note: 'A roof over the stacked grain. Trains can be loaded in the rain, and nobody has to cover the stacks. It saves little grain.',
       siteKinds: ['store'], touches: [besideRoad], most: 1,
       stages: [groundwork([need(GOOD.masonry, 1)], 4), frame([need(GOOD.steelwork, 1)], 6)],
       uses: [{
@@ -215,14 +215,14 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.canteen, key: 'canteen', name: 'Canteen', menu: 'kitchens', size: { w: 1, d: 1 },
-      note: 'Meals from the same grain, for a few, with no kit. It takes more shifts for each plate than a common kitchen. The langar has its own standing and is not on this list: nobody can place it or requisition it.',
+      note: 'Meals for a few, with no machine kit. Each plate takes more shifts than in a common kitchen. The langar, the gurdwara\'s free kitchen, is not on this list: nobody can place or requisition it.',
       siteKinds: ['homes', 'kitchen'], touches: [besideRoad], most: 2,
       stages: [groundwork([need(GOOD.masonry, 1)], 5)],
       uses: [{ key: 'open', name: 'Serving meals', effects: [{ kind: 'process', process: PROCESS.canteen, runs: fx(2) }] }],
     }),
     building({
       id: BUILDING.creche, key: 'creche', name: 'Creche', menu: 'care', size: { w: 1, d: 1 },
-      note: 'Children are looked after together, by crews on the public rota. The care does not vanish: fewer people do it, and it is counted.',
+      note: 'Children are looked after together. Fewer people do the care, as counted public work.',
       siteKinds: ['homes', 'kitchen'], touches: [besideRoad], most: 2,
       stages: [groundwork([need(GOOD.masonry, 1)], 5)],
       uses: [{
@@ -233,7 +233,7 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.housing, key: 'housing', name: 'Housing', menu: 'homes', size: { w: 2, d: 1 },
-      note: 'Rooms with water and washrooms. Beside the mandi it houses those who come for the harvest, who now sleep in the sheds. In the lanes it is for those who live there.',
+      note: 'Rooms with water and washrooms. Beside the mandi it houses harvest workers, who now sleep in sheds.',
       siteKinds: ['homes', 'store'], touches: [], most: 3,
       stages: [groundwork([need(GOOD.masonry, 2)], 8), frame([need(GOOD.steelwork, 1)], 8)],
       uses: [{ key: 'open', name: 'Lived in', effects: [{ kind: 'houses', crews: fx(2) }, { kind: 'relieves', work: 'household', process: null, shifts: fx(2) }] }],
@@ -241,7 +241,7 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.rechargeWell, key: 'rechargeWell', name: 'Recharge well', menu: 'water', size: { w: 1, d: 1 },
-      note: 'Leads the monsoon back into the ground. Slow, and it stands on common land that landless families have fought for.',
+      note: 'Leads rainwater back into the ground, slowly. It takes common land that landless families have fought for.',
       siteKinds: ['waterworks'], terrain: ['open', 'common', 'field'], most: 6,
       stages: [groundwork([need(GOOD.masonry, 0.5)], 4, 1, [1, 4])],
       uses: [{ key: 'open', name: 'Taking in water', effects: [{ kind: 'ecology', stock: STOCK.groundwater, amount: fx(-0.01) }] }],
@@ -249,7 +249,7 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.linedCourse, key: 'linedCourse', name: 'Lined watercourse', menu: 'water', size: { w: 4, d: 1 },
-      note: 'Brings canal water to the field without losing it on the way, so that less is pumped. It takes a strip of somebody\'s field.',
+      note: 'Brings canal water to the fields without loss, so less is pumped. It takes a strip of somebody\'s field.',
       siteKinds: ['waterworks'], terrain: ['field'], touches: [{ what: 'canal', type: null, within: 1, length: 0 }], most: 3,
       stages: [groundwork([need(GOOD.masonry, 2)], 8, 1, [4])],
       uses: [{ key: 'open', name: 'Carrying water', effects: [{ kind: 'ecology', stock: STOCK.groundwater, amount: fx(-0.03) }] }],
@@ -268,7 +268,7 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.openPlinth, key: 'openPlinth', name: 'Open plinth', menu: 'stores', size: { w: 2, d: 2 }, buildable: false,
-      note: 'Sacks stacked on a raised floor under covers. What is worked here is on the mandi\'s own card.',
+      note: 'Sacks stacked on a raised floor under covers. The work done here is listed under the mandi.',
       siteKinds: ['store'], stages: [], uses: [{ key: 'open', name: 'Storing grain', effects: [] }],
     }),
   ],
@@ -276,22 +276,22 @@ export const grainLineMap: MapDef = {
   lineWorks: [
     {
       id: LINE_WORK.siding, key: 'siding', name: 'Siding', kind: 'siding', minCells: 7, maxCells: 12, terrain: ['open', 'yard', 'field', 'common'], loading: FIXED_ZERO,
-      note: 'A track off the line where a whole train can stand while it is loaded. By itself it loads nothing. A railhead needs one.',
+      note: 'A side track where a whole train stands to be loaded. Alone it loads nothing: a railhead needs one.',
       stages: [groundwork([need(GOOD.steelwork, 0.2), need(GOOD.masonry, 0.1)], 8)],
     },
     {
       id: LINE_WORK.loop, key: 'loop', name: 'Passing loop', kind: 'loop', minCells: 0, maxCells: 0, terrain: [], loading: FIXED_ZERO,
-      note: 'Lets one train wait while another passes. It adds a slot on this stretch only, so it is worth nothing unless this stretch is the tightest.',
+      note: 'Lets one train wait while another passes: one more load a round. It helps only on the narrowest stretch of a line.',
       stages: [groundwork([need(GOOD.steelwork, 2), need(GOOD.masonry, 1)], 10, 2)],
     },
     {
       id: LINE_WORK.secondTrack, key: 'secondTrack', name: 'Second track', kind: 'secondTrack', minCells: 0, maxCells: 0, terrain: [], loading: FIXED_ZERO,
-      note: 'The whole stretch doubled. More steel than the Works can spare in these years; a campaign can finish it.',
+      note: 'A second track along the whole stretch. It takes more steel than the Works can spare in these years.',
       stages: [groundwork([need(GOOD.masonry, 6)], 20, 3), { key: 'track', name: 'Laying track', goods: [need(GOOD.steelwork, 12)], shifts: [crews(20)], rounds: 3, season: [] }],
     },
     {
       id: LINE_WORK.repair, key: 'repair', name: 'Repair the line', kind: 'repair', minCells: 0, maxCells: 0, terrain: [], loading: FIXED_ZERO,
-      note: 'Puts back the bank and the rails where water took them. Until it is done the stretch carries less, and so does the whole path.',
+      note: 'Puts back the bank and rails that water took. Until then the whole line carries fewer loads.',
       stages: [groundwork([need(GOOD.steelwork, 0.25)], 8)],
     },
   ],

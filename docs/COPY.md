@@ -4,6 +4,21 @@ Every string a player can read is checked against this page. The measure is one
 reader: he reads plain English on a phone, has not opened any other screen, and
 says "didnt understand" when a line assumes he knows how the system works inside.
 
+## The reader knows nothing
+Not railways, not Indian farming, not the setting, not how the game works.
+- No line depends on a word, place or rule the player has not met on screen.
+  Treat as unknown until shown: siding, railhead, mandi, loop, slot, load, shift,
+  kit, order, compulsory, the Schedule, line, draft, reserve, plinth, paddy.
+- Say what a thing does for people before its name. "A siding: a side track
+  where a whole train can stand." If a plain word does the whole job, use it
+  everywhere and put it in the table below.
+- A first step names one action, in the words on the screen, and why it helps.
+  Never two systems in one sentence.
+- Explain a system when it first matters, not on the setup screen.
+- Being understood comes before being short.
+- Before a game starts, a load is "a trainload". In the game it is "a load",
+  and its tooltip says so.
+
 ## Voice
 - A clerk of the Congress reading out the record. Present tense, subject first,
   one fact in a sentence.
@@ -41,6 +56,8 @@ One name for each thing. Do not swap in a synonym for variety.
 | prediction | A delegation's registered claim about what an order will do | forecast, thesis |
 | your line | Your delegation's public argument | doctrine, faction, strategy |
 | the railway line | Track between two places, when "line" could be misread | route, path |
+| track crews | The crews who lay and repair railway track | gangs, track gangs |
+| narrowest stretch | The part of a railway line that lets the fewest loads through | tightest, bottleneck |
 | kit | A machine kit: one a year, and it goes to one place | upgrade, tech |
 | stopped | A building project that cannot go on | stands still, stalled, blocked |
 | idle | A finished building nobody can work | stands idle, offline |
@@ -48,12 +65,8 @@ One name for each thing. Do not swap in a synonym for variety.
 | compulsory | Taken by order, without the giver's signature | forced, mandatory |
 | shared by work done | A good handed out by how much each person worked, until it is free to all | by labour, rationed |
 
-"Draft" still has two meanings: your unsent changes ("Draft A", "Draft B"), and
-a text put to the vote in the Congress. **Proposed, not yet in the code:** call
-the Congress text a "proposal" ("Write the first proposal", "Write an
-alternative proposal", "The Congress adopts the proposal") and keep "draft" for
-unsent changes only. Until then a Congress draft always has its sponsor or
-title beside it.
+A "draft" is your unsent changes ("Draft A", "Draft B"). A text put to the vote
+in the Congress is a "proposal", never a draft.
 
 ## What each kind of line sounds like
 Before and after are from this repo.
@@ -82,7 +95,7 @@ scold and does not speak in proverbs.
 **A line of news** is what happened, where, and what it changes, in one sentence.
 - Before: "The line between Ambala and Saharanpur is whole again."
 - After: "The line between Ambala and Saharanpur is repaired."
-- Kept: "A bank washed out between Ambala and Saharanpur: 2 loads a round fewer until gangs repair it."
+- Kept: "A bank washed out between Ambala and Saharanpur: 2 loads a round fewer until track crews repair it."
 
 **A confirmation** names what was just done and what happens next.
 - Before: "On the desk: the ask is taken back."

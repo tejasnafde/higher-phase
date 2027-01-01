@@ -144,7 +144,7 @@ export function alertsOf(env: Game): Alarm[] {
       add({
         kind: 'full', place: `damage:${s.id}`, at: { kind: 'stretch', stretch: s.id }, urgency: 'now', own: left.some((i) => crosses(env, s.id, start + i)), goods: from('freightSlots'),
         words: `The line is damaged between ${stretchName(env, s.id)}. ${fig(s.damage)} fewer loads a round can pass.`,
-        under: !mending ? null : mending.readyRound === null || mending.status === 'stalled' ? 'Track gangs are repairing it' : `Track gangs are repairing it, done ${at(mending.readyRound)}`,
+        under: !mending ? null : mending.readyRound === null || mending.status === 'stalled' ? 'Track crews are repairing it' : `Track crews are repairing it, done ${at(mending.readyRound)}`,
       });
     }
     for (const b of works.buildings) if (b.idle === 'noCrew' || b.idle === 'noInputs') {

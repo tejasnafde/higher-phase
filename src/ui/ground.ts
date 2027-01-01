@@ -282,7 +282,7 @@ export function buildRows(env: Game, m: Model, menu: Menu | null, plot: PlotId |
       const seat = env.state.regions[w.kind === 'siding' ? mapOf(env).grounds[p?.ground ?? ground]!.region : env.scenario.sites[mapOf(env).stretches[broken[0] ?? 0]!.site]!.region]!.seat;
       rows.push({
         id: `line:${w.id}`, what: { kind: 'line', work: w.id }, name: w.name, note: w.note, cost: costOf(w.stages, false, w.kind === 'siding' ? w.minCells : 1),
-        against: fits ? null : seat !== env.seat ? placementLine(env, { kind: 'notYourRegion', seat }) : w.kind === 'siding' ? 'No free strip of ground joins the railway line here' : w.kind === 'repair' ? 'Track gangs are already repairing it' : 'No stretch has room for it',
+        against: fits ? null : seat !== env.seat ? placementLine(env, { kind: 'notYourRegion', seat }) : w.kind === 'siding' ? 'No free strip of ground joins the railway line here' : w.kind === 'repair' ? 'Track crews are already repairing it' : 'No stretch has room for it',
       });
     }
     for (const t of buildingTypes) {

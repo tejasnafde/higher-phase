@@ -63,5 +63,5 @@ export function thenAndNow(env: Game): VNode[] {
 
 /** The same page while the game runs. */
 export const recordPanel = (env: Game, on: string | null): VNode => h('div.panel.wide.record', { key: 'record' },
-  caption('At the start, and now', `After ${plural(env.state.clock.round, 'round')}. A shift is ${fig(env.scenario.rules.shiftHours)} hours. Paid or not, it is work.`), ...thenAndNow(env),
+  caption('At the start, and now', `After ${plural(env.state.clock.round, 'round')}. A shift is ${fig(env.scenario.rules.shiftHours)} hours, paid or unpaid.`), ...thenAndNow(env),
   button('Close', { id: 'close', x: 0, y: 0, confirm: closePanel }, on));

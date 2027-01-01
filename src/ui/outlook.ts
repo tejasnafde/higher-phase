@@ -129,7 +129,7 @@ export function doesOf(env: Game, step: Step): string[] {
       case 'yield': return `${scenario.processes[e.process]!.name}: gives ${fig(e.times)} of what it gives in an ordinary year`;
       case 'recharge': return `The wells take in ${times(e.times)}`;
       case 'closes': return `No train passes between ${stretchName(env, e.stretch)} for about ${PART[Math.max(1, Math.round(((e.until - e.from) / TURNS_PER_ROUND) * 4))]} of the round`;
-      case 'damages': return `${fig(e.slots)} loads a round fewer between ${stretchName(env, e.stretch)}, until track gangs repair it`;
+      case 'damages': return `${fig(e.slots)} loads a round fewer between ${stretchName(env, e.stretch)}, until track crews repair it`;
     }
   });
 }
