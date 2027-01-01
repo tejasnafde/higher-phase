@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Higher Phase - Faridabad Open Ground (1920x1080 Mockup)</title>
+<style>
+  @font-face { font-family: 'PT Sans Narrow'; src: url('../../src/ui/fonts/PTSansNarrow-Regular.ttf'); font-weight: 400; }
+  @font-face { font-family: 'PT Sans Narrow'; src: url('../../src/ui/fonts/PTSansNarrow-Bold.ttf'); font-weight: 700; }
+  @font-face { font-family: 'Golos Text'; src: url('../../src/ui/fonts/GolosText-Variable.ttf'); font-weight: 400 900; }
+  :root {
+    --paper: #d8d8d0; --shade: #c6c7be; --ink: #11161c; --soft: #43484c;
+    --red: #a3121a; --night: #11161c; --chalk: #e6e5dc; --dust: #a6aaa8;
+    --lamp: #f2b544; --sound: #28603d; --slate: #2f3b45;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #11161c; font-family: 'PT Sans Narrow', Arial Narrow, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #app { position: relative; width: 1920px; height: 1080px; }
+  canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+
+  /* Top strip matching src/ui/ui.css */
+  .head {
+    position: absolute; top: 0; left: 0; right: 0; height: 74px;
+    background: var(--night); color: var(--chalk);
+    display: flex; align-items: stretch; border-bottom: 2px solid #2a3238; z-index: 10;
+  }
+  .head .cell { padding: 10px 18px 0; border-left: 1px solid #323a42; display: flex; flex-direction: column; justify-content: flex-start; }
+  .head .cell.here { background: #232b32; border-left: none; padding: 10px 22px 0; min-width: 245px; }
+  .head .cell.sep { border-left: 3px solid #59616a; }
+  .head .val { font-family: 'Golos Text', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.1; display: flex; align-items: center; gap: 8px; }
+  .head .lbl { font-size: 16px; color: var(--dust); margin-top: 2px; }
+  .head .ok { color: #79c491; }
+  .head .warn { color: var(--lamp); }
+  .head .who { margin-left: auto; background: #1c242b; }
+
+  /* Tabs bar */
+  .tabs {
+    position: absolute; top: 74px; left: 0; height: 42px;
+    background: #171e25; color: var(--chalk); display: flex; align-items: stretch;
+    border-bottom: 2px solid var(--ink); border-right: 2px solid var(--ink); z-index: 10;
+  }
+  .tab { padding: 0 18px; display: flex; align-items: center; gap: 8px; font-size: 18px; border-right: 1px solid #2d3640; }
+  .tab.active { background: var(--paper); color: var(--ink); font-weight: 700; }
+  .tab .k { display: inline-block; width: 20px; height: 20px; line-height: 18px; text-align: center; border: 1px solid currentColor; font-size: 14px; font-weight: 700; }
+  .tab .badge { background: var(--sound); color: var(--chalk); padding: 1px 6px; font-size: 14px; font-weight: 700; }
+
+  /* Left attention box */
+  .att {
+    position: absolute; top: 132px; left: 16px; width: 296px; z-index: 10;
+  }
+  .att-h { background: var(--night); color: var(--chalk); font-size: 15px; padding: 5px 10px; font-weight: 700; display: inline-block; }
+  .att-card {
+    background: var(--paper); border: 2px solid var(--ink); border-bottom-width: 4px;
+    padding: 9px 12px; margin-top: 6px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .att-card .t { font-family: 'Golos Text', sans-serif; font-weight: 700; font-size: 17px; }
+  .att-card .s { font-size: 16px; color: var(--soft); margin-top: 1px; }
+  .att-card .tag-red { background: var(--red); color: var(--chalk); padding: 2px 8px; font-size: 14px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+  .att-card .tag-ok { background: var(--sound); color: var(--chalk); padding: 2px 8px; font-size: 14px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+
+  /* Right side panel for selected Works No. 2 */
+  .panel {
+    position: absolute; top: 92px; right: 18px; width: 410px;
+    background: var(--paper); border: 2px solid var(--ink); z-index: 10;
+  }
+  .p-head { background: var(--night); color: var(--chalk); padding: 12px 16px; border-bottom: 3px solid var(--red); }
+  .p-title { font-family: 'Golos Text', sans-serif; font-weight: 800; font-size: 25px; line-height: 1.1; }
+  .p-sub { font-size: 17px; color: var(--dust); margin-top: 3px; }
+  .p-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .p-hero { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid var(--ink); padding-bottom: 10px; }
+  .p-big { font-family: 'Golos Text', sans-serif; font-weight: 800; font-size: 36px; line-height: 1; }
+  .p-unit { font-size: 17px; color: var(--soft); }
+  .stamp { display: inline-block; padding: 3px 9px; font-weight: 700; font-size: 15px; }
+  .stamp.ok { background: var(--sound); color: var(--chalk); }
+  .stamp.warn { background: var(--lamp); color: var(--ink); }
+  .stamp.red { background: var(--red); color: var(--chalk); }
+
+  .sec-h { font-size: 15px; font-weight: 700; color: var(--soft); border-bottom: 1px solid #9fa198; padding-bottom: 2px; margin-bottom: 6px; }
+  .bar-row { display: flex; justify-content: space-between; font-size: 17px; margin-bottom: 3px; }
+  .bar { height: 10px; background: #b4b5ac; border: 1px solid var(--ink); display: flex; }
+  .bar .seg-g { background: var(--sound); }
+  .bar .seg-a { background: var(--lamp); }
+  .bar .seg-r { background: var(--red); }
+
+  .kv { display: flex; justify-content: space-between; font-size: 17px; padding: 3px 0; border-bottom: 1px dotted #97998f; }
+  .kv b { font-weight: 700; }
+
+  .chain { background: var(--shade); border: 1px solid var(--ink); padding: 9px 11px; font-size: 16px; line-height: 1.35; }
+  .chain .step { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+  .chain .dot { width: 10px; height: 10px; flex-shrink: 0; }
+
+  .person { background: #e3e2d8; border-left: 4px solid var(--ink); padding: 8px 11px; font-size: 16px; line-height: 1.3; }
+  .person b { font-family: 'Golos Text', sans-serif; font-size: 16px; }
+
+  .p-foot { display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px 14px; border-top: 1px solid #a2a49b; }
+  .btn { padding: 8px 14px; font-weight: 700; font-size: 17px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); border-bottom-width: 5px; }
+  .btn.main { background: var(--night); color: var(--chalk); border-bottom-color: #4b5560; }
+
+  /* Map Legend bottom-left above foot */
+  .legend {
+    position: absolute; left: 16px; bottom: 92px; background: rgba(216, 216, 208, 0.94);
+    border: 2px solid var(--ink); padding: 10px 14px; z-index: 10; font-size: 16px;
+    display: grid; grid-template-columns: auto auto; gap: 5px 18px;
+  }
+  .leg-item { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .sw { width: 18px; height: 12px; border: 1px solid var(--ink); flex-shrink: 0; }
+  .sw-line { width: 22px; height: 4px; flex-shrink: 0; }
+
+  /* Bottom bar matching src/ui/ui.css */
+  .foot {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 76px;
+    background: var(--night); color: var(--chalk); border-top: 2px solid #2c353d;
+    display: flex; align-items: center; padding: 0 14px; gap: 10px; z-index: 10;
+  }
+  .f-btn {
+    height: 52px; padding: 0 16px; background: #222b33; color: var(--chalk);
+    border: 1px solid #49545e; border-bottom: 4px solid #090c10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; min-width: 82px;
+  }
+  .f-btn.active { background: var(--chalk); color: var(--night); border-color: var(--chalk); border-bottom-color: var(--red); }
+  .f-btn svg { width: 22px; height: 22px; margin-bottom: 2px; fill: currentColor; }
+  .clock { display: flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 2px solid #3c4650; border-right: 2px solid #3c4650; height: 52px; }
+  .spd { width: 32px; height: 34px; display: flex; align-items: center; justify-content: center; background: #222b33; border: 1px solid #4b5560; font-weight: 700; font-size: 16px; }
+  .spd.on { background: var(--chalk); color: var(--night); }
+  .build-bar { display: flex; gap: 6px; margin-left: 6px; }
+  .goal {
+    margin-left: auto; height: 52px; padding: 0 36px 0 28px;
+    background: var(--chalk); color: var(--night); font-family: 'Golos Text', sans-serif;
+    font-weight: 800; font-size: 22px; display: flex; align-items: center;
+    clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 50%, calc(100% - 20px) 100%, 0 100%);
+  }
+  .scale-note {
+    position: absolute; bottom: 92px; right: 446px;
+    background: rgba(17, 22, 28, 0.9); color: var(--chalk);
+    padding: 6px 12px; font-size: 15px; border: 1px solid #49545e; z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="map" width="1920" height="1080"></canvas>
+
+  <!-- Top Strip -->
+  <div class="head">
+    <div class="cell here">
+      <div class="val">Faridabad</div>
+      <div class="lbl">Year 2, round II · 741 km2 · 250 m grid</div>
+    </div>
+    <div class="cell sep">
+      <div class="val">2.31M</div>
+      <div class="lbl">People (+14,200 moved in)</div>
+    </div>
+    <div class="cell">
+      <div class="val ok">2 / yr</div>
+      <div class="lbl">Machine kits (+1 from Works 2)</div>
+    </div>
+    <div class="cell">
+      <div class="val">4.6 loads</div>
+      <div class="lbl">Steelwork in store</div>
+    </div>
+    <div class="cell">
+      <div class="val">6,400 t</div>
+      <div class="lbl">Cement on hand</div>
+    </div>
+    <div class="cell sep">
+      <div class="val warn">44.5 h</div>
+      <div class="lbl">Longest week (incl. 16 min travel)</div>
+    </div>
+    <div class="cell">
+      <div class="val ok">100%</div>
+      <div class="lbl">Rank-1 care &amp; kitchens staffed</div>
+    </div>
+    <div class="cell sep who">
+      <div class="val">3 of 4</div>
+      <div class="lbl">Delegations ready</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active"><span class="k">1</span> Ground &amp; Commutes</div>
+    <div class="tab"><span class="k">2</span> Rail &amp; Buses</div>
+    <div class="tab"><span class="k">3</span> People &amp; Weeks <span class="badge">Auto</span></div>
+    <div class="tab"><span class="k">4</span> Kits &amp; Schools</div>
+    <div class="tab"><span class="k">5</span> Congress</div>
+    <div class="tab"><span class="k">6</span> Minutes</div>
+  </div>
+
+  <!-- Left Needs Attention -->
+  <div class="att">
+    <div class="att-h">Needs attention</div>
+    <div class="att-card">
+      <div>
+        <div class="t">Council proposal: Feeder Bus B-5</div>
+        <div class="s">Manjhawali (340 workers walk 58 min)</div>
+      </div>
+      <span class="tag-red">1 click</span>
+    </div>
+    <div class="att-card">
+      <div>
+        <div class="t">Neharpar Creche opened</div>
+        <div class="s">80 / 80 staffed by council (Rank 1)</div>
+      </div>
+      <span class="tag-ok">Running</span>
+    </div>
+  </div>
+
+  <!-- Right Side Panel -->
+  <div class="panel">
+    <div class="p-head">
+      <div class="p-title">Heavy Works No. 2</div>
+      <div class="p-sub">Machine &amp; steel hall · Neharpar farmland (built outside Old Town)</div>
+    </div>
+    <div class="p-body">
+      <div class="p-hero">
+        <div>
+          <div class="p-big">1,200 / 1,200</div>
+          <div class="p-unit">Fitters &amp; machinists staffed · +1 kit/yr</div>
+        </div>
+        <span class="stamp ok">Running</span>
+      </div>
+
+      <div>
+        <div class="sec-h">Journey to work (counted inside 7.5 h working day)</div>
+        <div class="bar-row"><span>Mean commute: <b>16 min one-way</b></span><span>0 over 90 min cap</span></div>
+        <div class="bar">
+          <div class="seg-g" style="width:68%"></div>
+          <div class="seg-a" style="width:27%"></div>
+          <div class="seg-r" style="width:5%"></div>
+        </div>
+        <div class="kv"><span>Neharpar Estate (on foot, 0.8 km)</span><b>820 workers · 9 min</b></div>
+        <div class="kv"><span>Old Town / NIT (Rail spur + Bus B-4)</span><b>320 workers · 19 min</b></div>
+        <div class="kv"><span>Tigaon &amp; river villages (road / foot)</span><b>60 workers · 48 min</b></div>
+      </div>
+
+      <div>
+        <div class="sec-h">Open-ground cost &amp; growth chain</div>
+        <div class="kv"><span>Farmland taken (4 cells x 6.25 ha)</span><b>-25 ha wheat / yr</b></div>
+        <div class="kv"><span>Water &amp; power main</span><b>Connected via Agra Canal bridge</b></div>
+        <div class="chain">
+          <div class="step"><span class="dot" style="background:#28603d"></span><span><b>Technical School</b> trains 600 fitters / rd (40 teachers)</span></div>
+          <div class="step"><span class="dot" style="background:#28603d"></span><span><b>Neharpar Estate</b> houses 2,400 + Creche + Kitchen</span></div>
+          <div class="step"><span class="dot" style="background:#f2b544"></span><span><b>Next limit:</b> 340 villagers east of canal walk 58 min</span></div>
+        </div>
+      </div>
+
+      <div class="person">
+        <b>Sunita Devi, 31, lathe operator</b><br/>
+        Lives in Neharpar Block 2 (9 min walk). 2 children in Neharpar Creche. Working week fell from 62 h to 44.5 h.
+      </div>
+    </div>
+    <div class="p-foot">
+      <div class="btn">Details</div>
+      <div class="btn main">Approve Feeder Bus B-5</div>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="leg-item"><span class="sw-line" style="background:#11161c;height:3px;"></span>Real Faridabad border (Yamuna east, Aravalli west)</div>
+    <div class="leg-item"><span class="sw" style="background:rgba(40,96,61,0.32);border-color:#28603d;"></span>&lt;= 20 min commute ring</div>
+    <div class="leg-item"><span class="sw-line" style="background:#a3121a;height:4px;"></span>New Bus Line B-4 (10 min headway)</div>
+    <div class="leg-item"><span class="sw" style="background:rgba(242,181,68,0.35);border-color:#b87e14;"></span>20-45 min commute ring</div>
+    <div class="leg-item"><span class="sw-line" style="background:#11161c;border-top:2px dashed #e6e5dc;height:5px;"></span>Delhi-Agra Main Line &amp; New Branch Spur</div>
+    <div class="leg-item"><span class="sw" style="background:#8a7d65;"></span>Aravalli hills (unbuildable) · Farmland (buildable)</div>
+  </div>
+
+  <div class="scale-note">
+    Scale: 4 cells = 1 km (250 m cells) · Outside district border renders real neighbours (Delhi N, Gurugram W, UP E, Palwal S)
+  </div>
+
+  <!-- Bottom Bar -->
+  <div class="foot">
+    <div class="f-btn" style="min-width:74px;">Menu</div>
+    <div class="clock">
+      <div class="spd">II</div>
+      <div class="spd on">1</div>
+      <div class="spd">2</div>
+      <div class="spd">4</div>
+    </div>
+    <div class="build-bar">
+      <div class="f-btn active"><svg viewBox="0 0 24 24"><path d="M2 20V10l6 4v-4l6 4v-4l6 4v6H2zm15-16h3v8h-3V4z"/></svg>Works</div>
+      <div class="f-btn"><svg viewBox="0 0 24 24"><path d="M3 21V7l9-4 9 4v14h-6v-5H9v5H3zm4-10h3v3H7v-3zm7 0h3v3h-3v-3z"/></svg>Homes</div>
+      <div class="f-btn"><svg viewBox="0 0 24 24"><path d="M3 13h18v2c0 3.3-2.7 6-6 6H9c-3.3 0-6-2.7-6-6v-2zm4-9h2v6H7V4zm4-1h2v7h-2V3zm4 1h2v6h-2V4z"/></svg>Kitchens</div>
+      <div class="f-btn"><svg viewBox="0 0 24 24"><path d="M7 5a3 3 0 110 6 3 3 0 010-6zm10 3a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM3 19v-2c0-2.2 1.8-4 4-4s4 1.8 4 4v2H3zm10 0v-1.5c0-1.9 1.6-3.5 3.5-3.5h1c1.9 0 3.5 1.6 3.5 3.5V19h-8z"/></svg>Creche</div>
+      <div class="f-btn"><svg viewBox="0 0 24 24"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z"/></svg>Clinic</div>
+      <div class="f-btn"><svg viewBox="0 0 24 24"><path d="M3 5h18v11H3V5zm2 2v7h14V7H5zm-2 11h18v2H3v-2z"/></svg>Tech School</div>
+      <div class="f-btn"><svg viewBox="0 0 24 24"><path d="M4 6h16v3H4V6zm0 9h16v3H4v-3zm3-6h2v6H7V9zm8 0h2v6h-2V9z"/></svg>Rail Spur</div>
+      <div class="f-btn"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H4V5zm2 2v5h12V7H6zm0 11a2 2 0 104 0H6zm8 0a2 2 0 104 0h-4z"/></svg>Road / Bus</div>
+      <div class="f-btn"><svg viewBox="0 0 24 24"><path d="M12 2C8 8 5 11.2 5 15a7 7 0 0014 0c0-3.8-3-7-7-13z"/></svg>Water</div>
+    </div>
+    <div class="goal">Ready</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('map');
+const ctx = canvas.getContext('2d');
+const W = 1920, H = 1080;
+
+// Deterministic PRNG
+let seed = 19172030;
+function rand() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+
+// Geographic projection centered on Faridabad district (approx 28.20N..28.51N, 77.17E..77.56E)
+// Shift center slightly left so the right side panel doesn't cover Neharpar works
+const LON0 = 77.14, LON1 = 77.66;
+const LAT0 = 28.18, LAT1 = 28.525;
+function proj(lon, lat) {
+  const x = ((lon - LON0) / (LON1 - LON0)) * W;
+  const y = 74 + ((LAT1 - lat) / (LAT1 - LAT0)) * (H - 150);
+  return [x, y];
+}
+
+// Real Faridabad district irregular outline (lon, lat):
+// North: Badarpur/Delhi border; East: meandering Yamuna River; South: Palwal border; West: Aravalli ridge / Gurugram border
+const FARIDABAD = [
+  [77.265, 28.496], [77.295, 28.498], [77.318, 28.496], [77.345, 28.486], [77.362, 28.472],
+  // Yamuna River meandering south-southeast (real eastern border)
+  [77.372, 28.452], [77.388, 28.436], [77.392, 28.414], [77.406, 28.396], [77.420, 28.378],
+  [77.426, 28.356], [77.442, 28.340], [77.456, 28.318], [77.462, 28.294], [77.476, 28.272],
+  [77.484, 28.248], [77.496, 28.226], [77.482, 28.210],
+  // South border with Palwal
+  [77.448, 28.218], [77.418, 28.234], [77.385, 28.242], [77.356, 28.252], [77.330, 28.246],
+  [77.302, 28.260], [77.278, 28.274], [77.252, 28.285], [77.224, 28.296],
+  // West border along Aravalli hills & Gurugram
+  [77.208, 28.322], [77.214, 28.352], [77.222, 28.380], [77.216, 28.408], [77.226, 28.438],
+  [77.242, 28.466], [77.252, 28.486]
+];
+
+const YAMUNA = [
+  [77.345, 28.530], [77.356, 28.504], [77.362, 28.472], [77.372, 28.452], [77.388, 28.436],
+  [77.392, 28.414], [77.406, 28.396], [77.420, 28.378], [77.426, 28.356], [77.442, 28.340],
+  [77.456, 28.318], [77.462, 28.294], [77.476, 28.272], [77.484, 28.248], [77.496, 28.226],
+  [77.512, 28.198], [77.526, 28.170]
+];
+
+const AGRA_CANAL = [
+  [77.332, 28.525], [77.335, 28.490], [77.339, 28.450], [77.344, 28.412], [77.348, 28.374],
+  [77.351, 28.336], [77.356, 28.298], [77.362, 28.250], [77.368, 28.180]
+];
+
+const MAIN_RAIL = [
+  [77.296, 28.525], [77.304, 28.492], [77.308, 28.455], [77.311, 28.416],
+  [77.314, 28.378], [77.318, 28.340], [77.322, 28.296], [77.327, 28.245], [77.332, 28.180]
+];
+
+// Branch rail spur built by player from Old Faridabad across Agra Canal to Works No. 2 & Neharpar Stop
+const RAIL_SPUR = [
+  [77.312, 28.404], [77.326, 28.401], [77.344, 28.399], [77.365, 28.398], [77.386, 28.395], [77.394, 28.405]
+];
+
+// Bus Line B-4 built by player: NIT -> Old Faridabad -> Canal Bridge -> Neharpar Estate -> Works No. 2 -> Tigaon
+const BUS_B4 = [
+  [77.292, 28.400], [77.311, 28.412], [77.328, 28.415], [77.344, 28.412],
+  [77.368, 28.414], [77.394, 28.412], [77.389, 28.394], [77.412, 28.382]
+];
+
+// Proposed Feeder Bus B-5 (dashed warning route to Manjhawali on the Yamuna)
+const BUS_B5_PROP = [
+  [77.389, 28.394], [77.412, 28.382], [77.432, 28.386], [77.446, 28.378]
+];
+
+// 1. Fill background country (real agricultural plain outside district too!)
+ctx.fillStyle = '#c5be9d';
+ctx.fillRect(0, 0, W, H);
+
+// Draw seamless farmland patchwork across the entire map (both inside and outside district)
+const FIELD_COLS = ['#c8be93', '#bfb989', '#d2c69b', '#b5b887', '#ccb989', '#a9b080', '#d6cba4', '#bcac82'];
+const cellPx = 11.5; // ~250 m visual grid scale
+for (let gy = 70; gy < H - 70; gy += cellPx) {
+  for (let gx = 0; gx < W; gx += cellPx) {
+    const c = FIELD_COLS[Math.floor(rand() * FIELD_COLS.length)];
+    ctx.fillStyle = c;
+    ctx.fillRect(gx, gy, cellPx + 0.5, cellPx + 0.5);
+    // Tiny parcel furrow texture
+    if (rand() > 0.6) {
+      ctx.fillStyle = 'rgba(70,62,42,0.06)';
+      ctx.fillRect(gx, gy, cellPx, 2);
+    }
+  }
+}
+
+// Helper to trace polygon
+function tracePoly(pts) {
+  ctx.beginPath();
+  pts.forEach(([lo, la], i) => {
+    const [x, y] = proj(lo, la);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+}
+
+function traceLine(pts) {
+  ctx.beginPath();
+  pts.forEach(([lo, la], i) => {
+    const [x, y] = proj(lo, la);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+}
+
+// Draw Aravalli Rocky Ridge (west of NIT/Badkhal/Surajkund) - natural relief shading
+const ARAVALLI = [
+  [77.14, 28.50], [77.272, 28.490], [77.280, 28.452], [77.274, 28.418],
+  [77.266, 28.382], [77.258, 28.348], [77.262, 28.310], [77.235, 28.280],
+  [77.14, 28.26]
+];
+tracePoly(ARAVALLI);
+ctx.fillStyle = '#9a937d';
+ctx.fill();
+// Terraced ridge contours
+for (let k = 0; k < 4; k++) {
+  ctx.save();
+  ctx.translate(-k * 18, k * 6);
+  tracePoly(ARAVALLI);
+  ctx.fillStyle = k % 2 === 0 ? 'rgba(116,105,84,0.38)' : 'rgba(84,78,66,0.28)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(55,50,42,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Draw Yamuna flood plain sandbar + braided river channel
+ctx.save();
+traceLine(YAMUNA);
+ctx.strokeStyle = '#d8ceae';
+ctx.lineWidth = 42;
+ctx.lineCap = 'round';
+ctx.lineJoin = 'round';
+ctx.stroke();
+
+traceLine(YAMUNA);
+ctx.strokeStyle = '#4c7685';
+ctx.lineWidth = 15;
+ctx.stroke();
+
+traceLine(YAMUNA);
+ctx.strokeStyle = '#759ead';
+ctx.lineWidth = 5;
+ctx.setLineDash([28, 18]);
+ctx.stroke();
+ctx.restore();
+
+// Draw Agra Canal
+ctx.save();
+traceLine(AGRA_CANAL);
+ctx.strokeStyle = '#3f6e7d';
+ctx.lineWidth = 6;
+ctx.stroke();
+ctx.strokeStyle = '#7da6b2';
+ctx.lineWidth = 2;
+ctx.stroke();
+ctx.restore();
+
+// Dim everything OUTSIDE the real Faridabad polygon (so neighbours remain visible, no hard black void or square box!)
+ctx.save();
+ctx.beginPath();
+ctx.rect(0, 0, W, H);
+FARIDABAD.slice().reverse().forEach(([lo, la], i) => {
+  const [x, y] = proj(lo, la);
+  if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+});
+ctx.closePath();
+ctx.fillStyle = 'rgba(28, 34, 38, 0.34)';
+ctx.fill('evenodd');
+ctx.restore();
+
+// Clip inside real Faridabad outline for crisp 250 m open-ground grid + urban fabric + commute halos
+ctx.save();
+tracePoly(FARIDABAD);
+ctx.clip();
+
+// Subtle 250 m cell grid inside the irregular outline
+ctx.strokeStyle = 'rgba(17, 22, 28, 0.11)';
+ctx.lineWidth = 1;
+for (let x = 0; x < W; x += cellPx) {
+  ctx.beginPath(); ctx.moveTo(x, 74); ctx.lineTo(x, H - 76); ctx.stroke();
+}
+for (let y = 74; y < H - 76; y += cellPx) {
+  ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+}
+
+// Existing Old Town / NIT / Sector 15-16 / Ballabhgarh urban clusters along the spine
+function drawUrbanCluster(lonC, latC, rx, ry, count, colList) {
+  const [cx, cy] = proj(lonC, latC);
+  ctx.fillStyle = 'rgba(155, 146, 132, 0.65)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < count; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = Math.sqrt(rand());
+    const bx = cx + Math.cos(a) * rx * 0.88 * r;
+    const by = cy + Math.sin(a) * ry * 0.88 * r;
+    const bw = 6 + rand() * 14;
+    const bh = 4 + rand() * 9;
+    ctx.fillStyle = colList[Math.floor(rand() * colList.length)];
+    ctx.fillRect(bx - bw/2, by - bh/2, bw, bh);
+    ctx.strokeStyle = 'rgba(17,22,28,0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(bx - bw/2, by - bh/2, bw, bh);
+  }
+}
+
+const OLD_TOWN_COLS = ['#b8a894', '#a69684', '#c5b59d', '#938777', '#aa8472'];
+// NIT Faridabad & Old Faridabad
+drawUrbanCluster(77.302, 28.414, 72, 108, 175, OLD_TOWN_COLS);
+// Original Kit Shop #1 & industrial belt along rail
+drawUrbanCluster(77.314, 28.438, 42, 46, 65, ['#8c8378', '#7d7870', '#a3988a']);
+// Ballabhgarh south
+drawUrbanCluster(77.322, 28.342, 54, 62, 95, OLD_TOWN_COLS);
+// Rural villages across the eastern plain (Tigaon, Manjhawali, Chhainsa, Bhupani)
+drawUrbanCluster(77.409, 28.378, 22, 18, 24, ['#c4b196', '#b09a80']); // Tigaon
+drawUrbanCluster(77.446, 28.378, 18, 15, 18, ['#c4b196', '#b09a80']); // Manjhawali
+drawUrbanCluster(77.428, 28.316, 17, 15, 16, ['#c4b196', '#b09a80']); // Chhainsa
+drawUrbanCluster(77.362, 28.442, 19, 15, 20, ['#c4b196', '#b09a80']); // Bhupani
+
+// ---- COMMUTE TIME HALOS AROUND HEAVY WORKS NO. 2 ----
+const [wx, wy] = proj(77.386, 28.395); // Works No. 2
+const [nx, ny] = proj(77.394, 28.414); // Neharpar Estate
+const [ox, oy] = proj(77.308, 28.412); // Old Faridabad Station
+
+// Amber 20-45 min halo (reaches Ballabhgarh & rural surroundings)
+ctx.beginPath();
+ctx.ellipse(wx - 45, wy + 18, 255, 185, -0.15, 0, Math.PI * 2);
+ctx.fillStyle = 'rgba(242, 181, 68, 0.16)';
+ctx.fill();
+ctx.strokeStyle = 'rgba(184, 126, 20, 0.65)';
+ctx.lineWidth = 2;
+ctx.setLineDash([8, 6]);
+ctx.stroke();
+ctx.setLineDash([]);
+
+// Green <=20 min halo around Works No. 2 + Neharpar Estate (walking) + Old Town corridor (rail/bus)
+ctx.beginPath();
+ctx.ellipse(wx + 8, wy - 16, 108, 92, 0.1, 0, Math.PI * 2);
+ctx.fillStyle = 'rgba(40, 96, 61, 0.22)';
+ctx.fill();
+ctx.strokeStyle = '#28603d';
+ctx.lineWidth = 2.4;
+ctx.stroke();
+
+// Green transit-linked catchment around Old Town station via new Rail Spur & Bus B-4
+ctx.beginPath();
+ctx.ellipse(ox, oy, 74, 86, 0, 0, Math.PI * 2);
+ctx.fillStyle = 'rgba(40, 96, 61, 0.18)';
+ctx.fill();
+ctx.strokeStyle = '#28603d';
+ctx.lineWidth = 2;
+ctx.setLineDash([6, 4]);
+ctx.stroke();
+ctx.setLineDash([]);
+
+ctx.restore(); // end Faridabad interior clip
+
+// Real Faridabad District Border (crisp constructivist ink line with subtle inner red rule)
+ctx.save();
+tracePoly(FARIDABAD);
+ctx.strokeStyle = '#11161c';
+ctx.lineWidth = 4;
+ctx.lineJoin = 'round';
+ctx.stroke();
+ctx.strokeStyle = '#e6e5dc';
+ctx.lineWidth = 1.2;
+ctx.setLineDash([12, 8]);
+ctx.stroke();
+ctx.restore();
+
+// ---- ROADS & RAILWAYS ----
+// Existing NH-19 / Mathura Road parallel to rail
+ctx.save();
+traceLine([[77.302, 28.525], [77.313, 28.455], [77.317, 28.416], [77.322, 28.340], [77.334, 28.180]]);
+ctx.strokeStyle = '#5e5b53';
+ctx.lineWidth = 5;
+ctx.stroke();
+ctx.strokeStyle = '#d4cbb5';
+ctx.lineWidth = 2;
+ctx.stroke();
+ctx.restore();
+
+// Delhi-Agra Main Railway Line
+function drawRailway(pts, width, highlight) {
+  ctx.save();
+  traceLine(pts);
+  ctx.strokeStyle = highlight ? '#11161c' : '#262b30';
+  ctx.lineWidth = width + 3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.strokeStyle = highlight ? '#f2b544' : '#e6e5dc';
+  ctx.lineWidth = width - 1;
+  ctx.setLineDash([10, 8]);
+  ctx.stroke();
+  ctx.restore();
+}
+drawRailway(MAIN_RAIL, 4, false);
+drawRailway(RAIL_SPUR, 4.5, true);
+
+// New Paved Road & Bus Line B-4 (red transit corridor)
+ctx.save();
+traceLine(BUS_B4);
+ctx.strokeStyle = '#11161c';
+ctx.lineWidth = 7;
+ctx.lineCap = 'round';
+ctx.lineJoin = 'round';
+ctx.stroke();
+ctx.strokeStyle = '#a3121a';
+ctx.lineWidth = 4;
+ctx.stroke();
+ctx.strokeStyle = '#e6e5dc';
+ctx.lineWidth = 1.6;
+ctx.setLineDash([10, 10]);
+ctx.stroke();
+ctx.restore();
+
+// Proposed Feeder Bus B-5 (red dotted warning tether to Manjhawali)
+ctx.save();
+traceLine(BUS_B5_PROP);
+ctx.strokeStyle = '#a3121a';
+ctx.lineWidth = 3;
+ctx.setLineDash([6, 7]);
+ctx.stroke();
+ctx.restore();
+
+// ---- ARCHITECTURAL BUILDINGS ON OPEN GROUND ----
+// 1. Heavy Works No. 2 (2x2 cells = 46x46 px cleared farmland pad + sawtooth halls + gantry cranes + stacks)
+function drawHeavyWorks(cx, cy) {
+  const s = 54;
+  // Cleared concrete yard (shows exact 2x2 open-ground footprint on farmland)
+  ctx.fillStyle = '#978e80';
+  ctx.fillRect(cx - s, cy - s * 0.72, s * 2, s * 1.44);
+  ctx.strokeStyle = '#11161c';
+  ctx.lineWidth = 2.4;
+  ctx.strokeRect(cx - s, cy - s * 0.72, s * 2, s * 1.44);
+  // 4 Sawtooth roof bays
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 4; c++) {
+      const bx = cx - s + 8 + c * 23;
+      const by = cy - s * 0.72 + 8 + r * 32;
+      ctx.fillStyle = '#c8c3b6';
+      ctx.fillRect(bx, by, 20, 24);
+      ctx.fillStyle = '#4e5963'; // north-light glass clerestory
+      ctx.fillRect(bx, by, 20, 6);
+      ctx.strokeStyle = '#11161c';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(bx, by, 20, 24);
+    }
+  }
+  // Brick chimneys + warm lit indicator
+  for (const dx of [-36, 12]) {
+    ctx.fillStyle = '#8b3e2f';
+    ctx.fillRect(cx + dx, cy - 30, 8, 8);
+    ctx.strokeStyle = '#11161c'; ctx.strokeRect(cx + dx, cy - 30, 8, 8);
+    // Crisp stylised steam plume
+    ctx.fillStyle = 'rgba(230,229,220,0.65)';
+    ctx.beginPath(); ctx.arc(cx + dx + 10, cy - 38, 7, 0, Math.PI * 2); ctx.arc(cx + dx + 20, cy - 45, 9, 0, Math.PI * 2); ctx.fill();
+  }
+  // Selected highlight frame (chalk + red corner brackets)
+  ctx.strokeStyle = '#a3121a';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(cx - s - 5, cy - s * 0.72 - 5, s * 2 + 10, s * 1.44 + 10);
+}
+drawHeavyWorks(wx, wy);
+
+// 2. Neharpar Workers' Estate (2x1 cells = courtyard housing blocks with green courts)
+function drawEstate(cx, cy) {
+  ctx.fillStyle = '#b4b898';
+  ctx.fillRect(cx - 46, cy - 26, 92, 52);
+  ctx.strokeStyle = '#11161c'; ctx.lineWidth = 2;
+  ctx.strokeRect(cx - 46, cy - 26, 92, 52);
+  // Two courtyard blocks (U-shaped / hollow square with green garden center)
+  for (const ox of [-22, 22]) {
+    ctx.fillStyle = '#6f8b5d';
+    ctx.fillRect(cx + ox - 14, cy - 16, 28, 32);
+    ctx.fillStyle = '#d8cbb0';
+    // North, South, West, East wings
+    ctx.fillRect(cx + ox - 18, cy - 20, 36, 7);
+    ctx.fillRect(cx + ox - 18, cy + 13, 36, 7);
+    ctx.fillRect(cx + ox - 18, cy - 13, 7, 26);
+    ctx.fillRect(cx + ox + 11, cy - 13, 7, 26);
+    ctx.strokeStyle = '#11161c'; ctx.lineWidth = 1.2;
+    ctx.strokeRect(cx + ox - 18, cy - 20, 36, 40);
+    // Warm lit flat windows
+    ctx.fillStyle = '#f2b544';
+    ctx.fillRect(cx + ox - 12, cy - 18, 4, 3);
+    ctx.fillRect(cx + ox + 4, cy - 18, 4, 3);
+    ctx.fillRect(cx + ox - 12, cy + 15, 4, 3);
+    ctx.fillRect(cx + ox + 6, cy + 15, 4, 3);
+  }
+}
+drawEstate(nx, ny);
+
+// 3. Service buildings beside Neharpar Estate (1x1 cells each)
+function drawService(lon, lat, col, sym, badgeOk) {
+  const [x, y] = proj(lon, lat);
+  ctx.fillStyle = col;
+  ctx.fillRect(x - 13, y - 13, 26, 26);
+  ctx.strokeStyle = '#11161c'; ctx.lineWidth = 2;
+  ctx.strokeRect(x - 13, y - 13, 26, 26);
+  ctx.fillStyle = col === '#e6e5dc' ? '#a3121a' : '#e6e5dc';
+  ctx.font = '700 15px "Golos Text", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(sym, x, y + 1);
+  if (badgeOk) {
+    ctx.fillStyle = '#28603d';
+    ctx.fillRect(x + 6, y - 19, 13, 13);
+    ctx.strokeStyle = '#e6e5dc'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x + 9, y - 12); ctx.lineTo(x + 11.5, y - 9.5); ctx.lineTo(x + 16, y - 15.5); ctx.stroke();
+  }
+}
+drawService(77.376, 28.422, '#28603d', 'C', true); // Creche (auto-staffed!)
+drawService(77.384, 28.426, '#c4632b', 'K', true); // Common Kitchen
+drawService(77.410, 28.414, '#e6e5dc', '+', true); // Clinic
+drawService(77.371, 28.404, '#2f4e6b', 'S', true); // Technical School
+
+// Bus stops along B-4 & Commuter Rail Stop
+for (const [lo, la] of [[77.292, 28.400], [77.311, 28.412], [77.344, 28.412], [77.394, 28.412], [77.389, 28.394]]) {
+  const [x, y] = proj(lo, la);
+  ctx.fillStyle = '#e6e5dc'; ctx.beginPath(); ctx.arc(x, y, 5.5, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#a3121a'; ctx.lineWidth = 2.4; ctx.stroke();
+}
+// Train rake on new branch spur
+{
+  const [tx, ty] = proj(77.352, 28.3985);
+  ctx.fillStyle = '#f2b544'; ctx.fillRect(tx - 18, ty - 5, 36, 10);
+  ctx.strokeStyle = '#11161c'; ctx.lineWidth = 2; ctx.strokeRect(tx - 18, ty - 5, 36, 10);
+}
+
+// ---- MAP CALLOUT PLATES (Constructivist print, sharp, crisp) ----
+function plate(lon, lat, title, sub, accent, dx = 0, dy = 0) {
+  const [px, py] = proj(lon, lat);
+  const x = px + dx, y = py + dy;
+  ctx.font = '700 17px "Golos Text", sans-serif';
+  const tw = ctx.measureText(title).width;
+  ctx.font = '400 15px "PT Sans Narrow", sans-serif';
+  const sw = sub ? ctx.measureText(sub).width : 0;
+  const bw = Math.max(tw, sw) + 22;
+  const bh = sub ? 44 : 28;
+  // Pointer line if offset
+  if (dx !== 0 || dy !== 0) {
+    ctx.strokeStyle = '#11161c'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x + bw * 0.25, y + bh * 0.5); ctx.stroke();
+    ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#11161c';
+  ctx.fillRect(x, y, bw, bh);
+  ctx.fillStyle = '#e6e5dc';
+  ctx.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+  ctx.fillStyle = accent;
+  ctx.fillRect(x + 2, y + 2, 6, bh - 4);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillStyle = '#11161c';
+  ctx.font = '700 17px "Golos Text", sans-serif';
+  ctx.fillText(title, x + 13, y + 5);
+  if (sub) {
+    ctx.fillStyle = '#43484c';
+    ctx.font = '400 15px "PT Sans Narrow", sans-serif';
+    ctx.fillText(sub, x + 13, y + 24);
+  }
+}
+
+plate(77.386, 28.395, 'HEAVY WORKS NO. 2', '25 ha farmland · +1 kit/yr · 16 min avg', '#a3121a', -40, 52);
+plate(77.394, 28.414, 'NEHARPAR ESTATE', '2,400 residents · Creche · Kitchen · Clinic', '#28603d', 30, -86);
+plate(77.371, 28.404, 'TECHNICAL SCHOOL', '600 fitters / round', '#2f4e6b', -145, -92);
+plate(77.302, 28.414, 'OLD FARIDABAD & NIT', '19 min to Works 2 via Rail Spur & Bus B-4', '#11161c', -245, 22);
+plate(77.314, 28.442, 'KIT SHOP NO. 1', 'Old railway yard', '#43484c', -185, -48);
+plate(77.322, 28.342, 'BALLABHGARH', '32 min commute', '#43484c', -135, 26);
+plate(77.446, 28.378, 'MANJHAWALI (340 workers)', '58 min walk · Feeder Bus B-5 proposed', '#a3121a', 18, -56);
+
+// Geographic water/land labels
+function geoLabel(lon, lat, txt, col, rot = 0, sz = 16) {
+  const [x, y] = proj(lon, lat);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.font = `700 ${sz}px "PT Sans Narrow", sans-serif`;
+  ctx.fillStyle = col;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(txt, 0, 0);
+  ctx.restore();
+}
+geoLabel(77.450, 28.308, 'YAMUNA RIVER (EAST BORDER)', '#1c404d', 1.05, 17);
+geoLabel(77.345, 28.316, 'AGRA CANAL', '#1c404d', 1.48, 14);
+geoLabel(77.224, 28.368, 'ARAVALLI RIDGE (UNBUILDABLE)', '#2e2b24', -1.42, 16);
+geoLabel(77.388, 28.504, 'DELHI (NORTH BORDER)', '#e6e5dc', 0, 15);
+geoLabel(77.185, 28.385, 'GURUGRAM', '#e6e5dc', 0, 15);
+geoLabel(77.506, 28.468, 'UTTAR PRADESH', '#e6e5dc', 0, 15);
+geoLabel(77.365, 28.208, 'PALWAL DISTRICT', '#e6e5dc', 0, 15);
+geoLabel(77.350, 28.390, 'NEW RAIL SPUR', '#11161c', 0.04, 14);
+
+// Clean scale bar at top-left beside Needs Attention
+{
+  const sx = 335, sy = 132;
+  ctx.fillStyle = 'rgba(230,229,220,0.95)';
+  ctx.fillRect(sx, sy, 210, 46);
+  ctx.strokeStyle = '#11161c'; ctx.lineWidth = 2;
+  ctx.strokeRect(sx, sy, 210, 46);
+  const [xA] = proj(77.20, 28.40);
+  const [xB] = proj(77.2408, 28.40);
+  const barW = xB - xA;
+  ctx.fillStyle = '#11161c';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.font = '700 15px "PT Sans Narrow", sans-serif';
+  ctx.fillText('0        2        4 km  (16 cells)', sx + 14, sy + 7);
+  ctx.fillRect(sx + 14, sy + 29, barW / 2, 8);
+  ctx.strokeStyle = '#11161c'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(sx + 14, sy + 29, barW, 8);
+}
+</script>
+</body>
+</html>

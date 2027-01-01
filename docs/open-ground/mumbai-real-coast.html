@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Higher Phase - Mumbai Real Coast From High Up (1920x1080 Mockup)</title>
+<style>
+  @font-face { font-family: 'PT Sans Narrow'; src: url('../../src/ui/fonts/PTSansNarrow-Regular.ttf'); font-weight: 400; }
+  @font-face { font-family: 'PT Sans Narrow'; src: url('../../src/ui/fonts/PTSansNarrow-Bold.ttf'); font-weight: 700; }
+  @font-face { font-family: 'Golos Text'; src: url('../../src/ui/fonts/GolosText-Variable.ttf'); font-weight: 400 900; }
+  :root {
+    --paper: #d8d8d0; --shade: #c6c7be; --ink: #11161c; --soft: #43484c;
+    --red: #a3121a; --night: #11161c; --chalk: #e6e5dc; --dust: #a6aaa8;
+    --lamp: #f2b544; --sound: #28603d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #1c343e; font-family: 'PT Sans Narrow', Arial Narrow, sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #app { position: relative; width: 1920px; height: 1080px; }
+  canvas { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; }
+
+  .head {
+    position: absolute; top: 0; left: 0; right: 0; height: 74px;
+    background: var(--night); color: var(--chalk);
+    display: flex; align-items: stretch; border-bottom: 2px solid #2a3238; z-index: 10;
+  }
+  .head .cell { padding: 10px 18px 0; border-left: 1px solid #323a42; }
+  .head .cell.here { background: #232b32; border-left: none; padding: 10px 22px 0; min-width: 280px; }
+  .head .cell.sep { border-left: 3px solid #59616a; }
+  .head .val { font-family: 'Golos Text', sans-serif; font-weight: 700; font-size: 24px; line-height: 1.1; }
+  .head .lbl { font-size: 16px; color: var(--dust); margin-top: 2px; }
+  .head .who { margin-left: auto; background: #1c242b; }
+
+  .zoom-box {
+    position: absolute; top: 92px; left: 18px;
+    background: rgba(17, 22, 28, 0.92); color: var(--chalk);
+    border: 2px solid #49545e; padding: 12px 16px; z-index: 10; width: 326px;
+  }
+  .zoom-h { font-family: 'Golos Text', sans-serif; font-weight: 800; font-size: 19px; margin-bottom: 6px; }
+  .zoom-steps { display: flex; gap: 6px; margin: 8px 0; }
+  .z-step { flex: 1; text-align: center; padding: 5px 4px; border: 1px solid #59616a; font-size: 15px; color: var(--dust); }
+  .z-step.on { background: var(--chalk); color: var(--night); font-weight: 700; border-color: var(--chalk); }
+  .zoom-note { font-size: 15px; color: #c7c9c2; line-height: 1.35; }
+
+  /* Right panel: Mumbai & Konkan Coastal Overview */
+  .panel {
+    position: absolute; top: 92px; right: 18px; width: 380px;
+    background: var(--paper); border: 2px solid var(--ink); z-index: 10;
+  }
+  .p-head { background: var(--night); color: var(--chalk); padding: 12px 16px; border-bottom: 3px solid var(--red); }
+  .p-title { font-family: 'Golos Text', sans-serif; font-weight: 800; font-size: 24px; line-height: 1.1; }
+  .p-sub { font-size: 16px; color: var(--dust); margin-top: 3px; }
+  .p-body { padding: 13px 16px; display: flex; flex-direction: column; gap: 11px; }
+  .kv { display: flex; justify-content: space-between; font-size: 17px; padding: 3px 0; border-bottom: 1px dotted #96988e; }
+  .sec-h { font-size: 15px; font-weight: 700; color: var(--soft); border-bottom: 1px solid #9fa198; padding-bottom: 2px; margin-bottom: 4px; }
+  .fact-box { background: var(--shade); border: 1px solid var(--ink); padding: 8px 10px; font-size: 16px; line-height: 1.35; }
+
+  /* Legend */
+  .legend {
+    position: absolute; left: 18px; bottom: 92px;
+    background: rgba(216, 216, 208, 0.94); border: 2px solid var(--ink);
+    padding: 10px 14px; z-index: 10; font-size: 16px;
+    display: grid; grid-template-columns: auto auto; gap: 5px 18px;
+  }
+  .leg-item { display: flex; align-items: center; gap: 8px; }
+  .sw { width: 18px; height: 12px; border: 1px solid var(--ink); }
+  .sw-line { width: 22px; height: 4px; }
+
+  /* Bottom bar */
+  .foot {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 76px;
+    background: var(--night); color: var(--chalk); border-top: 2px solid #2c353d;
+    display: flex; align-items: center; padding: 0 14px; gap: 10px; z-index: 10;
+  }
+  .f-btn {
+    height: 52px; padding: 0 16px; background: #222b33; color: var(--chalk);
+    border: 1px solid #49545e; border-bottom: 4px solid #090c10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; min-width: 82px;
+  }
+  .f-btn.active { background: var(--chalk); color: var(--night); border-bottom-color: var(--red); }
+  .clock { display: flex; align-items: center; gap: 4px; padding: 0 10px; border-left: 2px solid #3c4650; border-right: 2px solid #3c4650; height: 52px; }
+  .spd { width: 32px; height: 34px; display: flex; align-items: center; justify-content: center; background: #222b33; border: 1px solid #4b5560; font-weight: 700; font-size: 16px; }
+  .spd.on { background: var(--chalk); color: var(--night); }
+  .goal {
+    margin-left: auto; height: 52px; padding: 0 36px 0 28px;
+    background: var(--chalk); color: var(--night); font-family: 'Golos Text', sans-serif;
+    font-weight: 800; font-size: 22px; display: flex; align-items: center;
+    clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 50%, calc(100% - 20px) 100%, 0 100%);
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="map" width="1920" height="1080"></canvas>
+
+  <div class="head">
+    <div class="cell here">
+      <div class="val">Mumbai &amp; Konkan</div>
+      <div class="lbl">Camera: 110 km · True scale · No fold</div>
+    </div>
+    <div class="cell sep">
+      <div class="val">16.4M</div>
+      <div class="lbl">Harbour basin (34.0M Konkan region)</div>
+    </div>
+    <div class="cell">
+      <div class="val">10.0 loads</div>
+      <div class="lbl">Grain needed / yr</div>
+    </div>
+    <div class="cell">
+      <div class="val" style="color:#79c491;">10.0 loads</div>
+      <div class="lbl">Meals met (Common kitchen open)</div>
+    </div>
+    <div class="cell sep">
+      <div class="val" style="color:#f2b544;">52.0 h</div>
+      <div class="lbl">Longest week (settlement women)</div>
+    </div>
+    <div class="cell">
+      <div class="val">249 sites</div>
+      <div class="lbl">Slope hazards marked on hills</div>
+    </div>
+    <div class="cell sep who">
+      <div class="val">3 of 4</div>
+      <div class="lbl">Delegations ready</div>
+    </div>
+  </div>
+
+  <div class="zoom-box">
+    <div class="zoom-h">One real coast at every height</div>
+    <div class="zoom-steps">
+      <div class="z-step">District 250 m</div>
+      <div class="z-step on">Region 110 km</div>
+      <div class="z-step">Globe 4,000 km</div>
+    </div>
+    <div class="zoom-note">
+      Salsette Island, Back Bay, Thane Creek, Vasai Creek, Elephanta and Uran sit at true coordinates (ESA WorldCover 10 m water mask + ETOPO/Copernicus relief). Zero rectangular stamp; zooms directly into the 160x192 buildable grid below and out to globe.ts above.
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="p-head">
+      <div class="p-title">Mumbai Harbour Basin</div>
+      <div class="p-sub">True area: 1,100 km2 land + harbour · 160 x 192 cells (250 m)</div>
+    </div>
+    <div class="p-body">
+      <div>
+        <div class="sec-h">Why this shape matters to play</div>
+        <div class="fact-box">
+          <b>Geography sets the commutes.</b> Salsette Island is pinned between the Arabian Sea and Thane Creek. Homes on cheap mainland land east of the creek add 80 min/day on crowded trains unless works, docks or rail bridges cross with them.
+        </div>
+      </div>
+      <div>
+        <div class="sec-h">Active quarters on this peninsula</div>
+        <div class="kv"><span>Parel Old Mill Land (Kitchen + Homes)</span><b>18 min avg walk</b></div>
+        <div class="kv"><span>Mumbai Docks &amp; Wadi Bunder</span><b>4 loads/rd unload</b></div>
+        <div class="kv"><span>Borivali Grain Depot (North)</span><b>2.0 loads reserve</b></div>
+        <div class="kv"><span>Vikhroli &amp; Bhandup Hills</span><b>Protected / slope alert</b></div>
+        <div class="kv"><span>Navi Mumbai / JNPT</span><b>Panel plant &amp; freight</b></div>
+      </div>
+      <div>
+        <div class="sec-h">Render &amp; sim cost at this height</div>
+        <div class="kv"><span>Coast &amp; border lines</span><b>Instanced polylines (1 draw)</b></div>
+        <div class="kv"><span>District terrain sheet</span><b>512x512 RGBA (1 MB VRAM)</b></div>
+        <div class="kv"><span>Frame time target</span><b>&lt; 3 ms GPU (120 fps)</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="leg-item"><span class="sw" style="background:#557a7d;"></span>Arabian Sea &amp; creeks (4 depth bands)</div>
+    <div class="leg-item"><span class="sw-line" style="background:#a3121a;height:4px;"></span>Real Mumbai-Thane district border</div>
+    <div class="leg-item"><span class="sw" style="background:#b99d83;"></span>Dense urban quarters &amp; docks</div>
+    <div class="leg-item"><span class="sw-line" style="background:#11161c;border-top:2px dashed #f2b544;height:5px;"></span>Western, Central &amp; Freight Rail Lines</div>
+    <div class="leg-item"><span class="sw" style="background:#6c7d5c;"></span>Sanjay Gandhi Park / Mangroves / Hills</div>
+    <div class="leg-item"><span class="sw" style="background:#9d886b;"></span>Western Ghats (Sahyadri) terraced relief</div>
+  </div>
+
+  <div class="foot">
+    <div class="f-btn" style="min-width:74px;">Menu</div>
+    <div class="clock">
+      <div class="spd">II</div>
+      <div class="spd on">1</div>
+      <div class="spd">2</div>
+      <div class="spd">4</div>
+    </div>
+    <div class="f-btn active">Relief &amp; Coast</div>
+    <div class="f-btn">Hours Overlay</div>
+    <div class="f-btn">Freight Overlay</div>
+    <div class="f-btn">Slopes &amp; Water</div>
+    <div class="f-btn">Delegations</div>
+    <div class="goal">Ready</div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('map');
+const ctx = canvas.getContext('2d');
+const W = 1920, H = 1080;
+
+let seed = 18531946;
+function rand() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+
+// True-scale local projection around Mumbai & Konkan coast (~110 km altitude view)
+// Lat 18.66N to 19.48N (~91 km N-S), Lon 72.34E to 73.76E (~150 km E-W, cosine-true aspect!)
+const LON0 = 72.28, LON1 = 73.84;
+const LAT0 = 18.64, LAT1 = 19.50;
+function proj(lon, lat) {
+  const x = ((lon - LON0) / (LON1 - LON0)) * W;
+  const y = 74 + ((LAT1 - lat) / (LAT1 - LAT0)) * (H - 150);
+  return [x, y];
+}
+
+function tracePoly(pts) {
+  ctx.beginPath();
+  pts.forEach(([lo, la], i) => {
+    const [x, y] = proj(lo, la);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+}
+function traceLine(pts) {
+  ctx.beginPath();
+  pts.forEach(([lo, la], i) => {
+    const [x, y] = proj(lo, la);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+}
+
+// 1. Arabian Sea in 4 flat constructivist bathymetric bands matching src/render/planet/ink.ts
+ctx.fillStyle = '#244451'; // deep
+ctx.fillRect(0, 0, W, H);
+
+function seaBand(lonEdge, bulge, col) {
+  ctx.beginPath();
+  ctx.moveTo(W, 0);
+  ctx.lineTo(W, H);
+  for (let lat = LAT0 - 0.05; lat <= LAT1 + 0.05; lat += 0.04) {
+    const wave = Math.sin(lat * 11) * 0.035 + Math.cos(lat * 23) * 0.015;
+    const [x, y] = proj(lonEdge + (19.0 - lat) * 0.14 + wave + bulge, lat);
+    ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fillStyle = col;
+  ctx.fill();
+}
+seaBand(72.52, 0, '#2d515c');
+seaBand(72.64, 0, '#3b626b');
+seaBand(72.73, 0, '#557a7d');
+
+// Subtle lat/lon graticule matching ink.ts SEA_FRAGMENT
+ctx.strokeStyle = 'rgba(219, 204, 163, 0.18)';
+ctx.lineWidth = 1;
+for (let lon = 72.5; lon <= 73.75; lon += 0.25) {
+  const [x] = proj(lon, 19.0);
+  ctx.beginPath(); ctx.moveTo(x, 74); ctx.lineTo(x, H - 76); ctx.stroke();
+  if (Math.round(lon * 100) % 50 === 0) {
+    ctx.fillStyle = 'rgba(230,229,220,0.45)';
+    ctx.font = '400 13px "PT Sans Narrow", sans-serif';
+    ctx.fillText(lon.toFixed(2) + ' E', x + 5, 92);
+  }
+}
+for (let lat = 18.75; lat <= 19.50; lat += 0.25) {
+  const [, y] = proj(72.5, lat);
+  ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  ctx.fillStyle = 'rgba(230,229,220,0.45)';
+  ctx.fillText(lat.toFixed(2) + ' N', 356, y - 5);
+}
+
+// ---- REAL COASTLINE POLYGONS ----
+// A. Mainland Konkan (North of Vasai Creek, East of Thane Creek / Ulhas River, Uran / JNPT, Alibaug south)
+const MAINLAND = [
+  [73.90, 19.56], [72.755, 19.56], [72.762, 19.51], [72.772, 19.46], [72.778, 19.41],
+  [72.790, 19.365], [72.798, 19.332],
+  // North bank of Vasai Creek / Ulhas River going east to Bhayandar-Ghodbunder-Thane-Kalyan
+  [72.835, 19.322], [72.875, 19.312], [72.905, 19.295], [72.945, 19.280], [72.982, 19.265],
+  [73.018, 19.245], [73.042, 19.225], [73.016, 19.205],
+  // East bank of Thane Creek (Airoli, Vashi, Belapur, Panvel Creek)
+  [72.995, 19.175], [72.992, 19.135], [72.996, 19.092], [72.998, 19.060], [73.012, 19.028],
+  [73.038, 19.008], [73.065, 18.994], [73.025, 18.982],
+  // Nhava Sheva / JNPT & Uran Peninsula (real eastern harbour shore)
+  [72.982, 18.965], [72.956, 18.952], [72.942, 18.932], [72.926, 18.905], [72.918, 18.878],
+  [72.936, 18.856], [72.958, 18.842],
+  // Karanja / Dharamtar Creek opening
+  [72.995, 18.828], [73.032, 18.805], [73.010, 18.782], [72.958, 18.795], [72.922, 18.802],
+  // Mandwa / Rewas / Alibaug coast continuing south
+  [72.890, 18.796], [72.874, 18.772], [72.866, 18.738], [72.870, 18.698], [72.874, 18.655],
+  [72.885, 18.60], [73.90, 18.60]
+];
+
+// B. REAL SALSETTE ISLAND + MUMBAI ISLAND CITY PENINSULA
+const SALSETTE_MUMBAI = [
+  // Colaba Point (southern tip)
+  [72.814, 18.894], [72.809, 18.905], [72.815, 18.922],
+  // Back Bay curve up to Malabar Hill
+  [72.822, 18.936], [72.815, 18.951], [72.796, 18.948], [72.794, 18.962],
+  // Breach Candy -> Haji Ali -> Worli Sea Face
+  [72.804, 18.980], [72.812, 19.004], [72.816, 19.020],
+  // Mahim Bay indentation -> Bandra Bandstand
+  [72.836, 19.032], [72.838, 19.044], [72.817, 19.044], [72.820, 19.064],
+  // Khar -> Juhu -> Versova
+  [72.825, 19.092], [72.822, 19.118], [72.810, 19.136],
+  // Malad Creek inlet & Madh Island / Aksa / Marve
+  [72.826, 19.152], [72.812, 19.164], [72.792, 19.140], [72.788, 19.168],
+  [72.794, 19.194], [72.784, 19.222], [72.783, 19.262], [72.786, 19.298],
+  // North edge along Vasai Creek (Bhayandar -> Ghodbunder -> Thane)
+  [72.818, 19.308], [72.858, 19.300], [72.894, 19.286], [72.936, 19.268],
+  [72.974, 19.252], [72.988, 19.222],
+  // East shore down Thane Creek (Thane -> Mulund -> Bhandup -> Vikhroli -> Trombay)
+  [72.978, 19.188], [72.968, 19.152], [72.956, 19.115], [72.948, 19.076],
+  // Trombay peninsula jutting into Mumbai Harbour
+  [72.954, 19.034], [72.946, 19.002], [72.918, 18.995], [72.900, 19.012],
+  // Mahul -> Sewri -> Cotton Green -> Mumbai Docks (Eastern waterfront) -> Ballard Estate -> Colaba
+  [72.882, 19.010], [72.864, 18.994], [72.854, 18.968], [72.848, 18.944],
+  [72.840, 18.926], [72.830, 18.908], [72.822, 18.896]
+];
+
+// C. Harbour Islands: Elephanta (Gharapuri) & Butcher Island (Jawahar Dweep)
+const ELEPHANTA = [
+  [72.922, 18.964], [72.930, 18.972], [72.941, 18.968], [72.940, 18.954], [72.928, 18.952]
+];
+const BUTCHER = [
+  [72.893, 18.962], [72.902, 18.965], [72.906, 18.957], [72.896, 18.954]
+];
+
+// Fill Mainland + Relief
+function drawLand(poly, baseCol) {
+  tracePoly(poly);
+  ctx.fillStyle = baseCol;
+  ctx.fill();
+}
+drawLand(MAINLAND, '#b8b093');
+drawLand(SALSETTE_MUMBAI, '#bfb79a');
+drawLand(ELEPHANTA, '#889472');
+drawLand(BUTCHER, '#989a7e');
+
+// ---- TERRACED CONSTRUCTIVIST RELIEF (WESTERN GHATS / SAHYADRI / MATHERAN / SANJAY GANDHI HILLS) ----
+ctx.save();
+tracePoly(MAINLAND);
+ctx.clip();
+
+// Western Ghats / Sahyadri escarpment running N-S east of Panvel-Kalyan-Karjat
+function drawReliefLayer(pts, fill, stroke) {
+  tracePoly(pts);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); }
+}
+// Foot hills (300 m)
+drawReliefLayer([
+  [73.90, 19.56], [73.18, 19.56], [73.15, 19.42], [73.20, 19.30], [73.18, 19.16],
+  [73.22, 19.04], [73.18, 18.92], [73.15, 18.78], [73.12, 18.60], [73.90, 18.60]
+], '#a89675', 'rgba(65,56,42,0.35)');
+// Mid escarpment (600 m)
+drawReliefLayer([
+  [73.90, 19.56], [73.34, 19.56], [73.30, 19.40], [73.36, 19.26], [73.33, 19.12],
+  [73.37, 18.98], [73.32, 18.84], [73.30, 18.60], [73.90, 18.60]
+], '#95805f', 'rgba(55,46,34,0.4)');
+// High Sahyadri ridge (900 m+)
+drawReliefLayer([
+  [73.90, 19.56], [73.49, 19.56], [73.47, 19.34], [73.51, 19.14], [73.46, 18.94],
+  [73.48, 18.60], [73.90, 18.60]
+], '#836f52', 'rgba(40,32,24,0.45)');
+// Matheran Plateau mesa
+drawReliefLayer([
+  [73.24, 19.01], [73.29, 19.02], [73.31, 18.98], [73.28, 18.95], [73.24, 18.97]
+], '#7d6c51', '#3b3327');
+// Karnala & Alibaug coastal hills
+drawReliefLayer([
+  [73.09, 18.91], [73.15, 18.90], [73.14, 18.84], [73.08, 18.85]
+], '#8d8768', 'rgba(55,50,40,0.35)');
+// Tungareshwar Hills north of Vasai Creek
+drawReliefLayer([
+  [72.87, 19.46], [72.97, 19.47], [73.01, 19.40], [72.95, 19.35], [72.88, 19.38]
+], '#788864', 'rgba(40,52,36,0.4)');
+
+// Navi Mumbai / Thane / Kalyan / Vasai urban belts on mainland
+function paintUrban(pts, col, density) {
+  ctx.save();
+  tracePoly(pts);
+  ctx.fillStyle = col;
+  ctx.fill();
+  ctx.clip();
+  // Fine 250 m urban grain hatch
+  ctx.fillStyle = 'rgba(72, 52, 42, 0.24)';
+  let minX = W, maxX = 0, minY = H, maxY = 0;
+  pts.forEach(([lo, la]) => { const [x, y] = proj(lo, la); minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); });
+  for (let y = minY; y < maxY; y += 6) {
+    for (let x = minX; x < maxX; x += 7) {
+      if (rand() < density) ctx.fillRect(x, y, 4.5, 3.5);
+    }
+  }
+  ctx.restore();
+}
+
+// Navi Mumbai (Airoli - Vashi - Nerul - Belapur - Panvel)
+paintUrban([
+  [72.992, 19.17], [73.035, 19.17], [73.045, 19.07], [73.115, 19.01], [73.11, 18.97],
+  [73.03, 18.99], [72.995, 19.04], [72.990, 19.11]
+], '#bca48b', 0.65);
+// Kalyan-Dombivli-Bhiwandi
+paintUrban([
+  [73.04, 19.29], [73.16, 19.27], [73.17, 19.20], [73.07, 19.19], [73.03, 19.23]
+], '#ba9f86', 0.6);
+// Vasai-Virar
+paintUrban([
+  [72.78, 19.47], [72.86, 19.46], [72.87, 19.35], [72.80, 19.34]
+], '#bfa890', 0.55);
+// JNPT Port yards
+paintUrban([
+  [72.942, 18.958], [72.985, 18.960], [72.980, 18.932], [72.938, 18.932]
+], '#998f82', 0.8);
+ctx.restore(); // end mainland clip
+
+// ---- SALSETTE ISLAND & MUMBAI INTERNAL DETAIL ----
+ctx.save();
+tracePoly(SALSETTE_MUMBAI);
+ctx.clip();
+
+// Subtle 250 m grid faintly visible over Mumbai peninsula to prove continuous ground layer
+ctx.strokeStyle = 'rgba(17, 22, 28, 0.08)';
+ctx.lineWidth = 1;
+const [mx0, my0] = proj(72.78, 19.31);
+const [mx1, my1] = proj(72.99, 18.89);
+for (let x = mx0; x < mx1; x += 4) { ctx.beginPath(); ctx.moveTo(x, my0); ctx.lineTo(x, my1); ctx.stroke(); }
+for (let y = my0; y < my1; y += 4) { ctx.beginPath(); ctx.moveTo(mx0, y); ctx.lineTo(mx1, y); ctx.stroke(); }
+
+// Dense Island City & Western/Central Suburbs urban fabric
+paintUrban([
+  [72.806, 18.896], [72.845, 18.912], [72.865, 18.995], [72.915, 19.045],
+  [72.950, 19.120], [72.985, 19.225], [72.940, 19.265], [72.850, 19.295],
+  [72.808, 19.260], [72.815, 19.155], [72.815, 19.045], [72.796, 18.952]
+], '#bfa085', 0.78);
+
+// Sanjay Gandhi National Park + Aarey Forest + Vikhroli/Bhandup Hills (real green core of Salsette!)
+drawReliefLayer([
+  [72.868, 19.268], [72.936, 19.256], [72.954, 19.205], [72.935, 19.145],
+  [72.898, 19.132], [72.872, 19.165], [72.864, 19.218]
+], '#637a56', '#33442b');
+// Tulsi & Vihar Lakes inside the National Park!
+drawReliefLayer([[72.900, 19.190], [72.912, 19.188], [72.910, 19.176], [72.898, 19.178]], '#487482', null);
+drawReliefLayer([[72.902, 19.156], [72.918, 19.154], [72.915, 19.140], [72.900, 19.143]], '#487482', null);
+
+// Thane Creek Mangroves (eastern fringe of Salsette)
+drawReliefLayer([
+  [72.942, 19.145], [72.968, 19.152], [72.954, 19.068], [72.934, 19.072]
+], '#5e7657', null);
+
+// Trombay Hill
+drawReliefLayer([
+  [72.912, 19.032], [72.942, 19.030], [72.938, 19.006], [72.910, 19.012]
+], '#7a8262', '#3d4430');
+
+// Mumbai Docks waterfront highlight (eastern edge of Island City)
+ctx.fillStyle = '#8b8378';
+ctx.fillRect(...proj(72.842, 18.972), 14, 52);
+
+// Old Mill Land (Parel / Lower Parel) bright lamp-yellow marker pad
+const [px, py] = proj(72.835, 19.004);
+ctx.fillStyle = '#f2b544';
+ctx.fillRect(px - 10, py - 9, 20, 18);
+ctx.strokeStyle = '#11161c'; ctx.lineWidth = 2; ctx.strokeRect(px - 10, py - 9, 20, 18);
+
+ctx.restore(); // end Salsette clip
+
+// ---- CRISP INK COASTLINES (NO BLUR, NO RECTANGULAR STAMPS!) ----
+for (const poly of [MAINLAND, SALSETTE_MUMBAI, ELEPHANTA, BUTCHER]) {
+  tracePoly(poly);
+  ctx.strokeStyle = '#11161c';
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+}
+
+// ---- REAL MUMBAI-THANE PLANNING DISTRICT BORDER (follows real creeks & watershed, NOT a square!) ----
+ctx.save();
+traceLine([
+  [72.783, 19.302], [72.858, 19.305], [72.936, 19.272], [73.005, 19.235],
+  [73.035, 19.165], [73.065, 19.055], [73.045, 18.978], [72.975, 18.918],
+  [72.922, 18.870]
+]);
+ctx.strokeStyle = '#a3121a';
+ctx.lineWidth = 3.5;
+ctx.setLineDash([12, 6]);
+ctx.stroke();
+ctx.restore();
+
+// ---- REAL RAILWAYS & SHIPPING ROUTES ----
+function drawRail(pts, col, dashCol) {
+  ctx.save();
+  traceLine(pts);
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 4.6;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.strokeStyle = dashCol;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([9, 7]);
+  ctx.stroke();
+  ctx.restore();
+}
+// Western Line (Churchgate -> Dadar -> Bandra -> Borivali -> Vasai -> North to Gujarat/Punjab!)
+drawRail([
+  [72.826, 18.932], [72.836, 18.995], [72.842, 19.055], [72.846, 19.120],
+  [72.854, 19.185], [72.857, 19.230], [72.852, 19.298], [72.832, 19.380], [72.815, 19.500]
+], '#11161c', '#e6e5dc');
+
+// Central Line (CSMT -> Parel -> Kurla -> Thane -> Kalyan -> NE)
+drawRail([
+  [72.835, 18.940], [72.842, 19.005], [72.880, 19.068], [72.936, 19.125],
+  [72.976, 19.190], [73.050, 19.220], [73.132, 19.235], [73.280, 19.330], [73.450, 19.440]
+], '#11161c', '#e6e5dc');
+
+// Dedicated Freight Corridor (Vasai -> Bhiwandi -> Panvel -> JNPT Port & Docks)
+drawRail([
+  [72.845, 19.375], [72.965, 19.330], [73.055, 19.260], [73.085, 19.145],
+  [73.105, 19.005], [73.015, 18.965], [72.956, 18.948]
+], '#a3121a', '#f2b544');
+
+// Trans-Harbour / Vashi Bridge across Thane Creek
+drawRail([
+  [72.880, 19.068], [72.932, 19.056], [72.998, 19.066], [73.040, 19.020], [73.105, 19.005]
+], '#11161c', '#f2b544');
+
+// Harbour shipping lanes & ships
+ctx.save();
+traceLine([[72.42, 18.82], [72.76, 18.84], [72.85, 18.90], [72.92, 18.94]]);
+ctx.strokeStyle = 'rgba(230,229,220,0.45)'; ctx.lineWidth = 1.8; ctx.setLineDash([6, 8]); ctx.stroke();
+for (const [lo, la] of [[72.66, 18.835], [72.86, 18.905], [72.895, 18.932]]) {
+  const [x, y] = proj(lo, la);
+  ctx.fillStyle = '#e6e5dc'; ctx.fillRect(x - 6, y - 2.5, 12, 5);
+  ctx.strokeStyle = '#11161c'; ctx.lineWidth = 1.2; ctx.strokeRect(x - 6, y - 2.5, 12, 5);
+}
+ctx.restore();
+
+// Moving grain train marker on DFC arriving from Rewari/Punjab!
+{
+  const [tx, ty] = proj(72.965, 19.330);
+  ctx.fillStyle = '#f2b544'; ctx.fillRect(tx - 16, ty - 6, 32, 12);
+  ctx.strokeStyle = '#11161c'; ctx.lineWidth = 2; ctx.strokeRect(tx - 16, ty - 6, 32, 12);
+}
+
+// ---- CONSTRUCTIVIST CALLOUT PLATES ----
+function plate(lon, lat, title, sub, accent, dx = 0, dy = 0) {
+  const [px, py] = proj(lon, lat);
+  const x = px + dx, y = py + dy;
+  ctx.font = '700 17px "Golos Text", sans-serif';
+  const tw = ctx.measureText(title).width;
+  ctx.font = '400 15px "PT Sans Narrow", sans-serif';
+  const sw = sub ? ctx.measureText(sub).width : 0;
+  const bw = Math.max(tw, sw) + 22;
+  const bh = sub ? 44 : 28;
+  if (dx !== 0 || dy !== 0) {
+    ctx.strokeStyle = '#11161c'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x + (dx < 0 ? bw : 0), y + bh * 0.5); ctx.stroke();
+    ctx.fillStyle = '#e6e5dc'; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.stroke();
+  }
+  ctx.fillStyle = '#11161c'; ctx.fillRect(x, y, bw, bh);
+  ctx.fillStyle = '#e6e5dc'; ctx.fillRect(x + 2, y + 2, bw - 4, bh - 4);
+  ctx.fillStyle = accent; ctx.fillRect(x + 2, y + 2, 6, bh - 4);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillStyle = '#11161c';
+  ctx.font = '700 17px "Golos Text", sans-serif';
+  ctx.fillText(title, x + 13, y + 5);
+  if (sub) {
+    ctx.fillStyle = '#43484c';
+    ctx.font = '400 15px "PT Sans Narrow", sans-serif';
+    ctx.fillText(sub, x + 13, y + 24);
+  }
+}
+
+plate(72.835, 19.004, 'OLD MILL LAND (PAREL)', 'Common kitchen · New homes', '#f2b544', -290, -20);
+plate(72.848, 18.944, 'MUMBAI DOCKS', '4 loads/rd · Eastern quay', '#a3121a', -250, 38);
+plate(72.857, 19.230, 'BORIVALI DEPOT', 'Emergency grain store', '#11161c', -260, -18);
+plate(72.956, 18.948, 'JNPT / URAN PORT', 'Freight corridor terminus', '#a3121a', 85, 32);
+plate(73.030, 19.070, 'NAVI MUMBAI', 'Panel works · Across Thane Creek', '#28603d', 80, -30);
+plate(72.965, 19.330, 'GRAIN TRAIN (FROM PUNJAB)', 'Arriving on freight corridor', '#f2b544', 65, -45);
+
+// Clean geographic labels
+function geoText(lon, lat, txt, col, sz = 16, rot = 0) {
+  const [x, y] = proj(lon, lat);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.font = `700 ${sz}px "PT Sans Narrow", sans-serif`;
+  ctx.fillStyle = col; ctx.textAlign = 'center';
+  ctx.fillText(txt, 0, 0);
+  ctx.restore();
+}
+geoText(72.48, 19.08, 'ARABIAN SEA', '#c8dbd6', 22, 0);
+geoText(72.772, 18.925, 'BACK BAY', '#d8e6e2', 14, 0);
+geoText(72.805, 19.316, 'VASAI CREEK', '#d8e6e2', 14, -0.08);
+geoText(72.976, 19.120, 'THANE CREEK', '#d8e6e2', 13, 1.48);
+geoText(72.905, 19.215, 'SANJAY GANDHI HILLS', '#e6e5dc', 13, 0);
+geoText(72.890, 18.880, 'MUMBAI HARBOUR', '#d8e6e2', 14, 0);
+geoText(72.931, 18.979, 'ELEPHANTA', '#e6e5dc', 12, 0);
+geoText(72.825, 18.735, 'ALIBAUG COAST', '#e6e5dc', 15, 0);
+geoText(73.42, 19.04, 'WESTERN GHATS (SAHYADRI)', '#e6e5dc', 19, 1.48);
+geoText(72.865, 19.482, 'TO PALANPUR & PUNJAB ^', '#e6e5dc', 15, 0);
+
+// True-scale 20 km scale bar cleanly positioned in open sea under zoom box
+{
+  const sx = 18, sy = 320;
+  ctx.fillStyle = 'rgba(17, 22, 28, 0.90)';
+  ctx.fillRect(sx, sy, 290, 50);
+  ctx.strokeStyle = '#59616a'; ctx.lineWidth = 1.8;
+  ctx.strokeRect(sx, sy, 290, 50);
+  const [xA] = proj(72.50, 19.0);
+  const [xB] = proj(72.6904, 19.0); // 20 km at 19N
+  const bw = xB - xA;
+  ctx.fillStyle = '#e6e5dc';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.font = '700 15px "PT Sans Narrow", sans-serif';
+  ctx.fillText('0          10          20 km   (True scale)', sx + 16, sy + 8);
+  ctx.fillRect(sx + 16, sy + 30, bw / 2, 8);
+  ctx.strokeStyle = '#e6e5dc'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(sx + 16, sy + 30, bw, 8);
+}
+
+// Globe-to-Region Locator Inset (lower right under side panel) proving true scale on West India coast
+{
+  const ix = 1522, iy = 668, iw = 380, ih = 314;
+  ctx.fillStyle = '#11161c';
+  ctx.fillRect(ix, iy, iw, ih);
+  ctx.strokeStyle = '#59616a'; ctx.lineWidth = 2;
+  ctx.strokeRect(ix, iy, iw, ih);
+  // Header strip inside inset
+  ctx.fillStyle = '#232b32';
+  ctx.fillRect(ix + 2, iy + 2, iw - 4, 32);
+  ctx.fillStyle = '#e6e5dc'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = '700 15px "Golos Text", sans-serif';
+  ctx.fillText('On the globe (globe.ts) - no 200 km brick', ix + 12, iy + 18);
+  // Mini map of West India / Gujarat / Konkan / Deccan (68E..78E, 14N..26N)
+  const mp = (lo, la) => [ix + 16 + ((lo - 67.5) / 11.5) * (iw - 32), iy + 42 + ((26.0 - la) / 12.5) * (ih - 64)];
+  ctx.save();
+  ctx.beginPath(); ctx.rect(ix + 2, iy + 34, iw - 4, ih - 36); ctx.clip();
+  ctx.fillStyle = '#1c343e'; ctx.fillRect(ix + 2, iy + 34, iw - 4, ih - 36);
+  // Simplified true West India coast (Kutch, Kathiawar, Gulf of Khambhat, Konkan, Goa)
+  const INDIA_W = [
+    [79, 26.5], [68.2, 26.5], [68.5, 23.8], [69.0, 23.2], [70.2, 22.8], [69.0, 22.3],
+    [69.6, 21.5], [71.0, 20.7], [72.2, 21.7], [72.6, 22.3], [72.8, 21.4], [72.82, 20.2],
+    [72.82, 19.1], [72.88, 18.8], [73.2, 17.2], [73.7, 15.5], [74.6, 13.8], [79, 13.8]
+  ];
+  ctx.beginPath();
+  INDIA_W.forEach(([lo, la], i) => { const [x, y] = mp(lo, la); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+  ctx.closePath();
+  ctx.fillStyle = '#3c423f'; ctx.fill();
+  ctx.strokeStyle = '#c9b37c'; ctx.lineWidth = 1.6; ctx.stroke();
+  // True rail corridor line from Punjab/Delhi/Faridabad -> Rewari -> Palanpur -> Mumbai
+  const CORR = [[77.31, 28.41], [76.62, 28.19], [74.6, 26.4], [72.43, 24.17], [72.85, 22.3], [72.85, 19.08]];
+  ctx.beginPath();
+  CORR.forEach(([lo, la], i) => { const [x, y] = mp(lo, la); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+  ctx.strokeStyle = '#f2b544'; ctx.lineWidth = 2.2; ctx.stroke();
+  // True tiny red viewport box around Mumbai (18.64..19.50, 72.28..73.84)
+  const [bx0, by0] = mp(72.28, 19.50);
+  const [bx1, by1] = mp(73.84, 18.64);
+  ctx.strokeStyle = '#a3121a'; ctx.lineWidth = 2.4;
+  ctx.fillStyle = 'rgba(163, 18, 26, 0.25)';
+  ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+  ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+  // Labels
+  ctx.fillStyle = '#e6e5dc'; ctx.font = '700 13px "PT Sans Narrow", sans-serif'; ctx.textAlign = 'left';
+  const [gx, gy] = mp(70.5, 22.9); ctx.fillText('GUJARAT', gx, gy);
+  const [mx, my] = mp(74.0, 19.1); ctx.fillText('MUMBAI (TRUE SIZE)', mx, my);
+  const [dx, dy] = mp(72.6, 24.9); ctx.fillText('RAIL TO REWARI / FARIDABAD', dx, dy);
+  ctx.restore();
+}
+</script>
+</body>
+</html>
