@@ -21,7 +21,7 @@ const project = (state: WorldState, what: WorkWhat): ProjectState => ({
   id: state.works!.projects.length as ProjectId, what, site: SITE.mandi, seat: SEAT.plain, placedRound: 0, status: 'surveyed', stage: 0, done: fx(0),
   delivered: [], used: [], kit: null, shiftsLast: fx(0), rank: 0, stalled: null, readyRound: null, asks: [],
 });
-/** The Plain with its siding laid. */
+/** Punjab with its siding laid. */
 function withSiding(): WorldState {
   const state = open();
   state.works!.tracks.push({ id: 2 as TrackId, work: LINE_WORK.siding, spot: siding, builtRound: 1 });

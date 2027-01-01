@@ -53,7 +53,7 @@ function corridor(map: MapDef, net: Network): Rect {
 const SLICE = 5;
 
 export class World {
-  /** Wheat heaped in the open on the Plain, for the covers when it rains. */
+  /** Wheat heaped in the open in Punjab, for the covers when it rains. */
   private readonly heaps: Stand[] = [];
   readonly palette: Palette;
   readonly network: Network;

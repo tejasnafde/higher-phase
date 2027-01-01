@@ -1,16 +1,16 @@
 // The Last Compulsory Delivery: the first scenario (docs/DESIGN.md, "The first
 // playable"; docs/research/05, sections 2 and 4). An invented place.
 //
-// The Harbour's right to draw ten loads of grain a year has ended. The schedule
-// still calls for ten, and the Plain can spare eight.
+// Mumbai's right to draw ten loads of grain a year has ended. The schedule
+// still calls for ten, and Punjab can spare eight.
 //
-// The year's grain at the Plain, in loads:
+// The year's grain in Punjab, in loads:
 //   in the barn when the year opens        20
 //   lost to damp in the old shed            2
-//   the Plain's own meals, 1.5 a round      6
+//   Punjab's own meals, 1.5 a round      6
 //   seed, sown in round 2                   4
 //   left to send                            8
-// The Harbour cooks 2.5 loads a round at home, 10 a year. A common kitchen
+// Mumbai cooks 2.5 loads a round at home, 10 a year. A common kitchen
 // feeds the same people on 2 a round, 8 a year. So a repaired shed or a common
 // kitchen closes the balance, each by the same two loads.
 //
@@ -60,7 +60,7 @@ export const GROUP = {
   instructors: id<GroupId>(4), fitters: id<GroupId>(5), worksGardeners: id<GroupId>(6), railCrews: id<GroupId>(7),
   junctionGardeners: id<GroupId>(8),
 } as const;
-/** The three arms of the line; all meet at the Junction. */
+/** The three arms of the line; all meet in Rewari. */
 export const PATH = { plainLine: id<PathId>(0), harbourLine: id<PathId>(1), worksBranch: id<PathId>(2) } as const;
 /** The timetable. */
 export const SERVICE = {
@@ -126,7 +126,7 @@ function card(t: Pick<TechniqueDef, 'id' | 'key' | 'name' | 'processes' | 'makes
     ecology: [], materials: [], crewMayChange: true, fitting: null, ...t,
   };
 }
-/** Row 7 of every kit from the Works: its parts, its drawings, and so its hand on the switch. */
+/** Row 7 of every kit from Faridabad: its parts, its drawings, and so its hand on the switch. */
 const worksHolds = { partsAt: SITE.kitShop, drawingsHeldBy: SEAT.works, canStopIt: [SEAT.works] };
 const oneKit = { kitType: KIT, count: 1 };
 /** A fitter's visit, or a year's wait for local training (brief 05: "delaying installation a year"). */
@@ -161,44 +161,44 @@ export const corridor: Scenario = {
   version: 1,
   title: 'The Last Compulsory Delivery',
   premise:
-    'The revolution ended the Harbour\'s right to ten trainloads of the Plain\'s grain a year. The schedule still calls for ten. Two of them would be next year\'s seed.',
+    'The revolution ended Mumbai\'s right to ten trainloads of Punjab\'s grain a year. The schedule still calls for ten. Two of them would be next year\'s seed.',
   mode: 'scenario',
   length: LENGTH,
 
   seats: [
     {
-      id: SEAT.plain, key: 'plain', name: 'The Plain', regions: [REGION.plain], openingLine: id<LineId>(2),
+      id: SEAT.plain, key: 'plain', name: 'Punjab', regions: [REGION.plain], openingLine: id<LineId>(2),
       gives: 'Grain.',
       contradiction: 'The harvest that feeds others is grown from the seed it must keep back.',
       firstYear: [
         ['Ten trainloads owed, eight to spare', 'Of 20 trainloads in the barn, two rot in the old shed, six are your own meals and four are seed.'],
-        ['Four trainloads of seed are sown', 'Each gives five trainloads at the harvest. Seed sent to the Harbour is not sown.'],
-        ['Agree to send eight', 'Grain you agree to send is no longer taken by order. The Harbour cooks ten trainloads a year at home.'],
+        ['Four trainloads of seed are sown', 'Each gives five trainloads at the harvest. Seed sent to Mumbai is not sown.'],
+        ['Agree to send eight', 'Grain you agree to send is no longer taken by order. Mumbai cooks ten trainloads a year at home.'],
         ['One machine kit a year', 'A kit is the machines for one workplace. It can repair your drying shed and save two trainloads a year.'],
       ],
       earlySuccess: 'First lower the grain delivery to eight trainloads and sign it. Then nothing is taken from you by order, and the seed stays.',
       firstSite: SITE.barn,
     },
     {
-      id: SEAT.harbour, key: 'harbour', name: 'The Harbour', regions: [REGION.harbour], openingLine: id<LineId>(1),
+      id: SEAT.harbour, key: 'harbour', name: 'Mumbai', regions: [REGION.harbour], openingLine: id<LineId>(1),
       gives: 'Trained crews.',
       contradiction: 'It ate by a right it no longer has. Its women work the longest week of all.',
       firstYear: [
-        ['Ten trainloads eaten, eight can come', 'The Harbour cooks ten trainloads of grain a year. The Plain can spare eight.'],
+        ['Ten trainloads eaten, eight can come', 'Mumbai cooks ten trainloads of grain a year. Punjab can spare eight.'],
         ['The longest week is worked here', 'Women of the fish and net crews work 12 shifts of six hours a week. Seven are unpaid.'],
-        ['The school trains one crew a year', 'Its instructor comes from the Works by train. That train has one seat.'],
+        ['The school trains one crew a year', 'Its instructor comes from Faridabad by train. That train has one seat.'],
         ['One machine kit a year', 'With it a common kitchen feeds the same people on eight trainloads, and saves women here 6 shifts of cooking a week.'],
       ],
-      earlySuccess: 'The aim of the first year: everyone here eats, on the eight trainloads the Plain can spare.',
+      earlySuccess: 'The aim of the first year: everyone here eats, on the eight trainloads Punjab can spare.',
       firstSite: SITE.quay,
     },
     {
-      id: SEAT.works, key: 'works', name: 'The Works', regions: [REGION.works], openingLine: id<LineId>(0),
+      id: SEAT.works, key: 'works', name: 'Faridabad', regions: [REGION.works], openingLine: id<LineId>(0),
       gives: 'Machine kits.',
       contradiction: 'Whoever gets its machines then depends on it for parts and drawings.',
       firstYear: [
         ['One machine kit a year', 'A kit is the machines for one workplace. It takes three rounds and 20 shifts of work a week.'],
-        ['Four sites could use it', 'The Plain\'s drying shed, the Harbour\'s kitchen, the school, or your own shop, to build later kits with less work.'],
+        ['Four sites could use it', 'Punjab\'s drying shed, Mumbai\'s kitchen, the school, or your own shop, to build later kits with less work.'],
         ['One seat on your train', 'Each round it carries the fitter who installs the kit, or the school\'s instructor. It cannot carry both.'],
         ['Choose where the kit goes', 'That site then depends on your parts and your drawings. The others wait a year.'],
       ],
@@ -206,13 +206,13 @@ export const corridor: Scenario = {
       firstSite: SITE.kitShop,
     },
     {
-      id: SEAT.junction, key: 'junction', name: 'The Junction', regions: [REGION.junction], openingLine: id<LineId>(4),
+      id: SEAT.junction, key: 'junction', name: 'Rewari', regions: [REGION.junction], openingLine: id<LineId>(4),
       gives: 'The timetable and a spare crew.',
       contradiction: 'It decides which train goes first. The other one is late.',
       firstYear: [
-        ['Four trainloads in the first round', 'The track to the Harbour has room for five a round, so one place is left over.'],
+        ['Four trainloads in the first round', 'The track to Mumbai has room for five a round, so one place is left over.'],
         ['You decide which train goes first', 'The morning passenger train goes first. A grain train sent at the same time of day can leave its last wagon behind.'],
-        ['A trained crew to spare', 'Lent to the Harbour, it unloads the grain in half the shifts.'],
+        ['A trained crew to spare', 'Lent to Mumbai, it unloads the grain in half the shifts.'],
         ['The kit travels on your track', 'It takes the room of one trainload, and its fitter takes a seat. The school\'s instructor needs the same seat.'],
       ],
       earlySuccess: 'First open the timetable and see which trains leave at the same time of day. One of each pair arrives late.',
@@ -223,19 +223,19 @@ export const corridor: Scenario = {
 
   regions: [
     {
-      id: REGION.plain, key: 'plain', name: 'The Plain', seat: SEAT.plain, inheritance: 'drained', nationalities: [],
+      id: REGION.plain, key: 'plain', name: 'Punjab', seat: SEAT.plain, inheritance: 'drained', nationalities: [],
       tenure: [{ form: 'cooperative', share: FIXED_ONE }], localStocks: [], at: { x: -4000, y: 1500 }, globe: null,
     },
     {
-      id: REGION.harbour, key: 'harbour', name: 'The Harbour', seat: SEAT.harbour, inheritance: 'formerCore', nationalities: [],
+      id: REGION.harbour, key: 'harbour', name: 'Mumbai', seat: SEAT.harbour, inheritance: 'formerCore', nationalities: [],
       tenure: [{ form: 'public', share: FIXED_ONE }], localStocks: [], at: { x: 4000, y: -500 }, globe: null,
     },
     {
-      id: REGION.works, key: 'works', name: 'The Works', seat: SEAT.works, inheritance: 'mixed', nationalities: [],
+      id: REGION.works, key: 'works', name: 'Faridabad', seat: SEAT.works, inheritance: 'mixed', nationalities: [],
       tenure: [{ form: 'public', share: FIXED_ONE }], localStocks: [], at: { x: -500, y: -2500 }, globe: null,
     },
     {
-      id: REGION.junction, key: 'junction', name: 'The Junction', seat: SEAT.junction, inheritance: 'mixed', nationalities: [],
+      id: REGION.junction, key: 'junction', name: 'Rewari', seat: SEAT.junction, inheritance: 'mixed', nationalities: [],
       tenure: [{ form: 'public', share: FIXED_ONE }], localStocks: [], at: { x: 0, y: 0 }, globe: null,
     },
   ],
@@ -271,7 +271,7 @@ export const corridor: Scenario = {
       reserves: [{ good: GOOD.grain, amount: fx(2), purpose: 'emergency' }], governance: council, at: { x: 4100, y: -300 },
     },
     {
-      id: SITE.harbourHomes, key: 'harbourHomes', name: 'Harbour homes', region: REGION.harbour, kind: 'homes',
+      id: SITE.harbourHomes, key: 'harbourHomes', name: 'Mumbai homes', region: REGION.harbour, kind: 'homes',
       capacity: [{ process: PROCESS.cookAtHome, runs: fx(10) }],
       kitSlots: 0, techniques: [], openingTechnique: null, stock: [], reserves: [], governance: council, at: { x: 3700, y: -100 },
     },
@@ -297,17 +297,17 @@ export const corridor: Scenario = {
       governance: council, at: { x: -500, y: -2500 },
     },
     {
-      id: SITE.worksGardens, key: 'worksGardens', name: 'Works gardens and canteen', region: REGION.works, kind: 'farm',
+      id: SITE.worksGardens, key: 'worksGardens', name: 'Faridabad gardens and canteen', region: REGION.works, kind: 'farm',
       capacity: [{ process: PROCESS.gardens, runs: fx(6) }],
       kitSlots: 0, techniques: [], openingTechnique: null, stock: [], reserves: [], governance: council, at: { x: -1000, y: -2900 },
     },
     {
-      id: SITE.yard, key: 'yard', name: 'Marshalling yard', region: REGION.junction, kind: 'yard',
+      id: SITE.yard, key: 'yard', name: 'Rail yard, Rewari', region: REGION.junction, kind: 'yard',
       capacity: [{ process: PROCESS.runYard, runs: fx(1) }],
       kitSlots: 0, techniques: [], openingTechnique: null, stock: [], reserves: [], governance: council, at: { x: 0, y: 0 },
     },
     {
-      id: SITE.junctionGardens, key: 'junctionGardens', name: 'Junction gardens and canteen', region: REGION.junction, kind: 'farm',
+      id: SITE.junctionGardens, key: 'junctionGardens', name: 'Rewari gardens and canteen', region: REGION.junction, kind: 'farm',
       capacity: [{ process: PROCESS.gardens, runs: fx(4) }],
       kitSlots: 0, techniques: [], openingTechnique: null, stock: [], reserves: [], governance: council, at: { x: 300, y: 500 },
     },
@@ -348,7 +348,7 @@ export const corridor: Scenario = {
       id: PROCESS.cookAtHome, key: 'cookAtHome', name: 'Cook at home', kind: 'household',
       inputs: [{ good: GOOD.grain, amount: fx(0.25) }], outputs: [{ good: GOOD.meals, amount: fx(1) }],
       shifts: [{ kind: 'household', skill: null, shifts: fx(0.6) }],
-      note: 'Six unpaid shifts a week at the Harbour, on no work plan.',
+      note: 'Six unpaid shifts a week in Mumbai, on no work plan.',
     }),
     process({
       id: PROCESS.kitchen, key: 'kitchen', name: 'Cook in common', inputs: [{ good: GOOD.grain, amount: fx(0.2) }],
@@ -366,7 +366,7 @@ export const corridor: Scenario = {
     process({
       id: PROCESS.benchClass, key: 'benchClass', name: 'Class at the bench', inputs: [{ good: GOOD.seats, amount: fx(1) }],
       shifts: [trainedCrew(8), anyCrew(2)], trains: [{ skill: SKILL.trained, crews: fx(0.25) }], // tuning
-      note: 'The train seat is for the instructor from the Works. Without it there is no class. One crew is trained in a year.',
+      note: 'The train seat is for the instructor from Faridabad. Without it there is no class. One crew is trained in a year.',
     }),
     process({
       id: PROCESS.workshopClass, key: 'workshopClass', name: 'Class in the workshop', inputs: [{ good: GOOD.seats, amount: fx(1) }],
@@ -401,7 +401,7 @@ export const corridor: Scenario = {
 
   skills: [{ id: SKILL.trained, key: 'trained', name: 'Trained crew', good: GOOD.trained, shiftsPerCrew: fx(5) }],
 
-  // Every number in the weeks is tuning, except that the Harbour cooks six
+  // Every number in the weeks is tuning, except that Mumbai cooks six
   // shifts at home. The fish crews' women work the longest week: 36 shifts for
   // three crews, 12 each. To cut it by one, they must be rid of three.
   groups: [
@@ -456,7 +456,7 @@ export const corridor: Scenario = {
       needs: [{ good: GOOD.meals, perRound: fx(3), floor: fx(3) }], division: null, access: [],
     },
     {
-      id: GROUP.worksGardeners, key: 'worksGardeners', name: 'Works garden crews', region: REGION.works, crews: { women: fx(2), men: fx(2) }, dependants: fx(3), skills: [],
+      id: GROUP.worksGardeners, key: 'worksGardeners', name: 'Faridabad garden crews', region: REGION.works, crews: { women: fx(2), men: fx(2) }, dependants: fx(3), skills: [],
       week: [
         assigned('women', SITE.worksGardens, 10), housework('women', 6), care('women', 5),
         assigned('men', SITE.worksGardens, 10), housework('men', 4), care('men', 2),
@@ -472,7 +472,7 @@ export const corridor: Scenario = {
       needs: [{ good: GOOD.meals, perRound: fx(2), floor: fx(2) }], division: null, access: [],
     },
     {
-      id: GROUP.junctionGardeners, key: 'junctionGardeners', name: 'Junction garden and unloading crews', region: REGION.junction,
+      id: GROUP.junctionGardeners, key: 'junctionGardeners', name: 'Rewari garden and unloading crews', region: REGION.junction,
       crews: { women: fx(2), men: fx(1) }, dependants: fx(2), skills: [{ skill: SKILL.trained, crews: fx(1) }],
       week: [
         assigned('women', SITE.junctionGardens, 10), housework('women', 5), care('women', 6),
@@ -484,15 +484,15 @@ export const corridor: Scenario = {
 
   paths: [
     {
-      id: PATH.plainLine, key: 'plainLine', name: 'Plain line', kind: 'rail', ends: [REGION.plain, REGION.junction],
+      id: PATH.plainLine, key: 'plainLine', name: 'Punjab line', kind: 'rail', ends: [REGION.plain, REGION.junction],
       freightSlots: fx(5), passengerSeats: fx(1), ecologyPerSlot: [{ stock: FREIGHT_CARBON, amount: FIXED_ONE }], // tuning
     },
     {
-      id: PATH.harbourLine, key: 'harbourLine', name: 'Harbour line', kind: 'rail', ends: [REGION.junction, REGION.harbour],
+      id: PATH.harbourLine, key: 'harbourLine', name: 'Mumbai line', kind: 'rail', ends: [REGION.junction, REGION.harbour],
       freightSlots: fx(5), passengerSeats: fx(1), ecologyPerSlot: [{ stock: FREIGHT_CARBON, amount: FIXED_ONE }], // tuning
     },
     {
-      id: PATH.worksBranch, key: 'worksBranch', name: 'Works branch', kind: 'rail', ends: [REGION.works, REGION.junction],
+      id: PATH.worksBranch, key: 'worksBranch', name: 'Faridabad branch', kind: 'rail', ends: [REGION.works, REGION.junction],
       freightSlots: fx(1), passengerSeats: fx(1), ecologyPerSlot: [{ stock: FREIGHT_CARBON, amount: FIXED_ONE }], // tuning
     },
   ],
@@ -508,11 +508,11 @@ export const corridor: Scenario = {
       from: REGION.works, to: REGION.harbour, window: 1, freightSlots: FIXED_ZERO, passengerSeats: fx(1), priority: true, // tuning
     },
     {
-      id: SERVICE.worksFreight, key: 'worksFreight', name: 'Works freight', route: [PATH.worksBranch, PATH.harbourLine],
+      id: SERVICE.worksFreight, key: 'worksFreight', name: 'Faridabad freight', route: [PATH.worksBranch, PATH.harbourLine],
       from: REGION.works, to: REGION.harbour, window: 2, freightSlots: fx(1), passengerSeats: FIXED_ZERO, priority: false, // tuning
     },
     {
-      id: SERVICE.plainMixed, key: 'plainMixed', name: 'Plain mixed train', route: [PATH.worksBranch, PATH.plainLine],
+      id: SERVICE.plainMixed, key: 'plainMixed', name: 'Punjab mixed train', route: [PATH.worksBranch, PATH.plainLine],
       from: REGION.works, to: REGION.plain, window: 2, freightSlots: fx(1), passengerSeats: fx(1), priority: false, // tuning
     },
   ],
@@ -545,7 +545,7 @@ export const corridor: Scenario = {
     card({
       id: TECHNIQUE.commonKitchen, key: 'commonKitchen', name: 'Equip the common kitchen', answer: 'holdOutput',
       processes: [{ process: PROCESS.kitchen, runs: fx(10) }],
-      makes: { goods: [GOOD.meals], forRegions: [REGION.harbour], need: 'Every meal at the Harbour, from eight loads a year.' },
+      makes: { goods: [GOOD.meals], forRegions: [REGION.harbour], need: 'Every meal in Mumbai, from eight loads a year.' },
       hours: { saved: fx(6), build: fx(2), staff: fx(2), train: FIXED_ZERO, repair: FIXED_ZERO },
       weeks: [
         { group: GROUP.dockers, sex: 'women', change: fx(-2) }, { group: GROUP.fishCrews, sex: 'women', change: fx(-4) },
@@ -582,7 +582,7 @@ export const corridor: Scenario = {
 
   orders: [
     {
-      id: ORDER.grain, title: 'Grain for the Harbour', giver: SEAT.plain, recipient: SEAT.harbour,
+      id: ORDER.grain, title: 'Grain for Mumbai', giver: SEAT.plain, recipient: SEAT.harbour,
       terms: {
         kind: 'delivery', good: GOOD.grain, from: REGION.plain, to: REGION.harbour, service: SERVICE.grainTrain,
         byRound: byRound(4, 3, 3, 0), // tuning: how the ten fall over the year
@@ -612,7 +612,7 @@ export const corridor: Scenario = {
   ],
   claims: [
     {
-      id: id<ClaimId>(0), name: 'The Harbour\'s draw', from: REGION.plain, to: REGION.harbour,
+      id: id<ClaimId>(0), name: 'Mumbai\'s draw', from: REGION.plain, to: REGION.harbour,
       perYear: [{ good: GOOD.grain, amount: fx(10) }], endedAtStart: true,
     },
   ],

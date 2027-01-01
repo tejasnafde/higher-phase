@@ -14,7 +14,7 @@ import { VIEWS } from './views';
 import { createFlight, type Measured } from './flight';
 import type { RenderQuality } from '../../shared/render';
 
-/** Places by name: metres from the north-west corner of the Plain's ground, distance, heading, and slant. */
+/** Places by name: metres from the north-west corner of Punjab's ground, distance, heading, and slant. */
 const SHOTS: Record<string, [x: number, z: number, distance: number, heading: number, slant?: number]> = {
   wide: [1650, 1290, 1400, -50, 13],
   mandi: [1428, 1290, 135, -35],

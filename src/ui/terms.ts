@@ -70,7 +70,7 @@ export const TERMS = {
   route: { title: 'Route', what: 'The [[line|railway lines]] a train takes, one after the other.', then: 'Each load needs a [[freight|slot]] on every one of them.' },
   loading: { title: 'Loading and unloading', what: 'How many [[load|loads]] a district can put on trains and take off them in a [[round|round]].', then: 'What cannot be loaded does not leave, even when the train has room.' },
   request: { title: 'Request', what: 'Asking another [[delegation|delegation]] for goods or for a change to a train.', then: 'It binds nobody. The other delegation can agree or refuse.' },
-  spare: { title: 'Spare grain', what: 'Grain left at the mandi, the grain market, once the trains have taken what is ordered. It can go to other cities or into a store.', then: 'Grain sent to the cities cannot also be stored, and trains to other cities take [[freight|slots]].' },
+  spare: { title: 'Spare grain', what: 'Grain left at the grain market once the trains have taken what is ordered. It can go to other cities or into a store.', then: 'Grain sent to the cities cannot also be stored, and trains to other cities take [[freight|slots]].' },
 
   // Building.
   build: { title: 'Building', what: 'What you can build, listed by what it is for.', then: 'Each costs goods, [[shift|shifts]] of work and time. You see the cost before you place anything.' },

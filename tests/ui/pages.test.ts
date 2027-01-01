@@ -96,7 +96,7 @@ describe('menus', () => {
   const done: string[] = [];
   const act = (name: string) => () => { done.push(name); };
   const lobby = { code: 'K7RM2', selfId: 'a', hostId: 'a', scenarioKey: 'corridor', seats, watching: [], takeSeat: act('seat'), setLine: act('line'), setReady: act('ready'), setScenario: act('scenario'), start: act('start'), leave: act('leave'), onChange: () => () => {}, onStart: () => () => {}, onError: () => () => {} } as unknown as Lobby;
-  const saves: Env['saves'] = [{ name: 'Year two', scenario: corridor.title, seats: 'The Harbour' }];
+  const saves: Env['saves'] = [{ name: 'Year two', scenario: corridor.title, seats: 'Mumbai' }];
   const menu = (screen: Screen): Player => new Player(null, null, null, screen, { findScenario: () => corridor, lobby, saves });
 
   it('are reached cell by cell', () => {

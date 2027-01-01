@@ -45,7 +45,7 @@ function cardLines(c: Ctx, card: ShortageCard | undefined): string[] {
   const last = card.chain.length - 1;
   const rests = (card.restsOn ?? []).flatMap((r) => outlooks(c.env).filter((o) => o.now.condition === r.condition && o.now.round === r.round));
   return [
-    `${cap(goods(c.env, card.short, card.good))} ${mark('short', 'short')} at ${regionName(c.env, card.region)} ${at(c, card.round)}.`,
+    `${cap(goods(c.env, card.short, card.good))} ${mark('short', 'short')} in ${regionName(c.env, card.region)} ${at(c, card.round)}.`,
     ...card.chain.map((l, n) => { const x = linkLine(names, l); return `${n === last ? 'It starts here: ' : ''}${n === last ? uncap(x.what) : x.what}${x.figure ? `, ${x.figure}` : ''}.`; }).slice(-3),
     ...rests.slice(0, 1).map((o) => `This counts on the ${mark(`forecast:${o.key}`, 'forecast')} for ${whenOf(c.env, o.now.round)}: ${uncap(sayOf(o))}.`),
   ];

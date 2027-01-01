@@ -16,7 +16,7 @@ const now = { works: 'kit', train: 2, shown: true, loads: 3, said: 'Nothing pres
 let model: Model = openingModel();
 const put = (change: Partial<typeof now>) => (m: Model): Result => { Object.assign(now, change); return { model: m }; };
 const said = (word: string) => put({ said: word });
-const TRAINS = ['Grain train', 'Relief grain train by Bathinda', 'Works freight south', 'Morning passenger train', 'Harvest workers\' train'];
+const TRAINS = ['Grain train', 'Relief grain train by Bathinda', 'Faridabad freight to Mumbai', 'Morning passenger train', 'Harvest workers\' train'];
 
 const row = (name: string, rule: string, live: Kid, ...states: [string, Kid][]): VNode => h('section', null, h('div', null, h('h3', null, name), h('p.small', null, rule)),
   h('div.live', null, live), ...states.map(([word, kid]) => h('div', null, kid, h('span.small', null, word))));
@@ -30,7 +30,7 @@ function page(on: string | null): VNode {
   const states = (what: (lit: boolean) => VNode): [string, Kid][] => [['at rest', what(false)], ['pointed at', what(true)]];
   return h('div.ui.controls', null,
     h('h1', null, 'The controls'), h('p.small', null, now.said),
-    row('Way', 'It opens another place and changes nothing', press('Mandi and railhead', { ...at('goes', 0), confirm: said('Went there') }, on, { sign: 'store', goes: true }), ...states((lit) => show('Mandi and railhead', { sign: 'store', goes: true }, lit))),
+    row('Way', 'It opens another place and changes nothing', press('Sangrur grain market', { ...at('goes', 0), confirm: said('Went there') }, on, { sign: 'store', goes: true }), ...states((lit) => show('Sangrur grain market', { sign: 'store', goes: true }, lit))),
     row('Plate', 'It does something', press('Show me', { ...at('plate', 1), confirm: said('Show me') }, on, { sign: 'rail' }), ...states((lit) => show('Show me', { sign: 'rail' }, lit)), ['pressed', pressed], ['cannot be used, and says why', show('Railhead', { sign: 'railhead', off: 'Lay a siding first' })]),
     h('div.night', null, row('Goal and way out', 'One goal, lower right. One way out, lower left', [away('Back', { ...at('away', 2), confirm: said('Back') }, on), goal('Start', { ...at('goal', 2, 1), confirm: said('Start') }, on)], ...states((lit) => still(goal('Start', { id: 'x', x: 0, y: 0 }, lit ? 'x' : null))), ...states((lit) => still(away('Back', { id: 'x', x: 0, y: 0 }, lit ? 'x' : null))))),
     row('Picks', 'A few named things, all in sight', picks('Where it goes', [{ value: 'kit', word: 'Railhead', sign: 'railhead' as Sign }, { value: 'meals', word: 'Common kitchen', sign: 'meals' as Sign }], now.works, at('works', 3), (m, works) => put({ works })(m), on),

@@ -64,7 +64,7 @@ export const UPDATE = {
 
 export interface Names { scenario: Scenario; state?: WorldState }
 export const seatName = (n: Names, id: number | null): string => (id === null ? 'everyone' : n.scenario.seats[id]?.name ?? '');
-/** A council inside a sentence: the Junction. */
+/** A council inside a sentence. Place names need no article; an older scenario's "The ..." loses its capital. */
 export const theSeat = (n: Names, id: number | null): string => seatName(n, id).replace(/^The /, 'the ');
 export const regionName = (n: Names, id: number): string => n.scenario.regions[id]?.name ?? '';
 export const siteName = (n: Names, id: number): string => n.scenario.sites[id]?.name ?? '';
@@ -118,7 +118,7 @@ export function termsLine(n: Names, t: OrderTerms): string {
     case 'travel': return `${cap(t.who)}, ${regionName(n, t.from)} to ${regionName(n, t.to)}, by ${serviceName(n, t.service)} (${t.byRound.map(fig).join(', ')})`;
     case 'kit': return t.site === null || t.technique === null ? 'Nobody has decided where it goes'
       : `${techniqueName(n, t.technique)}, at ${siteName(n, t.site)}. ${t.way === 'fitter' ? 'A fitter comes with it' : 'Drawings are sent and a local crew is trained'}. Held by ${t.custody === 'commonPlan' ? 'the common plan' : 'the local council'}`;
-    case 'crewLoan': return `${crewCount(t.crews)} of ${groupName(n, t.group)} at work at ${regionName(n, t.to)}`;
+    case 'crewLoan': return `${crewCount(t.crews)} of ${groupName(n, t.group)} at work in ${regionName(n, t.to)}`;
     case 'exchange': return `${t.gives.map((q) => goods(n, q.amount, q.good)).join(', ')} for ${t.receives.map((q) => goods(n, q.amount, q.good)).join(', ')}`;
     case 'freeGood': return `${goodName(n, t.good)} free ${t.regions.length === 0 ? 'everywhere' : `in ${list(t.regions.map((r) => regionName(n, r)))}`}`;
     case 'workingDay': return `Nobody is assigned more than ${fig(t.maxShifts)} shifts a week`;
@@ -143,7 +143,7 @@ export function termsLine(n: Names, t: OrderTerms): string {
 export function linkLine(n: Names, l: ShortageLink): { what: string; figure: string } {
   switch (l.kind) {
     case 'need': return { what: `${groupName(n, l.group)} go without ${goodName(n, l.good).toLocaleLowerCase()}`, figure: fig(l.short) };
-    case 'good': return { what: `${goodName(n, l.good)} short at ${regionName(n, l.region)}`, figure: fig(l.short) };
+    case 'good': return { what: `${goodName(n, l.good)} short in ${regionName(n, l.region)}`, figure: fig(l.short) };
     case 'process': return { what: `${n.scenario.processes[l.process]?.name ?? ''} runs below plan at ${siteName(n, l.site)}`, figure: fig(l.short) };
     case 'mastery': return { what: `The crew at ${siteName(n, l.site)} is still learning the new machines`, figure: `${Math.round(l.rate / 10)}%` };
     case 'shifts': return { what: `Shifts a week short at ${siteName(n, l.site)}`, figure: fig(l.short) };
@@ -221,7 +221,7 @@ export const plotName = (n: Names, id: number): string => n.scenario.map?.plots[
 export function remedyLine(n: Names, r: Remedy): { what: string; cost: string } {
   const by = (round: number): string => `Ready in ${roundName(n.scenario.length, round)}`;
   switch (r.kind) {
-    case 'cutUse': return { what: `Ask for ${goods(n, r.by, r.good)} less at ${regionName(n, r.region)}`, cost: 'People there go without, and everyone can see it in the plan' };
+    case 'cutUse': return { what: `Ask for ${goods(n, r.by, r.good)} less in ${regionName(n, r.region)}`, cost: 'People there go without, and everyone can see it in the plan' };
     case 'switchTechnique': return { what: `${techniqueName(n, r.technique)} at ${siteName(n, r.site)}`, cost: by(r.readyRound) };
     case 'drawReserve': return {
       what: `Release ${goods(n, r.amount, r.good)} from ${siteName(n, r.site)}`,
@@ -230,7 +230,7 @@ export function remedyLine(n: Names, r: Remedy): { what: string; cost: string } 
     case 'askSeat': return { what: `Ask ${seatName(n, r.seat)} for ${goods(n, r.amount, r.good)}`, cost: 'Only the delegation that gives can raise an order' };
     case 'lengthenWeek': return { what: `${fig(r.shifts)} more shifts a week from ${groupName(n, r.group)}`, cost: 'Their working week gets longer' };
     case 'fitKit': return { what: `${techniqueName(n, r.technique)}, with a machine kit`, cost: by(r.readyRound) };
-    case 'build': return { what: `Build ${uncap(buildingName(n, r.building))} at ${regionName(n, r.region)}`, cost: by(r.readyRound) };
+    case 'build': return { what: `Build ${uncap(buildingName(n, r.building))} in ${regionName(n, r.region)}`, cost: by(r.readyRound) };
     case 'lineWork': return { what: `${n.scenario.map?.lineWorks[r.work]?.name ?? ''}, ${n.scenario.map?.stretches[r.stretch]?.name ?? ''}`, cost: by(r.readyRound) };
     case 'staffProject': return { what: `${fig(r.shifts)} more shifts a week on ${projectName(n, r.project)}`, cost: 'Those crews leave other work, or their week gets longer' };
   }
@@ -239,9 +239,9 @@ export function remedyLine(n: Names, r: Remedy): { what: string; cost: string } 
 export function thingLine(n: Names, t: PledgeThing): string {
   switch (t.kind) {
     case 'goods': return `${goods(n, t.amount, t.good)} by ${serviceName(n, t.service)}`;
-    case 'shifts': return `${fig(t.shifts)} shifts a week at ${regionName(n, t.to)}`;
+    case 'shifts': return `${fig(t.shifts)} shifts a week in ${regionName(n, t.to)}`;
     case 'seats': return `${fig(t.seats)} seats on ${serviceName(n, t.service)}`;
-    case 'training': return `${crewCount(t.crews)} trained at ${regionName(n, t.region)}`;
+    case 'training': return `${crewCount(t.crews)} trained in ${regionName(n, t.region)}`;
     case 'kit': return `The next machine kit, for ${siteName(n, t.site)}`;
     case 'settlement': return `Terms for the people of ${regionName(n, t.region)}`;
   }
@@ -249,7 +249,7 @@ export function thingLine(n: Names, t: PledgeThing): string {
 export function fallbackLine(n: Names, f: Fallback): string {
   switch (f.kind) {
     case 'openReserve': return `${siteName(n, f.site)} gives ${goods(n, f.amount, f.good)} from its reserve`;
-    case 'shifts': return `${fig(f.shifts)} shifts are worked at ${regionName(n, f.to)} instead`;
+    case 'shifts': return `${fig(f.shifts)} shifts are worked in ${regionName(n, f.to)} instead`;
     case 'nextKit': return `The next kit goes to ${siteName(n, f.site)}`;
     case 'firstAppeal': return 'Its appeal is heard first at the next Congress';
   }
@@ -265,9 +265,9 @@ export function reasonLine(r: BotReason): string {
 }
 export function measureLine(n: Names, m: Measure): string {
   switch (m.kind) {
-    case 'needsMissed': return `${goodName(n, m.good)} missed at ${regionName(n, m.region)}`;
-    case 'longestWeek': return `Longest week at ${regionName(n, m.region)}`;
-    case 'stock': return `${goodName(n, m.good)} in store at ${regionName(n, m.region)}`;
+    case 'needsMissed': return `${goodName(n, m.good)} missed in ${regionName(n, m.region)}`;
+    case 'longestWeek': return `Longest week in ${regionName(n, m.region)}`;
+    case 'stock': return `${goodName(n, m.good)} in store in ${regionName(n, m.region)}`;
     case 'output': return `${goodName(n, m.good)} made at ${siteName(n, m.site)}`;
     case 'shiftsNeeded': return `Shifts needed at ${siteName(n, m.site)}`;
     case 'ecology': return `${n.scenario.stocks[m.stock]?.name ?? ''} used this year`;

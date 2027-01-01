@@ -29,13 +29,13 @@ const focused = (p: Player): string => { const find = (n: VNode): VNode | null =
 const untitled = (c: Command): Command => (c.type === 'tableDraft' ? { ...c, draft: { ...c.draft, title: '' } } : c);
 
 describe('planning, from the first revision', () => {
-  it('the Plain cuts ten loads to eight', () => {
+  it('Punjab cuts ten loads to eight', () => {
     const p = new Player(corridor, at(0, 0), SEAT.plain, 'timetable');
     p.turnBy(`load:${ORDER.grain}:0`, -1).turnBy(`load:${ORDER.grain}:2`, -1);
     expect(p.sent).toEqual([]);
     expect(p.adopt()).toEqual(wanted('Revision, year one', SEAT.plain));
   });
-  it('the Harbour signs what the Plain offers, and then the three classes', () => {
+  it('Mumbai signs what Punjab offers, and then the three classes', () => {
     const s = at(0, 0);
     play(s, wanted('Revision, year one', SEAT.plain));
     const p = new Player(corridor, s, SEAT.harbour);
@@ -43,14 +43,14 @@ describe('planning, from the first revision', () => {
     expect(p.adopt()).toEqual(wanted('Revision, year one', SEAT.harbour));
     play(s, wanted('Revision, year one', SEAT.works));
     p.changed(s).press(`order:${ORDER.instructor}`).press('sign');
-    expect(p.adopt()).toEqual(wanted('The Harbour signs', SEAT.harbour));
+    expect(p.adopt()).toEqual(wanted('Mumbai signs', SEAT.harbour));
   });
-  it('the Works sends the kit to the kitchen and keeps the instructor at home for a round', () => {
+  it('Faridabad sends the kit to the kitchen and keeps the instructor at home for a round', () => {
     const p = new Player(corridor, at(0, 0), SEAT.works, 'kits');
     p.press(`place:${SITE.kitchen}:${TECHNIQUE.commonKitchen}`).sheet('timetable').turnBy(`load:${ORDER.instructor}:3`, -1);
     expect(p.adopt()).toEqual(wanted('Revision, year one', SEAT.works));
   });
-  it('the Junction moves the grain train to the morning and back', () => {
+  it('Rewari moves the grain train to the morning and back', () => {
     const s = at(1, 2);
     const p = new Player(corridor, s, SEAT.junction, 'timetable');
     p.turnBy(`window:${SERVICE.grainTrain}`, 1);
@@ -61,7 +61,7 @@ describe('planning, from the first revision', () => {
     p.changed(s).turnBy(`window:${SERVICE.grainTrain}`, -1);
     expect(p.adopt()).toEqual(wanted('Round 2', SEAT.junction));
   });
-  it('the Harbour opens the store and staffs the kitchen', () => {
+  it('Mumbai opens the store and staffs the kitchen', () => {
     const s = at(4, 5, (w) => { w.sites[SITE.kitchen]!.technique = TECHNIQUE.commonKitchen; });
     const p = new Player(corridor, s, SEAT.harbour);
     p.turnBy(`reserve:${SITE.store}:0:emergency`, -2).sheet('weeks');
@@ -92,7 +92,7 @@ describe('the Congress of year two', () => {
   };
   const drafts = (s: WorldState): void => { play(s, wanted('Congress: the shed', SEAT.plain)); play(s, wanted('Congress: the shed', SEAT.works)); };
 
-  it('the Plain and the Works table their drafts, and the Works signs its own', () => {
+  it('Punjab and Faridabad table their drafts, and Faridabad signs its own', () => {
     const s = sitting('drafts', SEAT.plain);
     const plain = new Player(corridor, s, SEAT.plain, 'congress');
     plain.press('table').turnBy('custody', 1);
@@ -106,14 +106,14 @@ describe('the Congress of year two', () => {
     works.changed(s).press('sign:1');
     expect(works.taken().map(untitled)).toEqual(wanted('Congress: the shed', SEAT.works).map(untitled));
   });
-  it('the Harbour amends, the sponsor accepts, and both who carry it sign version two', () => {
+  it('Mumbai amends, the sponsor accepts, and both who carry it sign version two', () => {
     const s = sitting('amendments', SEAT.harbour);
     drafts(s);
     const harbour = new Player(corridor, s, SEAT.harbour, 'congress');
     harbour.press('amend:0').turnBy('custody', 1);
     expect(harbour.sent).toEqual([]);
     const amendment = harbour.press('offer').taken();
-    expect(amendment).toEqual(wanted('Congress: the Harbour amends', SEAT.harbour));
+    expect(amendment).toEqual(wanted('Congress: Mumbai amends', SEAT.harbour));
     play(s, amendment);
     const plain = new Player(corridor, s, SEAT.plain, 'congress');
     play(s, plain.press('accept:0').sent);

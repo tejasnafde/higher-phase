@@ -19,9 +19,9 @@ export const grainLineConditions: ConditionDef[] = [
       step('heavy', 'Days of heavy rain', 0.25, { kind: 'loss', process: PROCESS.plinthLoss, more: fx(3) }, { kind: 'slowsLoading', process: PROCESS.loadByHand, to: fx(0.5), while: PROCESS.plinthLoss }),
     ],
     prepare: [
-      'Build a covered store beside the mandi. Grain under a roof is not spoiled, and can be loaded in the rain.',
+      'Build a covered store beside the grain market. Grain under a roof is not spoiled, and can be loaded in the rain.',
       'Finish the railhead. Its silo loads in any weather.',
-      'Send more in the winter, so that the Harbour has grain for a round in store.',
+      'Send more in the winter, so that Mumbai has grain for a round in store.',
     ],
     repair: 'Send what was held back in the next round, by the relief train if the grain train is full.',
     source: 'Invented. docs/research/09, T1, gives weather as one cause of trains that did not leave, without a figure.',
@@ -52,7 +52,7 @@ export const grainLineConditions: ConditionDef[] = [
       step('washout', 'A bank washed out', 0.25, { kind: 'damages', stretch: STRETCH.ambalaSaharanpur, slots: fx(2) }),
     ],
     prepare: [
-      'Send more in the spring, so that the Harbour has grain for a round in store.',
+      'Send more in the spring, so that Mumbai has grain for a round in store.',
       'Keep a quarter load of steel in the yard for the track crews.',
       'Have the relief train ready by Bathinda. The older line is clear of the water.',
     ],
@@ -67,10 +67,10 @@ export const grainLineConditions: ConditionDef[] = [
       step('thick', 'Fog that does not lift until the afternoon', 0.3, { kind: 'closes', stretch: STRETCH.ludhianaAmbala, from: 0, until: 440 }),
     ],
     prepare: [
-      'Send more in the autumn, so that the Harbour can wait for a late train.',
-      'Agree with the Junction that the grain train goes by Bathinda when the main line is shut.',
+      'Send more in the autumn, so that Mumbai can wait for a late train.',
+      'Agree with Rewari that the grain train goes by Bathinda when the main line is shut.',
     ],
-    repair: 'What came late reaches the Harbour a round later. Send no more than the line can carry.',
+    repair: 'What came late reaches Mumbai a round later. Send no more than the line can carry.',
     source: 'Invented. The brief has no figures for fog on this line.',
   },
   {
@@ -82,7 +82,7 @@ export const grainLineConditions: ConditionDef[] = [
       step('hot', 'A hot March', 0.2, { kind: 'yield', process: PROCESS.harvestWheat, good: GOOD.grain, times: fx(0.87) }),
     ],
     prepare: [
-      'Send more in the winter, so that the Harbour has grain for a round in store.',
+      'Send more in the winter, so that Mumbai has grain for a round in store.',
       'Keep a load of the autumn crop in store at home.',
     ],
     repair: 'Plant rice, or half of each crop, this summer to make up the grain. The relief train can carry it in the autumn.',

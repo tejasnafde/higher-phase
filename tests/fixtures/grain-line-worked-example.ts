@@ -3,14 +3,14 @@
 // reproduce it; do not change a number here to make the sim pass.
 //
 // What happens: the Schedule becomes a delivery both councils sign, cut to what
-// can be loaded: 2, 1, 2 and 1. The Plain lays a siding in round 0 and starts
+// can be loaded: 2, 1, 2 and 1. Punjab lays a siding in round 0 and starts
 // the railhead beside it in round 1. The siding took nearly all its steel, so
-// the frame waits for a load from the Works, and the kit of year one follows
+// the frame waits for a load from Faridabad, and the kit of year one follows
 // with its fitter. Each takes one of the two loads that hands can shift in a
 // round, and the grain that stayed behind for them is missed in Mumbai. From
 // round 4 trains are loaded by machine, three at a time.
 //
-// The Plain's grain, mandi and seed store together, at the opening of each round.
+// Punjab's grain, mandi and seed store together, at the opening of each round.
 // Its people eat 4 shares of meals at a quarter load, 1 a round. While the harvest workers are here they eat
 // as well: 3 crews of their 4 have a roof and come, so 0.75 of a share, and the round takes 4.75 / 4 = 1.1875.
 // The wheat harvest is 2 fields at 6.75 = 13.5. The summer crop is in when round III opens: 7 loads
@@ -29,7 +29,7 @@
 //   round 8   13.8125 - 1 - 2 sent - 1 to be kept - 0.5 on               = 9.3125
 // The store at Borivali was opened in round 0 and eaten by round 5. It is filled again when the machine has a
 // load to spare: 3 a round, so 1 in rounds 6 and 7, when 2 are sent for eating.
-// The Harbour's, docks and Borivali together. It eats 10 shares, 2.5 loads, a round.
+// Mumbai's, docks and Borivali together. It eats 10 shares, 2.5 loads, a round.
 //   round 0   2.5 + 2 in Borivali                       = 4.5
 //   round 1   4.5 - 2.5 + 2                             = 4
 //   round 2   4 - 2.5 + 1                               = 2.5
@@ -39,7 +39,7 @@
 //   round 6   3 - 2.5 + 3                               = 3.5
 //   round 7   3.5 - 2.5 + 2 + 1 to be kept              = 4
 //   round 8   4 - 2.5 + 2 + 1 to be kept                = 4.5
-// The Plain's steel: 1.5 - 7 cells at 0.2 = 0.1, + 1 from the Works = 1.1, - 1 in the frame = 0.1.
+// Punjab's steel: 1.5 - 7 cells at 0.2 = 0.1, + 1 from Faridabad = 1.1, - 1 in the frame = 0.1.
 // Its masonry, with 1 made in every round: 2 - 7 at 0.1 + 1 = 2.3, - 2 in the ground + 1 = 1.3, and 1 more each round.
 // The water table: paddy takes 2 x 0.175 = 0.35 m in the monsoon, the wheat 2 x 0.07 = 0.14 when it is
 // sown, maize and pulses 0.1. Year one 0.35 + 0.14 = 0.49, year two 0.1 + 0.14 = 0.24, together 0.73.
@@ -81,7 +81,7 @@ export const otherCrop: Step[] = [
   { seat: plain, act: { type: 'setRuns', site: SITE.fields, process: PROCESS.paddy, byRound: [0, 0, 0, 0].map(fx) } },
   { seat: plain, act: { type: 'setRuns', site: SITE.fields, process: PROCESS.otherCrop, byRound: [0, 1, 0, 0].map(fx) } },
 ];
-/** The emergency store carries the Harbour over the first year. */
+/** The emergency store carries Mumbai over the first year. */
 export const openStore: Step = { seat: harbour, act: { type: 'setReserve', site: SITE.borivali, good: GOOD.grain, amount: fx(0), purpose: 'emergency' } };
 export const kit = (site: SiteId, technique: number, service: number): Step => ({
   seat: works, act: { type: 'setKit', order: ORDER.kitYear1, site, technique: technique as never, way: 'fitter', custody: 'commonPlan', service: service as never },
@@ -122,7 +122,7 @@ export const expected = {
   /** Put by at Borivali, and sent on to other cities. */
   kept: all(1, 1),
   sentOn: all(0.063, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5),
-  /** Shares of meals missed in the Harbour, by round. */
+  /** Shares of meals missed in Mumbai, by round. */
   missed: all(0, 0, 0, 2, 6, 0, 0, 0),
   /** At the opening of rounds 0 to 4. */
   steel: all(1.5, 0.1, 1.1, 0.1, 0.1),

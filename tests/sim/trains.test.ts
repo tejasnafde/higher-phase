@@ -84,7 +84,7 @@ describe('a round of trains', () => {
 });
 
 describe('one track', () => {
-  /** The Works sends a train up the single line in the window in which the grain comes down. */
+  /** Faridabad sends a train up the single line in the window in which the grain comes down. */
   const meeting = (window: number, first: 'grain' | 'works' = 'grain') => {
     const g = new Ground();
     const set = (service: number, priority: boolean) => g.act(SEAT.junction, { type: 'setService', service: service as never, runs: true, window, priority });
