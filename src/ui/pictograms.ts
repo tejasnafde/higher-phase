@@ -52,7 +52,7 @@ export const SIGN_NAMES = {
   harvest: 'Harvest', signature: 'Signature', appeal: 'Appeal', pause: 'Pause', go: 'Start', less: 'Less', limit: 'Limit', route: 'Route', closed: 'Line closed', idle: 'Idle',
   heat: 'Heat', fog: 'Fog', flood: 'Flood on the line',
   well: 'Well', dock: 'Dock', clinic: 'Clinic', power: 'Power', mine: 'Mine',
-  plan: 'Plan', minutes: 'Minutes',
+  plan: 'Plan', minutes: 'Minutes', carbon: 'Carbon', ballot: 'Vote',
 } as const;
 export type Sign = keyof typeof SIGN_NAMES;
 
@@ -148,6 +148,10 @@ const DRAWN: Record<Sign, () => VNode[]> = {
   signature: () => [ink('M36.5 1L47 11.5L23.5 35L10 38.5L13 24.5Z'), cut('M31.2 7.5L33.4 5.3L42.7 14.6L40.5 16.8Z'), ink('M2 42H46V46.5H2Z')],
   // A paper held up so that all can see it.
   appeal: () => [ink('M24 1H46V21H24Z'), cut('M28.5 5.5H41.5V8.5H28.5ZM28.5 11.5H37V14.5H28.5Z'), ring(13, 16, 5.8), ink('M5 47V24H21L28 18V23H33V21H33V27L22 36V47Z')],
+  // A chimney and its smoke.
+  carbon: () => [ink('M4 47V33H12L14 17H24L26.5 47ZM29 36H45V47H29Z'), ring(21, 9.5, 5.5), ring(30, 9, 7), ring(40, 12, 6.5)],
+  // A paper going into the box.
+  ballot: () => [ink('M14 1H34V22H14Z'), cut('M18 9.5L20.8 6.7L23 8.9L27.8 4L30.6 6.8L23 14.6Z'), ink('M2 24H10V20H12V26H36V20H38V24H46V47H2Z'), cut('M10 29.5H38V33H10Z')],
   pause: () => [ink('M7 4H20V44H7ZM28 4H41V44H28Z')],
   go: () => [ink('M8 2L44 24L8 46Z')],
   less: () => [ink('M17 2H31V19H43L24 38L5 19H17ZM4 41H44V46.5H4Z')],

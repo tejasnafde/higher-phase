@@ -145,6 +145,7 @@ that carry no meaning.
 | Side panel | `side`, `head`, `part`, `row`, `fact`, `trouble`, `ends` in `views/sides.ts` | Every side panel is made of these |
 | Remedy | `remedyTiles` in `views/remedies.ts` | What can be done: what it changes, before and after, and what it costs |
 | Tab | `views/tabs.ts` | Rule 18 |
+| Table of choices | `comparison` in `views/congress.ts` | A decision between whole proposals: "No change" is the first column, then each proposal. What one can do and what is proposed stand above the figures |
 | Card of a term | `tips.ts` | Rule 13 |
 
 ## The way to a game
@@ -168,7 +169,7 @@ its words stand beside the picture. From two on the list is at the left.
 | The same, with friends | 53 | `docs/copy/menu-setup-friends.jpg` |
 
 ## Every use of `setting()` today, and what it becomes
-Done on 2027-01-02: every row but those of the menus and the Congress. Those follow.
+Done on 2027-01-02: every row but those of the menus. Those follow.
 
 | Where | Setting | Becomes |
 |---|---|---|
@@ -220,7 +221,7 @@ to draw; the name after it says what the picture is.
 - **Goods**: grain (ear), seed (shoot), meals (bowl), machine kit (wheel in a
   crate), steel (beams), brick and block (courses), crop in the ground (fields),
   freight (open wagon), passengers (coach), trained crew (wheel on the chest),
-  water (drop), **carbon or freight budget** (chimney and smoke).
+  water (drop), carbon or freight budget (chimney and smoke).
 - **Buildings**: railhead (silo over a wagon), covered store (shed), open plinth
   (sacks on a slab), common kitchen (bowl), canteen (plate), creche (adult and
   child), housing (homes), lined watercourse (fields), school workshop
@@ -242,7 +243,7 @@ to draw; the name after it says what the picture is.
   heaped over), idle (wheel with a bar), limit (drop at a line), line
   closed, **armed band**.
 - **Actions**: back, done, comes in, goes out, send a request, build (the
-  building), take down, sign, **vote**, appeal, **propose**, pause,
+  building), take down, sign, vote (paper into a box), appeal, **propose**, pause,
   **move**, limit, **rest**.
 - **Outside a game**: time to play (hourglass, because the clock means shifts),
   years (calendar), players (two heads at a table), the whole world (globe).

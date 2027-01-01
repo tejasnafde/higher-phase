@@ -1,6 +1,7 @@
 // Every side panel and every full table, each on a state of a real game. The
 // address names one: dev/panels.html?p=order. Page Down goes to the next. The
 // mouse points and presses; nothing is sent anywhere.
+import { firstAmendment, firstDraft, firstThesis } from '../views/congress';
 import type { SeatId } from '../../shared/ids';
 import { patch } from '../dom';
 import { openingModel, type Game, type Model, type Panel, type Screen } from '../model';
@@ -51,7 +52,12 @@ export const CASES: Case[] = [
   { key: 'place', world: 'siding', seat: 0, set: () => over({ kind: 'place', what: { kind: 'building', building: 0 as never, spot: { ground: 0 as never, x: 12, y: 11, turn: 0 } }, start: true, crews: [] }) },
   { key: 'region', world: 'opening', seat: 0, set: () => thing(t({ kind: 'region', region: 1 })) },
   { key: 'path', world: 'opening', seat: 0, set: () => thing(t({ kind: 'path', path: 0 })) },
-  sheet('plan'), sheet('timetable'), sheet('weeks'), sheet('kits', 'opening', 2), sheet('congress', 'c:compared', 0), sheet('minutes', 'secondYear'),
+  sheet('plan'), sheet('timetable'), sheet('weeks'), sheet('kits', 'opening', 2), sheet('congress', 'c:compared', 0),
+  ...CONGRESS.filter((c) => c.key !== 'won' && c.key !== 'lost').map((c): Case => ({ key: `c-${c.key}`, world: `c:${c.key}`, seat: 0, set: () => ({ screen: 'congress' }) })),
+  { key: 'draft', world: 'c:drafts', seat: 2, set: (_, env) => ({ screen: 'congress', panels: [{ kind: 'draft', role: 'repair', terms: firstDraft(env, env.state.congress!) }] }) },
+  { key: 'amend', world: 'c:amendments', seat: 1, set: (_, env) => { const d = env.state.congress!.drafts[0]!; return { screen: 'congress', panels: [{ kind: 'amend', draft: d.id, version: d.version, terms: firstAmendment(env, d) }] }; } },
+  { key: 'yourline', world: 'c:dispute', seat: 1, set: (_, env) => ({ screen: 'congress', panels: [{ kind: 'line', line: env.state.seats[1]!.line }] }) },
+  { key: 'thesis', world: 'c:after', seat: 1, set: (_, env) => { const o = env.state.orders.find((x) => x.basis === 'adopted')!; return { screen: 'congress', panels: [{ kind: 'thesis', order: o.id, terms: firstThesis(env, o) }] }; } }, sheet('minutes', 'secondYear'),
 ];
 
 const host = document.createElement('div');
