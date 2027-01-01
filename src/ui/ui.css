@@ -698,7 +698,7 @@
 /* In a side panel the steps stand under their number: beside it they would cover the name of the work. */
 .ui .leaf .side .kind .edit .steps i { top: auto; bottom: 0; margin: 0; width: calc(27 * var(--u)); height: calc(25 * var(--u)); line-height: calc(23 * var(--u)); } .ui .leaf .side .kind .edit .steps i:first-child { right: 50%; left: auto; } .ui .leaf .side .kind .edit .steps i:last-child { left: 50%; right: auto; } .side .kind tr.run > * { height: calc(56 * var(--u)); } .ui .side .kind tr.run :is(th, td) { vertical-align: top; }
 /* The full tables keep their size on a larger screen too. */
-.ui .sheet { font-size: max(17px, calc(15.2 * var(--u))); } .ui .sheet small { font-size: max(16px, calc(14.2 * var(--u))); }
+.ui .sheet, .ui .sheet small { font-size: calc(16 * var(--u)); }
 /* The graph of trains is scaled as one drawing, so its letters are in its own units and are not scaled a second time. */
 .ui .graph text { font-size: 15.5px; } .ui .graph .stationname { font-size: 18px; } .ui .graph .roundname { font-size: 20px; }
 .ui .weektable .sex > .pic { width: 20px; height: 20px; top: calc(50% - 10px); }
