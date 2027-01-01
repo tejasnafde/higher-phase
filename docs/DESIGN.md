@@ -822,7 +822,10 @@ planner for every region, arrives with the campaign.
   timetables and flow maps lie over it and are drawn with the same care.
 - **Shortage is physical:** idle cranes, waiting trains, an empty place on
   the quay, a frame with no roof and no one working on it.
-- **Sound:** a score that grows with the world, generated in code.
+- **Sound:** a score that grows with the world. Each delegation has a band of its
+  own, and all share one tune. Effects and some instruments are generated in code;
+  the others are single notes recorded from real players, under CC0. See
+  `docs/SOUNDTRACK.md`.
 - **Controller first-class:** radial menus, a snapping cursor, shoulder
   buttons to change scale, a ghost that jumps from one possible place to the
   next.

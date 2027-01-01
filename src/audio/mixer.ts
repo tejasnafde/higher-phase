@@ -2,7 +2,7 @@
 // output that cannot clip. Works live and offline alike.
 
 /** Sounds at once, at most. */
-export const MAX_VOICES = 44;
+export const MAX_VOICES = 64;
 
 interface Voice {
   id: number;
@@ -24,20 +24,24 @@ export interface PlayOptions {
   /** Playback speed; a slide starts from another and arrives in a moment. */
   rate?: number;
   slideFrom?: number;
-  /** For held notes: how long, and how fast they open and close. */
-  held?: { seconds: number; attack: number; release: number; offset: number };
+  /** Highest frequency let through, in Hz. */
+  bright?: number;
+  /** For held notes: how long, and how fast they open and close. A loop begins at a share of itself. */
+  held?: { seconds: number; attack: number; release: number; loopFrom: number | null };
 }
 
 export class Mixer {
-  /** Where the score plays. */
+  /** Where the score plays, and where it is sent to the hall. */
   readonly score: GainNode;
+  readonly scoreHall: GainNode;
   /** Effects in the player's hands, almost dry. */
   readonly near: GainNode;
   /** Effects out in the world, with the hall around them. */
   readonly far: GainNode;
   private readonly master: GainNode;
   private readonly effects: GainNode;
-  private readonly duck: GainNode;
+  /** The score steps back here, and its hall with it. */
+  private readonly ducks: readonly [GainNode, GainNode];
   private voices: Voice[] = [];
   private nextId = 0;
 
@@ -66,9 +70,9 @@ export class Mixer {
     hall.buffer = room;
     hall.connect(this.master);
 
-    this.duck = gain(1, this.master);
-    this.duck.connect(gain(0.32, hall));
-    this.score = gain(1, this.duck);
+    this.ducks = [gain(1, this.master), gain(1, hall)];
+    this.score = gain(1, this.ducks[0]);
+    this.scoreHall = gain(1, this.ducks[1]);
     this.effects = gain(1, this.master);
     const effectsHall = gain(0.4, hall);
     this.near = gain(1, this.effects);
@@ -81,7 +85,7 @@ export class Mixer {
   setVolumes(v: { master: number; score: number; effects: number }): void {
     const now = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(v.master ** 2, now, 0.03);
-    this.score.gain.setTargetAtTime(v.score ** 2, now, 0.03);
+    for (const g of [this.score, this.scoreHall]) g.gain.setTargetAtTime(v.score ** 2, now, 0.03);
     for (const g of [this.near, this.far]) g.gain.setTargetAtTime(v.effects ** 2, now, 0.03);
   }
 
@@ -93,16 +97,18 @@ export class Mixer {
   /** The score steps back, and comes back by itself. */
   hush(depth: number, seconds: number): void {
     const now = this.ctx.currentTime;
-    this.duck.gain.cancelScheduledValues(now);
-    this.duck.gain.setTargetAtTime(1 - depth, now, 0.4);
-    this.duck.gain.setTargetAtTime(1, now + seconds, 1.6);
+    for (const { gain } of this.ducks) {
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(1 - depth, now, 0.4);
+      gain.setTargetAtTime(1, now + seconds, 1.6);
+    }
   }
 
   /** Plays a buffer. Returns false when everything else sounding matters more. */
   play(buffer: AudioBuffer, o: PlayOptions): boolean {
     const at = Math.max(o.at, this.ctx.currentTime);
     const rate = o.rate ?? 1;
-    const end = o.held ? at + o.held.seconds + o.held.release * 1.6 : at + buffer.duration / rate;
+    const end = o.held ? at + o.held.seconds + o.held.release * 2 : at + buffer.duration / rate;
     this.voices = this.voices.filter((v) => v.end > this.ctx.currentTime);
     const together = this.voices.filter((v) => v.start < end && v.end > at);
     if (together.length >= MAX_VOICES) {
@@ -118,23 +124,32 @@ export class Mixer {
     source.playbackRate.setValueAtTime(o.slideFrom ?? rate, at);
     if (o.slideFrom !== undefined) {
       // A finger slides: it waits, moves, and is there.
-      const slide = Math.min(0.24, o.held ? o.held.seconds * 0.4 : 0.2);
+      const slide = Math.min(0.26, o.held ? o.held.seconds * 0.35 : 0.2);
       source.playbackRate.setValueAtTime(o.slideFrom, at + slide * 0.35);
       source.playbackRate.exponentialRampToValueAtTime(rate, at + slide);
     }
     const gain = this.ctx.createGain();
     const pan = this.ctx.createStereoPanner();
     pan.pan.value = Math.min(1, Math.max(-1, o.pan));
-    source.connect(gain).connect(pan).connect(o.to);
+    if (o.bright) {
+      const tone = this.ctx.createBiquadFilter();
+      tone.type = 'lowpass';
+      tone.frequency.value = Math.min(18000, o.bright);
+      tone.Q.value = 0.3;
+      source.connect(tone).connect(gain);
+    } else source.connect(gain);
+    gain.connect(pan).connect(o.to);
     if (o.held) {
-      const { seconds, attack, release, offset } = o.held;
-      const open = Math.min(attack, seconds * 0.6);
-      source.loop = true;
+      const { seconds, attack, release, loopFrom } = o.held;
+      const open = Math.min(attack, seconds * 0.5);
+      source.loop = loopFrom !== null;
       gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime(o.gain, at + open);
-      gain.gain.linearRampToValueAtTime(o.gain * 0.86, at + seconds);
-      gain.gain.setTargetAtTime(0, at + seconds, release / 4);
-      source.start(at, offset * buffer.duration);
+      gain.gain.linearRampToValueAtTime(o.gain * 0.88, at + open);
+      // It grows a little and then lets go, as breath and bow do.
+      if (seconds > open * 2) gain.gain.linearRampToValueAtTime(o.gain * 1.06, at + open + (seconds - open) * 0.4);
+      gain.gain.linearRampToValueAtTime(o.gain * 0.8, at + seconds);
+      gain.gain.setTargetAtTime(0, at + seconds, release / 3);
+      source.start(at, (loopFrom ?? 0) * buffer.duration);
       source.stop(end);
     } else {
       gain.gain.setValueAtTime(o.gain, at);

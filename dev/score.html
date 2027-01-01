@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Score and effects - Higher Phase</title>
+    <title>Effects and measures - Higher Phase</title>
     <link rel="icon" href="data:," />
     <style>
       :root { --ground: #10161d; --panel: #18212b; --paper: #efe6d2; --dim: #a9a797; --red: #c8371f; --line: #34404c; --lamp: #e8a33d; }
@@ -14,6 +14,7 @@
       h1 { font: 700 40px/1 "PT Sans Narrow", "Arial Narrow", Arial, sans-serif; margin: 0 0 8px; }
       h2 { font: 700 24px/1.1 "PT Sans Narrow", "Arial Narrow", Arial, sans-serif; margin: 40px 0 8px; border-top: 3px solid var(--paper); padding-top: 8px; }
       p { margin: 0 0 12px; max-width: 68ch; }
+      a { color: inherit; }
       .dim { color: var(--dim); }
       button, select, input { font: inherit; color: inherit; }
       button { background: var(--panel); border: 1px solid var(--line); padding: 8px 14px; cursor: pointer; text-align: left; }
@@ -31,9 +32,6 @@
       th, td { text-align: left; vertical-align: top; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); }
       th { font-weight: 400; color: var(--dim); }
       td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-      tr.on td:first-child { border-left: 6px solid var(--lamp); padding-left: 10px; font-weight: 700; }
-      #voices td:first-child { border-left: 6px solid transparent; padding-left: 10px; width: 9em; }
-      #voices td:nth-child(2) { width: 13em; color: var(--dim); }
       #effects td:first-child { width: 9em; }
       #effects button { width: 100%; }
       #status { min-height: 1.5em; font-variant-numeric: tabular-nums; }
@@ -43,29 +41,18 @@
     <main>
       <header>
         <div>
-          <h1>Score and effects</h1>
-          <p class="dim" id="source"></p>
+          <h1>Effects and measures</h1>
+          <p class="dim">The music itself is on <a href="soundtrack.html">its own page</a>.</p>
         </div>
         <button id="start">Start the sound</button>
       </header>
       <p id="status" role="status">Silent. A browser starts sound only after a click.</p>
 
-      <h2>The state of the world</h2>
-      <p>These change a real opening state of the corridor, and the score follows it as it does in the game. A new voice is announced by the drums, three times the same figure, and comes in on the next first beat. That can take two rounds of the cycle, about ten seconds.</p>
-      <div class="row" id="pieces"></div>
-      <div class="sliders" id="world"></div>
-      <div class="row"><button id="deaths">People die: the score goes quiet</button></div>
-
-      <h2>Hold the intensity</h2>
-      <p>Overrides the world. Voices enter in the order of the table below.</p>
-      <div class="row"><button id="hold" aria-pressed="false">Hold</button></div>
+      <h2>Volumes</h2>
       <div class="sliders" id="mix"></div>
 
-      <h2>Voices of this piece</h2>
-      <table id="voices"><thead><tr><th>Voice</th><th>Enters with</th><th>Listen for</th></tr></thead><tbody></tbody></table>
-
       <h2>Effects</h2>
-      <div class="row"><button id="opening">A round begins: trains, unloading, kitchen</button></div>
+      <div class="row"><button id="round">A round begins: trains, unloading, kitchen</button></div>
       <table id="effects"><tbody></tbody></table>
 
       <h2>Measure</h2>
