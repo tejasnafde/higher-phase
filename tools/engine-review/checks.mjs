@@ -5,13 +5,20 @@ import { check as layoutCheck, READS, TABLES, words } from '../engine-measure/la
 
 function check() {
   assert.deepEqual(layoutCheck(), []);
-  console.log('tables, cells, with header', TABLES.length, words, words + 64);
+  // The first pass predates the revised tables. Retain both layout controls.
   const size = Object.fromEntries(TABLES.map(([name, , count]) => [name, count]));
-  assert(!READS.W.split(' ').includes('choice'));
+  console.log('tables, cells, with header', TABLES.length, words, words + (size.head ? 0 : 64));
   assert(!READS.Z.split(' ').includes('rule'));
-  assert.equal(size.consignment / 14, 4096);
-  assert.equal(size.cause / 10, 8192);
-  console.log('four open rounds of one cause per group', 315 * 8 * 4);
+  if (size.head) {
+    assert(READS.W.split(' ').includes('choice'));
+    assert.equal(size.consignment / 10, 12288);
+    assert.equal(size.loss / 3, 315 * 8 * 8);
+  } else {
+    assert(!READS.W.split(' ').includes('choice'));
+    assert.equal(size.consignment / 14, 4096);
+    assert.equal(size.cause / 10, 8192);
+    console.log('four open rounds of one cause per group', 315 * 8 * 4);
+  }
 
   const full = 1000;
   const lines = 10, run = 500, output = 100;

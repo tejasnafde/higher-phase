@@ -394,3 +394,112 @@ the no-hall guarantee, eight-round recovery in the full model, or all 242 link r
 I did not validate opening data, licences, mortality schedules, external research or climate science.
 No Windows, Electron, browser, live multiplayer, GPU, native compiler parity, full worker or end-to-end join measurement.
 I left src/ and tests/ alone and skipped the repository typecheck, test and build gates as authorised.
+
+## Second pass
+
+**No to step 0 as written.** Its grant, save format and required verdict fixtures still have conflicting answers.
+Lines below refer to ENGINE.md at 4689b97. T means ENGINE-TABLES.md. C means CAMPAIGN.md.
+Run `node tools/engine-review/second-pass.ts`. It copies round.ts:85-100. The other traces model the written rules.
+High means a contradiction or counterexample. Medium means a permitted reading or a sensitivity test.
+
+### Blockers before step 0
+
+**1. A train can arrive before it has permission to run. High.** Sections 4-5, 207-215, 223, 239-245, 258, 344. T:132-137.
+A rank 3 steel train leaves at tick 50 and arrives at 90. At closing one MWh remains.
+A rank 1 clinic and traction ask for one each. The grant gives 1 and 0. No later refusal can undo the delivery.
+If the train had priority through an earlier reservation, the clinic gets zero instead. The two rules give opposite answers.
+The same problem lets a fuel train bring the coal that generates its own traction.
+Reserve a complete trip before its pin, including crew minutes, energy and the return.
+Charge it once on departure. Subtract committed inputs from closing supply. Do not ask again.
+Test a failed departure and a successful one through the same close. A refused trip must never earn a receipt.
+
+**2. Rank zero can spend drinking water for a mill, or reserve hands for power nobody can use. High.**
+Section 4, 215-230, section 5, 294, 316. The grant only subtracts. It never produces current or releases a grant.
+One unit of water can cool a station for one MWh or supply drinking water. Only a rank 5 mill wants current.
+The station takes the water at rank 0. Drinking gets zero. The mill runs. Even a perfect refund of unused fuel cannot help.
+Now give one available worker to a generator and a powered kitchen needing one worker each. A manual meal needs just that worker.
+The provisional order gives generator 1, kitchen 0, manual 0. With no storage, export or other demand,
+generation must equal kitchen use. The only feasible powered pair is 0,0. Repeating the same asks stalls forever.
+round.ts:91-99 never increases availability. Its second pass cannot revive an infeasible unit.
+Make generation and wire use conditional parts of the consuming claim at its rank. Keep a bounded restart reserve apart.
+Commit only complete bundles. Generate manual replacements after actual rank 1 awards, before rank 3.
+
+**3. The message schedule has impossible deliveries and the save omits decisions still in force. High.**
+Sections 4, 210-213, 235-239, 247-270 and 9.3, 558-561. T:10-11, 31-32, 85-94, 159, 174-183, 195, 212.
+- Reaction judges before offices and Congress. Both send it a same-close word afterwards. Move the receiver or date the effect.
+  Blows creates losses payable now under 235, next opening under T:91. A flood taking 3 of 10 leaves either 7 or 10 for Books.
+  Give opening damage its own immediate posting before Books. Let Books read actual stock and wells there only.
+  T:212 forbids both reads and no message supplies them. A first hand count cannot distinguish a full yard from an empty one.
+- Two equal loads for different pledges take parallel routes through North and South. Swap their paths.
+  Same endpoints, pins, amounts, arrival dates and aggregate track usage. Save after closing. North washes out at opening.
+  Which pledge waits? No consignment field says. Keep route and progress, or specify an exact reconstruction from the log.
+- With A and B equally entitled to the last set, fixed draws 17 and 42 give A in either lobby order, taking lower first.
+  Add a joint request. One seat sends Y then X for separate sets. A second asks for both. Give X rank 1, joint rank 3 and Y rank 5.
+  Sending order puts Y before X under 264. This cycle survives any draw. Resolve each connected conflict together by one total key.
+- Commands at closing run after Prove, though acts are Play-only. A mandate accepted then can miss that turn's hash.
+  Fix one boundary for commands, then hash. A bot due at 250 uses the picture at 100. A save or migration at 180
+  after a new offer at 150 must reconstruct 100 or explicitly replan on every path. A full log can do this. A fresh picture cannot.
+  Include a fast turn crossing a bot point and Ready crossing all four in the pin trace.
+
+**4. Legal values do not fit the block. High on widths, medium on peak rows.** Sections 2 and 10, 94-107, 589. T:11-19, 35-48.
+A yard can hold 2 trillion kg. One site for 220,000 homes of 60 square metres takes 2,178,000,000 kg of cement.
+That exceeds signed Int32 in both the single report cell and a project's delivered amount if kept in kg.
+The listed project fields already need 17 cells in a row of 16, even packing all four answers together.
+Held tonnes cannot encode 200 kg held from a 1,000 kg surplus. A chip is a piece in stock but pledges say kg.
+Study keeps thousand hours. One pupil learning 90 hours loses the whole quarter if floored. Keep exact minutes.
+Use matching two-word units end to end or prove smaller caps and split before admission. Define packing in the layout.
+One held adjustment per region and good makes 5,040 late messages for 4,096 slots before any raid.
+Use fixed per-cell deltas for these facts. Prove the remaining bound. A full list cannot erase a loss.
+At 308 let the sole adult be a fitter ageing across a band. A fifteenth rounds to zero. The old band now has one fitter and no adult.
+Move crews with the actual cohort crossing, including deaths. Keep trade by group for 517. T:35 distinguishes sex but loses town and standing.
+
+**5. Two required verdict fixtures have no distinguishing evidence. High.** Sections 9.1 and 10, 510-525, 563, 589. T:76-80, 160, 196.
+- Compare a dormant power ending on December's last tick with one ending in January. Neither compels anybody.
+  Q sends identical acts, free rules and participation. Neither the open power nor the reason for ending reaches Z.
+  Line 521 demands opposite results. Send active powers at year end and a count of improper endings. Test both.
+- Of 1,000 adults, 25 vote each quarter. Rotate the names and 100 took a turn. Repeat the same 25 and only 25 did.
+  The four counts and proposals match. Keep a yearly count of distinct participants via a rotation roster,
+  carrying participation through moves. Give credit once per person. Do not substitute a count of meetings.
+Write these distinctions into the eleven pairs before generating the block. A failed-quarter bit merely records a decision.
+
+### What may wait until step 1 or later
+
+**Exact zeros, medium.** At 527 let p be the chance at least one person still lacks a basic service in a region-quarter
+after relief. Assume independent region-quarters for this sensitivity test. A clean year has probability (1-p)^(4 x regions).
+At p = 0.005 that is 72.56% on 16 regions and 0.181% on 315. In ten otherwise eligible years the latter gives only 1.79%
+for even one clean year. At p = 0.001 it gives 96.43%. These are conditional counts, not estimated disaster rates.
+No impossibility follows. Keep zero. Test 315 early with paired shocks and a fully provisioned plan. If unavoidable misses persist,
+give players a costed emergency response inside the affected month. Never let late relief erase an actual missed month.
+Save the monthly balance too. Deliver 90 rations on day 1 or day 89. The closing yard can look identical.
+T:32 keeps the arrival date only while that row exists. Retain receipts through Prove or accumulate dated deficits at each month end.
+
+**Finding 5, mixed. High.** Sections 5, 297-304, 432, 641. Stretch pools can wait for detailed timetables. Deadlines cannot.
+With four days left, unit sources A,B and wants X,Y, travel days AX 1, AY 4, BX 4, BY 5, ample room.
+Least total days chooses 1+5. One arrives in time. The 4+4 pairing feeds both. Maximise timely coverage before tonne-days.
+One set on a two-day stretch makes 18 round trips in 90 days. With ten single-track paths shared both ways,
+302 permits ten loaded trips but only five can return empty. On double track do not give the same 18 cycles to each direction.
+Debit occupied paths on both legs and one shared set budget. More detailed timetables can follow a failed test.
+At tick 301 release the last slot while an equal-rank claim waits. At 302 a favoured partner takes it under 304.
+Repeat after every second booking and the queue can lose 160 times. Refill from the standing queue first as C:274 requires.
+
+**Findings 9 and 10, high.** Keeping S provisional and dropping nearest-first restarts are reasonable (418-425, 645-646).
+S+ trades more missing food for less waiting. But councils.ts:269-282 gives each good fresh room.
+One bridge with one slot can justify both a steel site and a parts site. Use shared capacity as actual carriage does at 374.
+Batching is now the stated rule. The checkpoint benchmark still omits head and stock despite ticks changing both
+(round.ts:142-144, T:10-12,135). It hashes only the subset. Compare a full hash with recombined cached table hashes after delivery.
+
+**The game gate, medium.** Section 10, 598-604. Give one seat a signal telling it which route is open. Its sole useful reply
+reveals that route at no cost. Over two complementary worlds any fixed calendar guesses wrong half the time.
+At 40 hours of waiting a year plus 20 per mistake, the automatic reply averages 1,600 versus 2,000 over forty years.
+That clears both margins. Flip the signal in ten years and the best route changes in a quarter of years. A one-hour change does nothing.
+Even the pump's 100 versus 160 or 40 can be answered mechanically if the fitter has no competing job.
+The other tests constrain outcomes and variety, but three viable builds can all use the same automatic reply.
+Add a truthful automatic exchange with the same information, acts and time. Require a recurring dispute where both sides
+have viable alternatives and changing the sender's cost changes the agreement. Four seats cannot establish the ten-seat result.
+
+### What holds
+
+High confidence on the isolated grant. With demand for 100 MWh, 58,000 kg goes to power and none to steel.
+Two towns asking 80 each of 100 receive 50 each. The single contested set and a simple boundary save also work.
+Save next=open, 10 in stock and one late raid for 3. Both uninterrupted and restored traces consume it once and leave 7.
+These are small traces. No live peers, campaign win, timing run or repository gates were run in this pass.
