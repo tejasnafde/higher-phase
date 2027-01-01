@@ -4,7 +4,7 @@
 import type { Fixed } from '../../shared/fixed';
 import type { SiteKind } from '../../shared/scenario';
 import type { GroundId, PlotId, SiteId } from '../../shared/ids';
-import type { BuildingEffect, BuildingState, PlotDef } from '../../shared/works';
+import type { BuildingState, PlotDef } from '../../shared/works';
 import { loadingOf } from '../../shared/ground';
 import { loadingAt } from '../alerts';
 import { away, becomes, press, tag } from '../controls';
@@ -13,20 +13,18 @@ import { loadIn, planned, thisRound } from '../look';
 import { closePanel, openPanel, type Game, type Model } from '../model';
 import { enterDemolish, select, take } from '../modes';
 import { buildingSign, goodSign, repeated, sign, SIGN_NAMES, siteSign, type Sign } from '../pictograms';
+import { EFFECT_SIGNS, groupSign, processSign } from '../signs';
 import { h, type Kid, type VNode } from '../vnode';
-import { fig, goodName, goods, groupName, list, plotName, plural, siteName, uncap } from '../words';
+import { fig, goodName, goods, groupName, list, plotName, plural, siteName, uncap, regionName } from '../words';
 import { lay } from './parts';
+import { head, key } from './sides';
 import { effectLine } from './things';
 
-/** What it is called and what it is; then its picture beside the one number that matters most here. */
-export const head = (what: Sign, name: string, is: Kid, number: Kid): VNode => h('header', null, h('h2', null, name), h('p.small', null, is), h('div.onething', null, h('span.face', null, sign(what)), number));
-/** One number and what it counts, with as many symbols where they can be counted. */
-export const key = (number: string, word: string, drawn: VNode | null, trouble = false, ref: string | null = null): VNode => h('div.state', { 'data-t': ref, class: trouble ? 'bad' : null }, h('p', null, h('b', null, trouble ? sign('warn') : null, number), h('span.small', null, word)), drawn);
 const foot = (on: string | null): VNode => h('div.ends', null, away('Close', { id: 'close', x: 0, y: 195, confirm: closePanel }, on), press('Details', { id: 'show', x: 10, y: 195, confirm: (m) => openPanel(m, { kind: 'thing' }) }, on, { goes: true }));
 /** A symbol, how much of it, and its name. */
 const good = (what: Sign, much: Kid, name: string, title = name): VNode => h('span.goodtile', { 'aria-label': title }, sign(what), h('b', null, much), h('span.small', null, name));
 
-interface Part { what: Sign; much: string; name: string; title: string }
+export interface Part { what: Sign; much: string; name: string; title: string }
 /** What the district's trains take away and bring in this round, where they are loaded here. */
 function traffic(env: Game, m: Model, site: SiteId): { booked: Fixed; can: Fixed; out: boolean; ways: [Part[], Part[]] } | null {
   const w = planned(env, m);
@@ -47,9 +45,9 @@ function traffic(env: Game, m: Model, site: SiteId): { booked: Fixed; can: Fixed
   }
   return { booked: l.rounds[i]!, can: Math.min(l.rounds[i]!, l.can) as Fixed, out: l.out, ways };
 }
-const storedAt = (env: Game, m: Model, site: SiteId): Part[] => (planned(env, m).reported.stock[site] ?? []).filter((q) => q.amount > 0).map((q) => ({ what: goodSign(env.scenario, q.good), much: fig(q.amount), name: goodName(env, q.good), title: goodName(env, q.good) }));
+export const storedAt = (env: Game, m: Model, site: SiteId): Part[] => (planned(env, m).reported.stock[site] ?? []).filter((q) => q.amount > 0).map((q) => ({ what: goodSign(env.scenario, q.good), much: fig(q.amount), name: goodName(env, q.good), title: goodName(env, q.good) }));
 /** Goods in, what lies here, goods out, from left to right as they move. */
-function flow(...steps: [string, Part[]][]): VNode | null {
+export function flow(...steps: [string, Part[]][]): VNode | null {
   const full = steps.filter(([, parts]) => parts.length > 0);
   return full.length === 0 ? null : h('div.flow', null, ...full.flatMap(([word, parts], n) => [n > 0 ? h('i.onward', { 'aria-hidden': 'true' }) : null, h('div', null, h('span.small', null, word), h('div', null, ...parts.map((p) => good(p.what, p.much, p.name, p.title))))]));
 }
@@ -62,16 +60,18 @@ const KIND: Record<SiteKind, string> = {
   waterworks: 'Water for the fields', restoration: 'Land being restored', institute: 'Institute', office: 'Office', repairShop: 'Repair shop',
 };
 export const kindOf = (env: Game, site: SiteId): string => { const s = env.scenario.sites[site]!; return s.key === 'mandi' ? 'Grain market' : KIND[s.kind]; };
+/** The kind under a name, unless the name already says it: "Sangrur grain market" is not also a grain market. */
+export const kindUnder = (env: Game, site: SiteId, name: string): string | null => { const k = kindOf(env, site); return name.toLocaleLowerCase().includes(k.toLocaleLowerCase()) ? null : k; };
 
 /** Shifts that fill the bar. Two a day for a week is more than anyone works. */
 const LONG_WEEK = 14;
 /** The week of each crew that works here, a mark for each shift. */
-function workers(env: Game, m: Model, site: SiteId, on: string | null): VNode | null {
-  const here = planned(env, m).groups.filter((g) => g.week.some((l) => l.site === site && l.kind === 'assigned')).slice(0, 3);
+export function workers(env: Game, m: Model, site: SiteId, on: string | null, most = 3, y = 120): VNode | null {
+  const here = planned(env, m).groups.filter((g) => g.week.some((l) => l.site === site && l.kind === 'assigned')).slice(0, most);
   return here.length === 0 ? null : h('div.workers', null, h('span.small', { 'data-t': 'week' }, 'Shifts a week for each crew'), ...here.map((g, n) =>
     press([h('span', null, groupName(env, g.id)), ...(['women', 'men'] as const).filter((sex) => g.week.some((l) => l.sex === sex && l.site === site && l.kind === 'assigned')).map((sex) =>
       h('span.weekbar', null, sign(sex), h('i', { style: `--part: ${Math.min(100, Math.round(g.weekPerCrew[sex] / 10 / LONG_WEEK))}%` }), h('b', null, fig(near(g.weekPerCrew[sex])))))],
-    { id: `crew:${g.id}`, x: 0, y: 120 + n, target: { kind: 'group', group: g.id }, confirm: (mm) => openPanel(mm, { kind: 'rota', group: g.id }) }, on, { kind: 'full', goes: true })));
+    { id: `crew:${g.id}`, x: 0, y: y + n, hint: 'Opens this group\'s working week.', target: { kind: 'group', group: g.id }, confirm: (mm) => openPanel(mm, { kind: 'rota', group: g.id }) }, on, { sign: groupSign(env.scenario, g.id), kind: 'full', goes: true })));
 }
 
 /** What the goods come to, for the line above the bar. The work and the time are on the tile itself. */
@@ -105,11 +105,10 @@ export function plotCard(env: Game, m: Model, p: PlotDef, foreign: VNode | null,
   const top = store[0];
   const number = t && t.booked > 0 ? key(`${fig(t.can)} of ${fig(t.booked)}`, t.out ? 'loads can leave this round' : 'loads can be handled this round', repeated('freight', t.can / 1000, (t.booked - t.can) / 1000), t.can < t.booked, 'loading')
     : top ? key(top.much, `${top.name} in store`, null) : null;
-  return h('div.panel.first', { key: `plot:${p.id}:first` }, head(siteSign(env.scenario, p.site), plotName(env, p.id), foreign ?? kindOf(env, p.site), number),
+  return h('div.panel.first', { key: `plot:${p.id}:first` }, head(siteSign(env.scenario, p.site), plotName(env, p.id), foreign ?? kindUnder(env, p.site, plotName(env, p.id)) ?? regionName(env, env.scenario.sites[p.site]!.region), number),
     flow(['Comes in', t?.ways[0] ?? []], ['In store', store], ['Goes out', t?.ways[1] ?? []]), workers(env, m, p.site, on), foreign ? null : builds(env, m, p, on), foot(on));
 }
 
-const EFFECT: Record<BuildingEffect['kind'], Sign> = { process: 'works', takesOver: 'stopped', loading: 'freight', relieves: 'care', ecology: 'water', houses: 'homes' };
 export function buildingCard(env: Game, m: Model, b: BuildingState, own: boolean, foreign: VNode | null, on: string | null): VNode {
   const def = env.scenario.map!.buildingTypes[b.type]!;
   const why = b.idle === null ? null : { shut: 'It is shut.', noCrew: 'It is idle: no crew is assigned to it.', noInputs: 'It is idle: the goods it works with have not come.', comingDown: 'It is being taken down.' }[b.idle];
@@ -118,7 +117,7 @@ export function buildingCard(env: Game, m: Model, b: BuildingState, own: boolean
   const does = b.use === null ? [] : def.uses[b.use]!.effects;
   return h('div.panel.first', { key: `building:${b.id}:first` },
     head(buildingSign(env.scenario, b.type), def.name, foreign ?? `At the ${uncap(kindOf(env, b.site))}`, store[0] ? key(store[0].much, `${store[0].name} in store`, why ? tag('stopped', why) : tag('tick', 'Working', 'sound')) : why ? tag('stopped', why) : tag('tick', 'Working', 'sound')),
-    flow(['In store', store]), does.length === 0 || store.length > 0 ? null : h('ul.does', null, ...does.map((e) => h('li', null, sign(EFFECT[e.kind]), h('span', null, effectLine(env, e))))),
+    flow(['In store', store]), does.length === 0 || store.length > 0 ? null : h('ul.does', null, ...does.map((e) => h('li', null, sign(e.kind === 'process' ? processSign(env.scenario, e.process) : EFFECT_SIGNS[e.kind]), h('span', null, effectLine(env, e))))),
     workers(env, m, b.site, on),
     can ? h('div.picks', null, h('span.small', null, 'Used for'), h('div', null, ...[...def.uses.map((u, n) => ({ use: n as number | null, word: u.name })), { use: null, word: 'Shut' }].map((u, n) => press(u.word, { id: `use:${n}`, x: n * 5, y: 110, hint: 'Change what the building is used for, or shut it.', confirm: (mm) => lay(mm, env, { type: 'setBuildingUse', building: b.id, use: u.use }) }, on, { chosen: b.use === u.use })))) : null,
     h('div.row', null, press(siteName(env, b.site), { id: 'site', x: 0, y: 130, target: { kind: 'site', site: b.site }, confirm: (mm) => select(mm, { kind: 'site', site: b.site }) }, on, { sign: siteSign(env.scenario, b.site), goes: true }),

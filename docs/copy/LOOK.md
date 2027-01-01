@@ -49,3 +49,8 @@ checked on that day.
 ## Not looked at
 The real 3D map, a real controller (the ring was driven by a simulated one), and
 any window narrower than 1100 px.
+
+## Side panels and tabs, 2027-01-02
+`side-<panel>-before` and `-after`, and `tabs-minutes`, all 1440 by 900, from
+`dev/panels.html?p=<panel>`. That page has no map, so a mark of the map lies in
+the upper left corner. The `before` pictures still have the old place names.

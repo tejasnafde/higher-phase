@@ -18,7 +18,7 @@ import { MapPlayer } from './map-player';
 import { Player } from './player';
 
 /** Cells that say all there is to say in their own word or hint. */
-const LEFT_OUT = /^open$|^(solo|host|join|saves|settings|shut|update|scenario|name|letter|close|back|map|menu|table|save|leave|resume|erase|news|turn|again|where|place|minutes|key|space|delete|done|begin|ready|quit|room|code|copy|entry|cancel|show|how|why|rest)(:|$)/;
+const LEFT_OUT = /^open$|^(solo|host|join|saves|settings|shut|update|scenario|name|letter|close|back|map|menu|tab|table|save|leave|resume|erase|news|turn|again|where|place|minutes|key|space|delete|done|begin|ready|quit|room|code|copy|entry|cancel|show|how|why|rest)(:|$)/;
 
 const bad = /undefined|\bNaN\b|\[object|\bnull\b|infeasible|[\u2013\u2014\u2190-\u21ff\u2600-\u27bf]|\[\[|\]\]|\.\.| \.| ,/;
 const said = (t: { title: string; what: string; now: string[]; then: string | null; press: string | null }): string[] => [t.title, t.what, ...t.now, t.then ?? '', t.press ?? ''];

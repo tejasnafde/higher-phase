@@ -12,10 +12,10 @@ describe('grain to spare', () => {
     for (const site of [SITE.fields, SITE.mandi]) {
       const p = at(site);
       expect(p.page.foci.filter((f) => f.id.startsWith('spare:')).map((f) => f.id)).toEqual(['spare:cities', 'spare:store']);
-      expect(p.text).toMatch(/Sent to other cities ?0\.5 loads a round/);
-      expect(p.text).toMatch(/Nobody fed for a year so far, and 6\.7 million people by the end/);
-      expect(p.text).toMatch(/It takes 0\.5 of the 2 slots on/);
-      expect(p.text).toMatch(/It has 2 now: .* can eat for 10 weeks from it/);
+      expect(p.text).toMatch(/Sent to other cities loads a round .*0\.5/);
+      expect(p.text).toMatch(/6\.7 million people in other cities fed for a year/);
+      expect(p.text).toMatch(/slots on .* 0\.5 of 2/);
+      expect(p.text).toMatch(/can eat for 10 weeks from it/);
       expect(p.text).toMatch(/is invented for this scenario/);
     }
   });
@@ -28,12 +28,12 @@ describe('grain to spare', () => {
   });
   it('can be read by the others and changed by nobody but its own council', () => {
     const p = at(SITE.mandi, SEAT.harbour);
-    expect(p.text).toMatch(/Sent to other cities: 0 loads a round/);
+    expect(p.text).toMatch(/Sent to other cities loads a round 0/);
     expect(p.page.foci.some((f) => f.id.startsWith('spare:'))).toBe(false);
   });
   it('says at the store when it is empty, and offers nobody to open it by hand', () => {
     const p = at(SITE.borivali, SEAT.harbour);
-    expect(p.text).toMatch(/It is opened automatically/);
+    expect(p.text).toMatch(/It opens by itself/);
     expect(p.page.foci.some((f) => f.id.startsWith('reserve:'))).toBe(false);
     for (const x of [p.state!.reported, p.state!.actual]) x.stock[SITE.borivali] = [{ good: GOOD.grain, amount: fx(0) }];
     expect(p.changed(p.state!).text).toMatch(/The store is empty/);

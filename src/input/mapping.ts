@@ -125,11 +125,13 @@ const CONFIRM_KEYS = ['Enter', 'NumpadEnter'];
 const BACK_KEYS = ['Escape', 'Backspace'];
 const LESS_KEYS = ['Minus', 'NumpadSubtract'];
 const MORE_KEYS = ['Equal', 'NumpadAdd'];
+/** The full tables, in the order of their tabs. In the radial menu the same keys choose an entry. */
+const SHEET_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
 const SHIFT_KEYS = ['ShiftLeft', 'ShiftRight'];
 
 /** Keys the game takes, so the browser must not scroll, move the focus or press a button with them. */
 export const TAKEN_KEYS: ReadonlySet<string> = new Set([
-  ...Object.keys(KEYS), ...Object.keys(BOTH), ...CONFIRM_KEYS, ...BACK_KEYS, ...LESS_KEYS, ...MORE_KEYS,
+  ...Object.keys(KEYS), ...Object.keys(BOTH), ...CONFIRM_KEYS, ...BACK_KEYS, ...LESS_KEYS, ...MORE_KEYS, ...SHEET_KEYS,
   'KeyQ', 'KeyE', 'KeyI', 'KeyR', 'KeyF', 'Tab',
 ]);
 
@@ -332,6 +334,7 @@ class Pass {
     }
     const intent = KEYS[code];
     if (intent) this.out.push(intent);
+    else if (SHEET_KEYS.includes(code)) this.out.push({ type: 'sheet', number: SHEET_KEYS.indexOf(code) + 1 });
     else if (code === 'KeyI') this.inspect();
     else if (code === 'KeyR') this.openRadial('keyboard');
     else if (code === 'KeyF') this.togglePointer();

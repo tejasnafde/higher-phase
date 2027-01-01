@@ -272,6 +272,12 @@ describe('radial menu', () => {
     expect(t.frame([key('Digit3')])).toEqual([{ type: 'radialAim', degrees: 120, reach: 1 }, { type: 'radialClose', choose: true }]);
   });
 
+  it('leaves the numbers to the full tables while it is shut', () => {
+    const t = new Table();
+    expect(t.frame([key('Digit3')])).toEqual([{ type: 'sheet', number: 3 }]);
+    expect(t.frame([key('Digit8')])).toEqual([]);
+  });
+
   it('is given up when the ui never opens it, and closes quietly when the ui closes it', () => {
     const t = new Table();
     t.follow = false;

@@ -10,13 +10,15 @@ import {
   booked, cards, deskOf, gapOf, holds, inStore, localRegions, planned, receiptIn, roundsOfYear, skilled, sown, yearStart,
 } from '../look';
 import { go, openPanel, refuse, send, type Game, type Model, type Result } from '../model';
+import { processSign } from '../signs';
 import { h, type Kid, type VNode } from '../vnode';
-import { head, key } from './place';
-import { cap, fig, linkLine, list, plural, regionName, remedyLine, roman, roundName, seatName, siteName, theSeat, uncap, unitOf } from '../words';
+import { remedyTiles } from './remedies';
+import { head, key } from './sides';
+import { cap, fig, linkLine, list, plural, regionName, roman, roundName, seatName, siteName, theSeat, uncap, unitOf } from '../words';
 import { TERMS } from '../terms';
 import { enterBuild, enterLine, select } from '../modes';
 import { picks, press, tag } from '../controls';
-import { goodSign, sign, type Sign } from '../pictograms';
+import { goodSign, sign } from '../pictograms';
 import { cell, lay, stepped } from './parts';
 
 /** New terms for the amounts of an order: anyone on it may ask for less, the giver alone for more. */
@@ -116,7 +118,7 @@ export function reserveRow(env: Game, m: Model, site: SiteId, r: WorldState['sit
   const opening = def.reserves.find(same)?.amount ?? r.amount;
   const purpose = { seed: 'Seed kept back', emergency: 'Kept for an emergency', working: 'Kept to work with' }[r.purpose];
   return h('tr.sub', null,
-    h('th', null, purpose, ' ', h('small', null, def.name)),
+    h('th', null, sign(r.purpose === 'seed' ? 'seed' : 'store'), h('span', null, purpose, ' ', h('small', null, def.name))),
     edited('td.n.edit', { class: r.amount !== was ? 'changed' : '' }, {
       id: `reserve:${site}:${r.good}:${r.purpose}`, x: 20, y,
       hint: r.purpose === 'seed' ? 'Seed grain you release now cannot be sown next time.' : 'Lower it to release the reserve. A reserve can be used once.',
@@ -235,7 +237,7 @@ export function runRow(env: Game, site: number, process: number, byRound: readon
   const p = env.scenario.processes[process]!;
   const s = env.scenario.sites[site]!;
   const was = env.state.planned.runs.find((r) => r.site === site && r.process === process)?.byRound ?? [];
-  return h('tr.sub.run', null, h('th', { colspan: 2 }, p.name, ' ', h('small', null, `times done, ${uncap(s.name)}`)),
+  return h('tr.sub.run', null, h('th', { colspan: 2 }, sign(processSign(env.scenario, process)), h('span', null, p.name, ' ', h('small', null, `times done, ${uncap(s.name)}`))),
     ...byRound.map((v, i) => {
       const open = inSeason(env.scenario.length, p.season, i);
       return open ? edited('td.n.edit', { class: v !== was[i] ? 'changed' : '' }, {
@@ -261,8 +263,6 @@ function powers(env: Game, m: Model, on: string | null): VNode | null {
   }));
 }
 
-const REMEDY_SIGNS: Partial<Record<string, Sign>> = { cutUse: 'meals', drawReserve: 'store', switchTechnique: 'works', fitKit: 'kit', askSeat: 'ask', build: 'works' };
-
 /** Right-hand column: the first shortage in short, or word that the plan closes. */
 function dock(env: Game, m: Model, on: string | null): VNode {
   const all = cards(env, m);
@@ -279,10 +279,7 @@ function dock(env: Game, m: Model, on: string | null): VNode {
     head(goodSign(env.scenario, card.good), `${good.name} will run short`, `${regionName(env, card.region)}, ${roundName(env.scenario.length, card.round)}`, key(fig(card.short), `${unitOf(env, card.good, card.short)} missing`.trim(), null, true)),
     last ? h('p.limit', null, h('span', null, 'Because'), h('b', null, linkLine(env, last).what)) : null,
     h('h4', { 'data-t': 'remedy' }, 'What can be done'),
-    ...card.remedies.slice(0, 2).map((r, n) => {
-      const line = remedyLine(env, r);
-      return press([h('b', null, line.what), h('small', null, line.cost)], { id: `remedy:${n}`, x: 100, y: 110 + n * 3, hint: line.cost, confirm: (mm) => remedy(mm, env, card, n) }, on, { sign: REMEDY_SIGNS[r.kind] ?? null, kind: 'full' });
-    }),
+    remedyTiles(env, m, card, on, { x: 100, y: 110 }, 2),
     h('div.ends', null, h('span', null), press('Details', { id: 'card', x: 100, y: 140, hint: 'Why, and who goes without.', confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 0 }) }, on, { goes: true })),
     all.length > 1 ? press(`${plural(all.length - 1, 'more shortage')} after this`, { id: 'card2', x: 100, y: 145, confirm: (mm) => openPanel(mm, { kind: 'shortage', index: 1 }) }, on) : null);
 }

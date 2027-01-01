@@ -30,7 +30,7 @@ describe('the forecast', () => {
         click(p, `forecast:${o.key}`);
         expect(p.model.panels).toEqual([{ kind: 'forecast', condition: o.now.condition, round: o.now.round }]);
         expect(p.text).not.toMatch(/%|\bper cent\b|\b0\.\d+ (likely|possible)/);
-        if (o.now.step === null) { expect(p.text).toMatch(/Nobody knows yet which of these it will be/); expect(p.text).not.toMatch(/It happened/); } else expect(p.text).toMatch(/It happened/);
+        if (o.now.step === null) { expect(p.text).toMatch(/ways? it can go\. Known when the round/); expect(p.text).not.toMatch(/this happened/); } else expect(p.text).toMatch(/this happened/);
         for (const word of o.now.step === null ? o.def.prepare : []) expect(p.text).toContain(word);
         expect(p.text).toContain(o.def.repair);
         p.press('close');
@@ -69,8 +69,8 @@ describe('the forecast', () => {
     card.restsOn = [{ condition: WATER, round: 1 }, { condition: 3, round: 3 }];
     p.changed(p.state!);
     p.model = { ...p.model, panels: [{ kind: 'shortage', index: 0 }] };
-    expect(p.text).toMatch(/This depends on the weather Round II, water on the single line/);
-    expect(p.text).toMatch(/no forecast covers yet: winter fog/);
+    expect(p.text).toMatch(/This depends on the weather Water on the single line Round II/);
+    expect(p.text).toMatch(/Winter fog no forecast yet/i);
     expect(p.press(`rests:${WATER}:1`).model.panels).toMatchObject([{ kind: 'shortage' }, { kind: 'forecast', condition: WATER }]);
     delete card.restsOn;
     p.model = { ...p.model, panels: [{ kind: 'shortage', index: 0 }] };
@@ -83,7 +83,7 @@ describe('the timetable', () => {
   it('is set by Rewari, and what the others change there is an ask and never an order', () => {
     for (const seat of [SEAT.plain, SEAT.harbour, SEAT.works]) {
       const p = seen(play('opening', seat), train);
-      expect(p.text).toMatch(/Rewari sets when it runs/);
+      expect(p.text).toMatch(/Ask Rewari for a change/);
       p.sheet('timetable');
       expect(p.text).toMatch(/Rewari sets when trains leave/);
       p.turnBy(`window:${SERVICE.worksNorth}`, 1);
@@ -92,7 +92,7 @@ describe('the timetable', () => {
   });
   it('gives Rewari every control, and the simulation takes what it sends', () => {
     const p = seen(play('opening', SEAT.junction), train);
-    p.turnBy('window', 1).turnBy('first', 1);
+    p.press('window:2').press('first:1');
     expect(p.adopt()).toMatchObject([{ type: 'setService', service: SERVICE.grainTrain }]);
     const q = play('opening', SEAT.junction).sheet('timetable').turnBy(`window:${SERVICE.worksNorth}`, 1);
     q.press('adopt');
@@ -103,8 +103,8 @@ describe('the timetable', () => {
 describe('a broken line', () => {
   it('says what is lost, and only its own council can send the gangs', () => {
     const p = seen(play('washout'), broken);
-    expect(p.text).toMatch(/It is damaged\. 2 fewer loads a round can pass/);
-    expect(p.text).toMatch(/One track[^.]*\. 1 load a round/);
+    expect(p.text).toMatch(/Damaged: 2 fewer loads a round until it is repaired/);
+    expect(p.text).toMatch(/1 load a round.*One track/);
     expect(p.page.foci.map((f) => f.id)).not.toContain('mend');
     expect(p.text).toMatch(/Rewari decides here/);
     expect(alertsOf(game(play('washout'))).map((a) => a.words)).toContainEqual(expect.stringMatching(/^The line is damaged between Ambala and Saharanpur\. 2 fewer loads a round can pass/));
@@ -191,7 +191,7 @@ describe('the week rule', () => {
     const then = { id: GROUP.labourers, weekPerCrew: { ...p.state!.groups[GROUP.labourers]!.weekPerCrew, men: (p.state!.groups[GROUP.labourers]!.weekPerCrew.men + fx(3) / (p0.crews.men / 1000)) as never } };
     const [over] = weeksOver(p.scenario!, [then]);
     expect(over).toBeDefined();
-    const words = `${p0.name}, men: ${fig(over!.now)} shifts a week. To win, their week may be ${fig(over!.most)} at most in the last round, so this is ${fig(over!.over)} too many`;
+    const words = `${p0.name}, men: ${fig(over!.over)} shifts a week too many. To win, ${fig(over!.most)} at most in the last round`;
     expect(p.text).toContain(words);
     p.press('lay');
     p.model = { ...p.model, panels: [{ kind: 'desk' }] };

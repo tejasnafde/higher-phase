@@ -22,7 +22,7 @@ const played = (): MapPlayer => {
 describe('at the start, and now', () => {
   it('names who is worse off before anything else, and shows every week with its paid and its unpaid part', () => {
     const { text } = played();
-    expect(text).toMatch(/Worse off than at the start: Contract engineering workers, men \(1 shifts? a week more\)/);
+    expect(text).toMatch(/Worse off than at the start Contract engineering workers, men \+1 shifts a week/);
     expect(text).toMatch(/Landless labourers, women 5 7 12 4 7 11 1 shorter/);
     expect(text).toMatch(/Contract engineering workers, men 8 2 10 9 2 11 1 longer/);
   });

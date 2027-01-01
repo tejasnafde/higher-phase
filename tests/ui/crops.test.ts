@@ -20,17 +20,17 @@ describe('the choice of a crop', () => {
     p.state!.conditions!.find((x) => p.scenario!.conditions![x.condition]!.key === 'monsoon')!.weights = [0, 0.5, 0.5].map(fx);
     p.changed(p.state!);
     expect(p.text).toMatch(/What to plant in round II/);
-    for (const row of [/Plant and flood the paddy as planned 6\.3 at worst 5\.6 0\.42 at worst 0\.49 16/, /Plant maize and pulses instead 4\.75 at worst 4\.5 0\.13 at worst 0\.15 18/, /Half of each 5\.5[23] at worst 5\.05 0\.2[78] at worst 0\.32 17/]) expect(p.text).toMatch(row);
-    expect(p.text).toMatch(/Water table falls, metres/);
-    expect(p.text).toMatch(/The yields of these crops are invented/);
+    for (const row of [/Plant and flood the paddy 6\.3 at worst 5\.6 0\.42 at worst 0\.49 16/, /Plant maize and pulses instead 4\.75 at worst 4\.5 0\.13 at worst 0\.15 18/, /Half of each 5\.5[23] at worst 5\.05 0\.2[78] at worst 0\.32 17/]) expect(p.text).toMatch(row);
+    expect(p.text).toMatch(/Falls, metres/);
+    expect(p.text).toMatch(/The yields are invented/);
   });
   it('is made in one step, which the simulation takes, and warns when the rota has too few shifts', () => {
     const p = fields().press('plant:2');
     expect(p.model.desks[0].commands).toMatchObject([
       { type: 'setRuns', process: PROCESS.paddy, byRound: [0, 0.5, 0, 0].map(fx) }, { type: 'setRuns', process: PROCESS.otherCrop, byRound: [0, 0.5, 0, 0].map(fx) },
     ]);
-    expect(p.text).toMatch(/Half of each as planned/);
-    expect(p.text).toMatch(/assume every shift is worked\. These crops need 17 shifts a week here and 16 are assigned/);
+    expect(p.text).toMatch(/Half of each/);
+    expect(p.text).toMatch(/These crops need 17 shifts a week\. 16 are assigned/);
     while (p.model.panels.length > 0) p.give({ type: 'back' });
     expect(p.ring('Send').play()).toEqual([]);
     expect(fields().press('plant:2').press('plant:0').model.desks[0].commands).toEqual([]);

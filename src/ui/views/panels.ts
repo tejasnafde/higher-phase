@@ -1,27 +1,46 @@
 // The papers laid over a sheet: a shortage in full, an order, a receipt, an
 // offer, an emergency power, the changes on the desk, the menu, a word to type.
 import type { PlanningAct, PlanningCommand } from '../../shared/commands';
-import { FIXED_ONE, FIXED_ZERO, sum } from '../../shared/fixed';
+import { FIXED_ONE, FIXED_ZERO, sum, type Fixed } from '../../shared/fixed';
 import type { OrderId, ReceiptId, SeatId } from '../../shared/ids';
-import type { ShortageCard } from '../../shared/state';
+import type { OrderState, ShortageCard } from '../../shared/state';
 import { cards, deskOf, gapOf, keeper, localRegions, planned, stalls, thisRound } from '../look';
-import { changePanel, closePanel, go, openPanel, refuse, send, type Game, type Model, type Panel, type Result } from '../model';
-import { h, type VNode } from '../vnode';
+import { changePanel, go, openPanel, placeOf, refuse, send, type Game, type Model, type Panel, type Result } from '../model';
+import { amount, press, tag } from '../controls';
+import { buildingSign, goodSign, sign, type Sign } from '../pictograms';
+import { actSign, groupSign, linkSign, orderSign, regionSign, seatSign, trainSign } from '../signs';
+import { h, type Focus, type VNode } from '../vnode';
 import {
-  kitOrCropReason, buildingName, cap, crewCount, fig, goodName, goods, groupName, linkLine, list, pathName, plural, projectName, regionName, remedyLine, roman, roundName, seatName, serviceName, siteName, standingName, stretchName, techniqueName, termsLine, theSeat,
-  uncap,
+  kitOrCropReason, buildingName, cap, crewCount, fig, goodName, goods, groupName, linkLine, list, pathName, plural, projectName, regionName, roman, roundName, seatName, serviceName, siteName, stallLine, standingName, stretchName, techniqueName, termsLine, theSeat,
+  uncap, unitOf,
 } from '../words';
 import { firstThesis } from './congress';
-import { button, caption, choice, lay, setting, stepped } from './parts';
+import { button, caption, lay, stepped } from './parts';
+import { flow, type Part } from './place';
+import { remedyTiles } from './remedies';
+import { choose, ends, fact, head, key, note, part, row, side, trouble } from './sides';
 import { asksTrains, rememberAsks, theTrain, waitsFor, wishWords } from '../asks';
 import { restsLines } from './forecast';
 import { tooLong } from './weeks';
 import { enterKit, select } from '../modes';
-import { basisWord, forced, remedy, setAmount } from './plan';
-
-const close = (y: number, on: string | null, word = 'Close'): VNode => button(word, { id: 'close', x: 0, y, confirm: closePanel }, on);
+import { basisWord, forced, setAmount } from './plan';
 
 const projectOf = (c: ShortageCard): number => c.project ?? c.chain.flatMap((l) => (l.kind === 'project' ? [l.project] : []))[0] ?? -1;
+/** The main thing a panel is for, in the lower right corner. */
+const main = (word: string, focus: Focus, on: string | null, what: Sign, danger = false): VNode => press(word, focus, on, { sign: what, kind: danger ? 'main.danger' : 'main' });
+const gone = (name: string, words: string, on: string | null): VNode => side(name, '', head('tick', words, '', null), ends(on));
+/** The amounts of a year, one for each round, two beside each other. */
+const byRounds = (rounds: readonly Fixed[], on: string | null, y: number, hint: (i: number) => string, adjust: (m: Model, i: number, steps: number, large: boolean) => Result, past: (i: number) => boolean = () => false): VNode =>
+  h('div.by-rounds', { 'data-t': 'round' }, ...rounds.map((v, i) => amount([h('b', null, roman(i + 1)), past(i) ? h('small', null, 'already sent') : null], fig(v), { id: `round:${i}`, x: (i % 2) * 10, y: y + Math.floor(i / 2), hint: hint(i), adjust: (mm, n, large) => adjust(mm, i, n, large) }, on)));
+
+/** From the cause to the people, a picture with its number and a word for each link. */
+function chainPicture(env: Game, c: ShortageCard): VNode {
+  const links = [...c.chain].reverse();
+  return h('ol.links', null, ...links.map((l, n) => {
+    const { sign: what, word } = linkSign(env.scenario, l);
+    return h('li', { class: n === 0 ? 'cause' : l.kind === 'need' ? 'people' : null }, sign(what), h('b', null, l.kind === 'need' ? fig(sum(c.goesWithout.map((g) => g.short))) : linkLine(env, l).figure), h('span.small', null, word));
+  }));
+}
 
 export function shortagePanel(env: Game, m: Model, index: number, on: string | null, of?: 'stalls'): VNode {
   const all = of === 'stalls' ? stalls(env, m) : cards(env, m);
@@ -29,58 +48,65 @@ export function shortagePanel(env: Game, m: Model, index: number, on: string | n
   const keys = all.map((c, k) => (of === 'stalls' ? projectOf(c) : k));
   const place = Math.max(0, keys.indexOf(index));
   const c: ShortageCard | undefined = of === 'stalls' && !keys.includes(index) ? undefined : all[place];
-  if (!c) return h('div.panel', { key: 'shortage' }, caption('Nothing is short now', 'With this draft, nobody goes without.'), close(0, on));
-  const last = c.chain.length - 1;
+  if (!c) return gone('shortage', 'Nobody goes without', on);
   const names = { ...env, state: planned(env, m) };
   const halts = c.chain.find((l) => l.kind === 'project');
-  return h('div.panel.shortage', { key: `shortage:${index}` },
-    halts?.kind === 'project' && of ? caption(cap(projectName(names, halts.project)), `${regionName(env, c.region)}, ${roundName(env.scenario.length, c.round)}. ${c.round > env.state.clock.round ? 'It will stop then.' : 'It has stopped.'}`)
-      : caption(`${cap(goods(env, c.short, c.good))} short`, `${regionName(env, c.region)}, ${roundName(env.scenario.length, c.round)}. ${fig(c.shortInAll)} short in all over the next ${plural(env.scenario.rules.previewRounds, 'round')}.`),
-    h('ol.chain', null, ...c.chain.map((l, n) => {
-      const line = linkLine(names, l);
-      return h('li', { class: n === last ? 'binds' : '' }, h('span', null, line.what), h('b', null, line.figure), n === last ? h('em', null, 'It starts here') : null);
-    })),
-    of ? null : h('p.worth', { 'data-t': 'one-more' }, 'One more of that would give ', h('b', null, goods(env, c.oneMore.worth, c.oneMore.good)), '.'),
-    c.goesWithout.length === 0 ? null : h('h4', { 'data-t': 'short' }, 'Who goes without if nothing changes'),
-    c.goesWithout.length === 0 ? null : h('ul.without', null, ...c.goesWithout.map((g) => h('li', null, h('b', null, fig(g.short)), ` ${groupName(env, g.group)}`))),
-    h('h4', { 'data-t': 'remedy' }, 'What can be done'),
-    ...c.remedies.map((r, n) => {
-      const line = remedyLine(names, r);
-      return button([h('b', null, line.what), h('small', null, line.cost)], { id: `remedy:${n}`, x: 0, y: n, hint: 'Adds it to your draft. Nothing takes effect until you send the draft.', confirm: (mm) => remedy(mm, env, c, n) }, on, 'remedy');
-    }),
-    ...restsLines(env, c.restsOn, on),
-    all.length > 1 ? setting('Shortage', `${place + 1} of ${all.length}`, { id: 'which', x: 0, y: 50, ...choice(keys, keys[place]!, (mm, k) => changePanel(mm, { kind: 'shortage', index: k, ...(of ? { of } : {}) })) }, on) : null,
-    close(51, on));
+  const cause = c.chain[c.chain.length - 1];
+  const good = env.scenario.goods[c.good]!;
+  const when = `${regionName(env, c.region)}, ${roundName(env.scenario.length, c.round)}`;
+  const name = (x: ShortageCard): VNode => { const p = of ? names.state.works?.projects.find((q) => q.id === projectOf(x)) : undefined; return h('span.which', null, h('b', null, p ? cap(projectName(names, p.id)) : fig(x.short)), h('small', null, regionName(env, x.region))); };
+  const stopped = halts?.kind === 'project' && of ? names.state.works?.projects.find((p) => p.id === halts.project) : undefined;
+  return side(`shortage:${index}`, 'shortage',
+    all.length > 1 ? choose(null, all.map((x, k) => ({ value: keys[k]!, word: name(x), sign: goodSign(env.scenario, x.good) })), keys[place]!, { id: 'which', x: 0, y: -60 }, (mm, k) => changePanel(mm, { kind: 'shortage', index: k, ...(of ? { of } : {}) }), on, placeOf(m)) : null,
+    stopped ? head(stopped.what.kind === 'building' ? buildingSign(env.scenario, stopped.what.type) : 'rail', cap(projectName(names, stopped.id)), when, key(tag('stopped', c.round > env.state.clock.round ? 'Will stop' : 'Stopped'), halts?.kind === 'project' ? cap(stallLine(names, halts.reason)) : ''))
+      : head(goodSign(env.scenario, c.good), `${good.name} short`, when, key(fig(c.short), `${unitOf(env, c.good, c.short)} short. ${fig(c.shortInAll)} over ${plural(env.scenario.rules.previewRounds, 'round')}`, null, true, 'short')),
+    chainPicture(names, c),
+    cause ? h('p.starts', null, h('b', null, 'It starts here'), ' ', linkLine(names, cause).what) : null,
+    c.goesWithout.length === 0 ? null : [part('Who goes without', 'short'), h('ul.without', null, ...c.goesWithout.map((g) => h('li', null, sign(groupSign(env.scenario, g.group)), h('b', null, fig(g.short)), h('span.small', null, groupName(env, g.group)))))],
+    c.remedies.length === 0 ? null : [part('What can be done', 'remedy'), remedyTiles(env, m, c, on, { x: 0, y: 0 })],
+    of ? null : h('p.worth', { 'data-t': 'one-more' }, '1 more there gives ', sign(goodSign(env.scenario, c.oneMore.good)), h('b', null, goods(env, c.oneMore.worth, c.oneMore.good))),
+    ...restsLines(env, c.restsOn, on), ends(on));
+}
+
+/** Who gives and who receives, with what each has signed. */
+function sides(env: Game, o: OrderState): VNode {
+  const one = (seat: SeatId, does: string): VNode => h('div', null, sign(seatSign(env.scenario, seat)), h('b', null, seatName(env, seat)), h('span.small', null, does), o.signedBy.includes(seat) ? tag('tick', 'signed', 'sound') : tag('signature', 'not signed', 'plain'));
+  return h('div.parties', { 'data-t': 'signature' }, one(o.giver, 'gives'), o.recipient !== null && o.recipient !== o.giver ? [h('i.onward', { 'aria-hidden': 'true' }), one(o.recipient, 'receives')] : null);
 }
 
 export function orderPanel(env: Game, m: Model, id: OrderId, on: string | null): VNode {
   const o = planned(env, m).orders.find((x) => x.id === id);
-  if (!o) return h('div.panel', { key: 'order' }, caption('That order has ended'), close(0, on));
+  if (!o) return gone('order', 'That order has ended', on);
   const party = env.seat === o.giver || env.seat === o.recipient;
   const signed = env.seat !== null && o.signedBy.includes(env.seat) && !forced(o);
   const claim = o.claim === null ? undefined : env.scenario.claims[o.claim];
   const adopted = env.state.orders.find((x) => x.id === id)?.basis === 'adopted';
   const registered = env.state.theses.filter((t) => t.seat === env.seat && t.order === id).length;
-  const rounds = o.terms.kind === 'delivery' || o.terms.kind === 'travel' ? o.terms.byRound : [];
+  const t = o.terms;
+  const rounds = t.kind === 'delivery' || t.kind === 'travel' ? t.byRound : [];
   const start = env.state.clock.round - thisRound(env);
-  const sign = env.seat === o.giver && forced(o) ? 'Sign it as your own delivery' : 'Sign these terms';
-  return h('div.panel', { key: `order:${id}` }, caption(o.title, termsLine(env, o.terms)),
-    h('p.basis', { 'data-t': forced(o) ? 'compulsory' : 'signature', class: forced(o) ? 'forced' : '' }, basisWord(o)), o.why ? h('p.note', null, kitOrCropReason(env, o.why)) : null,
-    forced(o) ? h('p', null, claim?.endedAtStart || (o.claim !== null && env.state.claims[o.claim]?.ended) ? 'The right to take this has ended, but it is still taken. It stops being compulsory when the giver signs it, at this amount or less.' : 'It stops being compulsory when the giver signs it.') : null,
-    h('ul.signatures', { 'data-t': 'signature' }, ...[o.giver, ...(o.recipient !== null && o.recipient !== o.giver ? [o.recipient] : [])].map((s) => h('li', { class: o.signedBy.includes(s) ? 'signed' : 'unsigned' }, h('b', null, seatName(env, s)), s === o.giver ? ' gives' : ' receives', h('em', null, o.signedBy.includes(s) ? ' signed' : ' not signed')))),
-    ...(party ? rounds.map((v, i) => setting(`Round ${roman(i + 1)}`, start + i < env.state.clock.round ? [fig(v), h('small', null, 'already sent')] : fig(v), { id: `round:${i}`, x: 0, y: -10 + i, hint: env.seat === o.giver ? 'How much you send in this round.' : 'You can ask for less. Only the giver can send more.', adjust: (mm, n, large) => (start + i < env.state.clock.round ? refuse(mm, 'That round is over. Its trains have left.') : setAmount(mm, env, o, i, stepped(v, n, large, 1, 5))) }, on)) : []),
-    party && !signed ? button(sign, {
-      id: 'sign', x: 0, y: 0, hint: 'When the giver signs, the delivery is no longer compulsory. When both have signed, it is agreed.',
+  const way = t.kind === 'delivery' || t.kind === 'travel' ? [`${regionName(env, t.from)} to ${regionName(env, t.to)}`, t.service === null ? '' : serviceName(env, t.service)].filter(Boolean).join(', ') : termsLine(env, t);
+  const total = sum(rounds);
+  const over = (i: number): boolean => start + i < env.state.clock.round;
+  const status = h('p.basis', { 'data-t': forced(o) ? 'compulsory' : 'signature' }, forced(o) ? tag('order', basisWord(o)) : o.status === 'unsettled' ? tag('ask', basisWord(o), 'plain') : o.status === 'suspended' ? tag('pause', basisWord(o), 'plain') : basisWord(o) === 'One signature of two' ? tag('signature', basisWord(o), 'plain') : tag('tick', basisWord(o), 'sound'));
+  const putsDown = t.kind === 'kit' && o.giver === env.seat && env.scenario.map && env.state.works;
+  return side(`order:${id}`, '', head(orderSign(env.scenario, o), o.title, way, rounds.length > 0 ? key(fig(total), t.kind === 'delivery' ? `${unitOf(env, t.good, total)} a year`.trim() : 'seats a year') : note(status)),
+    rounds.length > 0 ? status : null, sides(env, o),
+    forced(o) ? h('p.small', null, claim?.endedAtStart || (o.claim !== null && env.state.claims[o.claim]?.ended) ? 'The right to take this has ended, but it is still taken. It stops being compulsory when the giver signs it, at this amount or less.' : 'It stops being compulsory when the giver signs it.') : null,
+    o.why ? h('p.small', null, kitOrCropReason(env, o.why)) : null,
+    party && rounds.length > 0 ? [part('Each round', 'amount'), byRounds(rounds, on, -10, (i) => (over(i) ? 'That round is over. Its trains have left.' : env.seat === o.giver ? 'How much you send in this round.' : 'You can ask for less. Only the giver can send more.'), (mm, i, n, large) => (over(i) ? refuse(mm, 'That round is over. Its trains have left.') : setAmount(mm, env, o, i, stepped(rounds[i]!, n, large, 1, 5))), over)] : null,
+    h('div.rows', null,
+      putsDown ? row('kit', 'Choose its place', { id: 'putdown', x: 0, y: 0.5, hint: 'Pick the building site that gets the kit. Every delegation sees the choice.', confirm: (mm) => enterKit(mm, env, id) }, on, { goes: true }) : null,
+      env.seat !== null ? row('out', 'Offer a new delivery', { id: 'offer', x: 0, y: 1, hint: 'A delivery you choose to make to another delegation.', confirm: (mm) => offer(mm, env) }, on, { goes: true }) : null,
+      adopted && registered < env.scenario.congress.thesesPerSeat ? row('minutes', 'Register a prediction', { id: 'thesis', x: 0, y: 2, hint: 'Say in public what this order will do, with a number and a date. It is judged when the date comes.', confirm: (mm) => openPanel(mm, { kind: 'thesis', order: id, terms: firstThesis(env, o) }) }, on, { goes: true }) : null,
+      row('appeal', 'Appeal to the Congress', { id: 'appeal', x: 0, y: 3, hint: 'Sent at once. The Congress hears one appeal a session, the oldest first.', confirm: (mm) => send(mm, env, [{ type: 'appeal', about: { order: id } }], { close: true, notice: 'Your appeal is in. The Congress hears the oldest first.' }) }, on)),
+    ends(on, 95, party && !signed ? main('Sign', {
+      id: 'sign', x: 10, y: 95, hint: 'When the giver signs, the delivery is no longer compulsory. When both have signed, it is agreed.',
       confirm: (mm) => {
         const r = lay(mm, env, { type: 'signOrder', order: id }, 'In your draft: your signature. It counts when you send the draft.');
         return { ...r, model: { ...r.model, panels: r.model.panels.slice(0, -1) }, sound: 'stamp' };
       },
-    }, on, 'strong') : null,
-    button('Appeal to the Congress', { id: 'appeal', x: 0, y: 1, hint: 'Sent at once. The Congress hears one appeal a session, the oldest first.', confirm: (mm) => send(mm, env, [{ type: 'appeal', about: { order: id } }], { close: true, notice: 'Your appeal is in. The Congress hears the oldest first.' }) }, on),
-    adopted && registered < env.scenario.congress.thesesPerSeat ? button('Register a prediction', { id: 'thesis', x: 0, y: 2, hint: 'Say in public what this order will do, with a number and a date. It is judged when the date comes.', confirm: (mm) => openPanel(mm, { kind: 'thesis', order: id, terms: firstThesis(env, o) }) }, on) : null,
-    o.terms.kind === 'kit' && o.giver === env.seat && env.scenario.map && env.state.works ? button('Choose its place on the map', { id: 'putdown', x: 0, y: 2.5, hint: 'Pick the building site that gets the kit. Every delegation sees the choice.', confirm: (mm) => enterKit(mm, env, id) }, on, 'strong') : null,
-    env.seat !== null ? button('Offer a new delivery', { id: 'offer', x: 0, y: 3, hint: 'A delivery you choose to make to another delegation.', confirm: (mm) => offer(mm, env) }, on) : null,
-    close(4, on));
+    }, on, 'signature') : null));
 }
 
 /** Opens a new order on the first train that leaves the seat's region with freight. */
@@ -95,19 +121,20 @@ export function offer(m: Model, env: Game): Result {
 
 export function offerPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'offer' }>, on: string | null): VNode {
   const t = p.terms;
-  if (t.kind !== 'delivery') return h('div.panel', { key: 'offer' }, close(0, on));
+  if (t.kind !== 'delivery') return side('offer', '', ends(on));
   const from = localRegions(env);
   const trains = env.scenario.services.filter((s) => from.includes(s.from) && s.freightSlots > 0);
   const stored = env.scenario.goods.filter((g) => g.lasts === 'stored' && g.onSheet);
   const set = (mm: Model, change: Partial<typeof t>): Result => { const terms = { ...t, ...change }; return changePanel(mm, { kind: 'offer', terms, recipient: env.state.regions[terms.to]!.seat }); };
-  return h('div.panel', { key: 'offer' }, caption('A new delivery', `${regionName(env, t.from)} to ${regionName(env, t.to)}`),
-    setting('Good', goodName(env, t.good), { id: 'good', x: 0, y: 0, ...choice(stored.map((g) => g.id), t.good, (mm, good) => set(mm, { good })) }, on),
-    setting('Train', serviceName(env, t.service), { id: 'service', x: 0, y: 1, ...choice(trains, trains.find((s) => s.id === t.service)!, (mm, s) => set(mm, { service: s.id, from: s.from, to: s.to })) }, on),
-    ...t.byRound.map((v, i) => setting(`Round ${roman(i + 1)}`, fig(v), { id: `round:${i}`, x: 0, y: 2 + i, adjust: (mm, n, large) => set(mm, { byRound: t.byRound.map((b, k) => (k === i ? stepped(b, n, large, 1, 5) : b)) }) }, on)),
-    button('Add to draft', {
-      id: 'lay', x: 0, y: 40, hint: 'It is offered, with your signature, when you send the draft.',
-      confirm: (mm) => (sum(t.byRound) === 0 ? refuse(mm, 'Enter an amount for at least one round.') : lay({ ...mm, panels: [] }, env, { type: 'offerOrder', title: `${goodName(env, t.good)} for ${seatName(env, p.recipient)}`, recipient: p.recipient, terms: t, firstRound: env.state.clock.round, lastRound: null }, 'In your draft: the offer.')),
-    }, on, 'strong'), close(41, on, 'Cancel'));
+  const total = sum(t.byRound);
+  return side('offer', '', head(goodSign(env.scenario, t.good), `${goodName(env, t.good)} for ${seatName(env, p.recipient)}`, 'A new delivery', key(fig(total), `${unitOf(env, t.good, total)} a year`.trim())),
+    choose('What to send', stored.map((g) => ({ value: g.id, word: g.name, sign: goodSign(env.scenario, g.id) })), t.good, { id: 'good', x: 0, y: 0 }, (mm, good) => set(mm, { good }), on, placeOf(m)),
+    choose('By which train', trains.map((s) => ({ value: s.id, word: [h('b', null, s.name), h('small', null, `to ${regionName(env, s.to)}`)], sign: trainSign(env.scenario, s.id) })), t.service, { id: 'service', x: 0, y: 1 }, (mm, id) => { const s = trains.find((x) => x.id === id)!; return set(mm, { service: s.id, from: s.from, to: s.to }); }, on, placeOf(m)),
+    part('Each round', 'amount'), byRounds(t.byRound, on, 2, () => 'How much you send in this round.', (mm, i, n, large) => set(mm, { byRound: t.byRound.map((b, k) => (k === i ? stepped(b, n, large, 1, 5) : b)) })),
+    ends(on, 41, main('Add to draft', {
+      id: 'lay', x: 10, y: 41, hint: 'It is offered, with your signature, when you send the draft.',
+      confirm: (mm) => (total === 0 ? refuse(mm, 'Enter an amount for at least one round.') : lay({ ...mm, panels: [] }, env, { type: 'offerOrder', title: `${goodName(env, t.good)} for ${seatName(env, p.recipient)}`, recipient: p.recipient, terms: t, firstRound: env.state.clock.round, lastRound: null }, 'In your draft: the offer.')),
+    }, on, 'tick'), 'Cancel'));
 }
 
 const FINDING = {
@@ -117,26 +144,23 @@ const FINDING = {
 
 export function receiptPanel(env: Game, m: Model, id: ReceiptId, group: number, on: string | null): VNode {
   const r = env.state.receipts.find((x) => x.id === id);
-  if (!r) return h('div.panel', { key: 'receipt' }, caption('That entry has been closed'), close(0, on));
+  if (!r) return gone('receipt', 'That entry has been closed', on);
   const gap = gapOf(r);
   const open = env.state.proposals.filter((p) => p.status === 'open');
   const own = env.scenario.groups.filter((g) => localRegions(env).includes(g.region));
   const team = own[group % Math.max(1, own.length)];
-  return h('div.panel', { key: `receipt:${id}` },
-    caption(`${goodName(env, r.good)}, ${roundName(env.scenario.length, r.round)}`, `${regionName(env, r.from)} to ${regionName(env, r.to)}, by ${serviceName(env, r.service)}`),
-    h('table.entry', { 'data-t': 'receipt' }, h('tbody', null,
-      h('tr', null, h('th', null, 'The order asked for'), h('td.n', null, fig(r.ordered))),
-      h('tr', null, h('th', null, `${regionName(env, r.from)} says it sent`), h('td.n', null, fig(r.sent))),
-      h('tr', null, h('th', null, `${regionName(env, r.to)} says it received`), h('td.n', null, fig(r.received))),
-      r.receivedLate > 0 ? h('tr', null, h('th', null, 'Arrived late'), h('td.n', null, fig(r.receivedLate))) : null,
-      gap > 0 ? h('tr.missed', null, h('th', null, 'Not accounted for'), h('td.n', null, fig(gap))) : null)),
-    r.finding ? h('p.finding', null, FINDING[r.finding]) : gap > 0 ? h('p', null, r.teamSent ? 'A work team is on its way to find out.' : 'Nobody knows yet where it went. Finding out takes one crew, one shift a week, this round.') : h('p', null, 'What was sent and what was received agree.'),
-    gap > 0 && !r.teamSent && team ? [
-      setting('Who goes', team.name, { id: 'who', x: 0, y: 0, ...choice(own.map((_, k) => k), group % own.length, (mm, k) => changePanel(mm, { kind: 'receipt', receipt: id, group: k })) }, on),
-      button('Send a work team', { id: 'team', x: 0, y: 1, confirm: (mm) => send(mm, env, [{ type: 'sendWorkTeam', receipt: id, group: team.id }], { close: true, notice: `${team.name} send a team.` }) }, on, 'strong'),
-    ] : null,
-    gap > 0 && r.service !== null ? button('Open the train', { id: 'train', x: 0, y: 1.5, target: { kind: 'service', service: r.service }, hint: `When it leaves and by which route${asksTrains(env) ? `, and what you can ask ${theSeat(env, keeper(env))} to change` : ''}.`, confirm: (mm) => ({ ...select({ ...mm, screen: 'map' }, { kind: 'service', service: r.service! }), look: { target: { kind: 'service', service: r.service! }, scale: 'region' } }) }, on) : null,
-    ...open.flatMap((p, n) => proposalLines(env, p.id, 2 + n, on)), close(30, on));
+  const what = goodSign(env.scenario, r.good);
+  const step = (word: string, n: Fixed): [string, Part[]] => [word, [{ what, much: fig(n), name: '', title: word }]];
+  const sends = gap > 0 && !r.teamSent && team;
+  return side(`receipt:${id}`, '', head(what, `${goodName(env, r.good)}, ${roundName(env.scenario.length, r.round)}`, `${regionName(env, r.from)} to ${regionName(env, r.to)}, ${serviceName(env, r.service)}`,
+    gap > 0 ? key(fig(gap), 'not accounted for', null, true, 'receipt') : key(fig(r.received), 'received', tag('tick', 'It agrees', 'sound'), false, 'receipt')),
+    flow(step('Asked for', r.ordered), step('Says it sent', r.sent), step('Says it came', r.received)),
+    r.receivedLate > 0 ? fact('round', 'Came late', fig(r.receivedLate)) : null,
+    r.finding ? h('p.finding', null, FINDING[r.finding]) : gap > 0 ? h('p', null, r.teamSent ? 'A work team is on its way to find out.' : 'Nobody knows yet where it went.') : null,
+    sends ? [choose('Who goes to find out', own.map((g, k) => ({ value: k, word: g.name, sign: groupSign(env.scenario, g.id) })), group % own.length, { id: 'who', x: 0, y: 0 }, (mm, k) => changePanel(mm, { kind: 'receipt', receipt: id, group: k }), on, placeOf(m)), h('p.costs', null, h('span', null, sign('crew'), '1 crew'), h('span', null, sign('shifts'), '1 shift a week'), h('span', null, sign('round'), 'this round'))] : null,
+    gap > 0 && r.service !== null ? row(trainSign(env.scenario, r.service), 'Open the train', { id: 'train', x: 0, y: 1.5, target: { kind: 'service', service: r.service }, hint: `When it leaves and by which route${asksTrains(env) ? `, and what you can ask ${theSeat(env, keeper(env))} to change` : ''}.`, confirm: (mm) => ({ ...select({ ...mm, screen: 'map' }, { kind: 'service', service: r.service! }), look: { target: { kind: 'service', service: r.service! }, scale: 'region' } }) }, on, { goes: true }) : null,
+    ...open.flatMap((p, n) => proposalLines(env, p.id, 2 + n, on)),
+    ends(on, 30, sends ? main('Send a work team', { id: 'team', x: 10, y: 30, hint: `${team.name} go.`, confirm: (mm) => send(mm, env, [{ type: 'sendWorkTeam', receipt: id, group: team.id }], { close: true, notice: `${team.name} send a team.` }) }, on, 'crew') : null));
 }
 
 export function proposalLines(env: Game, id: number, y: number, on: string | null): VNode[] {
@@ -145,23 +169,26 @@ export function proposalLines(env: Game, id: number, y: number, on: string | nul
   if (!def || p.status !== 'open') return [];
   const own = localRegions(env).includes(env.scenario.sites[p.site]!.region);
   const say = (accept: boolean) => (mm: Model): Result => send(mm, env, [{ type: 'answerProposal', proposal: p.id, accept }], { notice: accept ? 'Agreed. They start on it.' : 'Refused. The proposal stays on record with your refusal and its date.' });
-  return [h('blockquote.proposal', null, h('p', null, def.text), h('small', null, `${def.from === 'workers' ? 'The crew' : 'The institute'} at ${siteName(env, p.site)}. It costs ${fig(def.shifts)} shifts a week.`)),
-    ...(own ? [h('div.row', null, button('Agree', { id: `yes:${id}`, x: 60, y, confirm: say(true) }, on, 'strong'), button('Refuse', { id: `no:${id}`, x: 80, y, confirm: say(false) }, on))] : [])];
+  return [h('blockquote.proposal', null, h('p.small', null, sign(def.from === 'workers' ? 'crew' : 'school'), `${def.from === 'workers' ? 'The crew' : 'The institute'} at ${siteName(env, p.site)}`), h('p', null, def.text), h('p.costs', null, h('span', null, sign('shifts'), `${fig(def.shifts)} shifts a week`))),
+    ...(own ? [h('div.row', null, press('Agree', { id: `yes:${id}`, x: 60, y, confirm: say(true) }, on, { sign: 'tick' }), press('Refuse', { id: `no:${id}`, x: 80, y, confirm: say(false) }, on, { sign: 'stopped' }))] : [])];
 }
 
+/** How far ahead the last round of a power can be set. */
+const LATEST = 8;
 export function powerPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'power' }>, on: string | null): VNode {
   const def = env.scenario.powers[p.power]!;
   const t = p.mandate;
   const set = (mm: Model, change: Partial<typeof t>): Result => changePanel(mm, { ...p, mandate: { ...t, ...change } });
   const rules = env.scenario.win.conditions.some((c) => c.kind === 'noEmergencyOrders');
-  return h('div.panel.forced', { key: 'power' }, caption(def.name, `It takes effect at once. ${def.delayedCost}`),
-    setting('Where', regionName(env, t.region), { id: 'region', x: 0, y: 0, ...choice(env.scenario.regions.map((r) => r.id), t.region, (mm, region) => set(mm, { region })) }, on),
-    setting('How much', `${plural(t.size / 1000, 'load')} a round`, { id: 'size', x: 0, y: 1, adjust: (mm, n, large) => set(mm, { size: stepped(t.size, n, large, 1, 5, 1000) }) }, on),
-    setting('Last round in force', roundName(env.scenario.length, t.endRound), { id: 'end', x: 0, y: 2, adjust: (mm, n) => set(mm, { endRound: Math.max(env.state.clock.round, t.endRound + n) }) }, on),
-    setting('Who takes over the work after', seatName(env, t.successor), { id: 'successor', x: 0, y: 3, ...choice(env.state.seats.map((s) => s.id), t.successor, (mm, successor: SeatId) => set(mm, { successor })) }, on),
-    rules ? h('p.warn', null, 'To win, no emergency order may be used. This is an emergency order.') : null,
-    button('Use this power', { id: 'invoke', x: 0, y: 4, hint: 'Takes effect at once. The minutes record it under your delegation\'s name.', confirm: (mm) => send(mm, env, [{ type: 'invokePower', power: p.power, mandate: t }], { close: true, notice: `${def.name} is in force, by your order.` }) }, on, 'danger'),
-    close(5, on, 'Cancel'));
+  const now = env.state.clock.round;
+  const rounds = Array.from({ length: Math.max(LATEST, t.endRound - now + 1) }, (_, i) => now + i);
+  return side('power', 'forced', head('warn', def.name, 'It takes effect at once', key(fig(t.size), `${t.size === FIXED_ONE ? 'load' : 'loads'} a round`)),
+    h('p', null, def.delayedCost), rules ? trouble('To win, no emergency order may be used. This is an emergency order.') : null,
+    choose('Where', env.scenario.regions.map((r) => ({ value: r.id, word: r.name, sign: regionSign(env.scenario, env.state, r.id) })), t.region, { id: 'region', x: 0, y: 0 }, (mm, region) => set(mm, { region }), on, placeOf(m)),
+    amount('Loads a round', fig(t.size), { id: 'size', x: 0, y: 1, adjust: (mm, n, large) => set(mm, { size: stepped(t.size, n, large, 1, 5, 1000) }) }, on, 'freight'),
+    choose('Last round in force', rounds.map((r) => ({ value: r, word: cap(roundName(env.scenario.length, r)), sign: 'round' as const })), t.endRound, { id: 'end', x: 0, y: 2 }, (mm, endRound) => set(mm, { endRound }), on, placeOf(m)),
+    choose('Who takes over the work after', env.state.seats.map((s) => ({ value: s.id, word: seatName(env, s.id), sign: seatSign(env.scenario, s.id) })), t.successor, { id: 'successor', x: 0, y: 3 }, (mm, successor: SeatId) => set(mm, { successor }), on, placeOf(m)),
+    ends(on, 50, main('Use this power', { id: 'invoke', x: 10, y: 50, hint: 'Takes effect at once. The minutes record it under your delegation\'s name.', confirm: (mm) => send(mm, env, [{ type: 'invokePower', power: p.power, mandate: t }], { close: true, notice: `${def.name} is in force, by your order.` }) }, on, 'warn', true), 'Cancel'));
 }
 
 /** A command on the desk in one line. */
@@ -225,14 +252,15 @@ export function adopt(m: Model, env: Game): Result {
 
 export function deskPanel(env: Game, m: Model, on: string | null): VNode {
   const desk = deskOf(m);
-  return h('div.panel', { key: 'desk' }, caption(`Draft ${desk.name}`, desk.commands.length === 0 ? 'This draft has no changes.' : 'Not sent yet. Only you can see these changes.'),
-    ...desk.commands.map((c, n) => button([h('span', null, actLine({ ...env, state: planned(env, m) }, c)), h('small', null, 'Remove')], {
-      id: `drop:${n}`, x: 0, y: n, hint: 'Removes this change from the draft.',
-      confirm: (mm) => { const next = { ...desk, commands: desk.commands.filter((_, k) => k !== n) }; return go(mm, { desks: mm.desk === 0 ? [next, mm.desks[1]] : [mm.desks[0], next] }, 'back'); },
-    }, on, 'line')),
+  const n = desk.commands.length;
+  const names = { ...env, state: planned(env, m) };
+  return side('desk', '', head('plan', `Draft ${desk.name}`, 'Not sent yet. Only you can see it', key(String(n), n === 1 ? 'change' : 'changes')),
+    h('div.rows', null, ...desk.commands.map((c, k) => row(actSign(env.scenario, names.state, c), actLine(names, c), {
+      id: `drop:${k}`, x: 0, y: k, hint: 'Removes this change from the draft.',
+      confirm: (mm) => { const next = { ...desk, commands: desk.commands.filter((_, i) => i !== k) }; return go(mm, { desks: mm.desk === 0 ? [next, mm.desks[1]] : [mm.desks[0], next] }, 'back'); },
+    }, on, { end: h('small', null, 'Remove') }))),
     ...tooLong(env, planned(env, m).groups, env.scenario.groups.filter((g) => localRegions(env).includes(g.region)).map((g) => g.id)),
-    desk.commands.length > 0 ? button(`Send ${plural(desk.commands.length, 'change')}`, { id: 'adopt', x: 0, y: 90, hint: 'The changes take effect and every delegation sees them.', confirm: (mm) => adopt(mm, env) }, on, 'strong') : null,
-    close(91, on));
+    ends(on, 91, n > 0 ? main(`Send ${plural(n, 'change')}`, { id: 'adopt', x: 10, y: 91, hint: 'The changes take effect and every delegation sees them.', confirm: (mm) => adopt(mm, env) }, on, 'out') : null));
 }
 
 const LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-.'];

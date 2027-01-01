@@ -3,10 +3,11 @@
 One rule book for every screen and every agent. It replaces `docs/copy/LOOK.md`,
 which now only records what was checked on 2026-12-30. Words follow
 `docs/COPY.md`. The working parts are in `src/ui/controls.ts`, `pictograms.ts`
-and `guide.ts`; `dev/ui.html` shows each one in each state. Use those, and do not
+and `guide.ts`, and the parts of a side panel in `views/sides.ts`; `dev/ui.html` shows each
+one in each state, and `dev/panels.html?p=shortage` one panel on a real game. Use those, and do not
 draw a control by hand. Sources stand in brackets: "owner" is the owner's own
 word, A and B with a number are the parts of `docs/research/26-interface.md`,
-where the links are. We take principles from other games, never an asset or a
+where the links are, as is C. We take principles from other games, never an asset or a
 layout.
 
 ## The player knows nothing
@@ -64,6 +65,16 @@ railways, this setting or our systems. So:
 16. **No false precision.** At first look a week is rounded to half a shift. The exact
     figure is in Details, and a number the player sets is never rounded.
 17. **A hint is one short sentence**, like "Opens this group's working week."
+18. **The full tables are tabs** [C]. One row under the strip, on the map and on every
+    table, in one order: plan, trains, weeks, kits, Congress, minutes. Each tab has a
+    symbol, a word and its key, 1 to 6. The same tab, the same key, or Escape
+    closes the table. Only one is open. A controller opens the tables from the radial
+    menu and turns them with its shoulders. A table is as wide as its matter: where that leaves the map
+    in sight, a click on the map goes there.
+19. **A number on a tab means something there waits for this player**, with the triangle,
+    and the hint says what. A tab without work has no number.
+20. **A shortage is drawn as a chain**: the cause on the left in red, the people on the
+    right in a frame, each link a symbol, a number and a word. Three to five links.
 
 ## States
 | State | Look |
@@ -73,6 +84,12 @@ railways, this setting or our systems. So:
 | Pressed | The plate sinks onto its edge |
 | Chosen | Ink and paper change places, no edge, a tick |
 | Cannot be used | Dashed outline, no fill |
+
+A sign takes the ink of its plate (`currentColor`), and what is cut out of it takes the
+ground of its plate (`--under`). A plate that changes its ground sets `--under` in the same
+rule. Nothing else may colour a sign: `tests/ui/hover.test.ts` reads the style sheet for
+it. A tooltip opens only after the pointer has moved, and stays while the
+pointer crosses the gap to it.
 
 ## Four sizes
 The unit `--u` is one pixel in a window of 1280 by 720 and grows with the window.
@@ -111,6 +128,7 @@ that carry no meaning.
 | Plate | `press` | An action |
 | Way | `press` with `goes` | Opens another place |
 | Goal | `goal` | The one main action, lower right |
+| Main plate | `press` with kind `main` | The one thing a side panel is for, lower right |
 | Way out | `away` | Back, Close, lower left |
 | Picks | `picks` | Two to five named things |
 | List | `lister` | Six or more named things |
@@ -124,10 +142,13 @@ that carry no meaning.
 | Needs attention | `attention` in `guide.ts` | Up to three ways to where it hurts |
 | First look | `views/place.ts` | The panel of rule 7 |
 | Lens | `buildPanel` in `views/build.ts` | What an entry of the bar offers |
+| Side panel | `side`, `head`, `part`, `row`, `fact`, `trouble`, `ends` in `views/sides.ts` | Every side panel is made of these |
+| Remedy | `remedyTiles` in `views/remedies.ts` | What can be done: what it changes, before and after, and what it costs |
+| Tab | `views/tabs.ts` | Rule 18 |
 | Card of a term | `tips.ts` | Rule 13 |
 
 ## Every use of `setting()` today, and what it becomes
-Done: the setup screen, the room, the year of the plan and a building's use. All others wait for the owner's word.
+Done on 2027-01-02: every row but those of the menus and the Congress. Those follow.
 
 | Where | Setting | Becomes |
 |---|---|---|
@@ -184,27 +205,27 @@ to draw; the name after it says what the picture is.
   (sacks on a slab), common kitchen (bowl), canteen (plate), creche (adult and
   child), housing (homes), lined watercourse (fields), school workshop
   (blackboard), jig shop (wheel), works (chimney and saw roof), recharge well
-  (drop, until drawn: **well**), siding and passing loop (second track), **second
-  track**, **bridge**, **dock** (crane), **clinic**, **power**, **mine**.
+  (well head), siding and passing loop (second track), **second
+  track**, **bridge**, dock (crane), clinic, power, mine.
 - **People**: women, men, delegations (a table), track gang, unloading crew, care,
-  **field crew** (hoe), **train crew** (cap and lamp), **fitter** (spanner),
-  **instructor** (pointer), **household with land**, **landless labourer**,
-  **seasonal worker** (bundle), **worker of the informal settlements**.
+  field crew (hoe), train crew (cap and lamp), fitter (spanner),
+  instructor (pointer), household with land, landless labourer,
+  seasonal worker (bundle), worker of the informal settlements.
 - **Work**: work at home, shifts (clock), lay track, take down (pick), class
-  (blackboard), cook (bowl), **sow**, **harvest** (sickle blade in wheat),
+  (blackboard), cook (bowl), **sow**, harvest (sickle blade in wheat),
   **weigh**, **load by hand** and **unload by hand** (sack up, sack down), **cover
   the stacks**, **repair**.
 - **Trains**: one wagon for its load: grain, kit, goods, coach. **Mixed train**,
   **local train**.
 - **Alerts**: short (triangle), stopped (octagon), weather (cloud), request
   (speech), by order (stamp), train held (stopped over wagon), **full** (wagon
-  heaped over), **idle** (wheel with a bar), **limit** (drop at a line), **line
-  closed**, **armed band**.
+  heaped over), idle (wheel with a bar), limit (drop at a line), line
+  closed, **armed band**.
 - **Actions**: back, done, comes in, goes out, send a request, build (the
-  building), take down, **sign**, **vote**, **appeal**, **propose**, **pause**,
-  **move**, **limit**, **rest**.
-- **Time and weather**: round (a quarter of a disc), rain, **heat**, **fog**,
-  **flood on the line**.
+  building), take down, sign, **vote**, appeal, **propose**, pause,
+  **move**, limit, **rest**.
+- **Time and weather**: round (a quarter of a disc), rain, heat, fog,
+  flood on the line.
 
 ## Before you call a screen done
 Take a screenshot at 1280 by 720. Look at it for five seconds. Write down the

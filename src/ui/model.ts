@@ -208,6 +208,9 @@ export function openingModel(seat: SeatId | null = null): Model {
   };
 }
 
+/** The name the focus of a page or panel is remembered by. */
+export const placeOf = (m: Model): string => { const p = m.panels[m.panels.length - 1]; return p ? `${m.screen}/${m.panels.length}:${p.kind}` : m.screen; };
+
 /** A command from this seat, for the round it is looking at. */
 export function command<A extends Act>(env: Game, act: A): Command {
   return { seat: env.seat ?? (0 as SeatId), round: env.state.clock.round, ...act } as Command;
