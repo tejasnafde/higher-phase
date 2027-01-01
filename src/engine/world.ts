@@ -3,7 +3,7 @@
 import type { Block } from './block';
 import type { Graph } from './carriage';
 import type { Supplies } from './grant';
-import type { Mail } from './post';
+import type { Mail, Postings } from './post';
 
 /** The things a claim can take, by number, in every region. First what passes with the round, then the sixteen goods in the yard. */
 export const MINUTES = 0; // 0 to 7: minutes of the eight groups
@@ -127,6 +127,7 @@ export interface Game {
   block: Block;
   world: World;
   mail: Mail;
+  postings: Postings;
   events: EngineEvent[];
   /** Room on the tracks came free, and the standing queue has not had its turn. */
   freed: boolean;
