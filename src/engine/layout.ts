@@ -25,7 +25,7 @@ export const TABLES: Table[] = [
   ['stock', 'S', R * G, 'region x good', `in the yard 2w <= ${KG}; kept back and left out of the books 2w <= ${KG}; promised to a load, pledge or site 2w <= ${KG}; reserve, for rank 1 alone 2w <= ${KG}`],
   ['ledger', 'S', G, 'good', `opened, made, used, eaten, spoiled, lost, salvaged, on the way x8 2w <= ${WORLD}`],
   // works
-  ['ran', 'W', R * W, 'region x kind', 'line-days run <= 1e8; what refused the rest <= 64'],
+  ['ran', 'W', R * W, 'region x kind', 'line-days run <= 1e8; what refused the rest <= 64; rounds it has waited <= 1000'],
   // building and moving
   ['lot', 'B', R * W * 2 * 4, 'region x kind x way x 4 places', `lines running; lines shut <= 1e6; repair <= 1000; rounds run <= 1000; taught by <= ${ID}`],
   ['kit', 'B', R * W, 'region x kind', 'kits waiting; of these promised to a site <= 1e6'],

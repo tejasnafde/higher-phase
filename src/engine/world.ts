@@ -70,6 +70,8 @@ export interface WorkData {
   makes?: readonly (readonly [good: number, kg: number])[];
   /** Work by hand for what the named work was refused. Its units are not its own. */
   instead?: string;
+  /** Its row of `ran` in the region, 0 to 31. */
+  kind: number;
 }
 
 /** What nature does, as a row set by hand. */
@@ -217,6 +219,8 @@ export function buildWorld(data: WorldData): World {
     const { at: _, ...rest } = w;
     return { ...rest, region: r, takes: pairs(w.takes ?? [], r), instead };
   });
+  numbers(works.map((w) => `${w.region} ${w.kind}`));
+  if (works.some((w) => !(w.kind >= 0 && w.kind < SIZE.W))) throw new Stop('a kind of works is 0 to 31');
   const line = numbers(stretches.map((s) => s.name));
   const blows = (data.blows ?? []).map((b): Blow => ('stretch' in b ? { ...b, stretch: line[b.stretch] ?? never(b.stretch) } : { round: b.round, region: region(b.at), good: b.good, kg: b.kg }));
   function never(name: string): never { throw new Stop(`there is no stretch ${name}`); }

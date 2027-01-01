@@ -3,14 +3,14 @@
 Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`. Do not edit by hand. The rules stand in `ENGINE.md`.
 
 ## Tables
-74 tables, 2,431,184 whole numbers, 9.72 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
+74 tables, 2,441,264 whole numbers, 9.77 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
 
 | Table | Owner | One row for each | Rows | Cells | Fields |
 |---|---|---|---|---|---|
 | head | the frame | world | 1 | 64 | version; seed; round; tick; next turn (close, open, play); speed; bot point; commands accepted; won in round; lost in round; free rows x20; spare x34 <= 2e9 |
 | stock | Stores | region x good | 5,040 | 40,320 | in the yard 2w <= 2e12; kept back and left out of the books 2w <= 2e12; promised to a load, pledge or site 2w <= 2e12; reserve, for rank 1 alone 2w <= 2e12 |
 | ledger | Stores | good | 16 | 256 | opened, made, used, eaten, spoiled, lost, salvaged, on the way x8 2w <= 8e15 |
-| ran | Works | region x kind | 10,080 | 20,160 | line-days run <= 1e8; what refused the rest <= 64 |
+| ran | Works | region x kind | 10,080 | 30,240 | line-days run <= 1e8; what refused the rest <= 64; rounds it has waited <= 1000 |
 | lot | Building, moving | region x kind x way x 4 places | 80,640 | 403,200 | lines running; lines shut <= 1e6; repair <= 1000; rounds run <= 1000; taught by <= 2e9 |
 | kit | Building, moving | region x kind | 10,080 | 20,160 | kits waiting; of these promised to a site <= 1e6 |
 | project | Building, moving | row | 4,096 | 102,400 | region; kind; way; lines; plant taken from (region, kind, way, place); repair; stage; due; meeting; order; four answers as bits; state; load <= 2e9; goods brought x4 2w <= 2e12; minutes done 2w <= 2.7e13; minutes needed 2w <= 2.7e13 |
