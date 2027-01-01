@@ -15,7 +15,7 @@ const fitterRides = (sim: Sim): Step => {
   const o = sim.state.orders[ORDER.instructor]!;
   return { seat: works, act: { type: 'setOrder', order: ORDER.instructor, terms: { ...o.terms, byRound: [fx(1), fx(1), fx(1), fx(0)] } as never } };
 };
-/** Eight loads are enough where most of the Harbour eats from one kitchen. */
+/** Eight loads are enough where most of Mumbai eats from one kitchen. */
 export const kitchenRoute: Route = {
   0: () => [
     { seat: plain, act: grain(2, 2, 2, 2) }, signed, openStore,

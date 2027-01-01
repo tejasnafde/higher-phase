@@ -21,7 +21,7 @@ import { MapPlayer } from './map-player';
 
 const play = (key = 'opening', seat: SeatId = SEAT.plain): MapPlayer => new MapPlayer(key, seat);
 const game = (p: MapPlayer): Game => { const e = p.env; if (!inGame(e)) throw new Error('No game'); return e; };
-/** The Plain's second piece of work: the siding was the first. */
+/** Punjab's second piece of work: the siding was the first. */
 const railhead = { kind: 'project', project: 1 as ProjectId } as const;
 
 describe('the open map', () => {
@@ -256,11 +256,11 @@ describe('line', () => {
     const at = p.cellAt(GROUND.harbour, 20, 10);
     p.move(at);
     expect(lies(p).reasons.length).toBeGreaterThan(0);
-    expect(p.text).toMatch(/The Harbour decides here/);
+    expect(p.text).toMatch(/Mumbai decides here/);
     expect(p.text).not.toMatch(/It starts here/);
     p.click(at);
     expect(p.model.panels).toEqual([]);
-    expect(p.model.notice).toBe('The Harbour decides here.');
+    expect(p.model.notice).toBe('Mumbai decides here.');
   });
   it('is red where the simulation itself would not take it', () => {
     const p = new MapPlayer('opening', SEAT.plain, undefined, { sim: { ...simApi, previewWorks: (state, scenario, draft) => { const r = simApi.previewWorks!(state, scenario, draft); return { ...r, projects: r.projects.slice(0, -1) }; } } });
@@ -355,7 +355,7 @@ describe('a project', () => {
     const sent = p.press(`ask:${SEAT.works}:${GOOD.steelwork}`).adopt();
     expect(sent).toMatchObject([{ type: 'askForGoods', project: 1, from: SEAT.works, good: GOOD.steelwork }]);
     const works = play('stalled', SEAT.works);
-    expect(alertsOf(game(works)).map((a) => a.words)).toContainEqual(expect.stringMatching(/The Plain asks you for 0\.9 loads of steelwork/));
+    expect(alertsOf(game(works)).map((a) => a.words)).toContainEqual(expect.stringMatching(/Punjab asks you for 0\.9 loads of steelwork/));
   });
   it('that lies only on the desk is changed and taken off there', () => {
     const p = play().ring('Stores').give({ type: 'confirm' }).press('lay');
@@ -385,7 +385,7 @@ describe('alerts', () => {
     }
   });
   it('begin at the opening with the trouble of today, then what may come over one\'s own loads, then who goes hungry elsewhere', () => {
-    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.', expect.stringMatching(/^Round II: /), 'The Harbour: 1 share of meals short in year 2, round I']);
+    expect(alertsOf(game(play())).map((a) => a.words)).toEqual(['Ten loads are scheduled. Eight can leave.', expect.stringMatching(/^Round II: /), 'Mumbai: 1 share of meals short in year 2, round I']);
     expect(alertsOf(game(play()))[0]).toMatchObject({ kind: 'full', urgency: 'now', at: { kind: 'site', site: SITE.mandi } });
   });
   it('name the project that stands still, the train that is held, and the building without a crew', () => {

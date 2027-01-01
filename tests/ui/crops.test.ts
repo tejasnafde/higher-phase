@@ -64,7 +64,7 @@ it('a kit says why it was sent to a railhead or kept back from it', () => {
     return p.text;
   };
   const because = { decidedBy: 'unmetNeeds', row: 'needsMissed', difference: fx(3) } as const;
-  expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: true, because })).toMatch(/The kit goes to the railhead that The Plain is building\. Over the rest of the game 3 fewer shares of meals would be missing\./);
-  expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: false, because })).toMatch(/The kit was not sent to the railhead that The Plain is building, because 3 more shares of meals would be missing by the end of the game\./);
+  expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: true, because })).toMatch(/The kit goes to the railhead that Punjab is building\. Over the rest of the game 3 fewer shares of meals would be missing\./);
+  expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: false, because })).toMatch(/The kit was not sent to the railhead that Punjab is building, because 3 more shares of meals would be missing by the end of the game\./);
   expect(said({ decidedBy: 'kit', railhead: SITE.mandi, sent: false, because: { decidedBy: 'linePriority', row: 'longestWeek', difference: fx(2) } })).toMatch(/working weeks would go 2 shifts over the agreed limit/);
 });

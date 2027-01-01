@@ -682,7 +682,7 @@
 
 /* After a look at all of them. */
 .plan .dock .tiles > div { grid-template-columns: 1fr; padding: 0; } .plan .kits { min-width: 0; }
-.ui .places thead th:first-child, .ui .places tbody th { width: calc(178 * var(--u)); } .ui .lives tbody th { min-width: calc(210 * var(--u)); }
+.ui .places thead th:first-child, .ui .places tbody th { width: calc(178 * var(--u)); } .ui .lives tbody th { min-width: calc(170 * var(--u)); } .ui .record.side .lives :is(th, td) { padding-right: calc(4 * var(--u)); } .ui .record.side .lives td { white-space: nowrap; } .ui .record.side .lives thead th { white-space: normal; vertical-align: bottom; }
 .weektable thead th:first-child { width: calc(250 * var(--u)); } .weektable .sex { white-space: nowrap; }
 .worse-off { display: grid; grid-template-columns: 1fr 1fr; gap: 3px calc(20 * var(--u)); } .worse-off li { display: flex; align-items: center; gap: 5px; line-height: 1.1; } .worse-off .pic { width: calc(22 * var(--u)); height: calc(22 * var(--u)); flex: none; } .worse-off span { flex: 1; } .worse-off b { color: var(--red); } .ui .worse-off small { white-space: nowrap; } .record .then { padding-top: 0; }
 .ui.over .leaf:has(.wide) { top: calc(var(--strip) + var(--tabs)); }

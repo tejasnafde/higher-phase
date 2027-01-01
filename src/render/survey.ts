@@ -147,7 +147,7 @@ void main() {
   // Inks of the crops: ripe wheat, straw that is cut, berseem and trees, bare earth. Neighbours sow alike.
   float share = fract(lot.x * 0.62 + smoothstep(0.25, 0.75, patch_.b) * 0.38);
   vec3 crop = mix(vec3(0.76, 0.445, 0.105), vec3(0.88, 0.575, 0.19), lot.y);
-  // By the canals of the Plain it is what its council has planted; on the dry land what the rain brings up.
+  // By the canals of Punjab it is what its council has planted; on the dry land what the rain brings up.
   if (inset < 0.5) share_ = coast > 0.5 ? vec3(0.9, 0.0, 0.1) : vec3(uYear.y * irrigated, mix(0.75, uYear.z, irrigated), mix(1.0, uYear.w, irrigated));
   float own_ = fract(lot.x * 7.77 + lot.y * 3.1);
   float kind = share < mix(0.05, 0.17, tilled) ? 3.0 : share < mix(0.2, 0.23, tilled) ? 2.0 : share < mix(0.55, 0.4, tilled) ? 1.0 : 0.0;

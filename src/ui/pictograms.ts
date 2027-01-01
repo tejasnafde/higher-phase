@@ -11,7 +11,7 @@ export const SIGN_NAMES = {
   kit: 'Machine kit',
   steel: 'Steel',
   timetable: 'Timetable',
-  gang: 'Track gang',
+  gang: 'Track crews',
   crew: 'Unloading crew',
   seed: 'Seed',
   meals: 'Meals',

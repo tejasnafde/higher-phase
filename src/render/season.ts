@@ -163,13 +163,13 @@ const v3 = (c: Colour): string => `vec3(${c.map((v) => v.toFixed(4)).join(', ')}
 const f = (v: number): string => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 const surface = (s: Surface): string => `vec2(${f(SURFACE[s].layer)}, ${f(SURFACE[s].size)})`;
 const C = COLOURS;
-/** The same for the shaders. uYear: place in the year, and the shares of paddy, row crops and wheat on the Plain. */
+/** The same for the shaders. uYear: place in the year, and the shares of paddy, row crops and wheat in Punjab. */
 export const SEASON_GLSL = /* glsl */ `
 uniform vec4 uYear;
 uniform vec3 uMean;
 uniform float uLush;
 uniform float uAlone;
-// The council of the Plain decides for the Plain. South of it the rains bring millet and maize, and the coast has had its paddy always.
+// The council of Punjab decides for Punjab. South of it the rains bring millet and maize, and the coast has had its paddy always.
 vec3 sharesAt(vec2 at) { return uAlone > 0.5 ? uYear.yzw : at.y > 6400.0 ? vec3(0.9, 0.0, 0.1) : at.y < -3400.0 && at.x < 2700.0 ? uYear.yzw : vec3(0.0, 1.0, 1.0); }
 // What stands on a field, and how far it has grown.
 vec2 standing(float h, float kind, float at, vec3 share) {

@@ -29,7 +29,7 @@ import { orderPanel, receiptPanel } from './panels';
 import { lay, stepped, swap } from './parts';
 import { ends, fact, head, key, note, part, row, side, trouble } from './sides';
 import { reserveRow, runRow } from './plan';
-import { buildingCard, flow, kindOf, plotCard, storedAt, workers } from './place';
+import { buildingCard, flow, kindUnder, plotCard, storedAt, workers } from './place';
 import { rotaPanel, tooLong } from './weeks';
 import { outlooks, shutBy, shutFor } from '../outlook';
 import { stretchesOf } from '../asks';
@@ -69,7 +69,7 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
   const top = stock[0];
   const loads = ground && main && w.works ? loadingOf(env.scenario, w.works, ground.id) : null;
   let y = 0;
-  return side(`site:${id}`, 'thing', head(siteSign(env.scenario, id), s.name, [`${kindOf(env, id)}, ${regionName(env, s.region)}`, foreign(env, env.state.regions[s.region]!.seat)],
+  return side(`site:${id}`, 'thing', head(siteSign(env.scenario, id), s.name, [[kindUnder(env, id, s.name), regionName(env, s.region)].filter((x) => x !== null).join(', '), foreign(env, env.state.regions[s.region]!.seat)],
     top ? key(top.much, `${top.name} in store`) : s.reserves.length > 0 ? key('0', 'in store') : loads !== null ? key(fig(loads), 'loads a round') : null),
     stock.length > 1 ? flow(['In store', stock]) : null,
     runs.length > 0 || kept.length > 0 ? h('table.kind', null, h('thead', null, h('tr', null, h('th', { colspan: 2, 'data-t': 'work' }, 'Work, times done'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, ''))),
@@ -336,7 +336,7 @@ function region(env: Game, id: number, on: string | null): VNode {
   const seat = env.scenario.seats[env.state.regions[id]!.seat]!;
   const gifts = giftsOf(env.scenario, seat);
   return side(`region:${id}`, 'thing', head(regionSign(env.scenario, env.state, id), r.name, foreign(env, seat.id), note(...gifts.map((g) => h('span.gift', null, sign(g), SIGN_NAMES[g])))), h('p', null, `${seat.gives} ${seat.contradiction}`),
-    h('div.rows', null, ...env.scenario.sites.filter((s) => s.region === id).map((s, n) => goTo(siteSign(env.scenario, s.id), s.name, `site:${s.id}`, n, { kind: 'site', site: s.id }, on, kindOf(env, s.id)))), ends(on));
+    h('div.rows', null, ...env.scenario.sites.filter((s) => s.region === id).map((s, n) => goTo(siteSign(env.scenario, s.id), s.name, `site:${s.id}`, n, { kind: 'site', site: s.id }, on, kindUnder(env, s.id, s.name) ?? undefined))), ends(on));
 }
 
 /** What a district can load against what is booked there, and the ways out. */

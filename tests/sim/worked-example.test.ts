@@ -21,7 +21,7 @@ describe('the worked example: its own arithmetic', () => {
     expect(JSON.parse(JSON.stringify(steps))).toEqual(steps);
   });
 
-  it('balances the double entry against the Harbour\'s stores', () => {
+  it('balances the double entry against Mumbai\'s stores', () => {
     const { harbour } = expected.openingGrain;
     const arrived = sum(expected.receipts.flatMap((r) => [r.received, r.receivedLate]));
     // Three rounds of cooking at home and the fitting round, then the kitchen's first round and two more.

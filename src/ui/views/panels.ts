@@ -194,8 +194,8 @@ export function powerPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'power
 /** A command on the desk in one line. */
 export function actLine(env: Game, c: PlanningAct): string {
   switch (c.type) {
-    case 'setFinalUse': return `${goodName(env, c.good)} at ${regionName(env, c.region)}: ${fig(c.perRound)} a round`;
-    case 'setFloor': return `${goodName(env, c.good)} at ${regionName(env, c.region)}: at least ${fig(c.perRound)} a round, before any other use`;
+    case 'setFinalUse': return `${goodName(env, c.good)} in ${regionName(env, c.region)}: ${fig(c.perRound)} a round`;
+    case 'setFloor': return `${goodName(env, c.good)} in ${regionName(env, c.region)}: at least ${fig(c.perRound)} a round, before any other use`;
     case 'setLimit': return c.limit.kind === 'week' ? `${groupName(env, c.limit.group)}: ${c.remove ? 'no limit on assigned shifts' : `no more than ${fig(c.limit.shifts)} assigned shifts`}` : 'A limit of the plan';
     case 'setReserve': return `${siteName(env, c.site)} holds back ${goods(env, c.amount, c.good)}`;
     case 'setRuns': return `${env.scenario.processes[c.process]!.name}: ${c.byRound.map(fig).join(', ')}`;
@@ -212,7 +212,7 @@ export function actLine(env: Game, c: PlanningAct): string {
     case 'setTechnique': return `${siteName(env, c.site)}: ${techniqueName(env, c.technique)}`;
     case 'setGovernance': return `How ${siteName(env, c.site)} is run`;
     case 'setSocialProduct': return 'How the social product is divided';
-    case 'freeGood': return `${goodName(env, c.good)} at ${regionName(env, c.region)}: ${c.free ? 'free to all' : 'shared by work done'}`;
+    case 'freeGood': return `${goodName(env, c.good)} in ${regionName(env, c.region)}: ${c.free ? 'free to all' : 'shared by work done'}`;
     case 'placeBuilding': return `${buildingName(env, c.building)}: ${c.start ? 'work begins' : 'marked out'}`;
     case 'placeLineWork': return `${env.scenario.map?.lineWorks[c.work]?.name ?? ''}${c.place.kind === 'stretch' ? `, ${stretchName(env, c.place.stretch)}` : ''}: ${c.start ? 'work begins' : 'marked out'}`;
     case 'startProject': return `Start work on ${projectName(env, c.project)}`;

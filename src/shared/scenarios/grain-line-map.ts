@@ -1,7 +1,7 @@
 // The ground of the Punjab to Mumbai scenario, its lines, and what can be
 // built there. Places and stated lengths are from docs/research/09, sections 2,
-// 6 and 8. One ground stands for its whole area: the Plain's for five districts
-// of the Malwa, the Harbour's for the Mumbai and Thane rationing area. So a
+// 6 and 8. One ground stands for its whole area: Punjab's for five districts
+// of the Malwa, Mumbai's for the Mumbai and Thane rationing area. So a
 // building here stands for a block of such buildings, and the layouts are drawn
 // for play, not surveyed. Distances between the grounds are folded together;
 // the true ones are in StretchDef.km.
@@ -40,12 +40,12 @@ const loading = (slots: number): Fixed => fx(slots);
 
 /** Ground, plots, lines and catalogue. */
 export const grainLineMap: MapDef = {
-  // The Plain: canal in the north, the line across the middle with the mandi on
-  // it, villages south of the road. The Harbour: water to the east, the dock
+  // Punjab: canal in the north, the line across the middle with the mandi on
+  // it, villages south of the road. Mumbai: water to the east, the dock
   // and its line, the old mill land, dense housing to the west.
   grounds: [
     {
-      id: GROUND.plain, key: 'plain', name: 'The Malwa', region: REGION.plain, at: { x: -5100, y: 10000 }, cell: 100, loading: loading(2),
+      id: GROUND.plain, key: 'plain', name: 'Punjab', region: REGION.plain, at: { x: -5100, y: 10000 }, cell: 100, loading: loading(2),
       rows: [
         'ffffffffffffffffffffffffffffffff',
         'ffffffffffffffffffffffffffffffff',
@@ -70,7 +70,7 @@ export const grainLineMap: MapDef = {
       ],
     },
     {
-      id: GROUND.harbour, key: 'harbour', name: 'The port and the mill district', region: REGION.harbour, at: { x: -6600, y: -11000 }, cell: 100, loading: loading(4),
+      id: GROUND.harbour, key: 'harbour', name: 'Mumbai', region: REGION.harbour, at: { x: -6600, y: -11000 }, cell: 100, loading: loading(4),
       rows: [
         'hhhhhhhhhhhhhhrhhhhlhhhhhhwwwwww',
         'hhhhhhhhhhhhhhrhhhhlhhhhhhwwwwww',
@@ -147,22 +147,22 @@ export const grainLineMap: MapDef = {
   ],
 
   plots: [
-    { id: PLOT.mandiYard, key: 'mandiYard', name: 'Mandi yard, Sangrur', ground: GROUND.plain, site: SITE.mandi, x: 10, y: 10, w: 12, d: 3, holder: { kind: 'public', group: null }, serves: [GROUP.labourers, GROUP.migrants], yields: [] },
-    { id: PLOT.besideMandi, key: 'besideMandi', name: 'Ground beside the mandi', ground: GROUND.plain, site: SITE.mandi, x: 1, y: 10, w: 9, d: 3, holder: { kind: 'cooperative', group: GROUP.owners }, serves: [GROUP.migrants], yields: [] },
+    { id: PLOT.mandiYard, key: 'mandiYard', name: 'Grain market yard, Sangrur', ground: GROUND.plain, site: SITE.mandi, x: 10, y: 10, w: 12, d: 3, holder: { kind: 'public', group: null }, serves: [GROUP.labourers, GROUP.migrants], yields: [] },
+    { id: PLOT.besideMandi, key: 'besideMandi', name: 'Ground beside the grain market', ground: GROUND.plain, site: SITE.mandi, x: 1, y: 10, w: 9, d: 3, holder: { kind: 'cooperative', group: GROUP.owners }, serves: [GROUP.migrants], yields: [] },
     { id: PLOT.seedStore, key: 'seedStore', name: 'Seed store', ground: GROUND.plain, site: SITE.seedStore, x: 24, y: 14, w: 5, d: 3, holder: { kind: 'cooperative', group: GROUP.owners }, serves: [], yields: [] },
     { id: PLOT.villageEdge, key: 'villageEdge', name: 'Village edge, Moga', ground: GROUND.plain, site: SITE.villages, x: 8, y: 14, w: 6, d: 3, holder: { kind: 'public', group: null }, serves: [GROUP.owners], yields: [] },
     { id: PLOT.labourersQuarter, key: 'labourersQuarter', name: 'The labourers\' quarter, Bathinda', ground: GROUND.plain, site: SITE.villages, x: 15, y: 14, w: 6, d: 3, holder: { kind: 'households', group: GROUP.labourers }, serves: [GROUP.labourers], yields: [] },
     { id: PLOT.commonLand, key: 'commonLand', name: 'Village common land, Malerkotla', ground: GROUND.plain, site: SITE.canalAndWells, x: 8, y: 17, w: 6, d: 2, holder: { kind: 'commons', group: GROUP.labourers }, serves: [GROUP.labourers], yields: [] },
     { id: PLOT.canalSide, key: 'canalSide', name: 'Fields by the canal, Sri Muktsar Sahib', ground: GROUND.plain, site: SITE.canalAndWells, x: 10, y: 3, w: 16, d: 2, holder: { kind: 'households', group: GROUP.owners }, serves: [GROUP.owners], yields: [{ site: SITE.fields, process: PROCESS.sowWheat, runs: fx(0.01) }] },
     { id: PLOT.dockside, key: 'dockside', name: 'Dockside', ground: GROUND.harbour, site: SITE.docks, x: 20, y: 4, w: 6, d: 12, holder: { kind: 'public', group: null }, serves: [GROUP.dockers], yields: [] },
-    { id: PLOT.borivali, key: 'borivali', name: 'Borivali depot', ground: GROUND.harbour, site: SITE.borivali, x: 8, y: 13, w: 6, d: 5, holder: { kind: 'public', group: null }, serves: [], yields: [] },
+    { id: PLOT.borivali, key: 'borivali', name: 'Grain depot, Borivali', ground: GROUND.harbour, site: SITE.borivali, x: 8, y: 13, w: 6, d: 5, holder: { kind: 'public', group: null }, serves: [], yields: [] },
     { id: PLOT.laneGround, key: 'laneGround', name: 'Ground between the lanes', ground: GROUND.harbour, site: SITE.harbourHomes, x: 2, y: 11, w: 6, d: 2, holder: { kind: 'households', group: GROUP.settlement }, serves: [GROUP.settlement], yields: [] },
     { id: PLOT.dockersGround, key: 'dockersGround', name: 'Ground by the dock lines', ground: GROUND.harbour, site: SITE.harbourHomes, x: 15, y: 4, w: 4, d: 5, holder: { kind: 'public', group: null }, serves: [GROUP.dockers, GROUP.instructors], yields: [] },
     { id: PLOT.millLand, key: 'millLand', name: 'Old mill land', ground: GROUND.harbour, site: SITE.millLand, x: 8, y: 3, w: 6, d: 6, holder: { kind: 'public', group: null }, serves: [GROUP.settlement, GROUP.dockers], yields: [] },
     { id: PLOT.schoolGround, key: 'schoolGround', name: 'Dock school', ground: GROUND.harbour, site: SITE.dockSchool, x: 15, y: 11, w: 4, d: 5, holder: { kind: 'public', group: null }, serves: [GROUP.instructors], yields: [] },
-    { id: PLOT.worksYard, key: 'worksYard', name: 'Works yard', ground: GROUND.works, site: SITE.kitShop, x: 6, y: 5, w: 12, d: 3, holder: { kind: 'public', group: null }, serves: [GROUP.engineers], yields: [] },
+    { id: PLOT.worksYard, key: 'worksYard', name: 'Factory yard, Faridabad', ground: GROUND.works, site: SITE.kitShop, x: 6, y: 5, w: 12, d: 3, holder: { kind: 'public', group: null }, serves: [GROUP.engineers], yields: [] },
     { id: PLOT.worksCanteen, key: 'worksCanteen', name: 'Canteen ground', ground: GROUND.works, site: SITE.worksCanteen, x: 20, y: 9, w: 4, d: 4, holder: { kind: 'public', group: null }, serves: [GROUP.engineers, GROUP.worksCooks], yields: [] },
-    { id: PLOT.goodsYard, key: 'goodsYard', name: 'Goods yard', ground: GROUND.junction, site: SITE.yard, x: 10, y: 11, w: 13, d: 3, holder: { kind: 'public', group: null }, serves: [GROUP.trainCrews], yields: [] },
+    { id: PLOT.goodsYard, key: 'goodsYard', name: 'Goods yard, Rewari', ground: GROUND.junction, site: SITE.yard, x: 10, y: 11, w: 13, d: 3, holder: { kind: 'public', group: null }, serves: [GROUP.trainCrews], yields: [] },
     { id: PLOT.colony, key: 'colony', name: 'Railway colony', ground: GROUND.junction, site: SITE.colonyCanteen, x: 10, y: 15, w: 5, d: 2, holder: { kind: 'public', group: null }, serves: [GROUP.trainCrews, GROUP.colony], yields: [] },
   ],
 
@@ -180,7 +180,7 @@ export const grainLineMap: MapDef = {
     stretch(STRETCH.rewariMadar, PATH.trunkSouth, 'Rewari and Madar', 306, [{ x: -1600, y: -50 }, { x: -3600, y: -3200 }], 2, double),
     stretch(STRETCH.madarPalanpur, PATH.trunkSouth, 'Madar and Palanpur', 353, [{ x: -3600, y: -3200 }, { x: -4800, y: -6600 }], 2, double),
     // 1,504 less 127, 306 and 353.
-    stretch(STRETCH.palanpurPort, PATH.trunkSouth, 'Palanpur and the port', 718, [{ x: -4800, y: -6600 }, { x: -4650, y: -11000 }], 2, double),
+    stretch(STRETCH.palanpurPort, PATH.trunkSouth, 'Palanpur and Mumbai', 718, [{ x: -4800, y: -6600 }, { x: -4650, y: -11000 }], 2, double),
   ],
 
   buildingTypes: [
@@ -194,7 +194,7 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.commonKitchen, key: 'commonKitchen', name: 'Common kitchen', menu: 'kitchens', size: { w: 2, d: 2 },
-      note: 'Cooks for everyone living near it, so nobody there cooks at home. It uses less grain from the Plain.',
+      note: 'Cooks for everyone living near it, so nobody there cooks at home. It uses less grain from Punjab.',
       siteKinds: ['kitchen', 'homes'], touches: [besideRoad], most: 1, kit: oneKit, technique: TECHNIQUE.commonKitchen,
       stages: [groundwork([need(GOOD.masonry, 2)], 6), frame([need(GOOD.steelwork, 1)], 6), fitting],
       uses: [{ key: 'open', name: 'Cooking for the lanes', effects: [] }],
@@ -233,7 +233,7 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.housing, key: 'housing', name: 'Housing', menu: 'homes', size: { w: 2, d: 1 },
-      note: 'Rooms with water and washrooms. Beside the mandi it houses harvest workers, who now sleep in sheds.',
+      note: 'Rooms with water and washrooms. Beside the grain market it houses harvest workers, who now sleep in sheds.',
       siteKinds: ['homes', 'store'], touches: [], most: 3,
       stages: [groundwork([need(GOOD.masonry, 2)], 8), frame([need(GOOD.steelwork, 1)], 8)],
       uses: [{ key: 'open', name: 'Lived in', effects: [{ kind: 'houses', crews: fx(2) }, { kind: 'relieves', work: 'household', process: null, shifts: fx(2) }] }],
@@ -262,13 +262,13 @@ export const grainLineMap: MapDef = {
     }),
     building({
       id: BUILDING.jig, key: 'jig', name: 'Jig shop', menu: 'works', size: { w: 2, d: 1 }, buildable: false,
-      note: 'The Works keeps a kit to make the next ones with less labour. Whoever was promised that kit waits a year.',
+      note: 'Faridabad keeps a kit to make the next ones with less labour. Whoever was promised that kit waits a year.',
       siteKinds: ['works'], most: 1, kit: oneKit, technique: TECHNIQUE.jig,
       stages: [groundwork([need(GOOD.steelwork, 1)], 4), fitting], uses: [{ key: 'open', name: 'Building kits', effects: [] }],
     }),
     building({
       id: BUILDING.openPlinth, key: 'openPlinth', name: 'Open plinth', menu: 'stores', size: { w: 2, d: 2 }, buildable: false,
-      note: 'Sacks stacked on a raised floor under covers. The work done here is listed under the mandi.',
+      note: 'Sacks stacked on a raised floor under covers. The work done here is listed under the grain market.',
       siteKinds: ['store'], stages: [], uses: [{ key: 'open', name: 'Storing grain', effects: [] }],
     }),
   ],
@@ -286,7 +286,7 @@ export const grainLineMap: MapDef = {
     },
     {
       id: LINE_WORK.secondTrack, key: 'secondTrack', name: 'Second track', kind: 'secondTrack', minCells: 0, maxCells: 0, terrain: [], loading: FIXED_ZERO,
-      note: 'A second track along the whole stretch. It takes more steel than the Works can spare in these years.',
+      note: 'A second track along the whole stretch. It takes more steel than Faridabad can spare in these years.',
       stages: [groundwork([need(GOOD.masonry, 6)], 20, 3), { key: 'track', name: 'Laying track', goods: [need(GOOD.steelwork, 12)], shifts: [crews(20)], rounds: 3, season: [] }],
     },
     {

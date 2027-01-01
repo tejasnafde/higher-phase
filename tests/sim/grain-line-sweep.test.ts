@@ -60,7 +60,7 @@ describe.runIf(seeds.length > 0)('the grain line over many seeds', () => {
     expect(share(`careful, ${name}`, (seed) => game(seed, seat, ...people()))).toBeGreaterThanOrEqual(0.75);
   }, hour);
   it('a careful Plain with three bots wins by the railhead more than half the time', () => {
-    expect(share('careful, the Plain by the railhead', (seed) => game(seed, SEAT.plain, ...byRailhead()), (x) => railheadRound(x.sim) === 4)).toBeGreaterThan(0.5);
+    expect(share('careful, Punjab by the railhead', (seed) => game(seed, SEAT.plain, ...byRailhead()), (x) => railheadRound(x.sim) === 4)).toBeGreaterThan(0.5);
   }, hour);
   it.each(teams)('four people win more than half by %s', (name, route, also) => {
     expect(share(`four people, ${name}`, (seed) => play(s, seed, follow(route, also())))).toBeGreaterThan(0.5);

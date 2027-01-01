@@ -15,7 +15,7 @@ import { enterDemolish, select, take } from '../modes';
 import { buildingSign, goodSign, repeated, sign, SIGN_NAMES, siteSign, type Sign } from '../pictograms';
 import { EFFECT_SIGNS, groupSign, processSign } from '../signs';
 import { h, type Kid, type VNode } from '../vnode';
-import { fig, goodName, goods, groupName, list, plotName, plural, siteName, uncap } from '../words';
+import { fig, goodName, goods, groupName, list, plotName, plural, siteName, uncap, regionName } from '../words';
 import { lay } from './parts';
 import { head, key } from './sides';
 import { effectLine } from './things';
@@ -60,6 +60,8 @@ const KIND: Record<SiteKind, string> = {
   waterworks: 'Water for the fields', restoration: 'Land being restored', institute: 'Institute', office: 'Office', repairShop: 'Repair shop',
 };
 export const kindOf = (env: Game, site: SiteId): string => { const s = env.scenario.sites[site]!; return s.key === 'mandi' ? 'Grain market' : KIND[s.kind]; };
+/** The kind under a name, unless the name already says it: "Sangrur grain market" is not also a grain market. */
+export const kindUnder = (env: Game, site: SiteId, name: string): string | null => { const k = kindOf(env, site); return name.toLocaleLowerCase().includes(k.toLocaleLowerCase()) ? null : k; };
 
 /** Shifts that fill the bar. Two a day for a week is more than anyone works. */
 const LONG_WEEK = 14;
@@ -103,7 +105,7 @@ export function plotCard(env: Game, m: Model, p: PlotDef, foreign: VNode | null,
   const top = store[0];
   const number = t && t.booked > 0 ? key(`${fig(t.can)} of ${fig(t.booked)}`, t.out ? 'loads can leave this round' : 'loads can be handled this round', repeated('freight', t.can / 1000, (t.booked - t.can) / 1000), t.can < t.booked, 'loading')
     : top ? key(top.much, `${top.name} in store`, null) : null;
-  return h('div.panel.first', { key: `plot:${p.id}:first` }, head(siteSign(env.scenario, p.site), plotName(env, p.id), foreign ?? kindOf(env, p.site), number),
+  return h('div.panel.first', { key: `plot:${p.id}:first` }, head(siteSign(env.scenario, p.site), plotName(env, p.id), foreign ?? kindUnder(env, p.site, plotName(env, p.id)) ?? regionName(env, env.scenario.sites[p.site]!.region), number),
     flow(['Comes in', t?.ways[0] ?? []], ['In store', store], ['Goes out', t?.ways[1] ?? []]), workers(env, m, p.site, on), foreign ? null : builds(env, m, p, on), foot(on));
 }
 
