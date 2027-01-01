@@ -95,7 +95,7 @@ describe('the Congress of year two', () => {
   it('Punjab and Faridabad table their drafts, and Faridabad signs its own', () => {
     const s = sitting('drafts', SEAT.plain);
     const plain = new Player(corridor, s, SEAT.plain, 'congress');
-    plain.press('table').turnBy('custody', 1);
+    plain.press('table').press('custody:1');
     expect(plain.sent).toEqual([]);
     const tabled = plain.press('tabled').taken();
     expect(tabled.map(untitled)).toEqual(wanted('Congress: the shed', SEAT.plain).map(untitled));
@@ -110,7 +110,7 @@ describe('the Congress of year two', () => {
     const s = sitting('amendments', SEAT.harbour);
     drafts(s);
     const harbour = new Player(corridor, s, SEAT.harbour, 'congress');
-    harbour.press('amend:0').turnBy('custody', 1);
+    harbour.press('amend:0').press('custody:0');
     expect(harbour.sent).toEqual([]);
     const amendment = harbour.press('offer').taken();
     expect(amendment).toEqual(wanted('Congress: Mumbai amends', SEAT.harbour));

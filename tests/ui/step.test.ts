@@ -167,7 +167,7 @@ describe('Congress, promises and the clock', () => {
     expect(made(CONGRESS, 'compared', SEAT.harbour, 'congress').text).toMatch(/Longer weeks .*\+2 shifts a week Fitters, men/);
   });
   it('changes line in public, during a session', () => {
-    expect(made(CONGRESS, 'dispute', SEAT.harbour, 'congress').press('line').turnBy('line', 1).press('take').taken()).toMatchObject([{ type: 'changeLine' }]);
+    expect(made(CONGRESS, 'dispute', SEAT.harbour, 'congress').press('line').press('line:2').press('take').taken()).toMatchObject([{ type: 'changeLine' }]);
   });
   it('puts the hall aside to look at a place, and any press brings it back', () => {
     const p = made(CONGRESS, 'dispute', SEAT.harbour, 'congress').press('where');
