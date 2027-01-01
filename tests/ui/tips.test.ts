@@ -123,6 +123,10 @@ const tip = (at: string, more: Partial<Tip> = {}): Tip => ({ at, ref: at, pinned
 
 describe('a resting pointer', () => {
   const full = { rested: REST, away: 0 };
+  it('waits as long as the player set', () => {
+    expect(rest([], over(0, 'f:grain'), { rested: 0.5, away: 0 }, 1)).toEqual([]);
+    expect(rest([], over(0, 'f:grain'), { rested: 0.2, away: 0 }, 0.15).length).toBe(1);
+  });
   it('opens a tooltip after a moment, and another from a word in it', () => {
     expect(rest([], over(0, 'f:a'), { rested: REST - 0.01, away: 0 })).toEqual([]);
     const one = rest([], over(0, 'f:a'), full);

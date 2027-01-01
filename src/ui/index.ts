@@ -78,8 +78,12 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   // What was set in an earlier game holds from the first frame. A map without levels offers none.
   const kept = readSettings();
   model = { ...model, settings: { ...model.settings, ...kept.settings, quality: deps.renderer.setQuality ? kept.settings.quality ?? deps.renderer.quality ?? 'medium' : null }, setup: { ...model.setup, name: kept.name ?? model.setup.name } };
+  /** Another window is in front of this one. */
+  let behind = !document.hasFocus();
+  const front = (e: Event): void => { behind = e.type === 'blur'; if (model.settings.hush) applySettings(model.settings); };
+  for (const type of ['focus', 'blur'] as const) window.addEventListener(type, front);
   const applySettings = (s: Settings): void => {
-    for (const part of ['master', 'score', 'effects'] as const) deps.audio.setVolume(part, s[part] / 10);
+    for (const part of ['master', 'score', 'effects'] as const) deps.audio.setVolume(part, part === 'master' && s.hush && behind ? 0 : s[part] / 10);
     if (s.quality !== null) deps.renderer.setQuality?.(s.quality);
   };
   applySettings(model.settings);
@@ -449,7 +453,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     const over = spot === looked ? pointer.over : alike(env(), model, bridged(tipAt(cursor), cursor, [...host.querySelectorAll('.tip')].map(boxAt), NEAR + 1), page?.all ?? []);
     looked = spot;
     pointer = attend(pointer, over, cursor, model.tips, dt);
-    const tips = rest(model.tips, over, pointer);
+    const tips = rest(model.tips, over, pointer, model.settings.tipWait);
     if (tips === model.tips) return;
     const before = model;
     model = noticed(env(), before, { ...model, tips }, []);
@@ -594,6 +598,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     dispose() {
       disposed = true;
       window.removeEventListener('pagehide', closing);
+      for (const type of ['focus', 'blur'] as const) window.removeEventListener(type, front);
       lobby?.leave();
       leaveLobby();
       host.remove();

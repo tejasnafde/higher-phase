@@ -10,18 +10,21 @@ import { STEPS, type StepKey } from './terms';
 export const SETTINGS_TABS = ['game', 'display', 'sound', 'access'] as const;
 export type SettingsTab = typeof SETTINGS_TABS[number];
 
+/** Seconds the pointer rests before a tooltip opens. */
+export const TIP_WAITS: readonly number[] = [0.15, 0.35, 1];
+
 /** Quality is null where the map has no levels. */
 export const DEFAULTS: Settings = {
   autosave: 'round', keepSaves: 3, adviser: { done: false, heard: [] }, tell: { line: 'show', weather: 'show', harvest: 'show', request: 'show', forecast: 'show' },
   largeText: false, quality: null,
-  master: 8, score: 8, effects: 8,
-  stillness: false,
+  master: 8, score: 8, effects: 8, hush: false,
+  stillness: false, tipWait: 0.35,
 };
 const OF_TAB: Record<SettingsTab, readonly (keyof Settings)[]> = {
   game: ['autosave', 'keepSaves', 'adviser', 'tell'],
   display: ['largeText', 'quality'],
-  sound: ['master', 'score', 'effects'],
-  access: ['stillness'],
+  sound: ['master', 'score', 'effects', 'hush'],
+  access: ['stillness', 'tipWait'],
 };
 
 /** One tab as it was at first. The others stay. */
@@ -42,8 +45,8 @@ const READ: { [K in keyof Settings]: (v: unknown) => Settings[K] | undefined } =
   adviser: (v) => (typeof v !== 'object' || v === null ? undefined : { done: bag(v)['done'] === true, heard: Array.isArray(bag(v)['heard']) ? (bag(v)['heard'] as unknown[]).filter((k): k is StepKey => typeof k === 'string' && Object.hasOwn(STEPS, k)) : [] }),
   tell: (v) => (typeof v !== 'object' || v === null ? undefined : Object.fromEntries(NEWS_KINDS.map((k) => [k, among(TELLS)(bag(v)[k]) ?? DEFAULTS.tell[k]])) as Settings['tell']),
   largeText: yes, quality: among(LEVELS),
-  master: whole(0, 10), score: whole(0, 10), effects: whole(0, 10),
-  stillness: yes,
+  master: whole(0, 10), score: whole(0, 10), effects: whole(0, 10), hush: yes,
+  stillness: yes, tipWait: among(TIP_WAITS),
 };
 export function readEach(raw: unknown): Partial<Settings> {
   const all = bag(raw);

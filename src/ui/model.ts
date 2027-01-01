@@ -86,7 +86,11 @@ export interface Settings {
   /** Null where the map has no levels to choose from. */
   quality: RenderQuality | null;
   master: number; score: number; effects: number;
+  /** No sound while another window is in front. */
+  hush: boolean;
   stillness: boolean;
+  /** Seconds the pointer rests before a tooltip opens. */
+  tipWait: number;
 }
 
 export interface Model {

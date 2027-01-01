@@ -5,7 +5,7 @@
 @font-face { font-family: 'Golos Text'; src: url('./fonts/GolosText-Variable.ttf'); font-weight: 400 900; font-display: swap; }
 
 .ui-host {
-  --paper: #d8d8d0; --shade: #c6c7be; --ink: #11161c; --soft: #43484c; --red: #a3121a; --night: #11161c; --chalk: #e6e5dc; --dust: #a6aaa8; --lamp: #f2b544; --sound: #28603d; --key: #f4f2ea; --slate: #2f3b45;
+  --paper: #d8d8d0; --shade: #c6c7be; --ink: #11161c; --soft: #43484c; --red: #a3121a; --night: #11161c; --chalk: #e6e5dc; --dust: #a6aaa8; --lamp: #f2b544; --sound: #21634d; --key: #f4f2ea; --slate: #2f3b45;
   --table: 'PT Sans Narrow', 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Noto Sans Gurmukhi', 'Gurmukhi MN', 'Arial Narrow', sans-serif;
   --head: 'Golos Text', 'Noto Sans Devanagari', 'Kohinoor Devanagari', 'Noto Sans Gurmukhi', 'Gurmukhi MN', Arial, sans-serif;
   --hair: 1px solid var(--ink); --u: 1px; --strip: 66px; --say: 30px; --bar: 45px;

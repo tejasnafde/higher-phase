@@ -5,7 +5,7 @@ import { amount, picks, press, toggle, type Option } from '../controls';
 import { go, openPanel, type Env, type Model, type Result, type Settings } from '../model';
 import { NEWS_KINDS, TELLS, type NewsKind, type Tell } from '../news';
 import type { Sign } from '../pictograms';
-import { SETTINGS_TABS, type SettingsTab } from '../settings';
+import { SETTINGS_TABS, TIP_WAITS, type SettingsTab } from '../settings';
 import { h, type Kid, type VNode } from '../vnode';
 import { cap } from '../words';
 import { oneStepBack } from './menus';
@@ -44,8 +44,10 @@ export function settingsScreen(env: Env, m: Model, on: string | null): VNode {
         choose('Text size', 'text', [{ value: false, word: 'Normal' }, { value: true, word: 'Large' }], s.largeText, (largeText) => ({ largeText })),
         s.quality === null ? null : choose('Map quality', 'quality', (['low', 'medium', 'high'] as const).map((value) => ({ value, word: cap(value), hint: 'Lower it if the map stutters.' })), s.quality, (quality) => ({ quality })),
       ];
-      case 'sound': return [volume('Volume', 'master'), volume('Music', 'score'), volume('Sound effects', 'effects')];
-      case 'access': return [switched('Animation', 'still', !s.stillness, (v) => ({ stillness: !v }), 'Wind on the map and sliding panels.')];
+      case 'sound': return [volume('Volume', 'master'), volume('Music', 'score'), volume('Sound effects', 'effects'),
+        switched('Mute in the background', 'hush', s.hush, (hush) => ({ hush }), 'While another window is in front.')];
+      case 'access': return [switched('Animation', 'still', !s.stillness, (v) => ({ stillness: !v }), 'Wind on the map and sliding panels.'),
+        choose('Tooltips open', 'tip-wait', TIP_WAITS.map((value, n) => ({ value, word: ['Fast', 'Normal', 'Slow'][n]! })), s.tipWait, (tipWait) => ({ tipWait }), 'When the pointer rests on a thing.')];
     }
   };
   return h('section.sheet.page.tuning', { key: 'settings' }, h('div.main', null, caption('Settings'),

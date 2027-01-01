@@ -28,7 +28,7 @@ export function inks(): VNode {
     pat('unpaid', 7, 7, '#d8d8d0', h('path', { d: 'M-2 9L9 -2M-2 2L2 -2M5 9L9 5', stroke: ink, 'stroke-width': 3 })),
     pat('travel', 7, 7, '#d8d8d0', h('circle', { cx: 3.5, cy: 3.5, r: 1.5, fill: ink })),
     pat('study', 6, 6, '#f2b544', h('path', { d: 'M0 3H6', stroke: ink, 'stroke-width': 1.6 })),
-    pat('council', 9, 9, '#28603d', h('path', { d: 'M4.5 1.5V7.5M1.5 4.5H7.5', stroke: '#e6e5dc', 'stroke-width': 1.7 })),
+    pat('council', 9, 9, '#21634d', h('path', { d: 'M4.5 1.5V7.5M1.5 4.5H7.5', stroke: '#e6e5dc', 'stroke-width': 1.7 })),
     pat('land', 4, 4, '#262e34', h('path', { d: 'M0 2H4', stroke: '#313a40', 'stroke-width': 1 })),
   ));
 }

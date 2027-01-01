@@ -30,7 +30,7 @@ export interface Overlay { ink: Ink; piles: Pile[] }
 const RED = colour('#b8281c');
 const BLUE = colour('#2f6187');
 const OCHRE = colour('#d39a2c');
-const GREEN = colour('#5d7a3c');
+const GREEN = colour('#499768');
 const PAPER = colour('#ece0c4');
 const DARK = colour('#2b2a28');
 

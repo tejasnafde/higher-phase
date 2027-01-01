@@ -237,7 +237,7 @@ describe('settings on this machine', () => {
   };
   it('are read as they were written', () => {
     disk(null);
-    const settings = { master: 3, score: 0, effects: 10, largeText: true, stillness: true, quality: 'low' as const, autosave: 'year' as const, keepSaves: 5, tell: { line: 'pause' as const, weather: 'off' as const, harvest: 'show' as const, request: 'show' as const, forecast: 'off' as const }, adviser: { done: true, heard: ['figures' as const] } };
+    const settings = { master: 3, score: 0, effects: 10, largeText: true, stillness: true, hush: true, tipWait: 1, quality: 'low' as const, autosave: 'year' as const, keepSaves: 5, tell: { line: 'pause' as const, weather: 'off' as const, harvest: 'show' as const, request: 'show' as const, forecast: 'off' as const }, adviser: { done: true, heard: ['figures' as const] } };
     writeSettings(settings, 'Asha');
     expect(readSettings()).toEqual({ settings, name: 'Asha' });
   });
