@@ -38,8 +38,6 @@ checked on that day.
 
 ## Still weak
 - Saved games and settings are plain tables with an empty lower half.
-- Both scenarios are called "The Last Compulsory Delivery". The start screen
-  tells them apart by "1 of 2" and by the text above.
 - At 1100 px with large text the plan shows about half its rows at once and has
   to be scrolled.
 - Campaign, a day: two captions on the ring of 2058 run into each other ("the

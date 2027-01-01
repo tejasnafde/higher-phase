@@ -127,7 +127,7 @@ that carry no meaning.
 | Card of a term | `tips.ts` | Rule 13 |
 
 ## The way to a game
-Title, New game, Choose a scenario, Choose your place, and with friends the room.
+Title, New game, Scenarios, Choose your place, and with friends the room.
 Back is one step each time and keeps what was chosen. The title names no scenario.
 What is said of a scenario is read from its definition (`src/ui/scenario-facts.ts`).
 Its picture is `src/ui/pictures/<key>.jpg`, taken from our own map without the
@@ -135,6 +135,16 @@ names, which can change: `dev/map.html?shot=region` at 1280 by 572 (add
 `&scenario=corridor` for one without ground), with the material of the mesh called
 `names` made invisible from the console. Until a scenario has a picture, its railway
 is drawn. Why it is so: `docs/research/27-menus.md`.
+Which scenarios are offered is the list in `src/offered.ts`. One alone has no list:
+its words stand beside the picture. From two on the list is at the left.
+
+| Screen | Words | Picture |
+|---|---|---|
+| Title, no save | 8 | `docs/copy/menu-title.jpg` |
+| New game | 27 | `docs/copy/menu-new.jpg` |
+| Scenarios | 54, of them 36 the premise | `docs/copy/menu-scenarios.jpg`; with twenty made-up ones `menu-scenarios-twenty.jpg` |
+| Choose your place | 41 | `docs/copy/menu-setup.jpg` |
+| The same, with friends | 53 | `docs/copy/menu-setup-friends.jpg` |
 
 ## Every use of `setting()` today, and what it becomes
 Done: the setup screen, the room, the year of the plan and a building's use. All others wait for the owner's word.
