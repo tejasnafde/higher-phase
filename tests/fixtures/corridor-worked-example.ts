@@ -3,14 +3,14 @@
 // and what must then be true. src/sim must reproduce it (docs/BUILD_PLAN.md,
 // Job 1); do not change a number here to make the sim pass.
 //
-// What happens: the Plain cuts the delivery from ten loads to eight and the
-// Harbour signs. The Works sends the first kit to the common kitchen, with its
-// fitter. In round 1 the Junction moves the grain train to the morning window,
+// What happens: Punjab cuts the delivery from ten loads to eight and the
+// Harbour signs. Faridabad sends the first kit to the common kitchen, with its
+// fitter. In round 1 Rewari moves the grain train to the morning window,
 // where it stands behind the passenger train: three loads are sent and two
 // received. It moves it back, and the third load comes in a round late. In
-// year two the kitchen feeds the Harbour. At the Congress the Plain asks for
-// the second kit for its drying shed, the Harbour amends, and the amended
-// draft beats the Works' jig and then carrying on.
+// year two the kitchen feeds Mumbai. At the Congress Punjab asks for
+// the second kit for its drying shed, Mumbai amends, and the amended
+// draft beats Faridabad's jig and then carrying on.
 //
 // How a round is worked, as far as this example needs it:
 // 1. A round opens with what the last one posted: harvests, kits, arrivals.
@@ -21,13 +21,13 @@
 // 4. In the last round of the year kits are fitted after they arrive, and the
 //    technique is in use when the new year opens.
 //
-// The Plain's barn, at the opening of each round:
+// Punjab's barn, at the opening of each round:
 //   round 0   20
 //   round 1   20 - 2 damp - 1.5 meals - 3 sent  = 13.5
 //   round 2   13.5 - 1.5 - 3 sent - 4 sown      = 5
 //   round 3   5 - 1.5 - 2 sent                  = 1.5
 //   round 4   1.5 - 1.5 + 20 harvested          = 20, and so again to round 7
-// The Harbour's grain, quay and emergency store together:
+// Mumbai's grain, quay and emergency store together:
 //   round 0   2.5 + 2                           = 4.5
 //   round 1   4.5 - 2.5 cooked + 3              = 5
 //   round 2   5 - 2.5 + 2 (one wagon waits)     = 4.5
@@ -107,14 +107,14 @@ const shedKitAmended: KitTerms = { ...shedKit, custody: 'commonPlan' };
 const jigKit: KitTerms = {
   ...shedKit, site: SITE.kitShop, technique: TECHNIQUE.jig, custody: 'commonPlan', service: null,
 };
-/** The two loads the shed will save go to refill the Harbour's store. Round 10 is the third round of year three. */
+/** The two loads the shed will save go to refill Mumbai's store. Round 10 is the third round of year three. */
 const refill: PledgeTerms = {
   giver: SEAT.plain, recipient: SEAT.harbour,
   thing: { kind: 'goods', good: GOOD.grain, amount: fx(2), from: REGION.plain, to: REGION.harbour, service: SERVICE.grainTrain },
   dueRound: 10, fallback: { kind: 'firstAppeal' },
 };
 
-/** The Plain speaks before the Works, so its draft is the first. */
+/** Punjab speaks before Faridabad, so its draft is the first. */
 const SHED = id<DraftId>(0);
 const JIG = id<DraftId>(1);
 
@@ -133,7 +133,7 @@ export const steps: WorkedStep[] = [
     ],
   },
   {
-    stage: 0, label: 'The Harbour signs for three classes and everyone is ready',
+    stage: 0, label: 'Mumbai signs for three classes and everyone is ready',
     commands: [
       allReady(0, 0)[0]!,
       act(SEAT.harbour, 0, { type: 'signOrder', order: ORDER.instructor }),
@@ -170,7 +170,7 @@ export const steps: WorkedStep[] = [
   },
   { stage: 6, label: 'Round 4: the kitchen learns its work', commands: allReady(6, 4) },
   {
-    stage: 7, label: 'Round 5: nobody at the Harbour cooks at home for the rota\'s sake',
+    stage: 7, label: 'Round 5: nobody in Mumbai cooks at home for the rota\'s sake',
     commands: [
       allReady(7, 5)[0]!,
       act(SEAT.harbour, 5, { type: 'setRota', group: GROUP.fishCrews, week: fishCrewsCooking(fx(0)) }),
@@ -195,7 +195,7 @@ export const steps: WorkedStep[] = [
       act(SEAT.works, 7, {
         type: 'tableDraft', role: 'repair',
         draft: {
-          title: 'The second kit stays at the Works as a jig',
+          title: 'The second kit stays in Faridabad as a jig',
           changes: [{ order: ORDER.kitYear2, terms: jigKit, giver: SEAT.works, recipient: SEAT.works, firstRound: 7, lastRound: 7 }],
           burdens: [{ seat: SEAT.works, group: GROUP.fitters, shifts: fx(2), goods: [] }],
           pledges: [],
@@ -206,7 +206,7 @@ export const steps: WorkedStep[] = [
   },
   { stage: 11, label: 'Congress: both drafts are read', commands: allReady(11, 7) },
   {
-    stage: 12, label: 'Congress: the Harbour amends the first draft',
+    stage: 12, label: 'Congress: Mumbai amends the first draft',
     commands: [
       act(SEAT.harbour, 7, {
         type: 'amend', draft: SHED, version: 1,

@@ -9,5 +9,5 @@ it('shows a solo delegation without a comma for the missing player name', () => 
   const session = net.playOffline({ scenario: corridor, seat: SEAT.plain, seed: 1, line: null });
   const save = session.save('Year one');
   session.dispose();
-  expect(rowOf(save, () => corridor).seats).toBe('The Plain');
+  expect(rowOf(save, () => corridor).seats).toBe('Punjab');
 });

@@ -8,7 +8,7 @@ import { corridor, GOOD, REGION, SEAT, SERVICE } from '../../src/shared/scenario
 import type { DeliveryTerms } from '../../src/shared/terms';
 import { createSim } from '../../src/sim/clock';
 
-/** Grain for the Harbour in each round of the year. */
+/** Grain for Mumbai in each round of the year. */
 export const grain = (...byRound: number[]): DeliveryTerms => ({
   kind: 'delivery', good: GOOD.grain, from: REGION.plain, to: REGION.harbour, service: SERVICE.grainTrain, byRound: byRound.map(fx),
 });

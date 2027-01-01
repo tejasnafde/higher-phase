@@ -70,7 +70,7 @@ export const TERMS = {
   route: { title: 'Route', what: 'The [[line|railway lines]] a train takes, one after the other.', then: 'Each load needs a [[freight|slot]] on every one of them.' },
   loading: { title: 'Loading and unloading', what: 'How many [[load|loads]] a district can put on trains and take off them in a [[round|round]].', then: 'What cannot be loaded does not leave, even when the train has room.' },
   request: { title: 'Request', what: 'Asking another [[delegation|delegation]] for goods or for a change to a train.', then: 'It binds nobody. The other delegation can agree or refuse.' },
-  spare: { title: 'Spare grain', what: 'Grain left at the mandi, the grain market, once the trains have taken what is ordered. It can go to other cities or into a store.', then: 'Grain sent to the cities cannot also be stored, and trains to other cities take [[freight|slots]].' },
+  spare: { title: 'Spare grain', what: 'Grain left at the grain market once the trains have taken what is ordered. It can go to other cities or into a store.', then: 'Grain sent to the cities cannot also be stored, and trains to other cities take [[freight|slots]].' },
 
   // Building.
   build: { title: 'Building', what: 'What you can build, listed by what it is for.', then: 'Each costs goods, [[shift|shifts]] of work and time. You see the cost before you place anything.' },
@@ -93,12 +93,12 @@ export const TERMS = {
   training: { title: 'Training', what: 'Crews sent to a class. They are away from other work until they finish.', then: 'Afterwards they can work [[trained|trained shifts]].' },
 
   // The Congress.
-  congress: { title: 'The Congress', what: 'The meeting where the [[delegation|delegations]] vote. It settles one [[dispute|disputed order]] and hears one [[appeal|appeal]] in a session.', then: 'If no [[proposal|proposal]] is adopted, the orders run as they are and no new building can start.' },
-  stages: { title: 'Stages of the session', what: 'Promises, the dispute, proposals, amendments, and two ballots. Each ends when every delegation is [[ready|ready]].' },
+  congress: { title: 'The Congress', what: 'The meeting where the [[delegation|delegations]] vote. In a session it decides one [[dispute|disputed order]] and hears one [[appeal|appeal]].', then: 'If no [[proposal|proposal]] is adopted, the orders run as they are and no new building can start.' },
+  stages: { title: 'Stages of the session', what: 'Promises, the dispute, proposals, amendments, then two votes. Each ends when every delegation is [[ready|ready]].' },
   dispute: { title: 'The dispute', what: 'The [[order|order]] this session takes up: the one that threatens somebody soonest, or else the one due soonest.', then: 'The delegation it affects writes the first [[proposal|proposal]].' },
   proposal: { title: 'A proposal to the Congress', what: 'A change to orders, with what is given in return, put to the [[vote|vote]].', then: 'It is dropped before the vote unless every delegation it asks more of has [[burden|signed]].' },
   burden: { title: 'Signed by those it asks more of', what: 'A delegation that would work or give more under a [[proposal|proposal]] has to sign it first.', then: 'When the proposal changes, everybody must sign again.' },
-  amendment: { title: 'Amendment', what: 'Changes one order in a [[proposal|proposal]], and what is given in return for it.', then: 'If the sponsor accepts it, the proposal becomes a new version and must be [[burden|signed]] again.' },
+  amendment: { title: 'Amendment', what: 'Changes one order in a [[proposal|proposal]], and what is given in return for it.', then: 'If the delegation that wrote the proposal accepts it, the proposal becomes a new version and must be [[burden|signed]] again.' },
   support: { title: 'Support', what: 'Says that your delegation backs an alternative [[proposal|proposal]].', then: 'Where there are several, the one with most support goes to the [[vote|vote]].' },
   vote: { title: 'Vote', what: 'Each delegation has one vote. A [[proposal|proposal]] needs more than half of all votes, whether they are cast or not.', then: 'Voting also marks you [[ready|ready]].' },
   'bot-vote': { title: 'How a bot votes', what: 'A bot compares the choices row by row, in the order that its [[your-line|line]] ranks them.', then: 'The first row that differs decides its [[vote|vote]].' },
@@ -109,8 +109,8 @@ export const TERMS = {
   'no-change': { title: 'No change', what: 'All orders run as they are, for the rounds the plan looks ahead. Each [[proposal|proposal]] is compared with this.' },
   'needs-missed': { title: 'Needs missed', what: 'Everything people would go without over the coming rounds, added up. Lower is better.', then: 'Each [[short|shortage]] in it names its cause.' },
   'longest-week': { title: 'Longest week', what: 'The longest [[week|working week]] of any group, in [[shift|shifts]]. Lower is better.' },
-  reserves: { title: 'Reserves at the end', what: 'What is still held in [[reserve|reserve]] when those rounds are over. Higher is better.' },
-  longer: { title: 'Whose week gets longer', what: 'The groups that would work more than now, and by how many [[shift|shifts]] each [[crew|crew]].' },
+  reserves: { title: 'Reserves left', what: 'What is still held in [[reserve|reserve]] when those rounds are over. Higher is better.' },
+  longer: { title: 'Longer weeks', what: 'The groups that would work more than now, and by how many [[shift|shifts]] each [[crew|crew]].' },
 
   // Settings.
   sound: { title: 'Sound', what: 'Volume sets how loud everything is. The other two set music and sound effects on their own.' },
@@ -143,12 +143,12 @@ export const ADVISER = { name: 'Meera Joshi', job: 'secretary of your delegation
 export type StepKey = 'figures' | 'pins' | 'build' | 'draft' | 'ready' | 'clock' | 'congress';
 /** What she says at each step. `by` names a key or button of the device in use. */
 export const STEPS: Record<StepKey, (by: (intent: IntentType) => string, pointer: boolean) => string> = {
-  figures: (by, pointer) => (pointer ? 'These are the stores, trains and working week of our district. Rest the pointer on a figure to see what is behind it.'
-    : `These are the stores, trains and working week of our district. Press ${by('explain')} on a figure to see what is behind it.`),
-  pins: () => 'A pin marks a place that needs you. Open it to see the cause and what can be done.',
-  build: () => 'This is what we can build, listed by what it is for. Each one shows its cost in goods and shifts.',
-  draft: () => 'Your changes wait here as a draft. Nothing takes effect until you send it.',
-  ready: () => 'Press Ready when you have finished planning. The trains leave once every delegation is ready.',
-  clock: () => 'The trains are running. Pause or change the speed here, for every player.',
-  congress: () => 'The Congress is sitting. It works through these stages, and each one ends when every delegation is ready.',
+  figures: (by, pointer) => (pointer ? 'Along the top: what we have in store, what our trains carry, how long our people work. Rest the pointer on a figure to see its cause.'
+    : `Along the top: what we have in store, what our trains carry, how long our people work. Press ${by('explain')} on a figure to see its cause.`),
+  pins: () => 'A pin marks a place where something is wrong. Open the red one first: it shows the cause and what we can do.',
+  build: () => 'Here is everything we can build. Each shows its cost in goods and in shifts of work before we place it.',
+  draft: () => 'Nothing has happened yet: these changes are a draft that only we can see. Send them.',
+  ready: () => 'Press Ready. When every delegation is ready the trains leave for one round, which is three months.',
+  clock: () => 'The trains are running. We can pause or change the speed here, for every player.',
+  congress: () => 'The Congress is meeting to decide one disputed order by vote. Each stage ends when every delegation is ready.',
 };

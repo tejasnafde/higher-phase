@@ -61,12 +61,12 @@ function put(sim: Sim, seat: SeatId, building: BuildingTypeId, ground: GroundId,
   const spot = validSpots(s, sim.state, seat, building, ground).find((x) => site === undefined || plotAt(s, ground, x.x, x.y)?.site === site);
   return spot ? [{ seat, act: { type: 'placeBuilding', building, spot, start: true, crews: [{ group, sex: 'men', shifts: fx(shifts) }] } }] : [];
 }
-/** A load of steel for the Plain in one round. */
+/** A load of steel for Punjab in one round. */
 const steel = (seat: SeatId, from: RegionId, round: number): Step => ({ seat, act: {
   type: 'offerOrder', title: 'Steel for a roof over the grain', recipient: SEAT.plain, firstRound: round, lastRound: round,
   terms: { kind: 'delivery', good: GOOD.steelwork, from, to: REGION.plain, service: SERVICE.worksNorth, byRound: [0, 1, 2, 3].map((i) => fx(i === round % 4 ? 1 : 0)) },
 } });
-/** The Works' train goes by Rewari, where the Junction's own steel can be put on it. */
+/** Faridabad's train goes by Rewari, where Rewari's own steel can be put on it. */
 const byRewari: Step = { seat: SEAT.junction, act: { type: 'setRoute', service: SERVICE.worksNorth, route: [PATH.trunkNorth, PATH.oldLine] } };
 const roof = (shifts: number) => (sim: Sim): Step[] => put(sim, SEAT.plain, BUILDING.coveredStore, GROUND.plain, GROUP.owners, shifts);
 
@@ -87,7 +87,7 @@ export const sowing = (route: 'kitchens' | 'railhead', part: number | null): Per
   ...(route === 'railhead' ? proposesRailhead : [inRound({ 0: roof(4) })]), (sim) => chores(SEAT.plain)(sim).filter(({ act }) => part === null || act.type !== 'setRuns' || act.site !== SITE.fields || act.process > PROCESS.otherCrop), holds(part), handsFor(part),
 ];
 
-/** In the first year and a half the Harbour lets a load wait in the round in which goods for a building are due at the mandi, so that hands are free to unload them. */
+/** In the first year and a half Mumbai lets a load wait in the round in which goods for a building are due at the mandi, so that hands are free to unload them. */
 const makesWay: Person = (sim) => {
   const { clock, orders } = sim.state;
   const place = clock.round % 4;
@@ -100,11 +100,11 @@ const makesWay: Person = (sim) => {
 const secondKitchen = (sim: Sim): Step[] => (sim.state.works!.projects.some((p) => p.site === SITE.harbourHomes && p.what.kind === 'building' && p.what.type === BUILDING.commonKitchen)
   ? [] : put(sim, SEAT.harbour, BUILDING.commonKitchen, GROUND.harbour, GROUP.settlement, 6, SITE.harbourHomes));
 
-/** Whether the train that brings steel to the Plain will not be in by the close, or finds its line cut. */
+/** Whether the train that brings steel to Punjab will not be in by the close, or finds its line cut. */
 const steelIsLate = (sim: Sim): boolean => lateTrains(contextOf(s, sim.state, [])).includes(SERVICE.worksNorth) || sim.state.works!.stretches.some((x) => x.damage !== undefined);
 /**
- * The Plain proposes a railhead by beginning it: the siding in the first round, with an ask for the frame's steel, and
- * the building beside it in the next. When water shuts the single line it asks the Junction to send the steel by Rewari.
+ * Punjab proposes a railhead by beginning it: the siding in the first round, with an ask for the frame's steel, and
+ * the building beside it in the next. When water shuts the single line it asks Rewari to send the steel by Rewari.
  */
 const proposesRailhead: Person[] = [
   inRound({
@@ -129,12 +129,12 @@ export const railheadRound = (sim: Sim): number | null => sim.state.works!.build
 /** A careful person in each seat, playing with three bots. What each adds to the daily work is what a bot does not settle with the others. */
 export const careful: [name: string, seat: SeatId, people: () => Person[]][] = [
   // A roof over the stacks before anything else, and half the summer fields paddy: more to send on, and inside the water limit.
-  ['the Plain', SEAT.plain, () => [inRound({ 0: roof(4) }), chores(SEAT.plain), half]],
-  ['the Harbour', SEAT.harbour, () => [inRound({ 2: secondKitchen, 3: secondKitchen, 4: secondKitchen }), chores(SEAT.harbour), makesWay]],
+  ['Punjab', SEAT.plain, () => [inRound({ 0: roof(4) }), chores(SEAT.plain), half]],
+  ['Mumbai', SEAT.harbour, () => [inRound({ 2: secondKitchen, 3: secondKitchen, 4: secondKitchen }), chores(SEAT.harbour), makesWay]],
   // Steel for that roof before it is asked for; and once the kitchen stands, nothing that takes the place of grain at the mandi.
-  ['the Works', SEAT.works, () => [inRound({ 0: () => [steel(SEAT.works, REGION.works, 1)] }), (sim) => chores(SEAT.works)(sim).filter(({ act }) => !(sim.state.clock.round >= 4 && act.type === 'offerOrder' && act.terms.kind === 'delivery' && act.terms.to === REGION.plain))]],
+  ['Faridabad', SEAT.works, () => [inRound({ 0: () => [steel(SEAT.works, REGION.works, 1)] }), (sim) => chores(SEAT.works)(sim).filter(({ act }) => !(sim.state.clock.round >= 4 && act.type === 'offerOrder' && act.terms.kind === 'delivery' && act.terms.to === REGION.plain))]],
   // The same steel out of its own yard, by the line that it alone can choose.
-  ['the Junction', SEAT.junction, () => [inRound({ 0: () => [byRewari, steel(SEAT.junction, REGION.junction, 1)] }), chores(SEAT.junction),
+  ['Rewari', SEAT.junction, () => [inRound({ 0: () => [byRewari, steel(SEAT.junction, REGION.junction, 1)] }), chores(SEAT.junction),
     (sim) => (sim.state.clock.round === 1 && sim.state.services[SERVICE.worksNorth]!.route === undefined ? [byRewari] : [])]],
 ];
 
@@ -148,7 +148,7 @@ const onceAStage = (person: Person) => (): Person => {
     return person(sim);
   };
 };
-/** The Junction does its daily work, the Plain sends on the grain that nobody at home misses, and in the last round the Harbour and the Works even out the weeks. */
+/** Rewari does its daily work, Punjab sends on the grain that nobody at home misses, and in the last round Mumbai and Faridabad even out the weeks. */
 const besides: Person = (sim) => [...chores(SEAT.junction)(sim), ...chores(SEAT.plain)(sim).filter(({ act }) => act.type === 'setSpare'),
   ...(sim.state.clock.round === 15 ? [SEAT.harbour, SEAT.works].flatMap((x) => chores(x)(sim)).filter(({ act }) => act.type === 'setRota') : [])];
 const isSummerCrop = ({ act }: Step): boolean => act.type === 'setRuns' && act.site === SITE.fields && act.process <= PROCESS.otherCrop;

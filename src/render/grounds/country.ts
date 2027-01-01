@@ -31,7 +31,7 @@ export function stationsOf(map: MapDef, net: Network): { name: StationName; at: 
       const i = end === 0 ? 0 : line.length - 1;
       const at = line[i] as Flat;
       const country = net.opens(s.id)[end] === STATION;
-      // Ludhiana and Bathinda lie where the line leaves the Plain; their platforms are out along the line.
+      // Ludhiana and Bathinda lie where the line leaves Punjab; their platforms are out along the line.
       if (!country && name !== 'Ludhiana' && name !== 'Bathinda') continue;
       const q = line[country ? i + (end === 0 ? 1 : -1) : 46] as Flat;
       const p = country ? at : (line[44] as Flat);

@@ -179,7 +179,7 @@ export interface SeatDef {
   id: SeatId;
   /** Stable name for code and saves. */
   key: string;
-  /** Name on the sheet, for example 'The Plain'. */
+  /** Name on the sheet, for example 'Punjab'. */
   name: string;
   /** Regions it leads. */
   regions: RegionId[];

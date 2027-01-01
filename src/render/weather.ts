@@ -170,7 +170,7 @@ export class Skies {
   private readonly spot: Flat & { turn: number } = { x: 0, z: 0, turn: 0 };
   /** The year of the fields: where it is by the state, and as it is drawn, which goes there without a jump. */
   private fields: Year | null = null;
-  /** Where all the land is made and none of it the Plain's, it keeps the time of year its climate is shown in. */
+  /** Where all the land is made and none of it Punjab's, it keeps the time of year its climate is shown in. */
   own: Pick<Look, 'year' | 'far' | 'lush'> | null = null;
   readonly year: Year = { rounds: 0, at: 0, paddy: 1, rows: 0, wheat: 1 };
   private told = Number.NaN;

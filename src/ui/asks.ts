@@ -198,7 +198,7 @@ function needsMoved(env: Game, m: Model, service: ServiceId, wish: TrainWish): E
   const every = [...is, ...was.filter((c) => !is.some((x) => x.region === c.region && x.good === c.good))];
   return every.flatMap((c) => {
     const by = of(is, c) - of(was, c);
-    return by === 0 ? [] : [{ worse: by > 0, words: `${goodName(env, c.good)} missing at ${regionName(env, c.region)}: ${fig(Math.abs(by) as Fixed)} ${by > 0 ? 'more' : 'less'} over the next ${plural(env.scenario.rules.previewRounds, 'round')}.` }];
+    return by === 0 ? [] : [{ worse: by > 0, words: `${goodName(env, c.good)} missing in ${regionName(env, c.region)}: ${fig(Math.abs(by) as Fixed)} ${by > 0 ? 'more' : 'less'} over the next ${plural(env.scenario.rules.previewRounds, 'round')}.` }];
   }).sort((a, b) => Number(b.worse) - Number(a.worse));
 }
 

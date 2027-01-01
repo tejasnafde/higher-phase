@@ -25,8 +25,8 @@ function proposed(withSteel: boolean): Ground {
   return g;
 }
 
-describe('a railhead that the Plain proposes', () => {
-  it('gets the kit from the Works, with what decided it', () => {
+describe('a railhead that Punjab proposes', () => {
+  it('gets the kit from Faridabad, with what decided it', () => {
     const g = proposed(true);
     const act = botActs(g.w, fair, SEAT.works).find((x) => x.command.type === 'setKit');
     expect(act?.command).toMatchObject({ order: ORDER.kitYear1, site: SITE.mandi, technique: TECHNIQUE.railhead });
@@ -43,7 +43,7 @@ describe('a railhead that the Plain proposes', () => {
     for (const site of [SITE.docks, SITE.mandi]) addStock(g.w, site, GOOD.grain, fx(site === SITE.docks ? 40 : 0));
     g.w.reported.stock = structuredClone(g.w.actual.stock);
     expect(backingOf(new Desk(g.w, fair, SEAT.works), p).backs).toBe(true);
-    // The same railhead, for which the Harbour would have to give up all its grain.
+    // The same railhead, for which Mumbai would have to give up all its grain.
     const view = backingOf(new Desk(g.w, fair, SEAT.works), p, (c) => { for (const q of c.w.actual.stock[SITE.docks]!) if (q.good === GOOD.grain) q.amount = fx(0); });
     expect(view).toMatchObject({ backs: false, reason: { decidedBy: 'unmetNeeds', row: 'needsMissed' } });
     expect(view.reason.difference).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ describe('a railhead that the Plain proposes', () => {
     g.w.seats[SEAT.works]!.readyStage = g.w.clock.stage;
     expect(botCommands(g.w, fair, SEAT.works)).toContainEqual(expect.objectContaining({ type: 'offerOrder', recipient: SEAT.plain, firstRound: 1, terms: expect.objectContaining({ good: GOOD.steelwork, service: SERVICE.worksNorth }) }));
   });
-  it('gets gangs from the Junction for a siding nobody has the hands for', () => {
+  it('gets gangs from Rewari for a siding nobody has the hands for', () => {
     const g = new Ground(fair);
     g.act(SEAT.plain, siding(0));
     expect(botCommands(g.w, fair, SEAT.junction)).toContainEqual(expect.objectContaining({ type: 'assignCrews', project: 0, shifts: fx(8) }));

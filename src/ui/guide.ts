@@ -26,14 +26,11 @@ export interface Lesson {
   why: string;
 }
 
-/**
- * PLACEHOLDER WORDS. The real ones, and steps for every delegation, come from docs/FIRST-GAME.md on the copy branch.
- * What a step points at is real.
- */
+/** The first step of each other delegation: sign, action, why. Punjab's steps follow docs/FIRST-GAME.md; these follow each delegation's `earlySuccess`. */
 const FIRST: Record<string, readonly [Sign, string, string]> = {
-  harbour: ['care', 'Open a place where children are looked after', 'Parents can then work at the docks.'],
-  works: ['steel', 'Send steel to a place that waits to build', 'Nothing can be built without it.'],
-  junction: ['rail', 'Lay a second track', 'Two trains can then pass each other.'],
+  harbour: ['care', 'Build a creche', 'Children are looked after together. Families near it do 5 fewer shifts of care a week.'],
+  works: ['steel', 'Offer steel to a building site', 'Only Faridabad makes steel. Building elsewhere stops without it.'],
+  junction: ['rail', 'Build a passing loop', 'One train waits there while another passes, so one more trainload gets through each round.'],
 };
 
 /** The step one is at, or null when there is nothing to teach. */
@@ -41,20 +38,20 @@ export function lessonNow(env: Game, m: Model): Lesson | null {
   const { clock: c } = env.state;
   if (env.seat === null || m.screen !== 'map' || m.mode.kind !== 'inspect' || m.overlay !== 'none' || m.shown || c.round > 0 || c.phase !== 'revision' || !env.scenario.map || env.state.seats[env.seat]!.readyStage === c.stage) return null;
   const top = m.panels[m.panels.length - 1];
-  if (!top && deskOf(m).commands.length > 0) return { key: 'send', sign: 'out', action: 'Send your changes', place: null, at: 'adopt', why: 'Until you send them, only you can see them.' };
+  if (!top && deskOf(m).commands.length > 0) return { key: 'send', sign: 'out', action: 'Send your changes', place: null, at: 'adopt', why: 'They are still a draft that only you can see. Nothing is built until you send them.' };
   const begun = planned(env, m).works?.projects.some((p) => p.seat === env.seat) ?? false;
-  if (!top && begun) return { key: 'ready', sign: 'people', action: 'Press Ready', place: null, at: 'ready', why: 'The trains leave when every place is ready.' };
+  if (!top && begun) return { key: 'ready', sign: 'people', action: 'Press Ready', place: null, at: 'ready', why: 'The trains leave when every delegation is ready. One round is three months.' };
   if (begun) return null;
   const seat = env.scenario.seats[env.seat]!;
   const site = { kind: 'site', site: seat.firstSite } as const;
   const full = alertsOf(env).find((a) => a.card?.kind === 'loading' && env.state.regions[env.scenario.map!.grounds[a.card.ground]!.region]!.seat === env.seat);
   if (seat.key === 'plain' && full) {
-    if (!top) return { key: 'pin', sign: 'freight', action: 'Open the red pin', place: siteName(env, seat.firstSite), at: `alert:${full.key}`, look: full.at, why: 'More grain is due to leave than people can load.' };
+    if (!top) return { key: 'pin', sign: 'freight', action: 'Open the red pin', place: siteName(env, seat.firstSite), at: `alert:${full.key}`, look: full.at, why: 'Ten trainloads are booked to leave this year. By hand, eight can be loaded.' };
     const siding = env.scenario.map.lineWorks.find((w) => w.kind === 'siding');
     const rail = env.scenario.map.buildingTypes.find((t) => t.uses.some((u) => u.effects.some((e) => e.kind === 'loading')));
     const here = m.selection?.kind === 'plot' && siding !== undefined && sidingsFor(env, m, siding.id, env.scenario.map.plots[m.selection.plot]!.ground).length > 0;
-    if (top.kind === 'loading' && rail) return { key: 'loads', sign: 'railhead', action: `Choose ${rail.name}`, place: null, at: `type:${rail.id}`, why: 'Machines load more than hands can.' };
-    if (top.kind === 'thing' && m.panels.length === 1 && here) return { key: 'siding', sign: 'rail', action: `Choose ${siding.name}`, place: null, at: `line:${siding.id}`, why: 'A whole train can stop there and be loaded.' };
+    if (top.kind === 'loading' && rail) return { key: 'loads', sign: 'railhead', action: `Choose ${rail.name}`, place: null, at: `type:${rail.id}`, why: 'A railhead is a loading station: machines fill the wagons. It needs a siding beside it, and the siding is built first.' };
+    if (top.kind === 'thing' && m.panels.length === 1 && here) return { key: 'siding', sign: 'rail', action: `Choose ${siding.name}`, place: null, at: `line:${siding.id}`, why: 'A siding is a side track where a whole train can stand. Build it first. The railhead goes beside it.' };
     return null;
   }
   const first = FIRST[seat.key];
@@ -89,8 +86,8 @@ export function todo(env: Game, m: Model, on: string | null): VNode | null {
 export const KIND_SIGN: Record<AlertKind, Sign> = { needMissed: 'meals', projectStalled: 'stopped', trainHeld: 'timetable', idle: 'stopped', full: 'freight', asked: 'ask', limit: 'water', band: 'warn' };
 export const alarmSign = (a: Alarm): Sign => (a.letter === 'W' ? 'rain' : KIND_SIGN[a.kind]);
 
-/** PLACEHOLDER WORDS. What is wrong, in two or three words; the place stands under it. */
-const KIND_WORDS: Record<AlertKind, string> = { needMissed: 'Too little to eat', projectStalled: 'Building has stopped', trainHeld: 'A train is held', idle: 'Nobody works here', full: 'More than can be carried', asked: 'You are asked for something', limit: 'Water is running low', band: 'The line is closed' };
+/** What is wrong, in two or three words; the place stands under it. */
+const KIND_WORDS: Record<AlertKind, string> = { needMissed: 'People go short', projectStalled: 'Building stopped', trainHeld: 'Train held', idle: 'Building idle', full: 'Too much to load', asked: 'A request', limit: 'Water table falling', band: 'Line closed' };
 const MOST = 3;
 /** The short list: the worst first, each a way to its place. */
 export function attention(env: Game, m: Model, on: string | null, nameOf: (t: Target) => string): VNode | null {

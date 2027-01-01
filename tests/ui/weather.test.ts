@@ -52,7 +52,7 @@ describe('the forecast', () => {
     const at = (seat: SeatId): string[] => alertsOf(game(play('opening', seat))).filter((a) => a.letter === 'W').map((a) => JSON.stringify(a.at));
     expect(at(SEAT.plain)).toContain(JSON.stringify(broken));
     expect(at(SEAT.junction)).toContain(JSON.stringify(broken));
-    // The wells are the Plain's own matter.
+    // The wells are Punjab's own matter.
     expect(outlooks(game(play('opening', SEAT.harbour))).filter((o) => o.def.key === 'monsoon' && hurts(o))).toEqual([]);
   });
   it('is reached with a controller from the menu', () => {
@@ -80,17 +80,17 @@ describe('the forecast', () => {
 
 describe('the timetable', () => {
   const train = { kind: 'service', service: SERVICE.grainTrain } as const;
-  it('is set by the Junction, and what the others change there is an ask and never an order', () => {
+  it('is set by Rewari, and what the others change there is an ask and never an order', () => {
     for (const seat of [SEAT.plain, SEAT.harbour, SEAT.works]) {
       const p = seen(play('opening', seat), train);
-      expect(p.text).toMatch(/The Junction sets when it runs/);
+      expect(p.text).toMatch(/Rewari sets when it runs/);
       p.sheet('timetable');
-      expect(p.text).toMatch(/The Junction sets when trains leave/);
+      expect(p.text).toMatch(/Rewari sets when trains leave/);
       p.turnBy(`window:${SERVICE.worksNorth}`, 1);
       expect(p.model.desks[0].commands).toMatchObject([{ type: 'askForTrain', service: SERVICE.worksNorth }]);
     }
   });
-  it('gives the Junction every control, and the simulation takes what it sends', () => {
+  it('gives Rewari every control, and the simulation takes what it sends', () => {
     const p = seen(play('opening', SEAT.junction), train);
     p.turnBy('window', 1).turnBy('first', 1);
     expect(p.adopt()).toMatchObject([{ type: 'setService', service: SERVICE.grainTrain }]);
@@ -106,7 +106,7 @@ describe('a broken line', () => {
     expect(p.text).toMatch(/It is damaged\. 2 fewer loads a round can pass/);
     expect(p.text).toMatch(/One track[^.]*\. 1 load a round/);
     expect(p.page.foci.map((f) => f.id)).not.toContain('mend');
-    expect(p.text).toMatch(/The Junction decides here/);
+    expect(p.text).toMatch(/Rewari decides here/);
     expect(alertsOf(game(play('washout'))).map((a) => a.words)).toContainEqual(expect.stringMatching(/^The line is damaged between Ambala and Saharanpur\. 2 fewer loads a round can pass/));
   });
   it('is mended with two presses, by the gang with the shortest week', () => {
