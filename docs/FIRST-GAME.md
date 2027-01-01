@@ -1,6 +1,8 @@
 # The first game: a guided first year as Punjab
 
-Words and order for the adviser, Meera Joshi, on the grain line. Not built.
+Words and order for the adviser, Meera Joshi, on the grain line. Not built,
+except steps 2, 4, 9 and 10, which the card "what to do now" gives in short
+(`lessonNow` in `src/ui/guide.ts`).
 Today she points at parts of the screen (`STEPS` in `src/ui/terms.ts`, `ORDER`
 in `src/ui/adviser.ts`) and never says what the player is trying to do. This
 replaces those seven steps for Punjab. The other three delegations need
@@ -17,14 +19,14 @@ shown it. She speaks as "we". 25 words at most.
 | 1 | Year 1, round I, the map has opened on the grain market | Sacks stacked in the open, a train, the figures along the top | We speak for Punjab, the farms that feed Mumbai. In four years: everyone eats, and no grain is taken from us by order. | Presses Next | The list of what it takes to win opens beside her |
 | 2 | Step 1 heard | A red pin on the grain market: "Ten loads are scheduled. Eight can leave." | Mumbai is owed ten trainloads this year. Our labourers carry every sack by hand and can load eight. Open the red pin. | Opens the pin | The loading card: booked and loadable for each round, then "What can be done" |
 | 3 | The loading card is open | "Release 2 loads of grain from Seed store" among the answers | The quick answer here is our seed. Each trainload of seed we send is 6.75 trainloads of wheat we cannot harvest next spring. | Presses Next, and leaves the seed alone | Nothing. The seed store still holds 2 |
-| 4 | Same card | "Siding" among the answers | Choose Siding. It is a side track where a whole train can stand. Loading by machine, which comes next, needs one. | Chooses Siding and places it beside the railway | The outline is red until it is 700 m long, then shows its cost: 1.4 loads of steel, 0.7 of masonry, 8 shifts a week, one round |
+| 4 | Same card | "Railhead" among the answers. Choosing it opens the ground beside the grain market, where "Siding" is offered | We want a railhead: a loading station where machines fill the wagons. It needs a siding first, a side track where a whole train can stand. Choose Siding. | Chooses Railhead on the card, then Siding on the ground, and places the siding beside the railway | The outline is red until it is 700 m long, then shows its cost: 1.4 loads of steel, 0.7 of masonry, 8 shifts a week, one round |
 | 5 | The siding is placed and asks "Who builds it" | Groups of Punjab with their working weeks | Somebody has to build it: eight shifts a week for one round. Choose who. Their week gets longer by that much. | Gives the shifts to one group, then "Add to draft" | That group's week goes up by 8 shifts. The siding is marked out on the map |
 | 6 | The siding is in the draft | The loading card again: "You give this. You can lower it" | An old order takes ten trainloads from us whether we can load them or not. Nobody here ever signed it. Open the order. | Opens the order "The Schedule: grain for Mumbai" | The order: 3, 3, 2, 2 by round, marked "Compulsory", Punjab "not signed" |
 | 7 | The order is open | Four rounds with amounts | Lower rounds I and II to two. Changing it is signing it: we then give eight because we agreed to, not because it is taken. | Lowers two rounds | The order reads 8 a year. "Compulsory" is gone. Punjab has signed, Mumbai has not yet |
 | 8 | The order is changed | The pin on the grain market is gone. A pin may appear over Mumbai | Mumbai is now two trainloads short, and everyone can see it. That ends when it cooks in common or we load by machine. | Presses Next | Nothing |
 | 9 | Step 8 heard | The bar at the foot: "Send 3 changes" | Nothing has happened yet. These changes are only a draft, and only you can see them. Send them. | Presses Send | The draft is empty. Every delegation sees the siding and the new order |
 | 10 | The draft is sent | The Ready button | Press Ready. When all four delegations are ready the trains leave. One round is three months, about two minutes here. | Presses Ready | The clock starts. The grain train is loaded and leaves |
-| 11 | Round II opens | The siding is built. The order row shows 2 sent, 2 received | The siding is finished, and two trainloads reached Mumbai as we agreed. Next we build the railhead beside it, which loads by machine. | Opens the build list | The railhead can now be placed beside the siding |
+| 11 | Round II opens | The siding is built. The order row shows 2 sent, 2 received | The siding is finished, and two trainloads reached Mumbai as we agreed. Next we build the railhead beside it, the loading station that fills the wagons by machine. | Opens the build list | The railhead can now be placed beside the siding |
 | 12 | Year 2 opens | The Weeks table, and "At the start, and now" on it | That was one year. This page shows what changed since the start: working weeks, meals and water. | Opens "At the start, and now" | The record of the year |
 
 ## Rules checked against the code
@@ -42,6 +44,9 @@ shown it. She speaks as "we". 25 words at most.
   bot in Mumbai signs once the giver has (`src/sim/bots.ts`).
 - Doing nothing: eight loads leave each year and the game is lost at the end
   (`tests/sim/grain-routes.ts`).
+- Order of building: the siding first, the railhead second. On the loading card
+  the player chooses Railhead, the thing wanted; the ground then offers Siding,
+  because a railhead must touch one (`lessonNow`, steps `loads` and `siding`).
 - Railhead: masonry 2, then steel 1, then the year's kit in round IV; 3 more
   loads a round can be loaded (`grain-line-map.ts`).
 
