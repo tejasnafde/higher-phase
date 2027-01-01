@@ -9,6 +9,7 @@ import { inGame, type Env, type Game, type Model, type Result } from './model';
 import { ADVISER, FRAME, STEPS, type StepKey } from './terms';
 import { button } from './views/parts';
 import { lessonNow } from './guide';
+import { sign } from './pictograms';
 import { fociOf, h, type Focus, type VNode } from './vnode';
 
 /** What is remembered of her between games. */
@@ -66,7 +67,7 @@ export function secretary(env: Env, m: Model, pointer: boolean): { root: VNode; 
   const on = m.secretary === null ? null : `adviser:${m.secretary}`;
   const name = env.label('advise');
   const root = h('aside.secretary', { key: `step:${s.key}`, 'data-step-key': s.key, role: 'status' },
-    h('p.name', null, h('b', null, ADVISER.name), `, ${ADVISER.job}`), h('p', null, STEPS[s.key]((i) => env.label(i), pointer)),
+    h('p.name', null, sign('instructor'), h('b', null, ADVISER.name), `, ${ADVISER.job}`), h('p', null, STEPS[s.key]((i) => env.label(i), pointer)),
     h('div.row', null, button(FRAME.next, { id: 'adviser:next', x: 0, y: 0, confirm: (mm) => ({ model: hear(mm, s.key), sound: 'confirm' }) }, on, 'strong'),
       button(FRAME.skip, { id: 'adviser:skip', x: 5, y: 0, confirm: (mm) => ({ model: silence(mm), sound: 'back' }) }, on),
       pointer || !name || m.secretary !== null ? null : h('span.keys', null, h('kbd', null, name), FRAME.card)));

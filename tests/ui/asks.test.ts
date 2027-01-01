@@ -27,14 +27,14 @@ describe('asking the Junction', () => {
   it('goes by the desk, in words, with what it would do, and can be taken back before and after it is sent', () => {
     const p = train();
     led(p, SEAT.junction);
-    p.turnBy('way', 1);
+    p.press('way:0');
     expect(p.model.desks[0].commands).toMatchObject([{ type: 'askForTrain', service: grain, wish }]);
     expect(p.text).toMatch(/In your draft: ask the Junction to send the grain train by the older line, Bathinda to Rewari\./);
     expect(p.text).toMatch(/If the Junction agrees/);
     expect(p.press('undo').model.desks[0].commands).toEqual([]);
-    p.turnBy('way', 1).adopt();
+    p.press('way:0').adopt();
     p.sent = [];
-    seen(p, { kind: 'service', service: grain }).turnBy('way', 1);
+    seen(p, { kind: 'service', service: grain }).press('way:0');
     p.model = { ...p.model, panels: [] };
     p.adopt().forEach((c) => p.sent.push(c));
     expect(p.play()).toEqual([]);
@@ -50,11 +50,11 @@ describe('asking the Junction', () => {
     expect(p.state!.services[grain]!.asks).toBeUndefined();
   });
   it('leaves nothing on the desk when a control comes back to where it was', () => {
-    const p = train().turnBy('window', 1);
+    const p = train().press('window:2');
     expect(p.model.desks[0].commands.length).toBe(1);
-    expect(p.turnBy('window', -1).model.desks[0].commands).toEqual([]);
+    expect(p.press('window:1').model.desks[0].commands).toEqual([]);
     // One ask holds everything that is wished.
-    p.turnBy('first', 1).turnBy('way', 1);
+    p.press('first:1').press('way:0');
     expect(p.model.desks[0].commands).toMatchObject([{ wish: { priority: false, route: round } }]);
   });
   it('is made on the map too, one line after the other', () => {
@@ -87,7 +87,7 @@ describe('asking the Junction', () => {
     const p = new MapPlayer('water', SEAT.plain);
     const held = alertsOf(game(p)).find((a) => a.kind === 'trainHeld')!;
     expect(held.at).toEqual({ kind: 'service', service: grain });
-    seen(p, held.at).turnBy('way', 1);
+    seen(p, held.at).press('way:0');
     expect(p.text).toMatch(/It has left this round\. A change stays in your draft/);
     expect(p.text).toMatch(/can only be worked out when the next round opens/);
     p.model = { ...p.model, panels: [] };
@@ -104,7 +104,7 @@ describe('asking the Junction', () => {
   it('is nothing for those who only watch', () => {
     const p = new MapPlayer('opening', SEAT.plain, GROUNDS, { seat: null });
     seen(p, { kind: 'service', service: grain });
-    expect(p.page.foci.map((f) => f.id)).not.toContain('window');
+    expect(p.page.foci.map((f) => f.id)).not.toContain('window:0');
     expect(p.text).toMatch(/The Junction sets when it runs/);
   });
 });
@@ -116,7 +116,7 @@ describe('the Junction answers', () => {
     const pin = alertsOf(game(p)).find((a) => a.key === `asked:train:${grain}:${SEAT.harbour}`)!;
     expect(pin).toMatchObject({ at: { kind: 'service', service: grain }, words: 'The Harbour asks you to change the grain train' });
     seen(p, pin.at);
-    expect(p.text).toMatch(/Now Asked for Leaves in the Morning Afternoon Route The single line, Ludhiana to Dadri The older line, Bathinda to Rewari/);
+    expect(p.text).toMatch(/Leaves in the Morning Afternoon Route The single line, Ludhiana to Dadri The older line, Bathinda to Rewari/);
     expect(p.text).toMatch(/If you agree The older line, Bathinda to Rewari: up to 3 loads booked .*and only 2 can pass/);
     p.press(`agree:${SEAT.harbour}`);
     expect(p.text).toMatch(/In your draft: you agree/);
@@ -175,7 +175,7 @@ describe('an answer', () => {
   const answered = (agree: boolean): MapPlayer => {
     const p = train();
     led(p, SEAT.junction);
-    p.turnBy('way', 1);
+    p.press('way:0');
     p.model = { ...p.model, panels: [] };
     p.adopt().forEach((c) => p.sent.push(c));
     expect(p.play()).toEqual([]);

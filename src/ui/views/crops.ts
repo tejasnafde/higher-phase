@@ -7,9 +7,11 @@ import type { ProcessId, SiteId } from '../../shared/ids';
 import { roundOfYear } from '../../shared/calendar';
 import { planned } from '../look';
 import type { Game, Model, Result } from '../model';
+import { sign } from '../pictograms';
 import { h, type VNode } from '../vnode';
 import { fig, harvestLine, kitOrCropReason, roman } from '../words';
 import { cell, lay } from './parts';
+import { fact, part, trouble } from './sides';
 
 type Mix = { process: ProcessId; runs: Fixed }[];
 /** Each crop alone, and half of each for every two of them. */
@@ -43,22 +45,22 @@ export function cropChoice(env: Game, m: Model, site: SiteId, y: number, on: str
   const stocks = rows[0]!.x.draws.map((d) => scenario.stocks[d.stock]!);
   const why = w.planned.runs.find((r) => r.site === site && all.includes(r.process) && r.why)?.why;
   return [
-    h('h4', { 'data-t': 'crop-choice' }, `What to plant in round ${roman(i + 1)}`),
+    part(`What to plant in round ${roman(i + 1)}`, 'crop-choice'),
     h('table.kind.crops', null,
-      h('thead', null, h('tr', null, h('th', null, ''), h('th.n', { 'data-t': 'load' }, 'Loads grown'), ...stocks.map((s) => h('th.n', null, s.dangerIs === 'above' ? `${s.name.split(',')[0]} falls, ${s.unit}s` : `${s.name.split(',')[0]}, ${s.unit}s`)), h('th.n', { 'data-t': 'shift' }, 'Shifts'))),
+      h('thead', null, h('tr', null, h('th', null, ''), h('th.n', { 'data-t': 'load' }, sign('grain'), 'Loads'), ...stocks.map((s) => h('th.n', null, sign('water'), s.dangerIs === 'above' ? `Falls, ${s.unit}s` : `${s.unit}s`)), h('th.n', { 'data-t': 'shift' }, sign('shifts'), 'Shifts'))),
       h('tbody', null, ...rows.map(({ mix, x }, n) => h('tr.sub', { class: is(w, mix) ? 'chosen' : '' },
-        own ? cell('th', { class: is(w, mix) && !is(state, mix) ? 'changed' : '' }, { id: `plant:${n}`, x: 0, y: y + n * 0.1, hint: mix.map((q) => scenario.processes[q.process]!.note).join(' '), confirm: (mm) => plant(mm, mix) }, on, name(mix), is(w, mix) ? h('small', null, 'as planned') : null)
+        own ? cell('th', { class: is(w, mix) && !is(state, mix) ? 'changed' : '' }, { id: `plant:${n}`, x: 0, y: y + n * 0.1, hint: mix.map((q) => scenario.processes[q.process]!.note).join(' '), confirm: (mm) => plant(mm, mix) }, on, h('span.pick', { class: is(w, mix) ? 'chosen' : null }, h('b', null, name(mix)), is(w, mix) ? sign('tick') : null))
           : h('th', null, name(mix), is(w, mix) ? h('small', null, 'as planned') : null),
         figure(sum(x.loads.map((l) => l.grown)), sum(x.loads.map((l) => l.grownAtWorst))),
         ...x.draws.map((d) => figure(d.amount, d.atWorst)), h('td.n', null, fig(x.shifts)))))),
-    h('p.note', null, 'The yields of these crops are invented for this scenario.'),
-    now.shifts > here ? h('p.warn', null, `The figures above assume every shift is worked. These crops need ${fig(now.shifts)} shifts a week here and ${fig(here)} are assigned, so part of the crop would not be planted.`) : null,
-    why ? h('p.note', null, kitOrCropReason(env, why)) : null,
+    h('p.small', null, 'The yields are invented for this scenario.'),
+    now.shifts > here ? trouble(`These crops need ${fig(now.shifts)} shifts a week. ${fig(here)} are assigned, so part would not be planted`) : null,
+    why ? h('p.small', null, kitOrCropReason(env, why)) : null,
   ].filter((v): v is VNode => v !== null);
 }
 
 /** What the last harvests of a site gave, the latest first: what grew and what the weather took. */
 export function harvests(env: Game, site: SiteId): VNode[] {
   const all = (env.state.harvests ?? []).filter((x) => x.site === site).slice(-env.scenario.length.roundsPerYear).reverse();
-  return all.length === 0 ? [] : [h('h4', null, 'What the harvests gave'), h('ul.does', null, ...all.map((x) => h('li', null, harvestLine(env, x))))];
+  return all.length === 0 ? [] : [part('What the harvests gave'), h('div.rows', null, ...all.map((x) => fact('harvest', harvestLine(env, x))))];
 }

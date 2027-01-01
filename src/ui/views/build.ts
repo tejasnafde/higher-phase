@@ -7,11 +7,14 @@ import { crewsAt, firstReason, groundUnder, needsOf, placeAct, readyIf, trialOf,
 import { planned } from '../look';
 import { changePanel, closePanel, looking, send, type Game, type Menu, type Model, type Panel, type Placing, type Result } from '../model';
 import { take } from '../modes';
+import { buildingSign, goodSign, sign } from '../pictograms';
+import { groupSign } from '../signs';
 import { h, type Kid, type VNode } from '../vnode';
 import { cap, fig, goodName, goods, groupName, holderLine, metres, plotName, plural, roundName, stretchName, uncap, workName } from '../words';
-import { away, press } from '../controls';
+import { amount, away, becomes, picks, press } from '../controls';
 import { buildTile } from './place';
-import { button, caption, choice, lay, setting, stepped } from './parts';
+import { lay, stepped } from './parts';
+import { ends, fact, head, key, part, row, side } from './sides';
 import { MENU_NAMES } from './strip';
 import { tooLong } from './weeks';
 
@@ -25,9 +28,7 @@ export function menuRows(env: Game, m: Model, menu: Menu | null, plot: number | 
   const ground = p?.ground ?? groundUnder(env, env.cursor);
   return buildRows(env, m, menu, p?.id ?? null, ground).map((r, n) => {
     const siding = r.what.kind === 'line' && env.scenario.map!.lineWorks[r.what.work]!.kind === 'siding';
-    return button([h('b', null, r.name), h('small', null, costLine(env, r.cost, siding)), r.against === null ? null : h('small.against', null, r.against)], {
-      id: r.id, x: 0, y: y + n, hint: r.note, confirm: (mm) => take(mm, env, r.what, env.cursor, plot),
-    }, on, `remedy${r.against === null ? '' : '.no'}`);
+    return row(r.what.kind === 'building' ? buildingSign(env.scenario, r.what.building) : 'rail', r.name, { id: r.id, x: 0, y: y + n, hint: r.note, confirm: (mm) => take(mm, env, r.what, env.cursor, plot) }, on, { small: r.against ?? costLine(env, r.cost, siding), off: r.against });
   });
 }
 
@@ -46,7 +47,7 @@ export function buildPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'build
 
 /** Needs against what is in store. A gap is a word as well as a colour. */
 function needLines(env: Game, n: Needs): VNode[] {
-  return n.goods.map((q) => h('li', { class: q.store < q.amount ? 'lacks' : '' }, h('b', null, fig(q.amount)), ` ${goodName(env, q.good).toLocaleLowerCase()}`, h('span', null, q.store < q.amount ? `, ${fig(q.store)} in store` : ` of ${fig(q.store)} in store`)));
+  return n.goods.map((q) => h('li', { class: q.store < q.amount ? 'lacks' : '' }, sign(goodSign(env.scenario, q.good)), h('b', null, fig(q.amount)), h('span', null, `${goodName(env, q.good).toLocaleLowerCase()}, ${fig(q.store)} in store`), q.store < q.amount ? sign('warn') : null));
 }
 
 /** What it would wait for, where that can be seen from the stores; else only that it is a long way off. */
@@ -88,8 +89,8 @@ export function ghostCard(env: Game, m: Model): VNode | null {
   const waits = ready === undefined && env.sim.previewWorks !== undefined;
   return box(true,
     h('b', null, what.kind === 'line' && what.place.kind === 'stretch' ? stretchName(env, what.place.stretch) : length ?? n.plot?.name ?? ''),
-    h('ul', null, ...needLines(env, n), n.kit ? h('li', null, 'The year\'s kit, for the last stage') : null,
-      h('li', null, h('b', null, fig(n.shifts)), ` shifts a week, ${n.rounds === 1 ? 'for a round' : `over ${plural(n.rounds, 'round')}`}`)),
+    h('ul', null, ...needLines(env, n), n.kit ? h('li', null, sign('kit'), h('span', null, 'The year\'s kit, for the last stage')) : null,
+      h('li', null, sign('shifts'), h('b', null, fig(n.shifts)), h('span', null, `shifts a week, ${n.rounds === 1 ? 'for a round' : `over ${plural(n.rounds, 'round')}`}`))),
     crews.length > 0 ? h('p', null, 'Shortest weeks here: ', crews.map((c) => `${uncap(groupName(env, c.group))}, ${c.sex}, ${fig(c.week)}`).join('; ')) : null,
     n.plot ? h('p', null, `${holderLine(env, n.plot.holder)}.`, ...n.loses.map((x) => ` It gives ${fig(x.runs)} runs of "${uncap(env.scenario.processes[x.process]!.name)}" now.`)) : null,
     waits ? h('p', null, env.calm ? 'Working out when it would be ready.' : 'Hold it still to see when it would be ready.') : ready === undefined ? null : h('p', null, ready === null ? notYet(env, n) : `Ready in ${roundName(env.scenario.length, ready)}, if you give it crews.`));
@@ -105,35 +106,35 @@ export function placePanel(env: Game, m: Model, p: Extract<Panel, { kind: 'place
   const act = placeAct(p.what, p.start, [...p.crews]);
   const ready = readyIf(env, m, act);
   const waits = n.goods.filter((q) => q.store < q.amount);
-  return h('div.panel.place', { key: 'place' },
-    caption(cap(workName(env, what)), n.plot ? `${n.plot.name}. ${holderLine(env, n.plot.holder)}.` : null),
-    h('ul.needs', null, ...needLines(env, n), n.kit ? h('li', null, 'The year\'s kit, for the last stage') : null, n.trained > 0 ? h('li', null, h('b', null, fig(n.trained)), ' trained shifts a week in the last stage') : null),
-    h('h4', { 'data-t': 'shift' }, 'Who builds it', h('span.count', { class: given < n.shifts ? 'lacks' : '' }, `${fig(given)} of ${fig(n.shifts)} shifts a week`)),
+  return side('place', 'place', head(what.kind === 'building' ? buildingSign(env.scenario, what.type) : 'rail', cap(workName(env, what)), n.plot ? `${n.plot.name}. ${holderLine(env, n.plot.holder)}` : '', ready ? key(roundName(env.scenario.length, ready), 'ready') : key(plural(n.rounds, 'round'), 'of work')),
+    part('What it needs', 'works'),
+    h('ul.needs', null, ...needLines(env, n), n.kit ? h('li', null, sign('kit'), h('span', null, 'The year\'s kit, for the last stage')) : null, n.trained > 0 ? h('li', null, sign('trained'), h('b', null, fig(n.trained)), h('span', null, 'trained shifts a week in the last stage')) : null),
+    part('Who builds it', 'shift', h('span.count', { class: given < n.shifts ? 'lacks' : '' }, `${fig(given)} of ${fig(n.shifts)} shifts a week`)),
     ...crews.map((c, k) => {
       const v = has(c.group, c.sex);
       const then = (c.week + div(v, c.crews)) as Fixed;
-      return setting(`${groupName(env, c.group)}, ${c.sex}`, [fig(v), h('small', null, v === 0 ? `week of ${fig(c.week)}` : `week of ${fig(c.week)} becomes ${fig(then)}`)], {
+      return amount([h('b', null, `${groupName(env, c.group)}, ${c.sex}`), v === 0 ? h('small', null, `week of ${fig(c.week)}`) : becomes('shifts', fig(c.week), fig(then), 'a week', true)], fig(v), {
         id: `crew:${c.group}:${c.sex}`, x: 0, y: k, hint: 'Confirm gives this group the missing shifts. Their week gets that much longer.', target: { kind: 'group', group: c.group },
         adjust: (mm, steps, large) => set(mm, { group: c.group, sex: c.sex, shifts: stepped(v, steps, large, 1, 4) }),
         confirm: (mm) => set(mm, { group: c.group, sex: c.sex, shifts: (given < n.shifts ? v + n.shifts - given : 0) as Fixed }),
-      }, on);
+      }, on, groupSign(env.scenario, c.group));
     }),
     ...tooLong(env, planned(env, m).groups.map((g) => {
       const more = (sex: 'women' | 'men'): Fixed => { const c = crews.find((x) => x.group === g.id && x.sex === sex); return (c ? g.weekPerCrew[sex] + div(has(g.id, sex), c.crews) : g.weekPerCrew[sex]) as Fixed; };
       return { id: g.id, weekPerCrew: { women: more('women'), men: more('men') } };
     }), p.crews.map((c) => c.group), ready),
-    setting('Work starts', p.start ? 'At once' : 'Later. The site is only marked out', { id: 'start', x: 0, y: 40, hint: 'A marked-out site shows on every delegation\'s map and uses no goods or crews.', ...choice([true, false], p.start, (mm, start) => changePanel(mm, { ...p, start })) }, on),
-    h('p.when', null, given === 0 && n.shifts > 0 ? 'No crew is on it yet.' : ready ? `Ready in ${roundName(env.scenario.length, ready)}.` : ready === null || waits.length > 0 ? notYet(env, n) : `${cap(plural(n.rounds, 'round'))} of work, from round ${roundOfYear(env.scenario.length, env.state.clock.round)}.`),
-    h('div.row', null,
-      button('Add to draft', {
-        id: 'lay', x: 0, y: 50, hint: 'Nothing takes effect until you send the draft.',
+    picks('Work starts', [{ value: true, word: 'At once', sign: 'go' }, { value: false, word: 'Later, mark it out', sign: 'pause', hint: 'A marked-out site shows on every delegation\'s map and uses no goods or crews.' }], p.start, { id: 'start', x: 0, y: 40 }, (mm, start) => changePanel(mm, { ...p, start }), on),
+    fact(waits.length > 0 || (given === 0 && n.shifts > 0) ? 'warn' : 'round', given === 0 && n.shifts > 0 ? 'No crew is on it yet.' : ready ? `Ready in ${roundName(env.scenario.length, ready)}.` : ready === null || waits.length > 0 ? notYet(env, n) : `${cap(plural(n.rounds, 'round'))} of work, from round ${roundOfYear(env.scenario.length, env.state.clock.round)}.`),
+    ends(on, 50, [
+      press('Send it now', { id: 'send', x: 10, y: 50, hint: 'It takes effect now and every delegation sees it.', confirm: (mm) => { const r = send(mm, env, [act], { notice: 'Sent. Every delegation can see it.' }); return r.commands ? { ...r, model: { ...looking(r.model), panels: [], selection: null } } : r; } }, on),
+      press('Add to draft', {
+        id: 'lay', x: 20, y: 50, hint: 'Nothing takes effect until you send the draft.',
         confirm: (mm) => {
           const r = lay(mm, env, act, 'In your draft. Send the draft to start it.');
           if (r.sound === 'refuse') return r;
           const made = planned(env, r.model).works!.projects;
           return { ...r, model: { ...looking(r.model), panels: [], selection: { kind: 'project', project: made[made.length - 1]!.id } }, sound: 'stamp' };
         },
-      }, on, 'strong'),
-      button('Send it now', { id: 'send', x: 20, y: 50, hint: 'It takes effect now and every delegation sees it.', confirm: (mm) => { const r = send(mm, env, [act], { notice: 'Sent. Every delegation can see it.' }); return r.commands ? { ...r, model: { ...looking(r.model), panels: [], selection: null } } : r; } }, on)),
-    button('Choose another place', { id: 'close', x: 0, y: 51, confirm: closePanel }, on));
+      }, on, { kind: 'main' }),
+    ], 'Back'));
 }

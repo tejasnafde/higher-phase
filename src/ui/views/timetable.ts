@@ -6,6 +6,8 @@ import type { PathId, ServiceId } from '../../shared/ids';
 import type { OrderState, WorldState } from '../../shared/state';
 import { booked, gapOf, holds, keeper, loadIn, planned, receiptIn, roundsOfYear, routeOf, serviceOf, setsTrains, waitsBehind, yearStart } from '../look';
 import { go, openPanel, refuse, type Game, type Held, type Model, type Result } from '../model';
+import { sign, type Sign } from '../pictograms';
+import { trainSign } from '../signs';
 import { focusable, h, type Focus, type VNode } from '../vnode';
 import { fig, regionName, roman, seatName } from '../words';
 import { askFor, asksTrains, wishOf } from '../asks';
@@ -238,6 +240,8 @@ function legend(H: number): VNode[] {
   });
 }
 
+/** A choice in a row of the table: a plate inside the cell. */
+const pick = (what: Sign, word: string): VNode => h('span.pick', null, sign(what), h('b', null, word));
 /** The printed half: each train, its window, who goes first, and the double entry. */
 function services(env: Game, m: Model, w: WorldState, start: number, on: string | null): VNode {
   const windows = env.scenario.rules.windows;
@@ -257,19 +261,19 @@ function services(env: Game, m: Model, w: WorldState, start: number, on: string 
         : lay(mm, env, { type: 'setService', service: s.id, runs: now.runs, window: now.window, priority: now.priority, ...change }));
       const line = askedLine(env, m, s.id);
       return h('tr', null,
-        cell('th', null, { id: `train:${s.id}`, x: 20, y, hint: `Opens the train: its loads, its route${line === null ? '' : ', and what is requested'}.`, target: { kind: 'service', service: s.id }, confirm: (mm) => openPanel({ ...mm, selection: { kind: 'service', service: s.id } }, { kind: 'thing' }) }, on, s.name, line === null ? null : h('small.asked', null, line)), h('td.way', null, `${regionName(env, s.from)}, ${regionName(env, s.to)}`),
+        cell('th', null, { id: `train:${s.id}`, x: 20, y, hint: `Opens the train: its loads, its route${line === null ? '' : ', and what is requested'}.`, target: { kind: 'service', service: s.id }, confirm: (mm) => openPanel({ ...mm, selection: { kind: 'service', service: s.id } }, { kind: 'thing' }) }, on, sign(trainSign(env.scenario, s.id)), h('span', null, s.name), line === null ? null : h('small.asked', null, line)), h('td.way', null, `${regionName(env, s.from)}, ${regionName(env, s.to)}`),
         ...(!setsTrains(env) && !asks ? [h('td', null, windows[now.window] ?? ''), h('td', null, now.priority ? 'Goes first' : 'Gives way'), h('td', null, now.runs ? 'Runs' : 'Does not run')] : [cell('td.edit', { class: shown.window !== base.window ? 'changed' : '' }, {
           id: `window:${s.id}`, x: 30, y, hint: 'Two trains that leave at the same time of day on one line block each other.', target: { kind: 'service', service: s.id },
           ...choice(windows.map((_, k) => k), shown.window, (mm, window) => set(mm, { window })),
-        }, on, windows[shown.window] ?? ''),
+        }, on, pick('round', windows[shown.window] ?? '')),
         cell('td.edit', { class: shown.priority !== base.priority ? 'changed' : '' }, {
           id: `first:${s.id}`, x: 40, y, hint: 'When two trains leave at the same time on one line, the one that gives way delivers its last load a round late.', target: { kind: 'service', service: s.id },
           confirm: (mm) => set(mm, { priority: !shown.priority }), adjust: (mm) => set(mm, { priority: !shown.priority }),
-        }, on, shown.priority ? 'Goes first' : 'Gives way'),
+        }, on, pick(shown.priority ? 'go' : 'stopped', shown.priority ? 'Goes first' : 'Gives way')),
         cell('td.edit', { class: shown.runs !== base.runs ? 'changed' : '' }, {
           id: `runs:${s.id}`, x: 48, y, hint: 'A train that does not run carries nothing this year.', target: { kind: 'service', service: s.id },
           confirm: (mm) => set(mm, { runs: !shown.runs }), adjust: (mm) => set(mm, { runs: !shown.runs }),
-        }, on, shown.runs ? 'Runs' : 'Does not run')]),
+        }, on, pick(shown.runs ? 'tick' : 'pause', shown.runs ? 'Runs' : 'Does not run'))]),
         ...rounds.map((i) => {
           const orders = w.orders.filter((o) => serviceOf(o) === s.id);
           const receipts = orders.map((o) => receiptIn(env.state, o.id, start + i)).filter((r) => r !== undefined);

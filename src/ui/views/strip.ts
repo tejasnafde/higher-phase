@@ -169,7 +169,7 @@ export function slip(env: Game, m: Model, on: string | null): VNode | null {
   const keys = slipHasKeys(m);
   const key = (i: Parameters<Game['label']>[0]): VNode | null => (keys && env.label(i) ? h('kbd', null, env.label(i)) : null);
   const ask = env.state.services[n.slip!.service]?.asks?.find((a) => a.seat === n.slip!.seat);
-  return h('aside.slip', { key: 'slip', role: 'alert', class: ask?.answer ?? '' }, h('p', null, n.words),
+  return h('aside.slip', { key: 'slip', role: 'alert', class: ask?.answer ?? '' }, h('p', null, sign(ask?.answer === 'agreed' ? 'tick' : ask?.answer === 'refused' ? 'stopped' : 'ask'), h('span', null, n.words)),
     h('div.row', null, button([key('confirm'), n.slip!.answered ? 'Show the train' : 'Answer'], { id: 'slip', x: 0, y: 2, target: n.at ?? undefined, confirm: (mm) => openNews(mm, n) }, on, 'strong'),
       button([key('back'), 'Dismiss'], { id: 'slip:away', x: 5, y: 2, confirm: (mm) => go(mm, { news: mm.news.filter((x) => x !== n) }, 'back') }, on)));
 }

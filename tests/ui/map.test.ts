@@ -129,7 +129,7 @@ describe('build', () => {
   it('asks who builds it, says what their week becomes, and lays it on the desk', () => {
     const p = play().ring('Stores').give({ type: 'confirm' });
     p.turnBy(`crew:${GROUP.labourers}:men`, 2);
-    expect(p.text).toMatch(/week of 10 becomes 11/);
+    expect(p.text).toMatch(/10 11 a week/);
     p.press('lay');
     expect(p.sent).toEqual([]);
     expect(p.model.desks[0].commands).toMatchObject([{ type: 'placeBuilding', building: BUILDING.coveredStore, start: true, crews: [{ group: GROUP.labourers, sex: 'men', shifts: fx(2) }] }]);
@@ -141,7 +141,7 @@ describe('build', () => {
     expect(p.model.mode.kind).toBe('build');
   });
   it('can be sent at once', () => {
-    const p = play().ring('Stores').give({ type: 'confirm' }).turnBy('start', 1).press('send');
+    const p = play().ring('Stores').give({ type: 'confirm' }).press('start:1').press('send');
     expect(p.taken()).toMatchObject([{ type: 'placeBuilding', start: false, crews: [] }]);
     expect(p.model.desks[0].commands).toEqual([]);
   });
@@ -181,18 +181,18 @@ describe('what must come first', () => {
     expect(q.model.notice).toBe(`${LAY}.`);
     const c = play();
     c.model = { ...c.model, panels: [{ kind: 'loading', ground: GROUND.plain }] };
-    expect(c.text).toContain(`Railhead 3 more a round. ${LAY}`);
+    expect(c.text).toContain(`Railhead ${LAY}`);
     c.press(`type:${BUILDING.railhead}`);
     expect(c.model.mode).toMatchObject({ kind: 'line', work: LINE_WORK.siding });
   });
   it('is under way once it is on the desk, and gone once it lies there', () => {
     const p = play().ring('Rail', 'Siding').give({ type: 'confirm' }).press('lay');
     p.model = { ...p.model, panels: [{ kind: 'loading', ground: GROUND.plain }] };
-    expect(p.text).toContain('Railhead 3 more a round. The siding is not laid yet');
+    expect(p.text).toContain('Railhead The siding is not laid yet');
     expect(p.press(`type:${BUILDING.railhead}`).model.selection).toMatchObject({ kind: 'project' });
     const q = play('siding');
     q.model = { ...q.model, panels: [{ kind: 'loading', ground: GROUND.plain }] };
-    expect(q.text).toMatch(/Railhead 3 more a round Covered store/);
+    expect(q.text).toMatch(/Railhead 2 5 a round Covered store/);
     expect(q.press(`type:${BUILDING.railhead}`).model.mode).toMatchObject({ kind: 'build', building: BUILDING.railhead, reasons: [] });
   });
   it('comes from the rule of the building and not from its name', () => {
@@ -213,7 +213,7 @@ describe('line', () => {
     const { reasons, ...spot } = lies(p);
     expect(reasons).toEqual([]);
     expect(spot).toMatchObject({ ground: GROUND.plain, length: 7 });
-    expect(p.text).toMatch(/700 m 1\.4 steelwork of 1\.5 in store/);
+    expect(p.text).toMatch(/700 m 1\.4 steelwork, 1\.5 in store/);
     expect(p.text).not.toMatch(/\bcells?\b/);
     p.click(p.cellAt(GROUND.plain, 14, 6)).press('lay');
     expect(p.adopt()).toMatchObject([{ type: 'placeLineWork', work: LINE_WORK.siding, place: { kind: 'ground', spot } }]);
@@ -346,7 +346,7 @@ describe('a project', () => {
   it('is served before or after the others', () => {
     const p = open();
     p.state!.works!.projects.push({ ...p.state!.works!.projects.find((x) => x.id === railhead.project)!, id: 90 as never, asks: [], what: { kind: 'building', type: BUILDING.housing, spot: { ground: GROUND.plain, x: 2, y: 11, turn: 0 } } });
-    expect(p.changed(p.state!).press('rank').adopt()).toMatchObject([{ type: 'rankProject', project: 1 }]);
+    expect(p.changed(p.state!).press('rank:0').adopt()).toMatchObject([{ type: 'rankProject', project: 1 }]);
   });
   it('asks another council for what is short, which binds nobody and shows on its map', () => {
     const p = play('stalled');
