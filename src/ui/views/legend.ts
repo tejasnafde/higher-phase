@@ -53,7 +53,7 @@ function lines(env: Game, m: Model): { note: string; all: Line[] } {
       const paths = env.scenario.paths.map((p) => {
         const b = booked(env, w, p.id, start, i);
         const tight = w.works ? tightestStretch(env.scenario, w.works.stretches, p.id) : null;
-        return { name: tight ? `${p.name.split(',')[0]}, tightest at ${map!.stretches[tight.stretch]!.name}` : p.name, figure: `${fig(b.slots)} of ${fig(b.openSlots)}`, bad: b.slots > b.openSlots };
+        return { name: tight ? `${p.name.split(',')[0]}, narrowest at ${map!.stretches[tight.stretch]!.name}` : p.name, figure: `${fig(b.slots)} of ${fig(b.openSlots)}`, bad: b.slots > b.openSlots };
       });
       const yards = env.scenario.regions.flatMap((r) => { const l = loadingAt(env, r.id, start, w); return l ? [{ name: `Loading at ${r.name}`, figure: `${fig(l.rounds[i]!)} of ${fig(l.can)}`, bad: l.rounds[i]! > l.can }] : []; });
       return { note: 'Loads booked this round, of the loads that can pass', all: [...paths, ...yards] };

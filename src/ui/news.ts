@@ -31,7 +31,7 @@ export function newsOf(env: Game, m: Model, events: readonly SimEvent[]): News[]
       const cause = events.flatMap((x) => (x.type === 'conditionCame' ? scenario.conditions?.[x.condition]?.steps[x.step] ?? [] : [])).find((s) => s.effects.some((f) => f.kind === 'damages' && f.stretch === e.stretch));
       broken.push({
         at, panel: { kind: 'thing' }, words: e.type === 'stretchRepaired' ? `The line between ${stretchName(env, e.stretch)} is repaired.`
-          : `${cause?.name ?? 'The line is broken'} between ${stretchName(env, e.stretch)}: ${fig(e.slots)} loads a round fewer until track gangs repair it.`,
+          : `${cause?.name ?? 'The line is broken'} between ${stretchName(env, e.stretch)}: ${fig(e.slots)} loads a round fewer until track crews repair it.`,
       });
     }
     // A harvest is news where it grew.

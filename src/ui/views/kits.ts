@@ -112,7 +112,7 @@ export function kitsSheet(env: Game, m: Model, on: string | null): VNode {
             const v = values?.find((x) => x.site === c.site && x.technique === c.technique.id);
             return h('td', { class: kit.site === c.site && kit.technique === c.technique.id ? 'chosen' : '' }, v ? [h('b.big', null, fig(v.needsMet)), h('small', null, ` needs met, ${fig(v.shifts)} shifts a week`)] : values ? 'Not valued' : 'Being worked out');
           }))))),
-      h('p.blind', null, 'The last row is calculated. The calculation does not count who could stop the machine.'),
+      h('p.blind', null, 'The last row is calculated. It does not count who could stop the machine.'),
       h('div.terms', null,
         setting('How it is fitted', kit.way === 'fitter' ? 'A fitter comes with it' : 'Drawings first', {
           id: 'way', x: 20, y: 300, hint: kit.way === 'fitter' ? 'The fitter needs a seat on the train.' : 'A local crew is trained first. It takes longer, and afterwards they can repair it themselves.',

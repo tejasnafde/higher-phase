@@ -154,7 +154,7 @@ const signedShifts = (v: Fixed): string => `+${fig(v)}`;
 
 const columns = (env: Game, c: CongressState): { title: Kid; c: Comparison | null; mark?: string; draft: DraftState | null }[] => [
   { title: 'No change', c: compare(env, null), draft: null },
-  ...c.drafts.map((d) => ({ title: d.terms.title, c: d.comparison, draft: d, mark: `${d.role === 'repair' ? 'First draft' : 'Alternative'}, ${seatName(env, d.sponsor)}, version ${d.version}` })),
+  ...c.drafts.map((d) => ({ title: d.terms.title, c: d.comparison, draft: d, mark: `${d.role === 'repair' ? 'First proposal' : 'Alternative'}, ${seatName(env, d.sponsor)}, version ${d.version}` })),
 ];
 
 /** Councils that a version of a draft still needs. */
