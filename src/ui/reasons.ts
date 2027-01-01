@@ -13,7 +13,7 @@ import type { StageDef } from '../shared/works';
 import { alertsOf, loadingAt } from './alerts';
 import { theTrain } from './asks';
 import { buildRows, groundUnder } from './ground';
-import { booked, cards, cardsFor, compare, deskOf, holds, inStore, kitValues, loadIn, localRegions, longestWeek, openKitsLeft, planned, receiptIn, routeOf, seed, serviceOf, skilled, stalls, thisRound, unpaid, voteIf, waitsBehind, yearStart } from './look';
+import { booked, cards, cardsFor, compare, deskOf, holds, inStore, kitValues, loadIn, localRegions, longestWeek, openKitsLeft, planned, receiptIn, routeOf, seed, serviceOf, shownTrain, skilled, stalls, thisRound, unpaid, voteIf, waitsBehind, yearStart } from './look';
 import { inGame, MENUS, type Env, type Game, type Menu, type Model } from './model';
 import { doesOf, outlooks, sayOf, spanOf, whenOf, type Outlook } from './outlook';
 import { mark, TERMS, type TermKey } from './terms';
@@ -437,7 +437,7 @@ const CELLS: Record<string, TermKey | '@good' | '@stock'> = {
   'order/round': 'amount', 'offer/round': 'amount', 'offer/good': 'order', 'offer/service': 'train', 'offer/lay': 'order', offer: 'order', sign: 'signature', appeal: 'appeal', thesis: 'prediction', putdown: 'kits', kit: 'kits', team: 'receipt', 'receipt/who': 'receipt', receipt: 'receipt',
   'power/region': 'emergency', 'power/size': 'emergency', 'power/due': 'emergency', 'power/amount': 'emergency', 'power/successor': 'emergency', invoke: 'emergency', yes: 'request', no: 'request',
   // Trains.
-  load: 'amount', train: 'train', window: 'departure', first: 'goes-first', 'timetable/runs': 'runs', 'thing/runs': 'runs', 'thing/way': 'route', 'thing/route': 'route', by: 'route', agree: 'request', refuse: 'request', undo: 'request', takeback: 'request', ask: 'request',
+  load: 'amount', train: 'train', window: 'departure', first: 'goes-first', when: 'round', room: 'freight', 'timetable/way': 'route', 'timetable/route': 'route', 'timetable/runs': 'runs', 'thing/runs': 'runs', 'thing/way': 'route', 'thing/route': 'route', by: 'route', agree: 'request', refuse: 'request', undo: 'request', takeback: 'request', ask: 'request',
   // Weeks.
   group: 'week', crew: 'week', 'rota/line': 'week', add: 'paid', 'rota/train': 'training', limit: 'week-limit', record: 'record',
   // Kits.
@@ -481,7 +481,8 @@ export function refOf(env: Env, m: Model, id: string): string | null {
   }
   if (['start', 'go', 'pause', 'cancel', 'rank'].includes(head)) return `${CELLS[head]}${m.selection?.kind === 'project' ? `:${m.selection.project}` : ''}`;
   if (head === 'use') return `building${m.selection?.kind === 'building' ? `:${m.selection.building}` : ''}`;
-  if (top?.kind === 'thing' && m.selection?.kind === 'service' && ['window', 'first', 'runs', 'way', 'route'].includes(head)) return `${CELLS[under] ?? CELLS[head]}:${m.selection.service}`;
+  const train = top?.kind === 'thing' && m.selection?.kind === 'service' ? m.selection.service : !top && m.screen === 'timetable' && inGame(env) ? shownTrain(env, m) : null;
+  if (train !== null && ['window', 'first', 'runs', 'way', 'route'].includes(head)) return `${CELLS[under] ?? CELLS[head]}:${train}`;
   if (top?.kind === 'rota' && (head === 'line' || head === 'limit')) return `${CELLS[under] ?? CELLS[head]}:${top.group}`;
   if (top?.kind === 'order' && ['sign', 'appeal'].includes(head)) return `${CELLS[head]}:${top.order}`;
   if (top?.kind === 'power') { const k = CELLS[under] ?? CELLS[head]; if (k === 'emergency') return `${k}:${top.power}`; }

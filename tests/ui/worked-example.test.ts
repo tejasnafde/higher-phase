@@ -47,18 +47,18 @@ describe('planning, from the first revision', () => {
   });
   it('Faridabad sends the kit to the kitchen and keeps the instructor at home for a round', () => {
     const p = new Player(corridor, at(0, 0), SEAT.works, 'kits');
-    p.press(`place:${SITE.kitchen}:${TECHNIQUE.commonKitchen}`).sheet('timetable').turnBy(`load:${ORDER.instructor}:3`, -1);
+    p.press(`place:${SITE.kitchen}:${TECHNIQUE.commonKitchen}`).sheet('timetable').press(`train:${corridor.services.find((s) => s.passengerSeats > 0)!.id}`).turnBy(`load:${ORDER.instructor}:3`, -1);
     expect(p.adopt()).toEqual(wanted('Revision, year one', SEAT.works));
   });
   it('Rewari moves the grain train to the morning and back', () => {
     const s = at(1, 2);
     const p = new Player(corridor, s, SEAT.junction, 'timetable');
-    p.turnBy(`window:${SERVICE.grainTrain}`, 1);
+    p.press(`train:${SERVICE.grainTrain}`).press('window:1');
     const there = p.adopt();
     expect(there).toEqual(wanted('Round 1', SEAT.junction));
     play(s, there);
     s.clock.round = 2;
-    p.changed(s).turnBy(`window:${SERVICE.grainTrain}`, -1);
+    p.changed(s).press('window:0');
     expect(p.adopt()).toEqual(wanted('Round 2', SEAT.junction));
   });
   it('Mumbai opens the store and staffs the kitchen', () => {

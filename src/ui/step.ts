@@ -148,7 +148,9 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
       out.cursor = i.at;
       const id = reach(i.at);
       if (m.held && inGame(env)) {
-        const over = id?.startsWith(`load:${m.held.order}:`) ? Number(id.split(':')[2]) : null;
+        // Over anything but a round of its own order it goes back to where it came from. Only the cell for it leaves it off.
+        const to = id?.startsWith(`load:${m.held.order}:`) ? id.split(':')[2] : undefined;
+        const over = to === 'off' ? null : to === undefined ? m.held.from : Number(to);
         return over === m.held.over ? { model: m } : go(m, { held: { ...m.held, over } }, 'move');
       }
       return id !== null && !page.foci.some((f) => f.id === id) ? { model: m } : { model: focusOn(id) };

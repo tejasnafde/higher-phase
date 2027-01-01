@@ -85,8 +85,9 @@ describe('the timetable', () => {
       const p = seen(play('opening', seat), train);
       expect(p.text).toMatch(/Ask Rewari for a change/);
       p.sheet('timetable');
-      expect(p.text).toMatch(/Rewari sets when trains leave/);
-      p.turnBy(`window:${SERVICE.worksNorth}`, 1);
+      p.press(`train:${SERVICE.worksNorth}`);
+      expect(p.text).toMatch(/Ask Rewari for a change/);
+      p.press('window:0');
       expect(p.model.desks[0].commands).toMatchObject([{ type: 'askForTrain', service: SERVICE.worksNorth }]);
     }
   });
@@ -94,7 +95,7 @@ describe('the timetable', () => {
     const p = seen(play('opening', SEAT.junction), train);
     p.press('window:2').press('first:1');
     expect(p.adopt()).toMatchObject([{ type: 'setService', service: SERVICE.grainTrain }]);
-    const q = play('opening', SEAT.junction).sheet('timetable').turnBy(`window:${SERVICE.worksNorth}`, 1);
+    const q = play('opening', SEAT.junction).sheet('timetable').press(`train:${SERVICE.worksNorth}`).press('window:0');
     q.press('adopt');
     expect(q.play()).toEqual([]);
   });

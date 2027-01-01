@@ -251,57 +251,14 @@
 .setting .steps i:last-child { left: auto; right: 0; }
 .setting .steps i { background: var(--paper); color: var(--ink); }
 
-/* Railway graph */
-.sheet.timetable { display: flex; flex-direction: column; }
-.graph { display: block; width: 100%; height: auto; flex: 0 1 auto; min-height: 0; border-top: 4px solid var(--ink); font-family: var(--table); }
-.graph text { fill: var(--ink); font-size: calc(14 * var(--u)); }
-.graph .rule { stroke: var(--ink); stroke-width: .5; stroke-opacity: .5; }
-.graph .rule.heavy { stroke-width: 1.5; stroke-opacity: 1; }
-.graph .station { stroke: var(--ink); stroke-width: 1.5; }
-.graph .stationname { font: 700 calc(17 * var(--u))/24px var(--table); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.graph .pathname, .graph .window, .graph .legend { fill: var(--soft); }
-.graph .roundname { font-weight: 700; font-size: calc(19 * var(--u)); }
-.graph .nowband { fill: var(--shade); }
-.graph .train { stroke: var(--ink); stroke-width: 1.8; }
-.graph .train.empty { stroke-width: 1; stroke-opacity: .55; }
-.graph .train.forced { stroke: var(--red); }
-.graph .train.idle { stroke-dasharray: 2 5; }
-.graph .change { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 1 4; }
-.graph .wagon { fill: var(--ink); stroke: var(--paper); stroke-width: 1; }
-.graph .wagon.forced { fill: var(--red); }
-.graph .wagon.kit { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
-.graph .wagon.people { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
-.graph .wagon.gone { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 2 2; }
-.graph .wagon.held { stroke: var(--ink); stroke-width: 3; fill: var(--chalk); }
-.graph .notch { stroke: var(--paper); stroke-width: 2; }
-.graph .frame { stroke: transparent; stroke-linecap: square; pointer-events: all; }
-.graph .load.on { background: none; }
-.graph .landing { fill: transparent; pointer-events: all; }
-.graph .load.on .frame { stroke: var(--ink); }
-.graph .load.on .wagon:not(.gone):not(.kit):not(.people) { fill: var(--paper); stroke: var(--ink); }
-.graph .load.on .wagon.forced { fill: #f08a86 !important; }
-.graph .load.on .wagon.gone { stroke: var(--paper); }
-.graph .wait { fill: none; stroke: var(--red); stroke-width: 4; }
-.graph .waitname, .graph .over { fill: var(--red); font-weight: 700; paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round; }
-.graph .gap { fill: var(--paper); stroke: var(--red); stroke-width: 3; }
-.timetable > .scroll { flex: 1 0 auto; margin-top: 4px; }
-.services td, .services th { height: 25px; padding-top: 2px; padding-bottom: 2px; white-space: nowrap; }
-.services tbody th { font-weight: 700; }
-.services .way { max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
-.services td.over { background: none; }
-@media (max-width: 1400px) { .large .services td, .large .services th { padding-inline: 3px; } }
 @media (max-width: 1240px) {
   .sheet.plan, .sheet.weeks, .sheet.minutes { grid-template-columns: minmax(0, 1fr) 246px; column-gap: 20px; } .dock { padding: 16px 16px; } .dock h3 { font-size: calc(22 * var(--u)); }
   .kind th small { white-space: normal; }
-  .services td, .services th { padding-left: 3px; padding-right: 3px; } .graph .legend { font-size: 14px; }
+  
   .kind td, .kind th { padding-left: 5px; padding-right: 5px; } .kind .round, .kind td.n { min-width: 44px; } .kind thead th:first-child { width: 34%; } .kind tr.sub th { padding-left: 14px; }
 }
 
 /* Double entry: above the stroke what was sent, below it what came. */
-.ui td.double { padding: 0 8px; min-width: 84px; background: linear-gradient(to top right, transparent calc(50% - .7px), var(--ink) calc(50% - .7px), var(--ink) calc(50% + .7px), transparent calc(50% + .7px)); }
-.ui td.double .sent { float: left; } .ui td.double .got { float: right; font-weight: 700; margin-top: 3px; }
-.ui td.double.gap { outline: 3px solid var(--red); outline-offset: -3px; color: var(--red); }
-.ui td.double.on { background: linear-gradient(to top right, var(--ink) calc(50% - .7px), var(--paper) calc(50% - .7px), var(--paper) calc(50% + .7px), var(--ink) calc(50% + .7px)); color: var(--paper); }
 
 /* Weeks */
 .week { display: block; }
@@ -371,9 +328,9 @@
 .before { padding-bottom: 8px; } .before span { color: var(--soft); margin-right: 8px; }
 .compare { table-layout: fixed; }
 .ui .compare thead th { color: var(--ink); font: 700 calc(16 * var(--u))/1.18 var(--head); padding: 8px 10px; overflow-wrap: anywhere; }
-.compare thead small { display: block; font: 400 calc(15 * var(--u))/1.2 var(--table); }
+.compare thead small { display: block; font: 400 calc(16 * var(--u))/1.2 var(--table); }
 .compare thead th:first-child, .compare tbody th { width: 175px; color: var(--soft); }
-.ui .compare thead th:first-child { font: 400 calc(15 * var(--u))/1.2 var(--table); color: var(--soft); }
+.ui .compare thead th:first-child { font: 400 calc(16 * var(--u))/1.2 var(--table); color: var(--soft); }
 .compare td { padding: 5px 10px; border-left: 1px solid #11161c40; }
 .compare tr.view th { color: var(--ink); font-weight: 700; } .compare tr.view th small { display: block; font-weight: 400; }
 .compare .loses > * { border-top: 2px solid var(--ink) !important; }
@@ -725,8 +682,6 @@
 .ui .leaf .side .kind .edit .steps i { top: auto; bottom: 0; margin: 0; width: calc(27 * var(--u)); height: calc(25 * var(--u)); line-height: calc(23 * var(--u)); } .ui .leaf .side .kind .edit .steps i:first-child { right: 50%; left: auto; } .ui .leaf .side .kind .edit .steps i:last-child { left: 50%; right: auto; } .side .kind tr.run > * { height: calc(56 * var(--u)); } .ui .side .kind tr.run :is(th, td) { vertical-align: top; }
 /* The full tables keep their size on a larger screen too. */
 .ui .sheet, .ui .sheet small { font-size: calc(16 * var(--u)); }
-/* The graph of trains is scaled as one drawing, so its letters are in its own units and are not scaled a second time. */
-.ui .graph text { font-size: 15.5px; } .ui .graph .stationname { font-size: 18px; } .ui .graph .roundname { font-size: 20px; }
 .ui .weektable .sex > .pic { width: 20px; height: 20px; top: calc(50% - 10px); }
 
 /* ==== The Congress (views/congress.ts): where the session is, one table of choices with what each proposes on top, and its papers. */
@@ -748,3 +703,30 @@
 .ui .congress .compare tbody th > .pic { top: calc(5 * var(--u)); } .ui .congress .compare .says > * { padding-top: calc(6 * var(--u)); padding-bottom: calc(6 * var(--u)); } .compare .stack > .press:not(.vote) { align-self: flex-start; }
 .congress .floor { display: flex; flex-direction: column; gap: calc(7 * var(--u)); padding-top: calc(10 * var(--u)); } .congress .floor > * { margin: 0; flex: none; } .ui .readback :is(td, th) { vertical-align: middle; } .congress .main > div > .row { padding: calc(10 * var(--u)) 0 0; } .ui .congress .full .what small { display: block; }
 .congress .floor .fact small { display: block; } .congress .floor .fact > .tag { flex: none; } .compare .acts-of .stack { flex-direction: row; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--u)) calc(12 * var(--u)); } .compare .acts-of .stack > :is(.voters, p) { flex: 1; } .ui .stacked .press { justify-content: flex-start; } .ui .sheet.congress .compare :is(thead th:first-child, tbody th) { width: calc(160 * var(--u)); }
+
+/* Trains: the railway of one round, and the train that is chosen beside it. */
+.ui .sheet.timetable { display: flex; flex-direction: column; padding-top: calc(10 * var(--u)); }
+.trainhead { display: flex; align-items: center; justify-content: space-between; gap: calc(20 * var(--u)); padding-bottom: calc(8 * var(--u)); border-bottom: 4px solid var(--ink); } .ui .trainhead h2 { margin: 0; font: 800 calc(25 * var(--u))/1.1 var(--head); letter-spacing: -.02em; }
+.ui .trainhead .picks .press { min-height: calc(36 * var(--u)); min-width: calc(64 * var(--u)); } .ui .trainhead .picks .press > span { display: flex; gap: calc(6 * var(--u)); align-items: baseline; } .ui .trainhead .picks .press small { color: inherit; }
+.trains { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) calc(372 * var(--u)); column-gap: calc(20 * var(--u)); --names: calc(236 * var(--u)); }
+.overland { min-height: 0; overflow: auto; padding: calc(4 * var(--u)) 0 calc(4 * var(--u)) calc(5 * var(--u)); scrollbar-width: thin; }
+.network { position: relative; margin-left: var(--names); height: calc((var(--lanes) * 58 + 30) * var(--u)); }
+.reach { position: absolute; bottom: calc((30 + var(--lane) * 58) * var(--u)); height: calc(57 * var(--u)); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: calc(12 * var(--u)); }
+.reach .rails { position: absolute; left: 0; right: 0; bottom: 0; height: calc(8 * var(--u)); background: var(--ink); } .reach.nomore .rails { background: var(--red); }
+.reach:not([style*='--lane: 0']) .rails { height: calc((var(--lane) * 58 + 8) * var(--u)); bottom: calc(var(--lane) * -58 * var(--u)); background: none; border: calc(5 * var(--u)) solid var(--ink); border-bottom: 0; } .reach.nomore:not([style*='--lane: 0']) .rails { border-color: var(--red); }
+.ui .lineroom { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; max-width: calc(100% - 14 * var(--u)); min-height: calc(40 * var(--u)); padding: calc(1 * var(--u)) calc(9 * var(--u)) calc(2 * var(--u)); text-align: center; line-height: 1.05; }
+.ui .lineroom small { color: inherit; font-weight: 400; white-space: normal; } .lineroom .space { display: flex; align-items: center; gap: calc(7 * var(--u)); } .lineroom .space b { display: flex; align-items: center; gap: calc(4 * var(--u)); font-size: calc(18 * var(--u)); white-space: nowrap; } .ui .reach > .tag { position: absolute; z-index: 2; bottom: calc(-7 * var(--u)); left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 0 calc(7 * var(--u)) 0 calc(3 * var(--u)); background: var(--red); color: var(--paper); --under: var(--red); font-size: calc(16 * var(--u)); line-height: 1.25; } .ui .reach > .tag .pic { width: calc(17 * var(--u)); height: calc(17 * var(--u)); }
+.wagons { display: flex; gap: 2px; } .wagons i { display: block; line-height: 0; } .ui .wagons .pic { width: calc(22 * var(--u)); height: calc(18 * var(--u)); } .ui .wagons.many .pic { width: calc(13 * var(--u)); height: calc(13 * var(--u)); } .ui .wagons.some .pic { width: calc(16 * var(--u)); } .wagons.many { display: grid; grid-template-columns: repeat(5, auto); gap: 0 1px; } .wagons .free { opacity: .28; } .wagons .much { color: var(--red); }
+.town { position: absolute; bottom: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; z-index: 2; } .town > i { width: calc(18 * var(--u)); height: calc(18 * var(--u)); background: var(--paper); border: calc(4 * var(--u)) solid var(--ink); } .town b { display: flex; align-items: center; gap: calc(5 * var(--u)); font: 700 calc(19 * var(--u))/1.1 var(--table); background: var(--paper); } .town b .pic { width: calc(22 * var(--u)); height: calc(22 * var(--u)); }
+.runs { position: relative; display: flex; flex-direction: column; gap: calc(3 * var(--u)); padding-top: calc(3 * var(--u)); } .guides { position: absolute; inset: 0 0 0 var(--names); pointer-events: none; } .guides i { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--ink); opacity: .45; }
+.trainrow { display: grid; grid-template-columns: var(--names) minmax(0, 1fr); align-items: stretch; } .ui .trainname { min-height: calc(39 * var(--u)); padding: calc(1 * var(--u)) calc(8 * var(--u)) calc(3 * var(--u)); justify-content: flex-start; } .ui .trainname > .pic { width: calc(24 * var(--u)); height: calc(24 * var(--u)); } .trainname > span, .trainname .what { min-width: 0; text-align: left; } .trainname .what b { display: block; font-size: calc(17 * var(--u)); line-height: 1.05; padding-bottom: 1px; margin-bottom: -1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ui .trainname small { display: flex; align-items: center; gap: 4px; color: inherit; line-height: 1.1; white-space: nowrap; } .ui .trainname small .pic { width: calc(15 * var(--u)); height: calc(15 * var(--u)); flex: none; } .trainname small.bad { color: var(--red); font-weight: 700; } .trainname.chosen small.bad { color: inherit; } .trainname small.changed { font-weight: 700; }
+.way { position: relative; } .track { position: absolute; top: 0; bottom: 0; } .track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: calc(4 * var(--u)); margin-top: calc(-2 * var(--u)); background: var(--ink); } .track::after { content: ''; position: absolute; top: 50%; right: calc(-4 * var(--u)); margin-top: calc(-8 * var(--u)); border: calc(8 * var(--u)) solid transparent; border-left: calc(12 * var(--u)) solid var(--ink); border-right: 0; } .track.back::after { right: auto; left: calc(-4 * var(--u)); border: calc(8 * var(--u)) solid transparent; border-right: calc(12 * var(--u)) solid var(--ink); border-left: 0; }
+.halt { position: absolute; top: 50%; width: calc(10 * var(--u)); height: calc(10 * var(--u)); margin: calc(-5 * var(--u)); background: var(--paper); border: calc(2.5 * var(--u)) solid var(--ink); } .idle .track { opacity: .5; } .idle .track::before { background: none; border-top: calc(3 * var(--u)) dashed var(--ink); }
+.carries { position: absolute; top: calc(50% - 15 * var(--u)); height: calc(30 * var(--u)); display: flex; align-items: center; gap: 1px; padding: 0 calc(6 * var(--u)); background: var(--ink); color: var(--paper); --under: var(--ink); white-space: nowrap; } .carries.forced { background: var(--red); --under: var(--red); } .ui .carries .pic { width: calc(23 * var(--u)); height: calc(23 * var(--u)); } .carries.empty { background: var(--paper); color: var(--ink); --under: var(--paper); border: 1px solid var(--ink); height: calc(22 * var(--u)); top: calc(50% - 11 * var(--u)); } .ui .carries small { color: inherit; }
+.traincard { min-height: 0; overflow: auto; scrollbar-width: thin; display: flex; flex-direction: column; border-left: 2px solid var(--ink); padding: calc(8 * var(--u)) calc(6 * var(--u)) calc(12 * var(--u)) calc(16 * var(--u)); } .traincard > * { flex: none; } .ui .traincard h3 { display: flex; align-items: center; gap: calc(8 * var(--u)); margin: 0; font: 700 calc(22 * var(--u))/1.1 var(--table); } .traincard h3 .pic { width: calc(28 * var(--u)); height: calc(28 * var(--u)); } .traincard > header { border: 0; padding: 0; }
+.loads { display: flex; flex-direction: column; gap: calc(5 * var(--u)); } .four { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: calc(6 * var(--u)); } .ui .four .round { display: flex; align-items: center; justify-content: flex-start; gap: calc(8 * var(--u)); min-height: calc(36 * var(--u)); padding: calc(3 * var(--u)) calc(8 * var(--u)) calc(5 * var(--u)); font-size: calc(18 * var(--u)); } .ui .four .round small { color: inherit; } .four .round b { display: flex; align-items: center; gap: calc(4 * var(--u)); white-space: nowrap; } .four .round .pic { width: calc(17 * var(--u)); height: calc(17 * var(--u)); } .four .empty { opacity: .6; } .four .press.shown { box-shadow: inset 0 calc(-6 * var(--u)) 0 var(--ink); } .four .landing { outline: calc(4 * var(--u)) dashed var(--ink); outline-offset: calc(-4 * var(--u)); } .four .gap { color: var(--red); } .four .steps { display: none; }
+.carry { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--u)); min-height: calc(36 * var(--u)); } .four .onward, .lineroom .onward { border-width: calc(6 * var(--u)); border-left-width: calc(8 * var(--u)); border-left-color: currentColor; border-right: 0; }
+.ui .traincard { gap: calc(7 * var(--u)); } .ui .traincard > header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 calc(10 * var(--u)); } .ui .traincard > header p { margin: 0; padding: 0; } .ui .traincard .picks .press { padding-inline: calc(7 * var(--u)); min-height: calc(36 * var(--u)); gap: calc(5 * var(--u)); } .ui .traincard .picks > div { gap: calc(6 * var(--u)); } .ui .traincard .picks .press > .pic { width: calc(21 * var(--u)); height: calc(21 * var(--u)); }
+/* A vote: what is at stake stays in sight under the votes in a low window. */
+.voting .rule { padding: 0 0 calc(4 * var(--u)); gap: calc(7 * var(--u)); } .voting .rule .pic { width: calc(20 * var(--u)); height: calc(20 * var(--u)); }
+.ui .voting .compare td { padding-top: calc(2 * var(--u)); padding-bottom: calc(2 * var(--u)); } .ui .voting .compare .acts-of > * { padding-top: calc(5 * var(--u)); padding-bottom: calc(5 * var(--u)); } .ui .voting .compare thead th { padding-top: calc(3 * var(--u)); padding-bottom: calc(4 * var(--u)); } .ui .voting .compare .stack > .press:not(.vote) { min-height: calc(32 * var(--u)); padding-top: calc(2 * var(--u)); padding-bottom: calc(2 * var(--u)); } .ui .voting .compare .stack { gap: calc(3 * var(--u)) calc(12 * var(--u)); } .ui .voting .compare .says > * { padding-top: calc(3 * var(--u)); padding-bottom: calc(3 * var(--u)); }

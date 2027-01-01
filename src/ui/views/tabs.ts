@@ -28,7 +28,7 @@ export function waiting(env: Game, m: Model, tab: Sheet): { count: number; words
   if (env.seat === null || env.state.end) return null;
   switch (tab) {
     case 'plan': { const n = cards(env, m).filter((c) => own.includes(c.region)).length; return say(n, `${plural(n, 'shortage')} in your district.`); }
-    case 'timetable': { const n = setsTrains(env) ? env.state.services.reduce((a, s) => a + (s.asks ?? []).filter((x) => x.answer === null).length, 0) : 0; return say(n, `${plural(n, 'request')} to answer.`); }
+    case 'timetable': { const n = setsTrains(env) ? env.state.services.reduce((a, s) => a + (s.asks ?? []).filter((x) => x.answer === undefined).length, 0) : 0; return say(n, `${plural(n, 'request')} to answer.`); }
     case 'weeks': { const s: Scenario = env.scenario; const n = weeksOver(s, planned(env, m).groups).filter((x) => own.includes(s.groups[x.group]!.region)).length; return say(n, `${plural(n, 'week')} too long to win with.`); }
     case 'kits': { const n = openKits(env, planned(env, m).orders).filter((o) => o.giver === env.seat && o.terms.kind === 'kit' && o.terms.site === null).length; return say(n, `${plural(n, 'kit')} without a place.`); }
     case 'congress': { const c = env.state.congress; const n = c && (c.stage === 'draftVote' || c.stage === 'finalVote') && env.state.seats[env.seat]!.readyStage !== env.state.clock.stage ? 1 : 0; return say(n, 'A vote is open.'); }

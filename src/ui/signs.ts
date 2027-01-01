@@ -27,9 +27,10 @@ export function processSign(s: Scenario, process: number): Sign {
 const CONDITION_SIGNS: Record<string, Sign> = { harvestRain: 'rain', monsoon: 'rain', waterOnTheLine: 'flood', winterFog: 'fog', springHeat: 'heat' };
 export const conditionSign = (key: string | undefined): Sign => CONDITION_SIGNS[key ?? ''] ?? 'rain';
 
+const TRAVELLER_SIGNS: Record<string, Sign> = { instructor: 'instructor', 'harvest workers': 'seasonal' };
 export const orderSign = (s: Scenario, o: Pick<OrderState, 'terms'>): Sign => {
   const t = o.terms;
-  return t.kind === 'delivery' ? goodSign(s, t.good) : t.kind === 'kit' ? 'kit' : t.kind === 'travel' ? 'seats' : 'signature';
+  return t.kind === 'delivery' ? goodSign(s, t.good) : t.kind === 'kit' ? 'kit' : t.kind === 'travel' ? TRAVELLER_SIGNS[t.who] ?? 'seats' : 'signature';
 };
 /** A train by what it is mostly for. */
 export const trainSign = (s: Scenario, service: number): Sign => { const x = s.services[service]; return x && x.freightSlots > 0 ? 'freight' : 'seats'; };

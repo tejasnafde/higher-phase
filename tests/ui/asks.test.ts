@@ -145,7 +145,7 @@ describe('Rewari answers', () => {
     expect(newsOf(game(p), p.model, events)).toMatchObject([{ words: 'Rewari refuses to send the grain train by the older line, Bathinda to Rewari.', at: { kind: 'service', service: grain } }]);
     expect(seen(p, { kind: 'service', service: grain }).text).toMatch(/Rewari refuses to send the grain train by the older line/);
     p.model = { ...p.model, panels: [] };
-    expect(p.sheet('timetable').text).toMatch(/Grain train refused/);
+    expect(p.sheet('timetable').text).toMatch(/Grain train .{0,40}refused/);
   });
   it('has the same effects before it agrees as the plan has afterwards', () => {
     const p = asked();

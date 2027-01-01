@@ -174,7 +174,8 @@ function radial(env: Env, m: Model): VNode | null {
 }
 
 /** First where a sheet is most often worked, so that a controller starts on the matter and not on a tab. */
-function opening(foci: readonly Focus[], underStrip: boolean): string | null {
+function opening(all: readonly Focus[], underStrip: boolean): string | null {
+  const foci = all.some((f) => !f.later && f.y >= 100 && f.y < 900) ? all.filter((f) => !f.later) : all;
   return (foci.find((f) => f.y >= 100 && f.y < 900) ?? foci.find((f) => f.id !== 'close' && f.y >= 0 && f.y < 900 && !(underStrip && f.y === 0)) ?? foci.find((f) => f.id !== 'close') ?? foci[0])?.id ?? null;
 }
 

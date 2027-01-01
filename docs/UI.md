@@ -76,6 +76,17 @@ railways, this setting or our systems. So:
 20. **A shortage is drawn as a chain**: the cause on the left in red, the people on the
     right in a frame, each link a symbol, a number and a word. Three to five links.
 
+21. **Trains are shown on the ground they cover.** The places stand in a row; each line between
+    two of them shows its room in wagons, taken and free, and is red with the triangle when it is full. Under it
+    each train lies over its own stretch with what it carries, and moves along it while the round
+    runs. One round is in sight, I to IV. The train that is chosen has its card at the right:
+    its loads round by round, then when it leaves, who goes first, whether it runs, its route. A
+    load is picked up in one round and put down in another, and the picture turns to the round
+    it hangs over, with the room there before and after. No drawing that only a railway worker
+    can read: the graph of slanted lines is gone.
+22. **A page starts where one acts, not where nothing changes.** A vote starts on the first proposal. A cell
+    that is not to be the start has `later`.
+
 ## States
 | State | Look |
 |---|---|
@@ -145,6 +156,7 @@ that carry no meaning.
 | Side panel | `side`, `head`, `part`, `row`, `fact`, `trouble`, `ends` in `views/sides.ts` | Every side panel is made of these |
 | Remedy | `remedyTiles` in `views/remedies.ts` | What can be done: what it changes, before and after, and what it costs |
 | Tab | `views/tabs.ts` | Rule 18 |
+| Railway of a round | `timetableSheet` in `views/timetable.ts` | Rule 21 |
 | Table of choices | `comparison` in `views/congress.ts` | A decision between whole proposals: "No change" is the first column, then each proposal. What one can do and what is proposed stand above the figures |
 | Card of a term | `tips.ts` | Rule 13 |
 
