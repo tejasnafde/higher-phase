@@ -114,8 +114,9 @@ export function takeRow(block: Block, list: List): number {
   // Every row below the hint is in use.
   let row = at(block, hint, 0);
   while (row < used.rows && block.cells[used.low + row] !== 0) row++;
-  put(block, hint, 0, row);
-  return row < used.rows ? row : -1;
+  const full = row === used.rows;
+  put(block, hint, 0, full ? row : row + 1);
+  return full ? -1 : row;
 }
 
 export function freeRow(block: Block, list: List, row: number): void {
