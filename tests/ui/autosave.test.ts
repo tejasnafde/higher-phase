@@ -85,13 +85,16 @@ describe('the moment', () => {
   });
   it('says once that there is no room, and again only after a save has succeeded', () => {
     let room = false;
-    const w = watch(game(), 'round', 200, () => room);
+    let tries = 0;
+    const w = watch(game(), 'round', 0, () => { tries += 1; return room; });
+    // Plays on until a round has been tried so many times in all.
+    const until = (n: number): void => { for (let i = 0; i < 400 && tries < n; i++) w.run(1); expect(tries).toBe(n); };
+    until(2);
     expect(w.said()).toEqual(['full']);
-    room = true; w.run(400);
-    expect(w.made.length).toBeGreaterThan(0);
-    expect(w.said().filter((x) => x === 'full').length).toBe(1);
-    room = false; w.run(400);
-    expect(w.said().filter((x) => x === 'full').length).toBe(2);
+    room = true; until(3);
+    expect(w.said()).toEqual(['full', 'saved']);
+    room = false; until(5);
+    expect(w.said()).toEqual(['full', 'saved', 'full']);
   });
 });
 
