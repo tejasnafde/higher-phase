@@ -462,6 +462,8 @@ export function refOf(env: Env, m: Model, id: string): string | null {
   // Names that mean two things are told apart by what follows them.
   if (id === 'card' && top?.kind === 'thing' && m.selection?.kind === 'project') return `project:${m.selection.project}`;
   if (head === 'card' && rest.length > 0) return top?.kind === 'thing' && m.selection?.kind === 'site' ? `technique:${m.selection.site}:${rest[0]}` : null;
+  // The page itself says who the place is that is pointed at.
+  if (head === 'seat' && (m.screen === 'solo' || m.screen === 'lobby')) return null;
   if (id === 'menu' || m.screen === 'lobby' && id === 'ready') return null;
   if (head === 'type') return `building:${tail}`;
   if (head === 'drop') return 'draft';
