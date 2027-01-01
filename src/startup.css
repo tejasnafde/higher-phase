@@ -25,14 +25,12 @@
 }
 .dawn.ready .arrival { color: #f4e9cf; font-size: 4.2vh; border-bottom: 4px solid #e03b28; padding-bottom: .2em; }
 .dawn + * .title { background: transparent; color: #f4e9cf; }
-.dawn + * .title .name p { font-size: max(3.2vh, 21px); }
 .dawn + * .title nav { bottom: 9vh; left: calc(6vw - 12px); }
 .dawn + * .title .button { font-size: max(3.4vh, calc(22 * var(--u))); line-height: 1.12; }
 .dawn + * .title .button.on { background: #f4e9cf; box-shadow: -6px 0 #e03b28; }
 .dawn + * .title ~ .word { left: 6vw; }
 @media (max-height: 670px) {
   .dawn + * .title .button { font-size: 3.7vh; padding-block: .55vh; }
-  .dawn + * .title .name p { padding-top: 1.6vh; font-size: 3.4vh; }
   .dawn + * .title nav { bottom: 7vh; }
 }
 @media (max-aspect-ratio: 3/2) {

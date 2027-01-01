@@ -55,7 +55,7 @@ try {
   await page.screenshot({ path: path.join(shots, '1-title.png') });
   report('the title page has a way out', await page.locator('[data-f="shut"]').isVisible());
 
-  await page.click('[data-f="solo"]');
+  for (const step of ['new', 'scenarios', 'place']) { await page.click(`[data-f="${step}"]`); await wait(500); }
   await wait(500);
   await page.screenshot({ path: path.join(shots, '2-seats.png') });
   await page.click('[data-f="begin"]');
