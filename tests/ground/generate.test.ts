@@ -153,8 +153,9 @@ describe.each(kinds)('$name', (profile) => {
 
   it('is made in the time of a few frames', () => {
     const times = all.slice(0, 40).map((seed) => { const t = performance.now(); generateGround(profile, seed); return performance.now() - t; }).sort((a, b) => a - b);
-    // The aim is 50 on a Mac at rest. Many agents share this one, so the test only catches what has gone badly wrong.
-    expect(times[20]).toBeLessThan(200);
+    // The aim is 50 on a Mac at rest. Many agents share this one, so the quickest of forty is taken: a busy machine
+    // slows most of them, and slow code slows them all. It only catches what has gone badly wrong.
+    expect(times[0]).toBeLessThan(150);
   });
 });
 
