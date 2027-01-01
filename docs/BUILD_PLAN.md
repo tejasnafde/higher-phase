@@ -881,3 +881,13 @@ Made for the map (2026-12-27):
     figure is for the paddy season; the wheat round is ours.
 40. **The scenario keeps the name "The Last Compulsory Delivery",** as the abstract one
     does. What ends in it is called the Schedule.
+
+## The campaign engine
+Owns `src/engine/`, `tests/engine/`, `tools/engine-measure/` and `docs/ENGINE-TABLES.md`.
+May add types to `src/shared/sim.ts` and `src/shared/turns.ts`, and change no
+behaviour there. The design is `docs/ENGINE.md`; its section 10 lists the files
+in order, each with the command that proves it. The reviews that shaped it are
+in `docs/research/28-engine-review.md`.
+
+Must not touch: `src/sim`, `src/net`, `src/ui`, `src/render`, `src/main.ts`. The
+grain line stays on `src/sim`.
