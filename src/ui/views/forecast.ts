@@ -7,6 +7,7 @@ import { TURNS_PER_ROUND } from '../../shared/constants';
 import { likelihoodOf } from '../../shared/forecast';
 import { roundsOfYear, thisRound } from '../look';
 import { select } from '../modes';
+import { sign } from '../pictograms';
 import { h, type VNode } from '../vnode';
 import { cap, roman, roundName, uncap } from '../words';
 import { stretchesOf } from '../asks';
@@ -36,7 +37,7 @@ export function outlook(env: Game, on: string | null): VNode | null {
   const all = outlooks(env);
   if (all.length === 0) return null;
   return h('div.forecasts', { 'aria-label': 'Forecast' },
-    cell('div.all', null, { id: 'forecasts', x: 8.9, y: 900, hint: 'What the weather may do in this round and the next two.', confirm: (mm) => openForecast({ ...looking(mm), notice: null }, env) }, on, h('small', null, 'Forecasts'), h('b', null, all.length > 1 ? `All ${all.length}` : 'One')),
+    cell('div.press.entry', null, { id: 'forecasts', x: 8.9, y: 900, hint: 'What the weather may do in this round and the next two.', confirm: (mm) => openForecast({ ...looking(mm), notice: null }, env) }, on, sign('rain'), h('span.small', null, all.length > 1 ? `${all.length} forecasts` : 'Forecast')),
     h('div.outlook', null, h('i.room', null), ...all.map((o, n) => cell('div.may', { key: o.key, class: `${hurts(o) ? 'hurts' : ''}${o.now.step === null ? '' : ' came'}` }, {
     id: `forecast:${o.key}`, x: 9 + n * 0.5, y: 900, hint: spanOf(o), confirm: (mm) => openPanel({ ...looking(mm), panels: [], notice: null }, paperOf(o)),
   }, on, h('small', null, headline(env, o)), h('b', null, h('span', null, o.worst.name), o.now.step === null ? h('i', null, `: ${LIKELY[o.worstIs]}`) : null)))));

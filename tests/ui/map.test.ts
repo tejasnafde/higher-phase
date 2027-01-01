@@ -158,7 +158,9 @@ describe('build', () => {
     const p = play();
     p.under = { cell: 'menu:rail', step: 0 };
     p.give({ type: 'pointerDown', at: { x: 330, y: 780 }, button: 'primary' });
-    expect(p.page.foci.map((f) => f.id)).toEqual(['line:0', 'line:1', 'line:2', 'type:0', 'close'].filter((x) => p.page.foci.some((f) => f.id === x)));
+    expect(p.page.foci.map((f) => f.id)).toEqual(['line:0', 'line:1', 'line:2', 'type:0', 'close', 'rest'].filter((x) => p.page.foci.some((f) => f.id === x)));
+    expect(p.text).not.toMatch(/Lay a siding first/);
+    p.press('rest');
     expect(p.text).toMatch(/Railhead .*siding/);
   });
 });
@@ -169,6 +171,8 @@ describe('what must come first', () => {
     const p = play();
     p.under = { cell: 'menu:rail', step: 0 };
     p.give({ type: 'pointerDown', at: { x: 330, y: 780 }, button: 'primary' });
+    p.under = null;
+    p.press('rest');
     expect(p.text).toMatch(new RegExp(`Railhead [^R]*${LAY}`));
     p.under = null;
     const q = play().ring('Rail', 'Railhead');
@@ -366,7 +370,7 @@ describe('a building', () => {
     const p = play('secondYear');
     p.click(p.at({ kind: 'building', building: 2 as never }));
     expect(p.text).toMatch(/no crew is assigned to it/);
-    expect(p.turnBy('use', 1).adopt()).toMatchObject([{ type: 'setBuildingUse', building: 2, use: null }]);
+    expect(p.press('use:1').adopt()).toMatchObject([{ type: 'setBuildingUse', building: 2, use: null }]);
   });
 });
 
@@ -424,7 +428,7 @@ describe('alerts', () => {
   });
   it('bring forward the figures of the strip they are about, and no others', () => {
     const loud = (p: MapPlayer): string[] => { const out: string[] = []; const walk = (v: VNode): void => { if (String(v.attrs['class']).split(' ').includes('loud')) out.push(textOf(v)); v.kids.forEach((k) => { if (typeof k !== 'string') walk(k); }); }; walk(p.page.root); return out; };
-    expect(loud(play())).toEqual([expect.stringMatching(/^Freight slots/)]);
+    expect(loud(play())).toEqual([expect.stringMatching(/Freight slots/)]);
   });
   it('open their card and move the camera there when one is chosen', () => {
     const p = play('stalled');

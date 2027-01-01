@@ -1,0 +1,213 @@
+# The language of the screens
+
+One rule book for every screen and every agent. It replaces `docs/copy/LOOK.md`,
+which now only records what was checked on 2026-12-30. Words follow
+`docs/COPY.md`. The working parts are in `src/ui/controls.ts`, `pictograms.ts`
+and `guide.ts`; `dev/ui.html` shows each one in each state. Use those, and do not
+draw a control by hand. Sources stand in brackets: "owner" is the owner's own
+word, A and B with a number are the parts of `docs/research/26-interface.md`,
+where the links are. We take principles from other games, never an asset or a
+layout.
+
+## The player knows nothing
+This holds for the whole game, not for some screens [owner]. No player knows
+railways, this setting or our systems. So:
+- plain words first, and a name of ours only after the screen has shown the thing;
+- explain a thing when it starts to matter, where it matters, and not before [B1];
+- what a stranger cannot act on yet is not in the first look.
+
+## Rules
+1. **One question for each screen**, and one **goal**: the arrow-shaped button in
+   the lower right corner (Start, Ready, Send 2 changes). After five seconds a
+   stranger can say what they are trying to do and what they would press [B rule 2].
+2. **The way out is always lower left**: Close, Back, or Menu on the map. Escape
+   and the controller's back button do the same [B5].
+3. **Three things never look alike** [A2, A rule 5]. A button that *does*
+   something is a plate with a dark edge below. A button that *goes* somewhere is a
+   plate with a cut corner, no edge, and a small arrow where there is room.
+   Information has no plate at all.
+4. **One control for each kind of choice** [owner; B4, B rule 5]. Two to five named
+   things: all in sight. Six or more: a list. Yes or no: a switch. Only an amount
+   has a minus and a plus, with the amount between them.
+5. **Symbol, number, word, together** [A2, B3]. The word goes only where the same
+   row is repeated and its label is already on the screen. Hover is never the only
+   way to learn a symbol. At most four new symbols at a time.
+6. **Repeat a sign to say how many, and add the number.** Up to six. Never enlarge
+   a sign to mean more [B3, Neurath 1936]. A part is a sign cut short.
+7. **A panel reads from top to bottom** [A1]: its name and its plain kind ("Mandi yard, Sangrur", "Grain
+   market"); its picture
+   beside *one* large number; two or three labelled bars; goods in, arrow, goods
+   out; what can be done. No explanatory sentence.
+8. **One level of Details, never a third** [B4]. Details stands lower right in a
+   panel and beside the way out on a menu.
+9. **An action stands beside the number it changes, and shows it before and after**:
+   2, arrow, 5 [A5, B2, B rule 1]. The work and the time it
+   takes stand under it, each with its word; the goods it needs are in the hint line
+   [B6]. On the map the ghost shows the same.
+10. **Choose the action, then the place** [A6]. An entry of the bottom bar is a
+    lens: it lights the ground where that can stand and folds away what fits
+    nowhere. Pointing at a place first and then choosing stays the way back.
+11. **One list, "Needs attention", three lines at most.** Every line opens the place
+    to act [A4]. A warning without a way is not shown.
+12. **One voice at a time.** The card "what to do now" has one action and its place.
+    "Show me how" marks the one control to press, on the map, in the bar or inside
+    a panel; "Why" gives one short reason. Both are optional [A4, B1]. While it is up
+    the secretary waits. It never blocks anything else [B1].
+13. **Every term has one short card** [A3]. Point at it, move the focus to it, or
+    press the button that the bar names. A dotted line marks a term. The card leads
+    with the symbol.
+14. **No meaning by colour alone** [B3, XAG 103]. Trouble has the triangle as well as
+    red, sound has the tick as well as green.
+15. **Mouse, keys and controller reach the same things** [B5, XAG 112]. Each control
+    has an `id` and an `x, y`. A control that cannot be used says why. An empty panel
+    says what is missing and what to do [A rule 10].
+16. **No false precision.** At first look a week is rounded to half a shift. The exact
+    figure is in Details, and a number the player sets is never rounded.
+17. **A hint is one short sentence**, like "Opens this group's working week."
+
+## States
+| State | Look |
+|---|---|
+| Rest | Does: plate, 3 px edge below. Goes: plate, cut corner |
+| Pointed at, or focus | A 4 px ring outside the plate: ink on paper, chalk on the night bar. The same for mouse, keys and controller |
+| Pressed | The plate sinks onto its edge |
+| Chosen | Ink and paper change places, no edge, a tick |
+| Cannot be used | Dashed outline, no fill |
+
+## Four sizes
+The unit `--u` is one pixel in a window of 1280 by 720 and grows with the window.
+At 1920 by 1080 it is 1.5. Research asks for three sizes [B4]; the fourth is kept
+because units under numbers would otherwise shout as loud as the numbers.
+
+| Size | at 720p | at 1080p | large text, 1080p | Job |
+|---|---|---|---|---|
+| Title | 38 | 57 | 65 | What screen this is, or the one number of a panel |
+| Heading | 24 | 36 | 41 | Names and numbers |
+| Body | 19 | 28 | 33 | Sentences and the words on plates |
+| Small | 16 | 24 | 27 | Units and labels. Never a sentence one must read |
+
+The least allowed is 18 px at 1080p on a desk and 26 px on a television [B4, XAG
+101]. Small passes the first always, and the second with large text, which is the
+television setting. **Check at 1280 by 720:** 18 px at 1080p is 12 px there and 26
+is 17.4, so nothing may be set under 16. `tests/ui/language.test.ts` reads the
+style sheet for it, and `tests/ui/pages.test.ts` checks each pair of ink and
+ground for 4.5 to 1 [B4, XAG 102].
+
+## Colours
+| Colour | Meaning, and nothing else |
+|---|---|
+| Ink, paper, chalk, night | Everything that has no other meaning. The goal is chalk on night |
+| Slate | A plate on the night bar |
+| Red | Bad or compulsory: short, late, broken, by order, a longer week [A2] |
+| Lamp yellow | Hours that are people's own |
+| Green | Sound: a council, something that works. Always with its tick |
+
+No rounded cards, soft gradients, shadows, uppercase tracked labels, or symbols
+that carry no meaning.
+
+## Components
+| Name | In code | Use |
+|---|---|---|
+| Plate | `press` | An action |
+| Way | `press` with `goes` | Opens another place |
+| Goal | `goal` | The one main action, lower right |
+| Way out | `away` | Back, Close, lower left |
+| Picks | `picks` | Two to five named things |
+| List | `lister` | Six or more named things |
+| Switch | `toggle` | Yes or no |
+| Amount | `amount` | A number that goes up and down |
+| Figure | `figure` | Symbol, number, word |
+| Repeated | `repeated` | Up to six, drawn as that many signs |
+| Before and after | `becomes` | What a choice would change |
+| Stamp | `tag` | A state, red or green. Never pressed |
+| What to do now | `task`, `guide.ts` | One step, Show me how, Why |
+| Needs attention | `attention` in `guide.ts` | Up to three ways to where it hurts |
+| First look | `views/place.ts` | The panel of rule 7 |
+| Lens | `buildPanel` in `views/build.ts` | What an entry of the bar offers |
+| Card of a term | `tips.ts` | Rule 13 |
+
+## Every use of `setting()` today, and what it becomes
+Done: the setup screen, the room, the year of the plan and a building's use. All others wait for the owner's word.
+
+| Where | Setting | Becomes |
+|---|---|---|
+| menus | Your line | Picks, under Details (done) |
+| menus | Volume, music, effects | Amount |
+| menus | Text size, map quality | Picks |
+| menus | Animation, adviser | Switch |
+| menus | Your name | A field to type in |
+| plan | Year | Picks (done) |
+| asks | Leaves in the | Picks |
+| asks | On a shared line (goes first or waits) | Picks |
+| asks | This year (runs or not) | Switch |
+| asks | Route | Picks; list from six |
+| panels: shortage | Shortage 1 of n | List, each with its symbol |
+| panels: order, goods | Round I to IV | Amount, one for each round |
+| panels: order | Good | Picks with symbols; list from six |
+| panels: order | Train | List |
+| panels: party | Who goes | List |
+| panels: power | Where; who takes over the work after | Picks |
+| panels: power | How much | Amount |
+| panels: power | Last round in force | List of rounds |
+| spare | Each thing that can be spared | Amount |
+| things: building | Used for | Picks (done in the first look) |
+| things: project | Crews of each group | Amount |
+| things: project | Work begins (at once, later) | Picks |
+| things: project | Gets goods and crews (before the others, after them) | Picks |
+| build | Crews of each group | Amount |
+| build | Work starts | Picks |
+| kits | How it is fitted; who holds it | Picks |
+| kits | It travels by | List |
+| weeks | Crews at each place; crews sent to class | Amount |
+| weeks | Most paid shifts a week | Amount |
+| congress | The order (ends, continues) | Picks |
+| congress | If it is missed | Picks, one below the other |
+| congress | What is measured | List |
+| congress | The kit goes to; how it is fitted; who holds it | Picks |
+| congress | Round I to IV; how much; it will change by | Amount |
+| congress | In return; to; in | Picks; list from six |
+| congress | By the end of | List of rounds |
+| congress | The line | Picks |
+| congress | Without harm to | List |
+| congress | It says the order will | Picks |
+
+## Symbols
+Drawn from scratch on a 48 by 48 sheet, one ink with the ground cut out, no
+stroke thinner than 2.5, and at most three things in one picture [A2]. It must read at 24 px and hold at 96. **Bold** is still
+to draw; the name after it says what the picture is.
+
+- **Goods**: grain (ear), seed (shoot), meals (bowl), machine kit (wheel in a
+  crate), steel (beams), brick and block (courses), crop in the ground (fields),
+  freight (open wagon), passengers (coach), trained crew (wheel on the chest),
+  water (drop), **carbon or freight budget** (chimney and smoke).
+- **Buildings**: railhead (silo over a wagon), covered store (shed), open plinth
+  (sacks on a slab), common kitchen (bowl), canteen (plate), creche (adult and
+  child), housing (homes), lined watercourse (fields), school workshop
+  (blackboard), jig shop (wheel), works (chimney and saw roof), recharge well
+  (drop, until drawn: **well**), siding and passing loop (second track), **second
+  track**, **bridge**, **dock** (crane), **clinic**, **power**, **mine**.
+- **People**: women, men, delegations (a table), track gang, unloading crew, care,
+  **field crew** (hoe), **train crew** (cap and lamp), **fitter** (spanner),
+  **instructor** (pointer), **household with land**, **landless labourer**,
+  **seasonal worker** (bundle), **worker of the informal settlements**.
+- **Work**: work at home, shifts (clock), lay track, take down (pick), class
+  (blackboard), cook (bowl), **sow**, **harvest** (sickle blade in wheat),
+  **weigh**, **load by hand** and **unload by hand** (sack up, sack down), **cover
+  the stacks**, **repair**.
+- **Trains**: one wagon for its load: grain, kit, goods, coach. **Mixed train**,
+  **local train**.
+- **Alerts**: short (triangle), stopped (octagon), weather (cloud), request
+  (speech), by order (stamp), train held (stopped over wagon), **full** (wagon
+  heaped over), **idle** (wheel with a bar), **limit** (drop at a line), **line
+  closed**, **armed band**.
+- **Actions**: back, done, comes in, goes out, send a request, build (the
+  building), take down, **sign**, **vote**, **appeal**, **propose**, **pause**,
+  **move**, **limit**, **rest**.
+- **Time and weather**: round (a quarter of a disc), rain, **heat**, **fog**,
+  **flood on the line**.
+
+## Before you call a screen done
+Take a screenshot at 1280 by 720. Look at it for five seconds. Write down the
+first three things the eye lands on, what one is trying to do here, and what one
+would press. If that is not the goal or the task, change the screen, not the text.
+Then look at it in grey.

@@ -115,7 +115,7 @@ describe('a broken line', () => {
     p.press('send');
     expect(p.sent).toMatchObject([{ type: 'placeLineWork', work: LINE_WORK.repair, place: broken }]);
     expect(p.play()).toEqual([]);
-    expect(seen(p, broken).text).toMatch(/Track gangs are repairing it/);
+    expect(seen(p, broken).text).toMatch(/Track crews are repairing it/);
     expect(p.page.foci.map((f) => f.id)).not.toContain('mend');
   });
   it('puts a repair on the menu only while something is broken, and does not push a loop off the desk', () => {
@@ -145,13 +145,13 @@ describe('gangs of the line', () => {
     q.sim!.restore(p.sim!.snapshot());
     q.sim!.step([{ type: 'setControl', target: SEAT.junction, control: 'player', seat: SEAT.plain, round: 0 }]);
     seen(q.changed(q.sim!.state), { kind: 'project', project: id });
-    expect(q.text).toMatch(/Lend your track gangs/);
+    expect(q.text).toMatch(/Lend your track crews/);
     expect(q.page.foci.map((f) => f.id)).not.toContain('cancel');
     const crew = q.page.foci.find((f) => f.id.startsWith('crew:'))!.id;
     q.turnBy(crew, 1).adopt().forEach((c) => q.sent.push(c));
     expect(q.sent).toMatchObject([{ type: 'assignCrews', project: id }]);
     expect(q.play()).toEqual([]);
-    expect(seen(play('stalled', SEAT.works), { kind: 'project', project: 1 as never }).text).not.toMatch(/Lend your track gangs/);
+    expect(seen(play('stalled', SEAT.works), { kind: 'project', project: 1 as never }).text).not.toMatch(/Lend your track crews/);
   });
 });
 
@@ -161,7 +161,7 @@ describe('news', () => {
   const broke: SimEvent = { type: 'stretchDamaged', stretch: STRETCH.ambalaSaharanpur, slots: fx(2) };
   it('tells a broken line once, with what broke it, and before anything else', () => {
     const all = newsOf(env(), openingModel(), [came(1, 0), came(WATER, 2), broke]);
-    expect(all.map((n) => n.words)).toEqual(['A bank washed out between Ambala and Saharanpur: 2 loads a round fewer until track gangs repair it.', 'The monsoon: good rains.']);
+    expect(all.map((n) => n.words)).toEqual(['A bank washed out between Ambala and Saharanpur: 2 loads a round fewer until track crews repair it.', 'The monsoon: good rains.']);
     expect(all[0]!.at).toEqual(broken);
     expect(newsOf(env(), openingModel(), [{ type: 'stretchRepaired', stretch: STRETCH.ambalaSaharanpur }])[0]!.words).toBe('The line between Ambala and Saharanpur is repaired.');
   });

@@ -9,6 +9,8 @@ import { changePanel, closePanel, looking, send, type Game, type Menu, type Mode
 import { take } from '../modes';
 import { h, type Kid, type VNode } from '../vnode';
 import { cap, fig, goodName, goods, groupName, holderLine, metres, plotName, plural, roundName, stretchName, uncap, workName } from '../words';
+import { away, press } from '../controls';
+import { buildTile } from './place';
 import { button, caption, choice, lay, setting, stepped } from './parts';
 import { MENU_NAMES } from './strip';
 import { tooLong } from './weeks';
@@ -29,9 +31,17 @@ export function menuRows(env: Game, m: Model, menu: Menu | null, plot: number | 
   });
 }
 
+/** The list under an entry of the bar. The map shows where each can stand, and what fits nowhere is folded away. */
 export function buildPanel(env: Game, m: Model, p: Extract<Panel, { kind: 'build' }>, on: string | null): VNode {
-  return h('div.panel.list', { key: `build:${p.menu}` }, caption(MENU_NAMES[p.menu], p.plot === null ? null : `At ${uncap(plotName(env, p.plot))}`),
-    ...menuRows(env, m, p.menu, p.plot, on, 0), button('Close', { id: 'close', x: 0, y: 60, confirm: closePanel }, on));
+  const ground = p.plot === null ? groundUnder(env, env.cursor) : env.scenario.map!.plots[p.plot]!.ground;
+  const rows = buildRows(env, m, p.menu, p.plot, ground);
+  const fit = rows.filter((r) => r.against === null);
+  const shown = p.all ? rows : fit;
+  const rest = rows.length - fit.length;
+  return h('div.panel.lens', { key: `build:${p.menu}` }, h('header', null, h('h2', null, MENU_NAMES[p.menu]), p.plot === null ? null : h('span.small', null, plotName(env, p.plot))),
+    fit.length === 0 && !p.all ? h('p', null, 'Nothing of this kind fits here.') : h('div.tiles', null, h('div', null, ...shown.map((r, n) => buildTile(env, m, r, p.plot, ground, { x: n * 10, y: 0 }, on)))),
+    h('div.ends', null, away('Close', { id: 'close', x: 0, y: 60, confirm: closePanel }, on),
+      rest === 0 ? null : press(p.all ? 'Only what fits' : `${rest} that ${rest === 1 ? 'does' : 'do'} not fit`, { id: 'rest', x: 10, y: 60, confirm: (mm) => changePanel(mm, { ...p, all: !p.all }) }, on, { goes: true })));
 }
 
 /** Needs against what is in store. A gap is a word as well as a colour. */
@@ -103,7 +113,7 @@ export function placePanel(env: Game, m: Model, p: Extract<Panel, { kind: 'place
       const v = has(c.group, c.sex);
       const then = (c.week + div(v, c.crews)) as Fixed;
       return setting(`${groupName(env, c.group)}, ${c.sex}`, [fig(v), h('small', null, v === 0 ? `week of ${fig(c.week)}` : `week of ${fig(c.week)} becomes ${fig(then)}`)], {
-        id: `crew:${c.group}:${c.sex}`, x: 0, y: k, hint: 'Confirm gives this group all the shifts still missing. Their working week gets longer by that much.', target: { kind: 'group', group: c.group },
+        id: `crew:${c.group}:${c.sex}`, x: 0, y: k, hint: 'Confirm gives this group the missing shifts. Their week gets that much longer.', target: { kind: 'group', group: c.group },
         adjust: (mm, steps, large) => set(mm, { group: c.group, sex: c.sex, shifts: stepped(v, steps, large, 1, 4) }),
         confirm: (mm) => set(mm, { group: c.group, sex: c.sex, shifts: (given < n.shifts ? v + n.shifts - given : 0) as Fixed }),
       }, on);

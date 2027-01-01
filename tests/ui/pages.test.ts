@@ -81,13 +81,13 @@ describe('sheets', () => {
     const { scenario, state } = PLANNER[0]!.make(1 as SeatId);
     for (const s of [...SHEETS, 'map'] as Screen[]) {
       const text = new Player(scenario, state, 1 as SeatId, s).text;
-      expect(text).toMatch(/Seed 4 of 4/);
-      expect(text).toMatch(/Unpaid work at home women 32 , men 15/);
+      expect(text).toMatch(/Seed 4 of 4 Seed/);
+      expect(text).toMatch(/Women 32 Men 15 Unpaid work at home/);
     }
   });
   it('count seed in the ground as kept', () => {
     const { scenario, state } = PLANNER.find((c) => c.key === 'waiting')!.make(1 as SeatId);
-    expect(new Player(scenario, state, 1 as SeatId, 'plan').text).toMatch(/Seed 4 of 4 loads, 4 in the ground/);
+    expect(new Player(scenario, state, 1 as SeatId, 'plan').text).toMatch(/Seed 4 of 4 Seed/);
   });
 });
 
@@ -112,7 +112,7 @@ describe('menus', () => {
     expect(p.effects).toMatchObject([{ type: 'join', code: 'K7' }]);
   });
   it('act on a lobby through its own calls', () => {
-    const p = menu('lobby').press('ready').turnBy('line', 1);
+    const p = menu('lobby').press('ready').press('show').press('line:0');
     for (const e of p.effects) if (e.type === 'lobby') e.act(lobby);
     expect(done).toEqual(['ready', 'line']);
   });

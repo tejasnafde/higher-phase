@@ -25,6 +25,7 @@ import { statusLine } from './legend';
 import { orderPanel, receiptPanel } from './panels';
 import { button, caption, choice, lay, setting, stepped, swap } from './parts';
 import { reserveRow, runRow } from './plan';
+import { buildingCard, plotCard } from './place';
 import { rotaPanel, tooLong } from './weeks';
 import { outlooks, shutBy, shutFor } from '../outlook';
 import { stretchesOf } from '../asks';
@@ -33,15 +34,15 @@ import { roundIt, trainAsks, trainControls } from './asks';
 const close = (on: string | null): VNode => button('Close', { id: 'close', x: 0, y: 95, confirm: closePanel }, on);
 const goTo = (word: Kid, id: string, y: number, t: Target, on: string | null, small?: Kid): VNode => button([h('span', null, word), small ? h('small', null, small) : null], { id, x: 0, y, target: t, confirm: (m) => select(m, t) }, on, 'line');
 /** Which council decides, when it is not this one. */
-const foreign = (env: Game, seat: SeatId): VNode | null => (seat === env.seat ? null : h('p.foreign', null, `${seatName(env, seat)} decides here. You can look, and you cannot change it.`));
+const foreign = (env: Game, seat: SeatId): VNode | null => (seat === env.seat ? null : h('p.foreign', null, `${seatName(env, seat)} decides here. You can only look.`));
 
 /** What a building does, as a count and never as a bonus. */
 export function effectLine(env: Game, e: BuildingEffect): string {
   switch (e.kind) {
     case 'process': return `"${cap(env.scenario.processes[e.process]!.name)}", ${fig(e.runs)} times a round`;
     case 'takesOver': return `Ends "${uncap(env.scenario.processes[e.process]!.name)}"`;
-    case 'loading': return `${fig(e.slots)} more loads a round can be loaded or unloaded here`;
-    case 'relieves': return `${fig(e.shifts)} fewer shifts a week of unpaid ${e.work === 'care' ? 'care' : 'housework'} for those who live near it`;
+    case 'loading': return `${fig(e.slots)} more loads a round can be loaded here`;
+    case 'relieves': return `${fig(e.shifts)} fewer unpaid shifts of ${e.work === 'care' ? 'care' : 'housework'} a week for people nearby`;
     case 'ecology': return `${env.scenario.stocks[e.stock]!.name.split(',')[0]}: ${fig(e.amount)} ${env.scenario.stocks[e.stock]!.unit} a round`;
     case 'houses': return `Room for ${crewCount(e.crews)}`;
   }
@@ -63,7 +64,7 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
   let y = 0;
   return h('div.panel.thing', { key: `site:${id}` }, caption(s.name, regionName(env, s.region)), foreign(env, env.state.regions[s.region]!.seat),
     stock.length > 0 || s.reserves.length > 0 ? h('p', null, 'In store: ', stock.length === 0 ? 'nothing' : list(stock.map((q) => goods(env, q.amount, q.good))), '.') : null,
-    runs.length > 0 || kept.length > 0 ? h('table.kind', null, h('thead', null, h('tr', null, h('th', { colspan: 5 }, 'Work, in times done a round'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, ''))),
+    runs.length > 0 || kept.length > 0 ? h('table.kind', null, h('thead', null, h('tr', null, h('th', { colspan: 2 }, 'Work, in times done a round'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, ''))),
       h('tbody', null, ...kept.map((r) => reserveRow(env, m, id, r, y++, on)), ...runs.map((r) => runRow(env, r.site, r.process, r.byRound, y++, on)))) : null,
     ...cropChoice(env, m, id, y++, on), ...harvests(env, id),
     ...(sp && (sp.from === id || (sp.store.site !== id && cropsAt(env.scenario, id).length > 1)) ? spareChoice(env, m, y++, on) : []), ...(sp?.store.site === id ? storeStands(env, m) : []),
@@ -77,6 +78,9 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
     close(on));
 }
 
+/** The first look gives way to all there is to read, in the same place, when it lies twice on the map. */
+const inFull = (m: Model): boolean => m.panels[m.panels.length - 2]?.kind === 'thing';
+
 function building(env: Game, m: Model, id: BuildingId, on: string | null): VNode {
   const w = planned(env, m);
   const b = w.works?.buildings.find((x) => x.id === id);
@@ -86,12 +90,13 @@ function building(env: Game, m: Model, id: BuildingId, on: string | null): VNode
   const plot = plotAt(env.scenario, b.spot.ground, cells[0]!.x, cells[0]!.y);
   const seat = w.regions[env.scenario.sites[b.site]!.region]!.seat;
   const own = seat === env.seat;
+  if (!inFull(m)) return buildingCard(env, m, b, own, foreign(env, seat), on);
   const uses: (number | null)[] = [...def.uses.map((_, n) => n), null];
   return h('div.panel.thing', { key: `building:${id}` }, caption(def.name, plot?.name), foreign(env, seat), h('p', null, def.note),
     b.idle ? h('p.warn', null, { shut: 'It is shut.', noCrew: 'It is idle: no crew is assigned to it.', noInputs: 'It is idle: the goods it works with have not come.', comingDown: 'It is being taken down.' }[b.idle]) : null,
     own && b.idle !== 'comingDown' ? setting('Used for', b.use === null ? 'Shut' : def.uses[b.use]!.name, { id: 'use', x: 0, y: 0, hint: 'Change what the building is used for, or shut it.', ...choice(uses, b.use, (mm, use) => lay(mm, env, { type: 'setBuildingUse', building: id, use })) }, on) : h('p', null, b.use === null ? 'Shut' : def.uses[b.use]!.name),
     b.use === null ? null : h('ul.does', null, ...def.uses[b.use]!.effects.map((e) => h('li', null, effectLine(env, e)))),
-    goTo(siteName(env, b.site), 'site', 2, { kind: 'site', site: b.site }, on, 'who works there, and what is in store'),
+    goTo(siteName(env, b.site), 'site', 2, { kind: 'site', site: b.site }, on, 'crews and stores'),
     own && b.idle !== 'comingDown' ? button('Take it down', { id: 'demolish', x: 0, y: 3, hint: 'It stops working at once. Taking it down needs crews for a round.', confirm: (mm) => enterDemolish(mm, env, { kind: 'building', building: id }) }, on) : null, close(on));
 }
 
@@ -136,7 +141,7 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
   const rows: Kid[] = [];
   if (own || lends) {
     if (command) rows.push(h('p.note', null, 'Only in your draft. Send the draft to start it.'));
-    rows.push(h('h4', null, lends ? 'Lend your track gangs' : 'Who builds it', h('span.count', { 'data-t': 'shift', class: given < wanted ? 'lacks' : '' }, `${fig(given)} of ${fig(wanted)} shifts a week`)),
+    rows.push(h('h4', null, lends ? 'Lend your track crews' : 'Who builds it', h('span.count', { 'data-t': 'shift', class: given < wanted ? 'lacks' : '' }, `${fig(given)} of ${fig(wanted)} shifts a week`)),
       ...crews.map((c) => {
         const v = has(c.group, c.sex);
         const set = (mm: Model, shifts: Fixed): Result => {
@@ -145,7 +150,7 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
           return command ? { model: mm } : act(mm, { type: 'assignCrews', project: id, ...crew }, 'In your draft: the crews are changed.');
         };
         return setting(`${groupName(env, c.group)}, ${c.sex}`, [fig(v), h('small', null, `week of ${fig(c.week)}`)], {
-          id: `crew:${c.group}:${c.sex}`, x: 0, y: y++, hint: 'Confirm gives this group all the shifts still missing. Their working week gets longer by that much.', target: { kind: 'group', group: c.group },
+          id: `crew:${c.group}:${c.sex}`, x: 0, y: y++, hint: 'Confirm gives this group the missing shifts. Their week gets that much longer.', target: { kind: 'group', group: c.group },
           adjust: (mm, n, large) => set(mm, stepped(v, n, large, 1, 4)), confirm: (mm) => set(mm, (given < wanted ? v + wanted - given : 0) as Fixed),
         }, on);
       }), ...(own ? lent.map((x) => h('p.note', null, `${groupName(env, x.g.id)} give ${fig(x.shifts)} shifts a week.`)) : []), ...tooLong(env, w.groups, crews.filter((c) => has(c.group, c.sex) > 0).map((c) => c.group), p.readyRound));
@@ -154,7 +159,7 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
     if (!command) for (const q of missing) for (const seat of helpers(env, m, q.good, p.seat)) {
       const asked = p.asks.find((a) => a.seat === seat.seat && a.good === q.good);
       rows.push(button([h('b', null, asked ? `${seatName(env, seat.seat)} has been asked for ${goods(env, asked.amount, q.good)}` : `Ask ${seatName(env, seat.seat)} for ${goods(env, q.short, q.good)}`), h('small', null, seat.stock > 0 ? `It has ${fig(seat.stock)} in store` : 'It makes this')], {
-        id: `ask:${seat.seat}:${q.good}`, x: 0, y: y++, hint: 'They see the request on their map. It commits nobody. They answer by offering a delivery.',
+        id: `ask:${seat.seat}:${q.good}`, x: 0, y: y++, hint: 'They see the request and can answer with a delivery. It commits nobody.',
         confirm: (mm) => act(mm, { type: 'askForGoods', project: id, from: seat.seat, good: q.good, amount: asked ? FIXED_ZERO : q.short }, asked ? 'In your draft: the request is withdrawn.' : `In your draft: a request to ${seatName(env, seat.seat)}.`),
       }, on, 'remedy'));
     }
@@ -165,9 +170,9 @@ function project(env: Game, m: Model, id: ProjectId, on: string | null): VNode {
     if (!command && more.length > 0) rows.push(setting('Gets goods and crews', p.rank <= Math.min(...more.map((x) => x.rank)) ? 'before the other projects here' : 'after other projects here', { id: 'rank', x: 0, y: y++, hint: 'The project first in the queue gets goods and crews first.', confirm: (mm) => act(mm, { type: 'rankProject', project: id, rank: Math.min(...more.map((x) => x.rank)) - 1 }, 'In your draft: this project comes first.'), adjust: (mm, n) => act(mm, { type: 'rankProject', project: id, rank: p.rank + n }, 'In your draft: the project moves in the queue.') }, on));
     rows.push(h('div.row', null,
       command ? null : p.status === 'surveyed' || p.status === 'paused' ? button(p.status === 'surveyed' ? 'Start work' : 'Resume', { id: 'go', x: 0, y: 40, confirm: (mm) => act(mm, { type: 'startProject', project: id }, 'In your draft: work starts.') }, on, 'strong')
-        : button('Pause', { id: 'pause', x: 0, y: 40, hint: 'Goods already delivered stay on the site. The crews stay assigned until you move them.', confirm: (mm) => act(mm, { type: 'pauseProject', project: id }, 'In your draft: the work is paused.') }, on),
+        : button('Pause', { id: 'pause', x: 0, y: 40, hint: 'Delivered goods stay on the site. Crews stay assigned until you move them.', confirm: (mm) => act(mm, { type: 'pauseProject', project: id }, 'In your draft: the work is paused.') }, on),
       button(command ? 'Remove from draft' : 'Abandon it', {
-        id: 'cancel', x: 20, y: 40, hint: command ? 'It was never sent, so nothing is lost.' : 'Goods delivered and not yet used go back to the store. What is already built is lost.',
+        id: 'cancel', x: 20, y: 40, hint: command ? 'It was never sent, so nothing is lost.' : 'Unused goods go back to the store. What is built is lost.',
         confirm: (mm) => { if (command) { const r = change(mm, command, null); return { ...r, model: { ...r.model, panels: [], selection: null, notice: 'Removed from your draft.' } }; } return act(mm, { type: 'cancelProject', project: id }, 'In your draft: the work is abandoned.'); },
       }, on)));
   }
@@ -263,12 +268,12 @@ function stretch(env: Game, m: Model, id: StretchId, on: string | null): VNode {
   const start = env.state.clock.round - thisRound(env);
   const atRisk = now.damage || shut !== null || outlooks(env).some((o) => o.now.step === null && stretchesOf(o.worst.effects).includes(id)) || roundsOfYear(env).some((i) => { const b = booked(env, w, def.path, start, i); return i >= thisRound(env) && b.slots > b.openSlots; });
   return h('div.panel.thing', { key: `stretch:${id}` }, caption(def.name, `${pathName(env, def.path)}${def.km === null ? '' : `, ${def.km} km`}`),
-    now.damage ? h('p.warn', null, `It is damaged. ${fig(now.damage)} fewer loads a round can pass until track gangs repair it.`) : null,
+    now.damage ? h('p.warn', null, `It is damaged. ${fig(now.damage)} fewer loads a round can pass until track crews repair it.`) : null,
     shut === null ? null : h('p.warn', null, `No train can pass now. ${shut}.`),
-    now.damage && own && !mending && mends ? button('Send track gangs', { id: 'mend', x: 0, y: -1, hint: mends.note, confirm: (mm) => sendGangs(mm, env, mends.id, id) }, on, 'strong') : null,
-    mending ? goTo('Track gangs are repairing it', 'mending', -1, { kind: 'project', project: mending.id }, on, statusLine(env, mending)) : null,
+    now.damage && own && !mending && mends ? button('Send track crews', { id: 'mend', x: 0, y: -1, hint: mends.note, confirm: (mm) => sendGangs(mm, env, mends.id, id) }, on, 'strong') : null,
+    mending ? goTo('Track crews are repairing it', 'mending', -1, { kind: 'project', project: mending.id }, on, statusLine(env, mending)) : null,
     h('p', null, `${now.tracks === 2 ? 'Two tracks' : now.loops === 0 ? 'One track, and nowhere for trains to pass' : `One track, ${plural(now.loops, 'passing loop')}`}. ${fig(slots)} ${slots === 1000 ? 'load' : 'loads'} a round.`),
-    h('p', { class: tight?.stretch === id ? 'warn' : '' }, tight?.stretch === id ? 'This stretch carries the fewest loads on its line, so it limits the whole line.' : `The line carries fewer loads between ${env.scenario.map!.stretches[tight!.stretch]!.name}. Until that changes, more room here moves nothing more.`),
+    h('p', { class: tight?.stretch === id ? 'warn' : '' }, tight?.stretch === id ? 'This is the narrowest stretch. It limits the whole line.' : `The narrowest stretch is ${env.scenario.map!.stretches[tight!.stretch]!.name}. Building here lets no more loads through.`),
     pathRows(env, m, def.path), ...(atRisk ? roundIt(env, m, [id], 10, on) : []),
     busy ? goTo(cap(projectName({ ...env, state: w }, busy.id)), 'project', 0, { kind: 'project', project: busy.id }, on, statusLine(env, busy)) : null,
     ...(own && !busy && now.tracks === 1 ? works.map((x, n) => button([h('b', null, x.name), h('small', null, x.note)], { id: `line:${x.id}`, x: 0, y: 1 + n, confirm: (mm) => enterLine(mm, env, x.id, env.cursor, id) }, on, 'remedy')) : []),
@@ -286,12 +291,13 @@ function plot(env: Game, m: Model, id: PlotId, on: string | null): VNode {
   const p = env.scenario.map!.plots[id]!;
   const w = planned(env, m);
   const seat = w.regions[env.scenario.map!.grounds[p.ground]!.region]!.seat;
+  if (!inFull(m)) return plotCard(env, m, p, seat === env.seat ? null : foreign(env, seat), on);
   const inside = (x: number, y: number): boolean => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.d;
   const here = w.works!.buildings.filter((b) => b.spot.ground === p.ground && inside(b.spot.x, b.spot.y));
   const works = w.works!.projects.filter((x) => (x.what.kind === 'building' && x.what.spot.ground === p.ground && inside(x.what.spot.x, x.what.spot.y)) || (x.what.kind === 'line' && x.what.place.kind === 'ground' && x.what.place.spot.ground === p.ground && inside(x.what.place.spot.x, x.what.place.spot.y)));
   let y = 0;
   return h('div.panel.thing', { key: `plot:${id}` }, caption(plotName(env, id), `${holderLine(env, p.holder)}.`), foreign(env, seat),
-    h('p', null, p.serves.length === 0 ? 'Nobody lives near enough to use a building here.' : `Near enough to use a building here: ${list(p.serves.map((g) => uncap(groupName(env, g))))}.`),
+    h('p', null, p.serves.length === 0 ? 'Nobody lives near enough to use a building here.' : `A building here would serve: ${list(p.serves.map((g) => uncap(groupName(env, g))))}.`),
     ...p.yields.map((x) => h('p', null, `Each ${metres(env, 1, p.ground)} square now gives ${fig(x.runs)} of "${uncap(env.scenario.processes[x.process]!.name)}" a round. A building here ends that.`)),
     ...here.map((b) => goTo(standingName(env, b.id), `building:${b.id}`, y++, { kind: 'building', building: b.id }, on, 'built here')),
     ...works.map((x) => goTo(cap(projectName({ ...env, state: w }, x.id)), `project:${x.id}`, y++, { kind: 'project', project: x.id }, on, statusLine(env, x))),
@@ -338,7 +344,7 @@ export function loadingPanel(env: Game, m: Model, ground: GroundId, on: string |
         }, on, 'remedy');
       }),
       ...orders.map((o) => button([h('b', null, o.title), h('small', null, o.giver === env.seat ? 'You give this. You can lower it' : 'Open the order')], { id: `order:${o.id}`, x: 0, y: y++, target: { kind: 'order', order: o.id }, confirm: (mm) => openPanel(mm, { kind: 'order', order: o.id }) }, on, 'remedy')),
-      ...reserves.map((r) => button([h('b', null, `Release ${goods(env, r.amount, r.good)} from ${siteName(env, r.site)}`), h('small', null, r.purpose === 'seed' ? 'It is quick, but that seed cannot be sown next time. It does not load a train any sooner' : 'A reserve can be used once')], { id: `reserve:${r.site}:${r.good}`, x: 0, y: y++, target: { kind: 'site', site: r.site }, confirm: (mm) => lay(mm, env, { type: 'setReserve', site: r.site, good: r.good, purpose: r.purpose, amount: FIXED_ZERO }, 'On the desk: the reserve is released.') }, on, 'remedy')),
+      ...reserves.map((r) => button([h('b', null, `Release ${goods(env, r.amount, r.good)} from ${siteName(env, r.site)}`), h('small', null, r.purpose === 'seed' ? 'Seed that is sent cannot be sown. It loads no train sooner' : 'A reserve can be used once')], { id: `reserve:${r.site}:${r.good}`, x: 0, y: y++, target: { kind: 'site', site: r.site }, confirm: (mm) => lay(mm, env, { type: 'setReserve', site: r.site, good: r.good, purpose: r.purpose, amount: FIXED_ZERO }, 'In your draft: the reserve is released.') }, on, 'remedy')),
     ] : []), close(on));
 }
 

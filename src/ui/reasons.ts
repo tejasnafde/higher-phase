@@ -33,7 +33,7 @@ type Part = Partial<Pick<Told, 'title' | 'what' | 'then'>> & { now?: (string | n
 
 interface Ctx { env: Game; m: Model; w: WorldState; own: readonly RegionId[]; i: number; start: number }
 /** As many reasons as can be read at one look. */
-const MOST = 6;
+const MOST = 3;
 
 const stop = (s: string): string => (/[.?!]$/.test(s) ? s : `${s}.`);
 const at = (c: Ctx, round: number): string => (round <= c.env.state.clock.round ? 'now' : `in ${yearOf(c.env.scenario.length, round) === yearOf(c.env.scenario.length, c.env.state.clock.round) ? `round ${roman(roundOfYear(c.env.scenario.length, round))}` : roundName(c.env.scenario.length, round)}`);
@@ -462,7 +462,10 @@ export function refOf(env: Env, m: Model, id: string): string | null {
   // Names that mean two things are told apart by what follows them.
   if (id === 'card' && top?.kind === 'thing' && m.selection?.kind === 'project') return `project:${m.selection.project}`;
   if (head === 'card' && rest.length > 0) return top?.kind === 'thing' && m.selection?.kind === 'site' ? `technique:${m.selection.site}:${rest[0]}` : null;
+  // The page itself says who the place is that is pointed at.
+  if (head === 'seat' && (m.screen === 'solo' || m.screen === 'lobby')) return null;
   if (id === 'menu' || m.screen === 'lobby' && id === 'ready') return null;
+  if (head === 'need') return `alert${tail}`;
   if (head === 'type') return `building:${tail}`;
   if (head === 'drop') return 'draft';
   if (head === 'runs' && rest.length === 3) return `work${tail}`;
