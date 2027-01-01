@@ -103,7 +103,7 @@ export function placePanel(env: Game, m: Model, p: Extract<Panel, { kind: 'place
       const v = has(c.group, c.sex);
       const then = (c.week + div(v, c.crews)) as Fixed;
       return setting(`${groupName(env, c.group)}, ${c.sex}`, [fig(v), h('small', null, v === 0 ? `week of ${fig(c.week)}` : `week of ${fig(c.week)} becomes ${fig(then)}`)], {
-        id: `crew:${c.group}:${c.sex}`, x: 0, y: k, hint: 'Confirm gives this group all the shifts still missing. Their working week gets longer by that much.', target: { kind: 'group', group: c.group },
+        id: `crew:${c.group}:${c.sex}`, x: 0, y: k, hint: 'Confirm gives this group the missing shifts. Their week gets that much longer.', target: { kind: 'group', group: c.group },
         adjust: (mm, steps, large) => set(mm, { group: c.group, sex: c.sex, shifts: stepped(v, steps, large, 1, 4) }),
         confirm: (mm) => set(mm, { group: c.group, sex: c.sex, shifts: (given < n.shifts ? v + n.shifts - given : 0) as Fixed }),
       }, on);
