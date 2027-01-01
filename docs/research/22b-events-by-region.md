@@ -237,7 +237,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Later:* A: Pruitt still holds eight hundred people, and someone else rents them. B: every contractor in the valley asks for the same terms, and the Restored have a payroll. C: the bunkhouses are open by night, and three people are hurt at the gate: likely. Two hundred cutters stay and teach Lupe's volunteers. Pruitt's guards go over to the Restored.
 - *Other time:* **Nearing: cannot happen.** Machines do the bending and people cut for four hours.
 - *Also settled by:* trained cutting crews sent by train from another valley before the ten days.
-- *Why here:* the seat ate from fields that people from another seat cut. One contractor has built its own housing for visa crews in this valley since 2017, and the county had more than 8,100 such visas in 2023 [A1]. Who gains under B: the contractors of HISTORY.md, 7b.
+- *Why here:* the seat ate from fields that people from another seat cut. Growers built housing for visa crews in this valley, and over 8,100 H-2A positions were reported certified in Monterey County in 2023 [A1]. Who gains under B: the contractors of HISTORY.md, 7b.
 
 **A2. Forty places at Lima** (early, story, M; a form) "Lima, Ohio. Electrical repair course: forty places, six hundred applicants, a written test. Freight drivers who kept the trains moving in 2029 were promised work like this. Curtis Hale, driver, under 'reason for applying': I was promised."
 - *Answers:* A: Drivers first, as once promised. The course runs three months longer, for the mathematics. B*: By test score, which favours former office analysts. The promise is broken again. C: Double the course: twelve linemen leave the lines to teach, and winter outages last longer.
@@ -246,16 +246,16 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Later:* A: the band in the Ohio hills loses followers: likely. Two of the best analysts leave for Michigan. B: a good class, and Hale's name on the band's list: possible. C: an ice storm finds twelve linemen in a classroom: 1 winter in 3.
 - *Other time:* **Second time (stuck), full card:** "Lima repair course, forty places. The first class has run the district board for three terms and sets the test; their children are coached. Curtis Hale's grandson Devon has failed twice. He rewired Maple Street's pumps without a certificate. They run. The board calls that luck, and a crime." A*: By score, as now, the coaching opened to all. The board still sets the test. B: A practical trial judged by outside crews: twenty linemen off storm repairs for a month. C: Draw lots among all who pass a plain bar: a slightly weaker class. *Later:* A: forty new faces at the coaching, and Devon passes at the third try: possible. Until then he wires without a certificate. B: he passes, the board says outsiders judged its school, and a March storm finds twenty linemen in Lima: possible. C: the board resigns in protest: possible. **Nearing: cannot happen.** There are more places than applicants.
 - *Also settled by:* a second repair school built in the county and staffed from outside it.
-- *Why here:* HISTORY.md, section 5: the first course "went to people with diplomas". Bellevue yard, where Hale drove, is the second largest sorting yard on the continent [A2].
+- *Why here:* HISTORY.md, section 5: the first course "went to people with diplomas". Bellevue yard, where Hale drove, was Norfolk Southern's largest sorting yard in 2015 [A2].
 
-**A3. Minus ten at Memphis** (early, dice, H; a worker and a number) "Memphis. The river gauge reads minus ten feet, a record, and two thousand barges of maize promised to Mumbai are tied up. Captain Pickett can push twenty-five barges where he pushed forty, each loaded lighter. The dredge crews can hold a channel if they get the diesel the towboats want."
+**A3. Minus ten at Memphis** (early, dice, H; a worker and a number) "Memphis. The gauge reads minus ten feet, near record low, and two thousand barges of maize promised to Mumbai are tied up. Captain Pickett can push twenty-five barges where he pushed forty, each loaded lighter. The dredge crews can hold a channel if they get the diesel the towboats want."
 - *Answers:* A*: Light tows, diesel to the towboats: twice the crews. A grounding could shut the river. B: Rail to the Gulf: fifty trains, taken from steel. A bridge and 2,000 homes wait. C: Diesel to the dredges, and the grain waits. Mumbai's loads are six weeks late.
 - *For:* A: grain that is moving is grain that arrives. B: the river is a guess and a railway is a timetable. C: a tow aground in an undredged channel stops every tow behind it.
 - *Odds:* 1 in 9 an autumn. Double after a dry summer on the Ohio and the Missouri.
 - *Later:* A: most of it gets through. A grounding shuts the river for four days: possible. B: the delivery is kept. C: the channel holds, and Mumbai plans without us next year.
 - *Other time:* **Nearing: becomes news.** Less maize is grown and it goes by rail. The barges sit, and children walk out to Tower Rock.
 - *Also settled by:* a diesel train to Memphis, enough for the dredges and the towboats.
-- *Why here:* the continent's grain goes down one river. The Memphis gauge set a record low near minus twelve feet in October 2023. Below minus five, barges carry 900 tons in place of 1,500 [A3].
+- *Why here:* the continent's grain goes down one river. The Memphis gauge set a record low near minus twelve feet in October 2023. Minus five is a low-water warning. A nine-foot draft allows about 900 tons against 1,500 at twelve feet [A3].
 
 **A4. The crew at Chilchinbeto** (early, story, G; three wishes) "Chilchinbeto, Navajo Nation. A Phoenix line crew, invited, wired four hundred homes. Ten thousand are still dark. The crew wants to stay, and Phoenix wants it back before summer. Crew chief Lorraine Yazzie has forty Diné apprentices and two bucket trucks. She wants neither: 'Leave the trucks. Take your men.'"
 - *Answers:* A*: Home on the agreed day, trucks too. The apprentices wire 600 homes a year. B: The crew stays until spring. Phoenix meets its summer peak thirty linemen short. C: Six trucks stay for good. Phoenix mends summer outages at half speed, in killing heat.
@@ -264,7 +264,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Later:* A: sixteen years to the last house. B: when the crew leaves the apprentices still have two trucks. C: the Navajo utility wires the rest in five years. A July outage in Phoenix lasts three days: possible, and old people die in it.
 - *Other time:* **Second time (stuck), full card:** "Chilchinbeto. Phoenix's records have said 'reservation substantially electrified' for years. Nine thousand homes are dark. Crews came for three summers and stopped. The community has built its own solar from salvage. It asks for sixty miles of wire and no crew." A: Send the wire, taken from Phoenix's substation rebuild, which waits a year. B*: Send ten surveyors first. The homes stay dark another season. C: Wire and six trucks: Phoenix's rebuild waits, and its outage repairs slow. *Later:* A: lit in three years by their own hands, and they thank nobody. B: the survey confirms nine thousand. C: lit in two, and twenty years late. **Nearing: cannot happen.** Every home has a line.
 - *Also settled by:* bucket trucks ordered from a works for the Diné crew.
-- *Why here:* lines carried power from this land to Phoenix for fifty years, past these houses. In 2025 the Nation's utility put the homes without power between 10,400 and 13,500, and visiting crews connect about two hundred a year [A4]. Yazzie is from HISTORY.md, 2029.
+- *Why here:* lines carried power from this land towards Phoenix for decades. The Nation's utility put families without power at about 10,400 in its 2024 report. Visiting crews and local crews connected at least two hundred homes in 2025 [A4]. Yazzie is from HISTORY.md, 2029.
 
 **A5. Fences in Gove County** (nearing, story, H; a blockade) "Gove County, Kansas, voted 61 in 100 to take down its fences. The wells are dry. The Cheyenne and Arapaho Tribes will bring four hundred buffalo. Nineteen wheat farmers have parked combines across the roads. Herd manager Darrell Whiteshield says the Tribes can also not come."
 - *Answers:* A*: Fences down on the yes farms only: 300 kilometres of new fence, 150 hands. B: Wait a year, with the wheat farmers on the herd council. The offer may lapse. C: Return ownership of the county to the Tribes, as promised. Every farmer becomes their tenant.
@@ -272,7 +272,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* needs the aquifer spent and a first act of land returned elsewhere.
 - *Later:* A: a herd range in patches, and nobody calls it land returned. B: a vote was set aside by nineteen combines, and other counties learn how. C: the Tribes lease to all nineteen: likely. The Restored hold a rally at Quinter.
 - *Other time:* **Early: cannot happen.** The wells still give a little and the county votes no.
-- *Why here:* the seat's contradiction in one county, over the thinning western edge of the Ogallala aquifer. The Cheyenne and Arapaho Tribes keep about 650 buffalo near Concho, Oklahoma [A5]. Needs a reader from the Tribes.
+- *Why here:* the seat's contradiction in one county, over the thinning Ogallala aquifer in western Kansas. The Cheyenne and Arapaho Tribes kept about 650 buffalo near Concho, Oklahoma, in 2024 [A5]. Needs a reader from the Tribes.
 
 **A6. The oaks on Claiborne** (nearing, story, G; a line of joy) "New Orleans. The oaks planted where the Claiborne expressway stood give shade. The brass-band parade came up the avenue under them. Odell Fontenot, eighty-four, walked it."
 - *Answers:* none.
@@ -288,7 +288,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Later:* A: Punjab's delegates ask what a promise from a mended river is worth. B: Punjab's wells are treated by winter. A wet May follows: possible. C: both are half covered, and neither thanks you.
 - *Other time:* **Stuck: becomes news.** The plant runs 150 days a year. **Early: cannot happen.** It runs every spring, and nobody would ask for it.
 - *Also settled by:* a second set of vessels ordered from a works a year earlier.
-- *Why here:* a city that filters its farms out of its drinking water. The plant ran a record 193 days in 2026; the record before was 177, in 2015 [A7].
+- *Why here:* a city that filters its farms out of its drinking water. The plant ran 193 days in 2026 [A7].
 
 **A12. Hook and line** (nearing, story, M; an exchange of letters) "Bonavista, Newfoundland. The plan office counts the cod at a forty-year best and asks for 120,000 tonnes, by trawler, for inland kitchens. The inshore committee offers 40,000, by hook and line. Its chair, Gord Abbott, recalls 1988, when the office counted plenty. The office's counters now sail on his boats."
 - *Answers:* A*: The committee's 40,000 tonnes, by hook. Inland school kitchens get fish one week in three. B: The office's figure, by trawler: fish for every inland kitchen. Counts have been wrong before. C: 70,000 tonnes by small boats: 400 boats to build, nothing more for two years.
@@ -296,7 +296,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* needs the stock in good health for ten years.
 - *Later:* A: the inland kitchens call it a private sea. B: fish inland by autumn. The committee stops reporting what it sees: likely. If the count is wrong, the bay shuts again: possible. C: slow, and a quarrel every season on four hundred decks.
 - *Other time:* **Second time (stuck), full card:** "Bonavista. Nine skippers have run the inshore committee three terms and set the catch. Licences pass from parent to child. Kayla Noseworthy has crewed twelve years on another family's boat and asks for her own licence. The committee says the families kept this harbour alive through thirty closed years." A*: Outsiders get licences only where a skipper has no heir: two a year, twenty waiting. B: A tenth of licences drawn yearly for trained outsiders. Some families lose boats they built. C: Forty new licences on the same catch: every boat lands a sixth less. *Later:* A: the bay is a guild with a queue. B: Kayla has a boat in four years: likely. Nine families have a grievance, and skippers' children crew for strangers. C: forty new boats and thinner livings. The committee asks to raise the catch within two years. **Early: cannot happen.** Every quota is small.
-- *Why here:* the northern cod fishery was shut in 1992. It reopened in 2024 at 18,000 tonnes, and the quota for 2026 is 59,000, with the offshore fleet's share doubled [A12]. That inshore fishers warned of the collapse first is from general knowledge.
+- *Why here:* the northern cod fishery was shut in 1992. It reopened in 2024 at 18,000 tonnes, and the quota for 2026 is 59,000, with the offshore fleet's share nearly doubled from 2025 [A12]. The inshore union objected to the offshore allocation in 2024.
 
 **A9. Hall seven** (stuck, story, H; a meter reading) "Ashburn, Virginia. Computing hall seven says it draws thirty megawatts. Tasha Greene read the meter: forty-four. Its council has sat three terms, because nobody else can run it. Part of the difference writes stock reports for forty districts, a favour. Those districts stopped counting stores. The rest she cannot trace."
 - *Answers:* A: Cut to thirty. Forty districts count their stores by hand: 2,000 clerks' weeks. B*: Record the favour and let it run: fourteen megawatts, and forty districts never count again. C: Sixty outsiders learn the hall for a year, at half its output.
@@ -304,7 +304,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Odds:* a hall whose council nobody else can replace. Mark: a post held three terms.
 - *Later:* A: the hand counts differ from the reports in nine districts, and nobody had lied. B: it is legal now, and the untraced rest stays untraced. C: the hall rotates in three years, and the old council teaches slowly.
 - *Other time:* **Early: cannot happen.** A hall that hides its work goes dark under the rule made at Columbus.
-- *Why here:* most of the world's halls are here, and a single building at Ashburn draws from twenty to seventy megawatts [A9].
+- *Why here:* a single computing hall in Ashburn lists 36.4 megawatts of capacity [A9].
 
 **A10. Eleven on a Tuesday** (stuck, story, H; a motion) "Toledo, Ohio, east ward council. Eleven people came. The quorum is forty, and it has been these eleven since spring: the day at the Jeep plant is still seven hours. Secretary Ray Kowalczyk moves a quorum of ten. He has brought the doughnuts nine meetings running and wants that minuted."
 - *Answers:* A*: A quorum of ten. Eleven people then settle the ward's housing list. B: Meet in shift time: two plant hours weekly for 3,000 people, 400 fewer Jeeps. C: Draw forty by lot; refusing is not allowed. Their workmates cover the line, unasked.
@@ -322,7 +322,7 @@ The seat's contradiction is to use less while giving land back. It holds most of
 - *Later:* A: the survey agrees with the hunters: likely, and the hamlet does not believe the office next time. B: three other hamlets send in counts with no survey behind them. C: one number, a method kept, and a winter of beef.
 - *Other time:* **Early: cannot happen.** The herd is small, and the closed hunt is the hunters' own choice. **Nearing: becomes news.** The count is joint every spring.
 - *Also settled by:* a survey flight sent in autumn, before the hunt.
-- *Why here:* Baffin's caribou were put at about 4,600 in 2014 and the hunt was shut from January 2015. The survey of 2024 and 2025 found nearly 49,000 [A13]. Needs a reader from Nunavut.
+- *Why here:* One estimate put Baffin's caribou at about 4,600 in 2014. The January 2015 moratorium gave way to a limited hunt that August. The survey of 2024 and 2025 found over 48,000 island-wide [A13]. Needs a reader from Nunavut.
 
 ---
 
