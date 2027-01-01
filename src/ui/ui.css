@@ -695,3 +695,10 @@
 .side .state { flex-wrap: wrap; } .first .state .tag { white-space: normal; line-height: 1.05; } .panel.first .state { flex-wrap: wrap; gap: 3px calc(10 * var(--u)); } .ui .side .ask { display: flex; flex-direction: column; gap: calc(8 * var(--u)); margin: 0; } .ui .side .ask > h4.part:first-child { border: 0; padding: 0; } .side .ask .rows > .fact { min-height: calc(28 * var(--u)); flex: none; }
 .ui .side table { border-top-width: 2px; } .record .then { gap: calc(14 * var(--u)); } .record .lives th[colspan] { text-align: center; }
 .shortage .face { width: calc(58 * var(--u)); height: calc(58 * var(--u)); } .ui .shortage .starts { font-size: var(--t-small); line-height: 1.15; } .ui .record.side .lives td:last-child { padding-left: calc(14 * var(--u)); }
+/* In a side panel the steps stand under their number: beside it they would cover the name of the work. */
+.ui .leaf .side .kind .edit .steps i { top: auto; bottom: 0; margin: 0; width: calc(27 * var(--u)); height: calc(25 * var(--u)); line-height: calc(23 * var(--u)); } .ui .leaf .side .kind .edit .steps i:first-child { right: 50%; left: auto; } .ui .leaf .side .kind .edit .steps i:last-child { left: 50%; right: auto; } .side .kind tr.run > * { height: calc(56 * var(--u)); } .ui .side .kind tr.run :is(th, td) { vertical-align: top; }
+/* The full tables keep their size on a larger screen too. */
+.ui .sheet { font-size: max(17px, calc(15.2 * var(--u))); } .ui .sheet small { font-size: max(16px, calc(14.2 * var(--u))); }
+/* The graph of trains is scaled as one drawing, so its letters are in its own units and are not scaled a second time. */
+.ui .graph text { font-size: 15.5px; } .ui .graph .stationname { font-size: 18px; } .ui .graph .roundname { font-size: 20px; }
+.ui .weektable .sex > .pic { width: 20px; height: 20px; top: calc(50% - 10px); }
