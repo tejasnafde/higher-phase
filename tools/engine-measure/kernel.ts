@@ -1,4 +1,4 @@
-// Throwaway: how long the heavy loops of docs/ENGINE.md take, in TypeScript on flat arrays, and natively with kernel.c for comparison.
+// Throwaway, first round (2027-01-02): the freight rule here was replaced, see round.ts. How long the heavy loops of docs/ENGINE.md take, in TypeScript on flat arrays, and natively with kernel.c for comparison.
 // The opening is invented; only the land graph is real. `node tools/engine-measure/kernel.ts [runs]`
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -58,7 +58,7 @@ function works(stock: Int32Array): number {
   return sum
 }
 const age0 = new Int32Array(R * C * A).map((_, i) => 20000 + roll(i, 3, 10) % 60000)
-function ageing(age: Int32Array): number { let dead = 0; for (let i = 0; i < R * C; i++) { let rest = 0; for (let a = A - 1; a >= 0; a--) { const n = age[i * A + a]!, x = n * (a < 1 ? 250 : a < 50 ? 20 : a * a >> 2) + rest, d = Math.floor(x / 10000); rest = x - d * 10000; dead += d; if (a < A - 1) age[i * A + a + 1] = n - d + (a === A - 2 ? age[i * A + a + 1]! : 0) } age[i * A] = 30000 } return dead }
+function ageing(age: Int32Array): number { let dead = 0; for (let i = 0; i < R * C; i++) { let rest = 0; for (let a = A - 1; a >= 0; a--) { const n = age[i * A + a]!, x = n * (a < 1 ? 250 : a < 50 ? 20 : a * a >> 2) + rest, d = Math.floor(x / 10000); rest = x - d * 10000; dead += d; if (a === A - 1) age[i * A + a] = n - d; else age[i * A + a + 1] = n - d + (a === A - 2 ? age[i * A + a + 1]! : 0) /* the oldest row keeps its survivors */ } age[i * A] = 30000 } return dead }
 const met = new Int32Array(R * C * 8), use = new Int32Array(R * C * 12)
 function needs(stock: Int32Array): number { let s = 0; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const i = r * C + c; for (let n = 0; n < 8; n++) { const w = 5000 + roll(i, n, 11) % 3000, h = Math.min(w, stock[r * G + n]! >> 3); met[i * 8 + n] = Math.floor(h * 1000 / w); s += h } for (let u = 0; u < 12; u++) { use[i * 12 + u] = Math.floor((met[i * 8 + (u & 7)]! * 700 + use[i * 12 + u]! * 300) / 1000); s += use[i * 12 + u]! } } return s }
 // what one more of each thing is worth, here and next door: six sweeps

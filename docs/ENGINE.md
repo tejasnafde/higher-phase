@@ -1,38 +1,38 @@
 # The campaign engine: design
 
-**Status: a design for review, 2027-01-02. No engine code exists.** It turns `CAMPAIGN.md` into one model that can be built and timed.
+**Status: second version, 2027-01-02, after the attack in `research/28-engine-review.md`. A design. No engine code exists.** It turns `CAMPAIGN.md` into one model that can be built and timed.
 It overtakes that file's "build nothing before the third round of the toy world" (owner: "core engine performance and accuracy and logic first";
-"everything needs to interact so we need to have the systems designed in sync").
+"everything needs to interact so we need to have the systems designed in sync"). Section 12 says what was done with each of the review's 13 findings.
 
-**How to read a figure.** *Brief n* means `docs/research/n-*.md`, where the source stands. *Measured* means run for this file with the scripts in
+**How to read a figure.** *Brief n* means `docs/research/n-*.md`, where the source stands. *Measured* means run with the scripts in
 `tools/engine-measure/`, on an Apple M1 with 8 GB and other work running. *Invented* means nobody knows, and a test must settle it. Most rules
-of politics, habit and trust are invented. A figure without a mark inside a formula is invented too.
+of politics, habit and trust are invented. A figure without a mark inside a formula is invented too. Tables and messages stand one by one in `ENGINE-TABLES.md`, printed from `layout.ts`.
 
 ## The design in ten lines
 1. One world of 315 regions, 160 rounds of a quarter year, from 2030 to the end of 2069. One state, no second model for any screen or scenario.
-2. Twenty systems share 72 tables of whole numbers in one block of 4.5 MB. Each table has one writer. Everybody else sends it amounts.
-3. Everything that can run out is counted: grain, people, hours, carbon, plant, trains, homes. A ledger closes every round or the engine stops.
-4. A round opens (arrivals, weather, councils choose), stands open for the players, and closes in a fixed order of 20 steps.
-5. What is made in a round can be used in the next. The only exceptions are current, short journeys, and the harvest eaten where it grew.
-6. Councils choose by what one more of each thing is worth to people's hours, here and along the way, and then settle their wishes together.
-7. Councils keep daily life going. Moving plant, sharing between seats, the big share and ending powers need a seat. Hands off must lose.
-8. Trust, habits, old powers and machines act through the same hours, goods and reports as steel does. None is a bonus beside the model.
-9. TypeScript on flat arrays first. A whole round is estimated at 60 to 90 ms of work on the M1, spread over many turns.
-10. All twenty systems run in the first version, each in a plain form, and are deepened afterwards one pair at a time.
+2. Twenty systems share 74 tables of whole numbers in one block of 6.1 MB. Each table has one writer. Everybody else sends it a message.
+3. **Ask, grant, run, post.** All claims on scarce things are heard together. Only a complete, granted claim runs. Everything is booked once.
+4. A round has one closing turn and one opening turn, each worked whole. Between them lies the open play. Nothing is ever half done in a save.
+5. What is made in a round can be used in the next. Current is the only exception, and services such as meals, which are used as they are given.
+6. A win and a loss are read from a few tables of exact counts and from nothing else.
+7. Councils choose by what one more of each thing is worth to people's hours, and a wish counts only as far as it can be paid for and delivered.
+8. Councils keep daily life going. Moving plant, sharing between seats, the big share and ending powers need a seat. Hands off must lose.
+9. Trust, habits, old powers and machines act through the same hours, goods and reports as steel does. None is a bonus beside the model.
+10. TypeScript on flat arrays first. All twenty systems run from step 1, beside a small world of 16 regions that must show that a player's choice matters.
 
 ## 1. The systems
 | | System | What it holds and decides | Main briefs |
 |---|---|---|---|
-| W | **Works** | What stands, in what repair, how fast it ran and what held it back | 03, 04, 14 |
-| B | **Building, moving** | Every site, and every works taken down, carried and put up again | 15, 17, 18 |
+| W | **Works** | How each works ran and what held it back | 03, 04, 14 |
+| B | **Building, moving** | All plant, by lots: standing, shut, in pieces, on the way; every site | 15, 17, 18 |
 | L | **Land** | Crops, herds, forest, who holds the land, what farmers will sow | 03, 09, 21 |
 | D | **Ground** | Soil, wells, rivers, green cover, mountain ice | 03, 21 |
 | K | **Sky** | Carbon, methane, haze, sea level, heat, hours too hot to work | 21, 21b |
-| E | **Power** | Noon and evening current, dams, stores, wires | 13 |
+| E | **Power** | Noon and evening current, dams, batteries, wires | 13 |
 | T | **Transport** | Track, train sets, ports, loads on the way | 15 |
 | S | **Stores** | The only owner of goods. Reserves, held goods, the ledger | 11 |
 | P | **People** | Everybody by age, sex and standing; homes, trades, moving | 16, 20, 21 |
-| H | **Hours** | Every hour, paid and unpaid, and where freed hours go | 17, 19c |
+| H | **Hours** | Every minute, paid and unpaid, and where freed hours go | 17, 19c |
 | N | **Needs** | What reached whom, and who paid when something was short | 11, 17 |
 | C | **Councils** | What a region does by itself, what it reports, how its office behaves | 02, 24, 25 |
 | U | **Trust** | Each group's trust in the council's word, with causes | `JOB-10-TRUST.md` |
@@ -42,7 +42,7 @@ of politics, habit and trust are invented. A figure without a mark inside a form
 | V | **Events** | Nature's dice, people's stories, long blows, receipts | 22, 22b, 22c |
 | G | **Pledges** | Promises between seats, with a pin and an end | 18, 24 |
 | Q | **Congress** | Orders, emergency powers, the big share, votes, seats | 02 |
-| Z | **Goals** | The seven goals, defeat, and the account of waiting | 17, 18 |
+| Z | **Goals** | The evidence for the seven goals and for defeat; the account of waiting | 17, 18 |
 
 **Places.** 315 regions (`src/render/planet/regions.json`, counted: 670 land borders, 190 regions on the sea, 24 with no land neighbour).
 The land alone falls into 31 separate pieces, so 24 sea zones are needed as places that hold nothing. That makes 339 places and about 900 stretches.
@@ -51,7 +51,7 @@ The land alone falls into 31 separate pieces, so 24 sea zones are needed as plac
 or school: it is a present condition, and a person leaves it by getting those things. Former owners are not stored by birth.
 
 **Goods kept in stores (16):** grain and pulses, animal food, fertiliser, returned nutrients, coal, oil and gas, ore, steel, copper, cement, plain chips, fine chips,
-spare parts, cloth and household goods, medicine, timber. Current is made and used within the round and never stands in a store.
+spare parts, cloth and household goods, medicine, timber. Current is made and used within the round. Kits are not goods: a kit is plant that has a purpose (section 5, B).
 
 **Kinds of works (32):** farm machinery, grain stores, kitchens, water and sewers, clinics, schools and creches, cloth and household, coal stations, oil and gas
 stations, sun and wind, firm clean stations, power stores, ore mines, coal pits, oil and gas wells, steel, cement, copper, fertiliser, machine building, parts and repair,
@@ -59,518 +59,591 @@ plain chips, fine chips, medicine, rail shops, ports, computing halls, robot wor
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**Rules of the block.** One `Int32Array`. Each table is a stretch of it. A region's row lies together, so a region can be worked, copied and compared alone. World totals that can pass two
-thousand million take two words. Row tables (projects, loads, pledges, causes) have a fixed number of rows and a free list in number order. When one is full, the act
-is refused with that reason; nothing is overwritten except the oldest settled receipts and causes, whose sums stay in the totals. A 64-word header holds the round, turn, seed, rules version and the cursors of work spread over turns.
+**One block.** One `Int32Array` of 74 tables, 1,524,131 whole numbers, 6.10 MB (`layout.ts` counts and checks them), and 16 MB of working room that is never saved. Brief 12 allows 200 MB.
 
-**Exact arithmetic.** A product stays under 2^53 when one factor is under 2^31 and the other under 2^21. Every rule is written that way, divides with `Math.floor`, and carries the remainder in a
-`...Rest` table. The engine checks the range before it stores and stops with the table's name, because an `Int32Array` would wrap without a word.
+| System | Tables |
+|---|---|
+| the frame | `head`, `late` |
+| Stores | `stock`, `held`, `promised`, `ledger` |
+| Works | `ran`, `limit` |
+| Building, moving | `lot`, `project`, `rig` |
+| Land | `area`, `field` |
+| Ground | `ground`, `groundRest`, `wood` |
+| Sky | `sky`, `hot`, `emitted` |
+| Power | `power`, `wire` |
+| Transport | `track`, `consignment` |
+| People | `age`, `home`, `crew`, `study`, `away`, `move`, `peopleRest` |
+| Hours | `use`, `asked`, `base`, `freed` |
+| Needs | `unserved`, `paid` |
+| Councils | `choice`, `council`, `reported`, `report` |
+| Trust | `trust`, `loss`, `meeting`, `judged`, `told` |
+| Habits | `habit`, `question` |
+| Reaction | `band`, `follower`, `door`, `case` |
+| Machines | `machine`, `robot`, `learnt` |
+| Events | `hit`, `blow`, `card`, `receipt`, `mark`, `person` |
+| Pledges | `pledge`, `word` |
+| Congress | `rule`, `mandate`, `seat`, `ballot` |
+| Goals | `proof`, `place`, `past`, `streak`, `goal`, `waited`, `start`, `year` |
 
-Every cell is a signed 32-bit whole number. The list is printed by `tools/engine-measure/layout.ts`, which also checks the matrix below.
+Ages stand by single year, because five-year bands would smear the children born in 2030 over about nine years, and brief 20 needs to know when they enter the councils (about 2048).
 
-| Table | Owner | Shape | Cells | What, unit, range |
-|---|---|---|---|---|
-| stock | S | region x good | 5,040 | tonnes (chips: thousands), 0 to 2e9 |
-| held | S | region x good | 5,040 | of that, kept back and not reported; same unit |
-| ledger | S | good x 6 counts x 2 words | 192 | opened, made, used, eaten, spoiled, lost; two words, base 1e9 |
-| stockRest | S | region x good | 5,040 | remainders of spoiling, 0 to 9,999 |
-| stand | W | region x kind | 10,080 | lines that stand, 0 to 1e6 |
-| small | W | region x kind | 10,080 | of these, built the second way |
-| idle | W | region x kind | 10,080 | lines shut and not scrapped |
-| fit | W | region x kind | 10,080 | state of repair, 0 to 1,000 |
-| ran | W | region x kind | 10,080 | share that ran last round, 0 to 1,000 |
-| limit | W | region x kind | 10,080 | what held it: 0 nothing, hands, power, a good, room, no need, heat, held ground |
-| workRest | W | region x kind | 10,080 | remainders of wear, 0 to 9,999 |
-| project | B | 4,096 rows x 16 | 65,536 | region, kind, way, lines, source region or 0, stage, 4 goods in, hours done, due, pin, meeting, order, state |
-| rig | B | region | 315 | practice at taking down and putting up, 0 to 1,000 |
-| area | L | region x 12 uses | 3,780 | hectares; 5 food crops, pulses, fibre, herds, resting, forest, wet land, built |
-| field | L | region x 10 | 3,150 | irrigated, dried rice, will to sow, herds, small, common, co-operative, landless, goods sent back, grain given |
-| ground | D | region x 5 | 1,575 | soil, wells, river, cover, ice; millionths of whole, 0 to 1e6 |
-| groundRest | D | region x 5 | 1,575 | remainders |
-| sky | K | world | 32 | carbon in million tonnes, methane, haze, sea, veil; heat of the last 24 rounds; spare |
-| hot | K | region x 2 | 630 | minutes a day too hot to work outside, inside; 0 to 480 |
-| emitted | K | seat x 2 | 32 | million tonnes by place and by final use |
-| power | E | region x 7 | 2,205 | noon and evening made, got, short (MWh); lake behind the dams |
-| wire | E | stretch x 3 | 3,072 | MW it can carry, noon and evening flow |
-| track | T | stretch x 6 | 6,144 | trains a round, state of repair, closed until, used, loops, queue |
-| rolling | T | region x 5 | 1,575 | train sets, fit to run, away, port berths, berths used |
-| coming | T | 2 rounds x region x good | 10,080 | tonnes on the way |
-| consignment | T | 4,096 rows x 14 | 57,344 | what, how much, from, to, leaves, arrives, where now, pledge, project, pin, rank, state |
-| age | P | region x 8 groups x 90 years | 226,800 | persons, each counted |
-| home | P | region x town, country x 4 | 2,520 | persons housed: sound, poor, in danger; and empty places |
-| crew | P | region x kind x 4 | 40,320 | trained persons: women and men, free and kept out |
-| study | P | region x kind | 10,080 | thousand hours learnt toward the next crews |
-| away | P | 1,024 rows x 9 | 9,216 | teachers, riggers, relief: from, to, kind, persons, group, back in round, doing what |
-| move | P | region x 8 | 2,520 | persons this year: chosen, agreed, forced, held; came, left; newcomers; sick |
-| peopleRest | P | region x group x 4 | 10,080 | remainders of births, deaths, sickness, moves |
-| use | H | region x group x 12 uses | 30,240 | thousand hours last round: works, field, building, mending, home, care, journey, learning, governing, guard, asked extra, rest |
-| day | H | region x group x 3 | 7,560 | minutes a day per adult: now, at the opening, at the last Congress |
-| freed | H | region x group x 4 | 10,080 | hours freed this plan period: to rest, building, learning, governing |
-| met | N | region x group x 8 needs | 20,160 | share met last round, 0 to 1,000: food, home, water, light and heat, care, school and creche, goods, journey |
-| paid | N | region x need x 3 | 7,560 | thousand hours or person-rounds: from store, by extra hours, unmet |
-| choice | C | region x 24 choices x 3 | 22,680 | value, round of the last change, cause of the last change |
-| rank | C | region x kind | 10,080 | what it would build next, 0 to 1e6 |
-| council | C | region x 8 | 2,520 | hours it has, hours it needs, office, step of hardening 0 to 5, seven checks as bits, captured, who decides, quiet rounds |
-| reported | C | region x goods and kinds | 15,120 | stock and lines as the books say |
-| report | C | region x 4 | 1,260 | round it is of, by hand or drafted, last checked by hand, gap filled in |
-| trust | U | region x group | 2,520 | in the council's word, 0 to 1,000 |
-| cause | U | 8,192 rows x 10 | 81,920 | region, group, kind, round, amount, act, good, seat, mended in, before |
-| meeting | U | 1,024 rows x 8 | 8,192 | region, about, said round, due, day before, way, state |
-| told | U | region x 2 | 630 | times told to, times came unasked, this year |
-| habit | O | region x 6 x 5 | 9,450 | step 0 to 3, since, what is said, years children lived so, slid back until |
-| question | O | region x 2 x 10 | 6,300 | habit, for, against, means, example, argument, teacher, due, by order, state |
-| band | R | region x 8 | 2,520 | core persons, arms, stores in rounds, state of the ground, since, guards of ours out, standing force, signs shown |
-| follower | R | region x 10 causes | 3,150 | persons: 5 inherited kinds of cause, 5 of our own making |
-| door | R | 512 rows x 9 | 4,608 | region, kind of works, good, reason, amount, seen or reported or not known, since, state |
-| case | R | 512 rows x 12 | 6,144 | accused and wronged: who, act, need, gain, ruling, truth, told by, held since, repaired |
-| machine | M | region x 8 | 2,520 | use of drafts in four jobs, skill by hand, halls lit for what, trials, fault |
-| robot | M | region x kind | 10,080 | robots at work |
-| learnt | M | world | 64 | what trials have shown of how good machines are, by kind of job |
-| hit | V | region x 8 kinds x 2 | 5,040 | size of the blow 0 to 1,000, rounds left |
-| blow | V | 4 x 8 | 32 | the long blows: kind, place, from, until, stage, stance, depth |
-| card | V | 64 rows x 10 | 640 | open matters: which, where, who, need, met, due, answer |
-| receipt | V | 16,384 rows x 12 | 196,608 | roll, odds, base, place, round, three factors with their acts, called by, answer |
-| mark | V | 4,096 rows x 5 | 20,480 | what an answer left behind, and until when |
-| person | V | 512 rows x 12 | 6,144 | people known by name: born, home, trade, side, office, alive |
-| pledge | G | 4,096 rows x 16 | 65,536 | giver, receiver, what, how much, due, fallback, signatures as bits, came, state, need |
-| word | G | seat x seat x 2 | 512 | pledges kept, broken |
-| rule | Q | world | 64 | share for machines, carbon share by seat, what is free, what may be traded, age of each rule |
-| mandate | Q | 512 rows x 8 | 4,096 | emergency powers: which, where, since, until, asked by, body that takes over, task, ended |
-| seat | Q | seat x 12 | 192 | who plays it, line, votes, voted out until, ready, matters open |
-| ballot | Q | 32 rows x 16 | 512 | drafts before the Congress: terms, by whom, votes as bits |
-| goal | Z | 7 x 4 | 28 | true now, since, last broken, where |
-| waited | Z | region x group x 2 words | 5,040 | hours above four, summed from round one |
-| start | Z | region x group x 8 | 20,160 | each measure of life at the opening |
-| year | Z | 40 x 32 | 1,280 | the yearly account |
+**Exact units.** One rule for each flow, so that nothing needs a remainder unless it truly divides.
 
-**72 tables, 1,136,175 whole numbers, 4.54 MB.** Brief 12's budget is 200 MB, so size is no concern: copying the block took 0.2 ms and hashing it 2.7 ms (measured).
-A third of it is ages and receipts. Ages stand by single year because five-year bands would smear the children born in 2030 over about nine years, and brief 20 needs to know when they
-enter the councils (about 2048).
+| Flow | Unit | How it stays whole |
+|---|---|---|
+| Goods | kg in two words; chips in pieces | A recipe takes whole kg for one unit of work, and a grant is a whole number of units. So 101 MWh from coal take 58,580 kg and give 111,100 kg of carbon dioxide, with nothing to round |
+| Current | MWh for noon, MWh for evening | A wire's MW is turned into MWh by the hours of the period when the track table is made |
+| Work | Minutes, in two words by group | A works' unit takes whole minutes. 16 hours x days x adults is exact. "Asked" is a mark on minutes already counted, never a second count |
+| Services | Persons served for the round | Whole persons. No share is stored |
+| Plant | Lines, in lots | A line moves, breaks or is scrapped whole |
+| Births, deaths, sickness | Persons | The only true fractions: `persons x rate / 10,000,000` a quarter, with one remainder for each group and each cause |
+| Slow stocks (soil, wells, cover) | Millionths of the whole | One remainder for each stock |
+| Carbon | kg in three words | Added in kg from the recipes. Heat is computed from tonnes once a round and is not a stock |
+| Trains | Paths, trips, and tonnes of load | Each good has a fixed weight. A thousand fine chips are 2 kg (invented), not "a thousand" |
 
-**Stored because it has a history:** everything above. **Derived, and never stored:** how many rounds a store lasts, the share of a region's yield left, the gap between groups, a region's tightest limit in words, distances,
-the value of one more of each thing, free slots, odds of an event, each goal's distance, every forecast. Values are worked out again each round from the frozen picture; a cached copy may exist outside the block and is not hashed.
+**Arithmetic.** A product stays under 2^53 when one factor is under 2^31 and the other under 2^21. Factors are applied one at a time: `scale(x, f) = floor(x x f / 1000)`, and each factor is checked to lie in its range first. Three factors are three steps, never one product. Every sum is checked before it is
+stored, and the engine stops with the table's name, because an `Int32Array` would wrap without a word. Goods in sums reach 10^15 kg at most, which a double holds exactly. The few comparisons that need more (section 9.1, a trade's longest day) use `BigInt`.
 
-**Fixed data outside the block:** names, graph, kinds of works with their inputs and hands, river order, text, the event deck, and the world's hidden draw (how good machines truly are, which long blows come). The hidden draw follows from the seed.
-Every peer has it, and previews and bots may not call it. That is honesty by rule and not secrecy: a cheat who reads memory can see it.
+**Full.** A yard has room for its goods, and a load that finds no room waits in a siding as "on the way". When a list of rows is full, an *act* is refused with that reason. **A fact is never refused:** hunger, loss and blame have a fixed place for each group and cause, so they cannot run out of rows.
+
+**Derived, and never stored:** how long a store lasts, the gap between groups, a region's tightest limit in words, the worth of one more of each thing, odds, every forecast.
+**Fixed data outside the block:** names, graph, recipes, river order, text, the event deck, and the world's hidden draw (how good machines truly are, which long blows come). Every peer has the draw, and previews and bots may not call it. That is honesty by rule and not secrecy: a cheat who reads memory can see it.
 
 ## 3. Who acts on whom
-Across: what the system at the left does to the system at the top. **r**: the other reads its tables. **s**: it sends the other an amount. **b**: both. **.**: nothing. The reads and sends stand one by one in `layout.ts`.
+Left acts on top. **r**: the other reads its tables. **s**: it sends the other a message. **b**: both. **.**: nothing.
 
 ```
    W B L D K E T S P H N C U O R M V G Q Z
-W  # b . b b b b b r b r r . r . b r . . . 
-B  s # s . . s b s b b . r r . r . r b . . 
-L  . . # b b s . s . s r r . r r . r . . . 
-D  . . r # r r . . r . . r . . . r r . . r 
-K  r . r r # r . r r r . r . r . r b . r r 
-E  s . . s s # . s . . b r . . . r . . . . 
-T  . b . . s s # s . s s r . . r . . b . . 
-S  r r b . s r r # . . r r . r r r . r . r 
-P  r r r . . r b . # b r r r r r r r r r r 
-H  s b s . . . s . b # s b r r b r r . r r 
-N  . . . s s s . s b s # r b r r . r . r r 
-C  r b r r . r b r r b r # b b r r b b r r 
-U  r r r . . . r r r r . r # r r r r r . . 
-O  r r r . . . r r r r r r b # r . r . b r 
-R  b r r . . r b s b r . r b r # . r r r r 
-M  r . r . . . . . . b . b r r . # r . . . 
-V  b r r b . r b s b b . b r s b s # b r . 
-G  . b . s . s b . s . . r b . r . r # r . 
-Q  r r r . r r r r r r r b b r b r r b # r 
-Z  . . . . . . . . . . . r . . . . r . r # 
+W  # s . s s s s s . s s r . . . s . . . .
+B  r # s r r b b b b b r r r r r r r b . .
+L  . . # b b s . s . s . r . r r . r . . .
+D  . . r # b r . . . . . . . . . r r . . s
+K  . . r r # r . r r r . r . r . r r . r s
+E  . . . s s # . s . s r r . . . r . . . .
+T  . b . . s s # s . s . r . . r . . b . .
+S  . . . . . . . # . . . r . . r . . . . .
+P  r r . . . r b . # b r r r r r r r r r s
+H  . . . . . . . . b # . b r r . r r . r s
+N  . . . s s s . s b s # r b . r . r . r s
+C  r b r r . r b r r b r # b b b r b b r s
+U  . r r . . . . s r b . r # r r r r r . .
+O  r r r . . . . . r r r r b # r . r . b .
+R  r b r . . r b s b b . r b r # . r r r s
+M  r . r . . . . . . b . b r r . # r . . .
+V  r b r b . r b s b b . b r s b s # b r .
+G  . b . s . s b s s . . r b . r . r # r .
+Q  r r r . r r r r r r r b b r b r r b # s
+Z  . . . . . . . . . . . r . . . . r . r #
 ```
-**The rule.** A system writes its own tables and no others. To change another's, it adds an amount to a box addressed to that owner, with a cause. The owner empties the box at its own step, in a fixed order, and may take less than was asked: Stores never goes
-below nothing and shares a shortage by rank. In tests each system gets read-only views of foreign tables, so a breach is a crash and not a habit.
+A system writes its own tables and no others. In tests it gets read-only views of the rest, so a breach is a crash and not a habit.
 
-**242 of 380 one-way links exist. 38 pairs have no link in either direction.** Each empty pair was asked: is there a real effect that no third system carries?
+**216 of 380 one-way links exist, and 44 pairs have none.** Each empty pair was asked: is there a real effect that no third system carries?
 
 | Pairs with nothing between them | Right? |
 |---|---|
-| Works, Building, Land, Power, Transport, Trust, Machines, Pledges with **Goals** (WZ BZ LZ EZ TZ UZ MZ GZ) | Yes. Goals ask how people live, never what stands |
-| **Land** with Works, Transport, Pledges (LW LT GW GL) | Yes. Crops, kits and promised goods pass through Stores, Transport and Building |
-| **Ground** with Building, Transport, Stores, Hours, Trust, Habits, Reaction, Congress (BD DT DS DH DU DO DR DQ) | Mostly. Low rivers stop barges through an event; a dry well costs hours through Needs and a grievance through Trust. **Weak spot: building does not seal soil except by taking land** |
-| **Sky** with Building, Trust, Reaction, Pledges (BK KU KR GK) | Yes. Heat is felt through hours, harvests, homes and storms. Nobody trusts a council less because of a number in the air |
-| **Power** with Hours, Trust, Habits (EH EU EO) | Yes. A dark kitchen costs hours through Needs, and the cause reaches Trust from there |
-| **Needs** with Building, Machines, Pledges (BN MN GN) | Yes. A pledge feeds nobody until its load arrives. A robot helps through hours |
-| **Machines** with Building, Transport, Reaction (BM MT MR) | **Open.** A machine that watches people would join Machines to Reaction. It is left out as a tool: it may come as a proposal before the Congress, and a Yes would be one of our own wrongs |
-| **Stores** with People and Hours (PS HS) | Yes. People eat through Needs; dockers' hours are counted by Transport |
-| **Pledges** with Hours, Habits, Machines (GH GO GM) | **Nearly.** Plant offered before it is asked for is the habit of sharing. Habits reads it from Trust ("came unasked"), so a pledge needs no link of its own |
+| Works, Building, Land, Power, Transport, Stores, Trust, Habits, Machines, Pledges with **Goals** | Yes. Goals ask how people live, never what stands. They get evidence, and it comes from those who count people, heat, arms and acts |
+| **Land** with Works, Transport, People, Needs, Pledges | Yes. Crops pass through Stores. Who owns land reaches people as a cause in Reaction and Trust |
+| **Ground** with Transport, Stores, People, Hours, Trust, Habits, Reaction, Congress | Mostly. Low rivers stop barges through an event; a dry well is a refused claim for water, and so an hour and a grievance. **Weak spot: building does not seal soil except by taking land** |
+| **Sky** with Trust, Reaction; **Power** with Trust, Habits | Yes. They are felt through hours, harvests, homes and storms |
+| **Transport** with Needs, Trust, Habits; **Stores** with People, Hours, Habits; **Needs** with Machines, Pledges | Yes. A load feeds nobody until it is in the store, and people eat through Needs |
+| **Works** with Trust | Yes. It is the service that is missed or the promise that is kept |
+| **Machines** with Transport, Stores, Needs, Reaction | The first three yes: a robot is fewer hands in a claim. **With Reaction it is open:** a machine that watches people is left out as a tool. It may come as a proposal before the Congress, and a Yes would be one of our own wrongs |
+| **Pledges** with Works, Land, Sky, Hours, Needs, Habits, Machines | Yes. Plant offered before it is asked for is the habit of sharing, which Habits sees in Trust ("came unasked") |
 
-**The matrix of `CAMPAIGN.md`, cell by cell.** "Next" means the effect is felt from the next round.
+**The matrix of `CAMPAIGN.md`, cell by cell.** "Next" means felt from the next round.
 
 | Row acts on column | Carried by | When |
 |---|---|---|
-| Work on work: machines make machines | W makes kits, S holds them, B puts them up | Next, then the building time |
-| Work on ground and heat: steel, coal and cement warm; moved plant spends little | W sends burning to K; B takes steel and cement for a new works and only repair goods for a moved one | Same round; heat next |
-| Work on people: a short day fills the council | W and N lower H; H sends hours to C | Hours the same round, the better decision next |
-| Work on habits: a kitchen makes a new custom possible | O reads `stand` and `ran`: the means | Next |
-| Work on machines: power, chips, copper | Halls and robot works are kinds of works with those inputs | Same round |
-| Ground on work: hot hours lost, best crop moves | `hot` lowers hands in W, B and L; L reads `ground` and heat by crop | Same round; crops at the next sowing |
-| Ground on itself: dry forest burns | V reads `ground` and `hot`, sends burnt cover to D, D sends carbon to K | Same round |
-| Ground on people: water comes first at the meeting; a flood invites orders | C weighs water first; the card of a flood offers an order; U charges for it | Next |
-| Ground on habits: festivals shift; drought asks who goes first | O reads `hot`; V opens the question of sharing | Next |
-| Ground on machines: halls drink in dry years | W takes cooling water from D in the council's order; a dry river stops halls first unless the council says otherwise | Same round |
-| People on work: true reports waste less | Loads are booked on `reported`; the truth is met at the yard gate | Same round |
-| People on ground: they know which well is dry | C's report of wells is true when made by hand; a drafted one fills the gap with last year | Next |
-| People on people: a kept promise fills the next call | G and U: kept word raises trust, trust raises what comes unasked | Next |
-| People on habits: an open quarrel, decided, moves a habit | O's questions read means, example, argument | 2 to 12 rounds |
-| People on machines: someone must check and say no | M reads `trust` and `council`; checking costs hours in H | Next |
-| Habits on work: unpaid work shared; plant offered first | H splits home hours by the habit; C may offer idle plant at the habit's third step | Same round |
-| Habits on ground: what people eat and burn | L and N read `habit`: animal food, fuel for the home | Next |
-| Habits on people: bad news comes early | C shortens the age of a bad report by the habit's step | Next |
-| Habits on habits: each opens the next question | O opens the next question from a list of openings | Next |
-| Habits on machines: is signing reading? | M multiplies hidden gaps by the step of the habit of checking | Next |
-| Machines on work: office hours, later robots | M lowers hands in W, L, N through H | Next |
-| Machines on ground: forecasts against power | Forecast gives V's blows one round more of warning; the hall's power is paid in E and K | Same round |
-| Machines on people: more languages, or nobody there | M raises C's reach or lowers its cover, by who signs | Next |
-| Machines on habits: skill by hand fades | M owns the skill; O reads robots and drafts as example or hindrance | Each round |
-| Machines on machines: all share one fault | One throw for all regions using the same maker's drafts | Same round |
-| Chance on work: a foundry breaks | V reads `fit`, sends damage to W | Same round |
-| Chance on ground: storm, drought, rust | `hit` is read by D, L, E, T | Same round |
-| Chance on people: a letter, a strike, a recall | V's cards, whose odds come from U and C | Card now, answer next round |
-| Chance on habits: a film, a hoard, a movement | V sends an opening to O; a hoard sends a case to R | Next |
-| Chance on machines: one error everywhere, one morning | V sends the fault to M; it shows at once only where someone checks by hand | Same round, found later |
+| Work on work: machines make machines | W finishes kits, B holds them as lots with a purpose and puts them up | Next, then the building time |
+| Work on ground and heat: steel, coal, cement warm; moved plant spends little | W posts burning to K; a moved works asks only for parts | Same round; heat next |
+| Work on people: a short day fills the council | Kitchens serve, so N asks for less work by hand; the hours are there when C asks | Same round; the better decision next |
+| Work on habits: a kitchen makes a new custom possible | O reads `lot`: the means | Next |
+| Work on machines: power, chips, copper | Halls and robot works are works with those recipes | Same round |
+| Ground on work: hot hours lost, best crop moves | `hot` lowers the hours H can grant; L picks crops by soil, water, heat | Same round; the next sowing |
+| Ground on itself: dry forest burns | V reads `wood`, `hot`; burnt hectares to D; D tells K the carbon | Blow, then next |
+| Ground on people: water comes first at the meeting; a flood invites orders | C's tasks put water first; a flood's card offers an order, which U charges | Next |
+| Ground on habits: festivals shift; drought asks who goes first | Drought: V opens the question "ours first". **Festivals are text only,** with no rule | Next |
+| Ground on machines: halls drink in dry years | Halls claim cooling water in the last rank of making | Same round |
+| People on work: true reports waste less | Wants and surpluses are booked from `reported`; a hidden surplus stands idle, a false one is found missing at loading | Same round |
+| People on ground: they know which well is dry | Books on wells made by hand are true; drafted ones repeat last year's figure | Next |
+| People on people: a kept promise fills the next call | U: shifts come unasked for the next live act | Next |
+| People on habits: an open quarrel, decided, moves a habit | O: means, example, argument | 4 to 12 rounds |
+| People on machines: someone must check and say no | M asks H for hours to check; unchecked drafts keep their gaps | Same round |
+| Habits on work: unpaid work shared; plant offered first | H splits home work by the habit; C offers idle plant without being asked from the third step | Same round; next |
+| Habits on ground: what people eat and burn | L and N read `habit`: animal food, fuel in the home | Next |
+| Habits on people: bad news comes early | C's report of a loss waits two rounds, one, or none | Next |
+| Habits on habits: each opens the next question | O opens the next from a fixed list | Next |
+| Habits on machines: is signing reading? | The habit of office by turns sets what share of drafts is truly read | Next |
+| Machines on work: office hours, later robots | Fewer minutes in the claims of W, L, N | Next |
+| Machines on ground: forecasts against power | A blow is announced one opening earlier, so a load can still leave before its pin; the hall's current is paid | One round earlier |
+| Machines on people: more languages, or nobody there | M lowers the minutes a task needs; a task nobody signed counts as settled by the office | Next |
+| Machines on habits: skill by hand fades | O reads `robot` and `machine`: a trade nobody practises gives no example | Next |
+| Machines on machines: all share one fault | One throw for each maker, not for each place | Blow |
+| Chance on work, ground | V reads `lot` repair, `hot`, `ground`; losses to B, D, S, T, P | Blow |
+| Chance on people: a letter, a strike, a recall | Cards, with odds from U and C | Card now, answer by the end of next round |
+| Chance on habits: a film, a hoard, a movement | An opening to O; a hoard is a case in R | Next |
+| Chance on machines: one error everywhere, one morning | The fault goes to M, and is found where someone checks by hand | Blow, found later |
 
 ## 4. The order of a round
-At speed 1 a round is 600 turns of 200 ms. Only commands travel. All peers do the same work in the same turn.
+**The one rule.** Nobody spends a scarce thing because it was there this morning. Everybody says what they would use, all are heard together, and whoever gets a complete claim does the work. What was refused did not happen and cost nothing.
 
-**Opening, spread over the first turns**
-1. **Arrivals.** Loads due are added to stores. First settling of Stores.
-2. **Weather and blows.** Nature is thrown for every place and kind. Cards are dealt.
-3. **Reports.** Each council writes its books: by hand, or drafted with gaps. This is the **frozen picture**. Nobody sees another's choice of this round.
-4. **Councils choose** in the turns that follow, 16 regions a turn. They read only the frozen picture, so the order of regions cannot matter. Then one settling step (section 6).
-5. **Carriage is booked** by rank. Every load gets its pin: the last turn it can leave and still be in time.
+```mermaid
+flowchart LR
+  subgraph close["Closing turn"]
+    ask["Ask"] --> grant["Grant"] --> run["Run"] --> post["Post"] --> live["Live"] --> judge["Judge"] --> prove["Prove"]
+  end
+  subgraph open["Opening turn"]
+    blows["Blows"] --> books["Books"] --> choose["Choose"] --> settle["Settle"] --> book["Book"]
+  end
+  play["Play, 600 ticks"]
+  prove -->|"late post"| blows
+  book -->|"loads with pins"| play
+  play -->|"goods that arrived"| ask
+```
 
-**The open part.** Players and bots act. A command is worked in the turn it arrives, in order of seat and then of sending. It books, offers, asks, votes or orders. It moves no goods by itself. Only the loads it touches are booked again.
+### The closing turn
+| Phase | What happens |
+|---|---|
+| **1. Ask** | Every system writes its claims. A claim has a place, a rank, a number of units, and what one unit takes: minutes of each group, noon and evening current, water, up to four goods. Claims include eating, fuel, cooling, traction, train crews, guards, care, study, checking, council tasks, mending and sites. Nothing changes |
+| **2. Grant** | One routine hands out everything, rank by rank (below) |
+| **3. Run** | Granted units run. Each makes one posting: taken, made, minutes, burnt, served |
+| **4. Post** | Stores, Hours, Ground, Sky, Building and the rest book them. Every posting has one identity (system, row, round) and is booked once: one account down, one up |
+| **5. Live** | Deaths from hunger and sickness, births, training. Homes: all who wish to move are matched once with empty homes. Soil, water, air. In the fourth round everyone grows a year older, and then the newborn enter age 0 |
+| **6. Judge** | In this order: pledges, reaction and courts, habits, machines, offices, Congress, and **Trust last**, because all the others give it causes |
+| **7. Prove** | Evidence, win or loss, the ledger, the hash |
 
-**Closing, always in this order**
+**The grant, exactly.** On hand for a claim are: goods in the yard at the closing, less what is promised elsewhere and less the reserve; minutes each group can still work (12 hours a day at most, less heat, sickness and absence); water at the place; current.
 
-| Step | System | What happens | May use from this round |
-|---|---|---|---|
-| 1 | V, Q | Blows take effect; orders and powers in force are read | |
-| 2 | H | Hands available: adults, less sick, guard, study, heat, journeys | Steps 1 |
-| 3 | E | Current solved for noon and evening; fuel from stores | Hands |
-| 4 | W | Works run from goods on hand at the opening | Hands, current |
-| 5 | L | Field work; harvest in its season | Hands, current for pumps |
-| 6 | S | **Second settling:** inputs out, goods in. New goods are marked: food may be eaten at home this round, nothing new may be loaded or go into another works | 4, 5 |
-| 7 | T | Loads leave. A load whose way is 30 days or less arrives now, the others in one or two rounds | 6 |
-| 8 | S | **Third settling** | 7 |
-| 9 | N | Needs are served. Who pays: the reserve, then hours, then the need | Near loads, harvest |
-| 10 | S | **Fourth settling:** eaten, spoiled, sent back to the soil | 9 |
-| 11 | B | Sites take goods and hands; finished ones open next round | |
-| 12 | H | The hours account closes. Freed hours are placed once | 2 to 11 |
-| 13 | D, K | Water, soil, cover; burning added; heat of the **next** round | 4 to 10 |
-| 14 | P | Births, deaths, training, moves. In the fourth round everyone grows a year older | 9, 13 |
-| 15 | R | Old powers gain, lose, act. Cases move on | 9, 12 |
-| 16 | G | Promises kept or broken; what was not delivered goes back to the queue | 7, 11 |
-| 17 | U | Trust gains and losses, from causes only | 9 to 16 |
-| 18 | O, M | Questions decided; skill, drafts, trials | 17 |
-| 19 | C, Q | Offices gain or lose their checks; powers end on their date | 12, 17 |
-| 20 | Z | Goals, waiting, ledger check, hash | all |
+| Rank | Who | Note |
+|---|---|---|
+| 0 | Stations, their cooling and their fuel trains; mending that keeps a station, a pit or a parts works above its stopping point | Stations ask for what the other ranks together want. Each keeps ten days of fuel that nothing else may claim, so a dark region can start again |
+| 1 | Food, drinking water, medicine, kitchens, clinics, creches, guards against a live threat | May draw on the reserve |
+| 2 | Work by hand for what rank 1 could not serve | Asked after rank 1 is known. It comes out of the same minutes as the works, so a dead kitchen costs the steel mill its hands |
+| 3 | What is promised: pledges, loads, visiting crews; hours for open council tasks | |
+| 4 | Fields, other mending | |
+| 5 | Making | |
+| 6 | Building, study, trials | |
 
-**Same round:** current, heat already in the air, damage, hours, short journeys, the harvest to the table. **Next round:** everything made, built, learnt, believed or reported. **Two or more:** long loads, buildings, trades, questions, ice, sea.
-A chain therefore needs one round for each link, and a player can count it.
+A council may change the order of ranks 4 to 6, and the Congress that of 3 to 6. Within a rank, from one picture, each claim gets the same share of the scarcest thing it uses; then what is left goes claim by claim in the order of *need per head, years waited, and a throw keyed by the claim's own name*. After the last rank it goes round once more, because a claim stopped for
+want of hands has let go of its coal. Then it ends. River water counts at its place and at every place downstream, so a town at the spring and a town at the mouth get the same share. *Checked* (`round.ts`): 58 t of coal wanted by a station and a mill make 100 MWh and no steel; two river towns that want 80 each of 100 get 50 and 50.
 
-**Collisions.** When two claims want the same slot, hand or tonne: rank (food and medicine, water and light, mending, promised loads, the rest), then the earlier date, then the larger unmet need per head, then a throw keyed by both claims. Never the region's number: a low
-number must not be a privilege.
+Current is made only as far as it was granted, after the wires have carried surplus by Transport's routine. Fuel for the rest is not burnt and stays in the yard.
 
-### Loops, and what holds each
-| Loop | Drives | What keeps it from running away | What keeps it from dying |
-|---|---|---|---|
-| Saved hours build what saves hours | Growth | Plant helps only up to the need; every line wears; the best sites go first | The council keeps a floor for mending before new building |
-| Shortage of parts, worn plant, fewer parts | Collapse | Mending parts works ranks above all other use of parts | Other seats can send parts; the small way needs few |
-| Coal short, trains stop, coal short | Collapse | Pits, stations and their trains are supplied first | Wires and sun have no fuel train |
-| Tired people skip meetings, the office decides, orders tire people | Collapse of self-rule | A full meeting needs few hours each; care at meetings frees women's hours | Recall needs only hours and a tenth of voters |
-| Low trust, held goods, shortage, lower trust | Hoarding | At most a fifth is held, and none from trust 250 up | Food that comes back is counted as a kept word |
-| High trust, more help, shorter day, higher trust | Too easy | At most two unasked shifts; at most +80 trust a round | Decays by nothing: a loss needs a cause |
-| Hunger feeds bands, bands rob stores | War | A band eats from its stores and ends without them; followers leave for food and land | |
-| Force makes wrongs, wrongs make followers | War | Cases can be reopened and repaired | The core stays when its followers go: a won district is not empty |
-| Heat, cooling, coal, heat | Warming | Cooling is bounded by homes and wires; it runs on evening power with a price | |
-| Dry soil, more pumping, lower wells | Ruin | Pumping cost grows with depth; a well gives no more than it holds | Cover and rest give back 2 to 6 thousandths a year |
-| Fire, carbon, heat, fire | Warming | Only standing cover can burn; burnt land needs 20 years | Regrowth |
-| Drafts hide gaps, trust falls, bad news is hidden | Blindness | One round in four is done by hand | Yard checks show the truth within eight rounds |
-| Skill by hand fades, so machines do more | Dependence | Skill has a floor of 200 in 1,000 | Teaching lifts it |
-| People move to good places, which get crowded | Emptying | Arrivals are bounded by sound homes ready there | Chosen moves fall as the gap closes |
-| All councils build the same scarce thing | Waste, then want | The settling step: wishes are weighed against what is already under way | Inertia: no site is dropped once begun |
-| Grain taken without goods back, farmers sow less | Famine | Will to sow stays between half and full | Goods sent back restore it within two seasons |
-| A custom spreads, neighbours copy | Too easy | Each step needs its own means; at most two questions open | Children who grew up with it keep it |
+### The opening turn
+| Phase | What happens |
+|---|---|
+| **8. Blows** | The late post is opened: raids, killings, track cut, goods kept back or given out, drafts. Then nature is thrown for every place. Losses are booked **now**, as "lost", before anybody plans with the goods. Cards are dealt |
+| **9. Books** | Each council writes its books, by hand or drafted. From here planning reads only the books |
+| **10. Choose** | Each council lists its wishes from the same books |
+| **11. Settle** | All wishes are heard together (section 6). Accepted sites become rows |
+| **12. Book** | Carriage is booked from surplus to want. Each load gets a pin, the last tick at which it can leave and arrive before the closing, or before its date |
+
+### Play
+A turn is 200 ms, and a tick is one turn at speed 1. Play has 600 ticks. Commands are worked in the turn the host put them in. Loads leave at their pin and arrive at their date. **Whatever has arrived when the closing begins is simply in the yard,** and may feed a person or mend a mill. So a load needs no second message to Needs, and nothing can be counted twice. At tick 300 the
+carriage of what is still wanted is booked a second time, with the room that has come free.
+
+**When an effect is felt.** *Same closing:* current, hours, services, damage already booked. *Next round:* everything made, harvested, built, learnt, believed or reported. *Later:* long loads, buildings, trades, questions, ice, sea. A chain needs one round for each link, and a player can count it.
+
+### Every message has a class
+The class fixes who makes it when, who uses it when, what a refusal means and how it is saved. All 98 stand in `ENGINE-TABLES.md`. A message without a class, and a class left undelivered at the end of its phase, fail the build.
+
+| Class | Made | Used | If refused | Kept |
+|---|---|---|---|---|
+| **ask** | Ask | Grant | It does not run. The reason is stored. Asked again next round, never owed | Not kept: same turn |
+| **post** | Run | Post | Cannot be: it was granted | Same turn |
+| **word** | Post, Live, Judge | Later phase, same closing | Cannot be: it is a fact | Same turn |
+| **late** | Any closing phase | Blows, next turn | Taken as far as the thing is there. The rest lapses, and the row says so | A row of `late` |
+| **plan** | Choose | Settle, Book | Back to the open wants with its reason | Accepted ones are rows |
+| **act** | A command | The same turn | The seat is told why, and what would make it possible | The row, and the log |
+| **tick** | A pin or a date | The same turn | Was reserved. If the way is shut, the load waits or turns back | The load's row |
+
+So the cases that used to arrive after their owner had closed are settled. Deaths by a band, raids and damage are *late*. Trust that changes because an argument was won is a *word* before Trust is worked. Hours saved by a machine are fewer minutes in next round's claim. A delivery judged at the closing was a *tick*.
+
+### Turns, saves and peers
+1. **Time is the host's.** The host puts each command in a numbered turn (`src/net/session.ts` does this today). When a packet arrived plays no part. A pin at tick 50 is passed when turn work reaches tick 50, before that turn's commands. A command in that turn is too late, on every machine and in every replay.
+2. **Claims in one turn are heard together.** All commands of a turn are read first. Those that want the same slot, goods or plant are ordered by rank, need per head, and a throw keyed by *seat name, the command's own number and the round*. The seat's place in the lobby is never used. Those that touch nothing in common are worked in sending order. One keyed number for each claim also means that
+  the order cannot run in a circle.
+3. **There is no half-finished opening.** Closing is one turn and opening is the next, each worked whole in the worker. `head` says which comes next. A save may fall between them and holds everything, since the only thing that crosses is the `late` table. Commands that arrive in these two turns are worked at their end. There is no cursor, no pending list and no slice.
+4. **Ready and fast.** "Ready" counts only in play. When all are ready, the remaining ticks are worked in order in one turn, so every pin and arrival still happens, and the closing is the next turn. At speed 4 a turn is four ticks. At speed 0 no tick passes, and commands still work.
+5. **The hash** is a hash of the tables' hashes. Each closing and opening turn, each save and each load works all of them. At the checkpoints between (every 25 turns, as today) only tables that an act or a tick can write are worked again. The answer is the same number, in the same turn, so today's contract holds. In tests every checkpoint is also worked in full.
+6. **A second worker never decides when.** Its job carries the turn, the count of accepted commands, and the turn in which its answer is due. The host's bots act at ticks 100, 250, 400 and 550, each from the picture of the point before. If the answer is late, the host waits there. The log holds what they did, so guests and replays never ask a bot. After a change of host the new one starts its bots from the present picture
+  for the next of these points. A player's "what if" shows the turn it was made for, and is thrown away when a command has changed what it rests on. Neither may see hidden stocks, the hidden draw or a coming throw.
+7. **A save** is the head, the block, its hash, the opening and the log. Joining sends the block as bytes, packed, and not as base64 inside JSON: 6.1 MB would become 8.1.
+8. **The contract.** `Sim` in `src/shared/sim.ts` names the grain line's types, and `src/net` reads `state.seats` from it. Step 0 makes it general without changing it: `SimOf<State, Command, Event, Act>`, with `Sim = SimOf<WorldState, Command, SimEvent, BotAct>`. The campaign's `state` is a thin reader over the block that offers `seats` with `control`, the clock and lookups by name. `step`, `snapshot`, `restore`, `hash`
+  and `acted` keep their meaning. Each engine has its own protocol number, and a save names its engine.
 
 ## 5. The rule of each system
-Written as whole-number formulas. `/` rounds down and carries the rest. `min` and `max` have their usual sense. Every constant is a row in one data file, with its source or the word "invented".
+`/` rounds down. Every constant is a row in one data file, with its source or the word "invented".
 
-**W. Works.** `wanted = lines x run`, where `run` is the council's choice. For each input, `share = on hand x 1000 / wanted by this rank`. `ran = min(hands, current, room, each share)`, in thousandths. `made = lines x ran x output / 1000`.
-Goods already promised or marked as new cannot be used. The smallest term is stored as `limit`.
-Wear: a line loses 1 / (life in rounds) of its repair when it runs, a quarter of that when it stands, and regains it for parts and fitters' hours. Below 300 it stops. The small way takes 1.3 to 2 times the hands and half the steel (invented).
-A new chip line gives 30% of good chips and learns over 16 rounds, or 8 with teachers (brief 14). Coal station: 0.58 t of coal and 1.1 t of carbon dioxide per MWh (brief 13). *Player sees:* "Runs at 62. Missing: 14 fitters. They live in Ludhiana."
+**W. Works.** A claim is `min(lines x days x run, what is needed)` line-days, where `run` is the council's choice and lines are the running lots above repair 300. What is granted runs, and each line-day takes and gives the whole kg, minutes and MWh of its recipe. The thing that refused the rest is stored as `limit`. No need means no claim, so nothing is ever divided by a demand of nothing.
+Wear is a loss of *full* repair: `1000 / life in rounds` for a round of full running, a quarter of that standing still, by days run. With a life of 80 a new line that nobody mends stops after 57 rounds. Coal station: 580 kg of coal and 1,100 kg of carbon dioxide for a MWh (brief 13). A chip line opens at 30% good chips and learns by its own rounds of running, 16 alone or 8 with a teacher (brief 14); `lot` keeps both. *Player sees:* "Runs at 62. Missing: 14 fitters. They live in Ludhiana."
 
-**B. Building and moving.** A site takes goods, hands and time in stages, so a stopped site keeps what it has. Goods per home: 165 kg cement and 54 kg steel a square metre (brief 16). A moved works has four stages: take down, carry, put up, teach. What arrives is
-`lines x (750 + rig / 5) / 1000`: a practised crew loses 5 in 100, a new one 25 (invented). The rest is scrap, counted as steel. **It needs four answers:** the town that gives, the crews who go, the town that receives, and the neighbour who was passed over. Each has a meeting, and a no is a no unless the Congress orders it, at
-the price in Trust. *Sees:* both towns' days before and after, and the trainloads.
+**B. Building and moving.** Plant is kept in **lots**: same place, kind, way, state and repair. States do not overlap: kit, running, shut, in pieces, on the way, being put up. Machine building makes *kits for a named purpose*, or kits of a kind that wait for one; two mill kits are never two kitchen kits. A site keeps what was brought to it until it is used, salvaged or lost. Goods go in by kg: 165 kg of cement and 54 kg of steel for a square metre of home (brief 16).
+**A line moves whole.** Nothing of it disappears on the way. It arrives with a worse repair, `loss = 250 - rig / 5` of 1,000, and so with a bill for parts and fitters before it runs. A practised crew loses 50, a new one 250 (invented). Scrap is counted once, when a line is given up: its weight in steel.
+**A move needs four answers:** the town that gives, the crews who go, the town that receives, the neighbour who was passed over. Each answer is yes, no, or yes with a date or a thing in return, and is kept with the site. The lot is reserved when all four stand. A no is a no unless the Congress orders it, at the price in Trust. *Sees:* both towns' days before and after, and the trainloads.
 
-**L. Land.** `harvest = hectares x base yield x soil x water x fertiliser x heat x will x loss`, each factor in thousandths, one multiplication at a time. Fertiliser: 650 without, 1,000 with the full measure (invented; brief 03 has the crop data to replace it). Heat: for each degree above 2030, maize -7.4%, wheat -6.0,
-rice -3.2, soy -3.1 (brief 21). `will` moves by a quarter of the gap between goods sent back and grain given, between 500 and 1,000. Land goes to the landless by a decision of the region, in one round for the right to it and four for the surveying. *Sees:* this year's field against last year's, with the largest cause first.
+**L. Land.** `harvest in kg = hectares x base yield`, then scaled one factor at a time: soil (millionths / 1000), water granted / water wanted, fertiliser, heat, will, share kept after pests and loss. Without fertiliser 650, with the full measure 1,000 (invented; brief 03 has crop data to replace it). For each degree above 2030: maize -7.4%, wheat -6.0, rice -3.2, soy -3.1 (brief 21). Work and water are claimed in each season's round, and a crop's factors are the worst of its seasons.
+**Will to sow** compares one agreed bundle with what came: `aim = 500 + 500 x delivered / agreed`, and it moves a quarter of the way each year. So goods sent in full bring fields back from half to seven eighths in five years (computed: 500, 625, 719, 789, 842, 881). Land goes to the landless by a decision of the region: one round for the right, four for the surveying. *Sees:* this year's field against last year's, largest cause first.
 
-**D. Ground.** Five stocks a region in millionths. Soil: loses by crop and tillage, gains by rest, pulses and returned nutrients. Wells: `+ rain - pumped`. River: solved from the spring to the sea in one fixed order of regions, so an upper region's taking lowers the lower one in the same round. Cover: planting, felling, fire. Ice: melts with heat and feeds the river less
-after its peak; the loss counts only slowly (brief 21b). 100 million hectares of new forest take in about 1.3 Gt a year at full growth, and cool by only 0.02 degrees in thirty years (brief 21). *Sees:* a well with a mark for 2030.
+**D. Ground.** Soil: loses by crop and tillage, gains by rest, pulses, returned nutrients. Wells: what can be pumped is granted from `store + rain` **before** the field is watered, so a well cannot be overdrawn, and each metre of depth costs more current. Rivers: one amount a basin, shared in the grant. Forest stands by age (burnt, young, grown, old), fire takes at most what stands, and young wood needs 20 years. Ice feeds the river less after its
+peak; the loss counts only slowly (brief 21b). 100 million hectares of new forest take in about 1.3 Gt a year at full growth, and cool by only 0.02 degrees in thirty years (brief 21). *Sees:* a well with a mark for 2030.
 
-**K. Sky.** Heat in millionths of a degree `= 1,500,000 + carbon x 45 / 100 + (methane - 500,000) + (400,000 - haze)`, with carbon in million tonnes of carbon dioxide since 2030. Methane moves 1/48 of the way a round toward what is given off, haze 1/20 (brief 21). So closing coal warms first and cools later. Sea: about 4 mm a year at the start.
-Hot hours: by climate and season, +6% for each tenth of a degree; moving work to cool hours wins back about 30 in 100 (briefs 21, 21b). Carbon is a ledger like grain: dug, burnt, in the air, in wood, put back into rock. *Sees:* the heat, and beside it what is already on the way.
+**K. Sky.** Heat in millionths of a degree `= 1,500,000 + carbon x 45 / 100 + (methane - 500,000) + (400,000 - haze)`, with carbon in million tonnes of carbon dioxide added since 2030. Methane moves 1/48 of the way a round toward what is given off, haze 1/20 (brief 21). So closing coal warms first and cools later. Two accounts stay apart: **fuel** (dug, stored, burnt) and **the air** (given off by a recipe, by land or by methane leaks; taken out by wood, soil, sea and machines).
+Coal in a yard is not yet in the air. Hot minutes: `base x (1,000 + 60 x tenths of a degree above 2030) / 1000`, at most 480; moving work to cool hours wins back 30 in 100 (briefs 21, 21b). *Sees:* the heat, and beside it what is already on the way.
 
-**E. Power.** Two goods, noon and evening, in MWh for the round. Sources run in this order: sun, wind and river, firm clean, then fuel. Surplus noon current fills stores: 85 of 100 comes back from a battery, 72 to 78 from a pumped lake (brief 13). Wires use the routine of Transport, with a limit and a loss. What is short is shed by the council's order, clinics
-and water last. *Sees:* two curves and the one evening hour that is missing.
+**E. Power.** Two goods, noon and evening. Sources in this order: sun, wind and river, firm clean, then fuel. Batteries and lakes each hold a stock with a limit: surplus noon current goes in, and 85 in 100 come back from a battery, 72 to 78 from a pumped lake (brief 13). Wires use Transport's routine with a limit and a loss of 3 in 100 for each stretch (invented), paid by the sender. What is short is shed by the ranks of the grant.
+Cooling in homes claims evening current for `people x hot minutes`, and what is refused is counted as heat suffered. *Sees:* two curves and the one evening hour that is missing.
 
-**T. Transport.** One routine carries all goods. For one good, all places with a surplus start together; the cheapest way with room left is found (Dijkstra's method); the nearest want is served with what its source, its want and the narrowest stretch allow; this repeats until no want can be reached. Goods go in order of rank.
-- **What it guarantees:** when it ends, no want of this good is left that a store with a surplus could still reach over stretches with room left by goods of higher or equal rank. *Proof:* otherwise the next search would find that way and move something. It always ends, because each load empties a source, fills a want or closes a stretch, at most about 2,500 times for one good.
-- **What it does not:** it is not the largest possible flow. Two loads can block each other where a cleverer split would pass. A test compares it with a true maximum on small graphs and reports the loss.
-- No limit on searches may be set for food and medicine. My small world hit a limit of 24 often.
+**T. Transport. Two routines.** Medicine first, because it weighs nothing, then food: **true best coverage**, the most that can arrive at all, and of all ways to do that the fewest tonne-days. A later load may turn an earlier one round. Every other good, and current: the **cheaper way**. Each search serves all it can reach from the nearest stores and repeats until nothing moves, without a limit on searches.
+- *Checked against an independent answer* on 2,000 small worlds with single and double track (`round.ts`): best coverage was right in amount and in days every time. The cheaper way fell short in 14, by 0.12% in all.
+- **It looks at one good at a time.** Food and medicine together are not proven best, only food after medicine.
+- A load whose way is longer than the time left arrives next round and is shown as late. On the real map the longest way in the trial was 30 days of 90 (invented day lengths), so this should be rare.
 
-A stretch carries `trains x sets available x 2,600 t x 80 / 100` (brief 15). Single track takes about 22 to 40 trains a day. A train set is a thing in one place: it can be lent, it wears, and it must come back. *Sees:* the load, its train, its pin, and two lines: what fails if I send it, and what becomes impossible if I wait.
+**Three limits, and the smallest counts.** `room = min(train paths, trips the sets can make, trips the crews can make) x 2,080 t`, and ships have berths for paths. A set works one stretch to and fro: `trips = sets x 90 / (2 x days + 1)`, which already pays for its empty way home. Loads change engine at the end of a stretch. Single track has one number for both directions (22 to 40 trains a day, brief 15), double track has two. Sets, fitters and
+crews can be sent from one stretch to another, and come next round.
+**Rebooking.** An act books on the room that is free. If there is none, it may push out loads of lower rank that have not left, and these go back to the open wants with the reason. Room that comes free is used by the next act or by the second booking at tick 300. Loads that have left are never changed. *Sees:* the load, its train, its pin, and two lines: what fails if I send it, and what becomes impossible if I wait.
 
-**S. Stores.** `new = old + arrived + made - used - sent - eaten - spoiled`. Nothing else may change `stock`. Dry grain hardly spoils in a sound store (brief 11). `held` belongs to the stock but is not reported: 20% at trust 0, falling in a line to none at 250. *Sees:* rounds of cover, and how old the report is.
+**S. Stores.** `new = old + arrived + made + salvaged - used - sent - eaten - spoiled - lost`, each by postings with one identity. Goods have three marks: free, promised, held back. Dry grain hardly spoils in a sound store (brief 11). The reserve belongs to the region and opens for rank 1 alone. *Sees:* rounds of cover, and how old the report is.
 
-**P. People.** Everybody is counted in one cell by age, sex, standing, town or country. Deaths: `persons x rate(age, sex) / 10,000`, more by hunger, heat and sickness. Births by mothers' age, falling with school and care. The table of rates must come from UN figures (not fetched; licence to check). Homes: everybody lives in one, in "sound", "poor" or
-"in danger". **Moving has four kinds:** chosen, agreed (told four rounds before, a home ready), forced, held. Chosen moves `= gap in living between two places x people aged 18 to 40 / constant`, at most the sound homes ready. Trades: a crew needs hours of study and a teacher. Crews age and retire. *Sees:* families, and the names of a few.
+**P. People.** Everybody has one home row. `age` counts residents; a visitor, teacher or guard is the same person marked `away` with a date to return, and works where he is. **A person has one main trade,** kept by sex and four age bands, so the sum over trades can never pass the adults of that band, and a retiring fitter is not a young one. Each year a fifteenth of a band moves up.
+**The year's turn:** everyone grows a year older, the oldest row keeps its survivors, then the newborn enter age 0. Moving: each person who wishes asks for one place. Wishes are counted **before** homes are, then matched once with places that are empty and sound. Who found none waits, and the wait is evidence (goal 4). Four kinds: chosen, agreed (told four rounds before, a home ready), forced, held. Rates of birth and death must come from UN figures (not fetched; licence to check). *Sees:* families, and the names of a few.
 
-**H. Hours.** `adults x 16 waking hours x days = works + field + building + mending + home + care + journey + learning + governing + guard + asked + rest`. It closes to the hour. Work never passes 12 hours a day: what is missing then stays undone. Home and care hours are split between women and men by the habit of sharing.
-**The day** is all of them except learning, governing and rest. A freed hour goes once to rest, building, learning or governing, by the council's shares, and a question opens only when two uses want the same hour.
-- *Is four hours possible?* Today about 243 minutes a person: 158 paid and on one's own land, 85 unpaid for cooking and cleaning (brief 19c). With 77 adults in 100 that is 5.3 hours an adult, **before child care**. Take away half of trade, finance, law and government (37), half the farm work (44), half of cooking and cleaning: about 161 minutes or 3.5 hours. That leaves half an hour for care of children and the old, and for more teachers. **Tight, and possible without thinking machines.**
+**H. Hours.** `adults x 16 hours x 60 x days = works + field + building + mending + home + care + journey + guard + learning + governing + rest`, to the minute. Granted minutes never pass 12 hours a day. Home and care are split between women and men by the habit of sharing. **The day** is all of them except learning, governing and rest. A freed minute goes once to rest, building, learning or governing. A question opens only when two uses want the same people.
+- *Is four hours possible?* Today about 243 minutes a person: 158 paid and on one's own land, 85 unpaid for cooking and cleaning (brief 19c). With 77 adults in 100 that is 5.3 hours an adult, **before child care**. Halve trade, finance, law and government (37), farm work (44) and cooking and cleaning (85): 160 minutes, or 208 for each adult. That leaves 32 for care of children and the old and for more teachers. **Tight, and possible without thinking machines.** A mean proves nothing about the longest day, so goal 1 looks at every group and trade.
 
 *Sees:* one clock for women, one for men, and the hours since the last Congress.
 
-**N. Needs.** Eight: food, home, water, light and heat, care, school and creche, household goods, journeys. `share met = reached / needed`, for each group. If a works that serves a need stops, people do it by hand: `extra hours = missing x hours by hand`. Who pays: the reserve if the right thing arrives before its last useful turn, then hours, then the need itself. Each payment
-is a cause in Trust, doubled when nobody was asked. Kitchens, water and clinics serve those worst off first. Free of charge is a rule of the Congress for each need. *Sees:* who ate, who waited, who worked longer for it.
+**N. Needs.** Eight: food, home, water, light and heat, care, school and creche, household goods, journeys. Each counts **persons unserved**, by group. Who pays: the reserve if it is there in time, then hours, then the need. Work by hand can replace kitchens, water carrying and creches, never a surgeon or a medicine. Food is looked at month by month: what a region had in the yard plus what had arrived by then, against what three months need, and the worst month counts.
+Being asked for payment is counted even where the law says free: low trust lets private payments pass (`JOB-10-TRUST.md`, section 3). *Sees:* who ate, who waited, who worked longer for it.
 
-**C. Councils.** Section 6. **Offices harden** in five steps, each reversible, when checks are missing (brief 25): it keeps a power after its reason has ended; it hands out scarce things as favours; objectors lose their posts; the favoured trade among themselves; they get guards. Then it is captured. `load = tasks x hours each`. If the people's hours cover less than the load, the office decides the rest. Each of seven checks (recall, rotation, open books compared with the yard, inspection by workers of another district, a court no office appoints, arms held by
-the district, an end date on every power) holds back one cause. A captured council reports well and delivers little. *Sees:* who decided, how many came, and the last time someone counted the yard.
+**C. Councils.** Section 6. **Offices harden** in five steps, each reversible, when checks are missing (brief 25): it keeps a power after its reason has ended; it hands out scarce things as favours; objectors lose their posts; the favoured trade among themselves; they get guards. Then it is captured, and its people can become a new armed core.
+`tasks = 2 + live sites + open pledges + orders in force + open cases + a tenth of the works`, each with named minutes, so **success makes more to decide**. People settle tasks in the order the matter was raised, with the minutes granted to governing. The office settles the rest, and each such task is kept. Each of seven checks (recall, rotation, open books compared with the yard, inspection by workers of another district, a court no office appoints, arms held by the district, an end date on every power) blocks one of the steps. *Sees:* who decided, how many came, and the last time someone counted the yard.
 
-**U. Trust.** As `JOB-10-TRUST.md`: 0 to 1,000, opening 300 to 400. Broken promise -60; taken by order -100; a longer week unexplained -40; went without -40; kept promise +10; something in use +40; lighter work at year's end +60; a meeting held +40. At most +80 and -150 a round. Mending gives half back. An order is judged by its result within four rounds. From 500 one shift comes unasked, from 750 two.
-All invented. Every change is a row in `cause`. *Sees:* the three largest causes, with the name of the act.
+**U. Trust.** The contract is `JOB-10-TRUST.md`, by group. 0 to 1,000, opening 300 to 400. Lost: broken promise 60, a power in force 100, a compulsory order 20, a longer week unexplained 40, went without 40. Gained: kept promise 10, something in use 40, lighter work at the year's end 60, a meeting's word kept 40. At most +80 and -150 a round, and what is stored is what was really applied.
+- **A meeting pays only for a change.** It must be about one live act, in the hands of the people there, and name something that is *missing when it is said*. It pays once, when that thing is there and the longest week did not grow. "Nobody will miss a meal" pays nothing where nobody does.
+- **An unasked shift** needs trust of 500, a meeting about a live act, and that act still open. It comes from the group with the shortest week and never lifts it above its opening. Two shifts from 750.
+- **An order is judged by its result** within four rounds on the same people: meals missed, longest day, carrying, child care. What those were before is stored with the order. Clearly better: the whole loss comes back at once with 10 on top, **outside** the limit of 80. As before: half. Worse: nothing.
+- **Mending** gives back half of what a cause really took. Each group has one place for each of eight causes, so nothing overflows.
+- **Keeping back:** under 250, up to a fifth of what is *above the district's own need*, at most one load of each good. It comes out at 250, when the broken promise is made good, or when the yard is counted by another district. That is the way back from the bottom.
 
-**O. Habits.** Six, each at one of four steps: taken for granted, questioned, tried, custom. A question closes upward when it has the **means** (works that stand and run), an **example** nearby and an **argument** with hours to hold it. It takes 4 to 12 rounds (brief 20). Force changes only what is *said*; when the order ends, the habit falls a step lower. Custom is a year held with no order. It slides back when its means are gone for a year.
+All invented. *Sees:* the three largest causes, with the name of the act.
+
+**O. Habits.** Six, each at one of four steps: taken for granted, questioned, tried, custom. A question closes upward with the **means** (works that stand and run), an **example** and an **argument** with hours to hold it, in 4 to 12 rounds (brief 20). The first example can be a **trial of its own:** a council gives one kitchen or one post to it for a year. Force changes only what is *said*; when the order ends, the habit falls a step lower. Custom is a year held with no order. It slides back when its means are gone for a year.
 Children aged 6 to 16 take over what is done and not what is said. *Sees:* two people who disagree, and what each would need.
 
-**R. Reaction.** In every region: a core, followers by cause, arms, and stores in rounds. Its form is local (brief 22b): landlords' men here, a fleet owners' ring or an old ministry there. `followers' change = new grievances that nobody answered - those whose cause was met`. Five causes are inherited and five are our own making. It lives on up to three doors. Each door is a works, a good and a reason, known or only reported.
-A district is *won* after two rounds of food for all, a militia its council can recall, nothing taken by order, and no column from outside. Guarding takes 400 hands a round and a standing force 2,000 (brief 25, invented). Two signs are shown over two rounds before anyone is killed.
-About one old file in four names the wrong person, and the truth is always found in the end. Cases are heard by a people's court that no office appoints: the accused is heard, the act is named, and the ruling is repair, work, or keeping apart with an end date. No act of torture, shaming or punishment of a family can be ordered: if it happens, it is a wrong that the seat must answer for. *Sees:* a map of what is known, and one case at a time.
+**R. Reaction.** In every region: a core, arms, stores, and followers, each a person counted once under the main cause. Its form is local (brief 22b). Five causes are inherited and five are our own making. **A grievance is not a follower.** Open losses in Trust set how many can be recruited: `joined = min(people with an open cause / 50, what the band can feed)`, and people leave when their cause is met. A band eats its stores every round. At nothing it gives up ground that round, loses a quarter of its followers each round, and the core stays with its arms until they are handed in or found.
+Guarding takes 400 hands a round and a standing force 2,000 (brief 25, invented). Each armed act is a case with a place, a person, and a date. Two signs are shown over two rounds before anyone is killed. A district is *won* after two rounds of food for all, a militia its council can recall, nothing taken by order, and no column from outside. That is a state of the ground, and **not** the proof of peace.
+About one old file in four names the wrong person. Nobody is held without a hearing by the end of the next round, and the truth is out within eight rounds (owner). Cases are heard by an elected court that no office appoints: the accused is heard, the act is named, and the ruling is repair, work, or keeping apart with an end date. Torture, shaming or punishment of a family cannot be ordered: if it happens, it is a wrong that the seat must answer for. *Sees:* a map of what is known, and one case at a time.
 
-**M. Machines.** Drafts in four jobs (dispatch, reports, teaching, clinics), each by hand, drafted and signed, or left to decide. `hours saved = office hours x use x quality`. `hidden gap = gaps x use x (1,000 - checking)`. Robots: `robots x hours x speed x fit for the job`, less fitters: 47 for 1,000 robots that fail every 500 hours, 5 at every 5,000 (brief 19c). How good they get depends on the world's draw **and** on what the table puts into them
-(owner). Trials show it slowly over years 3 to 12. They could save 5 to 102 minutes a person by 2060 (brief 19c). No goal may need them. *Sees:* the draft, who signed, and the last time it was done by hand.
+**M. Machines.** Drafts in four jobs (dispatch, reports, teaching, clinics), each by hand, drafted and signed, or left to decide. A decision about a person always has a person who signs and another who hears the appeal. `minutes saved = scale(scale(office minutes, use), quality)`; `gaps hidden = scale(scale(gaps, use), 1,000 - checking)`. Skill by hand falls 10 a round where less than a quarter is done by hand and rises 20 with a teacher, down to 200; checking is never better than skill.
+Robots lower the minutes in a claim, at most to the share of that job a robot can do, less their fitters: 47 people for 1,000 robots that fail every 500 hours, 5 at every 5,000 (brief 19c). How good they get depends on the world's draw **and** on what the table puts into them (owner). They could save 5 to 102 minutes a person by 2060 (briefs 19c, 21b). No goal may need them. *Sees:* the draft, who signed, and the last time it was done by hand.
 
-**V. Events.** `roll = mix(seed, kind, place, round)`, in millionths, against `odds = base x factor x factor x factor`. About 6,300 throws a round. An act changes odds and never the roll, so nobody can gain by reloading. An unmended dam fails once in 200 rounds of great flood, a mended one once in 2,000 (brief 22). An event names a need: who, what, how much, by when. An answer is an ordinary order, half met counts as half,
-and nobody's answer is the council's. The story clock: nothing for five rounds, then +8 in 100 a round. *Sees:* the receipt.
+**V. Events.** `roll = mix(seed, kind, place's name, round)`, in millionths, against odds in millionths, scaled by three factors one after the other (1,000 leaves it as it was), at most 900,000. About 6,300 throws a round. A fault common to all drafts has one throw for each maker. An act changes odds and never the roll, so nobody gains by reloading. An unmended dam fails once in 200 rounds of great flood, a mended one once in 2,000 (brief 22). An event names a need: who, what, how much, by when. An answer is an ordinary act, and half met counts as half.
+The story clock: nothing for five rounds, then +8 in 100 a round. *Sees:* the receipt.
 
-**G. Pledges.** Giver, receiver, what, how much, by when, what happens otherwise. A promise books its path, hands and plant at once, so it can be false only through a blow or a later choice. At the end it is kept, partly kept or broken, by what arrived. A released promise goes back to the queue. *Sees:* its pin on the map.
+**G. Pledges.** Giver, receiver, what, how much, by when, what happens otherwise. Five amounts stay apart: promised, reserved, sent, arrived, released. Saying yes reserves path, goods, hands and plant in that same turn or is refused. So a promise can fail only through a blow, a false book or a later choice. Only what is promised and neither reserved nor sent goes back to the queue, so a load on the way is never asked for twice. If a yard count finds the goods were never there, the reservation
+ends at once, the receiver is told who counted and what was missing, and a new promise can be made. *Sees:* its pin on the map.
 
 **Q. Congress.** Every five years the share for machines against the things of today, the carbon share of each seat, and what is free. In between: orders and emergency powers, each with a task, an end date and the body that takes over. Marx sets aside, before anyone consumes, what replaces worn means of production, what expands it, and a "reserve or insurance funds to provide against accidents, dislocations caused by natural calamities" (*Critique of the Gotha Programme*, Part I). That something is set aside is not voted on; how much is. A movement
 from below can vote a seat's delegate out. *Sees:* two drafts, and the day each gives to one named family.
 
-**Z. Goals.** As `CAMPAIGN.md`. Each is a test over tables, with the worst place named. Won at the end of the first year in which all seven were true together. Lost: heat above 2.5 degrees; food for half the world below the floor for two years; restoration holding most founding seats and over half the people for two plan periods; fewer than half the seats taking part for one. *Sees:* the nearest breach and where it is.
+**Z. Goals.** Section 9.1. *Sees:* the nearest breach and where it is.
+
+### Loops, and the rule that holds each
+Each brake is a formula above. The last column is its one-step test.
+
+| Loop | The brake, as a rule | Test |
+|---|---|---|
+| Saved hours build what saves hours | A claim is at most the need; every running line wears | Ten lines at half speed give half; no demand gives no claim |
+| No parts, worn plant, no parts | Rank 0 mends parts works, pits and stations up to 350 before anyone else gets a part | The last part goes to the parts line at 300, not to a kitchen |
+| No coal, no trains, no coal | Ten days of fuel kept at each station; fuel trains are rank 0, or burn oil from the sender | A region at zero restarts within a round |
+| Tired people skip meetings, the office decides, orders tire people | Care is given at meetings (rank 1); recall needs a tenth of voters and no hours of the office | Ten tasks of two hours and twelve hours: six settled, four named as the office's |
+| Success makes more to decide | Tasks grow with sites and pledges; a region takes no new site when its own people settled under half of last round's tasks | Twice the sites, same hours: the office's share grows, then sites stop |
+| Low trust, goods kept back, shortage | At most a fifth of the surplus, never of the own need; released by a count or a made-good promise | Stock 100, need 90, trust 0: 2 kept back, not 20 |
+| Trust brings shifts, shifts bring trust | Shifts belong to one live act and to the shortest week | Ten meetings about nothing: 0 |
+| Hunger feeds bands | A band eats its stores; at zero it scatters at a quarter a round | One round of stores, no door: gone from the ground in two |
+| Force makes wrongs, wrongs make followers | Every armed act is a case; repair closes the cause | 2,000 under arms and no act: no new follower |
+| Heat, cooling, coal, heat | Cooling claims evening current up to what is served; hot minutes end at 480 | 300 minutes and one degree: 480 |
+| Dry wells, deeper pumps | Water is granted from what is there | Store 5, rain 1, wanted 9: six |
+| Fire, carbon, heat, fire | A fire takes grown and old wood only, at most what stands | Burnt twice: nothing the second time |
+| Drafts hide gaps, a false load is booked, the promise fails, more is hidden | One books in four is made by hand; the count cancels the booking and names the error | A load that does not exist is struck out within eight rounds |
+| Skill by hand fades | Floor of 200; lower skill, worse checking | No hand work for 80 rounds: 200 |
+| Everyone moves to the good place | One wish a person, matched once with sound empty homes | 100 people, two equal places with 30 homes: 60 go, 40 wait |
+| All councils build the same scarce thing | Settling (section 6) | An island still gets its parts works |
+| No goods back, less sown | Will stays between 500 and 1,000 and follows the bundle | As computed under L |
+| A custom needs an example | A trial of its own counts | The first region in the world can start |
 
 ## 6. The councils
-**The task.** 315 councils run daily life every round, well enough that a player can look away and badly enough, by what they may *not* do, that the world is not saved without players. Today's method (copy the world, play it eight rounds for each act) took 199 s for one closing turn at 300 regions (brief 12).
+**The task.** 315 councils run daily life every round, well enough that a player can look away and, by what they may *not* do, not well enough that the world is saved without players. Today's method (copy the world, play it eight rounds for each act) took 199 s for one closing turn at 300 regions (brief 12).
 
-**What a council decides:** how fast each works runs; who goes first when something is short; what to mend; one building at a time, for its own region; what reserve to keep; what to ask for and what surplus to release; where freed hours go; a meeting; one question; an answer to a card nobody else took.
-**What it never decides:** moving a works between regions, a promise between seats, the big share, an emergency power or its end, land across a border, the first step of a custom no neighbour has.
+**What a council decides:** how fast each works runs; the order of ranks 4 to 6; what to mend; sites for its own region; what reserve to keep; what to ask for and what surplus to release; where freed hours go; a meeting; one question or a trial of its own; an answer to a card nobody else took.
+**What it never decides:** moving a works or a crew between regions, a promise between seats, the big share, an emergency power or its end, land across a border.
 
-**Four ways**
+**What was compared**
+| | Way | Verdict |
+|---|---|---|
+| A | Remembered thresholds ("under two rounds of coal, build pits") | 1.2 to 1.9 hours behind a careful player in the toy world (briefs 17, 18). Kept as the rival |
+| A+ | A with the first settling step (the review's fair rival) | Most of B's gain over A came from settling, as the review showed |
+| B | What one more is worth, with the first settling step (world total, by region number on ties) | Better than A+ for the worst-off regions. Its settling was wrong |
+| **S** | **B's worths, settled by what can be paid for and delivered** | **Chosen** |
+| S+ | S, with worth spread along the whole way and shared between inputs missing together | Waits less, and more food is missing. Tried again in step 1 |
+| C | The best three tried eight rounds ahead | No better than B. Tried again at step 4, for choices that cannot be undone |
+| D | The world played ahead for each act | Exact for one act, blind to the others, minutes. One replay remains for the player's "what if" |
 
-| | Way | Quality | Cost a round, 315 regions | Verdict |
-|---|---|---|---|---|
-| A | Remembered thresholds ("under two rounds of coal, build pits") | 1.2 to 1.9 hours behind a careful player in the toy world (briefs 17, 18). In the test below: twice the waiting, 7 in 10 choices undone | 0.4 to 0.8 ms | Kept as the rival in tests, and for the smallest choices |
-| B | **What one more is worth**, worked back from people's hours through the works and along the stretches, then a settling step | Best for its price | 4.8 ms in whole numbers; 8 to 16 ms with the settling, in the rough test | **Chosen** |
-| C | B, then the best three tried eight rounds ahead with the neighbours held still | No better than B in the test | +18 ms for all 315 | Not in the first version. Tried again at step 4, for choices that cannot be undone |
-| D | The world played ahead for each act | Exact for one act, blind to the others' acts | Minutes | Dropped. One replay remains for the player's "what if" |
+**How a council chooses**
+1. Start from what people lack. An hour above four is worth one hour; a missed meal, water or care is worth far more, by one open table of weights.
+2. Eight passes backward through the recipes and along the stretches. A thing is worth the best use it is missing for: `worth(input) = (worth(output) x made - hands - worth(other inputs)) / amount`, and only where this input is the limit. Otherwise it is worth its replacement. Each pass keeps half of the last one, so two missing inputs do not swing.
+3. Each council ranks its choices by worth gained less worth spent, reckoned for the round in which the site would open.
 
-**How B works**
-1. Start from what people lack: an hour above four is worth one hour; a missed meal, water or care is worth far more, by a fixed table that is open to all. It is the one place where the weights stand.
-2. Eight passes backward. A thing is worth the best use it is missing for: `worth(input) = (worth(output) x made - hands - worth(other inputs)) / amount`, only where this input is the limit. Otherwise it is worth only its replacement.
-3. Between passes it spreads along stretches, less carriage. So a pit in one region learns that a kitchen two seas away waits for its coal.
-4. Each council ranks its choices by worth gained less worth spent.
-5. **Settling.** All wishes are sorted by worth and accepted one by one. Plant already under way counts as if it stood. When enough of a kind is coming, the next council takes its second choice.
-6. **A council keeps to its choice** unless another is worth twice as much, or a named cause is there: a blow, a promise, a refusal, a finished works, an order from the Congress. The cause is stored.
+**How wishes are settled**
+1. **Only what can begin counts.** A wish is cut to the materials free in the yard or booked to arrive, the hands, and the ground.
+2. **Only what can be delivered counts.** For each good, the wants of all plant that runs or is under way, and of people and building, stand at their places. Plant that runs or is under way serves them first, then the wishes, by Transport's cheaper way over the room of a normal round. A wish is accepted when its output reaches a want that is still open. So an island with no open route gets its own parts works, whatever stands beyond the sea.
+3. Who is refused puts forward the second choice, by its own worth, up to four times. Then it waits, with "displaced by" as the reason.
+4. **Ties** go to the place with the greater need per head, then the longer wait in the queue (`council` keeps the turn), then a keyed throw. Never the region's number.
+5. **A site once begun is finished,** unless a blow, a count or an answer stops it, and then it keeps its materials. Nothing binds the *next* site to be of the same kind.
 
 These worths are not prices. Nobody is paid by them, nothing is bought, and a works that "loses" is not shut. They are Kantorovich's objective valuations (brief 04): a plan's own sums for what is scarce. The screen shows them only as hours: "one more train of parts here saves 40 women an hour a day".
 
-**What the small test showed** (`councils.ts`; real map, 6 invented goods, 7 kinds of works, 160 rounds, 3 worlds; floating point; it ranks the ways and says nothing about the world):
+**What the test showed.** `councils.ts`, built on the reviewer's version: real map, 160 rounds, worlds 1 to 3, 6 or 16 invented goods, floating point. It ranks the ways and says nothing about the world. *Global* is the hours a day above four of the world's average, added up over the years. *Local* does the same for each region first, so a good region cannot hide a bad one.
 
-| Way | Hours above four, added up over 40 years | Went hungry, % | Choices undone within 4 rounds, % |
-|---|---|---|---|
-| Nobody builds | 25.0 to 25.8 | 18 to 21 | |
-| A | 7.6 to 9.3 | 0.02 | 68 to 72 |
-| B, keeps its choice unless another is 1.25 times better | 3.4 to 3.6 | 0.01 | 24 to 26 |
-| B, 2 times better | 3.5 to 3.7 | 0.01 | 22 to 26 |
-| B, 4 times better | 3.5 to 4.1 | 0.01 | 14 to 15 |
-| C, 1.25 times better | 3.5 to 3.6 | 0.01 | 27 to 32 |
-| **B without the settling step** | **107 to 113** | 0.2 | 0.5 |
+| Goods and way | Global | Local | Food missing, % | Regions above four hours at the end |
+|---|---|---|---|---|
+| 6, A+ | 3.93 to 4.42 | 9.25 to 11.08 | 0.017 to 0.025 | 33 to 45 |
+| 6, B | 3.52 to 3.72 | 5.12 to 5.44 | 0.004 to 0.008 | 20 to 27 |
+| **6, S** | **3.54 to 3.69** | **4.54 to 4.71** | **0.005 to 0.009** | **0** |
+| 6, S, and the choice held for a year | 4.68 to 5.86 | 6.27 to 7.09 | 0.007 to 0.016 | 6 to 18 |
+| 6, S+, wants reckoned a tenth ahead | 3.10 to 3.26 | 4.06 to 4.09 | 0.020 to 0.028 | 0 |
+| 16, A+ | 4.70 to 5.30 | 10.32 to 11.89 | 0.058 to 0.074 | 29 to 59 |
+| 16, B | 4.09 to 4.33 | 6.18 to 6.28 | 0.029 to 0.034 | 15 to 44 |
+| **16, S** | **3.96 to 4.16** | **5.25 to 5.47** | **0.033 to 0.043** | **0 to 21** |
+| 16, S, and the choice held for a year | 5.54 to 6.62 | 7.60 to 8.56 | 0.038 to 0.057 | 9 to 21 |
+| 16, S+, wants reckoned a tenth ahead | 3.68 to 3.93 | 4.76 to 5.12 | 0.064 to 0.076 | 1 to 7 |
 
-- **The settling step is what makes councils work.** Without it all of them rush to the same scarce thing, and the world ends worse than if nobody had built.
-- Most "undone" choices in B come from the settling itself, so the margin alone does not pass the test below. Step 6's rule of a named cause is not yet in the test.
-- This economy is far too kind: councils alone reach three hours, which the real one must not allow. Way A has no settling either, so part of its gap is that.
+- **Settling by what can be delivered helps the worst-off regions in all six pairs of worlds,** by 11 to 15 in 100 against B. The world's average is about the same. A little more food is missing than under B in all six (at most 0.01 of 100).
+- **My first repair was wrong.** Holding a council to one kind of works for a year, so that it cannot change its mind, made things clearly worse than B. So only a site that has begun binds, and not the next choice.
+- **S+ is a real rival.** It waits less than S, but leaves between one and a half and four and a half times as much food missing in the same world. Food comes first, so S stands for now. Step 1 tries S+ again with real reserves, which this test does not have.
+- Not tested: ties by need and waiting, the rule for a second choice under real refusals, and false books. Councils alone still reach three hours here, which the real world must not allow.
 
-**What B cannot see.** It knows today's scarcity and not next year's: a heat wave, the end of a coal field, a promise due. So every kind of works carries its building time, and worth is taken at the day it would open, using stores less use. Trust, habits and old powers enter as hours and as hands that do not come. That is thin, and deliberately so: these are the player's matters.
+**What it cannot see.** It knows today's scarcity and the wants of what is under way, and not what comes later: a heat wave, the end of a coal field. Trust, habits and old powers enter as hours that do not come and goods that are not in the books. That is thin, and deliberately so: these are the player's matters.
 
 **Tests a council must pass**
-1. No region is short of food while a surplus can reach it with room on the way. Checked after every round by an independent search.
-2. No choice is undone within four rounds without a stored cause. Zero allowed.
-3. Forty years alone: nobody starves through a council's choice in a world without blows, and the goals are not met. Both halves count.
-4. Region numbers shuffled: the same choices for the same places.
-5. All regions equal: all end equal, within rounding.
-6. One works broken: only regions within reach of its goods choose differently in that round.
-7. A seat that is played well does clearly better than one left to its councils, by at least an hour a day by 2050 (mark invented).
-8. Against the long replay (D) on worlds of 16 regions: at most a tenth more waiting.
-9. Lying books: a council given false reports decides wrongly in the way the report says, and recovers within eight rounds of a yard check.
+| | Test | Step |
+|---|---|---|
+| 1 | No region is short of food or medicine while an independent search finds a fuller answer | 1 |
+| 2 | No site is dropped and no order of ranks turned back within four rounds without a stored cause | 1 |
+| 3 | Forty years alone: no deaths from a council's own choice in a world without blows, and the goals are not met | 1, then 2 at full size |
+| 4 | Regions renumbered: the same choices for the same names | 1 |
+| 5 | Equal regions and one line too few: the missing line goes round, and after 16 rounds nobody waited twice as long as another | 1 |
+| 6 | One works broken: a region that no route joins to it chooses as before | 1 |
+| 7 | A seat played well does better than one left to its councils by an hour a day at year 20 (mark invented) | 1 on 16 regions, 5 at full size |
+| 8 | Against an exhaustive answer on worlds of 4 regions, and the long replay on 16: at most a tenth more waiting | 1 |
+| 9 | False books: wrong in the way the books are wrong, and right again within eight rounds of a count by another district | 1, and with worlds not seen before at 5 |
 
-**Seat bots** are another thing. They run on the host only, send commands like people, and use the same worths plus the matters councils may not touch. Each round they may try a fixed number of acts in a full copy (section 7), never for as long as time allows, because that would differ by machine.
+**Seat bots** are another thing. They run on the host only, send commands like people, and use the same worths and the same books plus the matters councils may not touch. Each may try a fixed number of acts in a copy, never for as long as time allows.
 
 ## 7. Speed
-**Measured on the M1,** node 24, real graph, invented amounts, 31 runs after warming up; load average about 13. "First" is the first run in a cold process. C is the same code built with `clang -O2`, run natively, with the same answers to the last digit.
+**Measured on the M1** with `round.ts`: node 24, real graph, invented amounts, 31 runs after ten to warm up, other work running (load 3 to 30). These are the rules of this file and not the first version's.
 
-| Loop | First, ms | Median | Worst | C, median |
-|---|---|---|---|---|
-| Carriage, 16 goods, half of all places short of each (280 searches, 4,773 loads) | 86 | 25.4 | 34.2 | 9.6 |
-| Works, 315 x 32 with sharing of short goods | 12.5 | 0.68 | 0.92 | 0.19 |
-| Needs and hours, in a very plain form | 11.2 | 0.29 | 0.39 | |
-| Everybody a year older (226,800 cells) | 17.4 | 5.5 | 6.8 | |
-| Worth of one more, six passes | 37.8 | 4.8 | 5.2 | 3.1 |
-| All 315 councils look ahead, 4 courses x 8 rounds | 47.3 | 17.7 | 29.9 | |
-| 6,300 throws | 0.65 | 0.03 | 0.04 | |
-| Copy the state | 1.4 | 0.2 | 0.25 | |
-| Hash the state | 6.7 | 2.7 | 12.4 | |
-
-**Budget.** From brief 12: plain turn under 4 ms, close under 100 ms, bots of a round under 7.5 s, a join under 10 s, state under 200 MB. The Windows column is the M1 doubled. That is a guess: brief 12's laptop was about 1.6 times slower. **Nobody has run this on a GTX 1650 class laptop.**
-
-| Work | M1, estimate | Windows, estimate | Where it is spent |
+| Loop | First | Median | Worst, ms |
 |---|---|---|---|
-| Plain turn | under 0.1 ms | under 0.2 | Every turn |
-| Hash, every 25 turns | 0.2 copy + 0.1 a turn | 0.4 + 0.2 | Copied once, hashed in 24 pieces |
-| Worths and councils | 15 to 20 ms | 30 to 40 | 20 opening turns, under 2 ms each |
-| Booking all carriage | 25 ms | 50 | One good a turn, under 4 ms each |
-| Booking again after a command | 0.1 ms a search | 0.2 | In its turn |
-| Close: current 2, works 1, land and ground 2, carriage leaving 1, needs and hours 5, people 1, politics 4, goals, ledger 1 | 17 ms (23 in a fourth round) | 34 (46) | One turn |
-| **One whole round** | **60 to 70 ms** (up to 90 cold spots included) | **120 to 180** | |
-| A player's "what if", 1 round ahead | 50 ms | 100 | Second worker, never in the way of a turn |
-| Host's bots: 32 trial rounds in all | 1.6 to 2.2 s | 3.2 to 4.5 s | Second worker, over the round |
-| Joining: load 4.5 MB, replay up to 1,500 turns | under 1 s | under 2 s | |
-| Forty years with no one playing | 10 to 15 s | 20 to 30 s | The world-alone test |
+| **Carriage as chosen:** medicine and food best, 14 goods the cheaper way (310 searches, 4,811 loads) | 28 | 21.0 to 24.3 | 43 |
+| All 16 goods the cheaper way | 16 | 13.7 to 15.8 | 21 |
+| All 16 goods best | 85 | 73 to 88 | 106 |
+| One good best; one good the cheaper way | 4.6; 0.9 | 4.1 to 4.5; 0.8 to 0.9 | 5.0; 1.5 |
+| One hub with 314 stores: best; the cheaper way | | 0.06; 6.5 to 7.8 | 0.10; 11.0 |
+| Current for noon and evening, best (not chosen) | 8.2 | 7.0 to 8.5 | 14.8 |
+| **Grant:** 34,650 claims on 27 things a region, rivers joined, two goes | 52 | 10.1 to 17.0 | 22.5 |
+| The same, first written with a function for every claim | 47 | 32.1 | 44.2 |
+| Hash of every table (6.1 MB); of the tables open play can write | 4.3; 1.7 | 8.1; 1.4 | 8.2; 1.5 |
 
-Only the lines in the first table are measured. The rest of the close is a guess from the count of cells. **The first round is the slowest** (up to 15 times), so the loading screen plays two rounds in a scratch world before the game starts.
+*Before and after.* Carriage in the first version did 280 searches with a limit and two-way room on every stretch, and took 25.4 ms (`kernel.ts`) on a busy machine or 10.3 in the review's quieter run. The chosen rule is a different job on a graph where seven land stretches in ten are single track, so this is the new price and not a speed-up. On this trial both rules moved the same amount; the
+small worlds show where they part. The grant's two forms gave the same sum of granted units. They were timed minutes apart while other work ran, so read the gain as about two times.
+From the first version and still valid: works 0.7, six passes of worth 4.8, a year older 5.5, copying the block 0.2 ms (that one at 4.5 MB).
 
-**What is worked out again only where it changed:** carriage of the goods a command touches; the player's "what if", from the round's stored worths; map colours. **What is worked out whole every round:** everything else. A full pass costs milliseconds, and brief 12's trouble came from clever reuse
-that had to be proved. Reuse is added only when a measurement asks for it.
+**Budget** (brief 12: plain turn under 4 ms, close under 100, bots of a round under 7,500, a join under 10 s). The Windows column is the M1 doubled, which is a guess. **Nobody has run this on a GTX 1650 class laptop.**
+
+| Work | M1, ms | Windows, ms | Measured? |
+|---|---|---|---|
+| Closing turn: writing claims 4, grant 17, run and post 4, live 2 (8 in a fourth round), judge 4, prove 1, full hash 8 | 40 (46) | 80 (92) | Grant and hash; the rest is a guess from the count of cells |
+| Opening turn: blows 1, books 1, worth and wishes 7, settling 15, carriage 24, wires 1, hash 8 | 57 | 114 | Carriage, worth, hash; settling taken as one run of the cheaper way |
+| Second booking at tick 300 | up to 24 | up to 48 | As carriage |
+| 22 checkpoints between | 31 | 62 | Yes |
+| An act that books one load | 0.1 to 0.9 | 0.2 to 1.8 | One search to one whole good |
+| **One whole round** | **about 150** | **about 300** | |
+| Host's bots, 32 trial rounds without hash | 2,600 | 5,200 | No |
+| Joining, 1,500 turns to catch up after the block has come | 400 | 800 | No. The block itself is 6.1 MB before packing |
+| Forty years with no one playing | 16 s | 32 s | No |
+
+**The opening turn misses 100 ms on the guessed Windows machine.** It works in the worker, so it costs no drawing time, and a turn is 200 ms long. Still it is over the budget. Two cures stand ready and neither changes a rule: the grant shows what plain loops give (half), and Settle and Book can be two turns, since accepted sites are rows by then and nothing else crosses. The first round is the slowest (up to three times in the trial), so
+the loading screen plays two rounds in a scratch world.
+
+**Worked again only where it changed:** hashes of tables between checkpoints, and carriage after an act. All else is worked whole, because brief 12's trouble came from clever reuse that had to be proved.
 
 **Language: TypeScript on flat arrays first.**
-- The large gain is the layout: 25 to 31 times on one loop, against 1.3 to 2.3 times more for a compiled core on the same layout (brief 12). Here native C is 2.7 times faster at carriage, 3.6 at works, 1.6 at worths. In WASM it will be somewhat less.
-- A round takes about 0.2% of its 30 to 120 seconds. Halving it changes nothing a player can feel, while two languages would slow every change of a rule. And the rules will change for months.
-- The same code runs in Electron, in the browser, in the worker and in the tests, and the content policy needs no exception. WASM needs `'wasm-unsafe-eval'` (brief 12).
-- **So that a compiled core stays cheap:** kernels are plain functions over typed arrays and whole numbers, with no objects, closures or strings. `kernel.c` was ported from `kernel.ts` line by line and gave equal sums at once.
+- The large gain is the layout: 25 to 31 times on one loop, against 1.3 to 2.3 times more for a compiled core on the same layout (brief 12). In the first version's trial native C was 2.7 times faster at carriage, 3.6 at works, 1.6 at worths, with equal answers. In WASM it will be somewhat less. The new carriage and grant were not ported.
+- A round takes about a hundredth of its 30 seconds at the fastest speed. Halving that changes nothing a player can feel, while two languages would slow every change of a rule. And the rules will change for months.
+- The same code runs in Electron, browser, worker and tests. WASM needs `'wasm-unsafe-eval'` in the content policy (brief 12).
+- Kernels are plain functions over typed arrays and whole numbers, so a later port is cheap.
 
-**When we change our mind.** If, after step 4, the Windows laptop needs over 60 ms for the median close, over 4 ms for a median turn or over 5 s for the host's bots, then carriage and worths move to a compiled core, and the TypeScript stays as the oracle. Rust first: it is proven, and 64-bit whole numbers are native to it.
+**When we change our mind.** If, after step 4 and the two cures, the Windows laptop needs over 100 ms for the median close or opening, over 4 ms for a median turn or over 7.5 s for the host's bots, then carriage, grant and worths move to a compiled core, and the TypeScript stays as the oracle. Rust first: it is proven, and 64-bit whole numbers are native to it.
 
-**Blood, honestly.** It is at 0.0.26, runs on one thread in WASM, checks overflow, and took 0.87 to 1.16 of Rust's time in brief 12. It should not carry the game yet. It can have something useful: **the carriage routine as a parity test** (one graph in, one list of loads out, the same hash), run beside ours in a job of its own. It is 40 lines with a heap, integer division and deep indexing, all of which a young compiler needs exercised. Findings go upstream.
-If it gives equal answers on 10,000 random graphs and no more than 1.2 times Rust's time through two releases, it becomes a candidate for the shipped core.
+**Blood, honestly.** It is at 0.0.26, runs on one thread in WASM, checks overflow, and took 0.87 to 1.16 of Rust's time in brief 12. It should not carry the game yet. It can have **the carriage routine as a parity test**: one graph in, one list of loads out, the same hash, in a job of its own. Findings go upstream. If it gives equal answers on 10,000 random graphs and no more than 1.2 times Rust's time through two releases, it becomes a candidate.
 
-**Determinism.** No `Math.random`, `Date`, DOM or timers. No floating-point value in the state; `/` only inside `Math.floor` under the 2^53 rule. Fixed order of systems, tables and rows. No `Map` or `Set` walked in a rule. No sort without a last tie-break. No count that depends on time passed. A lint rule and the two-machine test hold these.
+**Determinism.** No `Math.random`, `Date`, DOM or timers. No fraction in the state; `/` only inside `Math.floor` under the rules of section 2. Fixed order of systems, tables and rows. No `Map` or `Set` walked in a rule. No sort without a last tie-break, and that is a keyed throw and then the name. No count that depends on time passed. A lint rule and the two-machine test hold these.
 
 ## 8. Today's game and this engine
-**A scenario is a window cut out of the same world.** In the new engine it has four parts: the regions kept, the systems' rules in force, the edge (fixed deliveries and requests, by round, where the cut stretches end), and a clock. It may choose numbers. It may not bring a rule of its own.
+**A scenario is a window cut out of the same world:** the regions kept, the rules in force, the edge (fixed deliveries and requests by round, where the cut stretches end), and a clock. It may choose numbers. It may not bring a rule of its own.
 
-**Can the grain line run on it later? Yes, but not by copying it over, and not soon.** Three things differ:
-- **Scale.** The grain line has single sites, single trains and short dispatch rounds. The campaign has quarters, lines of plant and 315 regions. The engine must take the length of a round and the size of a line from data. Every rate is therefore stored per day and multiplied by the days of a round.
-- **Ground.** It builds on plots that players see. The campaign has no plots. Plots stay a layer of the scenario that hands finished works to Building.
+**Can the grain line run on it later? Yes, but not by copying it over, and not soon.**
+- **Scale.** The grain line has single sites, single trains and short rounds. Here are quarters, lines and regions. Recipes are per line-day, so they serve both. Rates of birth, death and wear are tables for one length of round, and a window with another length brings its own table: a yearly rate cut into days would round to nothing.
+- **Ground.** It builds on plots that players see. Plots stay a layer of the scenario that hands finished works to Building.
 - **Tuning.** Its tested openings depend on today's rules to the digit. Moved over, it becomes a slightly different game and must be tuned and played again.
 
-**Until then:**
+**Until then**
 1. `src/sim` stays as it is, with its tests, saves and protocol. This work changes no file there.
 2. The campaign lives in a new folder, `src/engine`, with one owner. It imports only from `src/shared`.
-3. Both answer the same contract (`Sim` in `src/shared/sim.ts`: step, snapshot, restore, hash), so net, worker and input serve both. The campaign's commands and views are new types beside the old ones.
-4. The campaign gets its own protocol number, and a save names its engine.
-5. The grain line moves only when it passes, on the new engine: its own scripted games with the same winner and the same tight places, and one evening played by the owner. If it never does, two engines are kept, and this is said openly. That is a cost of a few thousand lines, and not a danger to either.
+3. Both answer one contract through the adapter of section 4, so net, worker and input serve both.
+4. The grain line moves only when it passes, on the new engine, its own scripted games with the same winner and the same tight places, and one evening played by the owner. If it never does, two engines are kept, and this is said openly.
 
 ## 9. Proof
-**What must balance, to the unit, every round, in every build and not only in tests**
+### 9.1 Winning and losing
+**Only the tables of Goals decide.** Every system hands over its evidence as a word when the thing happens, and Goals reads nothing else. So two worlds with the same evidence have the same verdict. What is left to argue is whether the evidence says what the goal says, and that is this table.
+
+**How a year counts.** Each of the four quarters of one calendar year must pass all seven goals. A quarter is judged on the people and groups as they stood in it, before anyone moves or is born at its end, so nobody disappears by changing group. An empty group passes. Counts are whole persons, minutes and acts. Nothing is rounded before it is compared. The win comes at the end of the first year with 28 passes.
+A breach marks only its own goal, its quarter and the worst place. Losing is judged before winning.
+
+| Goal | A quarter passes when | Kept in | Passes | Fails by one |
+|---|---|---|---|---|
+| **The short day** | For every group: minutes of the day <= 240 x adult-days. For every trade in a group: paid minutes for each of its crew + the group's unpaid minutes for each adult <= 240 a day | `proof` | 1,000 adults, 90 days, 21,600,000 minutes | 21,600,001 |
+| **Needs are free** | Persons unserved of the six needs = 0, with food by its worst month. Persons asked to pay = 0. The rule says free for all six | `proof`, `place` | All 8,000,000 served, 0 charged | One person charged at a clinic that is free by law |
+| **The planet is healing** | At the year's end: net carbon of the year < 0 kg; heat < heat 20 rounds ago; in every region soil, wells and cover >= five years ago; of those that opened damaged, 3 x risen >= 2 x damaged; no veil in any quarter | `streak`, `past` | Soil 600,000, five years ago 600,000. 300 damaged, 200 risen. Net -1 kg | Soil 599,999; or 199 risen; or net 0 kg |
+| **Good places everywhere** | Longest less shortest day among groups <= 60 minutes an adult. Nobody in a home in danger. At most 1 person in 100 of a region in a poor home. Nobody waiting over a year to move, forced or held | `proof`, `place` | Ten wish to go, three homes: three go, seven wait three rounds, homes come | The seventh still waits in the fifth round |
+| **The old powers are gone** | Compelled acts at any tick = 0. An act compels when it binds people whose council did not say yes, **whatever it is called**. Every ended power ended because its task was done or people do it themselves | `place` | The last power ended on the last tick of December | It ended on the first tick of January |
+| **Peace** | Arms in the hands of any band = 0. Persons in a standing force = 0. Ground held or contested = 0 | `place` | 400 militia of the district, recallable, no band armed | One rifle still with a core; or one person in a force apart |
+| **People govern** | For every group with adults: those who took a turn **with a vote** in the year >= 1 in 10. At least one of its proposals decided, yes or no. Recall open at every tick. Tasks an office settled for them = 0 | `proof`, `place` | 1,000 adults, 100 turns, one proposal refused with a reason | 99 turns; or 100 who sat and watched |
+
+The 60 minutes, the 1 in 100 and the 1 in 10 are invented. Nobody has to invent a recall to prove that one is possible. Counts that run through the year (turns, proposals) are judged in its fourth quarter.
+
+**"Everyone" means everyone, and that is hard.** With 315 regions some place is flooded every year. People count as served when the reserve, a neighbour or work by hand reached them within the month, so the goal asks for good reserves and not for good weather. Whether any world can pass is **not proven**. If step 1 shows that none can, the mark comes back to the owner, and is not softened in silence.
+
+| Way to lose | True when | Not yet |
+|---|---|---|
+| **Heat** | Above 2,500,000 millionths of a degree at a closing | Exactly 2,500,000 |
+| **Hunger** | 2 x persons unserved with food >= persons living, in eight closings in a row | Seven in a row, then one fed quarter: the count starts again |
+| **Restoration** | More than half of the founding seats captured, and regions that held more than half of the *opening* people, for 40 closings in a row | Exactly half the seats |
+| **No common plan** | Fewer than half of the founding seats take part, for 20 closings in a row, though an offer to return stands | Exactly half take part |
+
+*The pieces can meet.* On the fast road of brief 21 heat falls from 1.691 to 1.663 between 2065 and 2070 with net removal, as the review computed. No account of hours, goods and ground for such a year exists yet. Step 1 must find one on 16 regions.
+
+### 9.2 What must balance
+To the unit, every round, in every build and not only in tests. Opening and closing counts use the same places.
 
 | Counted | The sum |
 |---|---|
-| Each good | Opening + made + dug + grown = in stores + on the way + in sites + used + eaten + spoiled + lost |
-| People | Last round + born - died = all cells; moves add up to nothing; everybody has exactly one home row |
-| Hours | For each group, the twelve uses add up to the hours there are |
-| Carbon | Dug and burnt + cleared = in the air + taken up by sea and land + in wood + put back |
-| Plant | Opened + built = standing + shut + on the way + worn out + scrapped + destroyed |
-| Trains, crews | Each in one place, or away with a round to return |
-| Trust | Level now = opening + all causes, including those already cleared from the list |
+| Each good | Opening in yards, sidings, sites and on the way + made + salvaged = the same places now + used + eaten + spoiled + lost |
+| People | Last round + born - died = all rows of `age`; each of those away has a home row; homes, trades and followers never pass the people they are drawn from |
+| Minutes | For each group, the eleven uses add up to what there is |
+| Fuel | Dug + opening = burnt + in yards + on the way + lost |
+| The air | Opening + given off - taken out = now, by recipe, land, sea, wood and machines. Traded steel carries its carbon as a mark for the account by final use, not as a second emission |
+| Plant | Opened + built = lots in all states + scrapped + destroyed |
+| Train sets, crews | Each on one stretch or in one place, or away with a round to return |
+| Trust | Now = opening + gains applied - losses applied |
+| **Recipes** | Each posting equals its grant times its recipe. A balance of goods alone cannot show this |
+| **Post** | Every message made was used, refused or is in `late`. None has lost its date |
 
-A failed sum stops the game with the good, the round and the step. It never corrects itself.
+A failed sum stops the game with the good, the round and the phase. It never corrects itself.
 
-**The checks**
-1. **The same bytes.** 160 rounds with a scripted seat: hash of every round equal on macOS ARM and Windows x64, in node, Electron and the browser.
-2. **Cut and go on.** Snapshot at a random turn, restore, go on: the same hashes.
-3. **The full replay is the oracle.** Everything that is worked out by parts (carriage after a command, "what if") is compared with the whole sum, on every turn of a test game.
-4. **A plain second version.** Carriage, hours and worths have a slow, obvious twin written by someone else from this file. Random worlds, equal answers.
-5. **Order.** Regions shuffled, seats shuffled, systems run on copies: nothing changes but the numbers of rows.
-6. **The ends of the range.** All stores empty, all full, one person in a region, every stretch shut.
-7. **Each link cut.** Every `r` and `s` of the matrix is switched off alone for 40 years. If nobody's best choice changes in a tenth of the rounds (test 4 of `CAMPAIGN.md`), the link is cut or becomes a picture.
-8. **The bench.** Fixed worlds (opening, year 20 at peace, year 20 in a bad drought), three runs, median and worst, both laptops, in a table in the commit. No speed-up is accepted without before, after and the same hash.
+### 9.3 The checks
+1. **The same bytes.** 160 rounds with a scripted seat: equal hashes on macOS ARM and Windows x64, in node, Electron and the browser.
+2. **Cut and go on.** Save at any turn, also between closing and opening and with a claim in dispute; restore; the same hashes. The same with another peer as host.
+3. **The full sum is the oracle:** hashes by table, carriage after an act.
+4. **A plain second version.** Carriage, grant and worths have a slow, obvious twin written by someone else from this file. Random worlds, equal answers.
+5. **Order.** Regions, seats and rows shuffled: the same things happen to the same names.
+6. **The ends of the range.** All stores empty, all full, one person in a region, no adult, every stretch shut.
+7. **Every goal and every way to lose,** by its two worlds from 9.1. And each table outside Goals changed alone: the verdict stays.
+8. **The bench.** Fixed worlds, three runs, median and worst, both laptops, in a table in the commit. No speed-up without before, after and the same hash.
+9. **Each link switched off** for 40 years. An *everyday* link that changes nobody's best choice in a tenth of the rounds is cut or becomes a picture (test 4 of `CAMPAIGN.md`). **Rare links are judged another way:** the Congress, the last court, a veto, a recall, a long blow, the last spare. They are tested on the disputes where they can matter: does the best choice change there, or is a harm prevented? One such case in ten is enough.
 
-**Does the world run by itself?** Forty years, councils only, 20 seeds. These are bands for a check, and not aims for tuning.
+**Does the world run by itself?** Forty years, councils only, 20 seeds. Bands for a check, and not aims for tuning.
 
 | Measure | Should lie in | Source |
 |---|---|---|
-| People in 2030 and in 2070 | 8.4 to 8.7 thousand million; then 9 to 10.8 | UN population figures, from memory: **to check** |
+| People in 2030 and in 2070 | 8.4 to 8.7 thousand million; then 9 to 10.8 | UN figures, from memory: **to check** |
 | Carbon given out, first year | 31 to 43 Gt | Brief 21: 43.3 today; the written history has 31 in 2029 |
-| Heat in 2070 | 1.9 to 2.4 with councils alone; 1.66 to 1.73 on the best roads | Brief 21: late 2.00, as today 2.37, good 1.73, fast 1.66 |
+| Heat in 2070 | 1.9 to 2.4 with councils alone; 1.66 to 1.73 on the best roads | Brief 21 |
 | Current made, first year | 28,000 to 36,000 TWh | Brief 19c: 31,779 in 2025 |
 | Work, first year, paid and own land | 140 to 175 minutes a person a day | Brief 19c: 158 |
-| Cooking and cleaning | 80 to 100 minutes | Brief 19c: 94 |
+| Cooking and cleaning, unpaid | 75 to 95 minutes | Brief 19c: 85 |
 | The day in 2070 with nobody playing | 4.5 to 6 hours | Invented: it must not reach four |
 | Grain reserve | 12 to 25% of a year's eating | Brief 11: 17 to 18 |
 | Food below the floor | Under 5% of person-rounds without a long blow | Invented |
 | Any stock, trust or habit | Not all at the bottom or all at the top after year 10 | Plain sense |
 | Stories for a seat | 15 to 23 | Brief 22: about 19 |
-| Regions won back from the old powers in ten years | A third to two thirds | Invented |
+| Regions won back in ten years | A third to two thirds | Invented |
 
 ## 10. Building it
-Every step runs, is timed on both laptops and ends with the checks of section 9 that exist by then. All twenty systems are there from step 1.
+All twenty systems are there from step 1 (owner). Every step runs, is timed on both laptops, and ends with the checks of section 9 that exist by then.
 
 | Step | What | Done when |
 |---|---|---|
-| 0 | **The frame.** The block made from the layout file, boxes, ledger, hash, throws, header, bench, a page that prints one region | An empty world runs 160 rounds with equal hashes on both machines |
-| 1 | **The whole world in plain form.** All 20 systems, one rule each: one crop a region, needs by share, one habit that moves, one band rule, one machine rule. Invented opening. Councils by way B with settling | 160 rounds close every ledger, and every `r` and `s` of section 3 exists in code |
-| 2 | **The opening of 2030.** People scaled to the year, land, plant, power and carbon spread from seat and country figures, each row with its source or "guess". Councils pass their tests 1 to 6 | The first-year bands of section 9 hold |
-| 3 | **The owner plays.** One seat, all systems on, from 2030, in the browser: the globe, one sheet for a region, one card at a time, send and wait, promise, order, a meeting, the Congress. The other seats are run by their councils and a simple bot | He has played ten years, and every number can be asked "why?" |
-| 4 | **Deeper, in pairs that lean on each other.** Power with transport; land with ground and sky; hours with needs and habits; trust with councils and reaction; machines with reports; events last, since they use all. Way C is tried again here | After each pair: bench, bands, and the switch-off test for its links |
-| 5 | **The table.** Ten seats, bots for every chair, joining, saves, pledges between people. Tests 2 and 3 of `CAMPAIGN.md` run on this engine and no longer on the toy | Ten instances, forty years, no split |
+| 0 | **The frame.** Block from the layout file, the seven classes of message, the grant, ledger, hash by table, throws, bench, the `SimOf` adapter. Before it is written: the 11 pairs of worlds of 9.1, and the trace of one pin | Two peers work one disputed turn, save between closing and opening, and go on under a new host with equal hashes |
+| 1 | **The whole world in plain form, twice: 315 regions and 16.** All 20 systems, one real path through each. Invented opening. **The small world is where the game is tested** (below) | Ledgers close for 160 rounds at both sizes; council tests 1 to 9 as marked; **the small world's gate is passed** |
+| 2 | **The opening of 2030.** People scaled to the year, land, plant, power and carbon spread from seat and country figures, each row with its source or "guess". The comparison of step 1 again at full size | The first-year bands of section 9.3 hold |
+| 3 | **The owner plays.** One seat, all systems on, from 2030, in the browser: the globe, one sheet for a region, one card at a time, send and wait, promise, order, a meeting, the Congress | He has played ten years, and every number can be asked "why?" |
+| 4 | **Deeper, in pairs that lean on each other.** Power with transport; land with ground and sky; hours with needs and habits; trust with councils and reaction; machines with reports; events last | After each pair: bench, bands, switch-off test for its links |
+| 5 | **The table.** Ten seats, bots for every chair, joining, saves, unseen worlds for council tests 7 and 9, forty years to the finish | Ten instances, forty years, no split |
 | 6 | **Speed, if the numbers of section 7 ask for it.** Also the Blood parity job | Before and after, same hash |
-| 7 | **The window.** The grain line tried on this engine | Section 8, point 5 |
+| 7 | **The window.** The grain line tried on this engine | Section 8 |
 
-**The first thing to play is step 3.** It is rough, and its length is the real one: forty years, stopped whenever one likes. Nothing is "the small version" that must be thrown away.
+**The small world of step 1.** Sixteen regions, four seats, the same rules and code. No globe, a plain page.
 
-**Who builds.** Steps 0 and 1 are for one pair of hands, because the boxes and the order are one idea. From step 4 each pair can have its own owner, since tables have one writer.
+1. **The pump dispute.** A donor has one idle pump and one departure. Its neighbour has one fitter, and the harvest is near. In the East the pump saves 100 hours now. In the West it saves 160 if the neighbour lets the fitter go before the harvest, and 40 if not. Shown: the neighbour's no and its reason, the counter-offer with its date, what becomes impossible at the pin, and the hours by group afterwards.
+   *Must hold:* the yes turns the best choice from East to West; a change of one hour does not; the no is a real no, and no council can make this transfer by itself.
+2. **Ways S and S+** for the councils, with real reserves. **The comparison.** The same worlds played by five kinds: a fixed calendar of partners, seats that are silent and careful, councils alone, bots, and seats that answer each other. Beside them an exhaustive search on worlds of four regions.
+3. **The gate.** The marks of `CAMPAIGN.md` stay where they are: the best plan's people wait a quarter longer than a careful player's (test 1), and seats that answer wait a tenth less than silent ones and less than the calendar (test 2). Also tests 3, 5, 8, 11 and 13 of that file, a year that passes all seven goals, and standing aside for five years is clearly worse.
+4. **If the gate fails, nothing is stacked on it.** Test 2 has failed twice already. Then the rules of a dispute are changed, in the small world, before the globe is built. If it goes on failing, the owner hears it as it is: the campaign works alone or for friends who like the same map, and we have not shown that it needs a table.
+
+**Who builds.** Steps 0 and 1 are for one pair of hands. From step 4 each pair can have its own owner, since tables have one writer.
 
 ## 11. What is uncertain
-**The three largest risks**
-1. **Councils in the full world.** Way B was tried on 6 goods with invented figures, and it fell apart without its settling step. With 16 goods, two kinds of current, trust and seasons it may herd, or be so good that the player only watches.
-2. **The opening is nearly empty of data.** Per region we have people (mostly of 2019, adding up to 7.68 thousand million, 63 of them guesses), area, terrain, sea, river and neighbours. Plant, land use, ages, homes, trades and stores do not exist. Spreading national figures will give plausible and wrong places. Candidates: FAOSTAT, UN population figures, Ember, Global Energy Monitor. None was fetched and no licence was checked.
-3. **Twenty systems of mostly invented rules at once** may be noise. The ledger proves that nothing vanishes. It does not prove that a rule is true or that anyone cares. The switch-off test is the only defence, and it may cut a third of what stands here.
+**The largest risks**
+1. **That a choice matters.** Nothing here shows that ten people are needed. The small world asks that first.
+2. **Nobody has shown that the game can be won.** The seven goals with exact zeros are honest, and may be out of reach for any plan.
+3. **The opening is nearly empty of data.** Per region we have people (mostly of 2019, adding up to 7.68 thousand million, 63 of them guesses), area, terrain, sea, river and neighbours. Plant, land use, ages, homes, trades and stores do not exist. Candidates: FAOSTAT, UN population figures, Ember, Global Energy Monitor. None was fetched and no licence was checked.
+4. **Twenty systems of mostly invented rules at once** may be noise. The ledger proves that nothing vanishes. It does not prove that a rule is true.
 
-**Also uncertain**
-- **Is it a game for ten?** Test 2 of `CAMPAIGN.md` failed twice. This engine gives seats more to settle (rivers, wires, slots, crews, seats voted out), and nothing here shows that it is enough.
-- **Quarters are coarse.** A hungry month inside a fed quarter is invisible. Food keeps a "worst month" by season in the formula; nothing else does.
-- **Current in two hours of the day** hides week-long calms. A firm-power floor stands in for them.
-- **Carriage is greedy.** See section 5.
-- **C against TypeScript was measured natively,** and Rust and Blood not at all here: neither is installed.
+**Also uncertain.** Quarters are coarse: only food looks inside one. Current in two hours of the day hides calm weeks. Averages over a group and a trade still hide one worker's day. Best coverage is proven for one good at a time.
 
 **Left out, and why**
 - *Money, prices, wages:* no road leads there. Vouchers for work stay possible as a rule of the Congress.
-- *Single persons by the million:* the groups carry the sums, and up to 512 named people carry the stories.
+- *Single persons by the million:* groups carry the sums, and up to 512 named people carry the stories.
 - *Weather by the day, a climate grid:* one heat for the world and a pattern for each region.
-- *Armies on a map:* districts have states (held, contested, cleared, won) and no fronts.
-- *More than 16 goods in store:* brief 04 allows 40, but each one costs a search and a place in the player's head.
-- *Three or more kinds of sex and every people and faith as cells:* they live in named people, cases and councils. This is a loss, and readers from those places should judge it.
-- *A machine that watches people, as a tool.*
+- *Armies on a map:* districts have states and no fronts.
+- *More than 16 goods in store:* brief 04 allows 40, but each costs a search and a place in the player's head.
+- *Three or more kinds of sex and every people and faith as groups:* they live in named people, cases and councils. This is a loss, and readers from those places should judge it.
+- *A machine that watches people, as a tool. Festivals as a rule.*
+- *Plainer forms chosen over fuller ones:* train sets that belong to a stretch and not to a timetable; trades in four age bands; one river share for a whole basin; a repair bill for a moved works and no list of lost pieces.
 
-**Questions for the owner**
-1. If you look away from your own part of the world for five years, should life there stay as it was, or slowly get worse? *I assumed: daily life holds, and nothing large begins.*
-2. When people distrust you, may a town simply say no, or does it always do what you order and make you pay later? *I assumed: a town can say no, and only the whole Congress can order it, at a high price.*
-3. Does the way to work count inside the four hours? *I assumed yes. It makes near homes and good trains matter as much as machines.*
-4. How long should a year feel? At normal speed forty years take about five and a half hours, at the fastest about an hour and twenty minutes, without pauses. Is that one long evening, or a game for several?
-5. Which place do you want to sit in first? *I would take South Asia: heat, rivers, kitchens, landlords and crowded trains all meet there.*
+**Asked of the owner, not yet answered.** These are assumptions until he speaks.
+1. Life holds steady when a player looks away, and nothing large begins.
+2. A town may refuse. Only the whole Congress can order it, at a high price.
+3. South Asia is played first: heat, rivers, kitchens, landlords and crowded trains all meet there.
+
+*Also assumed:* the way to work counts inside the four hours. *Ruled:* a game lasts 6 to 12 hours over several days. So 160 rounds have two to four and a half minutes each, with pauses, and normal speed fits.
+
+## 12. What became of the review's findings
+| | Finding (brief 28) | Decision | Repaired in |
+|---|---|---|---|
+| 1 | Production finishes before its inputs are refused | **Accepted.** One grant for all claims; loads no longer leave or arrive inside the closing; seven classes of message | 4, 9.2 |
+| 2 | Goals cannot tell a win from a loss | **Accepted.** Evidence tables, exact counts, two worlds for each verdict | 9.1 |
+| 3 | The state cannot hold some legal rounds | **Accepted, with another repair.** Smaller units (kg, minutes, persons) in place of a remainder for every flow. A rate by the day is given up | 2, 8 |
+| 4 | The moved works loses its identity | **Accepted, with another repair.** Lots, and a line moves whole with a repair bill; no list of pieces | 5 B |
+| 5 | The nearest train can leave a district hungry | **Accepted.** Best coverage for medicine and food. **Refused in part:** sets with their own timetables and deadlines inside the search. A set belongs to a stretch, and lateness is shown, because most ways are shorter than a round | 5 T |
+| 6 | Cursors, seat order, late answers | **Accepted, with a plainer repair.** No sliced opening at all, so there is no cursor to save | 4 |
+| 7 | Trust for nothing, and no way to repay an order | **Accepted.** `JOB-10-TRUST.md` rules. A fixed place for each cause in place of a list | 5 U |
+| 8 | The same person counted twice | **Accepted.** One main trade by age band, one home row, one cause for a follower, one wish to move | 5 P, R |
+| 9 | Settling ignores distance and means | **Accepted, and tested.** **Refused in part:** spreading worth along the whole way and sharing it between missing inputs. Built and tried: less waiting, more food missing (section 6). It is a rival in step 1 and not the rule yet | 6, 10 |
+| 10 | The timing measured another rule | **Accepted.** Measured again with the chosen rule and the hash. **Refused in part:** restarting the search at the first want (85 ms in the review). No rule here needs that order | 7 |
+| 11 | Loops without a brake | **Accepted.** Each brake is a formula with a one-step test | 5 |
+| 12 | Units that change on the way | **Accepted** | 2, 5 |
+| 13 | The world is proved before the choice | **Accepted.** The small world and its gate are in step 1. Rare links have their own test. Festivals are text | 9.3, 10 |
