@@ -219,4 +219,11 @@ describe('a trip', () => {
     advanceLoads(game, 301);
     expect(yard(game, 'B', COPPER)).toBe(1e12 + KG);
   });
+  it('is not booked on the last tick, where it would wait across the closing', () => {
+    const game = two();
+    expect(reserve(game, load(game, STEEL, 'A', 'B', KG, ['ab'], 550, 5))).toBeNull();
+    advanceLoads(game, 600);
+    // The train is half empty, so there would be room.
+    expect(reserve(game, load(game, COPPER, 'A', 'B', KG, ['ab'], 600, 5))).toBe('nothing leaves any more in this round');
+  });
 });

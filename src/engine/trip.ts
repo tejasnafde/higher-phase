@@ -23,7 +23,7 @@ export const ticksFor = (days: number): number => Math.floor((days * TICKS + DAY
 /** What keeps a load or a want waiting. Stored by number, so new ones go to the end. */
 export const REASONS = [
   '', 'not so much in the yard', 'the way is shut', 'no room on a train', 'no crew, or no current for the trip', 'the way is too long for one load', 'too many loads',
-  'nothing on offer that can reach it', 'pushed out by something more urgent',
+  'nothing on offer that can reach it', 'pushed out by something more urgent', 'nothing leaves any more in this round',
 ] as const;
 export type Reason = (typeof REASONS)[number];
 
@@ -72,7 +72,7 @@ export interface NewLoad {
 /** Ticks since the first round opened. */
 export const nowOf = (block: Block): number => at(block, ROUND, 0) * TICKS + at(block, TICK, 0);
 /** What a load weighs, in whole tonnes, rounded up. Goods are in kg; a thousand chips are two (invented). */
-export const tonnes = (good: number, amount: number): number => Math.ceil(good === PLAIN_CHIPS || good === FINE_CHIPS ? amount / 500_000 : amount / 1000);
+export const tonnes = (good: number, amount: number): number => { const per = good === PLAIN_CHIPS || good === FINE_CHIPS ? 500_000 : 1000; return Math.floor((amount + per - 1) / per); };
 
 // ---- What is there
 
@@ -149,7 +149,7 @@ function affords(game: Game, e: number, payer: number, urgent: boolean): boolean
 }
 
 /** Trips that so much on a stretch needs, out and back counted once. */
-const tripsFor = (block: Block, tonnage: typeof T.booked, e: number): number => Math.ceil(Math.max(at(block, tonnage[0]!, e), at(block, tonnage[1]!, e)) / TRAIN);
+const tripsFor = (block: Block, tonnage: typeof T.booked, e: number): number => Math.floor((Math.max(at(block, tonnage[0]!, e), at(block, tonnage[1]!, e)) + TRAIN - 1) / TRAIN);
 
 /** The stretches of a way with the direction in which each is gone, or null when they do not join. */
 function directions(game: Game, from: number, to: number, way: readonly number[]): (0 | 1)[] | null {
@@ -170,6 +170,7 @@ export function reserve(game: Game, load: NewLoad): Reason | null {
   // Fuel for a place that has none may use what is kept for the first ranks, the restart fuel there, and current from the sender.
   const restart = good === COAL && at(block, YARD, to_) === 0, urgent = good === GRAIN || good === MEDICINE || restart;
   return attempt(block, () => {
+    if (at(block, TICK, 0) >= TICKS) return REASONS[9];
     if (way.length > LEGS) return REASONS[5];
     if (!way.every((e) => open(game, e))) return REASONS[2];
     if (freeStock(block, from, good) < kg) return REASONS[1];
@@ -273,7 +274,7 @@ function leave(game: Game, row: number): void {
       add(block, T.left, e, 1);
       // Days the set is still out when the round closes are missing in the next.
       const back = starts + ticksFor(2 * world.stretches[e]!.days + 1);
-      if (back > end) add(block, T.owed, e, Math.ceil((back - end) * DAYS / TICKS));
+      if (back > end) add(block, T.owed, e, Math.floor(((back - end) * DAYS + TICKS - 1) / TICKS));
     }
     starts += ticksFor(world.stretches[e]!.days);
   });

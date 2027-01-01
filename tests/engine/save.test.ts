@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { Act } from '../../src/engine/acts';
 import { at, col } from '../../src/engine/block';
 import { type Campaign, createCampaign, type Think } from '../../src/engine/index';
-import { type WorldData } from '../../src/engine/world';
+import { fullHash } from '../../src/engine/hash';
+import { begin, step } from '../../src/engine/turn';
+import { buildWorld, COAL, type WorldData } from '../../src/engine/world';
+import { valley } from './valley';
 
 const data: WorldData = { key: 'saves', stretches: [], regions: [{ name: 'Town', people: 1, stock: [[9, 5000]] }, { name: 'Village', people: 1 }], seats: [{ name: 'Ana', regions: ['Town'] }, { name: 'Bot', regions: ['Village'], control: 'bot' }] };
 /** Answers every offer it can see in the picture, and no other. */
@@ -37,5 +40,58 @@ describe('T11: an offer at 150, a save at 180, and the bot\'s answer due at 300'
     while (host.state.tick < 180) { const next = host.state.tick + 1, acts = host.state.next === 'play' && (next === 150 || next === 170) ? [offer(next)] : []; host.step(acts); log.push([acts, host.acted]); }
     for (const [acts, bots] of log) guest.step(acts, bots);
     expect(play(() => guest)).toEqual(plain);
+  });
+});
+
+describe('a save', () => {
+  /** The valley, with a bot that answers, and an act now and then. */
+  const busy = { ...valley({ seats: ['Ana', 'Bot Bo'] }) };
+  const world: WorldData = { ...busy, seats: [{ name: 'Ana', regions: ['Hills', 'Plain'] }, { name: 'Bot', regions: ['Harbour', 'Island', 'Delta'], control: 'bot' }] };
+  const open = () => createCampaign(world, 3, answers);
+  const acts = (sim: Campaign, turn: number): Act[] => {
+    if (sim.state.next === 'close') return [];
+    if (turn === 2) return [{ seat: 0, n: turn, parts: [{ type: 'speed', speed: 4 }] }];
+    if (turn % 23 === 0) return [{ seat: 0, n: turn, parts: [{ type: 'send', good: COAL, from: 'Hills', to: 'Harbour', kg: 700_000 }] }];
+    if (turn % 31 === 0) return [{ seat: 0, n: turn, parts: [{ type: 'offer', to: 'Bot', good: COAL, from: 'Plain', at: 'Delta', kg: 1000 }] }];
+    return [];
+  };
+  it('cut at every turn of two rounds goes on with the same hashes, acts of bots and events', () => {
+    const sim = open(), saves: Uint8Array[] = [], after: string[] = [];
+    for (let turn = 0; sim.state.round < 2; turn++) { saves.push(sim.snapshot()); const events = sim.step(acts(sim, turn)); after.push(JSON.stringify([events, sim.acted, sim.hash()])); }
+    expect(saves.length).toBeGreaterThan(300);
+    const other = open();
+    saves.forEach((bytes, turn) => {
+      other.restore(bytes);
+      if (turn > 0) expect(other.hash()).toBe((JSON.parse(after[turn - 1]!) as [unknown, unknown, number])[2]);
+      // Three turns on from each cut: that reaches over every closing, opening and point.
+      for (let t = turn; t < Math.min(turn + 3, after.length); t++) { const events = other.step(acts(other, t)); expect(JSON.stringify([events, other.acted, other.hash()]), `cut ${turn}, turn ${t}`).toBe(after[t]); }
+    });
+  }, 120_000);
+  it('has the same bytes on every peer, and after loading', () => {
+    const a = open(), b = open();
+    for (let turn = 0; turn < 260; turn++) { const sent = acts(a, turn); a.step(sent); b.step(JSON.parse(JSON.stringify(sent)) as Act[], a.acted); }
+    const c = open();
+    c.restore(a.snapshot());
+    const same = (x: Uint8Array, y: Uint8Array) => x.length === y.length && x.every((n, i) => n === y[i]);
+    expect(same(a.snapshot(), b.snapshot())).toBe(true);
+    expect(same(a.snapshot(), c.snapshot())).toBe(true);
+  });
+  it('that is damaged, of another world or another version is refused, and the game goes on', () => {
+    const sim = open();
+    for (let turn = 0; turn < 20; turn++) sim.step(acts(sim, turn));
+    const before = sim.hash(), bytes = sim.snapshot(), changed = (i: number) => { const b = bytes.slice(); b[i]! ^= 1; return b; };
+    expect(() => sim.restore(changed(0))).toThrow(/not a save/);
+    expect(() => sim.restore(changed(4))).toThrow(/another version/);
+    expect(() => sim.restore(bytes.slice(0, -1))).toThrow(/length/);
+    expect(() => sim.restore(new Uint8Array(3))).toThrow(/not a save/);
+    expect(() => createCampaign(data, 1).restore(bytes)).toThrow(/another world/);
+    expect(sim.hash()).toBe(before);
+  });
+  it('the hash by parts is the whole hash at every turn of a round', () => {
+    const run = begin(buildWorld(world), 3, answers);
+    for (let turn = 0; at(run.game.block, col('head', 'round'), 0) < 1; turn++) {
+      step(run, at(run.game.block, col('head', 'next turn (close, open, play)'), 0) === 0 || turn % 23 !== 0 ? [] : [{ seat: 0, n: turn, parts: [{ type: 'send', good: COAL, from: 'Hills', to: 'Harbour', kg: 700_000 }] }]);
+      expect(run.hasher.hash(run.game.block)).toBe(fullHash(run.game.block));
+    }
   });
 });
