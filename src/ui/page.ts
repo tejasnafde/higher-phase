@@ -4,7 +4,7 @@ import type { Target } from '../shared/view';
 import { alertsOf, pins } from './alerts';
 import { buildRows, groundUnder, type BuildRow } from './ground';
 import { deskOf, planned } from './look';
-import { go, inGame, MENUS, openPanel, refuse, SHEETS, type Env, type Game, type Menu, type Model, type Result, type Sheet } from './model';
+import { go, inGame, MENUS, openPanel, placeOf, refuse, SHEETS, type Env, type Game, type Menu, type Model, type Result, type Sheet } from './model';
 import { openAlarm, take } from './modes';
 import { fociOf, h, type Focus, type VNode } from './vnode';
 import { cap, groupName, orderTitle, pathName, plotName, projectName, regionName, serviceName, siteName, standingName, stretchName } from './words';
@@ -12,7 +12,8 @@ import { buildPanel, costLine, ghostCard, placePanel } from './views/build';
 import { amendPanel, congressSheet, draftPanel, linePanel, thesisPanel } from './views/congress';
 import { kitsSheet, techniquePanel } from './views/kits';
 import { legend } from './views/legend';
-import { endScreen, lobbyScreen, menuPanel, minutesSheet, savesScreen, settingsScreen, SHEET_NAMES, soloScreen, titleScreen } from './views/menus';
+import { endScreen, lobbyScreen, menuPanel, savesScreen, settingsScreen, SHEET_NAMES, soloScreen, titleScreen } from './views/menus';
+import { minutesSheet } from './views/minutes';
 import { adopt, deskPanel, offerPanel, orderPanel, powerPanel, receiptPanel, shortagePanel, typingPanel } from './views/panels';
 import { cell } from './views/parts';
 import { planSheet } from './views/plan';
@@ -21,6 +22,7 @@ import { bar, MENU_NAMES, open, slip, strip } from './views/strip';
 import { alarmSign, attention, marked, todo } from './guide';
 import { sign } from './pictograms';
 import { loadingPanel, thingPanel } from './views/things';
+import { BESIDE, tabs } from './views/tabs';
 import { timetableSheet } from './views/timetable';
 import { recordPanel } from './views/record';
 import { secretary } from './adviser';
@@ -38,9 +40,8 @@ export interface Page {
   on: Focus | null;
 }
 
+export { placeOf };
 export const isSheet = (s: Model['screen']): s is Sheet => (SHEETS as readonly string[]).includes(s);
-
-export const placeOf = (m: Model): string => { const p = m.panels[m.panels.length - 1]; return p ? `${m.screen}/${m.panels.length}:${p.kind}` : m.screen; };
 
 /** What the radial menu shows: the build menu on the map, and the full tables where there is nothing to build. */
 export function radialItems(env: Env, m: Model): { word: string; note?: string; /** Nothing under it can be used here. */ none?: boolean; act: (m: Model) => Result }[] {
@@ -64,7 +65,7 @@ export function radialItems(env: Env, m: Model): { word: string; note?: string; 
     // One thing under an entry needs no second ring.
     const act = (mm: Model): Result => (all.length === 1 ? take(mm, game, all[0]!.what, env.cursor, plot) : all.length === 0 ? refuse(mm, 'Nothing of this kind fits here.') : { model: { ...mm, radial: { ...m.radial, aim: null, menu: x } }, sound: 'paper' as const });
     return { word: MENU_NAMES[x], note: fit === 0 ? 'nothing fits here' : `${fit} ${fit === 1 ? 'fits' : 'fit'}`, none: fit === 0, act };
-  }), desk];
+  }), { word: 'Tables', note: 'plan, trains, weeks', act: (mm) => open(mm, 'plan') }, desk];
 }
 /** The entry a direction points at. */
 export const aimedAt = (count: number, degrees: number): number => Math.round((((degrees % 360) + 360) % 360) / (360 / count)) % count;
@@ -117,7 +118,7 @@ function sheet(env: Env, m: Model, on: string | null): VNode {
     case 'weeks': return weeksSheet(env, m, on);
     case 'kits': return kitsSheet(env, m, on);
     case 'congress': return congressSheet(env, m, on);
-    case 'minutes': return minutesSheet(env, m, on);
+    case 'minutes': return minutesSheet(env, on);
     case 'end': return endScreen(env, m, on);
   }
 }
@@ -190,7 +191,7 @@ export function buildPage(env: Env, m: Model): Page {
     const under = top ? null : on;
     const main = sheet(env, m, under);
     const framed = inGame(env) && (isSheet(m.screen) || m.screen === 'map');
-    const parts = (focus: Focus | null): VNode[] => (framed ? [strip(env as Game, m, under), main, bar(env as Game, m, under, focus)] : [main]);
+    const parts = (focus: Focus | null): VNode[] => (framed ? [strip(env as Game, m, under), tabs(env as Game, m, under), main, bar(env as Game, m, under, focus)] : [main]);
     const first = parts(null);
     // Last on the page, so that its coming and going leaves the paper beside it alone.
     const note = framed ? slip(env as Game, m, top ? wanted : under) : null;
@@ -199,7 +200,7 @@ export function buildPage(env: Env, m: Model): Page {
     const focus = foci.find((f) => f.id === on) ?? null;
     const say = framed ? null : m.notice ?? env.problem ?? focus?.hint ?? null;
     const list = m.panels[m.panels.length - 1]?.kind === 'build';
-    const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${m.shown ? 'peek' : ''}` },
+    const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${framed && m.screen !== 'map' && (BESIDE as readonly string[]).includes(m.screen) ? 'beside' : ''} ${m.shown ? 'peek' : ''}` },
       ...(framed ? parts(focus) : first), top ? h(list ? 'div.leaf.low' : 'div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m), note);
     const at = map ? marked(env as Game, m) : null;
     if (at !== null) mark(root, at);

@@ -17,6 +17,7 @@ import { passes, tipStep } from './tips';
 import { moveFocus } from './vnode';
 import { overlaysOf } from './views/legend';
 import { ready } from './views/strip';
+import { BESIDE, turnTo } from './views/tabs';
 import { carry, putDown } from './views/timetable';
 
 /** Less reach than this points at nothing. The input branch names it RADIAL_REACH in src/shared/input.ts. */
@@ -134,6 +135,10 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
       if (!isSheet(m.screen) || m.panels.length > 0) return { model: m };
       return go(m, { screen: SHEETS[(SHEETS.indexOf(m.screen) + i.by + SHEETS.length) % SHEETS.length]! }, 'paper');
     }
+    case 'sheet': {
+      const tab = SHEETS[i.number - 1];
+      return !inGame(env) || m.held || !tab ? { model: m } : turnTo(env, m, tab);
+    }
     case 'changeScale': out.scale += i.by; return { model: m };
     case 'pan':
       if (m.screen === 'map') { out.nudge = { x: i.x, y: i.y, zoom: i.zoom, turn: i.turn }; }
@@ -161,6 +166,11 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
         if (m.panels.length > 0 && m.screen === 'map' && inGame(env) && bare === null && ofTheMap(m) && m.mode.kind === 'inspect') {
           const t = env.pick(i.at).target;
           return t ? select(m, t) : go(m, { panels: [], selection: null, alert: null }, 'back');
+        }
+        // The map that shows beside a table: a click goes to what lies there.
+        if (m.panels.length === 0 && bare === null && isSheet(m.screen) && BESIDE.includes(m.screen) && inGame(env)) {
+          const t = env.pick(i.at).target;
+          return t ? select(m, t) : back(m, env);
         }
         return m.panels.length > 0 ? back(m, env) : { model: m };
       }

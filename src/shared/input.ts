@@ -23,6 +23,8 @@ export type Intent =
   | { type: 'adjust'; steps: number; large: boolean }
   /** The next or previous sheet. */
   | { type: 'page'; by: -1 | 1 }
+  /** Open one full table by its number, from 1, or put it away when it is open. */
+  | { type: 'sheet'; number: number }
   /** Go in (1) or out (-1) one scale: globe, region, district. */
   | { type: 'changeScale'; by: -1 | 1 }
   /** Move the camera freely, -1 to 1 on each axis, once per frame while held. */

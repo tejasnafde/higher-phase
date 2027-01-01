@@ -3,7 +3,7 @@
 import type { InputContext, InputDevice, IntentType, PadFamily } from '../shared/input';
 
 const KEYBOARD: Record<IntentType, string> = {
-  navigate: 'Arrow keys', confirm: 'Enter', back: 'Esc', inspect: 'I', adjust: '- / =', page: 'Tab',
+  navigate: 'Arrow keys', confirm: 'Enter', back: 'Esc', inspect: 'I', adjust: '- / =', page: 'Tab', sheet: '1 to 6',
   changeScale: '[ / ]', pan: 'W A S D', radialOpen: 'R', radialAim: 'Arrow keys', radialClose: 'Enter',
   pointerMove: 'F, then arrow keys', pointerDown: 'F, then Enter', pointerUp: 'F, then Enter', snapCursor: 'Arrow keys',
   speed: ', / .', pause: 'Space', ready: 'T', pin: 'P', menu: 'M', explain: 'H', advise: 'N',
@@ -52,7 +52,7 @@ function padLabel(intent: IntentType, family: PadFamily, context: InputContext):
     case 'back': return no;
     case 'inspect': return p.west;
     case 'adjust': case 'pan': return 'Right stick';
-    case 'page': return onSheet ? shoulders : layer(shoulders);
+    case 'page': case 'sheet': return onSheet ? shoulders : layer(shoulders);
     case 'changeScale': return onSheet ? layer(shoulders) : shoulders;
     case 'radialOpen': return p.north;
     case 'pointerMove': return `${p.leftClick}, then left stick`;

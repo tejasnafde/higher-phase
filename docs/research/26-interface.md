@@ -182,3 +182,45 @@ One player can reveal a problem but cannot prove a rule works.
 - The claim that Into the Breach spent half its development on UI (secondhand only).
 - Hard data on the first ten minutes. Cheung covers the "first hour" of mostly commercial games.
 - The Xbox pages I read are archived copies; check [docs.xbox.com](https://docs.xbox.com/build/game-principles/accessibility/xag-deep-dives/xag-101-text-display) before fixing the numbers.
+
+# Part C. How Hearts of Iron 4 does its tabs
+
+Read on 2027-01-01 and 02, for the owner's question about menus and tabs. The
+official wiki blocks automated reading. What follows comes from two guides, one
+list of keys, one forum thread and pictures I looked at.
+
+## What is there
+- **Figures on top, with pictures**; the notification icons under them. A click on
+  a notification opens the panel that changes its cause, and a click on the flag
+  opens politics ([gamepressure, interface](https://www.gamepressure.com/heartsofiron4/interface/z78eb8)).
+- **A row of picture tabs, without words**, right under the figures at the upper
+  left ([official pictures on the store page](https://store.steampowered.com/app/394360)).
+- **One letter for each window**: Q government, W research, E diplomacy, R trade,
+  T construction, Y production, U recruitment, I logistics
+  ([defkey](https://defkey.com/hearts-of-iron-4-shortcuts); the same windows in
+  [gamepressure, controls](https://www.gamepressure.com/heartsofiron4/controls/z88eb9)).
+  The letters are the row of the keyboard, in the order of the tabs.
+- **The window stands at the left, over the map.** In the pictures production takes
+  about a fifth of the width, from under the bar to the foot, with its name and a
+  cross on top. The map beside it stays in sight. The focus tree is the
+  exception: it covers the whole map, and the figures and tabs stay above it.
+
+## What it teaches
+1. The row never goes away, so one learns where things are once.
+2. Key, tab and window are in one order.
+3. A table is as wide as its matter. A list leaves the map in sight; a tree takes it all.
+4. An alert is a door to the table that fixes it.
+
+## What we do otherwise
+- **A word beside each picture.** Their row has none, and must be learnt by
+  hovering. That breaks rule 5 of `docs/UI.md`.
+- **Numbers and not letters**, 1 to 6: the letters move our camera, and a thread
+  on [changing their keys](https://admin-forum.paradoxplaza.com/forum/threads/guide-editing-keyboard-shortcuts.1172316)
+  tells how tab letters clash with the keys for armies.
+- **The count stands on the tab**, not in a second row of icons.
+
+## Not confirmed
+- That only one window opens at a time, that the same key or Escape closes it, and
+  that it slides in. This is from general knowledge; no page I could read says it.
+  The list of keys gives Escape as "Game menu".
+- The widths are measured by eye in pictures of different versions.
