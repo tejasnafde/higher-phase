@@ -113,8 +113,8 @@ describe('two peers through playTurn', () => {
     });
     expect(moved).toEqual(plain);
   });
-  it('in every order of sending the same happens', () => {
-    for (const order of [['Ana', 'Bo', 'Chen'], ['Chen', 'Bo', 'Ana'], ['Chen', 'Ana', 'Bo']]) expect(play(new Table(2), order, nothing, nothing)).toEqual(plain);
+  it.each([[['Ana', 'Bo', 'Chen']], [['Chen', 'Bo', 'Ana']], [['Chen', 'Ana', 'Bo']]])('sent in the order %s the same happens', (order) => {
+    expect(play(new Table(2), order, nothing, nothing)).toEqual(plain);
   });
   it('the bot acted from its picture, and its acts are part of the game', () => {
     const table = new Table(2), bots: number[] = [];

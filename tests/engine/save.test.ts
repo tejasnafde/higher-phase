@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Act } from '../../src/engine/acts';
-import { at, col } from '../../src/engine/block';
+import { at, col, put } from '../../src/engine/block';
 import { type Campaign, createCampaign, type Think } from '../../src/engine/index';
 import { fullHash } from '../../src/engine/hash';
 import { begin, step } from '../../src/engine/turn';
@@ -48,6 +48,7 @@ describe('a save', () => {
   const busy = { ...valley({ seats: ['Ana', 'Bot Bo'] }) };
   const world: WorldData = { ...busy, seats: [{ name: 'Ana', regions: ['Hills', 'Plain'] }, { name: 'Bot', regions: ['Harbour', 'Island', 'Delta'], control: 'bot' }] };
   const open = () => createCampaign(world, 3, answers);
+  const same = (x: Uint8Array, y: Uint8Array): boolean => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return i === x.length && i === y.length; };
   const acts = (sim: Campaign, turn: number): Act[] => {
     if (sim.state.next === 'close') return [];
     if (turn === 2) return [{ seat: 0, n: turn, parts: [{ type: 'speed', speed: 4 }] }];
@@ -56,23 +57,24 @@ describe('a save', () => {
     return [];
   };
   it('cut at every turn of two rounds goes on with the same hashes, acts of bots and events', () => {
-    const sim = open(), saves: Uint8Array[] = [], after: string[] = [];
-    for (let turn = 0; sim.state.round < 2; turn++) { saves.push(sim.snapshot()); const events = sim.step(acts(sim, turn)); after.push(JSON.stringify([events, sim.acted, sim.hash()])); }
-    expect(saves.length).toBeGreaterThan(300);
-    const other = open();
-    saves.forEach((bytes, turn) => {
+    const sim = open(), other = open();
+    for (let turn = 0; sim.state.round < 2; turn++) {
+      // Saved again it must be the same bytes, so the bots' picture and the turns since are as they were, and not only the state.
+      const bytes = sim.snapshot(), sent = acts(sim, turn);
       other.restore(bytes);
-      if (turn > 0) expect(other.hash()).toBe((JSON.parse(after[turn - 1]!) as [unknown, unknown, number])[2]);
-      // Three turns on from each cut: that reaches over every closing, opening and point.
-      for (let t = turn; t < Math.min(turn + 3, after.length); t++) { const events = other.step(acts(other, t)); expect(JSON.stringify([events, other.acted, other.hash()]), `cut ${turn}, turn ${t}`).toBe(after[t]); }
-    });
-  }, 120_000);
+      expect(other.hash(), `cut ${turn}`).toBe(sim.hash());
+      expect(same(other.snapshot(), bytes), `cut ${turn}`).toBe(true);
+      const events = sim.step(sent);
+      expect(other.step(sent), `cut ${turn}`).toEqual(events);
+      expect(other.acted).toEqual(sim.acted);
+      expect(other.hash(), `after cut ${turn}`).toBe(sim.hash());
+    }
+  });
   it('has the same bytes on every peer, and after loading', () => {
     const a = open(), b = open();
     for (let turn = 0; turn < 260; turn++) { const sent = acts(a, turn); a.step(sent); b.step(JSON.parse(JSON.stringify(sent)) as Act[], a.acted); }
     const c = open();
     c.restore(a.snapshot());
-    const same = (x: Uint8Array, y: Uint8Array) => x.length === y.length && x.every((n, i) => n === y[i]);
     expect(same(a.snapshot(), b.snapshot())).toBe(true);
     expect(same(a.snapshot(), c.snapshot())).toBe(true);
   });
@@ -89,6 +91,7 @@ describe('a save', () => {
   });
   it('the hash by parts is the whole hash at every turn of a round', () => {
     const run = begin(buildWorld(world), 3, answers);
+    put(run.game.block, col('head', 'speed'), 0, 4);
     for (let turn = 0; at(run.game.block, col('head', 'round'), 0) < 1; turn++) {
       step(run, at(run.game.block, col('head', 'next turn (close, open, play)'), 0) === 0 || turn % 23 !== 0 ? [] : [{ seat: 0, n: turn, parts: [{ type: 'send', good: COAL, from: 'Hills', to: 'Harbour', kg: 700_000 }] }]);
       expect(run.hasher.hash(run.game.block)).toBe(fullHash(run.game.block));

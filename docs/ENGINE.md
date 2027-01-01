@@ -433,7 +433,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 **Seat bots** are another thing. They run on the host only, send commands like people, and use the same worths and the same books plus the matters councils may not touch. Each may try a fixed number of acts in a copy, never for as long as time allows.
 
 ## 7. Speed
-**Measured on the M1** with `round.ts`: node 24, real graph, invented amounts, 31 runs after ten to warm up, other work running (load 3 to 30). These are the rules of this file and not the first version's.
+**The estimates: the trial, measured on the M1** with `round.ts`: node 24, real graph, invented amounts, 31 runs after ten to warm up, other work running (load 3 to 30). These are the rules of this file and not the first version's.
 
 | Loop | First | Median | Worst, ms |
 |---|---|---|---|
@@ -450,6 +450,29 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 
 *Against the second version.* **The grant became dearer,** from 10 to 17 ms to 27.2: most of its claims want current, and each of those now carries the fuel, hands, water and lines that make it, and may have to go to a second or a third supply. That is the price of blocker 2. Carriage and hash were timed in a quieter hour than last time (21 to 24 and 8.1 ms then), so read no speed-up into them. On this trial the chosen rule and the cheaper way moved the same amount; the small worlds show where they part. From the first version and still valid: works 0.7, six passes of worth 4.8, a year older 5.5, each at that version's size.
 
+**Step 0, measured on the M1** with `ENGINE_BENCH=1` and the same world as the trial (315 regions, 900 stretches, 34,650 claims), on `src/engine` itself. Each run is 31 calls after ten to warm up. Two sets of three runs, since other work on the machine moved the times more than the code did; the load at the start was 12 to 21 in the first set and 10 to 14 in the second, which was the slower one all the same. Medians are the range over three runs, the worst is the worst call of all three.
+
+| Loop | Estimate above | First set: median; worst, ms | Second set: median; worst, ms |
+|---|---|---|---|
+| Grant, 34,650 claims | 27.2; 45.1 | 21.2 to 21.8; 38.5 | 38.3 to 61.6; 92.3 |
+| Carriage as chosen | 18.7 to 21.2; 22.7 | 18.1 to 18.9; 19.7 | 27.4 to 47.5; 200 |
+| All 16 goods the cheaper way | 12.2 to 16.0; 17.7 | 11.7 to 12.8; 13.4 | 18.6 to 27.2; 51.1 |
+| All 16 goods best | 70 to 74; 85 | 65.7 to 68.8; 77.8 | 106 to 130; 272 |
+| One good, 12 days left | 12.0 to 12.6; 13.2 | 11.4 to 12.6; 13.4 | 15.5 to 18.4; 24.5 |
+| Hash of every table (now 9.8 MB) | 2.9 to 3.1; 3.3 | slower code, see below | 6.4 to 7.0; 10.5 |
+| Hash of the 27 tables play can write | 0.8; 0.8 | slower code, see below | 2.4 to 2.5; 4.2 |
+| Copy of the block | 0.3; 0.3 | 0.27 to 0.29; 0.33 | 0.39 to 0.47; 2.1 |
+
+- **The same answers as the trial:** the same tonnes carried in every row, and the same fingerprint of who was granted what (2820129931). The trial, run in turn with the first set, took 23.2 to 25.5 for the grant.
+- **The first call is the slow one:** carriage as chosen 65 to 196 ms, the grant 57 to 109. The loading screen should play its two rounds, as said below.
+- **The hash costs about twice the estimate.** One more shift for each number, so that two changes of a top bit cannot cancel, and a larger block.
+
+| Made faster | Before, median ms | After | Same answer |
+|---|---|---|---|
+| Hash of every table: four steps written out, and begun from a signed number | 13.0 to 16.0 | 6.4 to 7.0 | 1264898431 |
+| Hash of the tables play can write | 4.6 to 5.7 | 2.4 to 2.5 | 1264898431 |
+| One good with late loads: no search goes farther than the days left | 28.3 to 33.9 | 11.4 to 18.4 | 9,503,041 t, 32 searches |
+
 **Budget** (brief 12: plain turn under 4 ms, close under 100, bots of a round under 7,500, a join under 10 s). The Windows column is the M1 doubled, which is a guess. **Nobody has run this on a GTX 1650 class laptop.**
 
 | Work | M1, ms | Windows, ms | Measured? |
@@ -457,12 +480,12 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 | Closing turn: writing claims 4, grant 27, run and post 4, live 2 (8 in a fourth round), judge 4, prove 1, full hash 3 to 8 | 45 to 50 (51 to 56) | 90 to 100 (102 to 112) | Grant and hash; the rest is a guess from the count of cells |
 | Opening turn: blows 1, books 1, worth and wishes 7, settling 15, carriage and trips 24, lines 1, hash 3 to 8 | 52 to 57 | 104 to 114 | Carriage, worth, hash; settling taken as one run of the cheaper way |
 | Second booking at tick 300 | up to 24 | up to 48 | As carriage |
-| 22 checkpoints between, four copies | 19 to 33 | 38 to 66 | Yes |
+| 22 checkpoints between, four copies | 46 to 57 (the trial said 19 to 33) | 92 to 114 | Yes, step 0 |
 | Food and medicine of a month, twice: a grant of one rank | up to 5 each | up to 10 | No |
 | An act that books one load | 0.1 to 0.9 | 0.2 to 1.8 | One search to one whole good |
-| **One whole round** | **about 165** | **about 330** | |
+| **One whole round** | **about 190** | **about 380** | |
 | Host's bots, 32 trial rounds without hash | 2,600 | 5,200 | No |
-| Joining, 1,500 turns to catch up after the bytes have come | 400 | 800 | No. The block is 9.2 MB before packing, and the turns since the last bot point are at most a few hundred |
+| Joining, 1,500 turns to catch up after the bytes have come | 400 | 800 | No. The block is 9.8 MB before packing, and the turns since the last bot point are at most a few hundred |
 | Forty years with no one playing | 18 s | 36 s | No |
 
 **On the guessed Windows machine the opening turn misses 100 ms, and the closing is at the edge and misses it in a fourth round.** Both work in the worker, so they cost no drawing time, and a turn is 200 ms long. Still that is over the budget. Two cures stand ready and neither changes a rule: plain loops (they halved the grant), and Settle and Book as two turns without acts, since accepted sites are rows by then and nothing else crosses. The first round is the slowest (up to three times in the trial), so the loading screen plays two rounds in a scratch world.
@@ -602,7 +625,7 @@ All twenty systems are there from step 1 (owner). Every step runs, is timed on b
 | T17 | Ten single-track paths; one set on a two-day stretch | Five trips; 18 trips, out and back counted once |
 | T18 | One cell changed in each table that acts and ticks can write | The hash by parts is the whole hash |
 
-T5, T6, T16, T17 and T18 already pass in `round.ts check`; the rest have not been run.
+All pairs and all traces pass in `tests/engine` since step 0.
 
 | Step | What | Done when |
 |---|---|---|
@@ -705,3 +728,23 @@ Building showed these. Each was repaired in the smallest way that keeps the rule
 | **Losing needs the number of founding seats, the opening people and whether an offer to return stands.** None of them was evidence | Fields of `streak` |
 | **"Opened damaged" had no meaning a program could test** | A mark in `past`, set by the opening data. Who is marked is for step 2. *For the owner to confirm* |
 | `use`, `trust`, `loss` and `emitted` can be written in play and were not in the list of tables hashed again | The list has 27 tables |
+| **The order of a grant needs the rounds a claim has waited,** and no table kept them | A field of `ran` |
+| `seat` had the switch "takes part" eight times, once for each council | Once. A seat takes part or it does not |
+| **A claim held back by water that is spoken for downstream was recorded as lacking current** | What refused a claim is looked for along the whole river |
+| **A load sent at tick 600 would have crossed the closing without being paid for** | Nothing leaves at tick 600: the act is refused with its reason. So the bots' fourth point serves for answers and offers, and not for sending |
+| `/` only inside `Math.floor`: rounding up was written with `Math.ceil` | Rewritten. `tests/engine/rules.test.ts` holds the rules that can be read off the source |
+
+**Where the text left a choice, and what was chosen.** None of these was forced by a trace. Each can be changed in one place.
+
+| Left open | Chosen |
+|---|---|
+| A claim that wants noon *and* evening current, when its region stands at one supply for each | The rule as written. It can refuse a unit that a pair of supplies already passed could still have run: 19 claims in 2,000 small worlds, none that want only one of the two. The test holds the 19 |
+| "Hunger" in the verdict | The worst of the three months, over the whole world. *For the owner to confirm* |
+| "Damaged" and "risen" in healing | A row is one region with its soil, wells or cover. Risen means above its opening. Healing cannot pass before year 5 ends |
+| "Longest less shortest day" | Over all groups of the world |
+| Where a load of several stretches is charged | All of it at its one pin |
+| A later load on a train that has left | Trips of a stretch are counted by the tonnes of the round, so it may ride on room that is gone in truth. This is step 1's test "trips against timetables" |
+| A load over more than 24 stretches | Refused, not split in two |
+| A load whose way is shut | It waits where it is and goes on when the way opens |
+
+**In the tables and not yet worked:** relief by air and lorry (P5 is tested as evidence only), medicine by month, goods set aside at the moment a pledge is accepted, the end of a power and its evidence, what a screen may see, the packing of the block for a joining peer, the quarters of proof as bits. The shape of an act that comes over the wire is checked for its numbers and names, and not yet for its form: that is for the join with `src/net`.

@@ -213,8 +213,11 @@ export function near(g: Graph, spare: Float64Array, want: Float64Array, room: Fl
   }
 }
 
-/** Shortest ways from one place over arcs with at least `least` room. Fills days (Infinity where none leads) and the arc that came last. */
-export function reach(g: Graph, from: number, room: Float64Array, least: number, turn: Int32Array, days: Float64Array, by: Int32Array): void {
+/**
+ * Shortest ways from one place over arcs with at least `least` room. No farther than `most` days. Fills days (Infinity where
+ * none leads) and the arc that came last.
+ */
+export function reach(g: Graph, from: number, room: Float64Array, least: number, turn: Int32Array, days: Float64Array, by: Int32Array, most = Infinity): void {
   const place = placesBy(turn, g.N);
   days.fill(Infinity); by.fill(-1);
   days[from] = 0;
@@ -225,7 +228,7 @@ export function reach(g: Graph, from: number, room: Float64Array, least: number,
     if (far > days[u]!) continue;
     for (let q = g.first[u]!; q < g.first[u + 1]!; q++) {
       const k = g.arc[q]!, v = headOf(g, k), to = far + g.days[k >> 1]!;
-      if (room[k]! >= least && to < days[v]!) { days[v] = to; by[v] = k; push(to * PLACES + turn[v]!); }
+      if (to <= most && room[k]! >= least && to < days[v]!) { days[v] = to; by[v] = k; push(to * PLACES + turn[v]!); }
     }
   }
 }
@@ -257,8 +260,8 @@ export function timely(g: Graph, spare: Float64Array, want: Float64Array, room: 
     const pairs: [number, number, number][] = [];
     for (let s = 0; s < g.N; s++) {
       if (b[0][s]! <= 0) continue;
-      reach(g, s, b[2], 1, turn, days, by);
-      for (let t = 0; t < g.N; t++) if (b[1][t]! > 0 && days[t]! <= left) pairs.push([s, t, days[t]!]);
+      reach(g, s, b[2], 1, turn, days, by, left);
+      for (let t = 0; t < g.N; t++) if (b[1][t]! > 0 && days[t]! < Infinity) pairs.push([s, t, days[t]!]);
     }
     if (pairs.length === 0) break;
     // Pair stores with wants as if each pair had a stretch of its own, and then send what really has room.
@@ -269,8 +272,8 @@ export function timely(g: Graph, spare: Float64Array, want: Float64Array, room: 
     let did = false;
     for (const m of match) {
       for (let need = m.amount; need > 0;) {
-        reach(g, m.from, b[2], 1, turn, days, by);
-        if (days[m.to]! > left) break;
+        reach(g, m.from, b[2], 1, turn, days, by, left);
+        if (days[m.to] === Infinity) break;
         const arcs = wayTo(g, m.from, m.to, by), can = arcs.reduce((n, k) => Math.min(n, b[2][k]!), need);
         for (const k of arcs) b[2][k]! -= can;
         b[0][m.from]! -= can; b[1][m.to]! -= can;
