@@ -25,7 +25,7 @@ function told(env: Game, m: Model, r: Remedy): Told {
   switch (r.kind) {
     case 'cutUse': {
       const now = (w.planned.finalUses.find((u) => u.region === r.region && u.good === r.good)?.perRound ?? 0) as Fixed;
-      return { name: `Give less ${uncap(goodName(env, r.good))}`, where: regionName(env, r.region), change: becomes(goodSign(s, r.good), fig(now), fig(Math.max(0, now - r.by) as Fixed), 'a round', true), costs: ['warn', 'People go without'] };
+      return { name: `Cut ${uncap(goodName(env, r.good))}`, where: regionName(env, r.region), change: becomes(goodSign(s, r.good), fig(now), fig(Math.max(0, now - r.by) as Fixed), 'a round', true), costs: ['warn', 'People go without'] };
     }
     case 'switchTechnique': return { name: techniqueName(env, r.technique), where: siteName(env, r.site), change: null, costs: ready(r.readyRound) };
     case 'fitKit': return { name: techniqueName(env, r.technique), where: siteName(env, r.site), change: plus('kit', '1', 'kit'), costs: ready(r.readyRound) };

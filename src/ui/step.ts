@@ -16,6 +16,7 @@ import { answer, noticed } from './adviser';
 import { passes, tipStep } from './tips';
 import { moveFocus } from './vnode';
 import { overlaysOf } from './views/legend';
+import { oneStepBack } from './views/menus';
 import { ready } from './views/strip';
 import { BESIDE, turnTo } from './views/tabs';
 import { carry, putDown } from './views/timetable';
@@ -43,10 +44,8 @@ export interface StepResult {
 function back(m: Model, env: Env): Result {
   if (m.held) return go(m, { held: null }, 'back');
   if (m.panels.length > 0) return go(m, { panels: m.panels.slice(0, -1) }, 'back');
-  if (m.screen === 'lobby') return { ...go(m, { screen: 'title' }, 'back'), effects: [{ type: 'leaveLobby' }] };
   if (isSheet(m.screen)) return go(m, { screen: env.state?.end ? 'end' : 'map' }, 'back');
-  if (m.screen === 'solo' || m.screen === 'saves' || m.screen === 'settings') return go(m, { screen: 'title' }, 'back');
-  return { model: m };
+  return oneStepBack(env, m);
 }
 
 /** Papers that belong to what lies on the map: a click elsewhere on it goes on to the next thing. */
@@ -211,7 +210,8 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
     }
     case 'explain': case 'advise': return { model: m };
     case 'menu':
-      if (m.screen === 'lobby') return back(m, env);
+      // A room is left properly, and not with its door open behind the title.
+      if (m.screen === 'lobby' || (m.screen === 'scenarios' && env.lobby)) return back(m, env);
       if (!inGame(env)) return m.screen === 'title' ? { model: m } : go(m, { screen: 'title', panels: [] }, 'back');
       return m.panels.some((p) => p.kind === 'menu') ? go(m, { panels: [] }, 'back') : openPanel({ ...m, panels: [], held: null }, { kind: 'menu' });
   }
