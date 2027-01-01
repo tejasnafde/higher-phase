@@ -1,6 +1,7 @@
 // What the interface remembers between frames, and what it can see. The model
 // is replaced and never changed in place, so a step from intents to commands
 // can be tested on its own.
+import type { SaveEvery } from './autosave';
 import type { UiSound } from '../shared/audio';
 import type { Act, Command, PlanDraft, ProjectCrew } from '../shared/commands';
 import { FIXED_ZERO, type Fixed } from '../shared/fixed';
@@ -69,7 +70,7 @@ export interface Held {
   amount: Fixed;
 }
 
-export interface Settings { master: number; score: number; effects: number; largeText: boolean; stillness: boolean; /** Null where the map has no levels to choose from. */ quality: RenderQuality | null; /** The secretary who shows a new player the screen. */ adviser: Heard }
+export interface Settings { /** When the game saves itself. */ autosave: SaveEvery; /** How many autosaves stay. */ keepSaves: number; master: number; score: number; effects: number; largeText: boolean; stillness: boolean; /** Null where the map has no levels to choose from. */ quality: RenderQuality | null; /** The secretary who shows a new player the screen. */ adviser: Heard }
 
 export interface Model {
   screen: Screen;
@@ -149,7 +150,7 @@ export interface Result {
 }
 
 /** A save as the list shows it. */
-export interface SaveRow { name: string; scenario: string; seats: string; /** Made by another version of the game or of its scenario, or of a scenario that has left the game. It cannot be played. */ old?: boolean }
+export interface SaveRow { name: string; scenario: string; seats: string; /** Made by the game itself. */ auto?: boolean; /** Made as the player left the game. */ left?: boolean; /** The day and the time, where they are known. */ when?: string; /** The year and the round, where they are known. */ round?: string; /** Made by another version of the game or of its scenario, or of a scenario that has left the game. It cannot be played. */ old?: boolean }
 
 /** Everything a page is built from beside the model. */
 export interface Env {
@@ -211,7 +212,7 @@ export function openingModel(seat: SeatId | null = null): Model {
   return {
     screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, trainRound: null, radial: null,
     notice: null, news: [], asked: {}, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', tips: [], secretary: null, shown: null,
-    settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null, adviser: { done: false, heard: [] } },
+    settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null, autosave: 'round', keepSaves: 3, adviser: { done: false, heard: [] } },
     setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '', friends: false, door: 'title' },
   };
 }

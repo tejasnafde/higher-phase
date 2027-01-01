@@ -180,6 +180,22 @@ its words stand beside the picture. From two on the list is at the left.
 | Choose your place | 41 | `docs/copy/menu-setup.jpg` |
 | The same, with friends | 53 | `docs/copy/menu-setup-friends.jpg` |
 
+## Saving
+The game saves by itself as a round opens, before any train runs, and once more when
+the player leaves it or closes the window (`src/ui/autosave.ts`). Making a save costs
+5 to 8 ms, so it waits for a quiet frame, half a second at most. "Saved" stands in the
+hint line for 2.5 s and never takes the place of another notice. In a room only the
+host's machine saves. **Load** keeps "Saved by you" apart from "Saved automatically".
+Leaving the same round again replaces the last save of leaving it.
+Only an automatic save is ever dropped, and only after the newer one is written.
+When there is no room the screen says so once and the game goes on.
+
+All saves are in localStorage: 42 KB at the opening, 126 KB after 16 rounds, the last
+ten together 1.1 MB of about 5 MB, 0.1 to 0.2 ms to write (bots only, Chromium,
+2027-01-02). In the running game the first write of a session took 5 ms, those after it
+0.2 to 2.7 ms. It stays here because a write must also be done before a window closes,
+which IndexedDB cannot promise. Measure again when a game grows past 30 rounds or 300 KB for one save.
+
 ## Every use of `setting()` today, and what it becomes
 Done on 2027-01-02: every row but those of the menus. Those follow.
 
@@ -189,6 +205,7 @@ Done on 2027-01-02: every row but those of the menus. Those follow.
 | menus | Volume, music, effects | Amount |
 | menus | Text size, map quality | Picks |
 | menus | Animation, adviser | Switch |
+| menus | Save automatically, Keep | Picks (done) |
 | menus | Your name | A field to type in |
 | plan | Year | Picks (done) |
 | asks | Leaves in the | Picks |

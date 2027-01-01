@@ -448,7 +448,7 @@ const CELLS: Record<string, TermKey | '@good' | '@stock'> = {
   'congress/line': 'your-line', 'line/line': 'your-line', 'line/which': 'your-line', take: 'your-line', 'solo/line': 'your-line', 'lobby/line': 'your-line', 'congress/table': 'proposal', tabled: 'proposal', amend: 'amendment', endorse: 'support', accept: 'amendment', decline: 'amendment', bot: 'bot-vote', vote: 'vote', release: 'promise', correct: 'prediction',
   'draft/which': 'order', 'amend/which': 'order', end: 'order', 'draft/place': 'kit-place', 'amend/place': 'kit-place', pledge: 'promise', thing: 'promise', giver: 'promise', to: 'promise', 'amend/amount': 'promise', 'draft/amount': 'promise', 'amend/due': 'promise', 'draft/due': 'promise', fallback: 'promise', 'amend/offer': 'amendment', measure: 'prediction', change: 'prediction', 'thesis/due': 'prediction', protects: 'prediction', failure: 'prediction', freeze: 'prediction',
   // Outside a game, and the settings.
-  seat: 'delegation', master: 'sound', score: 'sound', effects: 'sound', text: 'text-size', still: 'animation', quality: 'map-quality', adviser: 'adviser',
+  seat: 'delegation', master: 'sound', score: 'sound', effects: 'sound', text: 'text-size', still: 'animation', autosave: 'autosave', keep: 'autosave', quality: 'map-quality', adviser: 'adviser',
 };
 /** Entries that the cells of a page can open, for the test that no entry is left over. */
 export const CELL_TERMS: readonly string[] = [...new Set([...Object.values(CELLS).filter((x) => !x.startsWith('@')), 'burden'])];

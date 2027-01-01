@@ -1,19 +1,20 @@
 import type { InputContext } from '../shared/input';
-import { type Frame, type Lobby, NetError, type SaveFile, type Session, type SessionProblem } from '../shared/net';
+import { type Frame, type Lobby, NetError, type Session, type SessionProblem } from '../shared/net';
 import type { LineId, SeatId } from '../shared/ids';
 import type { CreateUi, GameUi } from '../shared/ui';
 import type { HighlightReason, Insets, ScreenPoint, Target, ViewState } from '../shared/view';
 import type { ShortageLink } from '../shared/state';
 import { patch } from './dom';
 import { cards, stalls } from './look';
-import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model, type Settings } from './model';
+import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model, type SaveRow, type Settings } from './model';
 import { alertsOf, pins, type Alarm } from './alerts';
 import { besideOf, boxOf, cardAt, NEAR, type Box } from './aside';
 import { noticed, secretary } from './adviser';
 import { buildRows, cellsOf, ownStretches, whatOf } from './ground';
 import { kitProjects, lookAgain } from './modes';
 import { buildPage, isSheet, placeOf, radialItems, type Page } from './page';
-import { readSaves, readSettings, rowOf, writeSaves, writeSettings } from './saves';
+import { createAutosaver, type Saved } from './autosave';
+import { addAuto, addNamed, erase, readKept, readSettings, rowOf, writeSettings, type Kept } from './saves';
 import { addNews, newsOf } from './news';
 import { step } from './step';
 import { refOf } from './reasons';
@@ -68,6 +69,7 @@ function handLights(e: Game, m: Model, on: string | null): { target: Target; rea
 
 /** Frames that a thing in the hand must rest before the simulation is asked about it. So no frame of a movement waits for the answer. */
 const CALM = 6;
+const SAVED = 'Saved';
 
 export const createUi: CreateUi = (root, deps): GameUi => {
   const { input } = deps;
@@ -89,7 +91,14 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   let problem: string | null = null;
   let waitingFor: readonly SeatId[] = [];
   let cursor: ScreenPoint = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-  let saves: SaveFile[] = readSaves();
+  let saves: Kept[] = [];
+  let rows: SaveRow[] = [];
+  const list = (): void => { saves = readKept(); rows = saves.map((k) => rowOf(k.save, deps.findScenario, k.about, k.auto)); dirty = true; };
+  /** When a save is made. Later than the newest one even where the clock was put back, so that Continue finds it. */
+  const savedAt = (): number => Math.max(Date.now(), (saves[0]?.about?.at ?? 0) + 1);
+  const autosaver = createAutosaver((save, about) => { const kept = addAuto(save, { ...about, at: savedAt() }, model.settings.keepSaves); if (kept) list(); return kept; });
+  /** Seconds the word about the last autosave still stands. */
+  let word = 0;
   let pinned: Target | null = null;
   let turn = -1;
   let changes = 0;
@@ -174,7 +183,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim, asker,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
-    saves: saves.map((s) => rowOf(s, deps.findScenario)), problem, update: news(), waitingFor, hit, tipAt, seen, cursor, pinWidths,
+    saves: rows, problem, update: news(), waitingFor, hit, tipAt, seen, cursor, pinWidths,
     pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
     project: (t) => deps.renderer.project(t), projectCell: (g, x, y) => deps.renderer.projectCell?.(g, x, y) ?? null, bearing: (t) => deps.renderer.bearing?.(t) ?? null,
     ground: deps.renderer.camera?.ground ?? null,
@@ -190,7 +199,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   };
   function begin(next: Session): void {
     session = next;
-    frame = null; turn = -1; plan = ''; changes += 1; problem = null; waitingFor = [];
+    frame = null; turn = -1; plan = ''; word = 0; autosaver.begin(); changes += 1; problem = null; waitingFor = [];
     const { settings, setup } = model;
     model = { ...openingModel(next.localSeat), settings, setup, screen: 'map' };
     view.focus = null;
@@ -228,6 +237,16 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (chosen.line != null) l.setLine(chosen.line);
     }, failWith);
   }
+  /** A quiet word about an autosave. It never covers what the game has to say. */
+  function tellSaved(what: Saved): void {
+    if (what === 'full') model = { ...model, notice: 'This computer has no room for another save. Earlier saves are kept.' };
+    else if (what === 'saved' && model.notice === null) { model = { ...model, notice: SAVED }; word = 2.5; }
+    if (what !== null) dirty = true;
+  }
+  const closing = (): void => { if (frame && session) autosaver.leave(frame, session, model.settings.autosave); };
+  window.addEventListener('pagehide', closing);
+  list();
+
   function run(e: Effect): void {
     switch (e.type) {
       case 'playOffline': {
@@ -236,28 +255,28 @@ export const createUi: CreateUi = (root, deps): GameUi => {
         break;
       }
       case 'host': {
-        const save = e.save === null ? null : saves[e.save] ?? null;
+        const save = e.save === null ? null : saves[e.save]?.save ?? null;
         room(deps.net.hostLobby(e.name, save?.replay.scenario.key ?? e.scenarioKey, save), e);
         break;
       }
       case 'join': room(/[.:]/.test(e.code) ? deps.net.joinDirect(e.code, e.name) : deps.net.joinLobby(e.code, e.name)); break;
       case 'resume': {
-        const save = saves[e.save];
-        if (!save) break;
-        const seat = save.replay.seats.find((s) => !s.bot) ?? save.replay.seats[0];
+        const kept = saves[e.save];
+        if (!kept) break;
+        const { save } = kept;
+        const seat = save.replay.seats.find((s) => s.seat === kept.about?.seat) ?? save.replay.seats.find((s) => !s.bot) ?? save.replay.seats[0];
         try { if (seat) begin(deps.net.resumeOffline(save, seat.seat)); } catch (error) { console.error(error); fail(error instanceof NetError ? error.problem : 'saveUnreadable'); }
         break;
       }
       case 'save':
-        if (!session) break;
-        saves = [session.save(e.name), ...saves];
-        model = { ...model, notice: writeSaves(saves) ? `Saved as "${e.name}".` : 'The save could not be written on this computer.' };
+        if (!session || !frame) break;
+        if (addNamed(session.save(e.name), { at: savedAt(), round: frame.state.clock.round, seat: frame.localSeat })) { autosaver.byHand(frame, session); list(); model = { ...model, notice: `Saved as "${e.name}".` }; } else model = { ...model, notice: 'The save could not be written on this computer.' };
         break;
-      case 'eraseSave': saves = saves.filter((_, n) => n !== e.save); writeSaves(saves); break;
+      case 'eraseSave': { const kept = saves[e.save]; if (kept) erase(kept); list(); break; }
       case 'lobby': if (lobby) e.act(lobby); break;
       case 'leaveLobby': lobby?.leave(); leaveLobby(); break;
       case 'settings': applySettings(e.settings); break;
-      case 'quit': session = null; frame = null; problem = null; waitingFor = []; deps.onQuit(); break;
+      case 'quit': closing(); session = null; frame = null; problem = null; waitingFor = []; deps.onQuit(); break;
       case 'shut': window.close(); break;
       case 'update': shell?.restart(); break;
     }
@@ -534,6 +553,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
           if (e.type === 'roundAdvanced') model = { ...model, news: [] };
           if (e.type === 'gameEnded') model = { ...model, settings: { ...model.settings, adviser: { ...model.settings.adviser, done: true } }, screen: 'end', panels: [], held: null, notice: null };
         }
+        if (word > 0 && (word -= dt) <= 0 && model.notice === SAVED) { model = { ...model, notice: null }; dirty = true; }
+        if (session) tellSaved(autosaver.frame(next, session, model.settings.autosave, next.state.clock.turn === turn && next.events.length === 0 && !dirty));
         if (next.state.clock.turn !== turn || next.events.length > 0 || was?.state !== next.state) {
           turn = next.state.clock.turn;
           dirty = true;
@@ -569,6 +590,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     },
     dispose() {
       disposed = true;
+      window.removeEventListener('pagehide', closing);
       lobby?.leave();
       leaveLobby();
       host.remove();

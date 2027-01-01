@@ -8,6 +8,7 @@ import type { MinuteEntry, WorldState } from '../../shared/state';
 import type { Scenario, SeatDef, WinCondition } from '../../shared/scenario';
 import { deskOf } from '../look';
 import { closePanel, go, inGame, looking, openPanel, refuse, SHEETS, type Sheet, type Env, type Game, type Model, type Result, type Settings } from '../model';
+import { KEEP, SAVE_EVERY } from '../autosave';
 import { away, figure, goal, picks, press, tag } from '../controls';
 import { giftsOf, sign, SIGN_NAMES } from '../pictograms';
 import { factsOf, pictureOf } from '../scenario-facts';
@@ -297,14 +298,21 @@ export function lobbyScreen(env: Env, m: Model, on: string | null): VNode {
     l.watching.length > 0 || env.problem ? h('p.aside', null, l.watching.length > 0 ? `Watching: ${list(l.watching.map((w) => w.name))}.` : null, env.problem ? h('span.warn', null, env.problem) : null) : null);
 }
 
-export function savesScreen(env: Env, m: Model, on: string | null): VNode {
-  return h('section.sheet.page', { key: 'saves' }, h('div.main', null, caption('Load a game', 'A save holds the whole game. Any player can make one.'),
-    env.saves.length === 0 ? h('p.plain', null, 'No games are saved on this computer yet.') : h('table.lobbyseats', null, h('tbody', null, ...env.saves.map((s, n) => h('tr', null, h('th', null, s.name), h('td', null, s.scenario), h('td', null, s.seats),
-      ...(s.old ? [h('td', { colspan: 2 }, 'No longer playable')] : [
-        h('td', null, button('Play alone', { id: `resume:${n}`, x: 40, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'resume', save: n }], sound: 'confirm' }) }, on)),
-        h('td', null, button('Host it', { id: `host:${n}`, x: 60, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: '', save: n }], sound: 'confirm' }) }, on))]),
-      h('td', null, button('Delete', { id: `erase:${n}`, x: 80, y: n, confirm: (mm) => ({ model: mm, effects: [{ type: 'eraseSave', save: n }], sound: 'back' }) }, on)))))),
-    env.problem ? h('p.warn', null, env.problem) : null, back(env, 90, on)));
+export function savesScreen(env: Env, _m: Model, on: string | null): VNode {
+  const all = env.saves.map((s, n) => ({ s, n }));
+  // The cells count down the page, and each keeps the number its save has in the whole list.
+  const line = ({ s, n }: (typeof all)[number], y: number): VNode => h('tr', null, h('th', null, s.auto ? s.round ?? s.name : s.name, s.left ? h('small', null, 'As you left it') : null), h('td', null, s.scenario), h('td', null, s.seats, !s.auto && s.round ? h('small', null, s.round) : null), h('td', null, s.when ?? ''),
+    ...(s.old ? [h('td', { colspan: 2 }, 'No longer playable')] : [
+      h('td', null, button('Play alone', { id: `resume:${n}`, x: 40, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'resume', save: n }], sound: 'confirm' }) }, on)),
+      h('td', null, button('Host it', { id: `host:${n}`, x: 60, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: '', save: n }], sound: 'confirm' }) }, on))]),
+    h('td', null, button('Delete', { id: `erase:${n}`, x: 80, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'eraseSave', save: n }], sound: 'back' }) }, on)));
+  const named = all.filter(({ s }) => !s.auto);
+  const autos = all.filter(({ s }) => s.auto);
+  const group = (title: string, rows: typeof all, y: number): Kid[] => (rows.length === 0 ? [] : [h('h3', null, title), h('table.lobbyseats', null, h('tbody', null, ...rows.map((x, k) => line(x, y + k))))]);
+  return h('section.sheet.page.saves', { key: 'saves' }, h('div.main', null, caption('Load a game', 'A save holds the whole game. Any player can make one.'),
+    all.length === 0 ? h('p.plain', null, 'No games are saved on this computer yet.') : null,
+    ...group('Saved by you', named, 0), ...group('Saved automatically', autos, named.length),
+    env.problem ? h('p.warn', null, env.problem) : null, back(env, named.length + autos.length + 90, on)));
 }
 
 export function settingsLines(m: Model, on: string | null, y = 0): VNode[] {
@@ -314,7 +322,9 @@ export function settingsLines(m: Model, on: string | null, y = 0): VNode[] {
     setting('Text size', m.settings.largeText ? 'Large' : 'Normal', { id: 'text', x: 0, y: y + 3, ...choice([false, true], m.settings.largeText, (mm, largeText) => set(mm, { largeText })) }, on),
     setting('Animation', m.settings.stillness ? 'Off' : 'On', { id: 'still', x: 0, y: y + 4, ...choice([false, true], m.settings.stillness, (mm, stillness) => set(mm, { stillness })) }, on),
     ...(m.settings.quality === null ? [] : [setting('Map quality', cap(m.settings.quality), { id: 'quality', x: 0, y: y + 5, hint: 'Lower it if the map stutters.', ...choice(['low', 'medium', 'high'] as const, m.settings.quality, (mm, quality) => set(mm, { quality })) }, on)]),
-    setting('Adviser', m.settings.adviser.done ? 'Off' : 'On', { id: 'adviser', x: 0, y: y + 6, hint: 'Turn it on to have your delegation\'s secretary explain the screen again.', ...choice([false, true], m.settings.adviser.done, (mm, done) => set(mm, { adviser: { done, heard: [] } })) }, on)];
+    setting('Adviser', m.settings.adviser.done ? 'Off' : 'On', { id: 'adviser', x: 0, y: y + 6, hint: 'Turn it on to have your delegation\'s secretary explain the screen again.', ...choice([false, true], m.settings.adviser.done, (mm, done) => set(mm, { adviser: { done, heard: [] } })) }, on),
+    picks('Save automatically', SAVE_EVERY.map((value) => ({ value, word: { round: 'Every round', year: 'Every year', off: 'Off' }[value], hint: value === 'off' ? 'The game is saved only when you save it.' : 'It is also saved when you leave. Your own saves are never replaced.' })), m.settings.autosave, { id: 'autosave', x: 0, y: y + 7 }, (mm, autosave) => set(mm, { autosave }), on),
+    picks('Keep', KEEP.map((value) => ({ value, word: `Last ${value}`, hint: 'The oldest automatic save goes when a new one is written. Your own saves stay.' })), m.settings.keepSaves, { id: 'keep', x: 0, y: y + 8 }, (mm, keepSaves) => set(mm, { keepSaves }), on)];
 }
 export const settingsScreen = (env: Env, m: Model, on: string | null): VNode => h('section.sheet.page', { key: 'settings' }, h('div.main.narrow', null, caption('Settings'),
   setting('Your name', m.setup.name, { id: 'name', x: 0, y: -1, confirm: (mm) => openPanel(mm, { kind: 'typing', field: 'name', value: mm.setup.name }) }, on), ...settingsLines(m, on), back(env, 10, on)));
