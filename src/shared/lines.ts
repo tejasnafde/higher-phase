@@ -41,7 +41,7 @@ export const LINES: LineDef[] = [
     argument: 'Soil, water and seed fail late, and for everyone. Restore them before asking more.',
     bestArgument: 'A faster pump empties the same well.',
     changesMindWhen: 'A need is unmet that only new plant can meet.',
-    onKits: 'To places where they stop a loss of soil, water or grain.',
+    onKits: 'Hold output where it is. Send them where they rebuild soil and water.',
     view: 'carbon',
     tieBreak: ['carbon', 'reserves', 'longestWeek'],
     theses: [
@@ -66,7 +66,7 @@ export const LINES: LineDef[] = [
     id: id<LineId>(4),
     key: 'cybernetic',
     name: 'Cybernetic planning',
-    argument: 'Measure first. Disputes end when councils can read the plan and correct it.',
+    argument: 'Measure first. Councils settle more when they can read the plan and correct it.',
     bestArgument: 'We are arguing over a number we have not measured.',
     changesMindWhen: 'Councils lack trained readers.',
     onKits: 'First where the plan cannot yet measure, then where one more kit is worth most.',
