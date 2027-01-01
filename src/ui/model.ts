@@ -82,9 +82,14 @@ export interface Settings {
   adviser: Heard;
   /** What is done with each kind of news. */
   tell: Readonly<Record<NewsKind, Tell>>;
-  largeText: boolean;
+  /** How large the interface is drawn, as a share of its first size. */
+  size: number;
   /** Null where the map has no levels to choose from. */
   quality: RenderQuality | null;
+  /** Whether the sun throws shadows on the map. */
+  shadows: boolean;
+  /** The most pictures a second; 0 is as many as the screen shows. */
+  fps: number;
   master: number; score: number; effects: number;
   /** No sound while another window is in front. */
   hush: boolean;
@@ -157,6 +162,8 @@ export type Effect =
   | { type: 'lobby'; act: (lobby: Lobby) => void }
   | { type: 'leaveLobby' }
   | { type: 'settings'; settings: Settings }
+  /** Puts the packaged game on the full screen, or in a window. */
+  | { type: 'full'; on: boolean }
   | { type: 'quit' }
   /** Closes the packaged game itself. */
   | { type: 'shut' }
@@ -204,6 +211,8 @@ export interface Env {
   alone?: boolean;
   /** Whether leaving now would lose something that no save holds. */
   loses?(): boolean;
+  /** Whether the packaged game has the full screen. Missing where there is no window to change. */
+  full?: boolean | null;
   /** Seats the game waits for. */
   waitingFor: readonly SeatId[];
   /** What lies under a point: a cell, one of its two steps, bare paper, or null for the open map. */

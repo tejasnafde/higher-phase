@@ -5,7 +5,7 @@ import { amount, picks, press, toggle, type Option } from '../controls';
 import { go, openPanel, type Env, type Model, type Result, type Settings } from '../model';
 import { NEWS_KINDS, TELLS, type NewsKind, type Tell } from '../news';
 import type { Sign } from '../pictograms';
-import { SETTINGS_TABS, TIP_WAITS, type SettingsTab } from '../settings';
+import { FPS, SETTINGS_TABS, SIZES, TIP_WAITS, type SettingsTab } from '../settings';
 import { h, type Kid, type VNode } from '../vnode';
 import { cap } from '../words';
 import { oneStepBack } from './menus';
@@ -41,8 +41,11 @@ export function settingsScreen(env: Env, m: Model, on: string | null): VNode {
         ...part('News during the game', ...NEWS_KINDS.map((k) => choose(NEWS[k], `tell:${k}`, TELLS.map((value) => ({ value, word: TELL[value], ...(value === 'pause' ? { hint: 'The game pauses only when you play alone.' } : {}) })), s.tell[k], (v) => ({ tell: { ...s.tell, [k]: v } })))),
       ];
       case 'display': return [
-        choose('Text size', 'text', [{ value: false, word: 'Normal' }, { value: true, word: 'Large' }], s.largeText, (largeText) => ({ largeText })),
+        choose('Size of the interface', 'size', SIZES.map((value, n) => ({ value, word: ['Small', 'Normal', 'Large', 'Very large'][n]! })), s.size, (size) => ({ size })),
+        typeof env.full === 'boolean' ? line('Window', (at) => picks('Window', [{ value: true, word: 'Full screen', hint: 'F11 changes it too.' }, { value: false, word: 'Window', hint: 'F11 changes it too.' }], env.full as boolean, { id: 'full', x: 0, y: at }, (mm, v) => ({ model: mm, effects: [{ type: 'full', on: v }], sound: 'move' }), on)) : null,
         s.quality === null ? null : choose('Map quality', 'quality', (['low', 'medium', 'high'] as const).map((value) => ({ value, word: cap(value), hint: 'Lower it if the map stutters.' })), s.quality, (quality) => ({ quality })),
+        s.quality === null ? null : switched('Shadows', 'shadows', s.shadows, (shadows) => ({ shadows }), 'Turn them off if the map stutters.'),
+        choose('Pictures a second', 'fps', FPS.map((value) => ({ value, word: value === 0 ? 'As the screen' : `Up to ${value}` })), s.fps, (fps) => ({ fps }), 'Fewer keep the computer cooler.'),
       ];
       case 'sound': return [volume('Volume', 'master'), volume('Music', 'score'), volume('Sound effects', 'effects'),
         switched('Mute in the background', 'hush', s.hush, (hush) => ({ hush }), 'While another window is in front.')];

@@ -110,7 +110,7 @@ describe('what the tooltips say', () => {
     for (const screen of ['title', 'new', 'scenarios', 'solo', 'settings', 'saves', 'lobby'] as Screen[]) { const p = new Player(null, null, null, screen); readAll(p.env, p.model, screen, new Set()); }
     // The map's quality is known only where a map is drawn.
     const p = new Player(null, null, null, 'settings');
-    for (const tab of SETTINGS_TABS) readAll(p.env, { ...p.model, tab, settings: { ...p.model.settings, quality: 'high' } }, `settings ${tab}`, new Set());
+    for (const tab of SETTINGS_TABS) readAll({ ...p.env, full: false }, { ...p.model, tab, settings: { ...p.model.settings, quality: 'high' } }, `settings ${tab}`, new Set());
     expect([...mute].filter((id) => !LEFT_OUT.test(id)).sort()).toEqual([]);
   });
   it('with no entry that nothing opens', () => {

@@ -65,7 +65,14 @@ for (const type of ['keydown', 'mouseup'] as const) window.addEventListener(type
 const padPressed = (): boolean => navigator.getGamepads().some((pad) => pad?.buttons.some((b) => b.pressed));
 
 let last = performance.now();
+/** When the next picture is due, where the player wants fewer than the screen shows. */
+let due = 0;
 function loop(now: number): void {
+  if (!loading && ui.fps > 0) {
+    // A picture that comes a hair early counts, or half of them would be lost.
+    if (now < due - 2) { requestAnimationFrame(loop); return; }
+    due = Math.max(due + 1000 / ui.fps, now);
+  }
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   if (loading) {

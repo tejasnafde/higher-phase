@@ -155,6 +155,7 @@ function startUpdater() {
   // The updater itself says no when it has asked a short while ago.
   setInterval(() => up && void updater.check(), LOOK_AGAIN);
 }
+const tellFull = () => win?.webContents.send('full', win.isFullScreen());
 const tellUpdate = () => up && win?.webContents.send('update', updater.waiting?.how ?? null);
 
 /** Shows a game from its beginning. */
@@ -210,7 +211,11 @@ const HEARD = {
     const instead = updater.good();
     if (instead) win?.webContents.send('say', `Version ${instead} did not start. This is ${game.version}, the last one that worked.`);
     tellUpdate();
+    tellFull();
     void updater.check();
+  },
+  full: (wish) => {
+    if (typeof wish?.on === 'boolean' && win && win.isFullScreen() !== wish.on) win.setFullScreen(wish.on);
   },
   playing: ({ on }) => {
     updater.pause(on);
@@ -340,8 +345,8 @@ function createWindow() {
     if (report) void saveReport();
     else win.setFullScreen(!win.isFullScreen());
   });
-  win.on('enter-full-screen', () => remember(true));
-  win.on('leave-full-screen', () => remember(false));
+  win.on('enter-full-screen', () => (remember(true), tellFull()));
+  win.on('leave-full-screen', () => (remember(false), tellFull()));
 
   // An error in the frame loop would come back with every frame, so each one is written three times at most.
   const seen = new Map();

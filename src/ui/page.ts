@@ -205,7 +205,7 @@ export function buildPage(env: Env, m: Model): Page {
     const focus = foci.find((f) => f.id === on) ?? null;
     const say = framed ? null : m.notice ?? env.problem ?? focus?.hint ?? null;
     const list = m.panels[m.panels.length - 1]?.kind === 'build';
-    const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${framed && m.screen !== 'map' && (BESIDE as readonly string[]).includes(m.screen) ? 'beside' : ''} ${m.shown ? 'peek' : ''}` },
+    const root = h('div.ui', { style: `--size:${m.settings.size}`, class: `${m.settings.size > 1 ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${framed && m.screen !== 'map' && (BESIDE as readonly string[]).includes(m.screen) ? 'beside' : ''} ${m.shown ? 'peek' : ''}` },
       ...(framed ? parts(focus) : first), top ? h(list ? 'div.leaf.low' : 'div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m), note);
     const at = map ? marked(env as Game, m) : null;
     if (at !== null) mark(root, at);

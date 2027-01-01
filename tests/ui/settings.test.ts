@@ -29,14 +29,14 @@ describe('the tabs', () => {
   });
   it('are put back one at a time, after one question', () => {
     const p = new Player(null, null, null, 'settings');
-    p.model = { ...p.model, tab: 'sound', settings: { ...DEFAULTS, master: 1, effects: 0, largeText: true } };
+    p.model = { ...p.model, tab: 'sound', settings: { ...DEFAULTS, master: 1, effects: 0, size: 1.3 } };
     p.press('reset');
     // The safe answer is lit first, here and in the menu.
     expect(p.page.on?.id).toBe('stay');
     p.press('stay');
     expect(p.model.settings.master).toBe(1);
     p.press('reset').press('sure');
-    expect(p.model.settings).toEqual({ ...DEFAULTS, largeText: true });
+    expect(p.model.settings).toEqual({ ...DEFAULTS, size: 1.3 });
     expect(p.model.panels).toEqual([]);
     expect(p.effects.at(-1)).toMatchObject({ type: 'settings', settings: { master: 8 } });
   });
@@ -47,6 +47,13 @@ describe('the tabs', () => {
   });
 });
 
+it('offers the window only in a game that has one, and keeps nothing of it itself', () => {
+  const at = (full: boolean | null): Player => { const p = new Player(null, null, null, 'settings', { full }); p.model = { ...p.model, tab: 'display' }; return p; };
+  expect(ids(at(null))).not.toContain('full:0');
+  expect(at(false).press('full:0').effects).toEqual([{ type: 'full', on: true }]);
+  expect(at(true).press('full:1').effects).toEqual([{ type: 'full', on: false }]);
+});
+
 describe('what was kept', () => {
   it('is read part by part, also inside the news', () => {
     expect(readEach({ tell: { line: 'pause', weather: 'loud' }, master: 11, stillness: true })).toEqual({ tell: { ...DEFAULTS.tell, line: 'pause' }, stillness: true });
@@ -54,7 +61,7 @@ describe('what was kept', () => {
   });
   it('from before the tabs is carried over', () => {
     expect(readEach({ master: 3, score: 0, effects: 10, largeText: true, stillness: true, quality: 'low', adviser: { done: true, heard: [] }, name: 'Asha' }))
-      .toMatchObject({ master: 3, score: 0, effects: 10, stillness: true, quality: 'low', adviser: { done: true } });
+      .toMatchObject({ size: 1.15, master: 3, score: 0, effects: 10, stillness: true, quality: 'low', adviser: { done: true } });
   });
 });
 

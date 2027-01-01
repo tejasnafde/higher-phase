@@ -256,6 +256,18 @@ export class Stage {
     this.pace.reset();
     this.expose();
   }
+  private sunlit = true;
+  /** The sun's maps are as they are now and hold nothing: what stands without shadows reads as lit. */
+  private bare = false;
+  /** Milliseconds that a picture takes longer than at sixty a second because the player wants fewer. */
+  private slack = 0;
+  setDetail({ shadows, fps }: { shadows: boolean; fps: number }): void {
+    this.slack = fps > 0 ? Math.max(0, 1000 / fps - 1000 / 60) : 0;
+    if (shadows === this.sunlit) return;
+    this.sunlit = shadows;
+    this.bare = false;
+    for (const s of this.shadows) s.stale = true;
+  }
   /** Draws at a grade for a while without anybody having picked it: to have it ready. */
   tryAt(level: RenderQuality): void { this.quality = level; this.expose(); }
   /** Gives the sun's maps something to be read from before the first picture: a shader that reads a map which is not there yet is not drawn at all. */
@@ -303,7 +315,7 @@ export class Stage {
   emptied = false;
   /** Takes the time of a frame. What is too slow at medium with the fewest pixels goes on at low, until the player picks a grade again: to and fro would be worse than either. */
   keep(ms: number): void {
-    this.pace.feed(ms);
+    this.pace.feed(Math.max(1, ms - this.slack));
     if (this.quality !== 'medium' || !this.pace.beaten) return;
     this.quality = 'low';
     this.pace.reset();
@@ -335,6 +347,7 @@ export class Stage {
     this.live?.depthTexture?.dispose();
     this.live?.dispose();
     this.live = shadowTarget(grade.shadow);
+    this.bare = false;
     this.held = false;
     const u = this.light.uniforms;
     (u.uShadow1 as { value: Texture | null }).value = this.shadows[1].target.depthTexture;
@@ -494,7 +507,9 @@ export class Stage {
     const { film, corners, renderer } = this;
     if (!film || !corners) return;
     renderer.info.reset();
-    if (!this.without.has('shadow')) this.castShadows();
+    // New maps come with every new size and grade, and one that was never written to would leave the whole map undrawn.
+    if (!this.sunlit) { if (!this.bare) this.prime(); this.bare = true; }
+    else if (!this.without.has('shadow')) this.castShadows();
     const share = this.pace.share;
     const w = Math.max(1, Math.round(film.width * share));
     const h = Math.max(1, Math.round(film.height * share));

@@ -41,6 +41,8 @@ export interface GameRenderer {
   readonly quality?: RenderQuality;
   /** Sets the level; it takes effect with the next frame. */
   setQuality?(level: RenderQuality): void;
+  /** What the player sets apart from the level. `fps` is the most pictures a second, or 0, so that fewer of them are not taken for a slow machine. */
+  setDetail?(detail: { shadows: boolean; fps: number }): void;
   /** How far the map has got with loading, from 0 to 1. Below 1 `update` goes on loading and draws nothing. Missing in the stub and in tests, which need no loading. */
   readonly loaded?: number;
   /** Fits a new size, in CSS pixels. */

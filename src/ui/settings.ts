@@ -13,16 +13,21 @@ export type SettingsTab = typeof SETTINGS_TABS[number];
 /** Seconds the pointer rests before a tooltip opens. */
 export const TIP_WAITS: readonly number[] = [0.15, 0.35, 1];
 
+/** How large everything of the interface is drawn. */
+export const SIZES: readonly number[] = [0.9, 1, 1.15, 1.3];
+/** The most pictures a second; 0 is as many as the screen shows. */
+export const FPS: readonly number[] = [30, 60, 0];
+
 /** Quality is null where the map has no levels. */
 export const DEFAULTS: Settings = {
   autosave: 'round', keepSaves: 3, adviser: { done: false, heard: [] }, tell: { line: 'show', weather: 'show', harvest: 'show', request: 'show', forecast: 'show' },
-  largeText: false, quality: null,
+  size: 1, quality: null, shadows: true, fps: 0,
   master: 8, score: 8, effects: 8, hush: false,
   stillness: false, tipWait: 0.35,
 };
 const OF_TAB: Record<SettingsTab, readonly (keyof Settings)[]> = {
   game: ['autosave', 'keepSaves', 'adviser', 'tell'],
-  display: ['largeText', 'quality'],
+  display: ['size', 'quality', 'shadows', 'fps'],
   sound: ['master', 'score', 'effects', 'hush'],
   access: ['stillness', 'tipWait'],
 };
@@ -44,7 +49,7 @@ const READ: { [K in keyof Settings]: (v: unknown) => Settings[K] | undefined } =
   autosave: among(SAVE_EVERY), keepSaves: among(KEEP),
   adviser: (v) => (typeof v !== 'object' || v === null ? undefined : { done: bag(v)['done'] === true, heard: Array.isArray(bag(v)['heard']) ? (bag(v)['heard'] as unknown[]).filter((k): k is StepKey => typeof k === 'string' && Object.hasOwn(STEPS, k)) : [] }),
   tell: (v) => (typeof v !== 'object' || v === null ? undefined : Object.fromEntries(NEWS_KINDS.map((k) => [k, among(TELLS)(bag(v)[k]) ?? DEFAULTS.tell[k]])) as Settings['tell']),
-  largeText: yes, quality: among(LEVELS),
+  size: among(SIZES), quality: among(LEVELS), shadows: yes, fps: among(FPS),
   master: whole(0, 10), score: whole(0, 10), effects: whole(0, 10), hush: yes,
   stillness: yes, tipWait: among(TIP_WAITS),
 };
@@ -52,5 +57,7 @@ export function readEach(raw: unknown): Partial<Settings> {
   const all = bag(raw);
   const out: Record<string, unknown> = {};
   for (const k of Object.keys(READ) as (keyof Settings)[]) { const v = READ[k](all[k]); if (v !== undefined) out[k] = v; }
+  // Before there were steps there was one larger size.
+  if (out['size'] === undefined && all['largeText'] === true) out['size'] = 1.15;
   return out as Partial<Settings>;
 }

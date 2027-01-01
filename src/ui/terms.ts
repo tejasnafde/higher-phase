@@ -114,7 +114,9 @@ export const TERMS = {
 
   // Settings.
   sound: { title: 'Sound', what: 'Volume sets how loud everything is. The other two set music and sound effects on their own.' },
-  'text-size': { title: 'Text size', what: 'Makes all text larger, in tables, on the map and in these notes.' },
+  'text-size': { title: 'Size of the interface', what: 'Makes all text, signs and buttons smaller or larger. The map itself stays as it is.' },
+  frames: { title: 'Pictures a second', what: 'The most pictures the game draws in a second. Fewer make the map move less smoothly and use less power.' },
+  window: { title: 'Window', what: 'Whether the game fills the whole screen. It opens the next time as you left it.' },
   animation: { title: 'Animation', what: 'Off stops the wind on the map and the sliding of panels. Nothing else changes.' },
   autosave: { title: 'Automatic saves', what: 'The game writes a save on this computer when a round or a year begins, and when you leave. With friends, the host\'s computer does it.', then: 'Load shows them apart from the saves you made.' },
   news: { title: 'News during the game', what: 'A short line at the foot of the screen says what has just happened. What needs attention stays listed on the map whatever you choose here.' },

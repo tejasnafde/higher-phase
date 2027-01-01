@@ -85,6 +85,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const applySettings = (s: Settings): void => {
     for (const part of ['master', 'score', 'effects'] as const) deps.audio.setVolume(part, part === 'master' && s.hush && behind ? 0 : s[part] / 10);
     if (s.quality !== null) deps.renderer.setQuality?.(s.quality);
+    deps.renderer.setDetail?.({ shadows: s.shadows, fps: s.fps });
   };
   applySettings(model.settings);
   let written = { settings: model.settings, name: model.setup.name };
@@ -130,7 +131,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   let strips: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
 
   // Only the packaged game has a shell around it.
-  const { shell } = window as { shell?: { update(): keyof typeof UPDATE | null; onUpdate(fn: () => void): void; restart(): void } };
+  const { shell } = window as { shell?: { update(): keyof typeof UPDATE | null; onUpdate(fn: () => void): void; restart(): void; full?(): boolean | null; setFull?(on: boolean): void } };
   const news = (): string | null => { const how = shell?.update(); return how ? UPDATE[how] : null; };
   shell?.onUpdate(() => { dirty = true; });
 
@@ -187,7 +188,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim, asker,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
-    saves: rows, problem, update: news(), waitingFor, alone: session?.role === 'offline', loses: () => frame !== null && session !== null && autosaver.loses(frame, session, model.settings.autosave), hit, tipAt, seen, cursor, pinWidths,
+    saves: rows, problem, update: news(), full: shell?.full?.() ?? null, waitingFor, alone: session?.role === 'offline', loses: () => frame !== null && session !== null && autosaver.loses(frame, session, model.settings.autosave), hit, tipAt, seen, cursor, pinWidths,
     pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
     project: (t) => deps.renderer.project(t), projectCell: (g, x, y) => deps.renderer.projectCell?.(g, x, y) ?? null, bearing: (t) => deps.renderer.bearing?.(t) ?? null,
     ground: deps.renderer.camera?.ground ?? null,
@@ -284,6 +285,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       case 'quit': closing(); session = null; frame = null; problem = null; waitingFor = []; deps.onQuit(); break;
       case 'shut': window.close(); break;
       case 'update': shell?.restart(); break;
+      case 'full': shell?.setFull?.(e.on); break;
     }
   }
 
@@ -403,7 +405,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const layerOf = (e: Env): VNode => {
     const byHand = input.device === 'mouse';
     const card = secretary(e, model, byHand);
-    return h('div.ui.layer', { class: `${model.settings.largeText ? 'large' : ''} ${model.settings.stillness ? 'still' : ''}` }, card ? [h('i.ring', { 'data-at': card.at }), card.root] : null, ...tipViews(e, model, page?.all ?? [], byHand));
+    return h('div.ui.layer', { style: `--size:${model.settings.size}`, class: `${model.settings.size > 1 ? 'large' : ''} ${model.settings.stillness ? 'still' : ''}` }, card ? [h('i.ring', { 'data-at': card.at }), card.root] : null, ...tipViews(e, model, page?.all ?? [], byHand));
   };
   /** Lays the tooltips and the adviser's card beside what they are about, and takes away those that have lost it. */
   function lie(): void {
@@ -594,6 +596,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       lie();
       tellInput();
     },
+    get fps() { return model.settings.fps; },
     get holds() { return session?.role === 'offline' && waits(model); },
     dispose() {
       disposed = true;
