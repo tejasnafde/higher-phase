@@ -1,9 +1,9 @@
 import { createAudio } from './audio';
 import { createInput } from './input';
 import { createNet } from './net';
+import { findOffered, OFFERED } from './offered';
 import { createRenderer } from './render';
 import type { Session } from './shared/net';
-import { findScenario, SCENARIOS } from './shared/scenarios';
 import { simApi } from './sim';
 import { openWorker } from './sim/worker-link';
 import { startup, type Opening } from './startup';
@@ -33,14 +33,14 @@ let session: Session | null = null;
 const simWorker = openWorker();
 
 const ui = createUi(uiRoot, {
-  net: createNet(simApi.createSim, findScenario, { engine: simWorker.engine }),
+  net: createNet(simApi.createSim, findOffered, { engine: simWorker.engine }),
   sim: simApi,
   asker: simWorker.asker,
   input,
   audio,
   renderer,
-  findScenario,
-  scenarioKeys: SCENARIOS.map((s) => s.key),
+  findScenario: findOffered,
+  scenarioKeys: OFFERED.map((s) => s.key),
   onSession(next) {
     session?.dispose();
     session = next;

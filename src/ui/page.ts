@@ -12,7 +12,7 @@ import { buildPanel, costLine, ghostCard, placePanel } from './views/build';
 import { amendPanel, congressSheet, draftPanel, linePanel, thesisPanel } from './views/congress';
 import { kitsSheet, techniquePanel } from './views/kits';
 import { legend } from './views/legend';
-import { endScreen, lobbyScreen, menuPanel, minutesSheet, savesScreen, settingsScreen, SHEET_NAMES, soloScreen, titleScreen } from './views/menus';
+import { endScreen, lobbyScreen, menuPanel, minutesSheet, newScreen, savesScreen, scenariosScreen, settingsScreen, SHEET_NAMES, soloScreen, titleScreen } from './views/menus';
 import { adopt, deskPanel, offerPanel, orderPanel, powerPanel, receiptPanel, shortagePanel, typingPanel } from './views/panels';
 import { cell } from './views/parts';
 import { planSheet } from './views/plan';
@@ -105,6 +105,8 @@ function targetName(env: Game, m: Model, t: Target): string {
 
 function sheet(env: Env, m: Model, on: string | null): VNode {
   if (m.screen === 'title') return titleScreen(env, m, on);
+  if (m.screen === 'new') return newScreen(env, m, on);
+  if (m.screen === 'scenarios') return scenariosScreen(env, m, on);
   if (m.screen === 'solo') return soloScreen(env, m, on);
   if (m.screen === 'lobby') return lobbyScreen(env, m, on);
   if (m.screen === 'saves') return savesScreen(env, m, on);

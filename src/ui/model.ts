@@ -22,7 +22,7 @@ import type { BuildingSpot, BuildingTypeDef, LinePlace, TrackSpot } from '../sha
 /** The full tables of a game, in the order they turn. They open from the strip; the map lies under them. */
 export const SHEETS = ['plan', 'timetable', 'weeks', 'kits', 'congress', 'minutes'] as const;
 export type Sheet = typeof SHEETS[number];
-export type Screen = 'title' | 'solo' | 'lobby' | 'saves' | 'settings' | 'map' | 'end' | Sheet;
+export type Screen = 'title' | 'new' | 'scenarios' | 'solo' | 'lobby' | 'saves' | 'settings' | 'map' | 'end' | Sheet;
 
 /** An entry of the build menu. */
 export type Menu = BuildingTypeDef['menu'];
@@ -93,7 +93,13 @@ export interface Model {
   /** The kit order open on the kits sheet. */
   kit: OrderId | null;
   settings: Settings;
-  setup: { scenario: number; seat: number; line: LineId | null; name: string; code: string };
+  setup: {
+    scenario: number; seat: number; line: LineId | null; name: string; code: string;
+    /** Whether the game that is being set up opens a room for friends. */
+    friends: boolean;
+    /** The screen the open room was entered from, where leaving it leads back to. */
+    door: 'title' | 'solo' | 'saves';
+  };
   selection: Target | null;
   /** The alert the cursor stands on, by its key. */
   alert: string | null;
@@ -115,7 +121,7 @@ export interface Model {
 /** What a step asks of the world outside the model. */
 export type Effect =
   | { type: 'playOffline'; scenarioKey: string; seat: SeatId; line: LineId | null }
-  | { type: 'host'; name: string; scenarioKey: string; save: number | null }
+  | { type: 'host'; name: string; scenarioKey: string; save: number | null; /** The place that was chosen before the room was opened. */ seat?: SeatId; line?: LineId | null }
   | { type: 'join'; code: string; name: string }
   | { type: 'resume'; save: number }
   | { type: 'save'; name: string }
@@ -141,7 +147,7 @@ export interface Result {
 }
 
 /** A save as the list shows it. */
-export interface SaveRow { name: string; scenario: string; seats: string }
+export interface SaveRow { name: string; scenario: string; seats: string; /** Made by another version of the game or of its scenario, or of a scenario that has left the game. It cannot be played. */ old?: boolean }
 
 /** Everything a page is built from beside the model. */
 export interface Env {
@@ -204,7 +210,7 @@ export function openingModel(seat: SeatId | null = null): Model {
     screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, radial: null,
     notice: null, news: [], asked: {}, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', tips: [], secretary: null, shown: null,
     settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null, adviser: { done: false, heard: [] } },
-    setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '' },
+    setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '', friends: false, door: 'title' },
   };
 }
 

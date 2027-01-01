@@ -1,6 +1,6 @@
 import type { InputContext } from '../shared/input';
 import { type Frame, type Lobby, NetError, type SaveFile, type Session, type SessionProblem } from '../shared/net';
-import type { SeatId } from '../shared/ids';
+import type { LineId, SeatId } from '../shared/ids';
 import type { CreateUi, GameUi } from '../shared/ui';
 import type { HighlightReason, Insets, ScreenPoint, Target, ViewState } from '../shared/view';
 import type { ShortageLink } from '../shared/state';
@@ -205,7 +205,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     stopLobby = [];
     lobby = null;
   }
-  function enter(l: Lobby): void {
+  function enter(l: Lobby, door: Model['setup']['door']): void {
     if (disposed) { l.leave(); return; }
     leaveLobby();
     lobby = l;
@@ -215,14 +215,20 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       l.onStart((s) => { leaveLobby(); begin(s); }),
       l.onError((p) => { leaveLobby(); fail(p); }),
     ];
-    model = { ...model, screen: 'lobby', panels: [], notice: null };
+    model = { ...model, screen: 'lobby', panels: [], notice: null, setup: { ...model.setup, door } };
     dirty = true;
   }
   /** The room opens later. If the player has gone on to something else by then, it is left again. */
-  function room(opening: Promise<Lobby>): void {
+  function room(opening: Promise<Lobby>, chosen: { seat?: SeatId; line?: LineId | null } = {}): void {
     const from = model.screen;
     problem = null;
-    opening.then((l) => { if (model.screen === from && session === null) enter(l); else l.leave(); }, failWith);
+    opening.then((l) => {
+      if (model.screen !== from || session !== null) { l.leave(); return; }
+      enter(l, from === 'solo' || from === 'saves' ? from : 'title');
+      // Who opens a room sits down in the place that was chosen on the way to it.
+      if (chosen.seat !== undefined) l.takeSeat(chosen.seat);
+      if (chosen.line != null) l.setLine(chosen.line);
+    }, failWith);
   }
   function run(e: Effect): void {
     switch (e.type) {
@@ -233,7 +239,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       }
       case 'host': {
         const save = e.save === null ? null : saves[e.save] ?? null;
-        room(deps.net.hostLobby(e.name, save?.replay.scenario.key ?? e.scenarioKey, save));
+        room(deps.net.hostLobby(e.name, save?.replay.scenario.key ?? e.scenarioKey, save), e);
         break;
       }
       case 'join': room(/[.:]/.test(e.code) ? deps.net.joinDirect(e.code, e.name) : deps.net.joinLobby(e.code, e.name)); break;

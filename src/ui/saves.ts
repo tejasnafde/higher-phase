@@ -1,4 +1,5 @@
 // Saves and settings on this machine. Storage can be missing or full; then the list is empty and saving says so.
+import { PROTOCOL_VERSION } from '../shared/constants';
 import type { FindScenario, SaveFile } from '../shared/net';
 import type { RenderQuality } from '../shared/render';
 import type { SaveRow, Settings } from './model';
@@ -40,7 +41,8 @@ export function writeSettings(settings: Settings, name: string): void {
 export const rowOf = (s: SaveFile, find: FindScenario): SaveRow => {
   const scenario = find(s.replay.scenario.key);
   return {
-    name: s.name, scenario: scenario?.title ?? s.replay.scenario.key,
+    name: s.name, scenario: scenario?.title ?? '',
     seats: s.replay.seats.filter((x) => !x.bot).map((x) => [x.name, scenario?.seats[x.seat]?.name].filter(Boolean).join(', ')).join('; '),
+    old: s.replay.protocol !== PROTOCOL_VERSION || scenario?.version !== s.replay.scenario.version,
   };
 };

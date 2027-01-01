@@ -18,7 +18,7 @@ import { MapPlayer } from './map-player';
 import { Player } from './player';
 
 /** Cells that say all there is to say in their own word or hint. */
-const LEFT_OUT = /^open$|^(solo|host|join|saves|settings|shut|update|scenario|name|letter|close|back|map|menu|table|save|leave|resume|erase|news|turn|again|where|place|minutes|key|space|delete|done|begin|ready|quit|room|code|copy|entry|cancel|show|how|why|rest)(:|$)/;
+const LEFT_OUT = /^open$|^(continue|new|campaign|scenarios|company|host|join|saves|settings|shut|update|scenario|name|letter|close|back|map|menu|table|save|leave|resume|erase|news|turn|again|where|place|minutes|key|space|delete|done|begin|ready|quit|room|code|copy|entry|cancel|show|how|why|rest)(:|$)/;
 
 const bad = /undefined|\bNaN\b|\[object|\bnull\b|infeasible|[\u2013\u2014\u2190-\u21ff\u2600-\u27bf]|\[\[|\]\]|\.\.| \.| ,/;
 const said = (t: { title: string; what: string; now: string[]; then: string | null; press: string | null }): string[] => [t.title, t.what, ...t.now, t.then ?? '', t.press ?? ''];
@@ -106,7 +106,7 @@ describe('what the tooltips say', () => {
     readAll(p.env, { ...p.model, selection: { kind: 'project', project: first.id }, panels: [{ kind: 'thing' }] }, 'two projects', new Set());
   });
   it('and nothing is left without a tooltip but what is named here', () => {
-    for (const screen of ['title', 'solo', 'settings', 'saves', 'lobby'] as Screen[]) { const p = new Player(null, null, null, screen); readAll(p.env, p.model, screen, new Set()); }
+    for (const screen of ['title', 'new', 'scenarios', 'solo', 'settings', 'saves', 'lobby'] as Screen[]) { const p = new Player(null, null, null, screen); readAll(p.env, p.model, screen, new Set()); }
     // The map's quality is known only where a map is drawn.
     const p = new Player(null, null, null, 'settings');
     readAll(p.env, { ...p.model, settings: { ...p.model.settings, quality: 'high' } }, 'settings', new Set());
