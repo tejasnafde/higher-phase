@@ -1,9 +1,9 @@
 # The campaign engine: tables and messages
 
-Printed by `node tools/engine-measure/layout.ts doc`. Do not edit by hand. The rules stand in `ENGINE.md`.
+Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`. Do not edit by hand. The rules stand in `ENGINE.md`.
 
 ## Tables
-73 tables, 2,295,507 whole numbers, 9.18 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. The script refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
+74 tables, 2,431,184 whole numbers, 9.72 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
 
 | Table | Owner | One row for each | Rows | Cells | Fields |
 |---|---|---|---|---|---|
@@ -19,16 +19,17 @@ Printed by `node tools/engine-measure/layout.ts doc`. Do not edit by hand. The r
 | field | Land | region | 315 | 3,780 | irrigated; dried rice; small; common; co-operative <= 1e9; will to sow <= 1000; herds; landless <= 1e9; bundle agreed 2w; bundle delivered 2w <= 2e12 |
 | ground | Ground | region | 315 | 3,150 | soil, wells, river store, cover, ice, in millionths x5 <= 1e6; remainders x5 <= 1e9 |
 | wood | Ground | region | 315 | 1,260 | hectares burnt, young, grown, old x4 <= 1e9 |
-| sky | Sky | world | 1 | 40 | carbon in the air since 2030, kg 2w; net of this year 2w; fuel dug, fuel burnt x2 2w <= 8e15; methane; haze; sea; veil <= 1e8; heat of the last 24 rounds x24 <= 1e8; remainders x4 <= 1e9 |
+| sky | Sky | world | 1 | 40 | carbon in the air since 2030, kg 2w signed; net of this year 2w signed; fuel dug, fuel burnt x2 2w <= 8e15; methane; haze; sea; veil <= 1e8; heat of the last 24 rounds x24 <= 1e8; remainders x4 <= 1e9 |
 | hot | Sky | region | 315 | 630 | minutes a day too hot to work outside, inside x2 <= 480 |
 | emitted | Sky | seat | 16 | 64 | kg this year by place, by final use x2 2w <= 8e15 |
 | power | Power | region | 315 | 4,725 | free noon and evening; made; used; refused, each noon and evening x8; lake; battery; battery room <= 2e9; restart fuel, kg <= 2e9 |
 | line | Power | region x 4 supplies over wires | 1,260 | 7,560 | from region; kind of station; noon; evening room, MWh; loss in thousandths; wires used as row <= 2e9 |
 | wire | Power | stretch | 1,024 | 3,072 | MWh a round in one hour; noon; evening booked <= 2e9 |
-| track | Transport | stretch | 1,024 | 16,384 | single or double; paths a round; repair; closed until; days; home region <= 2e9; sets; sets fit; sets coming; crews; berths <= 1e6; trips possible; trips reserved; trips left <= 1e6; tonnes booked out, back x2 <= 2e9 |
-| want | Transport | region x good | 5,040 | 15,120 | still wanted, kg 2w <= 2e12; since round <= 1e6 |
-| load | Transport | row | 12,288 | 258,048 | good; from; to; pin; rank; for whom; project or pledge; state; leg now; leaves it at tick; number of legs <= 2e9; kg 2w <= 2e12; way, 3 stretches in a cell x8 <= 1073741823 |
-| committed | Transport | region | 315 | 13,860 | this round's trips: minutes of 8 groups, reserved and charged x16 2w <= 2.7e13; noon, evening, water, reserved and charged x6 2w <= 2e12 |
+| track | Transport | stretch | 1,024 | 36,864 | single or double; paths a round; repair; closed until; days; home region <= 2e9; sets; sets fit; sets coming; crews; berths <= 1e6; trips possible; trips reserved; trips left <= 1e6; tonnes booked out, back x2; tonnes left out, back x2 <= 2e9; trips waiting, by supply x17 <= 1e6; days of its sets that the next round still owes <= 2e9 |
+| want | Transport | region x good | 5,040 | 30,240 | still wanted, kg 2w; still offered, kg 2w <= 2e12; since round; why it waits <= 1e6 |
+| load | Transport | row | 12,288 | 319,488 | good; from; to; pin; rank; for whom; project or pledge; state; leg now; leaves it at tick; number of legs; wanted since round <= 2e9; kg 2w; of these wanted 2w; of these on offer 2w <= 2e12; way, 3 stretches in a cell x8 <= 1073741823 |
+| committed | Transport | region | 315 | 27,720 | reserved for this round's trips: minutes of 8 groups, water, noon, evening, 3 kinds of station, 8 rooms on wires x22 2w; charged x22 2w <= 2.7e13 |
+| aside | Transport | region | 315 | 23,940 | what ranks 0 to 2 took at the last closing, of each thing x38 2w <= 2.7e13 |
 | age | People | region x group x year of age | 226,800 | 226,800 | persons at home here, each once <= 2e8 |
 | home | People | region x town, country | 630 | 3,150 | persons in sound, poor, endangered homes; empty places x4 <= 2e8 |
 | crew | People | region x kind x group x 4 ages | 322,560 | 322,560 | persons by their one main trade <= 2e8 |
@@ -70,16 +71,18 @@ Printed by `node tools/engine-measure/layout.ts doc`. Do not edit by hand. The r
 | word | Pledges | seat x seat | 256 | 512 | pledges kept, broken x2 <= 1e6 |
 | rule | Congress | rule | 64 | 64 | value <= 2e9 |
 | mandate | Congress | row | 512 | 4,608 | which; where; since; until; asked by; body that takes over; task; task done; how it ended <= 2e9 |
-| seat | Congress | seat | 16 | 240 | who plays it; line; votes; voted out until; ready; matters open; captured; takes part x8 <= 2e9 |
+| seat | Congress | seat | 16 | 128 | who plays it; line; votes; voted out until; ready; matters open; captured; takes part <= 2e9 |
 | ballot | Congress | row | 32 | 512 | draft: by whom; votes as bits; terms x14 <= 2e9 |
 | proof | Goals | region x group | 2,520 | 47,880 | this quarter: minutes worked 2w; adult-days 2w <= 2.7e13; longest trade over its limit, minutes 2w <= 2.7e13; persons unserved of six needs, food by month x8; adults; had a turn this year, each once <= 2e8; proposals decided; rounds recall was shut; quarters failed as bits <= 1e6 |
 | place | Goals | region | 315 | 4,725 | persons charged; in danger; in poor homes; living here; waiting over a year; forced; held; arms with a band; standing force <= 2e8; ground held; tasks an office settled; acts that compelled; powers open; powers ended wrongly this year; quarters failed as bits <= 1e6 |
-| past | Goals | region x soil, wells, cover | 945 | 6,615 | millionths at the opening and the last six year ends x7 <= 1e6 |
-| streak | Goals | world | 1 | 16 | heat now, and 20 rounds ago x2; veil used; rounds in a row of each way to lose x4; what is free, as bits; seats taking part; seats captured <= 2e9; net carbon of the year, kg 2w; people living 2w; opening people under restoration 2w <= 8e15 |
+| past | Goals | region x soil, wells, cover | 945 | 7,560 | millionths at the opening and the last six year ends x7 <= 1e6; opened damaged <= 1 |
+| streak | Goals | world | 1 | 20 | heat now, and 20 rounds ago x2; veil used; rounds in a row of each way to lose x4; what is free, as bits; founding seats; seats taking part; seats captured; an offer to return stands <= 2e9; net carbon of the year, kg 2w signed; people living 2w; opening people 2w; opening people under restoration 2w <= 8e15 |
 | goal | Goals | goal | 7 | 28 | quarters passed as bits; since; last broken; where <= 2e9 |
 | waited | Goals | region x group | 2,520 | 5,040 | minutes above four hours since round one 2w <= 5e15 |
 | start | Goals | region x group | 2,520 | 20,160 | each measure of life at the opening x8 <= 2e9 |
 | year | Goals | year | 40 | 2,560 | the yearly account x32 2w <= 8e15 |
+
+**Written by acts and ticks,** and so hashed again at every checkpoint: head, stock, ledger, kit, project, track, want, load, committed, away, use, unserved, choice, trust, loss, meeting, judged, mandate, card, pledge, word, rule, seat, ballot, power, sky, emitted.
 
 **Working room,** never saved: the claims of a closing, the worths and wishes of an opening, and one copy of the block as it stood at the last bot point.
 

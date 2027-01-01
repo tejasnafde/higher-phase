@@ -2,10 +2,9 @@ import { expect, it } from 'vitest';
 import { type Act, playActs } from '../../src/engine/acts';
 import { openTrips } from '../../src/engine/trip';
 import { CEMENT, COAL, STEEL } from '../../src/engine/world';
+import { orders } from './orders';
 import { lacks, start, stretch, want } from './trial';
 
-/** Every order of a list. */
-export const orders = <T>(list: T[]): T[][] => (list.length < 2 ? [list] : list.flatMap((x, i) => orders([...list.slice(0, i), ...list.slice(i + 1)]).map((rest) => [x, ...rest])));
 const KG = 1_000_000;
 
 it('T9: A wants X, B sends first and wants Y, C wants both. A gets X, C is refused whole, B gets Y, whatever the order and the lobby', () => {

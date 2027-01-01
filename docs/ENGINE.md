@@ -1,6 +1,6 @@
 # The campaign engine: design
 
-**Status: third version, 2027-01-02, after two attacks in `research/28-engine-review.md`. The design step 0 is built from. No engine code exists yet.** It turns `CAMPAIGN.md` into one model that can be built and timed.
+**Status: third version, 2027-01-02, after two attacks in `research/28-engine-review.md`, corrected where building step 0 in `src/engine` showed a fault (section 13).** It turns `CAMPAIGN.md` into one model that can be built and timed.
 It overtakes that file's "build nothing before the third round of the toy world" (owner: "core engine performance and accuracy and logic first";
 "everything needs to interact so we need to have the systems designed in sync"). Section 12 says what was done with each finding.
 
@@ -10,7 +10,7 @@ of politics, habit and trust are invented. A figure without a mark inside a form
 
 ## The design in ten lines
 1. One world of 315 regions, 160 rounds of a quarter year, from 2030 to the end of 2069. One state, no second model for any screen or scenario.
-2. Twenty systems share 73 tables of whole numbers in one block of 9.2 MB. Each table has one writer. Everybody else sends it a message.
+2. Twenty systems share 74 tables of whole numbers in one block of 9.7 MB. Each table has one writer. Everybody else sends it a message.
 3. **Ask, grant, run, post.** All claims on scarce things are heard together. Only a complete, granted claim runs. Everything is booked once.
 4. A round has one closing turn and one opening turn, each worked whole. Between them lies the open play. Nothing is ever half done in a save.
 5. What is made in a round can be used in the next. Current is made inside the claim that uses it. A trip is paid for whole before it leaves.
@@ -59,7 +59,7 @@ plain chips, fine chips, medicine, rail shops, ports, computing halls, robot wor
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 73 tables, 2,295,507 whole numbers, 9.18 MB (`layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 74 tables, 2,431,184 whole numbers, 9.72 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
@@ -71,7 +71,7 @@ small, slower and with more hands, or large. A line is one unit of plant, and it
 | Ground | `ground`, `wood` |
 | Sky | `sky`, `hot`, `emitted` |
 | Power | `power`, `line`, `wire` |
-| Transport | `track`, `want`, `load`, `committed` |
+| Transport | `track`, `want`, `load`, `committed`, `aside` |
 | People | `age`, `home`, `crew`, `study`, `away`, `move`, `peopleRest` |
 | Hours | `use`, `base`, `freed` |
 | Needs | `unserved`, `paid` |
@@ -273,7 +273,7 @@ The class fixes who makes it when, who uses it when, what a refusal means and ho
 3. **All acts of a turn stand in one order.** The key is: rank, need per head, a throw keyed by *seat name, the act's own number and the round*, and then the seat's name and the act's number. The lower throw goes first. It is one total order for the turn, whatever the acts have in common, so it cannot run in a circle, and the place in the lobby plays no part. Acts of one seat that depend on each other are sent as **one joint act**. It has one key, with the rank of its least urgent part, and it happens whole or not at all.
 4. **There is no half-finished opening.** Closing is one turn and opening is the next. A save may fall between them, and everything that crosses stands in the block.
 5. **A load knows its way.** Its row keeps the stretches, up to 24, the leg it is on and the tick it leaves that leg. A washed-out stretch stops the loads that have it before them, and no others. A longer way is booked as two loads.
-6. **The hash** is a hash of the tables' hashes. Closing, opening, save and load work all of them. At the checkpoints between (every 25 turns, as today) only the 23 tables that acts and ticks can write are worked again, `head` and `stock` among them. *Checked* (`round.ts`): after a change in every one of them the parts give the full hash. In tests every checkpoint is also worked in full.
+6. **The hash** is a hash of the tables' hashes. Closing, opening, save and load work all of them. At the checkpoints between (every 25 turns, as today) only the 27 tables that acts and ticks can write are worked again (`PLAY` in `layout.ts`), `head` and `stock` among them. *Checked* (`hash.test.ts`): after a change in every one of them the parts give the full hash. In tests every checkpoint is also worked in full.
 7. **Bots act at fixed points:** ticks 150, 300, 450 and 600. After the opening and after the first three of these, when the acts of that turn are done, every peer keeps a copy of the block (0.3 ms). The host's second worker thinks from that copy, and its acts are due in the turn that reaches the next point. If they are late, the host waits there. The log holds what they did, so guests and replays never ask a bot. **No turn passes more than one point:** "ready" and high speed run up to the next point and go on in the next turn. Ready counts only in play.
 8. **A save is the copy from the last point, and the turns since.** Loading restores the copy, starts the bots' job from it, and plays the turns since. A new host has the same copy and does the same. So the bots' picture is rebuilt and not replaced. `snapshot` returns both as one row of bytes, `restore` takes them, and `hash` gives today's number. A player's "what if" shows the turn it was made for, and is thrown away when an act has changed what it rests on. Neither may see hidden stocks, the hidden draw or a coming throw.
 9. **Joining** sends those bytes packed, and not as base64 inside JSON, which would add a third.
@@ -690,3 +690,18 @@ Left for later on purpose: wiring into `src/net` and `src/main.ts`, which have o
 | 5 | Evidence | Open powers and wrong endings; different people, each once a year | 9.1 |
 
 *Also taken in:* timely before near, both legs of a trip, the standing queue, food by the month. *Refused:* nothing. *Not exact:* timely coverage in crowded worlds (5 T). *Left to step 1 as tests:* exact zero at 315 regions, shared bridges, the hash by parts, the harder gate.
+
+## 13. What step 0 found wrong, and what was done
+Building showed these. Each was repaired in the smallest way that keeps the rule as it is written.
+
+| Found | Done |
+|---|---|
+| **Net carbon could not fall below nought.** The most of a field was given and no least, so a year that wins (-1 kg) could not be stored | Three fields are marked "signed". All others stop the engine below nought |
+| **What ranks 0 to 2 took last round stood nowhere,** though the opening needs it after a save (section 4, trips) | A table `aside`, written by the closing and read by the opening |
+| **`committed` had no place for the lines of a station or for room on a wire,** so a trip and a claim could spend the same line | It holds all 22 things that pass with the round, reserved and charged |
+| **What a place still offers stood nowhere,** so the second booking and the standing queue could not know it without looking into the yard | `want` also keeps what is still offered, and why a want waits |
+| **A load pushed out of its train could not go back to its old place in the queue** | `load` keeps since when it was wanted, how much of it was wanted and how much was on offer |
+| **Which supply would pay for a trip was not kept,** so it could not be given back exactly | `track` counts its waiting trips by supply: eight at home, the restart fuel, eight at the other end |
+| **Losing needs the number of founding seats, the opening people and whether an offer to return stands.** None of them was evidence | Fields of `streak` |
+| **"Opened damaged" had no meaning a program could test** | A mark in `past`, set by the opening data. Who is marked is for step 2. *For the owner to confirm* |
+| `use`, `trust`, `loss` and `emitted` can be written in play and were not in the list of tables hashed again | The list has 27 tables |

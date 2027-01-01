@@ -10,7 +10,7 @@ const place = (): PlaceRow => ({
 const past = (): PastRow[] => Array.from({ length: 300 }, (_, i) => ({ opening: 500_000, ends: i < 200 ? [600_000, 0, 0, 0, 0, 600_000] : [500_000, 0, 0, 0, 0, 500_000], damaged: true }));
 /** The last quarter of a year in which everything is true, each thing at its very edge. */
 const good = (): Evidence => ({
-  quarter: 3, year: 20, groups: [group(), { ...group(), minutes: 16_200_000 }], places: [place()], past: past(),
+  quarter: 3, year: 20, groups: [group(), { ...group(), minutes: 16_200_001 }], places: [place()], past: past(),
   world: { heat: 1_663_000, heatBefore: 1_691_000, veil: 0, free: 63, founding: 10, takingPart: 10, captured: 0, offer: true, net: -1, living: 1000, openingPeople: 1000, captive: 0 },
 });
 const threePassed = (): Standing => ({ passed: [7, 7, 7, 7, 7, 7, 7], hungry: 0, restored: 0, apart: 0 });
@@ -101,7 +101,8 @@ describe('the edges of a year', () => {
   it('passes an empty group, and compares days without rounding', () => {
     expect(run((e) => { e.groups.push({ ...group(), minutes: 0, adultDays: 0, adults: 0, hadTurn: 0, decided: 0 }); }).won).toBe(true);
     // 240 and 180 minutes: exactly an hour apart. One minute less for the whole group, and they are further.
-    expect(run((e) => { e.groups[1]!.minutes -= 1; }).breaches.map((b) => b.goal)).toEqual([3]);
+    expect(run((e) => { e.groups[1]!.minutes = 16_200_000; }).won).toBe(true);
+    expect(run((e) => { e.groups[1]!.minutes = 16_199_999; }).breaches.map((b) => b.goal)).toEqual([3]);
   });
   it('finds the longest trade to the minute', () => {
     // 10 fitters, 90 days: 120 paid minutes beside 120 unpaid ones for each of 1,000 adults.
