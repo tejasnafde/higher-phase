@@ -1,0 +1,329 @@
+// A round: one opening, the play, one closing (ENGINE.md section 4). Step 0 has none of the twenty systems. Works, blows and needs are rows set by hand in
+// the fixed data, and they go through the same phases, messages and postings as the systems will.
+import { add, at, type Block, type Col, col, cols, put } from './block';
+import { judge, type Evidence, type GroupRow, GOALS, type PastRow, type PlaceRow, type Standing } from './goals';
+import { asksOf, type Claim, grantAll } from './grant';
+import { SIZE } from './layout';
+import { balance, kind, Mail, openLedger, Postings } from './post';
+import { advanceLoads, bookWants, freeStock, needOf, onHand, openTrips, shut, TICKS, DAYS } from './trip';
+import { FOR_CLAIMS, keyOf, mix } from './throws';
+import { split, Stop } from './whole';
+import { COAL, EVENING, type Game, GOODS, GRAIN, NOON, openBlock, PASSING, peopleOf, THINGS, type World } from './world';
+
+const { R, G, C, W, A } = SIZE;
+const GROWN = 15;
+/** Ticks of play at which something happens everywhere: bread for a month, and the second booking. */
+const MONTH = 200, SECOND_BOOKING = 300;
+
+const M = {
+  inputs: kind('W', 'S', 'ask', 'inputs of a recipe'), made: kind('W', 'S', 'post', 'goods made'), byHand: kind('N', 'H', 'ask', 'work by hand for what failed'),
+  bread: kind('N', 'S', 'ask', 'food of the third month, household goods, medicine'), breadNow: kind('N', 'S', 'tick', 'food of the first and second month'),
+  lost: kind('V', 'S', 'blow', 'goods lost'), washedOut: kind('V', 'T', 'blow', 'track washed out'), wants: kind('C', 'T', 'plan', 'wants and surpluses'),
+  hungry: kind('N', 'Z', 'word', 'persons unserved, persons charged'), day: kind('H', 'Z', 'word', 'minutes worked, adult-days, longest trade'), living: kind('P', 'Z', 'word', 'homes, wishes to move, forced, held'),
+};
+const ROUND = col('head', 'round'), TICK = col('head', 'tick'), SEED = col('head', 'seed'), WON = col('head', 'won in round'), LOST = col('head', 'lost in round');
+const YARD = col('stock', 'in the yard'), KEPT = col('stock', 'kept back and left out of the books'), RESERVE = col('stock', 'reserve, for rank 1 alone'), PROMISED = col('stock', 'promised to a load, pledge or site');
+const RESTART = col('power', 'restart fuel, kg'), ASIDE = cols('aside', 'what ranks 0 to 2 took at the last closing, of each thing');
+const BOOKS = cols('books', 'stock of 16 goods'), BOOKS_OF = col('books', 'round they are of');
+const WANTED = col('want', 'still wanted, kg'), OFFERED = col('want', 'still offered, kg'), SINCE = col('want', 'since round'), WHY = col('want', 'why it waits');
+const RAN = { units: col('ran', 'line-days run'), refused: col('ran', 'what refused the rest'), waited: col('ran', 'rounds it has waited') };
+const USE = cols('use', 'minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest');
+const HUNGRY = cols('unserved', 'persons without food in month 1, 2, 3');
+const LOAD = { state: col('load', 'state'), to: col('load', 'to'), good: col('load', 'good'), kg: col('load', 'kg') };
+const AGE = col('age', 'persons at home here, each once');
+
+export function newGame(world: World, seed: number): Game {
+  return { block: openBlock(world, seed), world, mail: new Mail(), postings: new Postings(), events: [], freed: false };
+}
+
+const clear = (block: Block, c: Col): void => { block.cells.fill(0, c.low, c.low + c.rows); if (c.high >= 0) block.cells.fill(0, c.high, c.high + c.rows); };
+
+// ---- The opening
+
+export function opening(game: Game): void {
+  const { block, world, mail } = game, round = at(block, ROUND, 0);
+  game.postings = new Postings();
+  openLedger(block);
+  openTrips(game);
+  for (const c of [...USE, ...HUNGRY]) clear(block, c);
+
+  mail.enter('Blows');
+  world.blows.forEach((b, i) => { if (b.round === round) mail.send('stretch' in b ? M.washedOut : M.lost, i, 'stretch' in b ? b.rounds : b.kg); });
+  for (const m of mail.waiting(M.lost)) {
+    const b = world.blows[mail.use(m).row] as { region: number; good: number }, row = b.region * G + b.good;
+    // Taken as far as the thing is there.
+    const kg = Math.min(m.amount, at(block, YARD, row) - at(block, PROMISED, row));
+    game.postings.book(block, `V ${m.row} ${round}`, b.good, { at: 'yard', row: b.region }, { at: 'lost' }, kg);
+    for (const c of [RESERVE, KEPT]) put(block, c, row, Math.min(at(block, c, row), at(block, YARD, row)));
+    game.events.push({ type: 'lost', at: world.places[b.region]!, good: b.good, kg });
+  }
+  for (const m of mail.waiting(M.washedOut)) shut(game, (world.blows[mail.use(m).row] as { stretch: number }).stretch, (round + m.amount) * TICKS);
+
+  mail.enter('Books');
+  world.regions.forEach((_, r) => {
+    for (let good = 0; good < G; good++) put(block, BOOKS[good]!, r, at(block, YARD, r * G + good) - at(block, KEPT, r * G + good));
+    put(block, BOOKS_OF, r, round);
+  });
+
+  // From here planning reads only the books.
+  mail.enter('Choose');
+  const need = needs(game), coming = onTheWay(block);
+  world.regions.forEach((_, r) => {
+    for (let good = 0; good < G; good++) {
+      const row = r * G + good, over = at(block, BOOKS[good]!, r) - at(block, RESERVE, row) - need[row]!;
+      if (over !== 0) mail.send(M.wants, row, over > 0 ? over : Math.min(0, over + coming[row]!));
+    }
+  });
+  mail.enter('Settle');
+  mail.enter('Book');
+  const open = world.regions.flatMap((_, r) => Array.from({ length: G }, (_x, good) => (at(block, WANTED, r * G + good) > 0 ? at(block, SINCE, r * G + good) : 0)));
+  for (const c of [WANTED, OFFERED, SINCE, WHY]) clear(block, c);
+  for (const m of mail.waiting(M.wants)) {
+    const { row, amount } = mail.use(m);
+    put(block, amount > 0 ? OFFERED : WANTED, row, Math.abs(amount));
+    // Rounds count from one here, so that nought is "nothing is wanted". A want that stood open keeps its place.
+    if (amount < 0) put(block, SINCE, row, open[row] || round + 1);
+  }
+  bookWants(game);
+  game.freed = false;
+  mail.enter('Play');
+}
+
+/** What each place wants to have for the round, by region and good: bread for three months, what its works take, and what the data says. */
+function needs({ block, world }: Game): Float64Array {
+  const need = new Float64Array(world.regions.length * G);
+  world.regions.forEach((data, r) => {
+    need[r * G + GRAIN]! += 3 * world.ration * peopleOf(block, r);
+    for (const [good, kg] of data.needs ?? []) need[r * G + good]! += kg;
+  });
+  for (const w of world.works) for (const [thing, amount] of w.takes) {
+    const t = thing % THINGS;
+    if (t >= PASSING) need[Math.floor(thing / THINGS) * G + t - GOODS]! += w.units * amount;
+  }
+  return need;
+}
+function onTheWay(block: Block): Float64Array {
+  const coming = new Float64Array(R * G);
+  for (let row = 0; row < LOAD.state.rows; row++) if (at(block, LOAD.state, row) > 1) coming[at(block, LOAD.to, row) * G + at(block, LOAD.good, row)]! += at(block, LOAD.kg, row);
+  return coming;
+}
+
+// ---- The play
+
+/** Moves the clock of the round to a tick, and does on the way what is due. Several steps give what one gives. */
+export function advance(game: Game, tick: number): void {
+  const { block } = game;
+  game.postings = new Postings();
+  for (const due of [MONTH, SECOND_BOOKING, 2 * MONTH, tick]) {
+    if (due <= at(block, TICK, 0) || due > tick) continue;
+    advanceLoads(game, due);
+    // Bread is eaten when the loads of that tick are in.
+    if (due === MONTH || due === 2 * MONTH) eat(game, due === MONTH ? 0 : 1);
+    if (due === SECOND_BOOKING) bookWants(game);
+  }
+  game.freed = false;
+}
+
+/** A month's bread, at rank 1: out of the yard, and then out of the reserve. */
+function eat(game: Game, month: number): void {
+  const { block, world, mail } = game;
+  if (world.ration === 0) return;
+  world.regions.forEach((_, r) => mail.send(M.breadNow, r, peopleOf(block, r)));
+  for (const m of mail.waiting(M.breadNow)) {
+    const { row: r, amount: people } = mail.use(m), free = freeStock(block, r, GRAIN), reserve = at(block, RESERVE, r * G + GRAIN);
+    const fed = Math.min(people, Math.floor((free + reserve) / world.ration)), kg = fed * world.ration;
+    game.postings.book(block, `N bread ${r} ${month}`, GRAIN, { at: 'yard', row: r }, { at: 'eaten' }, kg);
+    add(block, RESERVE, r * G + GRAIN, -Math.max(0, kg - free));
+    unserved(block, r, month, people - fed);
+  }
+}
+/** Who got none is counted there and then, for that month, and no later load undoes it. */
+function unserved(block: Block, r: number, month: number, people: number): void {
+  const groups = Array.from({ length: C }, (_, g) => peopleOf(block, r, g));
+  split(people, groups).forEach((n, g) => put(block, HUNGRY[month]!, r * C + g, n));
+}
+
+// ---- The closing
+
+export function closing(game: Game): void {
+  const { block, world, mail } = game, round = at(block, ROUND, 0), n = world.works.length;
+  if (at(block, TICK, 0) !== TICKS) throw new Stop(`a closing at tick ${at(block, TICK, 0)}`);
+  game.postings = new Postings();
+  const { postings } = game;
+
+  mail.enter('Ask');
+  world.works.forEach((w, i) => { if (w.instead < 0) mail.send(M.inputs, i, w.units); });
+  if (world.ration > 0) world.regions.forEach((_, r) => mail.send(M.bread, r, peopleOf(block, r)));
+
+  mail.enter('Grant');
+  // Works first, then a claim for the bread of each region. Work by hand has no units until rank 1 has been heard.
+  const claims: Claim[] = world.works.map((w) => ({ rank: w.rank, place: w.region, units: 0, noon: w.noon ?? 0, evening: w.evening ?? 0, takes: w.takes }));
+  for (const m of mail.waiting(M.inputs)) claims[mail.use(m).row]!.units = m.amount;
+  for (const m of mail.waiting(M.bread)) claims.push({ rank: 1, place: mail.use(m).row, units: m.amount, takes: [[m.row * THINGS + GOODS + GRAIN, world.ration]] });
+  const asks = asksOf(claims, turnOfClaims(game, claims)), got = new Float64Array(claims.length);
+
+  const start = onHand(game), have = start.slice(), things = have.length;
+  const restart = new Float64Array(world.regions.length), reserve = new Float64Array(things), mark = new Float64Array(things), aside = new Float64Array(things);
+  /** Takes back what a rank was lent and did not use. Its own store goes first. Gives what was used of the loan. */
+  const settle = (t: number, own: number, lent: number): number => { const took = own + lent - have[t]!; have[t] = Math.max(0, own - took); return Math.max(0, took - own); };
+  grantAll(asks, have, world.regions.length, world.supplies, world.below, got, (rank) => {
+    if (rank === 0) world.regions.forEach((_, r) => { have[r * THINGS + GOODS + COAL]! += at(block, RESTART, r); });
+    if (rank === 1) {
+      world.regions.forEach((_, r) => { const t = r * THINGS + GOODS + COAL; restart[r] = settle(t, start[t]!, at(block, RESTART, r)); });
+      mark.set(have);
+      for (let t = 0; t < things; t++) if (t % THINGS >= GOODS) have[t]! += at(block, RESERVE, Math.floor(t / THINGS) * G + t % THINGS - GOODS);
+    }
+    if (rank === 2) {
+      for (let t = 0; t < things; t++) if (t % THINGS >= GOODS) reserve[t] = settle(t, mark[t]!, at(block, RESERVE, Math.floor(t / THINGS) * G + t % THINGS - GOODS));
+      world.works.forEach((w, i) => { if (w.instead >= 0) mail.send(M.byHand, i, world.works[w.instead]!.units - got[w.instead]!); });
+      for (const m of mail.waiting(M.byHand)) asks.units[mail.use(m).row] = m.amount;
+    }
+    if (rank === 3) for (let t = 0; t < things; t++) aside[t] = start[t]! - have[t]!;
+  });
+
+  mail.enter('Run');
+  world.works.forEach((w, i) => { if (w.makes && got[i]! > 0) mail.send(M.made, i, got[i]!); });
+
+  mail.enter('Post');
+  mail.work('S', 0);
+  const fed = (r: number): number => (world.ration > 0 ? got[n + r]! : 0);
+  world.regions.forEach((_, r) => {
+    for (let good = 0; good < G; good++) {
+      const t = r * THINGS + GOODS + good, eaten = good === GRAIN ? fed(r) * world.ration : 0, taken = start[t]! - have[t]! + reserve[t]!;
+      postings.book(block, `N bread ${r} 2 ${good}`, good, { at: 'yard', row: r }, { at: 'eaten' }, eaten);
+      postings.book(block, `W used ${r} ${good}`, good, { at: 'yard', row: r }, { at: 'used' }, taken - eaten);
+      add(block, RESERVE, r * G + good, -reserve[t]!);
+    }
+    postings.book(block, `E restart ${r}`, COAL, { at: 'restart', row: r }, { at: 'used' }, restart[r]!);
+  });
+  for (const m of mail.waiting(M.made)) {
+    const w = world.works[mail.use(m).row]!;
+    for (const [good, kg] of w.makes!) postings.book(block, `W ${w.name} ${good}`, good, { at: 'made' }, { at: 'yard', row: w.region }, m.amount * kg);
+  }
+  mail.work('W', 0);
+  world.works.forEach((w, i) => {
+    const row = w.region * W + w.kind, short = got[i]! < asks.units[i]!;
+    put(block, RAN.units, row, got[i]!);
+    put(block, RAN.refused, row, short ? whatRefused(claims[i]!, have, world.below) : 0);
+    put(block, RAN.waited, row, short ? Math.min(at(block, RAN.waited, row) + 1, RAN.waited.most) : 0);
+  });
+  mail.work('T', 0);
+  for (let t = 0; t < things; t++) put(block, ASIDE[t % THINGS]!, Math.floor(t / THINGS), aside[t]!);
+  mail.work('H', 0);
+  world.regions.forEach((_, r) => {
+    for (let g = 0; g < C; g++) {
+      add(block, USE[0]!, r * C + g, start[r * THINGS + g]! - have[r * THINGS + g]!);
+      mail.send(M.day, (r * C + g) * 2, at(block, USE[0]!, r * C + g));
+      mail.send(M.day, (r * C + g) * 2 + 1, adults(block, r, g) * DAYS);
+    }
+  });
+  mail.work('N', 0);
+  if (world.ration > 0) world.regions.forEach((_, r) => unserved(block, r, 2, peopleOf(block, r) - fed(r)));
+  world.regions.forEach((_, r) => { for (let g = 0; g < C; g++) for (let month = 0; month < 3; month++) { const people = at(block, HUNGRY[month]!, r * C + g); if (people > 0) mail.send(M.hungry, (r * C + g) * 8 + month, people); } });
+
+  mail.enter('Live');
+  mail.work('P', 1);
+  world.regions.forEach((_, r) => { for (let g = 0; g < C; g++) mail.send(M.living, r * 9 + g, adults(block, r, g)); mail.send(M.living, r * 9 + 8, peopleOf(block, r)); });
+
+  mail.enter('Judge');
+
+  mail.enter('Prove');
+  mail.work('Z', 3);
+  prove(game, round);
+  balance(block, round, 'Prove');
+  mail.rest();
+  put(block, ROUND, 0, round + 1);
+  put(block, TICK, 0, 0);
+}
+
+const adults = (block: Block, r: number, g: number): number => {
+  let n = 0;
+  for (let age = GROWN; age < A; age++) n += block.cells[AGE.low + (r * C + g) * A + age]!;
+  return n;
+};
+
+/** What is left after equal shares goes by need per head, rounds waited, and a throw on the claim's own name. */
+function turnOfClaims(game: Game, claims: readonly Claim[]): Int32Array {
+  const { block, world } = game, seed = at(block, SEED, 0), round = at(block, ROUND, 0);
+  const keys = claims.map((c, i) => {
+    const w = world.works[i], r = c.place!, name = w ? `works ${w.name}` : `bread ${world.places[r]!}`;
+    return { i, need: needOf(game, r, c.units), waited: w ? at(block, RAN.waited, r * W + w.kind) : 0, luck: mix(seed, FOR_CLAIMS, keyOf(name), round), name };
+  });
+  keys.sort((a, b) => b.need - a.need || b.waited - a.waited || a.luck - b.luck || (a.name < b.name ? -1 : 1));
+  return Int32Array.from(keys, (k) => k.i);
+}
+
+/** The thing that held a claim back, and one. Water may be there and be spoken for further down the river. When its own things are there, it was the current. */
+function whatRefused(c: Claim, have: Float64Array, below: Int32Array): number {
+  for (const [first, amount] of c.takes) for (let t = first; t >= 0; t = below[t]!) if (have[t]! < amount) return first % THINGS + 1;
+  return ((c.noon ?? 0) > 0 ? NOON : EVENING) + 1;
+}
+
+// ---- The proof
+
+const PROOF = {
+  minutes: col('proof', 'this quarter: minutes worked'), adultDays: col('proof', 'adult-days'), over: col('proof', 'longest trade over its limit, minutes'),
+  unserved: cols('proof', 'persons unserved of six needs, food by month'), adults: col('proof', 'adults'), hadTurn: col('proof', 'had a turn this year, each once'),
+  decided: col('proof', 'proposals decided'), recall: col('proof', 'rounds recall was shut'),
+};
+const PLACE: readonly (readonly [keyof PlaceRow, Col])[] = ([
+  ['charged', 'persons charged'], ['endangered', 'in danger'], ['poor', 'in poor homes'], ['living', 'living here'], ['waitingOverYear', 'waiting over a year'], ['forced', 'forced'], ['held', 'held'], ['arms', 'arms with a band'],
+  ['force', 'standing force'], ['ground', 'ground held'], ['officeTasks', 'tasks an office settled'], ['compelled', 'acts that compelled'], ['powersOpen', 'powers open'], ['endedWrongly', 'powers ended wrongly this year'],
+] as const).map(([key, field]) => [key, col('place', field)]);
+const LIVING = col('place', 'living here');
+const PAST = cols('past', 'millionths at the opening and the last six year ends'), DAMAGED = col('past', 'opened damaged');
+const S = {
+  heat: cols('streak', 'heat now, and 20 rounds ago'), veil: col('streak', 'veil used'), rows: cols('streak', 'rounds in a row of each way to lose'), free: col('streak', 'what is free, as bits'),
+  founding: col('streak', 'founding seats'), takingPart: col('streak', 'seats taking part'), captured: col('streak', 'seats captured'), offer: col('streak', 'an offer to return stands'),
+  net: col('streak', 'net carbon of the year, kg'), living: col('streak', 'people living'), opening: col('streak', 'opening people'), captive: col('streak', 'opening people under restoration'),
+};
+const GOAL = { passed: col('goal', 'quarters passed as bits'), since: col('goal', 'since'), broken: col('goal', 'last broken'), where: col('goal', 'where') };
+
+/** Goals takes its evidence into its own tables, and judges from those alone. */
+function prove(game: Game, round: number): void {
+  const { block, world, mail } = game;
+  for (const c of PROOF.unserved) clear(block, c);
+  for (const m of mail.waiting(M.hungry)) { const { row, amount } = mail.use(m); put(block, PROOF.unserved[row % 8]!, Math.floor(row / 8), amount); }
+  for (const m of mail.waiting(M.day)) { const { row, amount } = mail.use(m); put(block, row % 2 === 0 ? PROOF.minutes : PROOF.adultDays, row >> 1, amount); }
+  let living = 0;
+  for (const m of mail.waiting(M.living)) {
+    const { row, amount } = mail.use(m), r = Math.floor(row / 9), g = row % 9;
+    if (g < 8) { put(block, PROOF.adults, r * C + g, amount); continue; }
+    put(block, LIVING, r, amount);
+    living += amount;
+  }
+  put(block, S.living, 0, living);
+
+  const v = judge(evidenceOf(block, world.regions.length, round), standingOf(block));
+  v.standing.passed.forEach((bits, goal) => {
+    const breach = v.breaches.find((b) => b.goal === goal);
+    put(block, GOAL.passed, goal, bits);
+    if (breach) { put(block, GOAL.broken, goal, round + 1); put(block, GOAL.where, goal, breach.row + 1); put(block, GOAL.since, goal, 0); }
+    else if (at(block, GOAL.since, goal) === 0) put(block, GOAL.since, goal, round + 1);
+  });
+  [0, v.standing.hungry, v.standing.restored, v.standing.apart].forEach((rounds, i) => put(block, S.rows[i]!, 0, rounds));
+  if (v.won && at(block, WON, 0) === 0) { put(block, WON, 0, round + 1); game.events.push({ type: 'won', round, why: GOALS.join(', ') }); }
+  if (v.lost && at(block, LOST, 0) === 0) { put(block, LOST, 0, round + 1); game.events.push({ type: 'defeated', round, why: v.lost }); }
+}
+
+export const standingOf = (block: Block): Standing => ({
+  passed: GOALS.map((_, goal) => at(block, GOAL.passed, goal)), hungry: at(block, S.rows[1]!, 0), restored: at(block, S.rows[2]!, 0), apart: at(block, S.rows[3]!, 0),
+});
+
+/** The evidence, out of the tables of Goals and no others. */
+export function evidenceOf(block: Block, regions: number, round: number): Evidence {
+  const rows = <T>(n: number, row: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => row(i)), one = (c: Col) => at(block, c, 0);
+  return {
+    quarter: round % 4, year: Math.floor(round / 4),
+    groups: rows(regions * C, (i): GroupRow => ({
+      minutes: at(block, PROOF.minutes, i), adultDays: at(block, PROOF.adultDays, i), overLongest: at(block, PROOF.over, i), unserved: PROOF.unserved.map((c) => at(block, c, i)),
+      adults: at(block, PROOF.adults, i), hadTurn: at(block, PROOF.hadTurn, i), decided: at(block, PROOF.decided, i), recallShut: at(block, PROOF.recall, i),
+    })),
+    places: rows(regions, (i) => Object.fromEntries(PLACE.map(([key, c]) => [key, at(block, c, i)])) as unknown as PlaceRow),
+    past: rows(regions * 3, (i): PastRow => ({ opening: at(block, PAST[0]!, i), ends: PAST.slice(1).map((c) => at(block, c, i)), damaged: at(block, DAMAGED, i) === 1 })),
+    world: {
+      heat: one(S.heat[0]!), heatBefore: one(S.heat[1]!), veil: one(S.veil), free: one(S.free), founding: one(S.founding), takingPart: one(S.takingPart), captured: one(S.captured),
+      offer: one(S.offer) === 1, net: one(S.net), living: one(S.living), openingPeople: one(S.opening), captive: one(S.captive),
+    },
+  };
+}

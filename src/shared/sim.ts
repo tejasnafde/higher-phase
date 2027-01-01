@@ -16,10 +16,10 @@ export interface BotAct {
   reason?: BotReason | SowingReason | SowingNeed | KitReason;
 }
 
-/** A running world. */
-export interface Sim {
+/** A running world, whatever engine turns it: the grain line (`Sim` below) or the campaign (src/engine). */
+export interface SimOf<State, Command, Event, Act> {
   /** The world now. Read only for everyone but the sim; a step may change it in place. */
-  readonly state: WorldState;
+  readonly state: State;
   /**
    * Advances one lockstep turn. Applies the commands in seat order and then in
    * the order given, moves the clock at the shared speed, and works a dispatch
@@ -29,9 +29,9 @@ export interface Sim {
    * the host of a game does that. With `bots`, the acts the host sent, it
    * applies those and asks no bot; the state is then the same as the host's.
    */
-  step(commands: readonly Command[], bots?: readonly BotAct[]): SimEvent[];
+  step(commands: readonly Command[], bots?: readonly Act[]): Event[];
   /** What the bots did in the last step, as it was before it was worked. */
-  readonly acted: readonly BotAct[];
+  readonly acted: readonly Act[];
   /** The whole state as bytes, equal for equal states. */
   snapshot(): Uint8Array;
   /** Replaces the whole state. Afterwards the same commands give the same results as before the snapshot. */
@@ -39,6 +39,9 @@ export interface Sim {
   /** An unsigned 32-bit hash of the state, for comparing peers. */
   hash(): number;
 }
+
+/** A running world of the grain line. */
+export type Sim = SimOf<WorldState, Command, SimEvent, BotAct>;
 
 /** Opens a scenario. The seed feeds the one random generator. */
 export type CreateSim = (scenario: Scenario, seed: number) => Sim;
