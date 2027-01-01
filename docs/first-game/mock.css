@@ -1,0 +1,67 @@
+/* Mock screens for docs/FIRST-GAME.md. Colours, type, plates, the goal, pins and signs come from
+   src/ui/ui.css. What is below is only what the design adds: the line at the top, her card,
+   the two places of a choice, and the three pictures of a round. */
+html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #11161c; }
+.ui-host { --u: 1.5px; }
+.fg-map { position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover; }
+
+/* The line: the four places in a row, as on "Choose your place". It is the only thing at the top in the first year. */
+.fg-line { position: absolute; left: 0; right: 0; top: 0; height: 96px; display: flex; align-items: center; gap: 30px; padding: 0 24px; background: var(--night); color: var(--chalk); }
+.fg-when { font: 700 var(--t-heading)/1.1 var(--table); white-space: nowrap; } .fg-when small { display: block; color: var(--dust); font-size: var(--t-small); font-weight: 400; }
+.fg-places { flex: 1; display: flex; align-items: center; }
+.fg-place { position: relative; flex: none; display: flex; align-items: center; gap: 12px; height: 60px; padding: 0 18px 0 12px; background: var(--slate); color: var(--chalk); font: 700 var(--t-heading)/1 var(--table); }
+.fg-place .pic { width: 40px; height: 40px; --under: var(--slate); }
+.fg-place.you { background: var(--chalk); color: var(--night); } .fg-place.you .pic { --under: var(--chalk); }
+.fg-place.you::after { content: 'You'; position: absolute; left: 12px; top: -16px; padding: 2px 8px 3px; background: var(--chalk); color: var(--night); font: 800 18px/1 var(--head); border: 2px solid var(--night); }
+.fg-place .fg-flag { position: absolute; left: 0; top: 100%; margin-top: 6px; display: flex; align-items: center; gap: 8px; padding: 4px 12px 5px 6px; background: var(--red); color: var(--chalk); font: 700 var(--t-small)/1 var(--table); white-space: nowrap; }
+.fg-flag .pic { width: 26px; height: 26px; --under: var(--red); } .fg-flag.plain { background: var(--chalk); color: var(--night); } .fg-flag.plain .pic { --under: var(--chalk); }
+.fg-flag.sound { background: var(--sound); } .fg-flag.sound .pic { --under: var(--sound); }
+.fg-rail { position: relative; flex: 1; height: 14px; border-top: 3px solid var(--chalk); border-bottom: 3px solid var(--chalk); background: repeating-linear-gradient(90deg, var(--chalk) 0 4px, transparent 4px 18px); }
+.fg-wagon { position: absolute; bottom: 9px; display: flex; gap: 3px; } .fg-wagon span { display: grid; place-items: center; width: 38px; height: 34px; background: var(--chalk); color: var(--night); }
+.fg-wagon .pic { width: 26px; height: 26px; --under: var(--chalk); } .fg-wagon .empty { background: none; box-shadow: inset 0 0 0 3px var(--dust); }
+
+/* The foot: the way out at the left, the goal at the right, and nothing between them until it is needed. */
+.fg-foot { position: absolute; left: 0; right: 0; bottom: 0; height: 100px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: var(--night); }
+.fg-foot .press.goal { min-width: 0; white-space: nowrap; } .fg-foot .mid { display: flex; align-items: center; gap: 18px; color: var(--chalk); font: 400 var(--t-body)/1.2 var(--table); }
+
+/* Her card: who speaks, and one sentence. */
+.fg-says { position: absolute; left: 24px; bottom: 124px; width: 560px; padding: 16px 22px 20px 20px; background: var(--paper); color: var(--ink); border-left: 14px solid var(--ink); outline: 2px solid var(--chalk); }
+.fg-says .name { display: flex; align-items: center; gap: 10px; font: 700 var(--t-small)/1 var(--table); color: var(--soft); padding-bottom: 8px; } .fg-says .name .pic { width: 30px; height: 30px; color: var(--ink); }
+.fg-says p { margin: 0; font: 700 34px/1.22 var(--table); }
+
+/* A pin of the game, opened, with the hand that "Show me how" puts over the thing to press. */
+.fg-pin { position: absolute; display: flex; height: 54px; background: var(--paper); color: var(--ink); font: 700 var(--t-body)/54px var(--table); white-space: nowrap; outline: 6px solid var(--ink); outline-offset: 4px; }
+.fg-pin .mark { flex: none; display: grid; place-items: center; width: 54px; background: var(--ink); color: var(--chalk); } .fg-pin .mark .pic { width: 38px; height: 38px; --under: var(--ink); } .fg-pin b { padding: 0 16px; }
+.fg-pin::before { content: ''; position: absolute; left: 25px; top: 100%; width: 5px; height: 70px; background: var(--ink); }
+.fg-hand { position: absolute; width: 46px; height: 52px; background: var(--ink); clip-path: polygon(30% 0, 70% 0, 70% 45%, 100% 45%, 50% 100%, 0 45%, 30% 45%); }
+.fg-hand.chalk { background: var(--chalk); }
+
+/* A choice between two places: the place, the people, their week before and after, what the others get, who loses, and the plate. */
+.fg-title { position: absolute; left: 24px; top: 118px; padding: 10px 20px 14px; background: var(--paper); color: var(--ink); font: 900 50px/1 var(--head); letter-spacing: -.02em; }
+.fg-two { position: absolute; left: 24px; right: 24px; top: 206px; bottom: 124px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.fg-side { display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
+.fg-side .view { position: relative; height: 250px; overflow: hidden; } .fg-side .view img { position: absolute; width: 1400px; }
+.fg-side .view .where { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 8px 18px 10px 12px; background: var(--ink); color: var(--key); font: 800 34px/1 var(--head); } .fg-side .where .pic { width: 40px; height: 40px; --under: var(--ink); } .fg-side .where small { font: 400 var(--t-body)/1 var(--table); color: var(--dust); padding-left: 6px; }
+.fg-rows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; padding: 6px 22px; }
+.fg-row { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 4px 16px; } .fg-row > .pic { width: 56px; height: 56px; --under: var(--paper); }
+.fg-row .who { font: 700 var(--t-body)/1.1 var(--table); } .fg-row .num { display: flex; align-items: center; gap: 12px; font: 800 44px/1 var(--head); letter-spacing: -.02em; } .fg-row .num small { font: 400 var(--t-body)/1 var(--table); color: var(--soft); letter-spacing: 0; }
+.fg-row .num i { border: 12px solid transparent; border-left: 16px solid currentColor; border-right: 0; } .fg-row.bad { color: var(--red); } .fg-row.bad .pic { --under: var(--paper); }
+.fg-blocks { display: flex; gap: 3px; padding-top: 4px; } .fg-blocks i { width: 22px; height: 22px; background: var(--ink); } .fg-blocks i.free { background: var(--lamp); box-shadow: inset 0 0 0 2px var(--ink); }
+.fg-side .press.main { margin: 0 22px 20px; min-height: 66px; font: 800 var(--t-heading)/1 var(--head); justify-content: center; }
+.fg-side .press.main .pic { width: 40px; height: 40px; }
+
+/* The pictures of a round: what you did, whom it helps, what still waits. Three at most. */
+.fg-over { position: absolute; left: 24px; top: 118px; padding: 10px 20px 14px; background: var(--ink); color: var(--key); font: 900 50px/1 var(--head); letter-spacing: -.02em; }
+.fg-three { position: absolute; left: 24px; right: 24px; bottom: 124px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.fg-tile { display: flex; flex-direction: column; gap: 12px; padding: 0 22px 20px; background: var(--paper); color: var(--ink); min-height: 330px; }
+.fg-tile h3 { margin: 0 -22px; padding: 8px 22px 10px; background: var(--ink); color: var(--key); font: 700 var(--t-body)/1 var(--table); } .fg-tile.wait h3 { background: var(--red); }
+.fg-scene { flex: 1; display: flex; align-items: center; gap: 14px; } .fg-scene .pic { width: 84px; height: 84px; --under: var(--paper); } .fg-scene .pic.small { width: 56px; height: 56px; }
+.fg-scene .arrow { border: 16px solid transparent; border-left: 22px solid currentColor; border-right: 0; }
+.fg-scene .train { display: flex; gap: 4px; } .fg-scene .train span { display: grid; place-items: center; width: 74px; height: 66px; background: var(--ink); color: var(--key); } .fg-scene .train .pic { width: 50px; height: 50px; --under: var(--ink); }
+.fg-scene .train .empty { background: none; box-shadow: inset 0 0 0 4px var(--red); color: var(--red); } .fg-scene .train .empty .pic { --under: var(--paper); }
+.fg-scene .parts { display: flex; gap: 6px; } .fg-scene .parts .pic { width: 64px; height: 64px; } .fg-scene .parts .todo { opacity: .28; }
+.fg-tile p { margin: 0; font: 700 30px/1.18 var(--table); } .fg-tile p small { display: block; font: 400 var(--t-body)/1.25 var(--table); color: var(--soft); padding-top: 4px; }
+.fg-blocks small { padding-left: 10px; font: 400 var(--t-small)/22px var(--table); color: var(--soft); }
+.fg-pin b small { display: block; font: 400 var(--t-small)/1.2 var(--table); color: var(--soft); }
+/* The aim and how far it is, in one line, from the first minute. */
+.fg-foot .mid b { font: 800 var(--t-body)/1 var(--head); color: var(--key); } .fg-foot .mid span { display: flex; align-items: center; gap: 8px; } .fg-foot .mid .pic { width: 34px; height: 34px; --under: var(--night); }
