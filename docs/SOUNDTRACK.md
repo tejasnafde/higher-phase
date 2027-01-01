@@ -1,72 +1,70 @@
-# The soundtrack: a proposal to choose from
+# The soundtrack
 
-Nothing here is in the game. Hear the three directions on `dev/soundtrack.html`. They were written by a program that cannot hear: what follows rests on measurement and musical reasoning, and the owner's ear decides.
+Everything below is in the game. Hear it by delegation and moment on `dev/soundtrack.html`, which uses the game's own player; effects are on `dev/score.html`. It was written by a program that cannot hear: it rests on measurement and musical reasoning, and the owner's ear decides.
 
-## What plays now
-- **Opening and title have music:** the whole refrain of The Internationale, on a loop of 84 seconds. The desktop game starts it while loading, a browser at the first click or key.
-- **A round repeats note for note** after 44 seconds with three voices, 83 with seven, 77 with all twelve. A round lasts two minutes.
-- **The bass never leaves the home note** until the third machine kit.
-- **It is dark:** above 4000 Hz it is 25 to 44 dB weaker than the whole, also when things go well.
-- **Loudness:** -21.7 LUFS sparse, -18.8 middle, -17.3 full, Congress -20.0. No clipping. Sparse falls near -35 dB for five seconds at a time, which a small speaker will lose.
-- **Nothing ties it together:** title, round and Congress share no tune, trouble only removes voices, and both scenarios use one palette.
-
-Worth keeping: a voice for each kit, each order given freely and each shift given back; new voices announced and then entering on a first beat; quiet when people die.
+## The owner's ruling (2027-01-02)
+- Of the three directions offered, all are used. Which one plays depends on the player's delegation and on the point in the game.
+- **The Internationale is heard once in the whole game, at an ending that is won.** The opening, the title and the loading screen have the game's own tune.
 
 ## One tune, and one missing note
-A call climbs two notes and reaches: D E **A**, D E **C**, D E **D**, higher each time. Its five notes have no third above home, so it is neither major nor minor. **F sharp is missing, and the game gives it back:** when forced work ends or hours are returned, the call reaches a fourth time, to F sharp, and home becomes a full chord. When things go wrong the note leaves again.
+A call climbs two notes and reaches: D E **A**, D E **C**, D E **D**, higher each time. Its five notes have no third above home, so it is neither major nor minor. **F sharp is missing, and play gives it back:** when forced work ends or hours are returned, the call reaches a fourth time, to F sharp, and home becomes a full chord. All four delegations play this tune, so it is one score.
 
-| Piece | For the player | The tune | How it joins |
-|---|---|---|---|
-| Opening from space | Distance before the work | First call alone | Runs on into the title |
-| Title | This game, in four bars | All of it, without F sharp | Loops; fades when a game starts |
-| Planning, clock stopped | Room to think: no pulse, no hurry | Calls as questions | One bar of drum leads into the round |
-| Round running | The plan at work | Parts of it; whole every few minutes | Changes on a first beat only |
-| Trouble | Felt before the alert is read | The call stops before its reach | Voices leave, newest first. Deaths: quiet, no sad tune |
-| Congress | Who is speaking | Two voices pass the call; pulse alone for a ballot | As the map fades |
-| A win for working people | Ten seconds of arrival | The fourth reach | Over the round, on the next first beat |
-| Ending, won | A door, not a trophy | With F sharp, then The Internationale, once | After the last ballot |
-| Ending, lost | The record, without spectacle | First call, no reach | From silence |
-| Campaign regions | Where am I | Same notes, each place's way of playing together | The region in view plays, the rest thins out |
+## Who plays when, as built
+| Moment | Plain | Harbour | Works | Junction |
+|---|---|---|---|---|
+| Opening and title | The whole tune without F sharp, by brass, iron and choir, the same for everyone. It begins while the game loads and runs on | | | |
+| Planning, or the clock stopped in a round | Bowed string asks; pipe answers | Piano asks; clarinet answers | One horn asks; women answer | Steel bars ask; reeds answer |
+| Round, first years (three parts) | Low steel string, soft drum, bowed string | Double bass, hand drum, clarinet and violin in turn | Tuba, great drum, horns | Striding string, tuned drums in front, steel bars |
+| + each machine kit | Plucked string, wood, low bows, steel plate | Piano, bouncing cellos, small steel bars, horn | Brake drums, belts, anvil, snare and trombones | More bars, rail-joint wood, a string that never stops, plate |
+| + each order given freely | Humming, then open voices | Violas, then high violins | Men humming, then women | Humming, then open voices |
+| + each shift given back | Pipe, second bow, the tune doubled | Flute, cellos, clarinet beside the violin | Women, trombones, men singing the tune | Reeds, pipe, a bow beside the tune |
+| People go without | The newest parts leave; the tune climbs two notes and stops | the same | the same | the same |
+| A win for working people | The fourth reach: pipe and people | Violins and flute | Trumpets, bell and everybody singing | Bow and people |
+| Deaths | The score goes quiet. No sad tune | the same | the same | the same |
+| Congress | Horns speak, women answer; who is heard depends on the stage, and only a drum and a hum are left while votes are counted. The same for everyone | | | |
+| Ending, won | The fourth reach, then the refrain of The Internationale once, then a quiet choir for as long as anyone stays | | | |
+| Ending, lost | One trombone that begins the call and does not reach | | | |
 
-**The Internationale** is in none of the six sketches. Proposal: one refrain of the 1888 melody in the whole game, at a won ending.
+- **Spectators**, and seats that have no band yet, hear the plain's band.
+- **What counts as a win:** an order that was forced and is now given freely, a shift given back, or a good made free. It is not told while people go without.
+- **Changes fall on a first beat** and fade. A new part waits for the next four bars, and a drum figure three times over announces it. Planning has no beat, so it gives way within about a second.
+- **A round does not come back within two minutes:** its form is sixteen sections of four bars, and tests hold every band to it, sparse, half full and full.
+- **Local only:** the music reads the frame and writes nothing back.
 
-## Three directions
-| | A. Steel and string | B. The club band | C. Workshop and choir |
-|---|---|---|---|
-| Made from | Models in code, as now | Recordings of real players (CC0) | Recorded brass and iron (CC0), modelled choir |
-| Strongest at | Growing with the world, voice by voice | Warmth, chords, second tunes | Opening, Congress, endings |
-| Weak point | Strings and reeds may sound thin | May sound like any film score | The choir is synthetic, the likeliest thing to sound false |
-| Sound files | None | 2.3 MB | 1.2 MB |
-| Ready on an M1, one piece | 2 to 3 s of worker time | 0.2 to 0.4 s of decoding | 5 to 10 s of worker time |
-| Sound in memory, one piece | 40 to 53 MB | 64 to 81 MB | 53 to 67 MB |
+## How it is made
+Notes are played live and only the sounds are made ahead. The plan was to mix whole pieces ahead; a finished mix cannot lose a voice at the moment people go without, and two minutes of it would hold 42 MB.
 
-They can be mixed: C for opening, Congress and endings, A or B for the rounds.
+- Models are worked out in a worker, one at a time. Recordings are fetched and decoded by the browser away from the page.
+- The sounds of one delegation and of the hall (title, Congress, endings) are kept, and no others.
+- A part whose sounds are late stays out. A scene whose sounds are late lets the one before it go on for a moment, and then begins with what there is.
+
+| Measured on the owner's M1, other agents at work | Before | After |
+|---|---|---|
+| Worker time up to the title, effects included | 2.5 s | 12.7 s; brass and drum begin before the choir is made |
+| Worker time over a whole game of one delegation (harbour) | 3.3 s | 19.6 s, of which 6 s as the Congress opens, for the endings |
+| The round's own sounds, everything earned | not measured apart | Plain 2.2 s, harbour 0.2 s, works 8.0 s, junction 2.3 s |
+| Sound in memory for the score | 83 MB with the effects | 45 MB at the title, 83 MB in a round (harbour), 88 MB in the Congress |
+| Longest block of the page | 0.26 s, once, as the sound device opens | 0.27 s, the same one |
+| Longest tick of the player after that | 9 ms | 8 ms |
+| Sound files | none | 3.3 MB, CC0 |
+
+Loudness in the game at its usual volumes: rounds -21 LUFS in the first years to -18 with everything, trouble -24, a win -14 to -16, planning -24 to -27, Congress -19 to -27, title -18, won -17, lost -24. Nothing clips.
 
 ## What is borrowed
 | Idea | From | In |
 |---|---|---|
 | D E G A C from D | Steps with many owners: Raga Megh, Carnatic Madhyamavati, the Chinese shang mode [1]. We take the steps; a raga is far more | All |
-| Eight beats; a figure three times over, landing on the first beat | Keherva and tihai [2, 3] | A |
-| Three, three and two | Sub-Saharan Africa, and with enslaved people to the Americas [4] | A, B |
-| Music made of machines | Mosolov's *Zavod*, 1926 to 1927; Avraamov's Symphony of Sirens, Baku, 1922 [5, 6]. The idea, no bar of either | C |
+| Eight beats; a figure three times over, landing on the first beat | Keherva and tihai [2, 3] | Plain, junction; the announcement in all |
+| Three, three and two | Sub-Saharan Africa, and with enslaved people to the Americas [4] | Plain, harbour |
+| Music made of machines | Mosolov's *Zavod*, 1926 to 1927; Avraamov's Symphony of Sirens, Baku, 1922 [5, 6]. The idea, no bar of either | Works |
+| The Internationale | Pierre De Geyter, 1888, public domain; harmony and setting made here | Ending, won |
 
-**Against costume and blur:** a region is known by how its people play together, not by a famous instrument laid on top. One region at a time. No sacred music. And no region enters the game before musicians from there, named and paid, have heard it and can refuse it.
+Recordings are single notes from VSCO 2 CE and VCSL, CC0 (`THIRD-PARTY.md`). The choir is modelled: no recorded one with an allowed licence was found.
 
-Questions to take to them, not findings:
-- **South Asia** (the present palette, never checked): players from Punjab and from Mumbai, separately.
-- **West Asia and North Africa:** long rhythmic cycles, about a hundred in Arabic music [7]. Arab, Iranian, Turkish, Kurdish and Amazigh players, not one for all.
-- **Eastern and Southern Africa:** two mbira parts that interlock [8]. Shona players first.
-- **Pacific Arc:** time marked in layers by gongs [9]. Javanese and Balinese players; Japan, Korea and Oceania need their own.
-- **Latin America and the Caribbean:** one tune shared by two siku players [10]. Aymara and Quechua players; the Caribbean separately.
-- **The other five seats:** not researched. Ask there before writing a note.
+**Not checked by any musician.** Players from Punjab and from Mumbai should hear the bands that stand for them before release, separately, named and paid, and able to refuse. A region of the campaign gets a band only the same way.
 
-Sources, all Wikipedia, read 2027-01-01, enough to begin with only: [1] Pentatonic scale, [2] Keherwa, [3] Tihai, [4] Tresillo (rhythm), [5] Iron Foundry, [6] Arseny Avraamov, [7] Iqa', [8] Mbira, [9] Colotomy, [10] Siku (instrument).
+Sources, all Wikipedia, read 2027-01-01, enough to begin with only: [1] Pentatonic scale, [2] Keherwa, [3] Tihai, [4] Tresillo (rhythm), [5] Iron Foundry, [6] Arseny Avraamov.
 
-## Choices for the owner
-1. Which direction, or which for which part of the game?
-2. Should the missing note be the idea the whole soundtrack carries?
-3. The Internationale: on the title as now, or saved for a won ending?
-4. May the score use recordings? DESIGN.md says "generated in code". B and C together need 3.5 MB.
-5. If C: can you find a dozen singers and a good room?
-6. Who asks the musicians from the regions, and is there money to pay them?
-7. Music always, or long silences while you plan?
+## Still the owner's to decide
+1. Real singers for the choir, the part most likely to sound false?
+2. Who asks the musicians from the regions, and is there money to pay them?
