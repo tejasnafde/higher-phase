@@ -126,6 +126,16 @@ that carry no meaning.
 | Lens | `buildPanel` in `views/build.ts` | What an entry of the bar offers |
 | Card of a term | `tips.ts` | Rule 13 |
 
+## The way to a game
+Title, New game, Choose a scenario, Choose your place, and with friends the room.
+Back is one step each time and keeps what was chosen. The title names no scenario.
+What is said of a scenario is read from its definition (`src/ui/scenario-facts.ts`).
+Its picture is `src/ui/pictures/<key>.jpg`, taken from our own map without the
+names, which can change: `dev/map.html?shot=region` at 1280 by 572 (add
+`&scenario=corridor` for one without ground), with the material of the mesh called
+`names` made invisible from the console. Until a scenario has a picture, its railway
+is drawn. Why it is so: `docs/research/27-menus.md`.
+
 ## Every use of `setting()` today, and what it becomes
 Done: the setup screen, the room, the year of the plan and a building's use. All others wait for the owner's word.
 
@@ -203,6 +213,8 @@ to draw; the name after it says what the picture is.
 - **Actions**: back, done, comes in, goes out, send a request, build (the
   building), take down, **sign**, **vote**, **appeal**, **propose**, **pause**,
   **move**, **limit**, **rest**.
+- **Outside a game**: time to play (hourglass, because the clock means shifts),
+  years (calendar), players (two heads at a table), the whole world (globe).
 - **Time and weather**: round (a quarter of a disc), rain, **heat**, **fog**,
   **flood on the line**.
 

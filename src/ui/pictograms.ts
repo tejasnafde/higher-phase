@@ -42,6 +42,10 @@ export const SIGN_NAMES = {
   out: 'Goes out',
   back: 'Back',
   tick: 'Chosen',
+  time: 'Time to play',
+  year: 'Years',
+  player: 'Players',
+  globe: 'The whole world',
 } as const;
 export type Sign = keyof typeof SIGN_NAMES;
 
@@ -111,6 +115,13 @@ const DRAWN: Record<Sign, () => VNode[]> = {
   out: () => [ink('M1 2H8V46H1ZM12 19H29V7L46 24L29 41V29H12Z')],
   back: () => [ink('M47 18H24V5L3 24L24 43V30H47Z')],
   tick: () => [ink('M3 25L10 18L19 27L39 6L46 13L19 41Z')],
+  // Outside a game. An hourglass, because the clock already means shifts.
+  time: () => [ink('M6 1H42V8H6ZM6 40H42V47H6ZM10 10H38V14L27.5 24L38 34V38H10V34L20.5 24L10 14Z'), cut('M15.5 14.5H32.5L24 22.5ZM24 29L33 36H15Z')],
+  // A sheet of the calendar.
+  year: () => [ink('M2 7H46V46H2ZM10 1H16V6H10ZM32 1H38V6H32Z'), cut('M7 18H41V41H7Z'), ink('M10 21H19V28H10ZM22 21H31V28H22ZM10 31H19V38H10Z')],
+  // Two heads at one table.
+  player: () => [ring(14, 13, 7.2), ring(34, 13, 7.2), ink('M2 36V28L7 22.5H21L23 25L25 22.5H41L46 28V36ZM2 39H46V45H2Z'), cut('M23 27H25V36H23Z')],
+  globe: () => [ring(24, 24, 22.5), ring(24, 24, 18.5, 'cut'), ink('M4 22H44V26H4ZM22 4H26V44H22Z'), h('path', { class: 'line', d: 'M24 4C12 13 12 35 24 44M24 4C36 13 36 35 24 44' })],
 };
 
 /** A pictogram with its name. Inside another drawing it takes a place and a size. */
