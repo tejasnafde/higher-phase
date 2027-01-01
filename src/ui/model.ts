@@ -7,6 +7,7 @@ import type { Act, Command, PlanDraft, ProjectCrew } from '../shared/commands';
 import { FIXED_ZERO, type Fixed } from '../shared/fixed';
 import type { BuildingTypeId, DraftId, GroundId, GroupId, LineId, LineWorkId, OrderId, PlotId, PowerId, ReceiptId, SeatId, SiteId, TechniqueId } from '../shared/ids';
 import type { IntentType } from '../shared/input';
+import type { KeyAction, Keys } from '../shared/keys';
 import type { FindScenario, Lobby } from '../shared/net';
 import type { RenderQuality } from '../shared/render';
 import type { Scenario } from '../shared/scenario';
@@ -15,7 +16,8 @@ import type { SimApi } from '../shared/sim';
 import type { AmendmentTerms, DraftTerms, WorldState } from '../shared/state';
 import type { MandateTerms, OrderTerms, ThesisTerms } from '../shared/terms';
 import type { CameraScale, MapMode, MapOverlay, PickFor, PickResult, ScreenPoint, Target } from '../shared/view';
-import type { News } from './news';
+import type { News, NewsKind, Tell } from './news';
+import { DEFAULTS, type SettingsTab } from './settings';
 import type { Heard } from './adviser';
 import type { Over, Tip } from './tips';
 import type { BuildingSpot, BuildingTypeDef, LinePlace, TrackSpot } from '../shared/works';
@@ -59,6 +61,10 @@ export type Panel =
   /** What the game opened with beside what holds now. */
   | { kind: 'record' }
   | { kind: 'menu' }
+  /** Waits for the key that an action is to have. */
+  | { kind: 'key'; action: KeyAction }
+  /** Asks once before something is lost: leaving, closing, loading a save by its number, or putting a tab of the settings back. */
+  | { kind: 'sure'; of: 'quit' | 'shut' | 'reset' | number }
   | { kind: 'typing'; field: 'name' | 'code' | 'save'; value: string };
 
 /** A wagon in the hand, on its way to another round. */
@@ -70,7 +76,37 @@ export interface Held {
   amount: Fixed;
 }
 
-export interface Settings { /** When the game saves itself. */ autosave: SaveEvery; /** How many autosaves stay. */ keepSaves: number; master: number; score: number; effects: number; largeText: boolean; stillness: boolean; /** Null where the map has no levels to choose from. */ quality: RenderQuality | null; /** The secretary who shows a new player the screen. */ adviser: Heard }
+export interface Settings {
+  /** When the game saves itself. */
+  autosave: SaveEvery;
+  /** How many autosaves stay. */
+  keepSaves: number;
+  /** The secretary who shows a new player the screen. */
+  adviser: Heard;
+  /** What is done with each kind of news. */
+  tell: Readonly<Record<NewsKind, Tell>>;
+  /** How large the interface is drawn, as a share of its first size. */
+  size: number;
+  /** Null where the map has no levels to choose from. */
+  quality: RenderQuality | null;
+  /** Whether the sun throws shadows on the map. */
+  shadows: boolean;
+  /** The most pictures a second; 0 is as many as the screen shows. */
+  fps: number;
+  master: number; score: number; effects: number;
+  /** No sound while another window is in front. */
+  hush: boolean;
+  /** The key of each action. */
+  keys: Keys;
+  /** Whether the controller shakes. */
+  buzz: boolean;
+  panSpeed: number;
+  /** Whether the map moves while the mouse is at the edge of the window. */
+  edge: boolean;
+  stillness: boolean;
+  /** Seconds the pointer rests before a tooltip opens. */
+  tipWait: number;
+}
 
 export interface Model {
   screen: Screen;
@@ -96,6 +132,10 @@ export interface Model {
   /** The kit order open on the kits sheet. */
   kit: OrderId | null;
   settings: Settings;
+  /** The tab of the settings that is open. */
+  tab: SettingsTab;
+  /** Where settings and saves were opened from in a game, and where they lead back to. */
+  from: Screen;
   setup: {
     scenario: number; seat: number; line: LineId | null; name: string; code: string;
     /** Whether the game that is being set up opens a room for friends. */
@@ -132,6 +172,8 @@ export type Effect =
   | { type: 'lobby'; act: (lobby: Lobby) => void }
   | { type: 'leaveLobby' }
   | { type: 'settings'; settings: Settings }
+  /** Puts the packaged game on the full screen, or in a window. */
+  | { type: 'full'; on: boolean }
   | { type: 'quit' }
   /** Closes the packaged game itself. */
   | { type: 'shut' }
@@ -175,6 +217,14 @@ export interface Env {
   problem: string | null;
   /** What the packaged game says of a new version, or null. */
   update?: string | null;
+  /** Nobody else is in this game, so it can wait. */
+  alone?: boolean;
+  /** Whether leaving now would lose something that no save holds. */
+  loses?(): boolean;
+  /** Name of the button for an intent on the connected controller, or null without one. */
+  padLabel?(intent: IntentType): string | null;
+  /** Whether the packaged game has the full screen. Missing where there is no window to change. */
+  full?: boolean | null;
   /** Seats the game waits for. */
   waitingFor: readonly SeatId[];
   /** What lies under a point: a cell, one of its two steps, bare paper, or null for the open map. */
@@ -212,7 +262,7 @@ export function openingModel(seat: SeatId | null = null): Model {
   return {
     screen: 'title', focus: {}, panels: [], desks: [emptyDesk(s, 'A'), emptyDesk(s, 'B')], desk: 0, held: null, trainRound: null, radial: null,
     notice: null, news: [], asked: {}, warnedStage: null, yearAhead: 0, kit: null, selection: null, alert: null, mode: { kind: 'inspect' }, laid: null, overlay: 'none', tips: [], secretary: null, shown: null,
-    settings: { master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null, autosave: 'round', keepSaves: 3, adviser: { done: false, heard: [] } },
+    settings: DEFAULTS, tab: 'game', from: 'map',
     setup: { scenario: 0, seat: 0, line: null, name: 'Delegate', code: '', friends: false, door: 'title' },
   };
 }
@@ -230,6 +280,10 @@ export const INSPECT: MapMode = { kind: 'inspect' };
 export const looking = (model: Model): Model => ({ ...model, mode: INSPECT, laid: null });
 export const go = (model: Model, change: Partial<Model>, sound: UiSound = 'confirm'): Result => ({ model: { ...model, ...change }, sound });
 export const refuse = (model: Model, notice: string): Result => ({ model: { ...model, notice }, sound: 'refuse' });
+/** Screens that lie over a game and lead back to it. */
+export const OVER_GAME: readonly Screen[] = ['settings', 'saves'];
+/** Whether a game that is played alone waits: while its menu is open, or what the menu opened. */
+export const waits = (m: Model): boolean => OVER_GAME.includes(m.screen) || m.panels.some((p) => p.kind === 'menu');
 export const openPanel = (model: Model, panel: Panel): Result => go(model, { panels: [...model.panels, panel] }, 'paper');
 export const closePanel = (model: Model): Result => go(model, { panels: model.panels.slice(0, -1) }, 'back');
 /** Replaces the panel on top, for example when one of its terms changed. */

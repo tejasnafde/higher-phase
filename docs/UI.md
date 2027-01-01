@@ -107,7 +107,7 @@ The unit `--u` is one pixel in a window of 1280 by 720 and grows with the window
 At 1920 by 1080 it is 1.5. Research asks for three sizes [B4]; the fourth is kept
 because units under numbers would otherwise shout as loud as the numbers.
 
-| Size | at 720p | at 1080p | large text, 1080p | Job |
+| Size | at 720p | at 1080p | Large, 1080p | Job |
 |---|---|---|---|---|
 | Title | 38 | 57 | 65 | What screen this is, or the one number of a panel |
 | Heading | 24 | 36 | 41 | Names and numbers |
@@ -115,11 +115,19 @@ because units under numbers would otherwise shout as loud as the numbers.
 | Small | 16 | 24 | 27 | Units and labels. Never a sentence one must read |
 
 The least allowed is 18 px at 1080p on a desk and 26 px on a television [B4, XAG
-101]. Small passes the first always, and the second with large text, which is the
+101]. Small passes the first always, and the second from Large on, which is the
 television setting. **Check at 1280 by 720:** 18 px at 1080p is 12 px there and 26
 is 17.4, so nothing may be set under 16. `tests/ui/language.test.ts` reads the
 style sheet for it, and `tests/ui/pages.test.ts` checks each pair of ink and
 ground for 4.5 to 1 [B4, XAG 102].
+
+**The player sets a size over all of this:** Small 0.9, Normal 1, Large 1.15, Very
+large 1.3 (`--size`). Every new screen is looked at with Small and Very large at 1280
+by 720. Two things grow less, because they would not fit:
+- the head, the tabs and the foot stay as at Normal (`--b`);
+- the plan, the trains and the working week stop at 1.08. Setup stops at 1.1.
+
+At Small in a window of 720 lines the least text is 14 px. That is the player's choice.
 
 ## Colours
 | Colour | Meaning, and nothing else |
@@ -129,6 +137,12 @@ ground for 4.5 to 1 [B4, XAG 102].
 | Red | Bad or compulsory: short, late, broken, by order, a longer week [A2] |
 | Lamp yellow | Hours that are people's own |
 | Green | Sound: a council, something that works. Always with its tick |
+
+**Colours for the colour-blind** are made right for everyone; there is no mode. Each
+pair that says different things lies more than 12 apart (CIEDE2000) for full sight and
+for the three common kinds of colour blindness. `tests/ui/sight.test.ts` checks it.
+Before, the lowest were: green and teal marks 4.1, red and green overlays 7.1, red and
+green words 9.6. Shape or word still says it first.
 
 No rounded cards, soft gradients, shadows, uppercase tracked labels, or symbols
 that carry no meaning.
@@ -196,17 +210,39 @@ ten together 1.1 MB of about 5 MB, 0.1 to 0.2 ms to write (bots only, Chromium,
 0.2 to 2.7 ms. It stays here because a write must also be done before a window closes,
 which IndexedDB cannot promise. Measure again when a game grows past 30 rounds or 300 KB for one save.
 
+## Settings and the menu of a game
+**Settings** are one screen, the same from the title and from a game: five tabs, Game,
+Display, Sound, Controls and Accessibility (`src/ui/views/settings.ts`). What a line
+sets stands on the left, its control on the right. Each tab has its own reset, which
+asks once. Rules for a new setting:
+1. It does something on this machine now, or it is not shown. So "Window" stands only in
+   the packaged game, and the controller's buttons only when one is connected.
+2. It is read back by itself (`readEach` in `src/ui/settings.ts`): a broken value costs
+   only itself.
+3. It belongs to one tab in `OF_TAB`, or the reset misses it.
+
+**Keys:** press an action, then the new key. If another action has that key, the two
+change places, and the screen says so. Enter, Escape, Tab, the arrows and the numbers
+are fixed, so nobody can lock himself out. Names are those of a keyboard from the
+United States.
+
+**The menu of a game** holds Resume, Save, Load, Settings, Main menu and, on the desktop,
+Quit. Nothing else goes in: the tables are tabs and the forecast is in the bar. Alone,
+the game stands still while the menu or what it opened is open, then goes on as it was.
+With friends it runs on, and the menu says so. Leaving asks only if something would be
+lost. In every such question the safe answer is lit first.
+
 ## Every use of `setting()` today, and what it becomes
-Done on 2027-01-02: every row but those of the menus. Those follow.
+Done on 2027-01-02, every row.
 
 | Where | Setting | Becomes |
 |---|---|---|
 | menus | Your line | Picks, under Details (done) |
-| menus | Volume, music, effects | Amount |
-| menus | Text size, map quality | Picks |
-| menus | Animation, adviser | Switch |
+| menus | Volume, music, effects | Amount (done) |
+| menus | Size, map quality | Picks (done) |
+| menus | Animation, adviser | Switch (done) |
 | menus | Save automatically, Keep | Picks (done) |
-| menus | Your name | A field to type in |
+| menus | Your name | A field to type in (done) |
 | plan | Year | Picks (done) |
 | asks | Leaves in the | Picks |
 | asks | On a shared line (goes first or waits) | Picks |

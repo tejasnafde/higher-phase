@@ -25,7 +25,7 @@ export interface Tip {
 export interface Over { depth: number; at: string | null; ref: string | null }
 export interface Anchor { at: string; ref: string }
 
-/** Seconds the pointer rests before a tooltip opens, and is away before it closes. */
+/** Seconds the pointer rests before a tooltip opens, where nothing else is set, and is away before it closes. */
 export const REST = 0.35;
 export const AWAY = 0.5;
 
@@ -59,11 +59,11 @@ export function marksOf(env: Env, m: Model, tip: Tip, all: readonly Focus[]): st
 }
 
 /** The stack after the pointer has been somewhere for a while. The same stack when nothing changes. */
-export function rest(tips: readonly Tip[], over: Over, time: { rested: number; away: number }): readonly Tip[] {
+export function rest(tips: readonly Tip[], over: Over, time: { rested: number; away: number }, wait = REST): readonly Tip[] {
   const held = tips.reduce((n, t, k) => (t.pinned ? k + 1 : n), 0);
   const stays = over.at !== null && tips[over.depth]?.at === over.at;
   const keep = Math.max(held, Math.min(tips.length, over.depth + (stays ? 1 : 0)));
-  if (over.at !== null && over.ref !== null && !stays && over.depth >= held && over.depth <= tips.length && time.rested >= REST) {
+  if (over.at !== null && over.ref !== null && !stays && over.depth >= held && over.depth <= tips.length && time.rested >= wait) {
     return [...tips.slice(0, over.depth), { ref: over.ref, at: over.at, pinned: false, on: null }];
   }
   return keep < tips.length && time.away >= AWAY ? tips.slice(0, keep) : tips;

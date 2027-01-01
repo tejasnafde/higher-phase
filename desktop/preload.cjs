@@ -8,12 +8,20 @@ const STATS_MS = 10_000;
 // All that the page knows of the shell. A game may be newer than the shell it
 // runs in, so it has to do without this, and what is here stays as it is.
 let update = null;
+let full = null;
 let heard = () => {};
 contextBridge.exposeInMainWorld('shell', {
   /** null, or how the new version is had: 'reload', 'install' or 'page'. */
   update: () => update,
   onUpdate: (fn) => void (heard = fn),
   restart: () => tell('restart'),
+  /** Whether the window fills the screen, null until the shell has said so, and the wish to change it. */
+  full: () => full,
+  setFull: (on) => tell('full', { on: on === true }),
+});
+ipcRenderer.on('full', (_event, on) => {
+  full = on;
+  heard();
 });
 ipcRenderer.on('update', (_event, how) => {
   update = how;

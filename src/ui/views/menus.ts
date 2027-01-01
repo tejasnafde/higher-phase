@@ -6,17 +6,15 @@ import { averageOpeningWeek, nobodyWorse } from '../../shared/opening';
 import type { LineId } from '../../shared/ids';
 import type { MinuteEntry, WorldState } from '../../shared/state';
 import type { Scenario, SeatDef, WinCondition } from '../../shared/scenario';
-import { deskOf } from '../look';
-import { closePanel, go, inGame, looking, openPanel, refuse, SHEETS, type Sheet, type Env, type Game, type Model, type Result, type Settings } from '../model';
-import { KEEP, SAVE_EVERY } from '../autosave';
+import { closePanel, go, inGame, openPanel, refuse, type Sheet, type Env, type Game, type Model, type Panel, type Result } from '../model';
+import { resetTab } from '../settings';
+import { TAB_WORDS } from './settings';
 import { away, figure, goal, picks, press, tag } from '../controls';
 import { giftsOf, sign, SIGN_NAMES } from '../pictograms';
 import { factsOf, pictureOf } from '../scenario-facts';
 import { h, type Focus, type Kid, type VNode } from '../vnode';
 import { cap, fig, goodName, goods, groupName, list, orderTitle, peopleFed, plural, regionName, roundName, seatName, siteName, uncap, workName } from '../words';
-import { button, caption, cell, choice, setting } from './parts';
-import { openForecast } from './forecast';
-import { adopt } from './panels';
+import { button, caption, cell } from './parts';
 import { thenAndNow } from './record';
 
 export const SHEET_NAMES: Record<Sheet, string> = { plan: 'The plan', timetable: 'Timetable', weeks: 'Weeks', kits: 'Kits', congress: 'Congress', minutes: 'Minutes' };
@@ -38,11 +36,13 @@ export function oneStepBack(env: Env, m: Model): Result {
     }
     case 'scenarios': return to(env.lobby ? 'lobby' : 'new');
     case 'solo': return to('scenarios');
-    case 'new': case 'saves': case 'settings': return to('title');
+    // Over a game they lead back to its menu.
+    case 'saves': case 'settings': return inGame(env) ? go(m, { screen: m.from, panels: [{ kind: 'menu' }] }, 'back') : to('title');
+    case 'new': return to('title');
     default: return { model: m };
   }
 }
-const back = (env: Env, y: number, on: string | null): VNode => away('Back', { id: 'back', x: 0, y, confirm: (m) => oneStepBack(env, m) }, on);
+export const back = (env: Env, y: number, on: string | null): VNode => away('Back', { id: 'back', x: 0, y, confirm: (m) => oneStepBack(env, m) }, on);
 
 export function titleScreen(env: Env, _m: Model, on: string | null): VNode {
   const last = env.saves.findIndex((s) => !s.old);
@@ -58,8 +58,7 @@ export function titleScreen(env: Env, _m: Model, on: string | null): VNode {
       item('Join a game', 'join', 2, (m) => openPanel(m, { kind: 'typing', field: 'code', value: m.setup.code }), 'Enter the room code a friend gave you.'),
       env.saves.length > 0 ? item('Load', 'saves', 3, open('saves')) : null,
       item('Settings', 'settings', 4, open('settings')),
-      // A web page is left by closing its tab. The packaged game has the whole screen.
-      /Electron/.test(globalThis.navigator?.userAgent ?? '') ? item('Quit', 'shut', 5, (m) => ({ model: m, effects: [{ type: 'shut' }] })) : null));
+      packaged() ? item('Quit', 'shut', 5, (m) => ({ model: m, effects: [{ type: 'shut' }] })) : null));
 }
 
 const BUILDING = 'The campaign is still being built.';
@@ -303,8 +302,9 @@ export function savesScreen(env: Env, _m: Model, on: string | null): VNode {
   // The cells count down the page, and each keeps the number its save has in the whole list.
   const line = ({ s, n }: (typeof all)[number], y: number): VNode => h('tr', null, h('th', null, s.auto ? s.round ?? s.name : s.name, s.left ? h('small', null, 'As you left it') : null), h('td', null, s.scenario), h('td', null, s.seats, !s.auto && s.round ? h('small', null, s.round) : null), h('td', null, s.when ?? ''),
     ...(s.old ? [h('td', { colspan: 2 }, 'No longer playable')] : [
-      h('td', null, button('Play alone', { id: `resume:${n}`, x: 40, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'resume', save: n }], sound: 'confirm' }) }, on)),
-      h('td', null, button('Host it', { id: `host:${n}`, x: 60, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: '', save: n }], sound: 'confirm' }) }, on))]),
+      h('td', null, button('Play alone', { id: `resume:${n}`, x: 40, y, confirm: (mm) => (inGame(env) && env.loses?.() ? openPanel(mm, { kind: 'sure', of: n }) : { model: mm, effects: [{ type: 'resume', save: n }], sound: 'confirm' }) }, on)),
+      // A room is opened from the title, when no game is running.
+      h('td', null, inGame(env) ? null : button('Host it', { id: `host:${n}`, x: 60, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: '', save: n }], sound: 'confirm' }) }, on))]),
     h('td', null, button('Delete', { id: `erase:${n}`, x: 80, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'eraseSave', save: n }], sound: 'back' }) }, on)));
   const named = all.filter(({ s }) => !s.auto);
   const autos = all.filter(({ s }) => s.auto);
@@ -315,35 +315,35 @@ export function savesScreen(env: Env, _m: Model, on: string | null): VNode {
     env.problem ? h('p.warn', null, env.problem) : null, back(env, named.length + autos.length + 90, on)));
 }
 
-export function settingsLines(m: Model, on: string | null, y = 0): VNode[] {
-  const set = (mm: Model, change: Partial<Settings>): Result => { const settings = { ...mm.settings, ...change }; return { model: { ...mm, settings }, effects: [{ type: 'settings', settings }], sound: 'move' }; };
-  const volume = (label: string, key: 'master' | 'score' | 'effects', at: number): VNode => setting(label, `${m.settings[key]} of 10`, { id: key, x: 0, y: y + at, adjust: (mm, n) => set(mm, { [key]: Math.max(0, Math.min(10, mm.settings[key] + n)) }) }, on);
-  return [volume('Volume', 'master', 0), volume('Music', 'score', 1), volume('Sound effects', 'effects', 2),
-    setting('Text size', m.settings.largeText ? 'Large' : 'Normal', { id: 'text', x: 0, y: y + 3, ...choice([false, true], m.settings.largeText, (mm, largeText) => set(mm, { largeText })) }, on),
-    setting('Animation', m.settings.stillness ? 'Off' : 'On', { id: 'still', x: 0, y: y + 4, ...choice([false, true], m.settings.stillness, (mm, stillness) => set(mm, { stillness })) }, on),
-    ...(m.settings.quality === null ? [] : [setting('Map quality', cap(m.settings.quality), { id: 'quality', x: 0, y: y + 5, hint: 'Lower it if the map stutters.', ...choice(['low', 'medium', 'high'] as const, m.settings.quality, (mm, quality) => set(mm, { quality })) }, on)]),
-    setting('Adviser', m.settings.adviser.done ? 'Off' : 'On', { id: 'adviser', x: 0, y: y + 6, hint: 'Turn it on to have your delegation\'s secretary explain the screen again.', ...choice([false, true], m.settings.adviser.done, (mm, done) => set(mm, { adviser: { done, heard: [] } })) }, on),
-    picks('Save automatically', SAVE_EVERY.map((value) => ({ value, word: { round: 'Every round', year: 'Every year', off: 'Off' }[value], hint: value === 'off' ? 'The game is saved only when you save it.' : 'It is also saved when you leave. Your own saves are never replaced.' })), m.settings.autosave, { id: 'autosave', x: 0, y: y + 7 }, (mm, autosave) => set(mm, { autosave }), on),
-    picks('Keep', KEEP.map((value) => ({ value, word: `Last ${value}`, hint: 'The oldest automatic save goes when a new one is written. Your own saves stay.' })), m.settings.keepSaves, { id: 'keep', x: 0, y: y + 8 }, (mm, keepSaves) => set(mm, { keepSaves }), on)];
-}
-export const settingsScreen = (env: Env, m: Model, on: string | null): VNode => h('section.sheet.page', { key: 'settings' }, h('div.main.narrow', null, caption('Settings'),
-  setting('Your name', m.setup.name, { id: 'name', x: 0, y: -1, confirm: (mm) => openPanel(mm, { kind: 'typing', field: 'name', value: mm.setup.name }) }, on), ...settingsLines(m, on), back(env, 10, on)));
+/** Whether this is the packaged game. A web page is left by closing its tab. */
+const packaged = (): boolean => /Electron/.test(globalThis.navigator?.userAgent ?? '');
+const quit = (mm: Model): Result => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' });
 
+/** The menu of a game: what is not on the map or a tab. */
 export function menuPanel(env: Env, m: Model, on: string | null): VNode {
-  const top = (y: number, word: string, id: string, confirm: (mm: Model) => Result): VNode => button(word, { id, x: 0, y, confirm }, on);
-  return h('div.panel', { key: 'menu' }, caption('Menu', 'The game does not pause while this is open.'),
-    top(0, 'Back to the game', 'close', (mm) => ({ model: { ...mm, panels: mm.panels.slice(0, -1) }, sound: 'back' })),
-    top(1, 'Save this game', 'save', (mm) => openPanel(mm, { kind: 'typing', field: 'save', value: env.scenario && env.state ? cap(roundName(env.scenario.length, env.state.clock.round)).replace(/,/g, '') : '' })),
-    top(1.5, 'Leave the game', 'quit', (mm) => ({ model: { ...mm, panels: [], screen: 'title' }, effects: [{ type: 'quit' }], sound: 'back' })),
-    ...(inGame(env) ? [
-      h('h4', null, 'Full tables'),
-      h('div.row', null, ...SHEETS.map((s, n) => button(SHEET_NAMES[s], { id: `table:${s}`, x: (n % 3) * 10, y: 2 + Math.floor(n / 3), confirm: (mm) => go({ ...looking(mm), panels: [], held: null }, { screen: s }, 'paper') }, on))),
-      h('h4', null, 'Your draft'),
-      h('div.row', null, button('See changes', { id: 'desk', x: 0, y: 4, confirm: (mm) => openPanel({ ...mm, panels: [] }, { kind: 'desk' }) }, on),
-        deskOf(m).commands.length > 0 ? button(`Send ${plural(deskOf(m).commands.length, 'change')}`, { id: 'adopt', x: 10, y: 4, hint: 'The changes take effect and every delegation sees them.', confirm: (mm) => adopt(mm, env) }, on, 'strong') : null,
-        (env.state.conditions?.length ?? 0) > 0 ? button('Forecast', { id: 'forecast', x: 20, y: 4, hint: 'What the weather may do in this round and the next two.', confirm: (mm) => openForecast(mm, env) }, on) : null),
-    ] : []),
-    h('h4', null, 'Settings'), ...settingsLines(m, on, 5));
+  const over = (screen: Model['screen']) => (mm: Model): Result => go(mm, { screen, from: mm.screen, panels: [], held: null }, 'paper');
+  const ask = (of: 'quit' | 'shut', act: (mm: Model) => Result) => (mm: Model): Result => (env.loses?.() ? openPanel(mm, { kind: 'sure', of }) : act(mm));
+  const name = env.scenario && env.state ? cap(roundName(env.scenario.length, env.state.clock.round)).replace(/,/g, '') : '';
+  const items: [string, string, (mm: Model) => Result, string?][] = [
+    ['Resume', 'resume', closePanel],
+    ['Save', 'save', (mm) => openPanel(mm, { kind: 'typing', field: 'save', value: name })],
+    ['Load', 'saves', over('saves'), env.saves.length === 0 ? 'No games are saved on this computer yet.' : undefined],
+    ['Settings', 'settings', over('settings')],
+    ['Main menu', 'quit', ask('quit', quit)],
+    ...(packaged() ? [['Quit', 'shut', ask('shut', (mm) => ({ model: mm, effects: [{ type: 'shut' }] }))] as [string, string, (mm: Model) => Result]] : []),
+  ];
+  return h('div.panel.gamemenu', { key: 'menu' }, caption('Menu', env.alone ? 'The game is paused.' : 'The game goes on for everyone.'),
+    ...items.map(([word, id, confirm, off], n) => press(word, { id, x: 0, y: n, confirm: off ? (mm) => refuse(mm, off) : confirm }, on, { off: off ?? null, chosen: undefined })));
+}
+
+/** One question before something is lost. */
+export function surePanel(env: Env, m: Model, p: Extract<Panel, { kind: 'sure' }>, on: string | null): VNode {
+  const [title, words, act, yes]: [string, string, string, (mm: Model) => Result] =
+    p.of === 'reset' ? [`Reset ${TAB_WORDS[m.tab].word}?`, 'The other tabs stay as they are.', 'Reset', (mm) => { const settings = resetTab(mm.settings, mm.tab); return { model: { ...mm, settings, panels: mm.panels.slice(0, -1) }, effects: [{ type: 'settings', settings }], sound: 'confirm' }; }]
+      : p.of === 'quit' || p.of === 'shut' ? ['Leave without saving?', 'What was done since the last save will be lost.', 'Leave', p.of === 'quit' ? quit : (mm) => ({ model: mm, effects: [{ type: 'shut' }] })]
+        : ['Load without saving?', 'What was done since the last save will be lost.', 'Load', (mm) => ({ model: { ...mm, panels: [] }, effects: [{ type: 'resume', save: p.of as number }], sound: 'confirm' })];
+  return h('div.panel.sure', { key: 'sure' }, caption(title, words), h('div.row', null,
+    press(p.of === 'reset' ? 'Keep them' : 'Stay', { id: 'stay', x: 0, y: 0, confirm: closePanel }, on), press(act, { id: 'sure', x: 10, y: 0, confirm: yes }, on)));
 }
 
 // The minutes and the end.

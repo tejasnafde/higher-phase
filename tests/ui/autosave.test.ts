@@ -78,6 +78,19 @@ describe('the moment', () => {
     expect(w.saver.leave(s.update(0), s, 'round')).toBe('saved');
     expect(w.saver.leave(s.update(0), s, 'round')).toBeNull();
   });
+  it('says what leaving would lose: nothing while it saves by itself', () => {
+    const s = game();
+    const w = watch(s, 'off', 0);
+    const idle = (n: number): void => { for (let i = 0; i < n; i++) { s.update(0.1); w.saver.frame(s.update(0), s, 'off', true); } };
+    idle(10);
+    expect(w.saver.loses(s.update(0), s, 'off')).toBe(false);
+    s.send({ seat: 0 as SeatId, round: 0, type: 'setSpare', to: 'cities', amount: 1000 as never });
+    idle(5);
+    expect(w.saver.loses(s.update(0), s, 'off')).toBe(true);
+    expect(w.saver.loses(s.update(0), s, 'round')).toBe(false);
+    w.saver.byHand(s.update(0), s);
+    expect(w.saver.loses(s.update(0), s, 'off')).toBe(false);
+  });
   it('never comes on the machine of a guest, and comes on the host\'s', () => {
     const as = (role: Session['role']): number => watch(new Proxy(game(), { get: (t, k) => { if (k === 'role') return role; const v = Reflect.get(t, k) as unknown; return typeof v === 'function' ? v.bind(t) : v; } }), 'round', 120).made.length;
     expect(as('client')).toBe(0);

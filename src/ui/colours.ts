@@ -2,7 +2,7 @@
 // keeps the two equal and checks every pair of ink and ground for contrast.
 // Lamp yellow is one thing everywhere: hours that are people's own.
 export const COLOURS = {
-  paper: '#d8d8d0', shade: '#c6c7be', ink: '#11161c', soft: '#43484c', red: '#a3121a', night: '#11161c', chalk: '#e6e5dc', dust: '#a6aaa8', lamp: '#f2b544', sound: '#28603d',
+  paper: '#d8d8d0', shade: '#c6c7be', ink: '#11161c', soft: '#43484c', red: '#a3121a', night: '#11161c', chalk: '#e6e5dc', dust: '#a6aaa8', lamp: '#f2b544', sound: '#21634d',
   key: '#f4f2ea', slate: '#2f3b45',
 } as const;
 type Name = keyof typeof COLOURS;

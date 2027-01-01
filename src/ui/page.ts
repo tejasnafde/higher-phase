@@ -12,7 +12,8 @@ import { buildPanel, costLine, ghostCard, placePanel } from './views/build';
 import { amendPanel, congressSheet, draftPanel, linePanel, thesisPanel } from './views/congress';
 import { kitsSheet, techniquePanel } from './views/kits';
 import { legend } from './views/legend';
-import { endScreen, lobbyScreen, menuPanel, newScreen, savesScreen, scenariosScreen, settingsScreen, SHEET_NAMES, soloScreen, titleScreen } from './views/menus';
+import { endScreen, lobbyScreen, menuPanel, newScreen, savesScreen, scenariosScreen, SHEET_NAMES, soloScreen, surePanel, titleScreen } from './views/menus';
+import { keyPanel, settingsScreen } from './views/settings';
 import { minutesSheet } from './views/minutes';
 import { adopt, deskPanel, offerPanel, orderPanel, powerPanel, receiptPanel, shortagePanel, typingPanel } from './views/panels';
 import { cell } from './views/parts';
@@ -136,6 +137,8 @@ function paper(env: Env, m: Model, on: string | null): VNode | null {
     }, on);
   }
   if (p.kind === 'menu') return menuPanel(env, m, on);
+  if (p.kind === 'key') return keyPanel(m, p, on);
+  if (p.kind === 'sure') return surePanel(env, m, p, on);
   // The details of the setup screens lie in the place of the screen itself.
   if (p.kind === 'record' && (m.screen === 'solo' || m.screen === 'lobby')) return null;
   if (!inGame(env)) return null;
@@ -203,7 +206,7 @@ export function buildPage(env: Env, m: Model): Page {
     const focus = foci.find((f) => f.id === on) ?? null;
     const say = framed ? null : m.notice ?? env.problem ?? focus?.hint ?? null;
     const list = m.panels[m.panels.length - 1]?.kind === 'build';
-    const root = h('div.ui', { class: `${m.settings.largeText ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${framed && m.screen !== 'map' && (BESIDE as readonly string[]).includes(m.screen) ? 'beside' : ''} ${m.shown ? 'peek' : ''}` },
+    const root = h('div.ui', { style: `--size:${m.settings.size}`, class: `${m.settings.size > 1 ? 'large' : ''} ${m.settings.stillness ? 'still' : ''} ${m.held ? 'carrying' : ''} ${framed ? 'framed' : ''} ${map || m.shown ? 'over' : ''} ${framed && m.screen !== 'map' && (BESIDE as readonly string[]).includes(m.screen) ? 'beside' : ''} ${m.shown ? 'peek' : ''}` },
       ...(framed ? parts(focus) : first), top ? h(list ? 'div.leaf.low' : 'div.leaf', null, top) : null, say ? h('p.word', { role: 'status' }, say) : null, radial(env, m), note);
     const at = map ? marked(env as Game, m) : null;
     if (at !== null) mark(root, at);

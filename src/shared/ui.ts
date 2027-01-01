@@ -20,11 +20,11 @@ export interface UiDeps {
   /** To ask the same without waiting. Without one, `sim` answers at once. */
   asker?: Asker;
   /** To say what the player is doing, and to name buttons. */
-  input: Pick<InputSource, 'device' | 'padFamily' | 'setContext' | 'setCursor' | 'label' | 'rumble'>;
+  input: Pick<InputSource, 'device' | 'padFamily' | 'setContext' | 'setCursor' | 'label' | 'rumble' | 'setKeys' | 'nextKey' | 'padLabel'>;
   /** For sounds of the interface and the volume settings. */
   audio: Pick<GameAudio, 'play' | 'setVolume'>;
   /** To ask what is under the cursor and where to hang a label. */
-  renderer: Pick<GameRenderer, 'pick' | 'pickToward' | 'project' | 'projectCell' | 'bearing' | 'camera' | 'quality' | 'setQuality'>;
+  renderer: Pick<GameRenderer, 'pick' | 'pickToward' | 'project' | 'projectCell' | 'bearing' | 'camera' | 'quality' | 'setQuality' | 'setDetail'>;
   /** Finds a scenario by key. */
   findScenario: FindScenario;
   /** Keys of the scenarios that can be played, in the order of the menu. */
@@ -39,6 +39,10 @@ export interface UiDeps {
 export interface GameUi {
   /** Where the player is looking. The renderer and the audio read it. */
   readonly view: ViewState;
+  /** A game played alone waits while its menu is open: no time passes for it. */
+  readonly holds: boolean;
+  /** The most pictures a second that the player wants; 0 is as many as the screen shows. */
+  readonly fps: number;
   /** Takes the frame's intents and returns the commands they led to, to be sent in order. */
   handle(intents: readonly Intent[]): Command[];
   /** Draws the panels for a frame. A null frame shows the menus. */

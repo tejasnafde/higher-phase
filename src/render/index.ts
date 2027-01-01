@@ -324,6 +324,7 @@ export function createMap(canvas: HTMLCanvasElement, first: Scenario = grainLine
     },
     get quality() { return stage.picked; },
     setQuality: (level) => stage.setQuality(level),
+    setDetail: (detail) => stage.setDetail(detail),
     resize: (w, h, r) => stage.resize(w, h, r),
     dispose() {
       earth?.dispose();

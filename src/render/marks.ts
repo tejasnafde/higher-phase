@@ -16,7 +16,7 @@ const CREAM = colour('#f3ead2');
 const RED = colour('#c01620');
 const GREEN = colour('#2f9a68');
 const OCHRE = colour('#e59a24');
-const TEAL = colour('#2b8c94');
+const TEAL = colour('#17686d');
 const INK = colour('#1d2226');
 const PAPER = colour('#fbf6e6');
 
