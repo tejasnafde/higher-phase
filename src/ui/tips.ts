@@ -4,6 +4,7 @@
 // test can hold all of it. Nothing here reaches the simulation.
 import type { Direction4, Intent } from '../shared/input';
 import type { Env, Model, Result } from './model';
+import { sign, termSign } from './pictograms';
 import { explain, refOf } from './reasons';
 import { FRAME, pieces, type Piece } from './terms';
 import { h, type Focus, type Kid, type VNode } from './vnode';
@@ -145,8 +146,9 @@ export function tipViews(env: Env, m: Model, all: readonly Focus[], pointer: boo
     });
     const key = (i: Parameters<Env['label']>[0], word: string): VNode | null => { const name = env.label(i); return name ? h('span', null, h('kbd', null, name), word) : null; };
     const top = n === m.tips.length - 1;
+    const pictured = termSign(tip.ref);
     out.push(h('aside.tip', { key: `${tip.at}|${tip.ref}`, 'data-tip': n, role: 'tooltip', class: tip.pinned ? 'pinned' : '' },
-      h('h4', null, t.title), h('p', null, ...run(t.what)),
+      h('h4', null, pictured === null ? null : sign(pictured), h('span', null, t.title)), h('p', null, ...run(t.what)),
       t.now.length === 0 ? null : h('div.cause', null, h('b', null, FRAME.why), h('ul', null, ...t.now.map((x) => h('li', null, ...run(x))))),
       t.then === null && t.press === null ? null : h('div.effect', null, h('b', null, FRAME.then), t.then === null ? null : h('p', null, ...run(t.then)), t.press === null ? null : h('p', null, t.press)),
       !top ? null : h('p.keys', null, tip.on === null ? pointer && !tip.pinned ? key('explain', FRAME.hold) : key('back', FRAME.close) : [tip.on < 0 ? null : key('navigate', FRAME.move), tip.on < 0 ? null : key('confirm', FRAME.open), n === 0 ? key('page', FRAME.turn) : null, key('back', FRAME.close)])));

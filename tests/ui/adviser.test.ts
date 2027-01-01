@@ -8,7 +8,8 @@ import { STEPS } from '../../src/ui/terms';
 import { textOf } from '../../src/ui/vnode';
 import { MapPlayer } from './map-player';
 
-const start = (): MapPlayer => new MapPlayer('opening', SEAT.plain);
+// In the second round: in the first the card "what to do now" speaks, and she waits.
+const start = (): MapPlayer => { const p = new MapPlayer('opening', SEAT.plain); return p.changed({ ...p.state!, clock: { ...p.state!.clock, round: 1 } }) as MapPlayer; };
 const key = (p: MapPlayer): string | null => stepNow(p.env, p.model)?.key ?? null;
 const next: Intent[] = [{ type: 'advise' }, { type: 'confirm' }];
 const skip: Intent[] = [{ type: 'advise' }, { type: 'navigate', direction: 'right' }, { type: 'confirm' }];
@@ -28,6 +29,9 @@ describe('the adviser', () => {
     expect(secretary(p.env, p.model, false)).toBeNull();
     p.give({ type: 'back' });
     expect(key(p)).not.toBe('figures');
+  });
+  it('waits while the map says what to do now', () => {
+    expect(key(new MapPlayer('opening', SEAT.plain))).toBeNull();
   });
   it('goes on with Next, and shows no two steps at once', () => {
     const p = start();

@@ -25,6 +25,7 @@ import { statusLine } from './legend';
 import { orderPanel, receiptPanel } from './panels';
 import { button, caption, choice, lay, setting, stepped, swap } from './parts';
 import { reserveRow, runRow } from './plan';
+import { buildingCard, plotCard } from './place';
 import { rotaPanel, tooLong } from './weeks';
 import { outlooks, shutBy, shutFor } from '../outlook';
 import { stretchesOf } from '../asks';
@@ -63,7 +64,7 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
   let y = 0;
   return h('div.panel.thing', { key: `site:${id}` }, caption(s.name, regionName(env, s.region)), foreign(env, env.state.regions[s.region]!.seat),
     stock.length > 0 || s.reserves.length > 0 ? h('p', null, 'In store: ', stock.length === 0 ? 'nothing' : list(stock.map((q) => goods(env, q.amount, q.good))), '.') : null,
-    runs.length > 0 || kept.length > 0 ? h('table.kind', null, h('thead', null, h('tr', null, h('th', { colspan: 5 }, 'Work, in times done a round'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, ''))),
+    runs.length > 0 || kept.length > 0 ? h('table.kind', null, h('thead', null, h('tr', null, h('th', { colspan: 2 }, 'Work, in times done a round'), ...roundsOfYear(env).map((i) => h('th.n.round', { class: i === thisRound(env) ? 'now' : '' }, roman(i + 1))), h('th.n', null, 'Year'), h('th', null, ''))),
       h('tbody', null, ...kept.map((r) => reserveRow(env, m, id, r, y++, on)), ...runs.map((r) => runRow(env, r.site, r.process, r.byRound, y++, on)))) : null,
     ...cropChoice(env, m, id, y++, on), ...harvests(env, id),
     ...(sp && (sp.from === id || (sp.store.site !== id && cropsAt(env.scenario, id).length > 1)) ? spareChoice(env, m, y++, on) : []), ...(sp?.store.site === id ? storeStands(env, m) : []),
@@ -77,6 +78,9 @@ function site(env: Game, m: Model, id: SiteId, on: string | null): VNode {
     close(on));
 }
 
+/** The first look gives way to all there is to read, in the same place, when it lies twice on the map. */
+const inFull = (m: Model): boolean => m.panels[m.panels.length - 2]?.kind === 'thing';
+
 function building(env: Game, m: Model, id: BuildingId, on: string | null): VNode {
   const w = planned(env, m);
   const b = w.works?.buildings.find((x) => x.id === id);
@@ -86,6 +90,7 @@ function building(env: Game, m: Model, id: BuildingId, on: string | null): VNode
   const plot = plotAt(env.scenario, b.spot.ground, cells[0]!.x, cells[0]!.y);
   const seat = w.regions[env.scenario.sites[b.site]!.region]!.seat;
   const own = seat === env.seat;
+  if (!inFull(m)) return buildingCard(env, m, b, own, foreign(env, seat), on);
   const uses: (number | null)[] = [...def.uses.map((_, n) => n), null];
   return h('div.panel.thing', { key: `building:${id}` }, caption(def.name, plot?.name), foreign(env, seat), h('p', null, def.note),
     b.idle ? h('p.warn', null, { shut: 'It is shut.', noCrew: 'It is idle: no crew is assigned to it.', noInputs: 'It is idle: the goods it works with have not come.', comingDown: 'It is being taken down.' }[b.idle]) : null,
@@ -286,6 +291,7 @@ function plot(env: Game, m: Model, id: PlotId, on: string | null): VNode {
   const p = env.scenario.map!.plots[id]!;
   const w = planned(env, m);
   const seat = w.regions[env.scenario.map!.grounds[p.ground]!.region]!.seat;
+  if (!inFull(m)) return plotCard(env, m, p, seat === env.seat ? null : foreign(env, seat), on);
   const inside = (x: number, y: number): boolean => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.d;
   const here = w.works!.buildings.filter((b) => b.spot.ground === p.ground && inside(b.spot.x, b.spot.y));
   const works = w.works!.projects.filter((x) => (x.what.kind === 'building' && x.what.spot.ground === p.ground && inside(x.what.spot.x, x.what.spot.y)) || (x.what.kind === 'line' && x.what.place.kind === 'ground' && x.what.place.spot.ground === p.ground && inside(x.what.place.spot.x, x.what.place.spot.y)));

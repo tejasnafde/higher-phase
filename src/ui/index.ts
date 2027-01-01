@@ -10,7 +10,7 @@ import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type 
 import { alertsOf, pins, type Alarm } from './alerts';
 import { besideOf, boxOf, cardAt, type Box } from './aside';
 import { noticed, secretary } from './adviser';
-import { cellsOf, ownStretches, whatOf } from './ground';
+import { buildRows, cellsOf, ownStretches, whatOf } from './ground';
 import { kitProjects, lookAgain } from './modes';
 import { buildPage, isSheet, placeOf, radialItems, type Page } from './page';
 import { readSaves, readSettings, rowOf, writeSaves, writeSettings } from './saves';
@@ -37,11 +37,18 @@ function placeOfLink(l: ShortageLink): Target | null {
 }
 
 /** What a thing in the hand lights: what it must stand beside, whose ground it takes, the way of a train. */
-function handLights(e: Game, m: Model): { target: Target; reason: HighlightReason }[] {
+function handLights(e: Game, m: Model, on: string | null): { target: Target; reason: HighlightReason }[] {
   const { mode } = m;
   const { map } = e.scenario;
   if (!map || !e.state.works) return [];
   const out: { target: Target; reason: HighlightReason }[] = [];
+  // A lens: with the build list open, the ground where something of it can stand; with the focus on one line, where that can.
+  const top = m.panels[m.panels.length - 1];
+  if (top?.kind === 'build') for (const p of map.plots) {
+    if (e.state.regions[map.grounds[p.ground]!.region]!.seat !== e.seat) continue;
+    const fit = buildRows(e, m, top.menu, p.id, p.ground).filter((r) => r.against === null);
+    if (fit.some((r) => r.id === on) || (fit.length > 0 && !/^(type|line):/.test(on ?? ''))) out.push({ target: { kind: 'plot', plot: p.id }, reason: 'fits' });
+  }
   const takes = (ground: number, x: number, y: number): void => {
     const p = map.plots.find((q) => q.ground === ground && x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.d);
     if (p && p.holder.kind !== 'public') out.push({ target: { kind: 'plot', plot: p.id }, reason: 'displaced' });
@@ -285,7 +292,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (model.shown) out.push({ target: model.shown, reason: 'selected' });
       if (model.selection) out.push({ target: model.selection, reason: 'selected' });
       if (pinned) out.push({ target: pinned, reason: 'pinned' });
-      out.push(...handLights(e, model));
+      out.push(...handLights(e, model, page?.on?.id ?? null));
       const table = { timetable: 'freight', weeks: 'weeks', kits: 'technique' } as const;
       view.overlay = model.screen in table ? table[model.screen as keyof typeof table] : model.overlay;
       view.selection = model.selection;
@@ -486,7 +493,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       if (intents.some((i) => i.type === 'pointerMove') && (model.mode.kind === 'line' || model.mode.kind === 'build')) still = 0;
       const r = step(model, intents, env());
       model = r.model;
-      if ((before.tips.length > 0 && model.tips.length === 0) || intents.some((i) => i.type === 'pointerDown')) pointer.quiet = `${over.depth}${over.at}`;
+      if ((before.tips.length > 0 && model.tips.length === 0) || intents.some((i) => i.type === 'pointerDown')) { over = tipAt(r.cursor); pointer.quiet = `${over.depth}${over.at}`; }
       if (keyed(model) && model.tips[0] !== before.tips[0]) anchor(model.tips[0]!.at)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (model.mode !== before.mode) still = 0;
       if (r.cursor.x !== cursor.x || r.cursor.y !== cursor.y) { cursor = r.cursor; dirty ||= model.screen === 'map' && input.device !== 'mouse'; input.setCursor?.(cursor); }
