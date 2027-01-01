@@ -31,15 +31,15 @@ export const crewCount = (n: Fixed): string => `${fig(n)} ${n === FIXED_ONE ? 'c
 
 export const WORK: Record<WorkKind, string> = { assigned: 'Paid work', household: 'Housework', care: 'Care' };
 export const ROWS: Record<ComparisonRow, string> = {
-  needsMissed: 'Needs missed', longestWeek: 'Longest week', reserves: 'Reserves at the end', carbon: 'Carbon',
+  needsMissed: 'Needs missed', longestWeek: 'Longest week', reserves: 'Reserves left', carbon: 'Carbon',
 };
 export const STAGES: Record<CongressStage, { name: string; task: string }> = {
-  readback: { name: 'Promises', task: 'What each delegation promised last session, and what was received.' },
-  dispute: { name: 'The dispute', task: 'The Congress takes up one order and one appeal this session.' },
-  drafts: { name: 'Proposals', task: 'The delegation the order affects writes the first proposal. Any other delegation may write one alternative.' },
-  amendments: { name: 'Amendments', task: 'An amendment changes one order and what is given in return for it. A delegation that is asked for more must sign.' },
-  draftVote: { name: 'First ballot', task: 'Choose between the proposals. In a tie the affected delegation\'s proposal goes forward.' },
-  finalVote: { name: 'Final ballot', task: 'The proposal that won, against no change.' },
+  readback: { name: 'Promises', task: 'Each promise from the last session: kept or missed.' },
+  dispute: { name: 'Dispute', task: 'One order is in dispute this session. The Congress decides whether to change it.' },
+  drafts: { name: 'Proposals', task: 'The delegation the order affects writes the first proposal. Each other delegation may write one alternative.' },
+  amendments: { name: 'Amendments', task: 'An amendment changes one order in a proposal, and what is given in return. A delegation that is asked for more must sign.' },
+  draftVote: { name: 'First vote', task: 'Vote for one proposal. The one with most votes goes to the final vote. If the votes are equal, it is the affected delegation\'s.' },
+  finalVote: { name: 'Final vote', task: 'Vote for the proposal, or for no change.' },
 };
 
 export const REFUSED: Record<RefusalReason, string> = {
@@ -114,8 +114,8 @@ export function carbonUnit(n: Names): string {
 export function termsLine(n: Names, t: OrderTerms): string {
   const total = (xs: readonly Fixed[]): Fixed => xs.reduce((a, b) => a + b, 0) as Fixed;
   switch (t.kind) {
-    case 'delivery': return `${goods(n, total(t.byRound), t.good)} a year, ${regionName(n, t.from)} to ${regionName(n, t.to)}, by ${serviceName(n, t.service)} (${t.byRound.map(fig).join(', ')})`;
-    case 'travel': return `${cap(t.who)}, ${regionName(n, t.from)} to ${regionName(n, t.to)}, by ${serviceName(n, t.service)} (${t.byRound.map(fig).join(', ')})`;
+    case 'delivery': return `${regionName(n, t.from)} sends ${regionName(n, t.to)} ${goods(n, total(t.byRound), t.good)} a year by ${serviceName(n, t.service)} (${t.byRound.map(fig).join(', ')} by round)`;
+    case 'travel': return `${cap(t.who)} from ${regionName(n, t.from)} to ${regionName(n, t.to)} by ${serviceName(n, t.service)} (${t.byRound.map(fig).join(', ')} by round)`;
     case 'kit': return t.site === null || t.technique === null ? 'Nobody has decided where it goes'
       : `${techniqueName(n, t.technique)}, at ${siteName(n, t.site)}. ${t.way === 'fitter' ? 'A fitter comes with it' : 'Drawings are sent and a local crew is trained'}. Held by ${t.custody === 'commonPlan' ? 'the common plan' : 'the local council'}`;
     case 'crewLoan': return `${crewCount(t.crews)} of ${groupName(n, t.group)} at work in ${regionName(n, t.to)}`;
@@ -260,7 +260,7 @@ export function reasonLine(r: BotReason): string {
     case 'unmetNeeds': return `Fewer needs missed${d}`;
     case 'brokenObligations': return `Keeps more signed promises${d}`;
     case 'linePriority': return r.row ? `Chose on ${uncap(ROWS[r.row])}${d ? `: the choices differ${d}` : ''}` : `Its line decided it${d}`;
-    case 'draftOrder': return 'No difference, so it chose the proposal that came first';
+    case 'draftOrder': return 'No difference, so it chose the first proposal';
   }
 }
 export function measureLine(n: Names, m: Measure): string {

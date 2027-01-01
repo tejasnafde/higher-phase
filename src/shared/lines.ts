@@ -66,7 +66,7 @@ export const LINES: LineDef[] = [
     id: id<LineId>(4),
     key: 'cybernetic',
     name: 'Cybernetic planning',
-    argument: 'Measure first. Councils settle more when they can read the plan and correct it.',
+    argument: 'Measure first. Councils resolve more disputes when they can read the plan and correct it.',
     bestArgument: 'We are arguing over a number we have not measured.',
     changesMindWhen: 'Councils lack trained readers.',
     onKits: 'First where the plan cannot yet measure, then where one more kit is worth most.',
