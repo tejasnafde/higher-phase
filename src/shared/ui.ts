@@ -39,6 +39,8 @@ export interface UiDeps {
 export interface GameUi {
   /** Where the player is looking. The renderer and the audio read it. */
   readonly view: ViewState;
+  /** A game played alone waits while its menu is open: no time passes for it. */
+  readonly holds: boolean;
   /** Takes the frame's intents and returns the commands they led to, to be sent in order. */
   handle(intents: readonly Intent[]): Command[];
   /** Draws the panels for a frame. A null frame shows the menus. */

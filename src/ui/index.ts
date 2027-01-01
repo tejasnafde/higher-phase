@@ -6,7 +6,7 @@ import type { HighlightReason, Insets, ScreenPoint, Target, ViewState } from '..
 import type { ShortageLink } from '../shared/state';
 import { patch } from './dom';
 import { cards, stalls } from './look';
-import { inGame, openingModel, type Effect, type Env, type Game, type Hit, type Model, type SaveRow, type Settings } from './model';
+import { command, inGame, openingModel, OVER_GAME, waits, type Effect, type Env, type Game, type Hit, type Model, type SaveRow, type Settings } from './model';
 import { alertsOf, pins, type Alarm } from './alerts';
 import { besideOf, boxOf, cardAt, NEAR, type Box } from './aside';
 import { noticed, secretary } from './adviser';
@@ -183,7 +183,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
   const env = (): Env => ({
     scenario: frame?.scenario ?? null, state: frame?.state ?? null, seat: frame?.localSeat ?? null, epoch: `${changes}`, calm: still >= CALM, sim: deps.sim, asker,
     label: (i) => deps.input.label(i), scenarioKeys: deps.scenarioKeys, findScenario: deps.findScenario, lobby,
-    saves: rows, problem, update: news(), waitingFor, hit, tipAt, seen, cursor, pinWidths,
+    saves: rows, problem, update: news(), waitingFor, alone: session?.role === 'offline', loses: () => frame !== null && session !== null && autosaver.loses(frame, session, model.settings.autosave), hit, tipAt, seen, cursor, pinWidths,
     pick: (at, wanted) => deps.renderer.pick(at, wanted), pickToward: (at, d, wanted) => deps.renderer.pickToward(at, d, wanted),
     project: (t) => deps.renderer.project(t), projectCell: (g, x, y) => deps.renderer.projectCell?.(g, x, y) ?? null, bearing: (t) => deps.renderer.bearing?.(t) ?? null,
     ground: deps.renderer.camera?.ground ?? null,
@@ -265,7 +265,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
         if (!kept) break;
         const { save } = kept;
         const seat = save.replay.seats.find((s) => s.seat === kept.about?.seat) ?? save.replay.seats.find((s) => !s.bot) ?? save.replay.seats[0];
-        try { if (seat) begin(deps.net.resumeOffline(save, seat.seat)); } catch (error) { console.error(error); fail(error instanceof NetError ? error.problem : 'saveUnreadable'); }
+        // The game that runs is left only when the other one could be opened.
+        try { if (seat) { const next = deps.net.resumeOffline(save, seat.seat); closing(); begin(next); } } catch (error) { console.error(error); fail(error instanceof NetError ? error.problem : 'saveUnreadable'); }
         break;
       }
       case 'save':
@@ -549,7 +550,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
         for (const e of next.events) {
           if (e.type === 'commandRefused' && e.seat === next.localSeat) model = { ...model, notice: REFUSED[e.reason] };
           // The session opens on its own sheet; the table stays on whatever each player was reading.
-          if (e.type === 'phaseChanged' && e.phase === 'congress') model = { ...model, screen: 'congress', panels: [], held: null, notice: null };
+          if (e.type === 'phaseChanged' && e.phase === 'congress') model = OVER_GAME.includes(model.screen) ? { ...model, from: 'congress' } : { ...model, screen: 'congress', panels: [], held: null, notice: null };
           if (e.type === 'roundAdvanced') model = { ...model, news: [] };
           if (e.type === 'gameEnded') model = { ...model, settings: { ...model.settings, adviser: { ...model.settings.adviser, done: true } }, screen: 'end', panels: [], held: null, notice: null };
         }
@@ -569,6 +570,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
           const e = env();
           const fresh = inGame(e) && next.events.length > 0 ? newsOf(e, model, next.events) : [];
           if (fresh.length > 0) model = { ...model, news: addNews(model.news, fresh) };
+          if (session?.role === 'offline' && inGame(e) && e.state.clock.speed > 0 && fresh.some((n) => model.settings.tell[n.kind] === 'pause')) session.send(command(e, { type: 'setSpeed', speed: 0 }));
           if (fresh.some((n) => n.slip)) deps.audio.play('paper');
         }
       }
@@ -588,6 +590,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
       lie();
       tellInput();
     },
+    get holds() { return session?.role === 'offline' && waits(model); },
     dispose() {
       disposed = true;
       window.removeEventListener('pagehide', closing);

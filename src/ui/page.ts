@@ -12,7 +12,8 @@ import { buildPanel, costLine, ghostCard, placePanel } from './views/build';
 import { amendPanel, congressSheet, draftPanel, linePanel, thesisPanel } from './views/congress';
 import { kitsSheet, techniquePanel } from './views/kits';
 import { legend } from './views/legend';
-import { endScreen, lobbyScreen, menuPanel, newScreen, savesScreen, scenariosScreen, settingsScreen, SHEET_NAMES, soloScreen, titleScreen } from './views/menus';
+import { endScreen, lobbyScreen, menuPanel, newScreen, savesScreen, scenariosScreen, SHEET_NAMES, soloScreen, surePanel, titleScreen } from './views/menus';
+import { settingsScreen } from './views/settings';
 import { minutesSheet } from './views/minutes';
 import { adopt, deskPanel, offerPanel, orderPanel, powerPanel, receiptPanel, shortagePanel, typingPanel } from './views/panels';
 import { cell } from './views/parts';
@@ -136,6 +137,7 @@ function paper(env: Env, m: Model, on: string | null): VNode | null {
     }, on);
   }
   if (p.kind === 'menu') return menuPanel(env, m, on);
+  if (p.kind === 'sure') return surePanel(env, m, p, on);
   // The details of the setup screens lie in the place of the screen itself.
   if (p.kind === 'record' && (m.screen === 'solo' || m.screen === 'lobby')) return null;
   if (!inGame(env)) return null;

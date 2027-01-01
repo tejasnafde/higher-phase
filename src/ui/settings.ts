@@ -1,0 +1,53 @@
+// What a player can set, tab by tab: how it stands at first, how it is read back
+// and how one tab is put back. Every part is read by itself, so that one broken
+// value costs only itself.
+import type { RenderQuality } from '../shared/render';
+import { KEEP, SAVE_EVERY } from './autosave';
+import type { Settings } from './model';
+import { NEWS_KINDS, TELLS } from './news';
+import { STEPS, type StepKey } from './terms';
+
+export const SETTINGS_TABS = ['game', 'display', 'sound', 'access'] as const;
+export type SettingsTab = typeof SETTINGS_TABS[number];
+
+/** Quality is null where the map has no levels. */
+export const DEFAULTS: Settings = {
+  autosave: 'round', keepSaves: 3, adviser: { done: false, heard: [] }, tell: { line: 'show', weather: 'show', harvest: 'show', request: 'show', forecast: 'show' },
+  largeText: false, quality: null,
+  master: 8, score: 8, effects: 8,
+  stillness: false,
+};
+const OF_TAB: Record<SettingsTab, readonly (keyof Settings)[]> = {
+  game: ['autosave', 'keepSaves', 'adviser', 'tell'],
+  display: ['largeText', 'quality'],
+  sound: ['master', 'score', 'effects'],
+  access: ['stillness'],
+};
+
+/** One tab as it was at first. The others stay. */
+export function resetTab(s: Settings, tab: SettingsTab): Settings {
+  const first = Object.fromEntries(OF_TAB[tab].map((k) => [k, DEFAULTS[k]])) as Partial<Settings>;
+  return { ...s, ...first, ...(tab === 'display' ? { quality: s.quality === null ? null : 'medium' } : {}) };
+}
+
+const LEVELS: readonly RenderQuality[] = ['low', 'medium', 'high'];
+const whole = (lo: number, hi: number) => (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : undefined);
+const yes = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : undefined);
+const among = <T>(all: readonly T[]) => (v: unknown): T | undefined => all.find((x) => x === v);
+const bag = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? v as Record<string, unknown> : {});
+
+/** How each part is read: undefined where it cannot be, and then it stays as it was at first. */
+const READ: { [K in keyof Settings]: (v: unknown) => Settings[K] | undefined } = {
+  autosave: among(SAVE_EVERY), keepSaves: among(KEEP),
+  adviser: (v) => (typeof v !== 'object' || v === null ? undefined : { done: bag(v)['done'] === true, heard: Array.isArray(bag(v)['heard']) ? (bag(v)['heard'] as unknown[]).filter((k): k is StepKey => typeof k === 'string' && Object.hasOwn(STEPS, k)) : [] }),
+  tell: (v) => (typeof v !== 'object' || v === null ? undefined : Object.fromEntries(NEWS_KINDS.map((k) => [k, among(TELLS)(bag(v)[k]) ?? DEFAULTS.tell[k]])) as Settings['tell']),
+  largeText: yes, quality: among(LEVELS),
+  master: whole(0, 10), score: whole(0, 10), effects: whole(0, 10),
+  stillness: yes,
+};
+export function readEach(raw: unknown): Partial<Settings> {
+  const all = bag(raw);
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(READ) as (keyof Settings)[]) { const v = READ[k](all[k]); if (v !== undefined) out[k] = v; }
+  return out as Partial<Settings>;
+}

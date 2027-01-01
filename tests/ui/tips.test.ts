@@ -13,12 +13,13 @@ import { explain, isTerm, refOf } from '../../src/ui/reasons';
 import { ADVISER, FRAME, pieces, STEPS, TERMS, type TermKey } from '../../src/ui/terms';
 import { AWAY, anchorsOf, marksOf, REST, rest, straying, tipViews, type Over, type Tip } from '../../src/ui/tips';
 import { buildPage } from '../../src/ui/page';
+import { SETTINGS_TABS } from '../../src/ui/settings';
 import { textOf, type VNode } from '../../src/ui/vnode';
 import { MapPlayer } from './map-player';
 import { Player } from './player';
 
 /** Cells that say all there is to say in their own word or hint. */
-const LEFT_OUT = /^open$|^(continue|new|campaign|scenarios|company|host|join|saves|settings|shut|update|scenario|name|letter|close|back|map|menu|tab|table|save|leave|resume|erase|news|turn|again|where|place|minutes|key|space|delete|done|begin|ready|quit|room|code|copy|entry|cancel|show|how|why|rest)(:|$)/;
+const LEFT_OUT = /^open$|^(continue|new|campaign|scenarios|company|host|join|saves|settings|shut|update|scenario|name|letter|close|back|map|menu|tab|table|save|leave|resume|erase|news|turn|again|where|place|minutes|key|space|delete|done|begin|ready|quit|reset|sure|stay|room|code|copy|entry|cancel|show|how|why|rest)(:|$)/;
 
 const bad = /undefined|\bNaN\b|\[object|\bnull\b|infeasible|[\u2013\u2014\u2190-\u21ff\u2600-\u27bf]|\[\[|\]\]|\.\.| \.| ,/;
 const said = (t: { title: string; what: string; now: string[]; then: string | null; press: string | null }): string[] => [t.title, t.what, ...t.now, t.then ?? '', t.press ?? ''];
@@ -109,7 +110,7 @@ describe('what the tooltips say', () => {
     for (const screen of ['title', 'new', 'scenarios', 'solo', 'settings', 'saves', 'lobby'] as Screen[]) { const p = new Player(null, null, null, screen); readAll(p.env, p.model, screen, new Set()); }
     // The map's quality is known only where a map is drawn.
     const p = new Player(null, null, null, 'settings');
-    readAll(p.env, { ...p.model, settings: { ...p.model.settings, quality: 'high' } }, 'settings', new Set());
+    for (const tab of SETTINGS_TABS) readAll(p.env, { ...p.model, tab, settings: { ...p.model.settings, quality: 'high' } }, `settings ${tab}`, new Set());
     expect([...mute].filter((id) => !LEFT_OUT.test(id)).sort()).toEqual([]);
   });
   it('with no entry that nothing opens', () => {
@@ -171,7 +172,7 @@ describe('with keys or a controller', () => {
     expect(p.model.tips[0]!.at).not.toBe(at);
   });
   it('starts from the next thing with an entry where the lit one has none', () => {
-    const p = start().give({ type: 'menu' });
+    const p = start().give({ type: 'menu' }).press('settings');
     expect(refOf(p.env, p.model, p.page.on!.id)).toBeNull();
     p.give({ type: 'explain' });
     const all = p.page.all.map((f) => `f:${f.id}`);

@@ -86,7 +86,7 @@ function loop(now: number): void {
   const commands = ui.handle(input.poll(dt));
   // handle() may have opened or closed the session, so it is read only now.
   for (const command of commands) session?.send(command);
-  const frame = session?.update(dt) ?? null;
+  const frame = session?.update(ui.holds ? 0 : dt) ?? null;
   ui.update(frame, dt);
   if (session) {
     opening?.dispose();

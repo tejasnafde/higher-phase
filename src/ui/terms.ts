@@ -117,6 +117,7 @@ export const TERMS = {
   'text-size': { title: 'Text size', what: 'Makes all text larger, in tables, on the map and in these notes.' },
   animation: { title: 'Animation', what: 'Off stops the wind on the map and the sliding of panels. Nothing else changes.' },
   autosave: { title: 'Automatic saves', what: 'The game writes a save on this computer when a round or a year begins, and when you leave. With friends, the host\'s computer does it.', then: 'Load shows them apart from the saves you made.' },
+  news: { title: 'News during the game', what: 'A short line at the foot of the screen says what has just happened. What needs attention stays listed on the map whatever you choose here.' },
   'map-quality': { title: 'Map quality', what: 'How much detail the map shows. A lower setting is easier on the computer.' },
   adviser: { title: 'The adviser', what: 'The secretary of your delegation explains the screen in a few steps, each when you first need it.', then: 'Turning it on starts again from the first step.' },
 } satisfies Record<string, Term>;

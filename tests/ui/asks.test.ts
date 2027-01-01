@@ -8,6 +8,7 @@ import { effectsOf, hasLeft, theTrain, waysOf } from '../../src/ui/asks';
 import { GROUNDS } from '../../src/ui/dev/grounds';
 import { inGame, type Game } from '../../src/ui/model';
 import { addNews, newsOf, slipOf } from '../../src/ui/news';
+import { DEFAULTS } from '../../src/ui/settings';
 import { outlooks } from '../../src/ui/outlook';
 import { readSettings, writeSettings } from '../../src/ui/saves';
 import { ready } from '../../src/ui/views/strip';
@@ -67,7 +68,7 @@ describe('asking Rewari', () => {
     expect(p.model.panels).toEqual([{ kind: 'thing' }]);
   });
   it('is offered from a forecast and from the stretch it is about', () => {
-    const p = new MapPlayer('opening', SEAT.plain).give({ type: 'menu' }).press('forecast');
+    const p = new MapPlayer('opening', SEAT.plain).sheet('plan').press('forecasts');
     expect(p.text).toMatch(/Ask Rewari to send the grain train by the older line/);
     p.press(`by:${grain}`);
     expect(p.model.desks[0].commands).toMatchObject([{ type: 'askForTrain', wish: { route: round } }]);
@@ -222,7 +223,7 @@ describe('an answer', () => {
   });
   it('is not dropped for the weather', () => {
     const p = answered(false);
-    const news = addNews(p.model.news, ['a', 'b', 'c', 'd'].map((words) => ({ words, at: null, panel: null })));
+    const news = addNews(p.model.news, ['a', 'b', 'c', 'd'].map((words) => ({ kind: 'weather' as const, words, at: null, panel: null })));
     expect(news.map((n) => n.words.slice(0, 6))).toEqual(['Rewari', 'a', 'b', 'c']);
   });
 });
@@ -236,7 +237,7 @@ describe('settings on this machine', () => {
   };
   it('are read as they were written', () => {
     disk(null);
-    const settings = { master: 3, score: 0, effects: 10, largeText: true, stillness: true, quality: 'low' as const, autosave: 'year' as const, keepSaves: 5, adviser: { done: true, heard: ['figures' as const] } };
+    const settings = { master: 3, score: 0, effects: 10, largeText: true, stillness: true, quality: 'low' as const, autosave: 'year' as const, keepSaves: 5, tell: { line: 'pause' as const, weather: 'off' as const, harvest: 'show' as const, request: 'show' as const, forecast: 'off' as const }, adviser: { done: true, heard: ['figures' as const] } };
     writeSettings(settings, 'Asha');
     expect(readSettings()).toEqual({ settings, name: 'Asha' });
   });
@@ -246,6 +247,6 @@ describe('settings on this machine', () => {
     expect(readSettings()).toEqual({ settings: { score: 4, stillness: true }, name: null });
     vi.stubGlobal('localStorage', { getItem: () => { throw new Error('shut'); }, setItem: () => { throw new Error('full'); } });
     expect(readSettings()).toEqual({ settings: {}, name: null });
-    expect(() => writeSettings({ master: 8, score: 8, effects: 8, largeText: false, stillness: false, quality: null, autosave: 'round', keepSaves: 3, adviser: { done: false, heard: [] } }, 'x')).not.toThrow();
+    expect(() => writeSettings(DEFAULTS, 'x')).not.toThrow();
   });
 });

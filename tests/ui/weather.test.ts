@@ -55,8 +55,8 @@ describe('the forecast', () => {
     // The wells are Punjab's own matter.
     expect(outlooks(game(play('opening', SEAT.harbour))).filter((o) => o.def.key === 'monsoon' && hurts(o))).toEqual([]);
   });
-  it('is reached with a controller from the menu', () => {
-    const p = play().give({ type: 'menu' }).press('forecast');
+  it('is reached with a controller from the bar under a full table', () => {
+    const p = play().sheet('plan').press('forecasts');
     expect(p.model.panels).toMatchObject([{ kind: 'forecast' }]);
     const other = p.page.foci.find((f) => f.id.startsWith('other:'))!.id;
     expect(p.press(other).model.panels.length).toBe(1);

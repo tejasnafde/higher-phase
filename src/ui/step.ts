@@ -8,7 +8,7 @@ import type { CameraScale, ScreenPoint, Target } from '../shared/view';
 import type { BuildingSpot } from '../shared/works';
 import { plotAt } from '../shared/ground';
 import { plotUnder } from './ground';
-import { command, go, inGame, looking, openPanel, SHEETS, type Effect, type Env, type Game, type Model, type Result } from './model';
+import { command, go, inGame, looking, openPanel, OVER_GAME, SHEETS, type Effect, type Env, type Game, type Model, type Result } from './model';
 import { onMap, openNews, select, showOnMap } from './modes';
 import { slipHasKeys, slipOf } from './news';
 import { aimedAt, buildPage, isSheet, placeOf, radialItems } from './page';
@@ -17,6 +17,8 @@ import { passes, tipStep } from './tips';
 import { moveFocus } from './vnode';
 import { overlaysOf } from './views/legend';
 import { oneStepBack } from './views/menus';
+import { turnSettings } from './views/settings';
+import { SETTINGS_TABS } from './settings';
 import { ready } from './views/strip';
 import { BESIDE, turnTo } from './views/tabs';
 import { carry, putDown } from './views/timetable';
@@ -124,6 +126,7 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
       return page.on?.inspect?.(m) ?? page.on?.confirm?.(m) ?? { model: m };
     case 'adjust': return i.steps === 0 ? { model: m } : page.on?.adjust?.(m, i.steps, i.large) ?? { model: m };
     case 'page': {
+      if (m.screen === 'settings') return m.panels.length > 0 ? { model: m } : turnSettings(m, SETTINGS_TABS[(SETTINGS_TABS.indexOf(m.tab) + i.by + SETTINGS_TABS.length) % SETTINGS_TABS.length]!);
       if (!inGame(env) || m.held) return { model: m };
       // On the map the overlays turn, on a full table the tables do.
       if (m.screen === 'map') {
@@ -135,14 +138,15 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
       return go(m, { screen: SHEETS[(SHEETS.indexOf(m.screen) + i.by + SHEETS.length) % SHEETS.length]! }, 'paper');
     }
     case 'sheet': {
+      if (m.screen === 'settings') { const t = SETTINGS_TABS[i.number - 1]; return t && m.panels.length === 0 ? turnSettings(m, t) : { model: m }; }
       const tab = SHEETS[i.number - 1];
-      return !inGame(env) || m.held || !tab ? { model: m } : turnTo(env, m, tab);
+      return !inGame(env) || OVER_GAME.includes(m.screen) || m.held || !tab ? { model: m } : turnTo(env, m, tab);
     }
     case 'changeScale': out.scale += i.by; return { model: m };
     case 'pan':
       if (m.screen === 'map') { out.nudge = { x: i.x, y: i.y, zoom: i.zoom, turn: i.turn }; }
       return { model: m };
-    case 'radialOpen': return inGame(env) && m.screen !== 'end' && !m.held && m.panels.every((p) => p.kind !== 'typing') ? go(m, { radial: { aim: null, ...(m.screen === 'map' && env.scenario.map ? { plot: m.selection?.kind === 'plot' ? m.selection.plot : plotUnder(env, out.cursor) } : {}) } }, 'paper') : { model: m };
+    case 'radialOpen': return inGame(env) && m.screen !== 'end' && !OVER_GAME.includes(m.screen) && !m.held && m.panels.every((p) => p.kind !== 'typing') ? go(m, { radial: { aim: null, ...(m.screen === 'map' && env.scenario.map ? { plot: m.selection?.kind === 'plot' ? m.selection.plot : plotUnder(env, out.cursor) } : {}) } }, 'paper') : { model: m };
     case 'radialAim': case 'radialClose': return { model: m };
     case 'pointerMove': {
       out.cursor = i.at;
@@ -214,6 +218,7 @@ function one(m: Model, env: Env, i: Intent, out: StepResult): Result {
     case 'menu':
       // A room is left properly, and not with its door open behind the title.
       if (m.screen === 'lobby' || (m.screen === 'scenarios' && env.lobby)) return back(m, env);
+      if (inGame(env) && OVER_GAME.includes(m.screen)) return back(m, env);
       if (!inGame(env)) return m.screen === 'title' ? { model: m } : go(m, { screen: 'title', panels: [] }, 'back');
       return m.panels.some((p) => p.kind === 'menu') ? go(m, { panels: [] }, 'back') : openPanel({ ...m, panels: [], held: null }, { kind: 'menu' });
   }

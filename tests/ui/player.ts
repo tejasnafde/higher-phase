@@ -76,10 +76,10 @@ export class Player {
     for (let i = 0; i < Math.abs(steps); i++) this.give({ type: 'adjust', steps: Math.sign(steps), large });
     return this;
   }
-  /** Opens a full table: from the menu on the map, and with the shoulder button from one table to the next. */
+  /** Opens a full table: from its tab on the map, and with the shoulder button from one table to the next. */
   sheet(name: Screen): this {
     if (name === 'map') { while (this.model.screen !== 'map') this.give({ type: 'back' }); return this; }
-    if (this.model.screen === 'map') this.give({ type: 'menu' }).press(`table:${name}`);
+    if (this.model.screen === 'map') this.give({ type: 'sheet', number: 1 });
     for (let i = 0; i < 8 && this.model.screen !== name; i++) this.give({ type: 'page', by: 1 });
     if (this.model.screen !== name) throw new Error(`No sheet ${name}`);
     return this;

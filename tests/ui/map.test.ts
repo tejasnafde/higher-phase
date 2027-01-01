@@ -495,13 +495,10 @@ describe('the card beside the ghost', () => {
 });
 
 it('offers the quality of the map where the map has levels, and hands on what was chosen', () => {
-  const p = play().give({ type: 'menu' });
+  const p = play().give({ type: 'menu' }).press('settings').give({ type: 'page', by: 1 });
+  expect(p.model.tab).toBe('display');
   expect(p.text).not.toMatch(/Map quality/);
   p.model = { ...p.model, settings: { ...p.model.settings, quality: 'medium' } };
-  expect(p.text).toMatch(/Map quality\s*Medium/);
-  p.turnBy('quality', 1);
-  expect(p.text).toMatch(/Map quality\s*High/);
-  expect(p.model.settings.quality).toBe('high');
-  p.turnBy('quality', 1);
-  expect(p.model.settings.quality).toBe('low');
+  expect(p.press('quality:2').model.settings.quality).toBe('high');
+  expect(p.effects.at(-1)).toMatchObject({ type: 'settings', settings: { quality: 'high' } });
 });

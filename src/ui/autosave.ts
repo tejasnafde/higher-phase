@@ -32,6 +32,8 @@ export interface Autosaver {
   frame(f: Frame, session: Session, every: SaveEvery, quiet: boolean): Saved;
   /** The player leaves. Saves if anything was done since the last save. */
   leave(f: Frame, session: Session, every: SaveEvery): Saved;
+  /** Whether leaving now would lose what was done: it is in no save, and none would be made. Never for a guest, whose game goes on without him. */
+  loses(f: Frame, session: Session, every: SaveEvery): boolean;
   /** The player saved this moment by hand. */
   byHand(f: Frame, session: Session): void;
 }
@@ -69,6 +71,9 @@ export function createAutosaver(keep: (save: SaveFile, about: Omit<About, 'at'>)
     },
     leave(f, session, every) {
       return may(f, session, every) && mark !== null && markOf(f.state, session.replay()) !== mark ? save(f, session, true) : null;
+    },
+    loses(f, session, every) {
+      return !f.state.end && session.role !== 'client' && (every === 'off' || told) && mark !== null && markOf(f.state, session.replay()) !== mark;
     },
     byHand(f, session) { mark = markOf(f.state, session.replay()); told = false; waited = -1; },
   };
