@@ -450,7 +450,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 
 *Against the second version.* **The grant became dearer,** from 10 to 17 ms to 27.2: most of its claims want current, and each of those now carries the fuel, hands, water and lines that make it, and may have to go to a second or a third supply. That is the price of blocker 2. Carriage and hash were timed in a quieter hour than last time (21 to 24 and 8.1 ms then), so read no speed-up into them. On this trial the chosen rule and the cheaper way moved the same amount; the small worlds show where they part. From the first version and still valid: works 0.7, six passes of worth 4.8, a year older 5.5, each at that version's size.
 
-**Step 0, measured on the M1** with `ENGINE_BENCH=1` and the same world as the trial (315 regions, 900 stretches, 34,650 claims), on `src/engine` itself. Each run is 31 calls after ten to warm up. Two sets of three runs, since other work on the machine moved the times more than the code did; the load at the start was 12 to 21 in the first set and 10 to 14 in the second, which was the slower one all the same. Medians are the range over three runs, the worst is the worst call of all three.
+**Step 0, measured on the M1** with `ENGINE_BENCH=1` and the same world as the trial (315 regions, 900 stretches, 34,650 claims), on `src/engine` itself. Each run is 31 calls after ten to warm up. Two sets of three runs, since other work on the machine moved the times more than the code did; the load at the start was 13 to 21 in the first set and 10 to 14 in the second, which was the slower one all the same. Medians are the range over three runs, the worst is the worst call of all three.
 
 | Loop | Estimate above | First set: median; worst, ms | Second set: median; worst, ms |
 |---|---|---|---|
@@ -464,7 +464,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 | Copy of the block | 0.3; 0.3 | 0.27 to 0.29; 0.33 | 0.39 to 0.47; 2.1 |
 
 - **The same answers as the trial:** the same tonnes carried in every row, and the same fingerprint of who was granted what (2820129931). The trial, run in turn with the first set, took 23.2 to 25.5 for the grant.
-- **The first call is the slow one:** carriage as chosen 65 to 196 ms, the grant 57 to 109. The loading screen should play its two rounds, as said below.
+- **The first call is the slow one:** carriage as chosen 51 to 196 ms, the grant 57 to 109. The loading screen should play its two rounds, as said below.
 - **The hash costs about twice the estimate.** One more shift for each number, so that two changes of a top bit cannot cancel, and a larger block.
 
 | Made faster | Before, median ms | After | Same answer |
