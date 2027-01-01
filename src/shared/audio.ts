@@ -1,4 +1,4 @@
-// The audio as src/main.ts and the ui drive it. All sound is generated in code.
+// The audio as src/main.ts and the ui drive it. Effects are generated in code; the score also uses CC0 recordings (THIRD-PARTY.md).
 import type { Frame } from './net';
 import type { ViewState } from './view';
 
