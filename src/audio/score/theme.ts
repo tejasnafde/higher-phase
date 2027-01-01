@@ -54,8 +54,6 @@ export const UNDER_THEME = ['D', 'C', 'Am', 'D7', 'G', 'Am', 'C/Am', 'D'] as con
 export const UNDER_OPENED = ['D/DM', 'Em', 'GM/C', 'DM'] as const;
 export const UNDER_TAIL = ['DM', 'GM', 'C/DM', 'DM'] as const;
 export const UNDER_ASK = ['D', 'C', 'C', 'D7', 'Am', 'D7'] as const;
-/** The first eight bars of a round, before the tune. */
-export const UNDER_START = ['D', 'D', 'C', 'D', 'D', 'G', 'C', 'D7'] as const;
 
 export interface Stretch {
   /** Beats from the start of the list. */

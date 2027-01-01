@@ -1,5 +1,5 @@
 // Loudness as people hear it, after ITU-R BS.1770: two filters, then the mean power.
-// The sketches are set to one loudness, so that none wins by being louder.
+// The sounds of the score are set against each other by it, and its scenes are measured with it.
 
 /** The two filters of the standard for any sample rate, run over one channel. */
 function weighted(x: Float32Array, rate: number): Float32Array {
@@ -54,36 +54,4 @@ export function integrated(left: Float32Array, right: Float32Array, rate: number
   const loud = windows(left, right, rate, 0.4, 0.1).filter((p) => lufs(p) > -70);
   const gate = lufs(mean(loud)) - 10;
   return lufs(mean(loud.filter((p) => lufs(p) > gate)));
-}
-
-/**
- * Sets a finished piece to a loudness. Peaks over the ceiling are turned down a moment before
- * they come, and back up slowly after. Returns how far the worst one was turned down, in dB.
- */
-export function master(left: Float32Array, right: Float32Array, rate: number, target: number, ceiling = 0.84): number {
-  const gain = 10 ** ((target - integrated(left, right, rate)) / 20);
-  const ahead = Math.round(0.005 * rate);
-  const back = Math.exp(-1 / (0.25 * rate));
-  const need = new Float32Array(left.length + ahead + 1).fill(1);
-  for (let i = 0; i < left.length; i++) need[i] = Math.min(1, ceiling / Math.max(1e-9, Math.abs(left[i]!) * gain, Math.abs(right[i]!) * gain));
-  // The least of the next few milliseconds, found with a queue of falling values.
-  const queue = new Int32Array(need.length);
-  let [head, tail, held, worst] = [0, 0, 1, 1];
-  for (let j = 0; j < ahead; j++) {
-    while (tail > head && need[queue[tail - 1]!]! >= need[j]!) tail--;
-    queue[tail++] = j;
-  }
-  for (let i = 0; i < left.length; i++) {
-    const j = i + ahead;
-    while (tail > head && need[queue[tail - 1]!]! >= need[j]!) tail--;
-    queue[tail++] = j;
-    while (queue[head]! < i) head++;
-    const least = need[queue[head]!]!;
-    held = least < held ? held + (least - held) * (5 / ahead) : 1 - (1 - held) * back;
-    const g = Math.min(held, need[i]!) * gain;
-    worst = Math.min(worst, held);
-    left[i] = left[i]! * g;
-    right[i] = right[i]! * g;
-  }
-  return 20 * Math.log10(worst);
 }

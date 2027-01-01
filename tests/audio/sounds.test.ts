@@ -1,13 +1,17 @@
 // Every sound is worked out here for real and measured. This is as near to hearing
 // as a test can come.
 import { describe, expect, test } from 'vitest';
-import { sampled, soundOfEffect, soundOfNote } from '../../src/audio/bank';
-import { soundsOf } from '../../src/audio/compose';
-import { hall, hz, type Sound } from '../../src/audio/dsp';
+import { soundOfEffect } from '../../src/audio/bank';
+import { finish, hall, hz, type Sound } from '../../src/audio/dsp';
 import { EFFECT_IDS, EFFECTS } from '../../src/audio/effects';
 import { INSTRUMENTS, type InstrumentId } from '../../src/audio/instruments';
+import { integrated } from '../../src/audio/loudness';
 import { ceilingCurve } from '../../src/audio/mixer';
-import { paletteFor } from '../../src/audio/palettes';
+import { choose, modelJob } from '../../src/audio/sources';
+import { choir, pipe } from '../../src/audio/voices';
+
+const sampled = (name: InstrumentId, midi: number): number => choose(`model:${name}`, midi, 0).base!;
+const soundOfNote = (name: InstrumentId, midi: number): Sound => finish(modelJob(name, sampled(name, midi)));
 
 const peak = (s: Sound): number => [s.left, s.right].reduce((m, x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), m), 0);
 const mean = (x: Float32Array): number => x.reduce((a, v) => a + v, 0) / x.length;
@@ -102,8 +106,20 @@ test('nothing passes the ceiling', () => {
   for (let i = 1; i < c.length; i++) expect(c[i]!).toBeGreaterThanOrEqual(c[i - 1]!);
 });
 
-test('a whole palette stays small in memory', () => {
-  const { work, congress, home } = paletteFor('corridor');
-  const keys = new Set([work, congress].flatMap((m) => soundsOf(m, home).map((s) => `${s.instrument}${sampled(s.instrument, s.midi)}`)));
-  expect(keys.size).toBeLessThan(90);
+test('the choir and the pipe are loops without a seam, at an even loudness', () => {
+  for (const sound of [finish(choir('men', 'A', 51)), finish(pipe(66))]) {
+    const { left } = sound;
+    expect(sound.loop).toBe(true);
+    let jump = 0;
+    for (let i = 1; i < left.length; i++) jump = Math.max(jump, Math.abs(left[i]! - left[i - 1]!));
+    expect(Math.abs(left[0]! - left[left.length - 1]!)).toBeLessThanOrEqual(jump * 1.1);
+    expect(Math.sqrt(power(left, 0, left.length))).toBeGreaterThan(0.06);
+    expect(Math.sqrt(power(left, 0, left.length))).toBeLessThan(0.2);
+  }
+});
+
+test('loudness is measured as the standard says', () => {
+  // A tone of 1 kHz at full scale in both channels is 0 LUFS.
+  const tone = Float32Array.from({ length: 44100 * 3 }, (_, i) => Math.sin((2 * Math.PI * 1000 * i) / 44100));
+  expect(integrated(tone, tone, 44100)).toBeCloseTo(0, 0);
 });

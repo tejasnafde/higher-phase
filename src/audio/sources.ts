@@ -1,7 +1,7 @@
-// Where the sounds of the sketches come from: models worked out in the worker, and
-// recordings of real instruments (CC0, see THIRD-PARTY.md).
-import { finish, type Sound } from '../dsp';
-import { INSTRUMENTS, type InstrumentId } from '../instruments';
+// Where the sounds of the score come from: models worked out in the worker, and recordings
+// of real instruments (CC0, see THIRD-PARTY.md).
+import type { Job, Sound } from './dsp';
+import { INSTRUMENTS, type InstrumentId } from './instruments';
 import { loudest } from './loudness';
 import index from './samples/index.json';
 import { choir, pipe } from './voices';
@@ -65,12 +65,12 @@ export function choose(source: SourceId, midi: number, turn: number): Choice {
   return { need: { file: s.file }, base: s.midi, held, seconds: s.seconds };
 }
 
-/** Works a model out. Its loudness is measured with it. */
-export function makeModel(model: ModelId, midi: number): { sound: Sound; loud: number } {
-  const sound = finish(
-    isGame(model) ? INSTRUMENTS[model].make(midi)
-      : model === 'pipe' ? pipe(midi)
-        : choir(model.startsWith('men') ? 'men' : 'women', model.endsWith('A') ? 'A' : 'O', midi),
-  );
-  return { sound, loud: loudest(sound.left, sound.right, sound.rate, sound.loop ? 0.4 : 0.3) };
+/** The work of making one note of a model. */
+export function modelJob(model: ModelId, midi: number): Job {
+  if (isGame(model)) return INSTRUMENTS[model].make(midi);
+  if (model === 'pipe') return pipe(midi);
+  return choir(model.startsWith('men') ? 'men' : 'women', model.endsWith('A') ? 'A' : 'O', midi);
 }
+
+/** Its loudest moment, in LUFS, by which it is set against the recordings. */
+export const loudnessOf = (s: Sound): number => loudest(s.left, s.right, s.rate, s.loop ? 0.4 : 0.3);

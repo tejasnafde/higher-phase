@@ -12,6 +12,9 @@ class FakeParam {
 
 class FakeNode {
   gain = new FakeParam();
+  frequency = new FakeParam();
+  Q = new FakeParam();
+  type = '';
   pan = new FakeParam();
   playbackRate = new FakeParam();
   threshold = new FakeParam();
@@ -61,4 +64,5 @@ export class FakeContext {
   createWaveShaper = this.node;
   createDynamicsCompressor = this.node;
   createConvolver = this.node;
+  createBiquadFilter = this.node;
 }

@@ -1,6 +1,6 @@
-// Two instruments the sketches add to those of the game: a choir, and a blown pipe.
+// Two instruments the score adds to those in instruments.ts: a choir, and a blown pipe.
 // They are made the same way, sample by sample, in the worker.
-import { Biquad, cents, hz, pause, saw, seeded, seedOf, type Job } from '../dsp';
+import { Biquad, cents, hz, pause, saw, seeded, seedOf, type Job } from './dsp';
 
 const RATE = 32000;
 /** Every wave fits the loop a whole number of times, so it has no seam. */

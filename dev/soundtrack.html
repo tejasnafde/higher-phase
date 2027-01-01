@@ -3,44 +3,65 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Choose the soundtrack - Higher Phase</title>
+    <title>The music, by delegation and moment - Higher Phase</title>
     <link rel="icon" href="data:," />
     <style>
       :root { --ground: #10161d; --panel: #18212b; --paper: #efe6d2; --dim: #a9a797; --red: #c8371f; --line: #34404c; --lamp: #e8a33d; }
       * { box-sizing: border-box; }
-      body { margin: 0; background: var(--ground); color: var(--paper); font: 17px/1.5 "PT Sans", "Helvetica Neue", Arial, sans-serif; }
-      main { max-width: 1160px; margin: 0 auto; padding: 0 24px 64px; }
-      header { border-top: 12px solid var(--red); padding: 24px 0 8px; }
-      h1, h2, h3 { font-family: "PT Sans Narrow", "Arial Narrow", Arial, sans-serif; line-height: 1.1; margin: 0; text-wrap: balance; }
-      h1 { font-size: 44px; margin-bottom: 12px; }
-      h2 { font-size: 27px; margin-top: 40px; border-top: 3px solid var(--paper); padding-top: 10px; }
-      h3 { font-size: 22px; }
-      p { margin: 8px 0 0; max-width: 70ch; }
+      body { margin: 0; background: var(--ground); color: var(--paper); font: 16px/1.45 "PT Sans", "Helvetica Neue", Arial, sans-serif; }
+      main { max-width: 1120px; margin: 0 auto; padding: 0 24px 64px; }
+      header { border-top: 12px solid var(--red); padding: 24px 0 16px; display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: end; justify-content: space-between; }
+      h1 { font: 700 40px/1 "PT Sans Narrow", "Arial Narrow", Arial, sans-serif; margin: 0 0 8px; }
+      h2 { font: 700 24px/1.1 "PT Sans Narrow", "Arial Narrow", Arial, sans-serif; margin: 40px 0 8px; border-top: 3px solid var(--paper); padding-top: 8px; }
+      p { margin: 0 0 12px; max-width: 68ch; }
       .dim { color: var(--dim); }
-      .wrong { color: var(--lamp); }
-      .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 28px; margin-top: 20px; }
-      .line { display: grid; grid-template-columns: 8.5em 1fr; gap: 4px 12px; align-items: center; margin-top: 12px; }
-      .line output { grid-column: 2; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 15px; }
-      button { font: inherit; font-weight: 700; color: #fff; background: var(--red); border: 0; min-height: 44px; padding: 0 14px; cursor: pointer; font-variant-numeric: tabular-nums; }
-      button:hover { background: #a92c17; }
+      button, select, input { font: inherit; color: inherit; }
+      button { background: var(--panel); border: 1px solid var(--line); padding: 8px 14px; cursor: pointer; text-align: left; }
+      button:hover { border-color: var(--paper); }
       :focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
-      input { width: 100%; accent-color: var(--lamp); margin: 0; }
-      details { margin-top: 10px; }
-      summary { cursor: pointer; color: var(--dim); }
-      ul { margin: 6px 0 0; padding-left: 20px; }
+      button[aria-pressed="true"] { background: var(--paper); color: var(--ground); border-color: var(--paper); }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+      .sliders { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 28px; margin: 12px 0; }
+      label { display: grid; gap: 4px; }
+      label span { display: flex; justify-content: space-between; }
+      output { font-variant-numeric: tabular-nums; color: var(--dim); }
+      input[type="range"] { width: 100%; accent-color: var(--red); }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { text-align: left; vertical-align: top; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--line); }
+      th { font-weight: 400; color: var(--dim); }
+      td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+      tr.on td:first-child { border-left: 6px solid var(--lamp); padding-left: 10px; font-weight: 700; }
+      button { min-height: 44px; }
+      #parts td:first-child { border-left: 6px solid transparent; padding-left: 10px; }
+      #parts td:nth-child(2) { width: 15em; color: var(--dim); }
+      #parts tr.on td:first-child { border-left-color: var(--lamp); }
+      #status { min-height: 1.5em; font-variant-numeric: tabular-nums; }
     </style>
   </head>
   <body>
     <main>
       <header>
-        <h1>Three directions for the soundtrack</h1>
-        <p>The same two pieces in each, all set to the same loudness. The tune is the same too: a call that climbs two notes and then reaches, higher each time. One note is kept back from it, and it is heard only when life has become better.</p>
-        <p class="dim">A piece takes some seconds to make the first time. It was written and measured by a program that cannot hear.</p>
+        <div>
+          <h1>Who plays, and when</h1>
+          <p>Pick a delegation and a moment. This is the game's own player: what you hear here is what the game plays. Changes wait for the next first beat.</p>
+        </div>
       </header>
-      <h2>The main theme: opening and title</h2>
-      <div class="three" id="theme"></div>
-      <h2>Planning with the clock stopped, then a round that goes well</h2>
-      <div class="three" id="round"></div>
+      <p id="status" role="status">Silent. Pick a moment.</p>
+
+      <h2>Your delegation</h2>
+      <p class="dim">Heard while you plan and while a round runs. The rest is the same for everyone.</p>
+      <div class="row" id="seats"></div>
+
+      <h2>The moment</h2>
+      <div class="row" id="moments"></div>
+      <div class="row" id="events"></div>
+
+      <h2>The state of the world</h2>
+      <p class="dim">A drum figure, three times over, says that somebody is about to join.</p>
+      <div class="sliders" id="world"></div>
+
+      <h2>Who is in it</h2>
+      <table id="parts"><thead><tr><th>Listen for</th><th>Enters with</th></tr></thead><tbody></tbody></table>
     </main>
     <script type="module" src="/src/audio/dev/soundtrack.ts"></script>
   </body>

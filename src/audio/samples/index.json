@@ -43,8 +43,7 @@
     {"file": "fl_E3.ogg", "midi": 64, "seconds": 4.5, "loud": -10.2},
     {"file": "fl_A3.ogg", "midi": 69, "seconds": 4.5, "loud": -11.8},
     {"file": "fl_C4.ogg", "midi": 72.02, "seconds": 4.5, "loud": -8.4},
-    {"file": "fl_E4.ogg", "midi": 76.02, "seconds": 4.5, "loud": -9.5},
-    {"file": "fl_A4.ogg", "midi": 80.99, "seconds": 4.5, "loud": -8.7}
+    {"file": "fl_E4.ogg", "midi": 76.02, "seconds": 4.5, "loud": -9.5}
   ],
   "glk": [
     {"file": "glk_C5.ogg", "midi": 84, "seconds": 2, "loud": -13.7},
@@ -52,8 +51,7 @@
   ],
   "hn": [
     {"file": "hn_D2.ogg", "midi": 49.93, "seconds": 6, "loud": -7.3},
-    {"file": "hn_F2.ogg", "midi": 52.94, "seconds": 6, "loud": -10.4},
-    {"file": "hn_C3.ogg", "midi": 59.99, "seconds": 6, "loud": -8.7}
+    {"file": "hn_F2.ogg", "midi": 52.94, "seconds": 6, "loud": -10.4}
   ],
   "hnf": [
     {"file": "hnf_D2.ogg", "midi": 49.98, "seconds": 4.5, "loud": -8.5},
@@ -105,12 +103,9 @@
     {"file": "tus_F1.ogg", "midi": 41, "seconds": 0.7, "loud": -14.1}
   ],
   "vc": [
-    {"file": "vc_C1.ogg", "midi": 35.99, "seconds": 7, "loud": -10.2},
-    {"file": "vc_G1.ogg", "midi": 43, "seconds": 7, "loud": -10},
     {"file": "vc_D2.ogg", "midi": 50.05, "seconds": 7, "loud": -11.1},
     {"file": "vc_A2.ogg", "midi": 57, "seconds": 7, "loud": -9.1},
-    {"file": "vc_E3.ogg", "midi": 63.98, "seconds": 7, "loud": -13.2},
-    {"file": "vc_B3.ogg", "midi": 70.98, "seconds": 6.34, "loud": -10.8}
+    {"file": "vc_E3.ogg", "midi": 63.98, "seconds": 7, "loud": -13.2}
   ],
   "vcs": [
     {"file": "vcs_G1.ogg", "midi": 43, "seconds": 0.8, "loud": -12.6},
