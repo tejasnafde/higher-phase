@@ -21,6 +21,7 @@ import { effectLine } from './views/things';
 import { statusLine } from './views/legend';
 import { conditionLine } from './views/menus';
 import { basisWord, forced } from './views/plan';
+import { MENU_NAMES } from './views/strip';
 import type { Focus } from './vnode';
 import {
   cap, count, fallbackLine, fig, goodName, goods, goodsList, groupName, holderLine, kitOrCropReason, linkLine, list, orderTitle, pathName, peopleFed, plotName, plural, projectName, reasonLine, regionName, roman, roundName, serviceName,
@@ -324,7 +325,7 @@ const NOW: Partial<Record<TermKey, (c: Ctx, a: number, b: number, d: number, res
 
   build: (c, _a, _b, _d, [menu]) => {
     const all = MENUS.includes(menu as Menu) && c.env.scenario.map && c.w.works ? buildRows(c.env, c.m, menu as Menu, null, groundUnder(c.env, c.env.cursor)) : [];
-    return { now: all.map((r) => `${r.name}: ${r.against === null ? 'it can be built here' : uncap(r.against)}.`) };
+    return { ...(menu !== undefined && menu in MENU_NAMES ? { title: MENU_NAMES[menu as Menu] } : {}), now: all.map((r) => `${r.name}: ${r.against === null ? 'it can be built here' : uncap(r.against)}.`) };
   },
   building: (c, id, _b, _d, [, type]) => {
     const { env, w } = c;

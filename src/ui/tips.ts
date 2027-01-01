@@ -3,6 +3,8 @@
 // one before. What is pointed at and for how long is told from outside, so a
 // test can hold all of it. Nothing here reaches the simulation.
 import type { Direction4, Intent } from '../shared/input';
+import type { ScreenPoint } from '../shared/view';
+import type { Box } from './aside';
 import type { Env, Model, Result } from './model';
 import { sign, termSign } from './pictograms';
 import { explain, refOf } from './reasons';
@@ -71,6 +73,48 @@ export const straying = (tips: readonly Tip[], over: Over): boolean => {
   const held = tips.reduce((n, t, k) => (t.pinned ? k + 1 : n), 0);
   return tips.length > Math.max(held, over.depth + (over.at !== null && tips[over.depth]?.at === over.at ? 1 : 0));
 };
+
+/** A thing beside the open tooltip that would say the very same words. The tooltip stays where it is, and is not shut and opened again for each of them. */
+export function alike(env: Env, m: Model, over: Over, all: readonly Focus[]): Over {
+  const open = m.tips[over.depth];
+  if (!open || over.at === null || over.ref === null || open.at === over.at) return over;
+  const words = (t: Pick<Tip, 'at' | 'ref'>): string => JSON.stringify(textsOf(env, m, { ...t, pinned: false, on: null }, all));
+  return words(open) === words({ at: over.at, ref: over.ref }) ? { ...over, at: open.at, ref: open.ref } : over;
+}
+
+/** Between a tooltip and what it hangs on there is a gap. Who crosses it, or stops in it, has left neither. */
+export function bridged(over: Over, at: ScreenPoint, papers: readonly Box[], gap: number): Over {
+  if (over.at !== null || over.depth > 0) return over;
+  for (let n = papers.length - 1; n >= 0; n--) {
+    const b = papers[n]!;
+    if (at.x >= b.left - gap && at.x <= b.right + gap && at.y >= b.top - gap && at.y <= b.bottom + gap) return { depth: n + 1, at: null, ref: null };
+  }
+  return over;
+}
+
+/** What is known of the pointer: how long it has rested on a thing, how long an open tooltip has been left alone, and what is kept quiet. */
+export interface Attention {
+  over: Over; rested: number; away: number;
+  /** Closed or pressed here: nothing opens until the pointer has been elsewhere. */
+  quiet: string;
+  /** Where the pointer stood when the page changed under it. Nothing opens until it has moved from there. */
+  still: ScreenPoint | null;
+}
+/** Nothing that can be explained. */
+export const NOTHING: Over = { depth: 0, at: null, ref: null };
+export const attentive = (still: ScreenPoint): Attention => ({ over: NOTHING, rested: 0, away: 0, quiet: '', still });
+const nameOf = (o: Over): string => `${o.depth}${o.at}`;
+/** A hand that trembles has not moved. */
+const TREMBLE = 3;
+/** The attention one frame later, with the pointer over something. */
+export function attend(was: Attention, over: Over, at: ScreenPoint, tips: readonly Tip[], dt: number): Attention {
+  const same = over.at === was.over.at && over.depth === was.over.depth;
+  const quiet = nameOf(over) === was.quiet ? was.quiet : '';
+  const still = was.still && Math.hypot(at.x - was.still.x, at.y - was.still.y) <= TREMBLE ? was.still : null;
+  return { over, quiet, still, rested: quiet !== '' || still !== null ? 0 : (same ? was.rested : 0) + dt, away: straying(tips, over) ? was.away + dt : 0 };
+}
+/** After a press, or after the tooltips were put away: this thing says nothing until the pointer has been elsewhere. */
+export const silenced = (was: Attention, over: Over): Attention => ({ ...was, over, rested: 0, quiet: nameOf(over) });
 
 const set = (m: Model, tips: readonly Tip[], sound: Result['sound'] = 'paper'): Result => ({ model: { ...m, tips }, ...(sound ? { sound } : {}) });
 const first = (env: Env, m: Model, a: { at: string; ref: string }, all: readonly Focus[], below: readonly Tip[] = []): Tip => {

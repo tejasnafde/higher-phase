@@ -24,7 +24,7 @@ export const head = (what: Sign, name: string, is: Kid, number: Kid): VNode => h
 export const key = (number: string, word: string, drawn: VNode | null, trouble = false, ref: string | null = null): VNode => h('div.state', { 'data-t': ref, class: trouble ? 'bad' : null }, h('p', null, h('b', null, trouble ? sign('warn') : null, number), h('span.small', null, word)), drawn);
 const foot = (on: string | null): VNode => h('div.ends', null, away('Close', { id: 'close', x: 0, y: 195, confirm: closePanel }, on), press('Details', { id: 'show', x: 10, y: 195, confirm: (m) => openPanel(m, { kind: 'thing' }) }, on, { goes: true }));
 /** A symbol, how much of it, and its name. */
-const good = (what: Sign, much: Kid, name: string, title = name): VNode => h('span.goodtile', { title }, sign(what), h('b', null, much), h('span.small', null, name));
+const good = (what: Sign, much: Kid, name: string, title = name): VNode => h('span.goodtile', { 'aria-label': title }, sign(what), h('b', null, much), h('span.small', null, name));
 
 interface Part { what: Sign; much: string; name: string; title: string }
 /** What the district's trains take away and bring in this round, where they are loaded here. */
@@ -70,13 +70,13 @@ function workers(env: Game, m: Model, site: SiteId, on: string | null): VNode | 
   const here = planned(env, m).groups.filter((g) => g.week.some((l) => l.site === site && l.kind === 'assigned')).slice(0, 3);
   return here.length === 0 ? null : h('div.workers', null, h('span.small', { 'data-t': 'week' }, 'Shifts a week for each crew'), ...here.map((g, n) =>
     press([h('span', null, groupName(env, g.id)), ...(['women', 'men'] as const).filter((sex) => g.week.some((l) => l.sex === sex && l.site === site && l.kind === 'assigned')).map((sex) =>
-      h('span.weekbar', { title: SIGN_NAMES[sex] }, sign(sex), h('i', { style: `--part: ${Math.min(100, Math.round(g.weekPerCrew[sex] / 10 / LONG_WEEK))}%` }), h('b', null, fig(near(g.weekPerCrew[sex])))))],
+      h('span.weekbar', null, sign(sex), h('i', { style: `--part: ${Math.min(100, Math.round(g.weekPerCrew[sex] / 10 / LONG_WEEK))}%` }), h('b', null, fig(near(g.weekPerCrew[sex])))))],
     { id: `crew:${g.id}`, x: 0, y: 120 + n, target: { kind: 'group', group: g.id }, confirm: (mm) => openPanel(mm, { kind: 'rota', group: g.id }) }, on, { kind: 'full', goes: true })));
 }
 
 /** What the goods come to, for the line above the bar. The work and the time are on the tile itself. */
 const needs = (env: Game, c: BuildRow['cost']): string => `Needs ${list([...c.goods.map((q) => goods(env, q.amount, q.good)), ...(c.kit ? ['the year\'s kit'] : [])])}.`;
-const costs = (c: BuildRow['cost']): VNode => h('span.costs', null, h('span', { title: 'Shifts a week' }, sign('shifts'), `${fig(c.shifts)} shifts`), h('span', null, sign('round'), plural(c.rounds, 'round')));
+const costs = (c: BuildRow['cost']): VNode => h('span.costs', null, h('span', null, sign('shifts'), `${fig(c.shifts)} shifts`), h('span', null, sign('round'), plural(c.rounds, 'round')));
 /** The number that a building would change, as it is and as it would be. Nothing where no one number says it. */
 function gain(env: Game, m: Model, what: BuildRow['what'], ground: number): VNode | null {
   const effects = what.kind === 'building' ? env.scenario.map!.buildingTypes[what.building]!.uses[0]?.effects ?? [] : [];
