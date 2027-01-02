@@ -90,8 +90,8 @@ describe('rivers', () => {
   });
   it('are cut at the edge of a place and not before', () => {
     const { inside, outside } = parted([{ x: -10, z: 5 }, { x: 5, z: 5 }, { x: 20, z: 5 }], { origin: { x: 0, z: 0 }, wide: 10, deep: 10 });
-    expect(inside[0]!.map((p) => Math.round(p.x * 100) / 100)).toEqual([0, 5, 10]);
-    expect(outside.map((l) => l.map((p) => Math.round(p.x * 100) / 100))).toEqual([[-10, 0], [10, 20]]);
+    expect(inside[0]!.map((p) => Math.round(p.x * 100) / 100 + 0)).toEqual([0, 5, 10]);
+    expect(outside.map((l) => l.map((p) => Math.round(p.x * 100) / 100 + 0))).toEqual([[-10, 0], [10, 20]]);
   });
 });
 
