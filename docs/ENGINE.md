@@ -10,7 +10,7 @@ of politics, habit and trust are invented. A figure without a mark inside a form
 
 ## The design in ten lines
 1. One world of 315 regions, 160 rounds of a quarter year, from 2030 to the end of 2069. One state, no second model for any screen or scenario.
-2. Twenty systems share 81 tables of whole numbers in one block of 12 MB. Each table has one writer. Everybody else sends it a message.
+2. Twenty systems share 82 tables of whole numbers in one block of 12 MB. Each table has one writer. Everybody else sends it a message.
 3. **Ask, grant, run, post.** All claims on scarce things are heard together. Only a complete, granted claim runs. Everything is booked once.
 4. A round has one closing turn and one opening turn, each worked whole. Between them lies the open play. Nothing is ever half done in a save.
 5. What is made in a round can be used in the next. Current is made inside the claim that uses it. A trip is paid for whole before it leaves.
@@ -59,7 +59,7 @@ plain chips, fine chips, medicine, rail shops, ports, computing halls, robot wor
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 81 tables, 3,083,084 whole numbers, 12.33 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 82 tables, 3,108,284 whole numbers, 12.43 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
@@ -552,11 +552,27 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 | **Peace** | Arms in the hands of any band = 0. Persons in a standing force = 0. Ground held or contested = 0 | `place` | 400 militia of the district, recallable, no band armed | One rifle still with a core; or one person in a force apart |
 | **People govern** | For every group with adults: **different people** who took a turn with a vote in the year >= 1 in 10. At least one of its proposals decided, yes or no. Recall open at every tick. Tasks an office settled for them = 0 | `proof`, `place` | 1,000 adults, 25 a quarter, 100 different people; one proposal refused with a reason | 99 different people; or the same 25 four times; or 100 who sat and watched |
 
-**Who wants work (owner, 2027-01-02, through the integrator).** Nobody can win while people who want work can reach none, so a day that is short because people have no work is no win. Ways there: new works, better transport, or sharing the work out.
-- **Counted:** everybody between 15 and 65 who has a trade and has no post he gets to, or one in works that the council has stopped or that are worn out. A trade is laid down at 65, at death, and at no other time. Moving, or closing the works, does not end it, so nobody leaves the count by a new name.
-- **Not counted:** children, the old, who is learning, and who has a trade but stays away for want of trust. Farm hands and builders have no fixed place of work and are left out. That is a gap: a builder without a site has no work either, and Mumbai opens with 160,000 of them while its council begins nothing.
-- **Works that wait** for steel or current do not put their people on this list: they have a post. Nor do they shorten anybody's day, because the day is counted over those who really worked.
-- **Not there yet:** grown people without a trade. The engine does not ask them whether they want one, so it cannot tell a student or a carer from somebody who would work. Until it does, the count is too low, and a young generation that finds no posts would not show. A register is needed: each round who has no trade is asked, students, carers and the sick may say no, and who said yes stays on it until he has a post.
+**Who wants work (owner, 2027-01-02, `docs/WORK.md`).** Nobody can win while people who want work can reach none, so a day that is short because people have no work is no win. Ways there: new works, better transport, places for children, training, or sharing the work out. At each closing everybody of 15 and over stands in one cell of the table `looking`, by group of the region (`looking.ts`, read as `place(...).looking` and `state.looking(region)`):
+
+| Group | Reason | Who | Where the number comes from |
+|---|---|---|---|
+| **Working** | | Has a trade and a post he gets to. Also who stays away for want of trust: his post is there | The tables |
+| **Blocked** | No way there | Has a trade, and no post with a free place within 90 minutes | The journeys, spread over the trades by number |
+| | No place for a child | Has no trade, and a child of 3 to 14 without a place in a creche or school needs somebody at home | One grown person for 3 such children (invented) |
+| | No training | Has no trade, and posts stand empty for want of one who knows it | Posts less crew, by trade |
+| | No post | All others: a trade whose works were stopped, closed or never ran, builders without a site, and who has no trade and is free | What is left |
+| **Not looking** | Old | 65 and over, without a trade | `age` |
+| | Studying | 576 of 1,000 from 15 to 17, 284 of 1,000 from 18 to 23 | UDISE+ and AISHE 2021-22, **from memory, to check** |
+| | Ill | Who is sick at the closing | The sickness of the round |
+| | With a small child by choice | One for two children under 3 | Invented |
+
+- **No act sets "not looking".** It follows from ages, the sick and the young children. Who is sent away from his post goes to "no post", and a test holds that this never helps the goal.
+- **One reason each:** the first in the order of the table. A creche moves people out of "no place for a child"; the blocked fall only by as many as then find a post, and the rest stand under "no post", where the next thing to build can be read.
+- **Care falls on women and men as the housework does** (`use`). The hours are counted there and only there; this table counts persons.
+- **A trade is laid down** at 65 and at death. Moving, or closing the works, does not end it, so nobody leaves the count by a new name.
+- **Fewer come where trust is low or the day is long.** That rule stood already: a longer day costs trust, and under 250 of trust fewer come. Nothing was added, or it would count twice.
+- **Works that wait** for steel or current do not block their people: they have a post. Nor do they shorten anybody's day, because the day is counted over those who really worked.
+- **Not counted yet:** ways without steps, and people made ill by their last post. Both are reasons in `docs/WORK.md` and the engine has no evidence for either. Field hands count as working in every quarter, though the fields call them on 25 days of it, so work that is only seasonal does not show.
 - **Sharing the work out is only half possible.** In a kitchen, a clinic, a school or the waterworks the need sets the work, so more lines with more people give each of them a shorter day. In all other works a shift is fixed: `run` knows plain, more and stop, and no less, and who has no post cannot join a shift. Missing is a shorter shift that opens as many more posts as it takes hours from each.
 
 The 60 minutes, the 1 in 100 and the 1 in 10 are invented. Nobody has to invent a recall to prove that one is possible. Counts that run through the year (turns, proposals) are judged in its fourth quarter.
@@ -581,6 +597,7 @@ To the unit, every round, in every build and not only in tests. Opening and clos
 | People | Last round + born - died = all rows of `age` (added up over all places, because people move between them); each of those away has a home row; homes, trades by age band, followers and people who had a turn never pass the people they are drawn from |
 | Minutes | For each group, the eleven uses add up to what there is |
 | Work | For each place: who has a post and gets there + who reaches none = everybody with a trade, without fields and sites; posts filled + posts left empty for want of a way = posts for which there is a hand (owner, 2027-01-02) |
+| Grown people | For each group of a region: working + blocked by each reason + not looking by each reason = all of 15 and over in `age`, and no part is under nought |
 | Fuel | Dug + opening = burnt + in yards + on the way + lost |
 | The air | Opening + given off - taken out = now, by recipe, land, sea, wood and machines. Traded steel carries its carbon as a mark for the account by final use, not as a second emission |
 | Plant | Opened + built = lots in all states + scrapped + destroyed |

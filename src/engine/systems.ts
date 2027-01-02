@@ -10,6 +10,7 @@ import { overLimit } from './goals';
 import { groundOf, fieldsUnder } from './ground';
 import { placesOn } from './journey';
 import { aged, comeOf, crewOf, keptForWork, linesOf, regionsOf, ROUND_DAYS, spread, tradesOf } from './life';
+import { lookingOf } from './looking';
 import { kind } from './post';
 import { settingOf } from './settings';
 import * as t from './tables';
@@ -210,15 +211,6 @@ export function powerOf(game: Game, done: Done): void {
   }
 }
 
-/**
- * Who wants work and reaches none (ENGINE.md section 9.1). A trade is laid down at 65 and at no other time, so nobody leaves the count by a new name: whoever
- * has one, and has no post he can get to, or one in works that are stopped or worn out, is counted. Fields and sites have no fixed place and are left out.
- */
-function noWorkOf(done: Done, r: number): number {
-  let n = done.closing.ways[r]!.idle.reduce((a, b) => a + b, 0);
-  for (const { r: here, hands } of done.closing.asks) if (hands && here === r) n += hands.there - hands.posts;
-  return n;
-}
 /** Hours. Every minute by its use, the way to work, and the longest trade. */
 export function hoursOf(game: Game, done: Done): void {
   const { block, world, mail } = game, regions = regionsOf(world), paid = new Float64Array(regions.length * W * C);
@@ -270,7 +262,7 @@ export function hoursOf(game: Game, done: Done): void {
     }
     for (let l = 0; l < L; l++) { put(block, t.RIDERS.n, r * L + l, ways.riders[l]!); put(block, t.RIDERS.crushed, r * L + l, ways.pressed[l]!); }
     mail.send(SAY.over, r * PLACE_ROWS + E_OVER, long);
-    mail.send(SAY.over, r * PLACE_ROWS + E_NO_WORK, noWorkOf(done, r));
+    mail.send(SAY.over, r * PLACE_ROWS + E_NO_WORK, lookingOf(game, done, r));
   }
 }
 const CHARGED = cols('committed', 'charged');
@@ -435,7 +427,9 @@ function older(block: Block, r: number, g: number): void {
 const without = (block: Block, r: number, g: number, band: number): number => bandSize(block, r, g, band) - tradesOf(block, r, g, band);
 /** Gives a trade to so many who have none, women and men in the share of the trade where there are enough. Gives how many took it. */
 function enter(block: Block, r: number, k: number, many: number, bands: readonly number[]): number {
-  const free = Array.from({ length: C * 3 }, (_, i) => (bands.includes(i % 3) ? without(block, r, Math.floor(i / 3), i % 3) : 0)), women = Math.floor(many * KINDS[k]!.women / 1000);
+  // Only who is looking takes a trade: not who studies, is ill, stays with a small child or has no place for his children.
+  const open = (g: number, n: number): number => { const all = [0, 1, 2].reduce((sum_, band) => sum_ + Math.max(0, without(block, r, g, band)), 0), look = at(block, t.LOOKING[3]!, r * C + g) + at(block, t.LOOKING[5]!, r * C + g); return all === 0 ? 0 : Math.floor(n * Math.min(all, look) / all); };
+  const free = Array.from({ length: C * 3 }, (_, i) => (bands.includes(i % 3) ? open(Math.floor(i / 3), Math.max(0, without(block, r, Math.floor(i / 3), i % 3))) : 0)), women = Math.floor(many * KINDS[k]!.women / 1000);
   let took = 0;
   const from = (weights: number[], want: number): void => {
     const n = Math.min(want, weights.reduce((a, b) => a + b, 0));

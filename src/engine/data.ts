@@ -76,6 +76,13 @@ export const NEED = told('need', {
   menCustom: [500, 'an equal share, in thousandths: where the habit of sharing ends'],
 });
 
+/** Who of the grown people without a trade is not looking for work, and who is kept from it (docs/WORK.md). */
+export const LOOK = told('look', {
+  study: [[[15, 18, 576], [18, 24, 284]], 'from memory, to check: of a thousand from 15 to 17 in higher secondary school (UDISE+ 2021-22), and from 18 to 23 in higher education (AISHE 2021-22)'],
+  choose: [500, 'invented: grown persons who stay with a small child by choice, for a thousand children under 3'],
+  keeps: [3, 'invented: children from 3 to 14 without a place in a creche or school who keep one grown person at home'],
+});
+
 export interface Kind {
   name: string;
   /** Persons who staff one line, and how many in a thousand are women at the opening. */

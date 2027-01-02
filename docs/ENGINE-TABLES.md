@@ -3,7 +3,7 @@
 Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`. Do not edit by hand. The rules stand in `ENGINE.md`.
 
 ## Tables
-81 tables, 3,083,084 whole numbers, 12.33 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
+82 tables, 3,108,284 whole numbers, 12.43 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
 
 | Table | Owner | One row for each | Rows | Cells | Fields |
 |---|---|---|---|---|---|
@@ -44,6 +44,7 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | peopleRest | People | region x group | 2,520 | 7,560 | remainders of births, deaths, sickness x3 <= 1e7 |
 | use | Hours | region x group | 2,520 | 60,480 | minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= 2.7e13 |
 | commute | Hours | region x quarter | 6,300 | 50,400 | posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach; of these, who ride crushed <= 2e9 |
+| looking | Hours | region x group | 2,520 | 25,200 | grown persons at work, without a way to a post, without child care, without training, with a trade and no post, with neither, too old, studying, ill, with a small child by choice x10 <= 2e8 |
 | riders | Hours | region x local line | 10,080 | 20,160 | riders each way a day; of these, more than it has places for <= 2e8 |
 | base | Hours | region x group | 2,520 | 7,560 | minutes a day at the opening of the game, the year, the plan period x3 <= 1440 |
 | freed | Hours | region x group | 2,520 | 20,160 | minutes freed this plan period to rest, building, learning, governing x4 2w <= 6e14 |
@@ -217,7 +218,7 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | Power | lot, hit, hot, ground, crew, rule, choice, band, books |
 | Transport | books, choice, hit, band, crew, pledge, mandate, lot, rule, word, project, move, power |
 | Stores | mandate, choice, lot, hot, rule, trust |
-| People | quarter, commute, unserved, use, hot, hit, lot, band, choice, habit, trust, project, question, rule |
+| People | quarter, commute, looking, unserved, use, hot, hit, lot, band, choice, habit, trust, project, question, rule |
 | Hours | quarter, standing, localLine, living, age, crew, choice, robot, hot, hit, band, away, mandate, home, machine, habit, council, question, meeting, project, trust, committed |
 | Needs | quarter, living, standing, habit, age, home, lot, rule, choice, power |
 | Councils | quarter, standing, localLine, living, commute, use, lot, ran, crew, age, load, project, area, field, hot, power, track, want, unserved, paid, trust, loss, habit, band, machine, learnt, question, hit, blow, card, mark, pledge, word, rule, mandate, goal, study, home, sky, wire, move |

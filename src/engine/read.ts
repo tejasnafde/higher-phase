@@ -2,7 +2,7 @@
 // written. A refused act, an idle works and a waiting site all say what is missing, how much of it, and where.
 import { BUILDING, FIELD, groundTown, GUARD, HELD, JOURNEY, nameOf, siteOf, sitesOf, waysOf, WORKS } from './asks';
 import { at, type Block, col, cols } from './block';
-import { BUILD, BUILDERS, BUS, DAY, FARMING, isLineOf, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
+import { BUILD, BUS, DAY, FARMING, isLineOf, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
 import { GOALS } from './goals';
 import { fieldsUnder, type Ground } from './ground';
 import { metresBetween, minutesTo as ringsOf, mostOnLine, placesOn, roomOnLine } from './journey';
@@ -11,7 +11,7 @@ import { settingOf } from './settings';
 import { groundAt, quartersOf } from './sites';
 import { homesOf } from './systems';
 import * as t from './tables';
-import { A, C, L, LINE, LIVING, PLOT, PROJECT, Q, QUARTER, RAN, RIDERS, STANDING, standRow, W, WAY } from './tables';
+import { A, C, L, LINE, LIVING, LOOKING, PLOT, PROJECT, Q, QUARTER, RAN, RIDERS, STANDING, standRow, W, WAY } from './tables';
 import { GOODS, type Game, type Lack, PASSING, peopleOf, THINGS } from './world';
 
 /** The goods by number. */
@@ -36,12 +36,21 @@ export interface JourneyView {
   /** The mark itself, in minutes one way. */
   mark: number;
 }
+/** Every grown person once: at work, blocked and by what, or not looking (docs/WORK.md). No act sets any of it. */
+export interface LookingView {
+  working: number;
+  /** Would work, and is kept from it: no way to a post, children without a place, no training for the posts that are open, or no post. */
+  blocked: { way: number; childCare: number; training: number; post: number };
+  /** Never counted against anybody. */
+  notLooking: { old: number; studying: number; ill: number; smallChild: number };
+}
 /** Hours and work, always to be read together: a day that is short because people have no work is no gain. */
 export interface WorkView {
   /** Minutes a day of who has work and gets to it: his work and way, and a grown person's share of the work at home. */
   dayAtWork: number;
-  /** Persons who want work and can reach none, as the goal counts them: no post in reach, or one in works that are stopped or worn out. */
+  /** Persons who would work and are kept from it, as the goal counts them: all who are blocked. */
   noWork: number;
+  looking: LookingView;
   /** Persons who ride in trains and buses beyond the places these have. */
   crushed: number;
 }
@@ -116,16 +125,22 @@ const NO_WORK = col('place', 'want work and reach none');
 const PROOF = { minutes: cols('proof', 'this quarter: minutes worked')[0]!, days: cols('proof', 'adult-days')[0]! };
 const over = (travel: number, minutes: number, mark: number, limit: number): JourneyView => ({ travel, meanMinutes: travel === 0 ? 0 : Math.floor(minutes / travel), overMark: mark, mark: limit });
 
+const lookingRow = (block: Block, rows: readonly number[]): LookingView => {
+  const [working, way, childCare, training, trade, neither, old, studying, ill, smallChild] = LOOKING.map((c) => rows.reduce((n, row) => n + at(block, c, row), 0)) as [number, number, number, number, number, number, number, number, number, number];
+  return { working, blocked: { way, childCare, training, post: trade + neither }, notLooking: { old, studying, ill, smallChild } };
+};
+export const lookingAt = (block: Block, r: number): LookingView => lookingRow(block, Array.from({ length: C }, (_, g) => r * C + g));
+/** The same for each group of a region, by its name. */
+export const lookingBy = ({ block }: Game, r: number): (LookingView & { group: string })[] => Array.from({ length: C }, (_, g) => ({ group: GROUPS[g]!, ...lookingRow(block, [r * C + g]) }));
 export function placeOf({ block, world }: Game, r: number): PlaceView {
   const rows = Array.from({ length: Q }, (_, q) => r * Q + q), all = (c: typeof WAY.filled): number => rows.reduce((n, row) => n + at(block, c, row), 0);
   const groups = Array.from({ length: C }, (_, g) => r * C + g), lacking = (c: typeof LIVING): number => groups.reduce((n, row) => n + at(block, c, row), 0);
-  const spent = lacking(PROOF.minutes), atWork = [WORKS, FIELD, BUILDING, JOURNEY, GUARD].reduce((n, use) => n + lacking(t.USE[use]!), 0), noWork = at(block, NO_WORK, r);
-  // Builders without a site and farm hands out of season have no day to measure. Of them so many are counted as their hours would fill.
-  const seasonal = Math.floor([FIELD, BUILDING].reduce((n, use) => n + lacking(t.USE[use]!), 0) / (DAY.paid * ROUND_DAYS));
-  const crews = KINDS.reduce((n, _, k) => n + (k === FARMING || k === BUILDERS ? 0 : crewOf(block, r, k)), 0) - noWork + seasonal;
+  const looking = lookingAt(block, r), spent = lacking(PROOF.minutes), atWork = [WORKS, FIELD, BUILDING, JOURNEY, GUARD].reduce((n, use) => n + lacking(t.USE[use]!), 0), noWork = at(block, NO_WORK, r);
+  // Farm hands out of season have no day to measure: of them so many are counted as their hours would fill.
+  const crews = looking.working - crewOf(block, r, FARMING) + Math.floor(lacking(t.USE[FIELD]!) / (DAY.paid * ROUND_DAYS));
   const days = lacking(PROOF.days), [home, water, light, care, school, goods] = t.UNSERVED.rest.map(lacking) as [number, number, number, number, number, number];
   return {
-    name: world.places[r]!, people: peopleOf(block, r), ...over(all(WAY.filled), all(WAY.minutes), all(WAY.over), settingOf(block, 'mark')), day: days === 0 ? 0 : Math.floor(spent / days), dayAtWork: days === 0 || crews <= 0 ? 0 : Math.floor(atWork / (crews * ROUND_DAYS)) + Math.floor((spent - atWork) / days), noWork, crushed: all(WAY.crushed), longestDay: groups.reduce((n, row) => Math.max(n, at(block, PROOF.days, row) === 0 ? 0 : Math.floor(at(block, PROOF.minutes, row) / at(block, PROOF.days, row))), 0), trust: meanTrust(block, r), homes: homesOf(block, r),
+    name: world.places[r]!, people: peopleOf(block, r), ...over(all(WAY.filled), all(WAY.minutes), all(WAY.over), settingOf(block, 'mark')), day: days === 0 ? 0 : Math.floor(spent / days), dayAtWork: days === 0 || crews <= 0 ? 0 : Math.floor(atWork / (crews * ROUND_DAYS)) + Math.floor((spent - atWork) / days), noWork, looking, crushed: all(WAY.crushed), longestDay: groups.reduce((n, row) => Math.max(n, at(block, PROOF.days, row) === 0 ? 0 : Math.floor(at(block, PROOF.minutes, row) / at(block, PROOF.days, row))), 0), trust: meanTrust(block, r), homes: homesOf(block, r),
     without: { food: Math.max(...t.UNSERVED.food.map(lacking)), home, water, light, care, school, goods },
   };
 }

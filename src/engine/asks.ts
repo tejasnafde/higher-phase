@@ -130,6 +130,8 @@ function trainingOf(block: Block, r: number): Training[] {
   return out;
 }
 
+/** Of a thousand minutes at home, those that men take. */
+export const menOf = (block: Block, r: number): number => NEED.menShare + Math.floor((NEED.menCustom - NEED.menShare) * at(block, t.HABITS.step, r * 6) / 3);
 function asksOfRegion(game: Game, r: number, closing: Closing): void {
   const { block, world } = game, { asks } = closing, from = r * THINGS, people = peopleOf(block, r), season = at(block, t.HEAD.round, 0) % 4;
   if (people === 0) return;
@@ -143,7 +145,7 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
   };
   const good = (g: number, kg: number): Pair => [from + GOODS + g, kg];
   /** Work at home, by who does it: men carry what the habit of sharing gives them. */
-  const men = NEED.menShare + Math.floor((NEED.menCustom - NEED.menShare) * at(block, t.HABITS.step, r * 6) / 3);
+  const men = menOf(block, r);
   const atHome = (minutes: number): number[] => {
     const women = split(minutes - Math.floor(minutes * men / 1000), groups.map((n, g) => (isWoman(g) ? n : 0))), others = split(Math.floor(minutes * men / 1000), groups.map((n, g) => (isWoman(g) ? 0 : n)));
     return women.map((n, g) => n + others[g]!);

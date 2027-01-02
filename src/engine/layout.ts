@@ -68,6 +68,7 @@ export const TABLES: Table[] = [
   // hours
   ['use', 'H', R * C, 'region x group', `minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= ${MIN}`],
   ['commute', 'H', R * Q, 'region x quarter', `posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach; of these, who ride crushed <= ${ID}`],
+  ['looking', 'H', R * C, 'region x group', `grown persons at work, without a way to a post, without child care, without training, with a trade and no post, with neither, too old, studying, ill, with a small child by choice x10 <= ${MAN}`],
   ['riders', 'H', R * L, 'region x local line', `riders each way a day; of these, more than it has places for <= ${MAN}`],
   ['base', 'H', R * C, 'region x group', 'minutes a day at the opening of the game, the year, the plan period x3 <= 1440'],
   ['freed', 'H', R * C, 'region x group', `minutes freed this plan period to rest, building, learning, governing x4 2w <= 6e14`],
@@ -160,7 +161,7 @@ export const READS: Record<Sys, string> = {
   E: 'lot hit hot ground crew rule choice band books',
   T: 'books choice hit band crew pledge mandate lot rule word project move power',
   S: 'mandate choice lot hot rule trust',
-  P: 'quarter commute unserved use hot hit lot band choice habit trust project question rule',
+  P: 'quarter commute looking unserved use hot hit lot band choice habit trust project question rule',
   H: 'quarter standing localLine living age crew choice robot hot hit band away mandate home machine habit council question meeting project trust committed',
   N: 'quarter living standing habit age home lot rule choice power',
   C: 'quarter standing localLine living commute use lot ran crew age load project area field hot power track want unserved paid trust loss habit band machine learnt question hit blow card mark pledge word rule mandate goal study home sky wire move',
