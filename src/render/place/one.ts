@@ -25,10 +25,15 @@ import { Works } from './works';
 import { Ghosts } from './ghost';
 import { CITY, type Kit } from './kit';
 
+/** A part of a town with streets of its own: the quarter it lies in, and its radius in metres. */
+type Grown = readonly [quarter: string, metres: number];
 /** What a town is like, beside how many live there: degrees its streets are turned, its lanes, towers and sheds as shares, and how high it grows. */
-export interface Manner { turn: number; lanes: number; towers: number; sheds: number; high: number; by: number; stride: number }
+export interface Manner { turn: number; lanes: number; towers: number; sheds: number; high: number; by: number; stride: number; old?: readonly Grown[]; colonies?: readonly Grown[] }
 export const MANNERS: Readonly<Record<PlaceId, Manner>> = {
-  faridabad: { turn: -14, lanes: 0.3, towers: 0.06, sheds: 0.36, high: 1, by: 4, stride: 1 },
+  faridabad: {
+    turn: -14, lanes: 0.08, towers: 0.06, sheds: 0.36, high: 1, by: 4, stride: 1,
+    old: [['Old Faridabad', 1150], ['Ballabgarh', 1200], ['Tigaon', 900], ['Dhauj', 800]], colonies: [['Dabua and Jawahar Colony', 2300], ['Sarai Khwaja', 1800], ['Badkhal and Sainik Colony', 1200]],
+  },
   malwa: { turn: 4, lanes: 0.2, towers: 0, sheds: 0.22, high: 0.7, by: 2, stride: 4 },
   mumbai: { turn: 9, lanes: 0.4, towers: 0.2, sheds: 0.25, high: 1, by: 4, stride: 1 },
   rewari: { turn: -6, lanes: 0.2, towers: 0, sheds: 0.25, high: 0.8, by: 4, stride: 1 },
@@ -36,13 +41,27 @@ export const MANNERS: Readonly<Record<PlaceId, Manner>> = {
 /** Metres from the eye at which houses begin to rise, stand whole, are drawn with all their blocks, and with what is on the roofs. */
 export const RISE = 15_000, WHOLE = 8000, FULL = 3200, FINE = 1100;
 
-/** Where the grid of the streets lies, as the shaders have it. */
-export function streets(turn: number): { to(x: number, z: number): [number, number]; from(x: number, z: number): [number, number] } {
-  const a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
-  const bx = (x: number, y: number): number => Math.sin(y * 0.00187 + 1.3) * 92 + Math.sin(y * 0.00071 + x * 0.00042) * 150, by = (x: number, y: number): number => Math.sin(x * 0.00163 + 0.4) * 88 + Math.sin(x * 0.00083 - y * 0.00037 + 2) * 140;
+/** An old town or a colony, its middle counted along the streets. `old` is 1 for the one and -1 for the other. */
+export interface Knot { x: number; z: number; metres: number; old: 1 | -1 }
+/** Those of a place, as `uKnots` has them: at most eight. */
+export function knotsOf(ground: RealGround, manner: Manner): Knot[] {
+  const a = (manner.turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), of = (list: readonly Grown[] = [], old: 1 | -1): Knot[] => list.flatMap(([name, metres]) => { const q = ground.quarters.find((o) => o.name === name); if (!q) return []; const x = metresOf(q.x), z = metresOf(q.y); return [{ x: x * c + z * s, z: -x * s + z * c, metres, old }]; });
+  return [...of(manner.old, 1), ...of(manner.colonies, -1)].slice(0, 8);
+}
+/** Where the grid of the streets lies, as the shaders have it (STREETS in glsl.ts). */
+export function streets(turn: number, knots: readonly Knot[] = []): { to(x: number, z: number): [number, number]; from(x: number, z: number): [number, number] } {
+  const a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), { sin } = Math;
+  const bent = (x: number, y: number): [number, number] => {
+    let old = 0, colony = 0;
+    for (const k of knots) { const t = Math.max(0, Math.min(1, (1 - ((x - k.x) ** 2 + (y - k.z) ** 2) / k.metres ** 2) / 0.7)), f = t * t * (3 - 2 * t); if (k.old > 0) old = Math.max(old, f); else colony = Math.max(colony, f); }
+    return [
+      sin(y * 0.00187 + 1.3) * 92 + sin(y * 0.00071 + x * 0.00042) * 150 + old * (sin(y * 0.0098 + 0.7) * 27 + sin(y * 0.021 + x * 0.004) * 6) + colony * (sin(y * 0.017 + 1.9) * 10 + sin(x * 0.006 + y * 0.011) * 11),
+      sin(x * 0.00163 + 0.4) * 88 + sin(x * 0.00083 - y * 0.00037 + 2) * 140 + old * (sin(x * 0.0107 + 2.1) * 25 + sin(x * 0.019 - y * 0.005) * 6) + colony * (sin(x * 0.0155 + 0.3) * 11 + sin(y * 0.007 - x * 0.01) * 11),
+    ];
+  };
   return {
-    to: (x, z) => { const u = x * c + z * s, v = -x * s + z * c; return [u + bx(u, v), v + by(u, v)]; },
-    from: (x, z) => { let u = x, v = z; for (let i = 0; i < 4; i += 1) { const nu = x - bx(u, v), nv = z - by(u, v); u = nu; v = nv; } return [u * c - v * s, u * s + v * c]; },
+    to: (x, z) => { const u = x * c + z * s, v = -x * s + z * c, [bx, by] = bent(u, v); return [u + bx, v + by]; },
+    from: (x, z) => { let u = x, v = z; for (let i = 0; i < 4; i += 1) { const [bx, by] = bent(u, v); u = x - bx; v = z - by; } return [u * c - v * s, u * s + v * c]; },
   };
 }
 
@@ -130,6 +149,7 @@ export class One {
     this.own = {
       uKinds: { value: kinds }, uFacts: { value: facts }, uHigh: { value: high }, uClear: { value: this.clear }, uShift: { value: new Vector3() }, uEye: { value: new Vector3() }, uCorner: { value: new Vector2(site.origin.x, site.origin.z) },
       uSheet: { value: new Vector4(sheet.west, sheet.north, sheet.cols * sheet.step, sheet.rows * sheet.step) }, uGrid: { value: new Vector4(site.wide, site.deep, Math.cos(a), Math.sin(a)) }, uTowns: { value: new Vector4(manner.lanes, manner.towers, manner.sheds, manner.high) },
+      uKnots: { value: Array.from({ length: 8 }, (_, i) => { const k = knotsOf(ground, manner)[i]; return k ? new Vector4(k.x, k.z, 1 / k.metres, k.old) : new Vector4(0, 0, 0, 0); }) },
       uCity: { value: CITY[ground.id] }, uWhose: { value: this.whose }, uCore: { value: bytes(this.cores(), ground.cols, ground.rows, true) },
       uGrow: { value: new Vector2(RISE, WHOLE) },
       uKeep: { value: Array.from({ length: KEPT }, () => new Vector4()) }, uUnder: { value: bytes(this.under, 64, 64, false) }, uGhost: { value: new Vector4() }, uHand: { value: new Vector3() }, uQuarters: { value: Array.from({ length: SIZE.Q }, () => new Vector4()) },
@@ -407,7 +427,7 @@ export class One {
   }
   /** Every piece of the grid of streets that has town in it, with its middle and its height. */
   private pieces(): Float32Array {
-    const { site } = this, grid = streets(this.manner.turn), ends = [[0, 0], [site.wide, 0], [0, site.deep], [site.wide, site.deep]].map(([x, z]) => grid.to(x!, z!)), lo = [0, 1].map((k) => Math.floor(Math.min(...ends.map((e) => e[k]!)) / PIECE) - 3), hi = [0, 1].map((k) => Math.ceil(Math.max(...ends.map((e) => e[k]!)) / PIECE) + 3), out: number[] = [];
+    const { site } = this, grid = streets(this.manner.turn, knotsOf(this.ground, this.manner)), ends = [[0, 0], [site.wide, 0], [0, site.deep], [site.wide, site.deep]].map(([x, z]) => grid.to(x!, z!)), lo = [0, 1].map((k) => Math.floor(Math.min(...ends.map((e) => e[k]!)) / PIECE) - 3), hi = [0, 1].map((k) => Math.ceil(Math.max(...ends.map((e) => e[k]!)) / PIECE) + 3), out: number[] = [];
     for (let j = lo[1]!; j < hi[1]!; j += 1) for (let i = lo[0]!; i < hi[0]!; i += 1) {
       const [x, z] = grid.from((i + 0.5) * PIECE, (j + 0.5) * PIECE);
       if (x < 0 || z < 0 || x > site.wide || z > site.deep) continue;

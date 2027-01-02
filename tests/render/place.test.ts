@@ -12,6 +12,7 @@ import { Eye, FURTHEST, NEAREST, slantAt } from '../../src/render/place/eye';
 import { cellUnder, cornerOf, degreesOf, flatOf, metresOf, middleOf, siteOf } from '../../src/render/place/frame';
 import { FARM, FREE, ghostAt, Hand, NOT, quarterFor } from '../../src/render/place/placing';
 import { routeOf, through, Track, TRUNKS } from '../../src/render/place/route';
+import { knotsOf, MANNERS, streets } from '../../src/render/place/one';
 import { parted, riversIn } from '../../src/render/place/rivers';
 import { sheetOf } from '../../src/render/place/sheet';
 import { isIdle, Layout, type Land } from '../../src/render/place/stands';
@@ -269,6 +270,16 @@ describe('the railway between the places', () => {
     for (const { key, line } of lines) for (let i = 2; i < line.length; i += 1) {
       const [a, b, c] = [line[i - 2]!, line[i - 1]!, line[i]!], l = Math.hypot(b.x - a.x, b.z - a.z) * Math.hypot(c.x - b.x, c.z - b.z);
       if (l > 1) expect(((b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)) / l, `${key} ${degreesOf(b).lon} ${degreesOf(b).lat}`).toBeGreaterThan(0);
+    }
+  });
+});
+describe('streets', () => {
+  it('leads back to where it came from, in old towns and colonies too', () => {
+    const ground = SHEETS.faridabad, manner = MANNERS.faridabad, knots = knotsOf(ground, manner), grid = streets(manner.turn, knots);
+    expect(knots).toHaveLength(7);
+    for (const q of ground.quarters) for (const [a, b] of [[0, 0], [310, -170], [-540, 420]]) {
+      const x = metresOf(q.x) + a!, z = metresOf(q.y) + b!, [u, v] = grid.to(x, z), [x1, z1] = grid.from(u, v);
+      expect(Math.hypot(x1 - x, z1 - z), `${q.name} ${a} ${b}`).toBeLessThan(6);
     }
   });
 });
