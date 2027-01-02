@@ -1,40 +1,22 @@
 # A world you can walk
 
-The owner, 2027-01-02: "need to figure out how to make everything more walkable imo". This is the lead's proposal. Not built, not ruled. Every number here is invented unless a source is named.
+The owner, 2027-01-02: "need to figure out how to make everything more walkable imo", then "do deep research". The research is `docs/research/32-walkable-world.md`, with sources and how far each was read; its companion on cars is `33-without-private-cars.md`. This page is the lead's proposal from it. Nothing here is built yet.
 
-**The aim in one sentence:** what a person needs on an ordinary day is a short, safe walk from home.
+**The aim in one sentence:** what a person needs on an ordinary day is a short, safe, unbroken walk from home, and the door at the end is open.
 
-## What is counted
-For each neighbourhood, the people who reach each of these on foot within 15 minutes: food and a shared kitchen, child care and a school, a clinic, open green ground, and a stop that takes them further.
-The engine walks a kilometre in 15 minutes (doc 31), so this is a kilometre of real path, or four cells of the map, and never a straight line. Water, a fenced railway, a works wall and a wide road without a crossing all make the path longer.
-Work is not on the list. It has its own mark, 30 minutes one way by any means.
+**Two counts, never one.** Forced walking (to water, fuel, a far clinic, because there is no other way) should fall. Free walking (short, safe, chosen) should rise. One share of walking would reward poverty.
 
-## What the player does
-| Act | What it does | What it costs |
-|---|---|---|
-| Put the clinic, school or kitchen inside the neighbourhood | The strongest act. Many small ones in place of one large one | More staff and more sites for the same number served |
-| Open a barrier: footbridge, underpass, a path through a works yard | Joins two sides at once. Often the cheapest minutes in the game | A little steel and cement, some weeks of builders |
-| Give a street to people on foot, bicycles and buses | Safer and quicker to walk and cycle | Delivery lorries lose the lane and go round |
-| Shade and water along the way | In heat people still go out on foot | Trees need years and water, awnings need cloth and steel |
-| Homes near work and stops, offered and never forced | Fewer long journeys at all | Builders, and land near the middle |
-| Clean works nearer, dirty works out or cleaned first | Work within a walk without the smoke | Machines, or a longer journey for those who stay |
+## Build first
+1. **Daily needs in reach,** by the real path: nursery about 300 m, primary school and food 500 m, clinic 1 km. That is about 1, 1.5 and 3 cells. Use fades with distance; there is no cliff.
+2. **Homes and services open together.** Homes alone are not a finished neighbourhood. A building without staff or supplies serves nobody.
+3. **Cross the barrier.** Railways, wide roads and walls cut a town. `src/engine/walk.ts` goes round water and marsh only, so this needs new code. A slow bridge stands empty.
+4. Then the two counts above.
 
-## The real trade-offs
-- **Near against large.** One big works or hospital does more with fewer hands. Ten small ones are near everybody.
-- **Near against clean.** Work next to homes is a short walk and may be bad air.
-- **Dense against open.** More homes near a stop means less ground for trees and for flood water.
-- **The street.** The same lane cannot carry lorries, buses and children at play.
+## After that
+Light, shade (arcades now, trees in twenty years), step-free routes with seats, quiet streets by trial and vote, bicycles for what stays far, distance from dirty works or cleaning them, the right size for each service (births large, clinics small), and no family moved far from its work.
 
-## Every place differs
-The act is the same and the answer is not: shade in Faridabad, footbridges over the railway and covered ways for the monsoon in Mumbai, a clinic and school for a group of villages in the Malwa, lifts and ramps on steep ground, wind shelter and cleared snow in the north. People who cannot use steps are counted apart, so a stair does not close a gap for them.
-
-## On the map
-One look, "On foot": press a home and the streets you can reach in 15 minutes light up, with the signs of what lies in them and, in outline, what is missing. The walking sign is the one already used for journeys. No new panel.
-
-## Order of work
-1. Barriers and dry paths (walk.ts has the paths), and the look on the map.
-2. Kitchens, schools and clinics serve those who can reach them, not a whole region. Doc 31 asks for the same.
-3. Footbridges, streets for people, shade.
+## Limits
+Costs in cement and labour, and how many more walks shade or benches bring, were found in no source: every such number is invented and marked. Most effects were measured in rich countries.
 
 ## Open
-Is this part of winning, or a help towards the other goals? That is the owner's to say.
+Is this part of winning by itself? The research advises no: it serves the short day and good places everywhere, which are goals already. The owner decides.
