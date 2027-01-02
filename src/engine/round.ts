@@ -342,7 +342,7 @@ const PROOF = {
 };
 const PLACE: readonly (readonly [keyof PlaceRow, Col])[] = ([
   ['charged', 'persons charged'], ['endangered', 'in danger'], ['poor', 'in poor homes'], ['living', 'living here'], ['waitingOverYear', 'waiting over a year'], ['forced', 'forced'], ['held', 'held'], ['arms', 'arms with a band'],
-  ['force', 'standing force'], ['ground', 'ground held'], ['officeTasks', 'tasks an office settled'], ['compelled', 'acts that compelled'], ['powersOpen', 'powers open'], ['endedWrongly', 'powers ended wrongly this year'], ['longWay', 'longer than the mark on the way to work'],
+  ['force', 'standing force'], ['ground', 'ground held'], ['officeTasks', 'tasks an office settled'], ['compelled', 'acts that compelled'], ['powersOpen', 'powers open'], ['endedWrongly', 'powers ended wrongly this year'], ['longWay', 'longer than the mark on the way to work'], ['noWork', 'want work and reach none'],
 ] as const).map(([key, field]) => [key, col('place', field)]);
 const LIVING = col('place', 'living here');
 const PAST = cols('past', 'millionths at the opening and the last six year ends'), DAMAGED = col('past', 'opened damaged');

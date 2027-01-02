@@ -3,7 +3,7 @@
 Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`. Do not edit by hand. The rules stand in `ENGINE.md`.
 
 ## Tables
-81 tables, 3,076,469 whole numbers, 12.31 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
+82 tables, 3,120,884 whole numbers, 12.48 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
 
 | Table | Owner | One row for each | Rows | Cells | Fields |
 |---|---|---|---|---|---|
@@ -17,7 +17,7 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | rig | Building, moving | region | 315 | 315 | practice at taking down and putting up <= 1000 |
 | quarter | Building, moving | region x 20 quarters | 6,300 | 44,100 | town, country or none; east, in cells; north, in cells; its own name, or built since <= 2e9; places in sound, poor, endangered homes x3 <= 2e8 |
 | standing | Building, moving | region x quarter x kind | 220,500 | 220,500 | lines that stand here <= 1e6 |
-| localLine | Building, moving | region x 32 local lines | 10,080 | 50,400 | road, bus or rail; from quarter; to quarter; metres; places an hour <= 2e9 |
+| localLine | Building, moving | region x 32 local lines | 10,080 | 60,480 | road, bus or rail; from quarter; to quarter; metres; places an hour; railways that run on it, as bits <= 2e9 |
 | plot | Building, moving | row | 4,096 | 36,864 | region; kind; quarter; east; north; cells wide; cells deep; its project, and one; state <= 2e9 |
 | area | Land | region | 315 | 3,780 | hectares: 5 food crops, pulses, fibre, herds, resting, forest, wet land, built x12 <= 1e9 |
 | field | Land | region | 315 | 5,985 | irrigated; dried rice; small; common; co-operative <= 1e9; will to sow <= 1000; herds; landless <= 1e9; bundle agreed 2w; bundle delivered 2w <= 2e12; worst season so far, of each crop x7 <= 1000 |
@@ -43,8 +43,9 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | move | People | region | 315 | 3,780 | persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick x10; born, died this round x2 <= 2e8 |
 | peopleRest | People | region x group | 2,520 | 7,560 | remainders of births, deaths, sickness x3 <= 1e7 |
 | use | Hours | region x group | 2,520 | 60,480 | minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= 2.7e13 |
-| commute | Hours | region x quarter | 6,300 | 44,100 | posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach <= 2e9 |
-| riders | Hours | region x local line | 10,080 | 20,160 | riders each way a day; who found no place <= 2e8 |
+| commute | Hours | region x quarter | 6,300 | 50,400 | posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach; of these, who ride crushed <= 2e9 |
+| looking | Hours | region x group | 2,520 | 27,720 | grown persons at work, without a way to a post, without child care, without training, with a trade and no post, with neither, too old, studying, ill, with a small child by choice, waiting for the season in the fields x11 <= 2e8 |
+| riders | Hours | region x local line | 10,080 | 20,160 | riders each way a day; of these, more than it has places for <= 2e8 |
 | base | Hours | region x group | 2,520 | 7,560 | minutes a day at the opening of the game, the year, the plan period x3 <= 1440 |
 | freed | Hours | region x group | 2,520 | 20,160 | minutes freed this plan period to rest, building, learning, governing x4 2w <= 6e14 |
 | unserved | Needs | region x group | 2,520 | 25,200 | persons without food in month 1, 2, 3 x3; home, water, light and heat, care, school and creche, household goods, journey x7 <= 2e8 |
@@ -81,7 +82,7 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | seat | Congress | seat | 16 | 128 | who plays it; line; votes; voted out until; ready; matters open; captured; takes part <= 2e9 |
 | ballot | Congress | row | 32 | 512 | draft: by whom; votes as bits; terms x14 <= 2e9 |
 | proof | Goals | region x group | 2,520 | 50,400 | this quarter: minutes worked 2w; adult-days 2w <= 2.7e13; longest trade over its limit, minutes 2w <= 2.7e13; persons unserved of six needs, food by month x8; adults; people of any age; had a turn this year, each once <= 2e8; proposals decided; rounds recall was shut; quarters failed as bits <= 1e6 |
-| place | Goals | region | 315 | 5,040 | persons charged; in danger; in poor homes; living here; waiting over a year; forced; held; arms with a band; standing force; longer than the mark on the way to work <= 2e8; ground held; tasks an office settled; acts that compelled; powers open; powers ended wrongly this year; quarters failed as bits <= 1e6 |
+| place | Goals | region | 315 | 5,355 | persons charged; in danger; in poor homes; living here; waiting over a year; forced; held; arms with a band; standing force; longer than the mark on the way to work; want work and reach none <= 2e8; ground held; tasks an office settled; acts that compelled; powers open; powers ended wrongly this year; quarters failed as bits <= 1e6 |
 | past | Goals | region x soil, wells, cover | 945 | 7,560 | millionths at the opening and the last six year ends x7 <= 1e6; opened damaged <= 1 |
 | streak | Goals | world | 1 | 20 | heat now, and 20 rounds ago x2; veil used; rounds in a row of each way to lose x4; what is free, as bits; founding seats; seats taking part; seats captured; an offer to return stands <= 2e9; net carbon of the year, kg 2w signed; people living 2w; opening people 2w; opening people under restoration 2w <= 8e15 |
 | goal | Goals | goal | 7 | 28 | quarters passed as bits; since; last broken; where <= 2e9 |
@@ -217,7 +218,7 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | Power | lot, hit, hot, ground, crew, rule, choice, band, books |
 | Transport | books, choice, hit, band, crew, pledge, mandate, lot, rule, word, project, move, power |
 | Stores | mandate, choice, lot, hot, rule, trust |
-| People | quarter, commute, unserved, use, hot, hit, lot, band, choice, habit, trust, project, question, rule |
+| People | quarter, commute, looking, unserved, use, hot, hit, lot, band, choice, habit, trust, project, question, rule |
 | Hours | quarter, standing, localLine, living, age, crew, choice, robot, hot, hit, band, away, mandate, home, machine, habit, council, question, meeting, project, trust, committed |
 | Needs | quarter, living, standing, habit, age, home, lot, rule, choice, power |
 | Councils | quarter, standing, localLine, living, commute, use, lot, ran, crew, age, load, project, area, field, hot, power, track, want, unserved, paid, trust, loss, habit, band, machine, learnt, question, hit, blow, card, mark, pledge, word, rule, mandate, goal, study, home, sky, wire, move |

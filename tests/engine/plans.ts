@@ -10,14 +10,16 @@ export const alone: Plan = () => [[], [], [], []];
 export const realWindow = (settings: Partial<Settings> = {}) => grainForMumbai(undefined, 'player', SHEETS, settings);
 export const play = (script: Plan, seed: number, rounds = 16, more: Partial<RunOptions> = {}): RunResult => runGame({ data: realWindow(), seed, rounds, script, ...more });
 
-export interface Measure { day: number; travel: number; over: number; food: number; care: number; school: number; water: number; home: number; trust: number; people: number }
-/** The window as one number for each measure, weighted by people. */
+export interface Measure { day: number; travel: number; over: number; food: number; care: number; school: number; water: number; home: number; trust: number; people: number; atWork: number; noWork: number; crushed: number; working: number; way: number; childCare: number; training: number; post: number; season: number }
+/** The window as one number for each measure, weighted by people. `day` falls when people lose their work, so it stands beside `atWork`, the day of who has work, weighted by them, and `noWork`, all who would work and are blocked. */
 export function measure(sim: Campaign): Measure {
   const places = PLACES.map((name) => sim.state.place(name)), people = places.reduce((a, p) => a + p.people, 0), mean = (f: (p: (typeof places)[number]) => number) => Math.round(places.reduce((a, p) => a + f(p) * p.people, 0) / people * 10) / 10;
   const share = (f: (p: (typeof places)[number]) => number) => Math.round(places.reduce((a, p) => a + f(p), 0) / people * 1000) / 10, travel = places.reduce((a, p) => a + p.travel, 0);
   return {
     day: mean((p) => p.day), travel: Math.round(places.reduce((a, p) => a + p.meanMinutes * p.travel, 0) / travel * 10) / 10, over: Math.round(places.reduce((a, p) => a + p.overMark, 0) / travel * 1000) / 10,
     food: share((p) => p.without.food), care: share((p) => p.without.care), school: share((p) => p.without.school), water: share((p) => p.without.water), home: share((p) => p.homes.poor + p.homes.endangered), trust: mean((p) => p.trust), people,
+    atWork: Math.round(places.reduce((a, p) => a + p.dayAtWork * p.travel, 0) / travel * 10) / 10, noWork: places.reduce((a, p) => a + p.noWork, 0), crushed: places.reduce((a, p) => a + p.crushed, 0), working: places.reduce((a, p) => a + p.looking.working, 0),
+    season: places.reduce((a, p) => a + p.looking.waitingForSeason, 0), way: places.reduce((a, p) => a + p.looking.blocked.way, 0), childCare: places.reduce((a, p) => a + p.looking.blocked.childCare, 0), training: places.reduce((a, p) => a + p.looking.blocked.training, 0), post: places.reduce((a, p) => a + p.looking.blocked.post, 0),
   };
 }
 

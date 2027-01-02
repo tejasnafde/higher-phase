@@ -162,7 +162,7 @@ describe('what stands where', () => {
     for (const m of moved) for (const o of old) if (o.key !== m.key) { const k = after.find((x) => x.key === m.key)!; expect(Math.hypot(k.x - o.x, k.z - o.z)).toBeGreaterThan((k.long + o.long) / 2); }
   });
   it('calls a works idle when it is stopped or hardly ran, and not when it waits for nothing', () => {
-    const w = { kind: 15, name: 'steel', lines: 2, shut: 0, ran: 90, wanted: 100, waited: 0, run: 0, missing: null };
+    const w = { kind: 15, name: 'steel', lines: 2, shut: 0, ran: 90, wanted: 100, waited: 0, run: 0, ordered: false, hours: 8, posts: 4000, hands: 4000, missing: null };
     expect([isIdle(w), isIdle({ ...w, run: 1 }), isIdle({ ...w, ran: 3 }), isIdle({ ...w, lines: 0 }), isIdle(undefined)]).toEqual([false, true, true, true, false]);
   });
 });

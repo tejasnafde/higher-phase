@@ -1,7 +1,7 @@
 // What is chosen when a game is set up (docs/GAME-SETTINGS.md): in the state, the hash and the save, and read from one place.
 import { describe, expect, it } from 'vitest';
 import { createCampaign, type Settings, STANDARD } from '../../src/engine/index';
-import { judge } from '../../src/engine/goals';
+import { judge, overLimit } from '../../src/engine/goals';
 import { newGame, evidenceOf } from '../../src/engine/round';
 import { SETTING_KEYS } from '../../src/engine/settings';
 import { buildWorld } from '../../src/engine/world';
@@ -41,7 +41,7 @@ describe('the settings of a game', () => {
     const day = (minutes: number, marks: typeof e.marks) => {
       const world = evidenceOf(newGame(buildWorld(realWindow()), 1).block, 4, 3);
       world.marks = marks;
-      world.groups.forEach((g) => Object.assign(g, { adults: 1000, people: 1500, adultDays: 90_000, minutes: minutes * 90_000 }));
+      world.groups.forEach((g) => Object.assign(g, { adults: 1000, people: 1500, adultDays: 90_000, minutes: minutes * 90_000, overLongest: overLimit(minutes * 90_000, 90_000, 0, 90_000, marks.day) }));
       return judge(world, { passed: [7, 7, 7, 7, 7, 7, 7], hungry: 0, restored: 0, apart: 0 }).breaches.some((b) => b.goal === 0);
     };
     expect([day(240, { day: 240, gap: 60, missed: 0 }), day(241, { day: 240, gap: 60, missed: 0 }), day(300, e.marks), day(301, e.marks)]).toEqual([false, true, false, true]);
@@ -58,6 +58,8 @@ describe('the settings of a game', () => {
     expect(world(1, (e) => { e.groups[0]!.unserved[6] = 5; })).not.toContain(1);
     expect(world(1, (e) => { e.groups[0]!.unserved[6] = 6; })).toContain(1);
     expect(world(1, (e) => { e.places[0]!.forced = 1; })).toContain(3);
+    // Nobody can win while people who want work can reach none, and no setting excuses one of them.
+    expect(world(1, (e) => { e.places[0]!.noWork = 1; })).toContain(3);
   });
   it('the way to work is counted and cut off by what was chosen', () => {
     const [plain, far, near] = [{}, { mark: 45 }, { cap: 60 }].map((settings) => play(alone, 1, 1, { settings }).sim);
