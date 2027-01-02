@@ -5,12 +5,30 @@ import { Solid } from '../solid';
 import type { Flat } from './frame';
 import { COMMON, PLACE, vec } from './glsl';
 import { Track } from './route';
+import { RIVER } from './rivers';
 import { joined } from './stock';
+import { STREETS } from './streets';
 import { Matrix4 } from 'three';
 
 export const ROAD = 41, BUS = 42, RAIL = 43;
-/** A line as the map draws it. `stage` under one is a line that is being laid; `free` one that is only thought of. */
-export interface Way { key: string; kind: number; line: readonly Flat[]; stage: number; /** Share of its room that is taken. */ full: number; free?: boolean; bad?: boolean }
+/** Where a line runs. On pillars it stands over the town, in a tunnel it is broken and shines through, on water it is a track of dashes. */
+export type Level = 'surface' | 'raised' | 'tunnel' | 'water';
+export type Paint = 'rail' | 'dots' | 'road' | 'street' | 'river' | 'band';
+/** How one kind of line looks. */
+export interface LineLook { /** Its true width, and the points of the picture it never goes under. */ metres: number; points: number; level: Level; paint: Paint; /** The colour of a band. */ ink?: string; /** What runs on it, if anything does. */ runs?: 'train' | 'bus' }
+/** Every kind of line by its number. A new one (a metro, a tram, a ferry) is a row here, and in LINE_KINDS of placing.ts. */
+export const LINE_LOOKS: Readonly<Record<number, LineLook>> = {
+  [RIVER]: { metres: 210, points: 1.7, level: 'surface', paint: 'river' },
+  [STREETS]: { metres: 30, points: 1.7, level: 'surface', paint: 'street' },
+  [ROAD]: { metres: 13, points: 4.4, level: 'surface', paint: 'road' },
+  [BUS]: { metres: 9, points: 3.4, level: 'surface', paint: 'dots', runs: 'bus' },
+  [RAIL]: { metres: 11, points: 5.4, level: 'surface', paint: 'rail', runs: 'train' },
+};
+const LEVELS: readonly Level[] = ['surface', 'raised', 'tunnel', 'water'], PAINTS: readonly Paint[] = ['rail', 'dots', 'road', 'street', 'river', 'band'];
+/** Metres over the land of a line on pillars. */
+const RAISED = 14;
+/** A line as the map draws it, through as many stops as it has. `stage` under one is a line that is being laid; `free` one that is only thought of. */
+export interface Way { key: string; kind: number; line: readonly Flat[]; /** Where it stops between its ends and at them; marked when there are more than two. */ stops?: readonly Flat[]; stage: number; /** Share of its room that is taken. */ full: number; free?: boolean; bad?: boolean }
 
 const HEIGHT = /* glsl */ `
 #ifndef PLACED
@@ -25,30 +43,46 @@ ${HEIGHT}
 uniform vec3 uShift;
 uniform float uPoint;      // metres under one point of the picture, for a metre of distance
 attribute vec4 aSide;      // the way out to the side, metres along, and which side
-attribute vec4 aSort;      // kind, how far laid, how full, and whether it is only a thought
-varying vec2 vOn; varying vec4 vSort; varying float vAway; varying float vWide;
+attribute vec4 aSort;      // its paint, how far laid, how full, and whether it is only a thought
+attribute vec3 aLook;      // metres wide, points wide, level
+attribute vec3 aInk;
+varying vec2 vOn; varying vec4 vSort; varying vec3 vInk; varying float vLevel; varying float vAway; varying float vWide;
 void main() {
   vec2 p = position.xz;
   float y = highAt(p), away = length(vec3(p.x, y, p.y) - uEye);
-  float metres = aSort.x > 42.5 ? 11.0 : aSort.x > 41.5 ? 9.0 : 13.0, points = aSort.x > 42.5 ? 5.4 : aSort.x > 41.5 ? 3.4 : 4.4;
+  float metres = aLook.x, points = aLook.y;
   if (aSort.w > 0.5) points = 7.0;
 #ifndef PLACED
-  points = mix(5.5, 3.6, smoothstep(400000.0, 2500000.0, uFar));
+  if (aSort.x < 0.5) points = mix(5.5, 3.6, smoothstep(400000.0, 2500000.0, uFar));
 #endif
   float wide = max(metres, away * uPoint * points);
   p += aSide.xy * wide * 0.5 * aSide.w;
   // A bus line runs beside the rail or on the road, not under it.
-  p += aSide.xy * (aSort.x > 41.5 && aSort.x < 42.5 ? wide * 0.95 : 0.0);
-  vOn = vec2(aSide.z, aSide.w); vSort = aSort; vAway = away; vWide = wide;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vec3(p.x, max(highAt(p), y * 0.0) + 1.2 + away * 0.0012, p.y) + uShift, 1.0);
+  p += aSide.xy * (aSort.x > 0.5 && aSort.x < 1.5 ? wide * 0.95 : 0.0);
+  vOn = vec2(aSide.z, aSide.w); vSort = aSort; vAway = away; vWide = wide; vInk = aInk * aInk; vLevel = aLook.z;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vec3(p.x, highAt(p) + 1.2 + (aLook.z > 0.5 && aLook.z < 1.5 ? ${RAISED.toFixed(1)} : 0.0) + away * 0.0012, p.y) + uShift, 1.0);
 }`;
 const FRAGMENT = /* glsl */ `
 ${COMMON}
-varying vec2 vOn; varying vec4 vSort; varying float vAway; varying float vWide;
+varying vec2 vOn; varying vec4 vSort; varying vec3 vInk; varying float vLevel; varying float vAway; varying float vWide;
 void main() {
   float v = abs(vOn.y), s = fwidth(vOn.y), k = vSort.x, along = vOn.x / exp2(floor(log2(vWide) + 0.5)), a = 1.0 - smoothstep(1.0 - s, 1.0, v);
   vec3 c;
-  if (k > 42.5) {
+  if (k > 5.5) {
+    // A stop: a white round with a dark rim.
+    float r = length(vOn), w = fwidth(r);
+    a = 1.0 - smoothstep(1.0 - w, 1.0, r);
+    c = mix(${vec('#f6eed9')}, ${vec('#1b1c1e')}, smoothstep(0.62 - w, 0.62 + w, r));
+  } else if (k > 4.5) {
+    c = mix(vInk, ${vec('#f6eed9')}, smoothstep(0.64 - s, 0.64 + s, v));
+  } else if (k > 3.5) {
+    c = mix(${vec('#4d8084')}, ${vec('#1d3a40')}, smoothstep(1.0 - s * 1.7, 1.0 - s * 0.9, v) * 0.6);
+  } else if (k > 2.5) {
+    // A main street, and from high up a pale line that holds the town together.
+    c = mix(${vec('#d9ccb0')}, ${vec('#7a6c60')}, smoothstep(0.70 - s, 0.70 + s, v) * 0.7);
+    a *= 1.0 - smoothstep(60000.0, 110000.0, vAway);
+    c = mix(${vec('#8d8276')}, c, smoothstep(32.0, 50.0, vWide));
+  } else if (k < 0.5) {
     // Rail: a black line with white in it, as on every map; near by its two rails on their sleepers.
     float w = fwidth(along), dash = smoothstep(0.5 - w, 0.5 + w, abs(fract(along / 5.0) * 2.0 - 1.0));
     vec3 far_ = mix(${vec('#1b1c1e')}, ${vec('#efe6d0')}, dash * (1.0 - smoothstep(0.58 - s, 0.58 + s, v)) * (1.0 - smoothstep(0.35, 0.9, w)));
@@ -56,12 +90,13 @@ void main() {
     vec3 near_ = mix(mix(${vec('#8d8172')}, ${vec('#5b4636')}, sleeper * 0.8), ${vec('#c9cbc8')}, rail);
     c = mix(near_, far_, smoothstep(13.0, 19.0, vWide));
     c = mix(c, ${vec('#a3121a')}, smoothstep(0.9, 1.0, vSort.z) * step(0.74, v));
-  } else if (k > 41.5) {
+  } else if (k < 1.5) {
     // Buses: a row of ochre dots, red where there is no room left in them.
     float u = fract(along / 2.6) - 0.5; vec2 d = vec2(u * 2.6, vOn.y); float r = length(d), w = fwidth(r);
     a = 1.0 - smoothstep(0.92 - w, 0.92, r);
     c = mix(mix(${vec('#d99a2b')}, ${vec('#a3121a')}, smoothstep(0.9, 1.0, vSort.z)), ${vec('#2a2018')}, smoothstep(0.6 - w, 0.6, r));
   } else c = mix(${vec('#eadfc4')}, ${vec('#5d5046')}, smoothstep(0.66 - s, 0.66 + s, v));
+  if (vLevel > 1.5 && k < 5.5) { float w = fwidth(along); a *= 0.2 + 0.8 * smoothstep(0.4 - w, 0.4 + w, abs(fract(along / (vLevel > 2.5 ? 3.0 : 2.2)) - 0.5) * 2.0); }
   if (vSort.y < 1.0) { float w = fwidth(along); a *= 0.25 + 0.75 * smoothstep(0.36 - w, 0.36 + w, abs(fract(along / 4.0) - 0.5) * 2.0); c = mix(c, ${vec('#b0461f')}, 0.6); }
   if (vSort.w > 0.5) { c = vSort.w > 1.5 ? ${vec('#a3121a')} : ${vec('#f4ecd8')}; c = mix(c, ${vec('#1b1c1e')}, smoothstep(0.62 - s, 0.62 + s, v)); }
   if (a < 0.01) discard;
@@ -77,20 +112,25 @@ export class Ways {
     scene.add(this.mesh);
   }
   show(ways: readonly Way[]): void {
-    const at: number[] = [], side: number[] = [], sort: number[] = [], index: number[] = [];
+    const at: number[] = [], side: number[] = [], sort: number[] = [], look: number[] = [], ink: number[] = [], index: number[] = [];
     for (const w of [...ways].sort((a, b) => a.kind - b.kind)) {
+      const own = LINE_LOOKS[w.kind]!, paint = PAINTS.indexOf(own.paint), level = LEVELS.indexOf(own.level), colour = [1, 3, 5].map((i) => parseInt((own.ink ?? '#a3121a').slice(i, i + 2), 16) / 255), say = (p: number, wide: number): void => { sort.push(p, w.stage, w.full, w.bad ? 2 : w.free ? 1 : 0); look.push(own.metres * wide, own.points * wide, level); ink.push(...colour); };
       let along = 0;
       w.line.forEach((p, i) => {
         const a = w.line[Math.max(0, i - 1)]!, b = w.line[Math.min(w.line.length - 1, i + 1)]!, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, n = at.length / 3;
         if (i > 0) along += Math.hypot(p.x - w.line[i - 1]!.x, p.z - w.line[i - 1]!.z);
-        for (const s of [-1, 1]) { at.push(p.x, 0, p.z); side.push(-(b.z - a.z) / l, (b.x - a.x) / l, along, s); sort.push(w.kind, w.stage, w.full, w.bad ? 2 : w.free ? 1 : 0); }
+        for (const s of [-1, 1]) { at.push(p.x, 0, p.z); side.push(-(b.z - a.z) / l, (b.x - a.x) / l, along, s); say(paint, 1); }
         if (i > 0) index.push(n - 2, n - 1, n, n, n - 1, n + 1);
       });
+      // Its stops lie on it.
+      if ((w.stops?.length ?? 0) > 2) for (const p of w.stops!) { const n = at.length / 3; for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) { at.push(p.x, 0, p.z); side.push(x * z, 1, x, z); say(6, 1.9); } index.push(n, n + 2, n + 1, n + 1, n + 2, n + 3); }
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3));
     g.setAttribute('aSide', new BufferAttribute(new Float32Array(side), 4));
     g.setAttribute('aSort', new BufferAttribute(new Float32Array(sort), 4));
+    g.setAttribute('aLook', new BufferAttribute(new Float32Array(look), 3));
+    g.setAttribute('aInk', new BufferAttribute(new Float32Array(ink), 3));
     g.setIndex(index);
     this.mesh.geometry.dispose();
     this.mesh.geometry = g;
@@ -142,7 +182,7 @@ export class Traffic {
   readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
   private readonly cars = new InstancedBufferAttribute(new Float32Array(CARS * 4), 4).setUsage(35048);
   private readonly sorts = new InstancedBufferAttribute(new Float32Array(CARS * 2), 2).setUsage(35048);
-  private tracks: { track: Track; kind: number; runs: number; cars: number; speed: number }[] = [];
+  private tracks: { track: Track; rail: boolean; runs: number; cars: number; speed: number }[] = [];
   constructor(scene: Scene, uniforms: Record<string, IUniform>, placed: boolean) {
     const g = new InstancedBufferGeometry(), from = carriage();
     for (const n of ['position', 'normal', 'tone']) g.setAttribute(n, from.getAttribute(n));
@@ -153,7 +193,7 @@ export class Traffic {
   }
   /** Lines that stand and are ridden. More riders, more trains. */
   run(ways: readonly Way[], cars = 9, speed = 24): void {
-    this.tracks = ways.filter((w) => w.stage >= 1 && w.kind !== ROAD && !w.free).map((w) => { const track = new Track(w.line), rail = w.kind === RAIL; return { track, kind: w.kind, runs: Math.max(2, Math.min(rail ? 7 : 9, Math.round((track.length / (rail ? 4200 : 2600)) * (0.5 + w.full)))), cars: rail ? cars : 1, speed: rail ? speed : 11 }; });
+    this.tracks = ways.filter((w) => w.stage >= 1 && LINE_LOOKS[w.kind]?.runs && !w.free).map((w) => { const track = new Track(w.line), rail = LINE_LOOKS[w.kind]!.runs === 'train'; return { track, rail, runs: Math.max(2, Math.min(rail ? 7 : 9, Math.round((track.length / (rail ? 4200 : 2600)) * (0.5 + w.full)))), cars: rail ? cars : 1, speed: rail ? speed : 11 }; });
   }
   /** Sets every car where the clock has it. `grow` is how many times its true size it is drawn. */
   step(time: number, grow: number): void {
@@ -165,10 +205,10 @@ export class Traffic {
         const m = head - c * gap;
         if (m < 0) break;
         t.track.at(back ? long - m : m, out);
-        const off = (t.kind === RAIL ? 3.1 : 2.6) * grow * (back ? -1 : 1);
+        const off = (t.rail ? 3.1 : 2.6) * grow * (back ? -1 : 1);
         // Up trains keep to one side and down trains to the other.
         a[n * 4] = out[0] - out[3] * off; a[n * 4 + 1] = out[1] + out[2] * off; a[n * 4 + 2] = out[2]; a[n * 4 + 3] = out[3];
-        b[n * 2] = grow; b[n * 2 + 1] = t.kind === RAIL ? 0 : 1;
+        b[n * 2] = grow; b[n * 2 + 1] = t.rail ? 0 : 1;
         n += 1;
       }
     }

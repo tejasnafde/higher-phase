@@ -1,20 +1,25 @@
 // One place on the GPU: its sheets, its land, its houses.
 import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, FloatType, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, RedFormat, RGBAFormat, Scene, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform, type ShaderMaterial } from 'three';
 import type { CampaignState } from '../../engine/index';
+import { SIZE } from '../../engine/layout';
 import { CELL_METRES, isInside, type PlaceId, type RealGround, slopeAt } from '../../ground/real';
 import { FAR, MOST, PIECE, SMALL } from './fabric';
-import { cornerOf, middleOf, siteOf, type Flat, type Site } from './frame';
+import { cornerOf, metresOf, middleOf, siteOf, type Flat, type Site } from './frame';
 import { groundMaterial } from './ground';
 import { sheetOf, STEEP, type Coast, type Sheet } from './sheet';
-import { Hand, REACH, reachOf } from './placing';
+import { Hand, LINE_KINDS, REACH, reachOf } from './placing';
+import { riversIn } from './rivers';
 import { routeOf } from './route';
 import { Layout } from './stands';
+import { mainStreets, STREETS } from './streets';
+import { Smoke } from './smoke';
 import { shapeOf } from './stock';
 import { CORNERS, FACES, townMaterial } from './town';
 import { Trees } from './trees';
 import { BUS, RAIL, ROAD, Traffic, Ways, type Way } from './ways';
 import { Works } from './works';
 import { Ghosts } from './ghost';
+import { CITY, type Kit } from './kit';
 
 /** What a town is like, beside how many live there: degrees its streets are turned, its lanes, towers and sheds as shares, and how high it grows. */
 export interface Manner { turn: number; lanes: number; towers: number; sheds: number; high: number; by: number; stride: number }
@@ -64,6 +69,8 @@ class Pieces {
 export class One {
   readonly site: Site;
   readonly sheet: Sheet;
+  /** Its rivers as lines, in its own metres. */
+  readonly rivers: readonly (readonly Flat[])[];
   readonly manner: Manner;
   /** What only this place has; everything else is shared by all. */
   readonly own: Record<string, IUniform>;
@@ -77,22 +84,24 @@ export class One {
   private readonly made: { dispose(): void }[] = [];
   private readonly houses: Mesh[] = [];
   private readonly works: Works;
+  private readonly smoke: Smoke;
   private readonly ways: Ways;
   private readonly traffic: Traffic;
   private readonly trees: Trees;
   private readonly layout: Layout;
   private readonly ghosts: Ghosts;
+  private readonly avenues: readonly Way[];
   private readonly routes = new Map<string, Flat[]>();
   private readonly reach = new Uint8Array(REACH * REACH);
   private readonly under = new Uint8Array(64 * 64);
   /** Where the quarters of the engine are, in metres of the place. */
-  quarters: { q: number; at: Flat; people: number }[] = [];
+  quarters: { q: number; name: string; at: Flat; people: number }[] = [];
   /** What the player holds over this place, once the engine has been heard. */
   hand: Hand | null = null;
   private state: CampaignState | null = null;
 
-  constructor(readonly ground: RealGround, shared: Record<string, IUniform>, tables: { blocks: DataTexture; fittings: DataTexture }, scene: Scene, coast?: Coast) {
-    const manner = this.manner = MANNERS[ground.id], site = this.site = siteOf(ground), sheet = this.sheet = sheetOf(ground, manner.by, coast), a = (manner.turn * Math.PI) / 180;
+  constructor(readonly ground: RealGround, shared: Record<string, IUniform>, tables: { blocks: DataTexture; fittings: DataTexture }, kit: Kit, scene: Scene, coast?: Coast) {
+    const manner = this.manner = MANNERS[ground.id], site = this.site = siteOf(ground), rivers = this.rivers = coast ? [] : riversIn(ground, site), sheet = this.sheet = sheetOf(ground, manner.by, coast, rivers), a = (manner.turn * Math.PI) / 180;
     const kinds = smooth(new DataTexture(sheet.kinds, sheet.cols, sheet.rows, RGBAFormat, UnsignedByteType), true), facts = smooth(new DataTexture(halves(sheet.facts), sheet.cols, sheet.rows, RGBAFormat, HalfFloatType), true);
     const high = smooth(new DataTexture(halves(sheet.heights), ground.cols, ground.rows, RedFormat, HalfFloatType), false);
     this.clear = smooth(new DataTexture(new Uint8Array(ground.cols * ground.rows * 16), ground.cols * 4, ground.rows * 4, RedFormat, UnsignedByteType), false);
@@ -100,8 +109,9 @@ export class One {
     this.own = {
       uKinds: { value: kinds }, uFacts: { value: facts }, uHigh: { value: high }, uClear: { value: this.clear }, uShift: { value: new Vector3() }, uEye: { value: new Vector3() }, uCorner: { value: new Vector2(site.origin.x, site.origin.z) },
       uSheet: { value: new Vector4(sheet.west, sheet.north, sheet.cols * sheet.step, sheet.rows * sheet.step) }, uGrid: { value: new Vector4(site.wide, site.deep, Math.cos(a), Math.sin(a)) }, uTowns: { value: new Vector4(manner.lanes, manner.towers, manner.sheds, manner.high) },
+      uCity: { value: CITY[ground.id] }, uCore: { value: bytes(this.cores(), ground.cols, ground.rows, true) },
       uGrow: { value: new Vector2(RISE, WHOLE) },
-      uReach: { value: bytes(this.reach, REACH, REACH, true) }, uUnder: { value: bytes(this.under, 64, 64, false) }, uGhost: { value: new Vector4() }, uHand: { value: new Vector3() }, uQuarters: { value: Array.from({ length: 16 }, () => new Vector4()) },
+      uReach: { value: bytes(this.reach, REACH, REACH, true) }, uUnder: { value: bytes(this.under, 64, 64, false) }, uGhost: { value: new Vector4() }, uHand: { value: new Vector3() }, uQuarters: { value: Array.from({ length: SIZE.Q }, () => new Vector4()) },
     };
     const uniforms = { ...shared, ...this.own };
     const put = (g: BufferGeometry, m: ShaderMaterial, order: number): Mesh => {
@@ -110,35 +120,41 @@ export class One {
       scene.add(mesh); this.meshes.push(mesh); this.made.push(g, m);
       return mesh;
     };
-    put(this.land(manner.stride), groundMaterial(uniforms, true, coast !== undefined), 1);
-    const blocks = { uBlocks: { value: tables.blocks }, uHouses: { value: tables.blocks } }, houses = townMaterial({ ...uniforms, ...blocks }, false, false), shade = townMaterial({ ...uniforms, ...blocks }, true, false);
-    this.houses.push(put(this.far.geometry, houses, 0), put(this.near.geometry, houses, 0), put(this.far.geometry, shade, 10), put(this.near.geometry, shade, 10), put(this.fine.geometry, townMaterial({ ...uniforms, uBlocks: { value: tables.fittings }, uHouses: { value: tables.blocks } }, false, true), 0));
-    this.made.push(kinds, facts, high, this.clear);
+    put(this.land(manner.stride), groundMaterial(uniforms, kit, true, coast !== undefined), 1);
+    const blocks = { uBlocks: { value: tables.blocks }, uHouses: { value: tables.blocks } }, houses = townMaterial({ ...uniforms, ...blocks }, kit, false, false), shade = townMaterial({ ...uniforms, ...blocks }, kit, true, false);
+    this.houses.push(put(this.far.geometry, houses, 0), put(this.near.geometry, houses, 0), put(this.far.geometry, shade, 10), put(this.near.geometry, shade, 10), put(this.fine.geometry, townMaterial({ ...uniforms, uBlocks: { value: tables.fittings }, uHouses: { value: tables.blocks } }, kit, false, true), 0));
+    this.made.push(this.own.uCore!.value as DataTexture, kinds, facts, high, this.clear);
     this.lattice = this.pieces();
     this.works = new Works(scene, uniforms);
+    this.smoke = new Smoke(scene, uniforms);
     this.ways = new Ways(scene, uniforms, true);
     this.traffic = new Traffic(scene, uniforms, true);
     this.trees = new Trees(scene, uniforms, site.wide, site.deep);
     this.ghosts = new Ghosts(scene, uniforms);
     const cell = (x: number, z: number): [number, number] => [Math.floor(x / CELL_METRES), Math.floor(z / CELL_METRES)], on = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < site.wide && z < site.deep;
     this.layout = new Layout({ wide: site.wide, deep: site.deep, rows: ground.rows, share: (k, x, z) => this.share(k, x, z), shore: (x, z) => this.shore(x, z), inside: (x, z) => isInside(ground, ...cell(x, z)), steep: (x, z) => on(x, z) && slopeAt(ground, ...cell(x, z)) > 1 }, ground.id.length * 131 + ground.cols);
-    this.made.push(this.works, this.ways, this.traffic, this.trees, this.ghosts, this.own.uReach!.value as DataTexture, this.own.uUnder!.value as DataTexture);
+    this.avenues = mainStreets({ wide: site.wide, deep: site.deep, town: (x, z) => this.share(0, x, z), dry: (x, z) => this.shore(x, z) < -50 }, ground.quarters.map((q) => ({ x: metresOf(q.x), z: metresOf(q.y) })), ground.cols).map((line, i) => ({ key: `street ${i}`, kind: STREETS, line, stage: 1, full: 0 }));
+    this.ways.show(this.avenues);
+    this.made.push(this.works, this.smoke, this.ways, this.traffic, this.trees, this.ghosts, this.own.uReach!.value as DataTexture, this.own.uUnder!.value as DataTexture);
   }
   /** Shows what the engine says of this place. Call it after every turn, and after an act. */
   tell(state: CampaignState, name: string): void {
     this.state = state;
     this.hand ??= new Hand(() => this.state!, name, this.ground.rows);
     const { rows } = this.ground, quarters = state.quarters(name), plots = state.plots(name), sites = state.sites(name);
-    this.quarters = quarters.map((q) => ({ q: q.q, at: middleOf(rows, q.east, q.north), people: q.people }));
+    this.quarters = quarters.map((q) => ({ q: q.q, name: q.name, at: middleOf(rows, q.east, q.north), people: q.people }));
     const uq = this.own.uQuarters!.value as Vector4[];
     uq.forEach((v) => v.set(0, 0, 0, 0));
     for (const q of quarters) { const m = middleOf(rows, q.east, q.north); uq[q.q]!.set(m.x, m.z, q.travel === 0 ? 0 : q.overMark / q.travel, 1); }
     const items = this.layout.items(quarters, state.works(name), plots, sites);
     this.works.show(items);
+    this.smoke.show(items);
     const laid: Way[] = state.lines(name).map((l) => ({ key: `${l.kind} ${l.from} ${l.to}`, kind: l.kind, line: this.route(l.from, l.to), stage: 1, full: l.room === 0 ? 0 : l.riders / l.room }));
     for (const s of sites) if (s.kind >= ROAD && s.kind <= RAIL) laid.push({ key: `site ${s.row}`, kind: s.kind, line: this.route(s.quarter, s.other), stage: Math.min(0.99, s.stage / 100), full: 0 });
-    this.ways.show(laid);
     this.traffic.run(laid);
+    // A main street that runs where a road, a rail or a works lies is not drawn twice: the houses give way to both alike.
+    laid.unshift(...this.avenues);
+    this.ways.show(laid);
     // No house stands where something was built, nor on a way.
     const data = this.clear.image.data as Uint8Array, wide = this.ground.cols * 4, step = CELL_METRES / 4;
     data.fill(0);
@@ -161,7 +177,7 @@ export class One {
       line = routeOf({ wide: site.wide, deep: site.deep, step, cost: (x, z) => (this.shore(x, z) > -60 ? 7 : 1) + this.share(3, x, z) * 2.5 + this.share(1, x, z) * 1.4 + slopeAt(ground, Math.min(ground.cols - 1, Math.floor(x / CELL_METRES)), Math.min(ground.rows - 1, Math.floor(z / CELL_METRES))) * 2.4 - this.share(0, x, z) * 0.35 }, from, to);
       this.routes.set(key, line);
     }
-    return line;
+    return a <= b ? line : [...line].reverse();
   }
   /** Draws what is in the hand as it is now. */
   show(): void {
@@ -177,9 +193,9 @@ export class One {
       const q = this.quarters.find((x) => x.q === g.quarter), m = hand.middle;
       this.ghosts.building(g, c, q ? [q.at, m] : null);
     } else if (d && hand) {
-      const kind = d.way === 'road' ? ROAD : d.way === 'bus' ? BUS : RAIL, from = this.quarters.find((q) => q.q === d.from)?.at;
+      const { kind } = LINE_KINDS[d.way], of = (q: number): Flat => this.quarters.find((x) => x.q === q)!.at, first = d.stops[0], last = d.stops.at(-1);
       // Between two quarters it shows the way it will take; before that, a straight thread.
-      this.ghosts.line(d, kind, d.from !== null && d.to !== null ? this.route(d.from, d.to) : from ? [from, hand.middle] : [hand.middle, hand.middle], from ?? hand.middle);
+      this.ghosts.line(d, kind, [...d.stops.flatMap((q, i) => (i > 0 ? this.route(d.stops[i - 1]!, q) : [])), ...(last === undefined ? [hand.middle, hand.middle] : d.to === null ? [of(last), hand.middle] : this.route(last, d.to))], first === undefined ? hand.middle : of(first));
     } else this.ghosts.none();
   }
   /** What moves by itself. */
@@ -198,6 +214,12 @@ export class One {
     g.setAttribute('position', new BufferAttribute(at, 3));
     g.setIndex(new BufferAttribute(index, 1));
     return g;
+  }
+  /** For each cell, how far it is to the middle of the nearest quarter: 255 stands for 20 km. */
+  private cores(): Uint8Array {
+    const { cols, rows, quarters } = this.ground, at = quarters.map((q) => ({ x: metresOf(q.x), z: metresOf(q.y) })), out = new Uint8Array(cols * rows);
+    for (let j = 0, i = 0; j < rows; j += 1) for (let k = 0; k < cols; k += 1, i += 1) { let d = 4e8; for (const q of at) d = Math.min(d, (q.x - (k + 0.5) * CELL_METRES) ** 2 + (q.z - (j + 0.5) * CELL_METRES) ** 2); out[i] = Math.round((Math.sqrt(d) / 20_000) * 255); }
+    return out;
   }
   /** The share of a kind (0 town, 1 trees, 2 open, 3 marsh) at a point of the place. */
   share(kind: number, x: number, z: number): number {
@@ -252,6 +274,7 @@ export class One {
     const seen = this.seen(all, sx, sz);
     this.meshes[0]!.visible = seen;
     this.works.visible = seen && over.y < 600_000;
+    this.smoke.visible = seen && over.y < 260_000;
     if (!seen) this.ways.mesh.visible = false; else this.ways.mesh.visible = (this.ways.mesh.geometry.index?.count ?? 0) > 0 && over.y < 500_000;
     this.trees.turn(eye, { x: sx, z: sz }, all);
   }

@@ -4,20 +4,22 @@
 //
 // To join it to the globe (src/render/planet/globe.ts): `eye.distance` at FURTHEST looks straight down on half a continent.
 // `middle` gives the degrees under the eye, which is what the globe's own eye takes, and `look` takes degrees back.
-import { BufferAttribute, BufferGeometry, Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoToneMapping, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, type IUniform } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoToneMapping, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, type Texture, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, type IUniform } from 'three';
 import type { CampaignState, Part } from '../../engine/index';
 import type { RealGround } from '../../ground/real';
 import { ease, LENS } from '../camera';
-import { paintCountry, WINDOW } from './country';
+import { NEAR, paintCountry, readCountry, WINDOW } from './country';
 import { Eye } from './eye';
-import { FIELD_POINTS, FITTINGS, LISTED, LISTS, MOST, NOISE, paintFields, paintNoise, paintPieces, POINTS, SEASONS, SMALL, tableOf } from './fabric';
+import { FIELD_POINTS, MOST, NOISE, paintFields, paintNoise, paintPieces, POINTS, SEASONS, SMALL, tableOf } from './fabric';
 import { degreesOf, flatOf, metresOf, METRES_A_DEGREE, MIDDLE, type Degrees, type Flat } from './frame';
 import { Needs } from './needs';
 import type { Hand } from './placing';
+import { riversOutside } from './rivers';
 import { through, TRUNKS } from './route';
 import { RAIL, Traffic, Ways, type Way } from './ways';
 import { AIR, LEAN } from './glsl';
 import { groundMaterial } from './ground';
+import { CITY, PLAIN, type Kit } from './kit';
 import { Names, type Name } from './names';
 import { numbers, One } from './one';
 import type { Coast } from './sheet';
@@ -46,6 +48,7 @@ export class PlaceMap {
   readonly shared: Record<string, IUniform>;
   private size = 28;
   private readonly trunks: Ways;
+  private readonly water: Ways;
   private readonly expresses: Traffic;
   private readonly needs: Needs;
   private asked: Look = 'plain';
@@ -54,8 +57,9 @@ export class PlaceMap {
   /** The name each place has in the engine. */
   private called = new Map<One, string>();
   private time = 0;
+  private named = '';
 
-  private constructor(canvas: HTMLCanvasElement, country: DataTexture) {
+  private constructor(canvas: HTMLCanvasElement, country: DataTexture, fine: { land: Texture; light: Texture }, readonly kit: Kit) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.renderer.setClearColor(new Color(AIR), 1);
     this.renderer.toneMapping = NoToneMapping;
@@ -70,32 +74,34 @@ export class PlaceMap {
     };
     const noise = new DataTexture(paintNoise(), NOISE, NOISE, RGBAFormat, UnsignedByteType);
     noise.wrapS = RepeatWrapping; noise.wrapT = RepeatWrapping; noise.magFilter = LinearFilter; noise.minFilter = LinearMipmapLinearFilter; noise.generateMipmaps = true; noise.needsUpdate = true;
-    this.tables = { blocks: numbers(tableOf(LISTED, MOST), MOST * 2, LISTS), fittings: numbers(tableOf(FITTINGS, SMALL), SMALL * 2, LISTS) };
+    this.tables = { blocks: numbers(tableOf(kit.lists, MOST), MOST * 2, kit.lists.length), fittings: numbers(tableOf(kit.fittings, SMALL), SMALL * 2, kit.lists.length) };
     this.shared = {
-      uNoise: { value: noise }, uFields: { value: array(paintFields(), FIELD_POINTS, SEASONS.length, true) }, uPieces: { value: array(paintPieces(LEAN), POINTS, LISTS, false) }, uCountry: { value: country }, uWindow: { value: new Vector4(...WINDOW) },
+      uNoise: { value: noise }, uFields: { value: array(paintFields(), FIELD_POINTS, SEASONS.length, true) }, uPieces: { value: array(paintPieces(kit.lists, kit.ground, LEAN), POINTS, kit.lists.length, false) }, uCountry: { value: country }, uWindow: { value: new Vector4(...WINDOW) }, uLand: { value: fine.land }, uLight: { value: fine.light }, uNear: { value: new Vector4(...NEAR) },
       uOn: { value: new Vector3(MIDDLE.lon, MIDDLE.lat, METRES_A_DEGREE) }, uFar: { value: 1 }, uTime: { value: 0 }, uSeason: { value: 0 }, uLook: { value: new Vector2() }, uPoint: { value: 0.0005 },
     };
-    this.country = { uShift: { value: new Vector3() }, uEye: { value: new Vector3() }, uCorner: { value: new Vector2() } };
+    this.country = { uShift: { value: new Vector3() }, uEye: { value: new Vector3() }, uCorner: { value: new Vector2() }, uGrid: { value: new Vector4(1, 1, Math.cos(0.1), Math.sin(0.1)) }, uTowns: { value: new Vector4(0.25, 0.05, 0.24, 1) }, uCity: { value: CITY.beyond } };
     const g = new BufferGeometry(), F = 9_000_000;
     g.setAttribute('position', new BufferAttribute(new Float32Array([-F, 0, -F, F, 0, -F, -F, 0, F, F, 0, F]), 3));
     g.setIndex([0, 2, 1, 1, 2, 3]);
-    const m = groundMaterial({ ...this.shared, ...this.country }, false, false), sheet = new Mesh(g, m);
+    const m = groundMaterial({ ...this.shared, ...this.country }, kit, false, false), sheet = new Mesh(g, m);
     sheet.frustumCulled = false; sheet.matrixAutoUpdate = false; sheet.renderOrder = 5;
     this.scene.matrixAutoUpdate = false;
     this.scene.add(sheet, this.names.mesh);
+    this.water = new Ways(this.scene, { ...this.shared, ...this.country }, false, 6);
     this.trunks = new Ways(this.scene, { ...this.shared, ...this.country }, false, 7);
     this.expresses = new Traffic(this.scene, { ...this.shared, ...this.country }, false);
     this.needs = new Needs();
     this.scene.add(this.needs.mesh);
-    this.made.push(this.trunks, this.expresses, this.needs);
+    this.made.push(fine.land, fine.light, this.water, this.trunks, this.expresses, this.needs);
     this.made.push(g, m, noise, country, this.tables.blocks, this.tables.fittings, this.shared.uFields!.value as DataArrayTexture, this.shared.uPieces!.value as DataArrayTexture);
   }
-  /** Makes the map. The coast is that of Mumbai. */
-  static async open(canvas: HTMLCanvasElement, grounds: readonly RealGround[], coast: Coast): Promise<PlaceMap> {
-    const [country] = await Promise.all([paintCountry(), document.fonts.load('700 40px "PT Sans Narrow"').catch(() => undefined)]), map = new PlaceMap(canvas, country);
-    for (const g of grounds) map.places.push(new One(g, map.shared, map.tables, map.scene, g.id === 'mumbai' ? coast : undefined));
+  /** Makes the map. The coast is that of Mumbai. The kit says what stands in a block of town (kit.ts). */
+  static async open(canvas: HTMLCanvasElement, grounds: readonly RealGround[], coast: Coast, kit: Kit = PLAIN): Promise<PlaceMap> {
+    const [country, fine] = await Promise.all([paintCountry(), readCountry(), document.fonts.load('700 40px "PT Sans Narrow"').catch(() => undefined)]), map = new PlaceMap(canvas, country, fine, kit);
+    for (const g of grounds) map.places.push(new One(g, map.shared, map.tables, kit, map.scene, g.id === 'mumbai' ? coast : undefined));
     map.name();
     map.rail();
+    map.water.show(riversOutside(map.places));
     return map;
   }
   /** The railway between the places, by the stations it passes. */
@@ -116,6 +122,9 @@ export class PlaceMap {
       for (const q of state.quarters(name)) { const at = p.quarters.find((x) => x.q === q.q)!.at; needs.push({ x: p.site.origin.x + at.x, y: p.high(at.x, at.z), z: p.site.origin.z + at.z, people: q.people, served: [...q.serves.map((s) => s.persons), q.sound].map((n) => Math.min(1, n / Math.max(1, q.people))) }); }
     }
     this.needs.write(needs);
+    // A building far from everything begins a quarter, and a quarter has a name.
+    const now = this.places.flatMap((p) => p.quarters.map((q) => q.name)).join('\n');
+    if (now !== this.named) { this.named = now; this.name(); }
     this.season(state.round % 4);
   }
   /** Asks one of the two questions, or none. */
@@ -162,7 +171,7 @@ export class PlaceMap {
     const all: Name[] = [];
     for (const p of this.places) {
       const { origin, wide, deep } = p.site;
-      for (const q of p.ground.quarters) { const x = metresOf(q.x), z = metresOf(q.y); all.push({ text: q.name, x: origin.x + x, y: p.high(x, z), z: origin.z + z, people: q.people }); }
+      for (const q of p.quarters.length > 0 ? p.quarters : p.ground.quarters.map((g) => ({ name: g.name, people: g.people, at: { x: metresOf(g.x), z: metresOf(g.y) } }))) { const { x, z } = q.at; all.push({ text: q.name, x: origin.x + x, y: p.high(x, z), z: origin.z + z, people: q.people }); }
       all.push({ text: p.ground.name, x: origin.x + wide / 2, y: 0, z: origin.z + deep / 2, people: p.ground.quarters.reduce((n, q) => n + q.people, 0) * 10, whole: true });
     }
     this.names.write(all);
@@ -202,6 +211,7 @@ export class PlaceMap {
     this.trunks.mesh.visible = d > 6000;
     // From high up the line lies over the hills it crosses; near by they hide it.
     this.trunks.mesh.material.depthTest = d < 14_000;
+    this.water.mesh.material.depthTest = d < 14_000;
     if (d > 9000) this.expresses.step(this.time * Math.max(1, d / 30_000), Math.max(1, d / 2600)); else this.expresses.mesh.visible = false;
     this.needs.place((x, y, z, out) => this.onPicture(x, y, z, out), look.y, this.size, eye.width, eye.height, d);
     this.names.place((n, out) => this.onPicture(n.x, n.y, n.z, out), this.size, eye.width, eye.height, d, dt);

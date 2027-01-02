@@ -4,6 +4,7 @@ import { WAYS as RULES } from '../../engine/data';
 import type { CampaignState, PlotView, QuarterView } from '../../engine/index';
 import { cannotStand, FIELD } from '../../engine/ground';
 import type { Part } from '../../engine/index';
+import { SIZE } from '../../engine/layout';
 import { metresBetween } from '../../engine/journey';
 import { sizeOf } from '../../engine/sites';
 import { CELL_METRES } from '../../ground/real';
@@ -11,7 +12,9 @@ import { cellUnder, cornerOf, middleOf, type Flat } from './frame';
 
 /** What the engine would say of each cell under a building. */
 export const FREE = 1, FARM = 2, NOT = 3;
-export type LineKind = 'road' | 'bus' | 'rail';
+/** The kinds of line one can draw: their number in the engine, and how many quarters one stroke may join. The engine takes two; a line with more stops is one number here. */
+export const LINE_KINDS = { road: { kind: 41, stops: 2 }, bus: { kind: 42, stops: 2 }, rail: { kind: 43, stops: 2 } } as const satisfies Record<string, { kind: number; stops: number }>;
+export type LineKind = keyof typeof LINE_KINDS;
 export interface Ghost {
   kind: number;
   lines: number;
@@ -30,7 +33,7 @@ export interface Ghost {
   /** Minutes one way from each quarter. */
   rings: readonly { quarter: number; minutes: number }[];
 }
-export interface Drawn { way: LineKind; many: number; from: number | null; to: number | null; /** Where the free end is, in cells. */ east: number; north: number; why: string | null; metres: number }
+export interface Drawn { way: LineKind; many: number; /** The quarters it has been led through so far. */ stops: readonly number[]; /** The one it would go to next, or begin at. */ to: number | null; /** Where the free end is, in cells. */ east: number; north: number; why: string | null; metres: number }
 
 /** The same quarter the engine will choose: the nearest by the longer of the two ways. Null when all are too far off. */
 export function quarterFor(quarters: readonly QuarterView[], east: number, north: number): number | null {
@@ -39,8 +42,8 @@ export function quarterFor(quarters: readonly QuarterView[], east: number, north
   return far(best) > RULES.apart ? null : best.q;
 }
 const takenBy = (plots: readonly PlotView[]) => (x: number, y: number): boolean => plots.some((p) => x >= p.east && x < p.east + p.wide && y >= p.north && y < p.north + p.deep);
-/** Quarters and local lines a place can have: Q and L of the engine's layout. */
-const QUARTERS = 16, LINES = 24;
+/** Quarters and local lines a place can have. */
+const { Q: QUARTERS, L: LINES } = SIZE;
 
 /** A building with its south-west corner on a cell, as the engine would judge it. Nothing in `src/engine/read.ts` says this yet. */
 export function ghostAt(state: CampaignState, at: string, kind: number, lines: number, east: number, north: number): Ghost {
@@ -54,13 +57,17 @@ export function ghostAt(state: CampaignState, at: string, kind: number, lines: n
   const why = cannotStand(ground, east, north, wide, deep, taken) ?? (quarter === null && quarters.length >= QUARTERS ? 'this place has as many quarters as it can have' : null);
   return { kind, lines, east, north, wide, deep, why, cells, hectares: (farm * RULES.hectares) / 100, quarter, rings: state.rings(at, east, north) };
 }
-export function lineTo(state: CampaignState, at: string, way: LineKind, many: number, from: number | null, east: number, north: number): Drawn {
-  const quarters = state.quarters(at), near = quarters.reduce((a, b) => (Math.hypot(b.east - east, b.north - north) < Math.hypot(a.east - east, a.north - north) ? b : a)), close = Math.hypot(near.east - east, near.north - north) <= 14;
-  if (from === null) return { way, many, from: close ? near.q : null, to: null, east, north, why: close ? null : 'begin at a quarter', metres: 0 };
-  const a = quarters.find((q) => q.q === from)!, to = close && near.q !== from ? near.q : null, b = to === null ? { east, north } : near;
-  const held = state.lines(at), same = held.some((l) => l.kind === 41 + ['road', 'bus', 'rail'].indexOf(way) && ((l.from === from && l.to === to) || (l.from === to && l.to === from)));
-  const full = held.length + state.sites(at).filter((s) => s.kind >= 41 && s.kind <= 43).length >= LINES && !same;
-  return { way, many, from, to, east, north, why: to === null ? 'end at another quarter' : full ? 'this place has as many lines as it can have' : null, metres: metresBetween(a.east, a.north, b.east, b.north) };
+export function lineTo(state: CampaignState, at: string, way: LineKind, many: number, stops: readonly number[], east: number, north: number): Drawn {
+  const quarters = state.quarters(at), near = quarters.reduce((a, b) => (Math.hypot(b.east - east, b.north - north) < Math.hypot(a.east - east, a.north - north) ? b : a)), close = Math.hypot(near.east - east, near.north - north) <= 14, last = stops.at(-1);
+  const of = (q: number): QuarterView => quarters.find((x) => x.q === q)!, kind = LINE_KINDS[way].kind;
+  let metres = 0;
+  for (let i = 1; i < stops.length; i += 1) metres += metresBetween(of(stops[i - 1]!).east, of(stops[i - 1]!).north, of(stops[i]!).east, of(stops[i]!).north);
+  if (last === undefined) return { way, many, stops, to: close ? near.q : null, east, north, why: close ? null : 'begin at a quarter', metres };
+  const to = close && near.q !== last ? near.q : null, end = to === null ? { east, north } : near;
+  const held = state.lines(at), same = held.some((l) => l.kind === kind && ((l.from === last && l.to === to) || (l.from === to && l.to === last)));
+  // Lines that are being laid will want a row too.
+  const free = LINES - held.length, full = (free === 0 && !same) || state.sites(at).filter((s) => s.kind >= 41 && s.kind <= 43).length >= free;
+  return { way, many, stops, to, east, north, why: to === null ? 'end at another quarter' : full ? 'this place has as many lines as it can have' : null, metres: metres + metresBetween(of(last).east, of(last).north, end.east, end.north) };
 }
 
 /** What is in the hand, and where it is. The pointer puts it somewhere; keys and sticks move it by cells. */
@@ -69,10 +76,10 @@ export class Hand {
   ghost: Ghost | null = null;
   drawn: Drawn | null = null;
   private cell: [east: number, north: number] = [0, 0];
-  private from: number | null = null;
+  private stops: number[] = [];
   constructor(readonly state: () => CampaignState, readonly at: string, private readonly rows: number) {}
-  hold(thing: Hand['thing']): void { this.thing = thing; this.from = null; this.look(); }
-  drop(): void { this.thing = null; this.ghost = null; this.drawn = null; this.from = null; }
+  hold(thing: Hand['thing']): void { this.thing = thing; this.stops = []; this.look(); }
+  drop(): void { this.thing = null; this.ghost = null; this.drawn = null; this.stops = []; }
   /** Puts it under a point of the place, in metres from its north-west corner. Says whether it came to another cell. */
   point(p: Flat): boolean {
     if (!this.thing) return false;
@@ -87,7 +94,7 @@ export class Hand {
   look(): void {
     const { thing, at, cell } = this, state = this.state();
     this.ghost = thing && 'kind' in thing ? ghostAt(state, at, thing.kind, thing.lines, cell[0], cell[1]) : null;
-    this.drawn = thing && 'way' in thing ? lineTo(state, at, thing.way, thing.many, this.from, cell[0], cell[1]) : null;
+    this.drawn = thing && 'way' in thing ? lineTo(state, at, thing.way, thing.many, this.stops, cell[0], cell[1]) : null;
   }
   /** The middle of what is held, in metres of the place. */
   get middle(): Flat { const g = this.ghost; if (!g) return middleOf(this.rows, ...this.cell); const c = cornerOf(this.rows, g.east, g.north, g.deep); return { x: c.x + (g.wide * CELL_METRES) / 2, z: c.z + (g.deep * CELL_METRES) / 2 }; }
@@ -96,9 +103,10 @@ export class Hand {
     const { ghost: g, drawn: d, at } = this;
     if (g) return g.why === null ? { type: 'build', at, kind: g.kind, lines: g.lines, cell: [g.east, g.north] } : null;
     if (!d || d.why !== null) return null;
-    if (this.from === null) { this.from = d.from; this.look(); return null; }
-    const part: Part = { type: 'way', at, way: d.way, from: d.from!, to: d.to!, many: d.many };
-    this.from = null;
+    this.stops = [...this.stops, d.to!];
+    if (this.stops.length < LINE_KINDS[d.way].stops) { this.look(); return null; }
+    const part: Part = { type: 'way', at, way: d.way, from: this.stops[0]!, to: this.stops.at(-1)!, many: d.many };
+    this.stops = [];
     this.look();
     return part;
   }
@@ -115,10 +123,15 @@ export const MINUTE = 2;
  */
 export function reachOf(spot: Flat, rings: Ghost['rings'], quarters: readonly { q: number; at: Flat }[], wide: number, deep: number, out: Uint8Array): void {
   const a = ((RULES.road as readonly number[])[0]! / 60_000) * (RULES.detour / 1000), known = quarters.flatMap(({ q, at }) => { const r = rings.find((x) => x.quarter === q); return r ? [{ ...at, minutes: r.minutes }] : []; });
-  for (let j = 0; j < REACH; j += 1) for (let i = 0; i < REACH; i += 1) {
-    const x = ((i + 0.5) / REACH) * wide, z = ((j + 0.5) / REACH) * deep;
-    let best = Math.hypot(x - spot.x, z - spot.z) * a * 2.5;
-    for (const k of known) best = Math.min(best, k.minutes + Math.hypot(x - k.x, z - k.z) * a);
-    out[j * REACH + i] = Math.min(255, Math.round(best * MINUTE));
+  // This runs each time the building comes to another cell, so it asks for a root only where one can be the least.
+  const b = a * 2.5 * MINUTE, c = a * MINUTE;
+  for (let j = 0; j < REACH; j += 1) {
+    const z = ((j + 0.5) / REACH) * deep;
+    for (let i = 0; i < REACH; i += 1) {
+      const x = ((i + 0.5) / REACH) * wide, sx = x - spot.x, sz = z - spot.z;
+      let best = Math.min(255, Math.sqrt(sx * sx + sz * sz) * b);
+      for (let n = 0; n < known.length; n += 1) { const k = known[n]!, left = (best - k.minutes * MINUTE) / c, dx = x - k.x, dz = z - k.z, far = dx * dx + dz * dz; if (left > 0 && far < left * left) best = k.minutes * MINUTE + Math.sqrt(far) * c; }
+      out[j * REACH + i] = best + 0.5;
+    }
   }
 }

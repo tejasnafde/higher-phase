@@ -62,7 +62,7 @@ export class Ghosts {
   }
   line(d: Drawn, kind: number, line: readonly Flat[], from: Flat): void {
     this.mesh.visible = false;
-    this.thread.show([{ key: 'line', kind, line: line.length > 1 ? line : [from, from], stage: 1, full: 0, free: true, bad: d.why !== null && d.from !== null && d.to !== null }]);
+    this.thread.show([{ key: 'line', kind, line: line.length > 1 ? line : [from, from], stage: 1, full: 0, free: true, bad: d.why !== null && d.stops.length > 0 && d.to !== null }]);
   }
   none(): void { this.mesh.visible = false; this.thread.mesh.visible = false; }
   dispose(): void { this.thread.dispose(); (this.mesh.material as ShaderMaterial).dispose(); this.mesh.removeFromParent(); }

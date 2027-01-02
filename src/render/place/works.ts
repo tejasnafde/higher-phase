@@ -34,6 +34,8 @@ void main() {
   vec2 xz = vec2(at.x * a.z - at.z * a.w, at.x * a.w + at.z * a.z);
   vec3 w = vec3(a.x + xz.x, ground + at.y * size, a.y + xz.y);
 #ifdef SHADOW
+  // The ground of a yard throws no shadow on itself.
+  if (normal.y > 0.7 && position.y < 1.6) there = 0.0;
   w.xz += LEAN * at.y * size;
   w.y = highAt(w.xz) + 0.5 + away * 0.0005;
 #endif

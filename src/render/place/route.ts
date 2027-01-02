@@ -20,15 +20,19 @@ export function routeOf(t: Terrain, from: Flat, to: Flat): Flat[] {
     if (heap.length > 0) { heap[0] = last; for (let k = 0; ;) { const a = k * 2 + 1, b = a + 1; let m = k; if (a < heap.length && worth[heap[a]!]! < worth[heap[m]!]!) m = a; if (b < heap.length && worth[heap[b]!]! < worth[heap[m]!]!) m = b; if (m === k) break; swap(m, k); k = m; } }
     return top;
   };
+  // A cell is done once. Without this a way that rounding makes a hair dearer is looked at again and again.
+  const done = new Uint8Array(n);
   best[start] = 0; push(start);
   while (heap.length > 0) {
     const i = pop();
     if (i === end) break;
+    if (done[i]) continue;
+    done[i] = 1;
     const x = i % cols, y = Math.floor(i / cols);
     for (let dy = -1; dy <= 1; dy += 1) for (let dx = -1; dx <= 1; dx += 1) {
       if ((dx === 0 && dy === 0) || x + dx < 0 || y + dy < 0 || x + dx >= cols || y + dy >= rows) continue;
-      const j = (y + dy) * cols + x + dx, c = best[i]! + Math.hypot(dx, dy) * (costAt(i) + costAt(j)) * 0.5;
-      if (c < best[j]!) { best[j] = c; back[j] = i; worth[j] = c + Math.hypot(x + dx - ex, y + dy - ey) * 0.95; push(j); }
+      const j = (y + dy) * cols + x + dx; if (done[j]) continue; const c = best[i]! + Math.hypot(dx, dy) * (costAt(i) + costAt(j)) * 0.5;
+      if (!done[j] && c < best[j]!) { best[j] = c; back[j] = i; worth[j] = c + Math.hypot(x + dx - ex, y + dy - ey) * 0.15; push(j); }
     }
   }
   const way: Flat[] = [];
@@ -77,9 +81,9 @@ export class Track {
 /** The railway between the places: stations it passes, by longitude and latitude. Ends are the places themselves. Towns from `globe/marks.json`, the rest read off the map of the Earth and rounded to a tenth of a degree. */
 export const TRUNKS: Readonly<Record<string, { from: string; to: string; by: readonly (readonly [lon: number, lat: number])[] }>> = {
   'Bathinda line': { from: 'malwa', to: 'rewari', by: [[74.94, 30.21], [75.72, 29.15], [76.14, 28.79], [76.62, 28.19]] },
-  'Ludhiana line': { from: 'malwa', to: 'faridabad', by: [[75.85, 30.24], [75.85, 30.9], [76.83, 30.36], [77.55, 29.97], [77.7, 29.0], [77.24, 28.64], [77.31, 28.41]] },
-  'Dadri line': { from: 'faridabad', to: 'rewari', by: [[77.31, 28.41], [77.3, 28.16], [77.05, 28.2], [76.62, 28.19]] },
-  'Western line': { from: 'rewari', to: 'mumbai', by: [[76.62, 28.19], [75.8, 27.3], [74.68, 26.48], [73.6, 25.6], [72.43, 24.17], [72.6, 23.1], [73.2, 22.3], [72.9, 21.2], [72.9, 20.3], [72.85, 19.45], [72.86, 19.05]] },
+  'Ludhiana line': { from: 'malwa', to: 'faridabad', by: [[75.85, 30.24], [75.85, 30.9], [76.83, 30.36], [77.55, 29.97], [77.7, 29.0], [77.62, 28.62], [77.31, 28.41]] },
+  'Dadri line': { from: 'faridabad', to: 'rewari', by: [[77.31, 28.41], [77.2, 28.3], [77.0, 28.24], [76.62, 28.19]] },
+  'Western line': { from: 'rewari', to: 'mumbai', by: [[76.62, 28.19], [75.8, 27.3], [74.68, 26.48], [73.6, 25.6], [72.43, 24.17], [72.6, 23.1], [73.2, 22.3], [72.9, 21.2], [72.9, 20.3], [72.82, 19.45], [72.856, 19.23], [72.847, 19.12], [72.842, 19.02], [72.835, 18.945]] },
 };
 /** A smooth line through all of these. */
 export function through(points: readonly Flat[], each = 14): Flat[] {
