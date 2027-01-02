@@ -59,7 +59,7 @@ plain chips, fine chips, medicine, rail shops, ports, computing halls, robot wor
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 81 tables, 2,993,309 whole numbers, 11.97 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 81 tables, 3,076,469 whole numbers, 12.31 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
@@ -525,7 +525,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 
 **A scenario is a window cut out of the same world:** the regions kept, the rules in force, the edge (fixed deliveries and requests by round, where the cut stretches end), and a clock. It may choose numbers. It may not bring a rule of its own. The first window is Faridabad, Punjab, Mumbai and Rewari, four years, sixteen rounds.
 
-**What the ground adds to every region, in the window and in the campaign:** up to 16 quarters and 24 local lines, the journeys between them, and changed cells where somebody is looking. Building on a field takes its hectares out of the harvest. A new service is staffed by its council at rank 1. Technical workshops are apart from schools for children, and teachers leave the floor to teach. Extra shifts need consent or cost trust. Borders are fixed shapes; a region may vote to change its delegation.
+**What the ground adds to every region, in the window and in the campaign:** up to 20 quarters and 32 local lines, the journeys between them, and changed cells where somebody is looking. Building on a field takes its hectares out of the harvest. A new service is staffed by its council at rank 1. Technical workshops are apart from schools for children, and teachers leave the floor to teach. Extra shifts need consent or cost trust. Borders are fixed shapes; a region may vote to change its delegation.
 
 **Travel to work (owner, 2027-01-02).** It counts inside the day. Nobody takes a job over 90 minutes away, one way. That is where the world starts and not where it may end: ninety minutes each way beside a four-hour day is no freedom. So the journey is shown from the first round, as the mean and as the persons above the mark, and it is part of winning (9.1, "Good places everywhere"). The mark of 30 minutes one way is proposed by the lead and is one number in the data file.
 
@@ -827,4 +827,11 @@ The window of section 8 runs for its sixteen rounds with all twenty systems. Bui
 | The sum of trust (9.2) | Not checked from outside yet: what was won in a round is not kept |
 
 People whose homes are missing count as living in endangered ones. The mark "opened damaged" is 650,000 millionths for now (invented).
-The version number of the rules is 3, so older saves no longer load.
+The version number of the rules is 4, so older saves no longer load.
+
+**Settings (owner, 2027-01-02, `docs/GAME-SETTINGS.md`).** They stand in rows 1 to 11 of `rule`, filled from the `settings` of the world's data by `settings.ts`, which is the one place that reads them: mark and limit of the way to work, the day, the gap, who may be missed, stores, damage, trust, blows, climate, reaction. Goals take the marks out of `rule` too, which is the one table outside their own that can change a verdict. "One in a thousand may be missed" excuses who lacks something, waits, or travels too long. It never excuses compulsion, arms, or a turn that nobody gave. `stores` changes yards and reserves and not the machines that stand. Length is not there yet, because nothing in the rules ends a game by its length.
+
+**Real ground (2027-01-02).** The cells are handed in with the data of the world (`ground.ts`, `fromSheet`). Without them the land is invented and the save belongs to another world. Woodland and marsh are not built on, nor a field or open land that rises 15 in 100. A building goes on open land within 3 km of its quarter, else between the houses, else further out. Building between the houses costs nobody anything yet. Mumbai has 16 quarters of its own, so a place can now have 20.
+In the Malwa a quarter is a town with its villages. Fields are worked from home and have no journey. Inside a country quarter the way to other work is 25 minutes, a mean: so nobody inside one is counted over the mark, and the count for the Malwa is too low.
+
+**The headless runner** (`runner.ts`) plays a list of commands or a script, hands seats to bots from a round on, skips and counts what the rules refuse, and gives the hashes and the figures of each round. Where a bot takes the seat of one of several players, the others' commands keep their turns, and may fall at another tick than they did.

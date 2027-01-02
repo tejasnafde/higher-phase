@@ -13,15 +13,13 @@ type Widened<V> = V extends number ? number : V;
 
 const T = 1000; // kg in a tonne
 
-/** The day, and the way to work. */
+/** The day. The longest way to work that people accept, and the mark to win by, are settings of the game (settings.ts). */
 export const DAY = told('day', {
   paid: [411, '48 hours a week spread over seven days, in minutes: the legal week in India (Factories Act 1948, from memory)'],
   most: [720, 'docs/ENGINE.md section 4: twelve hours a day at most'],
   awake: [960, 'docs/ENGINE.md section 5 H: sixteen hours'],
   workDays: [[6, 7], 'six days of seven, as the week of 48 hours'],
   shiftMore: [250, 'brief 29 section 5: two hours more a day give a quarter more output, in thousandths'],
-  cap: [90, 'the owner, 2027-01-02: nobody takes a job over 90 minutes away, one way'],
-  mark: [30, 'docs/ENGINE.md section 8: goal 4, proposed by the lead: minutes one way'],
   grown: [15, 'docs/ENGINE.md section 9: an adult is 15 or older'],
   old: [65, 'brief 29 section 6: retired at 65'],
 });
@@ -35,7 +33,7 @@ export const WAYS = told('ways', {
   detour: [1300, 'invented: a way is 1.3 times the straight line, in thousandths'],
   within: [10, 'invented: minutes one way inside a town quarter; brief 16 has 61 in 100 men under 20 minutes'],
   mixed: [400, 'invented: of a thousand who work, those whose work lies anywhere in the district and not where it is nearest'],
-  village: [15, 'invented: minutes one way inside a country quarter'],
+  village: [25, 'invented: minutes one way inside a country quarter, which is a small town and its villages over 10 to 16 km: half work in their own village, half ride about 10 km. A mean, so nobody inside one is counted above the mark of 30'],
   busPlaces: [80, 'invented: places in a city bus, seated and standing'],
   buses: [60, 'invented: buses an hour on a trunk line that is placed as one programme'],
   railPlaces: [1500, 'invented: places in a short electric train'],

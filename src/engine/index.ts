@@ -6,16 +6,19 @@ import { at, type Block, col, cols } from './block';
 import { SIZE } from './layout';
 import type { Ground } from './ground';
 import { timed } from './living';
-import { landOfPlace, lineViews, type LineView, placeOf, type PlaceView, plotViews, type PlotView, quarterViews, type QuarterView, ringsAt, siteViews, type SiteView, worksViews, type WorksView } from './read';
+import { type GoalView, goalViews, landOfPlace, lineViews, type LineView, placeOf, type PlaceView, plotViews, type PlotView, quarterViews, type QuarterView, ringsAt, siteViews, type SiteView, worksViews, type WorksView } from './read';
+import { type Settings, settingsOf } from './settings';
 import { restored, snapshot } from './save';
 import { begin, step, type Think } from './turn';
 import { buildWorld, CONTROLS, type EngineEvent, type WorldData } from './world';
 
 export type { Act, Part } from './acts';
 export type { Think } from './turn';
-export { catalogue, GOOD_NAMES, type JourneyView, type LineView, type Offer, type PlaceView, type PlotView, type QuarterView, type SiteView, type WorksView } from './read';
+export { STANDARD, type Settings } from './settings';
+export { type GoalView, catalogue, GOOD_NAMES, type JourneyView, type LineView, type Offer, type PlaceView, type PlotView, type QuarterView, type SiteView, type WorksView } from './read';
 export { grainForMumbai } from './window';
-export { type Ground, LAND_KINDS, setGround } from './ground';
+export { type Ground, LAND_KINDS, type Sheet } from './ground';
+export type { Sheets } from './window';
 export { ENGINE_VERSION, type EngineEvent, type Lack, type WorldData } from './world';
 
 /** A thin reader over the block. It copies nothing and writes nothing. */
@@ -32,6 +35,10 @@ export interface CampaignState {
   books(region: string, good: number): number;
   /** Of a world with all twenty systems. People, the day, trust, homes, who went without, and the way to work: its mean and who is over the mark. */
   place(region: string): PlaceView;
+  /** The seven goals, as the last quarter left them. */
+  readonly goals: GoalView[];
+  /** What was chosen when this game was set up. */
+  readonly settings: Settings;
   quarters(region: string): QuarterView[];
   works(region: string): WorksView[];
   sites(region: string): SiteView[];
@@ -62,6 +69,8 @@ export function createCampaign(data: WorldData, seed: number, think: Think = () 
     stock: (name, good) => at(block(), YARD, region(name) * SIZE.G + good),
     books: (name, good) => at(block(), BOOKS[good]!, region(name)),
     place: (name) => placeOf(run.game, living(name)),
+    get goals() { return goalViews(run.game); },
+    get settings() { return settingsOf(block()); },
     quarters: (name) => quarterViews(run.game, living(name)),
     works: (name) => worksViews(run.game, living(name)),
     sites: (name) => siteViews(run.game, living(name)),

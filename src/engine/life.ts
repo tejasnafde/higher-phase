@@ -2,10 +2,11 @@
 // are set by hand, which the tests of the frame use.
 import { at, type Block, col, cols, put } from './block';
 import { BUS, COAL_STATION, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS } from './data';
+import type { Ground } from './ground';
 import { metresBetween, placesOn } from './journey';
 import * as t from './tables';
 import { BANDS, COUNTRY, crewRow, isWoman, lotRow, standRow, TOWN } from './tables';
-import { split, Stop, sum } from './whole';
+import { scale, split, Stop, sum } from './whole';
 import { EVENING, type Game, MINUTES, NOON, STATION, THINGS, WATER, WIRE, type World } from './world';
 
 const { C, A, Q, L, W } = t;
@@ -36,6 +37,8 @@ export interface PlaceData {
   wide: number;
   deep: number;
   quarters: readonly QuarterData[];
+  /** Its cells. Left out, they are invented. */
+  ground?: Ground;
   lines: readonly (readonly [kind: LocalKind, from: number, to: number, many: number])[];
   /** Of a thousand people, those whom the old order kept out. */
   kept: number;
@@ -82,6 +85,7 @@ export function buildLife(data: LifeData, regions: readonly { name: string; peop
     const p = found[0]!;
     if (p.quarters.length === 0 || p.quarters.length > Q || p.lines.length > L) throw new Stop(`${r.name}: 1 to ${Q} quarters, and ${L} lines at most`);
     if (sum(p.quarters.map((q) => q.people), r.name) !== r.people) throw new Stop(`${r.name}: its quarters do not add up to its people`);
+    if (p.ground && (p.ground.wide !== p.wide || p.ground.deep !== p.deep)) throw new Stop(`${r.name}: its ground is ${p.ground.wide} x ${p.ground.deep} cells and not ${p.wide} x ${p.deep}`);
     return p;
   });
   return { places, kilometres: stretches.map((s) => data.kilometres[s.name] ?? 0), rounds: data.rounds, whole: data.whole };
@@ -195,12 +199,12 @@ export function openLife(block: Block, world: World): void {
     [8, 9, 10, 11].forEach((c, i) => put(block, t.AREA[c]!, r, place.other[i]!));
     t.FIELDS.season.forEach((c) => put(block, c, r, 1000));
     put(block, t.FIELDS.will, r, GROUNDS.will);
-    GROUNDS.opening.forEach((n, i) => put(block, t.GROUND.now[i]!, r, n));
+    GROUNDS.opening.forEach((n, i) => put(block, t.GROUND.now[i]!, r, i === 0 || i === 1 || i === 3 ? Math.max(0, 1_000_000 - scale(1_000_000 - n, world.settings.damage)) : n));
     [0, Math.floor(place.other[1] / 4), Math.floor(place.other[1] / 2), place.other[1] - Math.floor(place.other[1] / 4) - Math.floor(place.other[1] / 2)].forEach((n, i) => put(block, t.WOOD[i]!, r, n));
-    for (let g = 0; g < C; g++) put(block, t.TRUSTS, r * C + g, (TRUST.opening as readonly number[])[g]!);
+    for (let g = 0; g < C; g++) put(block, t.TRUSTS, r * C + g, Math.min(1000, scale((TRUST.opening as readonly number[])[g]!, world.settings.trust)));
     // Everything is taken for granted but sharing the housework, which is a question from the first day: that is why kitchens matter.
     put(block, t.QUESTION.habit, r * 2, 1); put(block, t.QUESTION.state, r * 2, 1);
-    put(block, t.BAND.core, r, Math.floor(world.regions[r]!.people * REACTION.core / 1_000_000)); put(block, t.BAND.arms, r, Math.floor(world.regions[r]!.people * REACTION.core / 1_000_000));
+    put(block, t.BAND.core, r, scale(Math.floor(world.regions[r]!.people * REACTION.core / 1_000_000), world.settings.reaction)); put(block, t.BAND.arms, r, scale(Math.floor(world.regions[r]!.people * REACTION.core / 1_000_000), world.settings.reaction));
     put(block, t.BAND.stores, r, REACTION.stores);
     // Recall, rotation, open books, an end date on every power, and a court that no office appoints. Inspection and the district's own arms are still missing.
     put(block, t.COUNCILS.checks, r, COUNCIL.checks);

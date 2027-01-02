@@ -5,9 +5,10 @@ import { type Graph, graph } from './carriage';
 import type { Pair, Supplies } from './grant';
 import { buildLife, type Life, type LifeData, openLife } from './life';
 import { SIZE } from './layout';
+import { chosen, putSettings, type Settings } from './settings';
 import type { Mail, Postings } from './post';
 import type { Probe } from '../shared/probe';
-import { Stop } from './whole';
+import { scale, Stop } from './whole';
 
 /** The things a claim can take, by number, in every region. First what passes with the round, then the sixteen goods in the yard. */
 export const MINUTES = 0; // 0 to 7: minutes of the eight groups
@@ -98,6 +99,8 @@ export interface WorldData {
   blows?: readonly BlowData[];
   /** All twenty systems. Left out, the world has only what is set by hand above. */
   life?: LifeData;
+  /** What was chosen for this game. What is left out is the standard. */
+  settings?: Partial<Settings>;
 }
 
 export interface Stretch extends Omit<StretchData, 'home'> { home: number }
@@ -121,6 +124,8 @@ export type Blow = { round: number; region: number; good: number; kg: number } |
 
 export interface World {
   key: string;
+  /** Only for filling the table `rule` at the opening. Rules read them there, since a save may bring others. */
+  settings: Settings;
   regions: readonly RegionData[];
   /** Regions first, then sea zones. */
   places: readonly string[];
@@ -246,7 +251,7 @@ export function buildWorld(data: WorldData): World {
   function never(name: string): never { throw new Stop(`there is no stretch ${name}`); }
 
   return {
-    key: data.key, regions: data.regions, places, stretches, graph: graph(places.length, stretches.map((s) => [place(s.a), place(s.b), s.days])), seats, seatOf,
+    key: data.key, settings: chosen(data.settings), regions: data.regions, places, stretches, graph: graph(places.length, stretches.map((s) => [place(s.a), place(s.b), s.days])), seats, seatOf,
     ranks: data.ranks ?? Array.from({ length: SIZE.G }, (_, good) => (good === GRAIN || good === MEDICINE ? 1 : 5)), ration: data.ration ?? 0, below, gives, supplies, fares, works, blows,
     life: data.life ? buildLife(data.life, data.regions, stretches) : null,
   };
@@ -255,18 +260,19 @@ export function buildWorld(data: WorldData): World {
 export const CLOSE = 0, OPEN = 1, PLAY = 2;
 export const CONTROLS = ['player', 'bot', 'botHolding'] as const;
 /** The number of the rules. Another number is another game: a save and a peer must have the same. */
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 
 /** The block as the game opens, before the first opening turn. */
 export function openBlock(world: World, seed: number): Block {
-  const block = newBlock(), set = (table: string, field: string, row: number, value: number, i = 0) => put(block, col(table, field, i), row, value);
+  const block = newBlock(), stores = world.settings.stores, set = (table: string, field: string, row: number, value: number, i = 0) => put(block, col(table, field, i), row, value);
   set('head', 'version', 0, ENGINE_VERSION);
   set('head', 'seed', 0, seed);
   set('head', 'next turn (close, open, play)', 0, OPEN);
   set('head', 'speed', 0, 1);
+  putSettings(block, world.settings);
   world.regions.forEach((r, i) => {
-    for (const [good, kg] of r.stock ?? []) set('stock', 'in the yard', i * SIZE.G + good, kg);
-    for (const [good, kg] of r.reserve ?? []) set('stock', 'reserve, for rank 1 alone', i * SIZE.G + good, kg);
+    for (const [good, kg] of r.stock ?? []) set('stock', 'in the yard', i * SIZE.G + good, scale(kg, stores));
+    for (const [good, kg] of r.reserve ?? []) set('stock', 'reserve, for rank 1 alone', i * SIZE.G + good, scale(kg, stores));
     set('power', 'restart fuel, kg', i, r.restart ?? 0);
     // Without a People everybody is thirty and of the first group.
     if (!world.life) set('age', 'persons at home here, each once', i * SIZE.C * SIZE.A + 30, r.people);
