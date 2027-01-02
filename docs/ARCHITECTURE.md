@@ -69,6 +69,7 @@ down, LAN and direct connect still work.
 | `src/render` | The map, which fills the window: ground, buildings in their stages, trains, ghosts, overlays, picking, camera, weather, post-processing |
 | `src/ground` | Makes a ground for any region from its kind of country and a seed: nine kinds, each place with the reason it lies there |
 | `src/ui` | Everything drawn over the map: the clock, alerts, build menu, panels, plan tables; the full-screen Congress; the lobby |
+| `src/places` | The game of the four real places on `src/engine`: its thread, its turns, its map and its screens. See [FOUR-PLACES.md](FOUR-PLACES.md) |
 | `src/audio` | Procedural score and sound |
 | `src/monitor` | What was slow and what broke, for us: timers, the report, the panel on F9 |
 | `src/main.ts` | Wiring and the frame loop only |

@@ -7,10 +7,11 @@ import { SIZE } from './layout';
 import type { Ground } from './ground';
 import { timed } from './living';
 import { lookingBy, type LookingView, type GoalView, goalViews, landOfPlace, lineViews, type LineView, placeOf, type PlaceView, plotViews, type PlotView, quarterViews, travelOf, type TravelView, type QuarterView, ringsAt, siteViews, type SiteView, trialOf, type TrialView, waysTo, type WayView, worksViews, type WorksView } from './read';
+import { newGame } from './round';
 import { type Settings, settingsOf } from './settings';
 import { restored, snapshot } from './save';
 import { begin, step, type Think } from './turn';
-import { buildWorld, CONTROLS, type EngineEvent, type WorldData } from './world';
+import { buildWorld, CONTROLS, type EngineEvent, type Game, type World, type WorldData } from './world';
 
 export type { Act, Part } from './acts';
 export type { Think } from './turn';
@@ -56,47 +57,62 @@ export interface CampaignState {
   /** What the engine would say to a site, and which quarter it would belong to. Nothing is begun. With `cell` a building, with `other` a line from `quarter`. */
   trial(region: string, site: { kind: number; lines: number; quarter?: number; cell?: readonly [east: number, north: number]; other?: number }): TrialView;
 }
-export type Campaign = SimOf<CampaignState, Act, EngineEvent, Act>;
+/** `cells` is a hook for the screens: the block itself, for whoever sends it to a mirror. Only to be read. */
+export type Campaign = SimOf<CampaignState, Act, EngineEvent, Act> & { readonly cells: Int32Array };
 
 const ROUND = col('head', 'round'), TICK = col('head', 'tick'), NEXT = col('head', 'next turn (close, open, play)'), PLAYS = col('seat', 'who plays it');
 const YARD = col('stock', 'in the yard'), BOOKS = cols('books', 'stock of 16 goods');
 const TURNS = ['close', 'open', 'play'] as const;
 
-/** Opens a world. `think` is what the seats' bots do; left out, they do nothing. `probe` hears which stretch of work begins and ends. */
-export function createCampaign(data: WorldData, seed: number, think: Think = () => [], probe: Probe = NO_PROBE): Campaign {
-  const world = buildWorld(data);
-  let run = begin(world, seed, think, probe);
-  const block = (): Block => run.game.block;
+/** The reader of a world whose game `now` hands over. */
+function readerOf(world: World, now: () => Game): CampaignState {
+  const block = (): Block => now().block;
   const region = (name: string): number => { const r = world.regions.findIndex((x) => x.name === name); if (r < 0) throw new RangeError(`there is no region ${name}`); return r; };
   const living = (name: string): number => { if (!world.life) throw new RangeError('this world has no people to look at'); return region(name); };
-  const state: CampaignState = {
+  return {
     seats: world.seats.map(({ name }, s) => ({ name, get control() { return CONTROLS[at(block(), PLAYS, s)]!; } })),
     get round() { return at(block(), ROUND, 0); },
     get tick() { return at(block(), TICK, 0); },
     get next() { return TURNS[at(block(), NEXT, 0)]!; },
     stock: (name, good) => at(block(), YARD, region(name) * SIZE.G + good),
     books: (name, good) => at(block(), BOOKS[good]!, region(name)),
-    place: (name) => placeOf(run.game, living(name)),
-    get goals() { return goalViews(run.game); },
+    place: (name) => placeOf(now(), living(name)),
+    get goals() { return goalViews(now()); },
     get settings() { return settingsOf(block()); },
-    quarters: (name) => quarterViews(run.game, living(name)),
-    travel: (name) => travelOf(run.game, living(name)),
-    looking: (name) => lookingBy(run.game, living(name)),
-    works: (name) => worksViews(run.game, living(name)),
-    sites: (name) => siteViews(run.game, living(name)),
-    lines: (name) => lineViews(run.game, living(name)),
-    plots: (name) => plotViews(run.game, living(name)),
-    ground: (name) => landOfPlace(run.game, living(name)),
-    rings: (name, east, north) => ringsAt(run.game, living(name), east, north),
-    ways: (name, east, north) => waysTo(run.game, living(name), east, north),
-    trial: (name, site) => trialOf(run.game, living(name), { quarter: -1, ...site }),
+    quarters: (name) => quarterViews(now(), living(name)),
+    travel: (name) => travelOf(now(), living(name)),
+    looking: (name) => lookingBy(now(), living(name)),
+    works: (name) => worksViews(now(), living(name)),
+    sites: (name) => siteViews(now(), living(name)),
+    lines: (name) => lineViews(now(), living(name)),
+    plots: (name) => plotViews(now(), living(name)),
+    ground: (name) => landOfPlace(now(), living(name)),
+    rings: (name, east, north) => ringsAt(now(), living(name), east, north),
+    ways: (name, east, north) => waysTo(now(), living(name), east, north),
+    trial: (name, site) => trialOf(now(), living(name), { quarter: -1, ...site }),
   };
+}
+/**
+ * Hook for the screens (src/places), and no rule: the same reader over a world that is played elsewhere, in a worker or in a bot's picture. Whoever plays it
+ * sends its cells, and they are written into `block`; or `look` reads another block in its place.
+ */
+export interface Mirror { readonly state: CampaignState; readonly block: Block; look(block: Block): void }
+export function lookAt(data: WorldData): Mirror {
+  const world = buildWorld(data), game = newGame(world, 0, NO_PROBE);
+  return { state: readerOf(world, () => game), get block() { return game.block; }, look(block) { game.block = block; } };
+}
+
+/** Opens a world. `think` is what the seats' bots do; left out, they do nothing. `probe` hears which stretch of work begins and ends. */
+export function createCampaign(data: WorldData, seed: number, think: Think = () => [], probe: Probe = NO_PROBE): Campaign {
+  const world = buildWorld(data);
+  let run = begin(world, seed, think, probe);
   return {
-    state,
+    state: readerOf(world, () => run.game),
     step: (acts, bots) => step(run, acts, bots),
     get acted() { return run.acted; },
     snapshot: () => snapshot(run),
     restore: (bytes) => { run = restored(run, bytes); },
-    hash: () => timed(run.game, 'hash', () => run.hasher.hash(block())),
+    get cells() { return run.game.block.cells; },
+    hash: () => timed(run.game, 'hash', () => run.hasher.hash(run.game.block)),
   };
 }

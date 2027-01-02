@@ -220,6 +220,15 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     dirty = true;
     deps.onSession(next);
   }
+  /** A scenario with screens of its own. The title waits under it. */
+  function alone(start: Parameters<NonNullable<typeof deps.onAlone>>[0]): void {
+    const { settings, setup } = model;
+    model = { ...openingModel(), settings, setup };
+    problem = null;
+    dirty = true;
+    deps.onAlone?.(start, () => { list(); tellContext(); });
+  }
+  const tellContext = (): void => { toldContext = ''; dirty = true; };
   function leaveLobby(): void {
     for (const stop of stopLobby) stop();
     stopLobby = [];
@@ -264,7 +273,8 @@ export const createUi: CreateUi = (root, deps): GameUi => {
     switch (e.type) {
       case 'playOffline': {
         const scenario = deps.findScenario(e.scenarioKey);
-        if (scenario) begin(deps.net.playOffline({ scenario, seed: Math.floor(Math.random() * 2 ** 32), seat: e.seat, line: e.line }));
+        if (scenario?.alone) alone({ seat: e.seat });
+        else if (scenario) begin(deps.net.playOffline({ scenario, seed: Math.floor(Math.random() * 2 ** 32), seat: e.seat, line: e.line }));
         break;
       }
       case 'host': {
@@ -277,6 +287,7 @@ export const createUi: CreateUi = (root, deps): GameUi => {
         const kept = saves[e.save];
         if (!kept) break;
         const { save } = kept;
+        if (deps.findScenario(save.replay.scenario.key)?.alone) { if (session) { closing(); session = null; frame = null; deps.onQuit(); } alone({ save, seat: kept.about?.seat ?? null }); break; }
         const seat = save.replay.seats.find((s) => s.seat === kept.about?.seat) ?? save.replay.seats.find((s) => !s.bot) ?? save.replay.seats[0];
         // The game that runs is left only when the other one could be opened.
         try { if (seat) { const next = deps.net.resumeOffline(save, seat.seat); closing(); begin(next); } } catch (error) { console.error(error); fail(error instanceof NetError ? error.problem : 'saveUnreadable'); }

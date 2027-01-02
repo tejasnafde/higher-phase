@@ -1,7 +1,7 @@
 // What the map asks before anything is built: the ways to a spot, and what the engine would say to a site. Both run the rules themselves, so they are held
 // here against the rings and against the acts, and the world must be as it was.
 import { describe, expect, it } from 'vitest';
-import { type Act, type Campaign, createCampaign, grainForMumbai, type Part } from '../../src/engine/index';
+import { type Act, type Campaign, createCampaign, grainForMumbai, lookAt, type Part } from '../../src/engine/index';
 import { SHEETS } from './sheets';
 
 const PLACES = ['Faridabad', 'Malwa', 'Mumbai', 'Rewari'], SPOTS = [[70, 90], [100, 60], [20, 30], [140, 110], [52, 118]] as const;
@@ -42,5 +42,14 @@ describe('a trial', () => {
     const t = state.trial('Faridabad', { kind: 42, lines: 1, quarter: 9, other: 13 });
     expect(t).toEqual({ why: null, quarter: 9, wide: 0, deep: 0, cells: [] });
     expect(act({ type: 'way', at: 'Faridabad', way: 'bus', from: 9, to: 13, many: 1 })).toEqual([]);
+  });
+  it('answers the same through the mirror a screen reads, and leaves the mirror as it was', () => {
+    const sim = opened(), mirror = lookAt(grainForMumbai(undefined, 'player', SHEETS));
+    mirror.block.cells.set(sim.cells);
+    for (const [e, k] of SPOTS) {
+      expect(mirror.state.trial('Faridabad', { kind: 1, lines: 1, cell: [e, k] })).toEqual(sim.state.trial('Faridabad', { kind: 1, lines: 1, cell: [e, k] }));
+      expect(mirror.state.ways('Mumbai', e, k)).toEqual(sim.state.ways('Mumbai', e, k));
+    }
+    expect(mirror.block.cells.every((v, i) => v === sim.cells[i])).toBe(true);
   });
 });
