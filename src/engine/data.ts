@@ -53,10 +53,11 @@ export const WAYS = told('ways', {
 });
 
 export const PEOPLE = told('people', {
-  births: [170_000, 'births a quarter for ten million women of 15 to 49: 68 a thousand a year, near India today (UN, from memory)'],
+  births: [140_000, 'docs/ENGINE.md section 13: births a quarter for ten million women of 15 to 49: 56 a thousand a year, the children of 0 to 4 in India in 2030 over five years (UN, World Population Prospects 2024)'],
   deaths: [[[0, 4, 15_000], [5, 59, 7_000], [60, 74, 60_000], [75, 89, 210_000]], 'deaths a quarter for ten million of an age band (invented, in the range of UN life tables)'],
   hungerDeaths: [20_000, 'invented: more deaths a quarter for ten million who went a month without food'],
-  ages: [[0, 90, 15, 88, 30, 62, 50, 40, 65, 18, 80, 3, 90, 0], 'persons by year of age, as a line through points, in parts (invented, near India 2030 in the UN projection, from memory)'],
+  ages: [[1115, 1124, 1175, 1227, 1251, 1287, 1248, 1189, 1119, 1003, 861, 737, 610, 491, 367, 243, 125, 81], 'docs/ENGINE.md section 13: India in 2030, women and men together, by five years of age from 0 to 4 on, in 100,000; the last is 85 and older (UN, World Population Prospects 2024, medium variant)'],
+  sick: [20, 'invented: of so many people without a clinic, one is too ill to work in the round that follows'],
   moveMost: [20, 'invented: of a thousand people in a quarter, the most that move house in a round'],
 });
 
@@ -149,7 +150,11 @@ const rows = told('kind', {
   forestry: [{ name: 'forestry', staff: 500, women: 400, rank: 6, learn: 0, site: [100, 50, 0, 20], rounds: 1, cells: [1, 1], life: 80, parts: 5 }, 'invented: plants 2,000 ha a round'],
   workshops: [{ name: 'technical workshops', staff: 400, women: 300, rank: 6, noon: 6, evening: 2, learn: 0, site: [7000, 2250, 0, 300], rounds: 2, cells: [3, 2], life: 120, parts: 20 }, 'brief 29 times 5: room for 3,000 who learn. Their teachers come from the trade itself'],
   builders: [{ name: 'builders', staff: 1000, women: 150, rank: 6, learn: 80, site: [200, 200, 0, 50], rounds: 1, cells: [1, 1], life: 40, parts: 15 }, 'invented: a line is a thousand builders and their cranes'],
-  offices: [{ name: 'offices, shops and all other work', staff: 1000, women: 180, rank: 5, evening: 1, learn: 0, site: [2000, 800, 0, 0], rounds: 1, cells: [1, 1], life: 200, parts: 0 }, 'brief 19c: 37 minutes a person in trade, finance and government; here also all that the other kinds do not name'],
+  offices: [{ name: 'offices, shops and all other work that is needed', staff: 1000, women: 180, rank: 5, evening: 1, learn: 0, site: [2000, 800, 0, 0], rounds: 1, cells: [1, 1], life: 200, parts: 0 }, 'brief 19c: 37 minutes a person in trade, finance and government; here also all that the other kinds do not name: sharing out goods, records, settling disputes, care of stock, the councils, and services. What was done for profit alone stands in the four kinds below'],
+  rivalSelling: [{ name: 'advertising and rival selling', staff: 1000, women: 180, rank: 6, evening: 1, learn: 0, site: [2000, 800, 0, 0], rounds: 1, cells: [1, 1], life: 200, parts: 0 }, 'brief 19 section 3: ends because its purpose ends. How much there is of it: `OFFICE.needless`'],
+  speculation: [{ name: 'speculation and insurance for profit', staff: 1000, women: 180, rank: 6, evening: 1, learn: 0, site: [2000, 800, 0, 0], rounds: 1, cells: [1, 1], life: 200, parts: 0 }, 'brief 19 section 3: ends because its purpose ends. How much there is of it: `OFFICE.needless`'],
+  dealing: [{ name: 'property dealing', staff: 1000, women: 180, rank: 6, evening: 1, learn: 0, site: [2000, 800, 0, 0], rounds: 1, cells: [1, 1], life: 200, parts: 0 }, 'brief 19 section 3: ends because its purpose ends. How much there is of it: `OFFICE.needless`'],
+  guards: [{ name: 'private guards', staff: 1000, women: 180, rank: 6, evening: 1, learn: 0, site: [2000, 800, 0, 0], rounds: 1, cells: [1, 1], life: 200, parts: 0 }, 'brief 19 section 3: ends because its purpose ends. How much there is of it: `OFFICE.needless`'],
 } satisfies Record<string, readonly [Kind, string]>);
 /** The kinds of works by number, in the order of ENGINE.md section 1. */
 export const KINDS: readonly Kind[] = Object.values(rows);
@@ -157,7 +162,9 @@ const numberOf = (key: keyof typeof rows): number => Object.keys(rows).indexOf(k
 export const FARMING = numberOf('farmMachinery'), GRAIN_STORES = numberOf('grainStores'), KITCHENS = numberOf('kitchens'), WATERWORKS = numberOf('water'), CLINICS = numberOf('clinics'), SCHOOLS = numberOf('schools');
 export const POWER_STORES = numberOf('powerStores'), COAL_STATION = numberOf('coalStation'), GAS_STATION = numberOf('gasStation'), FIRM = numberOf('firm'), COAL_PITS = numberOf('coalPits'), OIL_WELLS = numberOf('oilWells');
 export const MACHINES = numberOf('machines'), PARTS_WORKS = numberOf('partsWorks'), RAIL_SHOPS = numberOf('railShops'), HALLS = numberOf('halls'), ROBOT_WORKS = numberOf('robotWorks'), AIR_WORKS = numberOf('airWorks');
-export const PUMPS = numberOf('pumps'), DYKES = numberOf('dykes'), FORESTRY = numberOf('forestry'), WORKSHOPS = numberOf('workshops'), BUILDERS = numberOf('builders'), OFFICES = numberOf('offices');
+export const PUMPS = numberOf('pumps'), DYKES = numberOf('dykes'), FORESTRY = numberOf('forestry'), WORKSHOPS = numberOf('workshops'), BUILDERS = numberOf('builders'), OFFICES = numberOf('offices'), GUARDS = numberOf('guards');
+/** Work that only profit needed. It makes nothing that anybody misses, and a council can end it. */
+export const isNeedless = (kind: number): boolean => kind > OFFICES && kind <= GUARDS;
 /** Services that a council staffs at once. */
 export const SERVICES: readonly number[] = [KITCHENS, WATERWORKS, CLINICS, SCHOOLS];
 
@@ -253,6 +260,7 @@ export const TRUST = told('trust', {
   down: [150, 'docs/JOB-10-TRUST.md: the most lost in a round'],
   consentMet: [400, 'invented: with an open meeting about a live act people agree from here'],
   consent: [500, 'docs/ENGINE.md section 5 U: people lend a hand from 500. Extra shifts are then agreed to'],
+  putOut: [20, 'invented: lost in every round in which more than one in a hundred people wait for a place since their work was ended'],
   shift: [30, 'invented: lost in a round of extra shifts that were not agreed to'],
   holdUnder: [250, 'docs/ENGINE.md section 5 U'],
   come: [1200, 'invented: of a thousand who are called to work, those who stay away for each point of trust under `holdUnder`, in thousandths of a person: 300 at nought. Strikes, slow work, and people who see to their own'],
@@ -304,6 +312,10 @@ export const EVENTS = told('events', {
 });
 
 export const OFFICE = told('office', {
+  needless: [[100, 45, 28, 30], 'of a thousand posts in offices, shops and other work at the opening, those of the four kinds that only profit needed. Together 203: brief 19 section 3 gives trade, finance, law and government 37 of 60.6 minutes of such work and lets a third of it end; that the whole third is this work, and how it falls on the four, is invented'],
+  slack: [100, 'invented: of a thousand parts of the office work that is needed, those that can be left undone before goods come late'],
+  rooms: [6, 'invented: lines of empty offices that make one estate of homes or one workshop: 10 square metres of floor for each who worked there, half of it fit to use, against 31,000 in an estate (brief 29)'],
+  refit: [250, 'invented: of a thousand parts of the goods and the work of a new building, what it takes to make it in rooms that stand'],
   drafts: [100, 'invented: of a thousand office minutes, what drafts save at full use'],
   opening: [100, 'invented: use of drafts at the opening, in thousandths'],
   skill: [900, 'invented: skill by hand at the opening, in thousandths'],

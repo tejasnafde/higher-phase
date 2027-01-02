@@ -3,7 +3,7 @@
 // Every cell is an Int32. The engine stops when a value passes the most its field can hold.
 
 /** Regions, places with sea zones, stretches, goods, kinds of works, groups, years of age, quarters and local lines of a region, choices of a council. */
-export const SIZE = { R: 315, N: 339, E: 1024, G: 16, W: 35, C: 8, A: 90, Q: 20, L: 32, O: 48 } as const;
+export const SIZE = { R: 315, N: 339, E: 1024, G: 16, W: 39, C: 8, A: 90, Q: 20, L: 32, O: 48 } as const;
 export const SYSTEMS = {
   W: 'Works', B: 'Building, moving', L: 'Land', D: 'Ground', K: 'Sky', E: 'Power', T: 'Transport', S: 'Stores', P: 'People', H: 'Hours',
   N: 'Needs', C: 'Councils', U: 'Trust', O: 'Habits', R: 'Reaction', M: 'Machines', V: 'Events', G: 'Pledges', Q: 'Congress', Z: 'Goals',
@@ -29,10 +29,10 @@ export const TABLES: Table[] = [
   // building and moving
   ['lot', 'B', R * W * 2 * 4, 'region x kind x way x 4 places', `lines running; lines shut <= 1e6; repair <= 1000; rounds run <= 1000; taught by <= ${ID}`],
   ['kit', 'B', R * W, 'region x kind', 'kits waiting; of these promised to a site <= 1e6'],
-  ['project', 'B', 4096, 'row', `region; kind; way; lines; plant taken from (region, kind, way, place); repair; stage; due; meeting; order; four answers as bits; state; load; quarter; other quarter; begun in round; earliest round it can open; what held it back; what was missing; asked by, a seat and one <= ${ID}; goods brought x4 2w <= ${KG}; minutes done 2w <= ${MIN}; minutes needed 2w <= ${MIN}`],
+  ['project', 'B', 4096, 'row', `region; kind; way; lines; plant taken from (region, kind, way, place); repair; stage; due; meeting; order; four answers as bits; state; load; quarter; other quarter; begun in round; earliest round it can open; what held it back; what was missing; asked by, a seat and one; empty rooms it is made in <= ${ID}; goods brought x4 2w <= ${KG}; minutes done 2w <= ${MIN}; minutes needed 2w <= ${MIN}`],
   ['rig', 'B', R, 'region', 'practice at taking down and putting up <= 1000'],
   // the ground: where people live and work, and the ways between
-  ['quarter', 'B', R * Q, 'region x 20 quarters', `town, country or none; east, in cells; north, in cells; its own name, or built since <= ${ID}; places in sound, poor, endangered homes x3 <= ${MAN}`],
+  ['quarter', 'B', R * Q, 'region x 20 quarters', `town, country or none; east, in cells; north, in cells; its own name, or built since <= ${ID}; places in sound, poor, endangered homes x3 <= ${MAN}; rooms that stand empty, in lines of offices <= 1e6`],
   ['standing', 'B', R * Q * W, 'region x quarter x kind', 'lines that stand here <= 1e6'],
   ['localLine', 'B', R * L, 'region x 32 local lines', `road, bus or rail; from quarter; to quarter; metres; places an hour; railways that run on it, as bits <= ${ID}`],
   ['plot', 'B', 4096, 'row', `region; kind; quarter; east; north; cells wide; cells deep; its project, and one; state <= ${ID}`],
@@ -63,7 +63,7 @@ export const TABLES: Table[] = [
   ['study', 'P', R * W, 'region x kind', `minutes learnt toward the next crews 2w <= ${MIN}`],
   ['living', 'P', R * Q, 'region x quarter', `persons at home in this quarter <= ${MAN}`],
   ['away', 'P', 1024, 'row', `home; where; trade; group; age band; persons; back in round; doing what; pledge; state <= ${ID}`],
-  ['move', 'P', R, 'region', `persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick x10; born, died this round x2 <= ${MAN}`],
+  ['move', 'P', R, 'region', `persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick x10; born, died this round x2; put out of work that ended, and not yet placed <= ${MAN}`],
   ['peopleRest', 'P', R * C, 'region x group', 'remainders of births, deaths, sickness x3 <= 1e7'],
   // hours
   ['use', 'H', R * C, 'region x group', `minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= ${MIN}`],
@@ -77,9 +77,9 @@ export const TABLES: Table[] = [
   ['paid', 'N', R * 8, 'region x need', `persons served from the reserve, by extra hours, asked for payment x3 <= ${MAN}`],
   // councils
   ['choice', 'C', R * O, 'region x 48 choices', `value; round of the last change; cause <= ${ID}`],
-  ['council', 'C', R, 'region', `tasks open; minutes each; settled by the people; settled by an office; step of hardening; seven checks as bits; captured; quiet rounds; turn in the queue; who keeps the keys <= ${ID}`],
+  ['council', 'C', R, 'region', `tasks open; minutes each; settled by the people; settled by an office; step of hardening; seven checks as bits; captured; quiet rounds; turn in the queue; who keeps the keys; office work done, in thousandths of what is needed <= ${ID}`],
   ['turn', 'C', R * C, 'region x group', `people who had a turn with a vote this year, each once; people sitting now; proposals made; decided <= ${MAN}; rounds recall was shut <= 4`],
-  ['books', 'C', R, 'region', `stock of 16 goods x16 2w <= ${KG}; lines of 35 kinds x35 <= 1e6; soil, wells, cover x3 <= 1e6; round they are of; by hand or drafted; last checked; gap filled in; last count by others <= ${ROUND}`],
+  ['books', 'C', R, 'region', `stock of 16 goods x16 2w <= ${KG}; lines of 39 kinds x39 <= 1e6; soil, wells, cover x3 <= 1e6; round they are of; by hand or drafted; last checked; gap filled in; last count by others <= ${ROUND}`],
   // trust
   ['trust', 'U', R * C, 'region x group', 'in the council\'s word <= 1000'],
   ['loss', 'U', R * C * 8, 'region x group x cause', `taken and not given back <= 1000; round; act that did it <= ${ID}`],

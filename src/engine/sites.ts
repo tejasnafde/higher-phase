@@ -1,8 +1,8 @@
 // Beginning and giving up a site: the same for a seat's act and for a council's own choice. A building stands on real cells of the region, belongs to a
 // quarter, and takes the field under it (ENGINE.md section 8).
 import { nameOf, takesOf } from './asks';
-import { at, type Block, freeRow, put, takeRow } from './block';
-import { HOMES, isLineOf, KINDS, OTHER, type Other, TOOLS, WAYS } from './data';
+import { add, at, type Block, freeRow, put, takeRow } from './block';
+import { HOMES, isLineOf, KINDS, OFFICE, OTHER, type Other, TOOLS, WAYS, WORKSHOPS } from './data';
 import { cannotStand, type Ground, groundOf, spotNear } from './ground';
 import { metresBetween, metresOfLine } from './journey';
 import { HEAD, L, LINE, PLOT, PROJECT, Q, QUARTER } from './tables';
@@ -18,6 +18,8 @@ export interface NewSite {
   cell?: readonly [east: number, north: number];
   /** The far end of a way, or the kind of works that gets better tools. */
   other?: number;
+  /** It is made in rooms that stand empty in its quarter. */
+  rooms?: boolean;
   /** The seat that asks, and one. Nought for a council. */
   by: number;
 }
@@ -48,7 +50,14 @@ export function beginSite(game: Game, site: NewSite): string | null {
   const { block, world } = game, { r, kind, lines } = site, life = world.life!, quarters = quartersOf(block, r);
   const no = (what: string, amount: number, why: string, quarter?: number): string => { game.lack = { what, amount, at: world.places[r]!, ...(quarter === undefined ? {} : { quarter }) }; return why; };
   let { quarter } = site, metres = 0;
-  const hasPlace = kind < KINDS.length || kind === HOMES;
+  const inRooms = site.rooms ? lines * OFFICE.rooms : 0, hasPlace = !site.rooms && (kind < KINDS.length || kind === HOMES);
+  if (site.rooms) {
+    if (kind !== HOMES && kind !== WORKSHOPS) return 'only homes and workshops fit in such rooms';
+    if (!quarters.includes(quarter)) return 'there is no such quarter';
+    const empty = at(block, QUARTER.rooms, r * Q + quarter);
+    if (empty < inRooms) return no('empty rooms, in lines of offices', inRooms - empty, 'there are not so many empty rooms', quarter);
+    put(block, QUARTER.rooms, r * Q + quarter, empty - inRooms);
+  }
   if (hasPlace) {
     const ground = groundAt(game, r), taken = takenCells(block, r, ground), [wide, deep] = sizeOf(kind, lines), isTaken = (x: number, y: number) => taken.has(y * ground.wide + x);
     /** Near as the crow flies, and a long way round: the other bank. */
@@ -94,10 +103,10 @@ export function beginSite(game: Game, site: NewSite): string | null {
   if (kind === TOOLS && !(site.other !== undefined && site.other >= 0 && KINDS[site.other]?.staff)) return 'there are no such works';
   const row = takeRow(block, 'project');
   if (row < 0) return no('rows', 1, 'too many sites');
-  const takes = takesOf(kind, lines, metres), round = at(block, ROUND, 0);
+  const takes = takesOf(kind, lines, metres, site.rooms), round = at(block, ROUND, 0);
   for (const [c, v] of [
     [PROJECT.state, 1], [PROJECT.region, r], [PROJECT.kind, kind], [PROJECT.lines, lines], [PROJECT.quarter, quarter], [PROJECT.other, site.other ?? 0], [PROJECT.due, metres], [PROJECT.begun, round], [PROJECT.earliest, round + takes.rounds],
-    [PROJECT.needed, takes.minutes], [PROJECT.by, site.by],
+    [PROJECT.needed, takes.minutes], [PROJECT.by, site.by], [PROJECT.rooms, inRooms],
   ] as const) put(block, c, row, v);
   if (hasPlace) for (let p = 0; p < PLOT.state.rows; p++) if (at(block, PLOT.state, p) === 1 && at(block, PLOT.project, p) === 0) put(block, PLOT.project, p, row + 1);
   game.events.push({ type: 'begun', at: life.places[r]!.at, what: nameOf(kind), quarter, lines });
@@ -115,5 +124,7 @@ export function giveUp(game: Game, row: number): void {
   const { block, postings } = game, r = at(block, PROJECT.region, row), goods = [9, 7, 8, 12];
   PROJECT.goods.forEach((c, i) => { const kg = at(block, c, row); if (kg > 0) postings.book(block, `given up ${row} ${i} ${at(block, HEAD.accepted, 0)}`, goods[i]!, { at: 'site', row }, { at: 'yard', row: r }, kg); });
   for (let p = 0; p < PLOT.state.rows; p++) if (at(block, PLOT.state, p) !== 0 && at(block, PLOT.project, p) === row + 1) for (const c of Object.values(PLOT)) put(block, c, p, 0);
+  const rooms = at(block, PROJECT.rooms, row);
+  if (rooms > 0) add(block, QUARTER.rooms, r * Q + at(block, PROJECT.quarter, row), rooms);
   freeRow(block, 'project', row);
 }

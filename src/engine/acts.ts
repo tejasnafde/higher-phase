@@ -2,12 +2,12 @@
 // peers", 3). Who sent first and who sits where in the lobby play no part.
 import { add, at, attempt, col, cols, inUse, put, takeRow } from './block';
 import { reach, wayTo } from './carriage';
-import { BUILD, BUILDERS, BUS, DAY, FARMING, HOMES, KINDS, LEARN, RAIL, ROAD, TOOLS, TRUST, WORKSHOPS } from './data';
+import { BUILD, BUILDERS, BUS, DAY, FARMING, HOMES, isNeedless, KINDS, OFFICES, LEARN, RAIL, ROAD, TOOLS, TRUST, WORKSHOPS } from './data';
 import { SIZE } from './layout';
 import { crewOf, linesOf, meanTrust } from './life';
 import { AGREED, DECLINED, OFFERED } from './pledge';
 import { beginSite, giveUp } from './sites';
-import { CHOICE, MEETING, O, PROJECT, Q, RAN, RUN_AGREED, RUN_ORDERED, RUN_PLAIN, RUN_SHORT, RUN_STOPPED, TRAIN_KIND, TRAIN_MANY, W } from './tables';
+import { CHOICE, ENDING, MEETING, O, PROJECT, Q, RAN, RUN_AGREED, RUN_ORDERED, RUN_PLAIN, RUN_SHORT, RUN_STOPPED, TRAIN_KIND, TRAIN_MANY, W } from './tables';
 import { dueOf, giveBack, needOf, nowOf, pinFor, rankOf, REASONS, reserve, roomOf, serveQueue, TICKS, toPushOut } from './trip';
 import { FOR_ACTS, FOR_PLACES, keyOf, mix, turnOf } from './throws';
 import { CONTROLS, type Game } from './world';
@@ -23,6 +23,10 @@ export type Part =
   | { type: 'mandate'; which: number; at: string; rounds: number; task: number }
   /** A complex, an estate or a programme on open ground: beside a quarter, or with its south-west corner on a cell. Works by their number, homes are 40. */
   | { type: 'build'; at: string; kind: number; lines: number; quarter?: number; cell?: readonly [east: number, north: number] }
+  /** Homes or workshops in the empty rooms of a quarter: no ground, and a part of the goods. */
+  | { type: 'build'; at: string; kind: number; lines: number; quarter: number; rooms: true }
+  /** Ends work that only profit needed, so many lines in every round until none is left. Nought stops it. */
+  | { type: 'end'; at: string; kind: number; lines: number }
   /** A way between two quarters of a place. */
   | { type: 'way'; at: string; way: 'road' | 'bus' | 'rail'; from: number; to: number; many: number }
   /** Better tools for works that stand: ten lines for each. */
@@ -159,7 +163,7 @@ function play(game: Game, seat: number, part: Part): string | null {
       for (const [c, value] of [[M.which, part.which], [M.where, where], [M.since, at(block, ROUND, 0)], [M.until, at(block, ROUND, 0) + part.rounds], [M.by, seat], [M.task, part.task]] as const) put(block, c, row, value);
       return null;
     }
-    case 'build': case 'way': case 'tools': case 'run': case 'train': case 'meet': case 'giveUp': {
+    case 'build': case 'way': case 'tools': case 'run': case 'end': case 'train': case 'meet': case 'giveUp': {
       const r = region(part.at);
       if (!world.life || r < 0) return 'there is no such place';
       if (world.seatOf[r] !== seat) return 'this region is not yours';
@@ -191,8 +195,10 @@ function atHome(game: Game, seat: number, r: number, part: Extract<Part, { at: s
   const choose = (row: number, value: number): void => { put(block, CHOICE.value, r * O + row, value); put(block, CHOICE.round, r * O + row, round); };
   switch (part.type) {
     case 'build': {
-      const { kind, lines, cell, quarter = -1 } = part;
+      const { kind, lines, quarter = -1 } = part, cell = 'cell' in part ? part.cell : undefined;
       if (!(isWorks(kind) || kind === HOMES) || !whole(lines, 1, MOST) || (cell === undefined && !whole(quarter, 0, Q - 1)) || (cell !== undefined && !(Array.isArray(cell) && cell.length === 2 && cell.every((x) => Number.isSafeInteger(x))))) return 'there is no such building';
+      if (isNeedless(kind)) return 'nobody needs more of this work';
+      if ('rooms' in part) return part.rooms === true && !cell ? beginSite(game, { r, kind, lines, quarter, rooms: true, by }) : 'there is no such building';
       return beginSite(game, { r, kind, lines, quarter, ...(cell ? { cell } : {}), by });
     }
     case 'way': {
@@ -208,6 +214,7 @@ function atHome(game: Game, seat: number, r: number, part: Extract<Part, { at: s
     }
     case 'run': {
       if (!isWorks(part.kind) || KINDS[part.kind]!.staff === 0 || linesOf(block, r, part.kind).run + linesOf(block, r, part.kind).still === 0) return 'there are no such works';
+      if (isNeedless(part.kind)) return 'this work can only be ended';
       if (part.run === 'short') {
         if (part.kind === FARMING || part.kind === BUILDERS) return 'fields and sites call their hands by the day';
         if (!whole(part.hours, DAY.shortest, DAY.shift - 1)) return 'there is no such shift';
@@ -218,6 +225,12 @@ function atHome(game: Game, seat: number, r: number, part: Extract<Part, { at: s
       else choose(part.kind, level < need ? RUN_ORDERED : RUN_AGREED);
       return null;
     }
+    case 'end':
+      if (!isWorks(part.kind) || !isNeedless(part.kind)) return 'this work is needed';
+      if (!whole(part.lines, 0, 1_000_000)) return 'there are no such works';
+      if (part.lines > 0 && linesOf(block, r, part.kind).run === 0) return 'there are no such works';
+      choose(ENDING + part.kind - OFFICES - 1, part.lines);
+      return null;
     case 'train': {
       const seats = linesOf(block, r, WORKSHOPS).run * LEARN.seats, crew = isWorks(part.kind) ? crewOf(block, r, part.kind) : 0;
       if (part.many === 0) { choose(TRAIN_KIND, 0); choose(TRAIN_MANY, 0); return null; }

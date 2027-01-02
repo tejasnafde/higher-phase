@@ -175,6 +175,8 @@ export type EngineEvent =
   | { type: 'refused'; seat: string; n: number; reason: string; missing?: Lack }
   | { type: 'lost'; at: string; good: number; kg: number }
   | { type: 'opened' | 'begun' | 'taken up'; at: string; what: string; quarter: number; lines: number }
+  /** Lines of work that only profit needed, ended at this closing. */
+  | { type: 'ended'; at: string; what: string; lines: number }
   | { type: 'blow'; at: string; what: string; size: number }
   | { type: 'trust'; at: string; why: string; change: number }
   | { type: 'won' | 'defeated'; round: number; why: string };
@@ -260,7 +262,7 @@ export function buildWorld(data: WorldData): World {
 export const CLOSE = 0, OPEN = 1, PLAY = 2;
 export const CONTROLS = ['player', 'bot', 'botHolding'] as const;
 /** The number of the rules. Another number is another game: a save and a peer must have the same. */
-export const ENGINE_VERSION = 10;
+export const ENGINE_VERSION = 11;
 
 /** The block as the game opens, before the first opening turn. */
 export function openBlock(world: World, seed: number): Block {

@@ -1,8 +1,8 @@
 // What screens, scripts and bots read of a living world. Every figure is worked out from the tables when it is asked for: nothing is copied and nothing is
 // written. A refused act, an idle works and a waiting site all say what is missing, how much of it, and where.
-import { BUILDING, FIELD, groundTown, GUARD, HELD, JOURNEY, nameOf, shiftOf, siteOf, sitesOf, staffOf, waysOf, WORKS } from './asks';
+import { BUILDING, endingOf, FIELD, groundTown, GUARD, HELD, JOURNEY, nameOf, shiftOf, siteOf, sitesOf, staffOf, waysOf, WORKS } from './asks';
 import { at, type Block, col, cols } from './block';
-import { BUILD, BUS, DAY, FARMING, isLineOf, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
+import { BUILD, BUS, DAY, FARMING, isLineOf, isNeedless, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
 import { GOALS } from './goals';
 import { fieldsUnder, type Ground } from './ground';
 import { metresBetween, minutesTo as ringsOf, mostOnLine, placesOn, roomOnLine } from './journey';
@@ -58,6 +58,8 @@ export interface WorkView {
 }
 export interface PlaceView extends JourneyView, WorkView {
   name: string;
+  /** Office work that was done, in thousandths of what is needed: under 900, goods come late to kitchens and clinics in the next round. And persons put out of needless work who have no new place yet. */
+  offices: { done: number; putOut: number };
   people: number;
   /** Minutes a day of work, care and journey for one adult in the last round that closed. It falls when people lose their work: see `dayAtWork` and `noWork`. */
   day: number;
@@ -84,6 +86,8 @@ export interface QuarterView extends JourneyView {
   idle: number;
   /** People of the quarter who ride crushed. */
   crushed: number;
+  /** Rooms that stand empty since needless work ended, in lines of offices. Six of them make an estate of homes or a workshop. */
+  rooms: number;
   works: { kind: number; name: string; lines: number }[];
   /** For each service: persons its lines in this quarter can serve. */
   serves: { kind: number; name: string; persons: number }[];
@@ -117,7 +121,8 @@ export interface TravelView {
 }
 /** Flows that `TravelView` lists at most. */
 export const FLOWS = 80;
-export interface WorksView { kind: number; name: string; lines: number; shut: number; ran: number; wanted: number; waited: number; run: number; ordered: boolean; hours: number; posts: number; hands: number; missing: Lack | null }
+/** `needless` is work that only profit needed, and `ending` how many of its lines end in a round. */
+export interface WorksView { kind: number; name: string; needless: boolean; ending: number; lines: number; shut: number; ran: number; wanted: number; waited: number; run: number; ordered: boolean; hours: number; posts: number; hands: number; missing: Lack | null }
 export interface SiteView { row: number; kind: number; name: string; lines: number; quarter: number; other: number; stage: number; roundsLeft: number; minutes: number; seat: number; missing: Lack | null }
 /** `room` are its places and `most` who gets in when they are taken, each way before a shift. `crushed` are the riders beyond its places. */
 export interface LineView { kind: number; name: string; from: number; to: number; metres: number; riders: number; room: number; most: number; crushed: number }
@@ -142,7 +147,7 @@ export function placeOf({ block, world }: Game, r: number): PlaceView {
   const crews = looking.working + looking.waitingForSeason - crewOf(block, r, FARMING) + Math.floor(lacking(t.USE[FIELD]!) / (DAY.paid * ROUND_DAYS));
   const days = lacking(PROOF.days), [home, water, light, care, school, goods] = t.UNSERVED.rest.map(lacking) as [number, number, number, number, number, number];
   return {
-    name: world.places[r]!, people: peopleOf(block, r), ...over(all(WAY.filled), all(WAY.minutes), all(WAY.over), settingOf(block, 'mark')), day: days === 0 ? 0 : Math.floor(spent / days), dayAtWork: days === 0 || crews <= 0 ? 0 : Math.floor(atWork / (crews * ROUND_DAYS)) + Math.floor((spent - atWork) / days), noWork, looking, crushed: all(WAY.crushed), longestDay: groups.reduce((n, row) => Math.max(n, at(block, PROOF.days, row) === 0 ? 0 : Math.floor(at(block, PROOF.minutes, row) / at(block, PROOF.days, row))), 0), trust: meanTrust(block, r), homes: homesOf(block, r),
+    name: world.places[r]!, offices: { done: at(block, t.COUNCILS.work, r), putOut: at(block, t.PUT_OUT, r) }, people: peopleOf(block, r), ...over(all(WAY.filled), all(WAY.minutes), all(WAY.over), settingOf(block, 'mark')), day: days === 0 ? 0 : Math.floor(spent / days), dayAtWork: days === 0 || crews <= 0 ? 0 : Math.floor(atWork / (crews * ROUND_DAYS)) + Math.floor((spent - atWork) / days), noWork, looking, crushed: all(WAY.crushed), longestDay: groups.reduce((n, row) => Math.max(n, at(block, PROOF.days, row) === 0 ? 0 : Math.floor(at(block, PROOF.minutes, row) / at(block, PROOF.days, row))), 0), trust: meanTrust(block, r), homes: homesOf(block, r),
     without: { food: Math.max(...t.UNSERVED.food.map(lacking)), home, water, light, care, school, goods },
   };
 }
@@ -151,7 +156,7 @@ export function quarterViews({ block, world }: Game, r: number): QuarterView[] {
   return quartersOf(block, r).map((q) => {
     const row = r * Q + q, people = at(block, LIVING, row), sound = Math.min(people, at(block, QUARTER.places[0]!, row)), works = KINDS.map((k, kind) => ({ kind, name: k.name, lines: at(block, STANDING, standRow(r, q, kind)) })).filter((w) => w.lines > 0);
     return {
-      q, name: names[q]?.name ?? `New quarter ${q + 1}`, kind: at(block, QUARTER.kind, row) === t.TOWN ? 'town' as const : 'country' as const, east: at(block, QUARTER.east, row), north: at(block, QUARTER.north, row), people, sound, poor: people - sound,
+      q, name: names[q]?.name ?? `New quarter ${q + 1}`, kind: at(block, QUARTER.kind, row) === t.TOWN ? 'town' as const : 'country' as const, east: at(block, QUARTER.east, row), north: at(block, QUARTER.north, row), people, sound, poor: people - sound, rooms: at(block, QUARTER.rooms, row),
       posts: at(block, WAY.posts, row), beyond: at(block, WAY.beyond, row), idle: at(block, WAY.idle, row), crushed: at(block, WAY.crushed, row), works, ...over(at(block, WAY.filled, row), at(block, WAY.minutes, row), at(block, WAY.over, row), settingOf(block, 'mark')),
       serves: SERVICES.map((kind) => ({ kind, name: KINDS[kind]!.name, persons: at(block, STANDING, standRow(r, q, kind)) * KINDS[kind]!.serves! })),
     };
@@ -190,7 +195,7 @@ export function worksViews(game: Game, r: number): WorksView[] {
   return KINDS.flatMap((k, kind) => {
     const { run, still } = linesOf(block, r, kind), row = r * W + kind;
     if (run + still === 0) return [];
-    return [{ kind, name: k.name, lines: run, shut: still, ran: at(block, RAN.units, row), wanted: at(block, RAN.wanted, row), waited: at(block, RAN.waited, row), run: Math.min(at(block, t.CHOICE.value, r * t.O + kind), RUN_SHORT), ordered: isOrdered(at(block, t.CHOICE.value, r * t.O + kind)), hours: shiftOf(block, r, kind), posts: run * staffOf(block, r, kind, k.staff), hands: crewOf(block, r, kind), missing: lackAt(game, r, at(block, RAN.refused, row), at(block, RAN.missing, row), at(block, RAN.where, row)) }];
+    return [{ kind, name: k.name, needless: isNeedless(kind), ending: endingOf(block, r, kind), lines: run, shut: still, ran: at(block, RAN.units, row), wanted: at(block, RAN.wanted, row), waited: at(block, RAN.waited, row), run: Math.min(at(block, t.CHOICE.value, r * t.O + kind), RUN_SHORT), ordered: isOrdered(at(block, t.CHOICE.value, r * t.O + kind)), hours: shiftOf(block, r, kind), posts: run * staffOf(block, r, kind, k.staff), hands: crewOf(block, r, kind), missing: lackAt(game, r, at(block, RAN.refused, row), at(block, RAN.missing, row), at(block, RAN.where, row)) }];
   });
 }
 export function siteViews(game: Game, r: number): SiteView[] {
@@ -227,7 +232,7 @@ export const fieldsTaken = (game: Game, r: number, east: number, north: number, 
 /** What one of a thing costs and gives, for the sheet on which a seat chooses what to build. */
 export interface Offer { kind: number; name: string; tonnes: readonly [cement: number, steel: number, copper: number, parts: number]; rounds: number; cells: readonly [number, number]; staff: number; gives: string; perKilometre: boolean }
 export function catalogue(): Offer[] {
-  const works = KINDS.map((k, kind): Offer => ({ kind, name: k.name, tonnes: k.site, rounds: k.rounds, cells: k.cells, staff: k.staff, perKilometre: false, gives: k.serves ? `serves ${k.serves} people` : (k.makes ?? []).map(([good, kg]) => `${kg * ROUND_DAYS} of ${GOOD_NAMES[good]!} a round`).join(', ') }));
+  const works = KINDS.flatMap((k, kind): Offer[] => (isNeedless(kind) ? [] : [{ kind, name: k.name, tonnes: k.site, rounds: k.rounds, cells: k.cells, staff: k.staff, perKilometre: false, gives: k.serves ? `serves ${k.serves} people` : (k.makes ?? []).map(([good, kg]) => `${kg * ROUND_DAYS} of ${GOOD_NAMES[good]!} a round`).join(', ') }]));
   const others = Object.entries(OTHER as unknown as Record<number, Other>).map(([n, o]): Offer => {
     const kind = Number(n);
     return { kind, name: o.name, tonnes: o.site, rounds: o.rounds, cells: o.cells, staff: 0, perKilometre: isLineOf(kind), gives: kind === 40 ? `homes for ${BUILD.flats} people` : isLineOf(kind) ? `${placesOn(kind)} places an hour` : `${BUILD.tools} of 1,000 hours saved on ten lines` };

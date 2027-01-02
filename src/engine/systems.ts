@@ -1,10 +1,10 @@
 // What becomes of a closing in goods, plant, land, hours and people: the steps Post and Live of a living world (ENGINE.md section 4 and 5). Each system
 // writes its own tables. What it must tell another goes by a message, or is read from the claims that were granted.
 import type { Ask, Closing } from './asks';
-import { BUILDING, children, FIELD, GOVERNING, GUARD, JOURNEY, LEARNING, nameOf, postsOf, REST, siteOf, staffOf, STOPPED, WORKS } from './asks';
+import { BUILDING, children, endingOf, FIELD, GOVERNING, GUARD, JOURNEY, LEARNING, nameOf, postsOf, REST, siteOf, staffOf, STOPPED, WORKS } from './asks';
 import { add, at, type Block, type Col, cols, freeRow, put } from './block';
 import {
-  BUILD, BUILDERS, CLINICS, CROP_LIST, DAY, FARMING, FORESTRY, GRAIN_STORES, GROUNDS, HOMES, isLineOf, KINDS, LAND, LEARN, NEED, OFFICES, PEOPLE, POWER, POWER_STORES, ROBOT_WORKS, SCHOOLS, SERVICES, SKY, TOOLS, TRIP, WATERWORKS, WAYS,
+  BUILD, BUILDERS, CLINICS, CROP_LIST, DAY, FARMING, FORESTRY, GRAIN_STORES, GROUNDS, GUARDS, HOMES, isLineOf, isNeedless, KINDS, LAND, LEARN, NEED, OFFICES, PEOPLE, POWER, POWER_STORES, ROBOT_WORKS, SCHOOLS, SERVICES, SKY, TOOLS, TRIP, WATERWORKS, WAYS,
 } from './data';
 import { overLimit } from './goals';
 import { groundOf, fieldsUnder } from './ground';
@@ -133,6 +133,14 @@ export function buildingOf(game: Game, done: Done): void {
       put(block, LOT.repair, row, Math.max(0, Math.min(1000, repair + back - wear)));
       put(block, LOT.rounds, row, Math.min(1000, at(block, LOT.rounds, row) + 1));
     }
+  });
+  // Work that only profit needed ends as fast as its council has said, in every quarter in proportion, and leaves its rooms.
+  for (const r of regionsOf(world)) KINDS.forEach((_, k) => {
+    const many = Math.min(endingOf(block, r, k), linesOf(block, r, k).run);
+    if (many === 0) return;
+    spread(many, Array.from({ length: Q }, (_q, q) => at(block, t.STANDING, standRow(r, q, k)))).forEach((n, q) => { if (n > 0) { add(block, t.STANDING, standRow(r, q, k), -n); if (k !== GUARDS) add(block, QUARTER.rooms, r * Q + q, n); } });
+    add(block, LOT.running, lotRow(r, k, 0), -many);
+    events.push({ type: 'ended', at: world.places[r]!, what: nameOf(k), lines: many });
   });
   for (const a of asksBy(done, 'B')) {
     if (a.goods !== 'site') continue;
@@ -399,7 +407,11 @@ export function peopleOfRound(game: Game, done: Done): void {
     born[r * C + g] = girls; born[r * C + g + 1] = babies - girls;
     add(block, t.LIVES[0]!, r, babies);
   }
-  for (const r of regions) { graduate(block, r, done); hire(block, r); }
+  for (const r of regions) {
+    // Who was put out of work that ended has the first call on every place that opens, in a trade or at a teacher's side.
+    const out = release(block, r), placed = graduate(block, r, done) + hire(block, r);
+    put(block, t.PUT_OUT, r, Math.max(0, at(block, t.PUT_OUT, r) + out - placed));
+  }
   movers(game, done);
   // Everyone grows a year older first, and then the newborn enter.
   if (round % 4 === 3) for (const r of regions) for (let g = 0; g < C; g++) older(block, r, g);
@@ -441,27 +453,53 @@ function enter(block: Block, r: number, k: number, many: number, bands: readonly
   return took;
 }
 /** Who has learnt long enough takes up the trade. */
-function graduate(block: Block, r: number, done: Done): void {
+function graduate(block: Block, r: number, done: Done): number {
+  let took = 0;
   for (const a of done.closing.asks) {
     if (a.sys !== 'P' || a.r !== r || a.got === 0) continue;
     const k = a.row >> 1, minutes = a.got * 10 * LEARN.day * ROUND_DAYS, row = r * W + k, each = KINDS[k]!.learn * 60;
     add(block, t.STUDY, row, a.row % 2 === 1 ? minutes : Math.floor(minutes * LEARN.floorSlow / 1000));
     const ready = Math.floor(at(block, t.STUDY, row) / each);
-    add(block, t.STUDY, row, -enter(block, r, k, ready, [0, 1]) * each);
+    const many = enter(block, r, k, ready, [0, 1]);
+    took += many;
+    add(block, t.STUDY, row, -many * each);
   }
+  return took;
 }
-/** Posts that need no long learning. A service is staffed by its council at once, if need be from the offices; the others fill by and by. */
-function hire(block: Block, r: number): void {
+/** Whose work has ended lays that trade down. He is without a post, and counted among the blocked, until he has another. */
+function release(block: Block, r: number): number {
+  let out = 0;
   KINDS.forEach((kind, k) => {
-    if (kind.learn > 0 || kind.staff === 0) return;
+    if (!isNeedless(k)) return;
+    const over = crewOf(block, r, k) - linesOf(block, r, k).run * staffOf(block, r, k, kind.staff);
+    if (over > 0) out += takeFrom(block, r, k, over).reduce((a, b) => a + b, 0);
+  });
+  return out;
+}
+/** Takes so many out of a trade, of all its groups and ages in proportion. Gives how many of each. */
+function takeFrom(block: Block, r: number, k: number, many: number): Float64Array {
+  const crew = Array.from({ length: C * 4 }, (_, i) => at(block, t.CREW, crewRow(r, k, Math.floor(i / 4), i % 4))), going = spread(Math.min(many, sum(crew, 'a trade')), crew);
+  going.forEach((n, i) => { if (n > 0) add(block, t.CREW, crewRow(r, k, Math.floor(i / 4), i % 4), -n); });
+  return going;
+}
+/** Posts that need no long learning. A service is staffed by its council at once, if need be from needless work and then from the offices; the others fill by and by. */
+function hire(block: Block, r: number): number {
+  let took = 0;
+  KINDS.forEach((kind, k) => {
+    if (kind.learn > 0 || kind.staff === 0 || endingOf(block, r, k) > 0) return;
     const posts = linesOf(block, r, k).run * staffOf(block, r, k, kind.staff), open = posts - crewOf(block, r, k), service = SERVICES.includes(k);
     if (open <= 0) return;
     // Who is called to a kitchen or a clinic comes at once where people trust their council. Where they do not, posts fill like any other.
-    const many = service && comeOf(block, r) === 1000 ? open : Math.min(open, Math.floor(posts * LEARN.hire / 1000)), left = many - enter(block, r, k, many, [0, 1, 2]);
-    if (!service || left <= 0 || comeOf(block, r) < 1000) return;
-    const crew = Array.from({ length: C * 4 }, (_, i) => at(block, t.CREW, crewRow(r, OFFICES, Math.floor(i / 4), i % 4)));
-    spread(Math.min(left, sum(crew, 'offices')), crew).forEach((n, i) => { if (n > 0) { add(block, t.CREW, crewRow(r, OFFICES, Math.floor(i / 4), i % 4), -n); add(block, t.CREW, crewRow(r, k, Math.floor(i / 4), i % 4), n); } });
+    const many = service && comeOf(block, r) === 1000 ? open : Math.min(open, Math.floor(posts * LEARN.hire / 1000)), came = enter(block, r, k, many, [0, 1, 2]);
+    let left = many - came;
+    took += came;
+    if (!service || comeOf(block, r) < 1000) return;
+    for (const from of [...KINDS.keys()].filter(isNeedless).concat(OFFICES)) {
+      if (left <= 0) return;
+      takeFrom(block, r, from, left).forEach((n, i) => { if (n > 0) { add(block, t.CREW, crewRow(r, k, Math.floor(i / 4), i % 4), n); left -= n; } });
+    }
   });
+  return took;
 }
 
 /** Moves persons of one group to another group or region: all ages in proportion, and their trades with them. */
@@ -526,8 +564,8 @@ function movers(game: Game, done: Done): void {
     put(block, t.MOVE[8]!, r, Math.min(at(block, t.MOVE[0]!, r), waits)); put(block, t.MOVE[0]!, r, waits);
   }
   const clinics = done.closing.asks.filter((a) => a.sys === 'W' && a.row === CLINICS);
-  // One in twenty who has no clinic cannot work in the next round (invented).
-  for (const r of regions) put(block, t.MOVE[9]!, r, Math.floor(Math.max(0, peopleOf(block, r) - Math.floor((clinics.find((a) => a.r === r)?.got ?? 0) * KINDS[CLINICS]!.serves! / ROUND_DAYS)) / 20));
+  // Of those without a clinic, one in so many cannot work in the next round.
+  for (const r of regions) put(block, t.MOVE[9]!, r, Math.floor(Math.max(0, peopleOf(block, r) - Math.floor((clinics.find((a) => a.r === r)?.got ?? 0) * KINDS[CLINICS]!.serves! / ROUND_DAYS)) / PEOPLE.sick));
 }
 
 /** Persons who die by a blow, out of the quarters in danger and their groups. */

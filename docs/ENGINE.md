@@ -10,7 +10,7 @@ of politics, habit and trust are invented. A figure without a mark inside a form
 
 ## The design in ten lines
 1. One world of 315 regions, 160 rounds of a quarter year, from 2030 to the end of 2069. One state, no second model for any screen or scenario.
-2. Twenty systems share 82 tables of whole numbers in one block of 12 MB. Each table has one writer. Everybody else sends it a message.
+2. Twenty systems share 82 tables of whole numbers in one block of 13 MB. Each table has one writer. Everybody else sends it a message.
 3. **Ask, grant, run, post.** All claims on scarce things are heard together. Only a complete, granted claim runs. Everything is booked once.
 4. A round has one closing turn and one opening turn, each worked whole. Between them lies the open play. Nothing is ever half done in a save.
 5. What is made in a round can be used in the next. Current is made inside the claim that uses it. A trip is paid for whole before it leaves.
@@ -55,11 +55,11 @@ spare parts, cloth and household goods, medicine, timber. Current is made and us
 
 **Kinds of works (35):** farm machinery, grain stores, kitchens, water and sewers, clinics, schools and creches, cloth and household, coal stations, oil and gas
 stations, sun and wind, firm clean stations, power stores, ore mines, coal pits, oil and gas wells, steel, cement, copper, fertiliser, machine building, parts and repair,
-plain chips, fine chips, medicine, rail shops, ports, computing halls, robot works, air works, pumps and drains, dykes and dams, forestry, technical workshops, builders, offices with shops and all other work. The last three came with the ground (section 8): who teaches a trade, who builds, and where most people of a city work must stand somewhere, or nobody travels to them. Each has a second way of working:
+plain chips, fine chips, medicine, rail shops, ports, computing halls, robot works, air works, pumps and drains, dykes and dams, forestry, technical workshops, builders, offices with shops and all other work that is needed, and four kinds that only profit needed: advertising and rival selling, speculation and insurance for profit, property dealing, private guards (section 9.1). Workshops, builders and offices came with the ground (section 8): who teaches a trade, who builds, and where most people of a city work must stand somewhere, or nobody travels to them. Each has a second way of working:
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 82 tables, 3,120,884 whole numbers, 12.48 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 82 tables, 3,265,470 whole numbers, 13.06 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
@@ -311,7 +311,7 @@ The class fixes who makes it when, who uses it when, what a refusal means and ho
 **The year's turn:** everyone grows a year older, the oldest row keeps its survivors, then the newborn enter age 0. Moving: each person who wishes asks for one place. Wishes are counted **before** homes are, then matched once with places that are empty and sound. Who found none waits, and the wait is evidence (goal 4). Four kinds: chosen, agreed (told four rounds before, a home ready), forced, held. Rates of birth and death must come from UN figures (not fetched; licence to check). *Sees:* families, and the names of a few.
 
 **H. Hours.** `adults x 16 hours x 60 x days = works + field + building + mending + home + care + journey + guard + learning + governing + rest`, to the minute. Granted minutes never pass 12 hours a day. Home and care are split between women and men by the habit of sharing. **The day** is all of them except learning, governing and rest. A freed minute goes once to rest, building, learning or governing. A question opens only when two uses want the same people.
-- *Is four hours possible?* Today about 243 minutes a person: 158 paid and on one's own land, 85 unpaid for cooking and cleaning (brief 19c). With 77 adults in 100 that is 5.3 hours an adult, **before child care**. Halve trade, finance, law and government (37), farm work (44) and cooking and cleaning (85): 160 minutes, or 208 for each adult. That leaves 32 for care of children and the old and for more teachers. **Tight, and possible without thinking machines.** A mean proves nothing about the longest day, so goal 1 looks at every group and trade.
+- *Is four hours possible?* Today about 243 minutes a person: 158 paid and on one's own land, 85 unpaid for cooking and cleaning (brief 19c). With 77 adults in 100 (78 in the UN's figures, section 13) that is 5.3 hours an adult, **before child care**. Halve trade, finance, law and government (37), farm work (44) and cooking and cleaning (85): 160 minutes, or 208 for each adult. That leaves 32 for care of children and the old and for more teachers. **Tight, and possible without thinking machines.** A mean proves nothing about the longest day, so goal 1 looks at every group and trade.
 
 *Sees:* one clock for women, one for men, and the hours since the last Congress.
 
@@ -560,7 +560,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 | **Blocked** | No way there | Has a trade, and no post with a free place within 90 minutes | The journeys, spread over the trades by number |
 | | No place for a child | Has no trade, and a child of 3 to 14 without a place in a creche or school needs somebody at home | One grown person for 3 such children (invented) |
 | | No training | Has no trade, and posts stand empty for want of one who knows it | Posts less crew, by trade |
-| | No post | All others: a trade whose works were stopped, closed or never ran, builders without a site, and who has no trade and is free | What is left |
+| | No post | Who was put out of work that ended, until he has another, and all others: a trade whose works were stopped, closed or never ran, builders without a site, and who has no trade and is free | What is left |
 | **Not looking** | Old | 65 and over, without a trade | `age` |
 | | Studying | 576 of 1,000 from 15 to 17, 284 of 1,000 from 18 to 23 | UDISE+ and AISHE 2021-22, **from memory, to check** |
 | | Ill | Who is sick at the closing | The sickness of the round |
@@ -569,7 +569,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 - **No act sets "not looking".** It follows from ages, the sick and the young children. Who is sent away from his post goes to "no post", and a test holds that this never helps the goal.
 - **One reason each:** the first in the order of the table. A creche moves people out of "no place for a child"; the blocked fall only by as many as then find a post, and the rest stand under "no post", where the next thing to build can be read.
 - **Care falls on women and men as the housework does** (`use`). The hours are counted there and only there; this table counts persons.
-- **A trade is laid down** at 65 and at death. Moving, or closing the works, does not end it, so nobody leaves the count by a new name.
+- **A trade is laid down** at 65, at death, and when work that only profit needed is ended. Moving, or closing other works, does not end it. Who lays it down stands under "no post" the same round, so nobody leaves the count by a new name.
 - **Fewer come where trust is low or the day is long.** That rule stood already: a longer day costs trust, and under 250 of trust fewer come. Nothing was added, or it would count twice.
 - **Works that wait** for steel or current do not block their people: they have a post. Nor do they shorten anybody's day, because the day is counted over those who really worked.
 - **Waiting for the season** is a group of its own, neither at work nor blocked. The fields call for so many of their hands as the work of the season fills on 25 days. In the Malwa 652,000 of them wait from January to March, and none from April to June. It counts against no goal, and the player sees it. Whether the country should have work for them in winter is a question for the game, not for this table.
@@ -582,26 +582,37 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 - Fields and sites are left out, because they call their hands by the day.
 - It costs more training, more handing over, and more riders. Six hours in the offices of Mumbai bring in over 200,000 people within six rounds.
 
-**Can everybody reach four hours? Not today, and the engine lets one trade cheat (worked out 2027-01-02).** For a person with work, 240 = paid minutes + way + a grown person's share of the work at home. At best, with a place in a kitchen, a creche and at a tap for everybody:
+**What offices are for, and which are not (integrator, 2027-01-02).** Eight in ten posts stood under "offices, shops and all other work", and nothing hung on them. Now they are two things.
+- **Needed:** sharing out goods, records, settling disputes, care of stock, running the councils, and the services no other kind names. The need is as much of it for each person as the place had on the first day. `council` holds how much was done. A tenth can be left undone (invented). Below that **kitchens and clinics can hand out only so much in the next round as was shared out and written down in this one**, and say so: "goods that come late: office work is left undone".
+- **Needed by profit alone:** advertising and rival selling 100, speculation and insurance for profit 45, property dealing 28, private guards 30, of a thousand of these posts. Together 203. Brief 19 section 3 gives trade, finance, law and government 37 of 60.6 minutes of such work, and lets a third of it go in five years, "abolition first". That the whole third is this work, and how it falls on the four, is invented. Small quarters have whole lines only, so villages have none.
+- **Ending it** is an act, trade by trade: `end`, with so many lines in every round. Each trade that is being ended is one more matter for the council. Its people lay the trade down and have the first call on every place that opens: another post in reach, a place at a teacher's side, or a post that a shorter shift of the needed work opens. Until then they are blocked, and `offices.putOut` counts them. Teachers are spent as in all training.
+- **Too fast costs trust:** 20 in every round in which more than 1 in 100 people still wait for such a place (invented). Half comes back when it is over, as with other causes.
+- **Its rooms** stay empty in their quarter, but for those of guards, who stand at other people's doors. Six lines of them make one estate of homes or one workshop, for a quarter of the goods and the work of a new one and on no new ground (all invented; the floor of an estate is brief 29's).
+- **Councils by themselves end nothing.** It is left to a seat.
+- Paperwork that machines can take follows later, by the rules for machines.
+
+**Can everybody reach four hours? Not today (worked out 2027-01-02, and again the same day with the right ages and offices that matter).** For a person with work, 240 = paid minutes + way + a grown person's share of the work at home. At best, with a place in a kitchen, a creche and at a tap for everybody:
 
 | Minutes a day | Plain shift | Three hours | Two hours |
 |---|---|---|---|
 | Paid, over the whole week | 411 | 154 | 102 |
 | Way: 24 one way, six days of seven | 41 | 41 | 41 |
-| At home, shared equally between women and men | 79 | 79 | 79 |
-| **Together** | **531** | **274** | **222** |
-| The same for a woman while men do a ninth of it, as at the opening | 592 | 335 | 283 |
+| At home, shared equally between women and men | 64 | 64 | 64 |
+| **Together** | **516** | **259** | **207** |
+| The same for a woman while men do a ninth of it, as at the opening | 565 | 308 | 256 |
 
-So only a shift of two hours fits, and only after the work at home is shared. Two trades in Faridabad, where 1,233,000 people work or would:
-| | Clinics | Machine building | All trades but fields and sites |
-|---|---|---|---|
-| Posts in plain shifts that the place needs | 21,000 for everybody | 48,000 that stand | about 702,000 |
-| The same in shifts of two hours | 90,000 | 205,000 | about 3,000,000 |
-| Who can fill them | 69,000 more to train | 157,000 more to train | 1,233,000 |
+So only a shift of two hours fits, and only after the work at home is shared. The shortest shift that fills every post, if everybody who works or would work has one:
 
-One trade can get there by training. All together cannot: the work that is there would have to fall by about 59 in 100 in Faridabad and 67 in Mumbai. Without that, the shortest shift that fills every post is about 4.6 hours there and 5.8 in Mumbai, which makes a day of about 360 and 420 minutes. Better tools save a fifth and drafts at most 8 in 100 of office work. **So the short day cannot be honestly won with what the engine has now, and the goal is not softened for it.**
-- **The cheat.** Eight in ten posts are offices, shops and "all other work", and nothing in the engine depends on them. Put on two hours with six in ten posts empty, they lose nothing anybody notices. Until that work has an effect, a win on the short day would prove nothing.
-- **What is missing:** what office and shop work is for, and how much of it a planned economy no longer needs. Brief 19c counts 37 minutes a person in trade, finance and government, and section 5 H asks to halve them. And means to shorten the housework that is left: cleaning, and care for children under 3.
+| | Faridabad | Mumbai |
+|---|---|---|
+| People who work or would | 1,400,000 | 11,050,000 |
+| Posts in plain shifts | 702,000 | 6,980,000 |
+| Shortest shift, and the day it makes | 4.1 hours, 316 minutes | 5.1 hours, 368 minutes |
+| With needless work ended | 3.7 hours, 292 minutes | 4.3 hours, 328 minutes |
+
+Two hours would need the work itself to fall by about 53 in 100 in Faridabad and 63 in Mumbai. Needless work is 11 and 16 in 100 of it. Better tools save a fifth and drafts at most 8 in 100 of office work. **So the short day cannot be honestly won in these four places in four years, and the goal is not softened for it.** It belongs to the forty years of the campaign (integrator, 2027-01-02).
+- **The cheat is closed.** Offices on two hours with most posts empty once lost nothing anybody noticed. Now three in four of the people of Mumbai who had a clinic lose it in the next round: 15.6 million are without care in place of 7.2 (seed 9, second round, by order).
+- **What is still missing:** means to shorten the housework that is left: cleaning, and care for children under 3.
 
 The 60 minutes, the 1 in 100 and the 1 in 10 are invented. Nobody has to invent a recall to prove that one is possible. Counts that run through the year (turns, proposals) are judged in its fourth quarter.
 
@@ -939,7 +950,14 @@ Played by scripts on seeds 9 to 24, which the scripts were not tuned on. Means a
 - **Where posts stay empty:** 330,000 in Colaba and Fort, 71,000 in Girgaon and Dongri.
 - **The 503,000 posts of Colaba and Fort are invented.** I looked for posts by ward and found none to read; the Sixth Economic Census and the transport study of the region should have them. I would replace the offices of all sixteen quarters by such a count, and not move only these. Until then they stand as they were.
 
-**The plans, with the lines mended twice and everybody counted** (commit 103d860, seeds 9 to 24, means at the end of round 16, all four places). Two figures are read together: the day of who has work (his work and way, and a grown person's share of the work at home), and who would work and is blocked. No plan is ranked by one of them alone.
+**Ages, and why the blocked grow (2027-01-02).** The table of ages was invented "near India 2030, from memory" and was wrong: 32 children under 15 in 100 people, and 68 adults. The UN has 22 and 78 (World Population Prospects 2024, medium variant, India 2030, by five years of age; read through populationpyramid.net). It stands in `PEOPLE.ages` now, and births follow it: the children of 0 to 4, over five years, for each woman of 15 to 49. That is 56 for a thousand a year, where 68 stood. The opening also had a whole year of babies too many, and nobody was ill in the first round. Both are mended.
+- **The first round now** (seed 9, all four places): 27,260,000 people, 21,454,000 adults. 8,050,000 work, 128,000 wait for the season, **8,203,000 are blocked** (7,414,000 no post, 591,000 no way, 198,000 no place for a child), and 5,073,000 are not looking. Before the mend the blocked were 6,293,000. They rose because there are 3 million more adults, and the posts are the same.
+- **Why they grow under councils alone,** first round to thirteenth, the same season: 664,000 more adults, 223,000 fewer ill, 270,000 more who are over 65. Posts grew by 139,000. So the blocked grew by 530,000. **It is young people coming of age faster than posts open,** and not creches or trust. Children without a place hold back fewer, 198,000 and then 71,000. A plan has to open about 180,000 posts a year in these places only to stand still.
+- **Women at home.** That every woman without a trade would work if she could, unless she is old, ill, studying or with a small child by choice, is **invented**. 6,064,000 of the blocked are such women. If half of them would, the blocked of the first round are 5.2 million and not 8.2. The nearest source asks another question: of women who kept house, about 31 in 100 said yes to work brought to their home (NSS 68th round, 2011-12), and nobody offered them a creche.
+- **The posts are probably too few.** With us 38 of 100 adults work. In India 58 of 100 over 15 do (Periodic Labour Force Survey 2023-24), 49 in towns and 62 in the country, which counts family work on the farm and at the stall. Our lines of offices, shops and works are invented by quarter. Nothing was changed for it; it is the integrator's to decide.
+- **Known:** everybody grows a year older at once, in the first quarter of a year, so the children under 3 step up through the year and fall at its turn.
+
+**The plans before the ages were mended and offices mattered** (commit 103d860, seeds 9 to 24, means at the end of round 16, all four places). Two figures are read together: the day of who has work (his work and way, and a grown person's share of the work at home), and who would work and is blocked. No plan is ranked by one of them alone.
 
 | Plan | Day of who works, minutes | Blocked | No way there | No place for a child | No post | At work | Ride crushed | Over 30 min | No clinic, poor homes, in 100 | Trust | Seeds with hunger |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -954,9 +972,9 @@ Played by scripts on seeds 9 to 24, which the scripts were not tuned on. Means a
 | Ordered about | 600 | 6,791,000 | 492,000 | 1,004,000 | 5,276,000 | 7,579,000 | 1,278,000 | 1,911,000, 26.2 in 100 | 34, 41 | 1 | 8 of 16 |
 
 About 761,000 farm hands wait for the season in every plan, because round 16 is the first quarter of a year. Fewer than 1,000 people in any plan but "ordered about" are blocked for want of training.
-- **No plan lowers the number of blocked people much.** 6.3 million would work and are kept from it in the first round, and 6.1 to 6.9 million at the end. Why it grows under most plans has not been taken apart. Works far out has the fewest, 6,100,000, with the longest ways and the longest day, because it builds 160 lines of offices at a time; near each other with offices on six hours has 6,164,000 and short ways. So nothing the scripts play comes near the goal.
+- **No plan lowers the number of blocked people much.** 6.3 million would work and are kept from it in the first round, and 6.1 to 6.9 million at the end. Why it grows is told above. Works far out has the fewest, 6,100,000, with the longest ways and the longest day, because it builds 160 lines of offices at a time; near each other with offices on six hours has 6,164,000 and short ways. So nothing the scripts play comes near the goal.
 - **Kitchens first has the shortest day and not the fewest blocked:** 16 minutes under councils alone (11.6 to 19.7 by seed), and as many blocked. Near each other is 9 under (5.7 to 9.5), with 370,000 fewer blocked and hardly anybody crushed.
-- **Six hours in the offices** take another 16 and 17 minutes off the day (8.6 to 19.3, and 16.2 to 17.6) and bring 230,000 and 350,000 people out of the blocked. Part of it is the cheat named in 9.1: posts in offices that stay empty hurt nobody.
+- **Six hours in the offices** take another 16 and 17 minutes off the day (8.6 to 19.3, and 16.2 to 17.6) and bring 230,000 and 350,000 people out of the blocked. Part of it was the cheat that 9.1 has closed since: posts in offices that stayed empty hurt nobody.
 - **The ways.** Near each other brings the persons over 30 minutes down by 24 in 100 against the first round, and their share by 30 in 100.
 - **Before this count** the same table showed only people with a trade and no post in reach, 522,000 in the first round. That number was too small by twelve times.
 

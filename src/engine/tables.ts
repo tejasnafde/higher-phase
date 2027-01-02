@@ -17,9 +17,9 @@ export const LOT = { running: c('lot', 'lines running'), shut: c('lot', 'lines s
 export const PROJECT = {
   region: c('project', 'region'), kind: c('project', 'kind'), lines: c('project', 'lines'), stage: c('project', 'stage'), due: c('project', 'due'), state: c('project', 'state'), quarter: c('project', 'quarter'), other: c('project', 'other quarter'),
   begun: c('project', 'begun in round'), earliest: c('project', 'earliest round it can open'), held: c('project', 'what held it back'), missing: c('project', 'what was missing'), by: c('project', 'asked by, a seat and one'),
-  goods: cols('project', 'goods brought'), done: c('project', 'minutes done'), needed: c('project', 'minutes needed'),
+  goods: cols('project', 'goods brought'), done: c('project', 'minutes done'), needed: c('project', 'minutes needed'), rooms: c('project', 'empty rooms it is made in'),
 };
-export const QUARTER = { kind: c('quarter', 'town, country or none'), east: c('quarter', 'east, in cells'), north: c('quarter', 'north, in cells'), name: c('quarter', 'its own name, or built since'), places: cols('quarter', 'places in sound, poor, endangered homes') };
+export const QUARTER = { kind: c('quarter', 'town, country or none'), east: c('quarter', 'east, in cells'), north: c('quarter', 'north, in cells'), name: c('quarter', 'its own name, or built since'), places: cols('quarter', 'places in sound, poor, endangered homes'), rooms: c('quarter', 'rooms that stand empty, in lines of offices') };
 export const STANDING = c('standing', 'lines that stand here'), LIVING = c('living', 'persons at home in this quarter');
 export const LINE = { kind: c('localLine', 'road, bus or rail'), a: c('localLine', 'from quarter'), b: c('localLine', 'to quarter'), metres: c('localLine', 'metres'), places: c('localLine', 'places an hour'), railways: c('localLine', 'railways that run on it, as bits') };
 export const PLOT = { region: c('plot', 'region'), kind: c('plot', 'kind'), quarter: c('plot', 'quarter'), east: c('plot', 'east'), north: c('plot', 'north'), wide: c('plot', 'cells wide'), deep: c('plot', 'cells deep'), project: c('plot', 'its project, and one'), state: c('plot', 'state') };
@@ -37,13 +37,13 @@ export const TRACK = { paths: c('track', 'paths a round'), repair: c('track', 'r
 export const WANT = { kg: c('want', 'still wanted, kg'), offered: c('want', 'still offered, kg') };
 export const AGE = c('age', 'persons at home here, each once'), HOME = cols('home', 'persons in sound, poor, endangered homes, and empty places');
 export const CREW = c('crew', 'persons by their one main trade'), STUDY = c('study', 'minutes learnt toward the next crews');
-export const MOVE = cols('move', 'persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick'), LIVES = cols('move', 'born, died this round'), REST = cols('peopleRest', 'remainders of births, deaths, sickness');
+export const MOVE = cols('move', 'persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick'), LIVES = cols('move', 'born, died this round'), PUT_OUT = c('move', 'put out of work that ended, and not yet placed'), REST = cols('peopleRest', 'remainders of births, deaths, sickness');
 export const USE = cols('use', 'minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest'), BASE = cols('base', 'minutes a day at the opening of the game, the year, the plan period');
 export const UNSERVED = { food: cols('unserved', 'persons without food in month 1, 2, 3'), rest: cols('unserved', 'home, water, light and heat, care, school and creche, household goods, journey') };
 export const CHOICE = { value: c('choice', 'value'), round: c('choice', 'round of the last change'), cause: c('choice', 'cause') };
-export const COUNCILS = { tasks: c('council', 'tasks open'), each: c('council', 'minutes each'), people: c('council', 'settled by the people'), office: c('council', 'settled by an office'), step: c('council', 'step of hardening'), checks: c('council', 'seven checks as bits'), captured: c('council', 'captured'), quiet: c('council', 'quiet rounds') };
+export const COUNCILS = { tasks: c('council', 'tasks open'), each: c('council', 'minutes each'), people: c('council', 'settled by the people'), office: c('council', 'settled by an office'), step: c('council', 'step of hardening'), checks: c('council', 'seven checks as bits'), captured: c('council', 'captured'), quiet: c('council', 'quiet rounds'), work: c('council', 'office work done, in thousandths of what is needed') };
 export const TURN = { had: c('turn', 'people who had a turn with a vote this year, each once'), sitting: c('turn', 'people sitting now'), made: c('turn', 'proposals made'), decided: c('turn', 'decided'), shut: c('turn', 'rounds recall was shut') };
-export const BOOKS = { stock: cols('books', 'stock of 16 goods'), lines: cols('books', 'lines of 35 kinds'), slow: cols('books', 'soil, wells, cover'), round: c('books', 'round they are of') };
+export const BOOKS = { stock: cols('books', 'stock of 16 goods'), lines: cols('books', 'lines of 39 kinds'), slow: cols('books', 'soil, wells, cover'), round: c('books', 'round they are of') };
 export const TRUSTS = c('trust', "in the council's word"), LOSS = { taken: c('loss', 'taken and not given back'), round: c('loss', 'round'), act: c('loss', 'act that did it') };
 export const MEETING = { about: c('meeting', 'about which live act'), missing: c('meeting', 'what was missing'), due: c('meeting', 'due'), before: c('meeting', 'longest day before'), came: c('meeting', 'persons who came'), state: c('meeting', 'state') };
 export const HABITS = { step: c('habit', 'step'), since: c('habit', 'since'), said: c('habit', 'what is said') }, QUESTION = { habit: c('question', 'habit'), means: c('question', 'means'), due: c('question', 'due'), state: c('question', 'state') };
@@ -64,8 +64,8 @@ export const lotRow = (r: number, kind: number, place: number): number => (r * W
 export const standRow = (r: number, q: number, kind: number): number => (r * Q + q) * W + kind;
 export const crewRow = (r: number, kind: number, g: number, band: number): number => ((r * W + kind) * C + g) * 4 + band;
 
-/** Rows of `choice`: how each kind of works runs, and then what the district trains for. */
-export const RUNS = 0, TRAIN_KIND = 36, TRAIN_MANY = 37, CONSENT = 38;
+/** Rows of `choice`: how each kind of works runs, how many lines a round end of each that is needed no longer, and then what the district trains for. */
+export const RUNS = 0, ENDING = 39, TRAIN_KIND = 43, TRAIN_MANY = 44, CONSENT = 45;
 export const RUN_PLAIN = 0, RUN_STOPPED = 1, RUN_AGREED = 2, RUN_ORDERED = 3;
 /** From here on a shorter shift: two for each number of hours under the plain shift, the even one agreed and the odd one ordered. */
 export const RUN_SHORT = 4;

@@ -2,7 +2,7 @@
 // once more of the same tables, to learn what each region will want to have.
 import { at, type Block } from './block';
 import {
-  BUILD, BUILDERS, CLINICS, COAL_PITS, COAL_STATION, COUNCIL, CROP_LIST, DAY, FARMING, FIRM, GAS_STATION, isLineOf, KINDS, KITCHENS, LAND, LEARN, NEED, OFFICE, OFFICES, OIL_WELLS, OTHER, type Other, PARTS_WORKS,
+  BUILD, BUILDERS, CLINICS, COAL_PITS, COAL_STATION, COUNCIL, CROP_LIST, DAY, FARMING, FIRM, GAS_STATION, isLineOf, isNeedless, KINDS, KITCHENS, LAND, LEARN, NEED, OFFICE, OFFICES, OIL_WELLS, OTHER, type Other, PARTS_WORKS,
   REACTION, SCHOOLS, TRIP, WATERWORKS, WAYS, WORKSHOPS,
 } from './data';
 import type { Claim, Pair } from './grant';
@@ -20,9 +20,9 @@ const { C } = t;
 /** Uses of an hour, in the order of the table `use`. */
 export const WORKS = 0, FIELD = 1, BUILDING = 2, MENDING = 3, HOME = 4, CARE = 5, JOURNEY = 6, GUARD = 7, LEARNING = 8, GOVERNING = 9, REST = 10;
 /** What held something back, beside the 38 things and the full yard (39): numbers of `ran` and `project`. */
-export const NO_HANDS = 40, NO_REACH = 41, NO_BUILDERS = 42, STOPPED = 43, WORN = 44, NO_TIME = 45, STAYS_AWAY = 46;
+export const NO_HANDS = 40, NO_REACH = 41, NO_BUILDERS = 42, STOPPED = 43, WORN = 44, NO_TIME = 45, STAYS_AWAY = 46, LATE = 47;
 export const HELD: Readonly<Record<number, string>> = {
-  [NO_HANDS]: 'people in this trade', [NO_REACH]: 'people who can get here in time', [NO_BUILDERS]: 'builders', [STOPPED]: 'the council has stopped it', [WORN]: 'parts: the lines are worn out', [NO_TIME]: 'it takes its rounds', [STAYS_AWAY]: 'trust: people stay away from work',
+  [NO_HANDS]: 'people in this trade', [NO_REACH]: 'people who can get here in time', [NO_BUILDERS]: 'builders', [STOPPED]: 'the council has stopped it', [WORN]: 'parts: the lines are worn out', [NO_TIME]: 'it takes its rounds', [STAYS_AWAY]: 'trust: people stay away from work', [LATE]: 'goods that come late: office work is left undone',
 };
 const CLOTH = 13, FERTILISER = 2, CHILDREN = 100;
 
@@ -87,6 +87,8 @@ export function shiftOf(block: Block, r: number, kind: number): number {
   const run = at(block, CHOICE.value, r * t.O + kind);
   return run < RUN_SHORT ? DAY.shift : DAY.shift - ((run - RUN_SHORT) >> 1) - 1;
 }
+/** Lines of a needless kind that end in a round, as its council has decided. */
+export const endingOf = (block: Block, r: number, kind: number): number => (isNeedless(kind) ? at(block, CHOICE.value, r * t.O + t.ENDING + kind - OFFICES - 1) : 0);
 /** What somebody in such a shift is paid for, minutes a day over the whole week. */
 export const paidIn = (hours: number): number => Math.floor(hours * 60 * DAY.workDays[0]! / DAY.workDays[1]!);
 /** Who staffs one line that runs its usual hours: more when shifts are shorter, and every shift hands over once. */
@@ -173,6 +175,7 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
   const total = (by: Float64Array): number => by.reduce((a, b) => a + b, 0), filled = total(ways.filled);
   // Who rides crushed needs time to get over it. In thousandths of a minute each way for everybody who travels, because a crowd is not told apart by trade.
   const tired = filled === 0 ? 0 : Math.floor(WAYS.tired * 1000 * total(ways.crushed) / filled);
+  const onTime = Math.min(1000, Math.floor(at(block, t.COUNCILS.work, r) * 1000 / (1000 - OFFICE.slack)));
   const services: Partial<Record<number, Ask>> = {};
   const needOf: Partial<Record<number, number>> = { [KITCHENS]: people, [WATERWORKS]: people, [CLINICS]: people, [SCHOOLS]: children(block, r) };
   KINDS.forEach((kind, k) => {
@@ -198,8 +201,10 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
       if (ways.filled[q]! > 0) minutes += here * Math.floor(ways.minutes[q]! * 1000 / ways.filled[q]!);
     }
     // Output follows who can fill the posts: of the hands there are, those who live where they can get there in time.
-    const there = all === 0 ? 0 : hired - Math.floor(hired * Math.floor(beyond / all) / 1_000_000), units = Math.min(wanted, there);
-    const held = wanted === 0 || units >= wanted ? (choice === RUN_STOPPED ? { why: STOPPED, much: run, where: 0 } : run === 0 ? { why: WORN, much: still, where: 0 } : null)
+    const there = all === 0 ? 0 : hired - Math.floor(hired * Math.floor(beyond / all) / 1_000_000), able = Math.min(wanted, there);
+    // What a kitchen cooks and a clinic gives out must be shared out, written down and fetched first. Where that was left undone, it comes a round later.
+    const units = k === KITCHENS || k === CLINICS ? Math.min(able, Math.floor(run * ROUND_DAYS * onTime / 1000)) : able;
+    const held = units < able ? { why: LATE, much: Math.floor((able - units) * kind.serves! / ROUND_DAYS), where: 0 } : wanted === 0 || units >= wanted ? (choice === RUN_STOPPED ? { why: STOPPED, much: run, where: 0 } : run === 0 ? { why: WORN, much: still, where: 0 } : null)
       : hired - there > wanted - hired ? { why: NO_REACH, much: Math.floor((wanted - there) * staff / ROUND_DAYS), where: worst + 1 } : { why: noHands, much: Math.floor((wanted - byHands) * staff / ROUND_DAYS), where: 0 };
     const oneWay = all === 0 ? 0 : Math.floor(minutes / all) + tired, way = Math.floor(staff * oneWay * 2 * DAY.workDays[0]! / (1000 * DAY.workDays[1]!));
     const trade = crew.reduce((a, b) => a + b, 0), placed = Math.min(trade, (run + still) * staff), arrive = all === 0 ? 0 : placed - Math.floor(placed * Math.floor(beyond / all) / 1_000_000);
@@ -293,13 +298,13 @@ export const children = (block: Block, r: number): number => ageSum(block, r, NE
 
 export const nameOf = (kind: number): string => KINDS[kind]?.name ?? (OTHER as unknown as Record<number, Other>)[kind]?.name ?? 'nothing';
 /** What a whole site takes: kg of the four goods, and the fewest rounds. Lines of way go by the kilometre, tools by ten lines. */
-export function takesOf(kind: number, lines: number, metres: number): { kg: number[]; rounds: number; minutes: number } {
+export function takesOf(kind: number, lines: number, metres: number, inRooms = false): { kg: number[]; rounds: number; minutes: number } {
   const { site, rounds } = KINDS[kind] ?? (OTHER as unknown as Record<number, Other>)[kind]!;
-  const kg = site.map((tonnes) => (isLineOf(kind) ? Math.floor(tonnes * lines * metres / 100) * 100 : tonnes * 1000 * lines));
+  const kg = site.map((tonnes) => (isLineOf(kind) ? Math.floor(tonnes * lines * metres / 100) * 100 : tonnes * (inRooms ? OFFICE.refit : 1000) * lines));
   return { kg, rounds, minutes: Math.floor(Math.max(BUILD.least, kg[0]! * BUILD.minutes) / 100) * 100 };
 }
 /** The same for a project that stands in its row. `due` keeps the metres of a way. */
-export const siteOf = (block: Block, row: number): ReturnType<typeof takesOf> => takesOf(at(block, PROJECT.kind, row), at(block, PROJECT.lines, row), at(block, PROJECT.due, row));
+export const siteOf = (block: Block, row: number): ReturnType<typeof takesOf> => takesOf(at(block, PROJECT.kind, row), at(block, PROJECT.lines, row), at(block, PROJECT.due, row), at(block, PROJECT.rooms, row) > 0);
 /** Live sites of a region, the oldest first. */
 export function sitesOf(block: Block, r: number): number[] {
   const rows: number[] = [], { low, rows: many } = PROJECT.state;
@@ -312,5 +317,7 @@ export function tasksOf({ block }: Game, r: number): number {
   KINDS.forEach((kind, k) => { if (kind.staff > 0 && linesOf(block, r, k).run > 0) works++; });
   let orders = 0;
   for (let k = 0; k < W; k++) if (at(block, CHOICE.value, r * t.O + k) > RUN_STOPPED) orders++;
+  // So is work that is being ended, trade by trade.
+  for (let k = 0; k < W; k++) if (endingOf(block, r, k) > 0) orders++;
   return COUNCIL.tasks + sitesOf(block, r).length + orders + Math.floor(works / 10) + (at(block, t.MEETING.state, r) > 0 ? 1 : 0);
 }

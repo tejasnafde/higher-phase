@@ -4,7 +4,7 @@ import { type Ask, tasksOf } from './asks';
 import { add, at, col, freeRow, put } from './block';
 import { BUILD, COUNCIL, DAY, EVENTS, GRAIN_STORES, HABIT, HOMES, isLineOf, KINDS, KITCHENS, LAND, OFFICE, OFFICES, REACTION, TRUST } from './data';
 import { placesOn, roomOnLine } from './journey';
-import { aged, linesOf, meanTrust, regionsOf, ROUND_DAYS } from './life';
+import { aged, linesOf, meanTrust, officesAtFirst, regionsOf, ROUND_DAYS } from './life';
 import { AGREED, DECLINED, OFFERED, SETTLED } from './pledge';
 import { kind } from './post';
 import { settingOf } from './settings';
@@ -28,8 +28,8 @@ const FLOOD = 11, HEAT = 12, SLIDE = 13, BREAK = 14, DRY = 15, LATE = 16;
 /** Rows of `hit`. */
 export const HIT_FLOOD = 0, HIT_HEAT = 1, HIT_DRY = 2;
 /** Causes of `loss`, by number. */
-export const CAUSES = ['a promise broken', 'an emergency power', 'work that was ordered', 'a longer day', 'people went without', 'a long or crushed way to work', 'persons held or killed', 'a case not heard'] as const;
-const BROKEN = 0, POWERS = 1, ORDERED = 2, LONGER = 3, WITHOUT = 4, LONG_WAY = 5;
+export const CAUSES = ['a promise broken', 'an emergency power', 'work that was ordered', 'a longer day', 'people went without', 'a long or crushed way to work', 'persons held or killed', 'work that ended before there was other work'] as const;
+const BROKEN = 0, POWERS = 1, ORDERED = 2, LONGER = 3, WITHOUT = 4, LONG_WAY = 5, PUT_OUT = 7;
 
 // ---- Events
 
@@ -121,6 +121,9 @@ export function councilsOf(game: Game, done: Done): void {
     const ask = askOf(done, r, 'council tasks'), tasks = tasksOf(game, r), settled = Math.min(tasks, ask?.got ?? 0), office = tasks - settled;
     put(block, COUNCILS.tasks, r, tasks); put(block, COUNCILS.people, r, settled); put(block, COUNCILS.office, r, office);
     put(block, COUNCILS.each, r, ask?.work ? ask.work.reduce((a, b) => a + b, 0) : 0);
+    // Office work that was done, against what is needed: as much for each person as on the first day.
+    const needed = Math.floor(officesAtFirst(world.life!.places[r]!) * ROUND_DAYS * peopleOf(block, r) / world.regions[r]!.people), did = done.closing.asks.find((a) => a.r === r && a.sys === 'W' && a.row === OFFICES)?.got ?? 0;
+    put(block, COUNCILS.work, r, needed === 0 ? 1000 : Math.min(1000, Math.floor(did * 1000 / needed)));
     const checks = at(block, COUNCILS.checks, r), missing = [0, 1, 2, 3, 4, 5, 6].filter((i) => ((checks >> i) & 1) === 0).length, step = at(block, COUNCILS.step, r);
     put(block, COUNCILS.step, r, office > settled && missing > 2 ? Math.min(5, step + 1) : Math.max(0, step - 1));
     put(block, COUNCILS.captured, r, at(block, COUNCILS.step, r) >= 5 ? 1 : 0);
@@ -262,6 +265,7 @@ export function trustOf(game: Game, done: Done): void {
       const lost: [number, number][] = [
         [BROKEN, ((kept.get(r * 2 + 1) ?? 0) > 0 || broke ? TRUST.broken : 0)], [POWERS, held.has(r) ? TRUST.power : 0], [ORDERED, orders > 0 ? TRUST.order + TRUST.shift : 0],
         [LONGER, !met && days[g]! > at(block, t.BASE[1]!, row) + TRUST.longerBy ? TRUST.longer : 0], [WITHOUT, hungry[row]! * 100 > people ? TRUST.without : 0],
+        [PUT_OUT, at(block, t.PUT_OUT, r) * 100 > peopleOf(block, r) ? TRUST.putOut : 0],
         [LONG_WAY, at(block, LOSS.round, row * 8 + LONG_WAY) !== round ? (over * 10 > work ? TRUST.journey : 0) + (crushed * 10 > work ? TRUST.crushed : 0) : 0],
       ];
       let down = 0, up = ((kept.get(r * 2) ?? 0) > 0 ? TRUST.kept : 0) + Math.min(TRUST.inUse, Math.floor(TRUST.inUse * TRUST.heard * reached[r]! / peopleOf(block, r))) + (done_ && longest <= at(block, MEETING.before, r) ? TRUST.word : 0) + (argued.includes(r) ? TRUST.kept : 0);
@@ -269,7 +273,7 @@ export function trustOf(game: Game, done: Done): void {
       for (const [cause, n] of lost) {
         const place = row * 8 + cause, before = at(block, LOSS.taken, place);
         // Each cause is charged while it is new, or goes on for orders and hunger. When it has ended, half of what it took comes back once.
-        const now = before === 0 || cause === POWERS || cause === ORDERED || cause === WITHOUT ? n : 0;
+        const now = before === 0 || cause === POWERS || cause === ORDERED || cause === WITHOUT || cause === PUT_OUT ? n : 0;
         if (n === 0 && before > 0) { up += Math.floor(before / 2); put(block, LOSS.taken, place, 0); continue; }
         if (now === 0) continue;
         down += now;

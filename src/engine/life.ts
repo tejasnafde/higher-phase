@@ -1,7 +1,7 @@
 // A world with all twenty systems: its fixed data by region, its opening, and what passes with each round. A world without `life` has only the rows that
 // are set by hand, which the tests of the frame use.
 import { at, type Block, col, cols, put } from './block';
-import { BUS, COAL_STATION, EVENTS, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS, WAYS } from './data';
+import { BUS, CLINICS, COAL_STATION, EVENTS, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, isNeedless, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS, OFFICES, WAYS } from './data';
 import type { Ground } from './ground';
 import { metresOfLine, placesOn } from './journey';
 import * as t from './tables';
@@ -15,8 +15,8 @@ const PAST = cols('past', 'millionths at the opening and the last six year ends'
 export const ROUND_DAYS = 90;
 
 export type KindKey = 'farmMachinery' | 'grainStores' | 'kitchens' | 'water' | 'clinics' | 'schools' | 'cloth' | 'machines' | 'partsWorks' | 'medicine' | 'railShops' | 'ports' | 'builders' | 'offices' | 'workshops' | 'coalPits' | 'steel' | 'cement' | 'fertiliser' | 'copper' | 'oreMines' | 'oilWells' | 'plainChips' | 'fineChips' | 'halls' | 'robotWorks' | 'airWorks' | 'pumps' | 'dykes' | 'forestry';
-/** The kinds in the order of the data file, by the short names the data uses. */
-export const KEYS = ['farmMachinery', 'grainStores', 'kitchens', 'water', 'clinics', 'schools', 'cloth', 'coalStation', 'gasStation', 'sun', 'firm', 'powerStores', 'oreMines', 'coalPits', 'oilWells', 'steel', 'cement', 'copper', 'fertiliser', 'machines', 'partsWorks', 'plainChips', 'fineChips', 'medicine', 'railShops', 'ports', 'halls', 'robotWorks', 'airWorks', 'pumps', 'dykes', 'forestry', 'workshops', 'builders', 'offices'] as const;
+/** The kinds in the order of the data file, by the short names the data uses. A place names its offices whole, and the last four are cut from them. */
+export const KEYS = ['farmMachinery', 'grainStores', 'kitchens', 'water', 'clinics', 'schools', 'cloth', 'coalStation', 'gasStation', 'sun', 'firm', 'powerStores', 'oreMines', 'coalPits', 'oilWells', 'steel', 'cement', 'copper', 'fertiliser', 'machines', 'partsWorks', 'plainChips', 'fineChips', 'medicine', 'railShops', 'ports', 'halls', 'robotWorks', 'airWorks', 'pumps', 'dykes', 'forestry', 'workshops', 'builders', 'offices', 'rivalSelling', 'speculation', 'dealing', 'guards'] as const;
 
 export interface QuarterData {
   name: string;
@@ -165,16 +165,17 @@ export function meanTrust(block: Block, r: number): number {
 export const comeOf = (block: Block, r: number): number => 1000 - Math.floor(Math.max(0, TRUST.holdUnder - meanTrust(block, r)) * TRUST.come / 1000);
 export const regionsOf = (world: World): number[] => world.regions.map((_, r) => r);
 
+/** Lines of the four kinds of needless work in a quarter at the opening, and of the offices that are needed. */
+const needlessOf = (q: QuarterData): number[] => (OFFICE.needless as readonly number[]).map((share) => Math.floor((q.works.offices ?? 0) * share / 1000));
+const neededOf = (q: QuarterData): number => (q.works.offices ?? 0) - needlessOf(q).reduce((a, b) => a + b, 0);
+/** Lines of needed offices that a region opened with. Its need grows and falls from there with its people. */
+export const officesAtFirst = (place: PlaceData): number => place.quarters.reduce((n, q) => n + neededOf(q), 0);
 /** Fills the tables of a living world. */
 export function openLife(block: Block, world: World): void {
   const { life } = world;
   if (!life) return;
-  const age = PEOPLE.ages as readonly number[], weight = Float64Array.from({ length: A }, (_, year) => {
-    let i = 0;
-    while (age[i + 2]! <= year) i += 2;
-    const [a, x, b, y] = [age[i]!, age[i + 1]!, age[i + 2]!, age[i + 3]!];
-    return Math.floor(((x * (b - year) + y * (year - a)) * 100) / (b - a)) + 1;
-  });
+  // Age 0 holds those born since the year turned (systems.ts): on the first day those of one quarter, and everybody else stands one further on.
+  const weight = Float64Array.from({ length: A }, (_, year) => (year === 0 ? Math.floor((PEOPLE.ages as readonly number[])[0]! / 4) : (PEOPLE.ages as readonly number[])[Math.floor((year - 1) / 5)]!));
   life.places.forEach((place, r) => {
     const size = [0, 0], posts: number[][] = KINDS.map(() => [0, 0]);
     place.quarters.forEach((q, i) => {
@@ -184,8 +185,9 @@ export function openLife(block: Block, world: World): void {
       [soundOf(q), poor, endangered].forEach((n, c) => put(block, t.QUARTER.places[c]!, row, n));
       put(block, t.LIVING, row, q.people);
       size[q.kind === 'town' ? 0 : 1]! += q.people;
-      KEYS.forEach((key, kind) => {
-        const lines = key === 'coalStation' && i === 0 ? place.stations[0] : key === 'sun' && i === 0 ? place.stations[1] : (q.works as Record<string, number | undefined>)[key] ?? 0;
+      const needless = needlessOf(q);
+      KINDS.forEach((_, kind) => {
+        const key = KEYS[kind], lines = isNeedless(kind) ? needless[kind - OFFICES - 1]! : key === 'coalStation' && i === 0 ? place.stations[0] : key === 'sun' && i === 0 ? place.stations[1] : (kind === OFFICES ? neededOf(q) : (q.works as Record<string, number | undefined>)[key!]) ?? 0;
         if (lines === 0) return;
         put(block, t.STANDING, standRow(r, i, kind), lines);
         const lot = lotRow(r, kind, 0);
@@ -234,9 +236,11 @@ export function openLife(block: Block, world: World): void {
     put(block, t.BAND.core, r, scale(Math.floor(world.regions[r]!.people * REACTION.core / 1_000_000), world.settings.reaction)); put(block, t.BAND.arms, r, scale(Math.floor(world.regions[r]!.people * REACTION.core / 1_000_000), world.settings.reaction));
     put(block, t.BAND.stores, r, REACTION.stores);
     // Recall, rotation, open books, an end date on every power, and a court that no office appoints. Inspection and the district's own arms are still missing.
-    put(block, t.COUNCILS.checks, r, COUNCIL.checks);
+    put(block, t.COUNCILS.checks, r, COUNCIL.checks); put(block, t.COUNCILS.work, r, 1000);
     put(block, t.MACHINE.use[1]!, r, OFFICE.opening); put(block, t.MACHINE.skill, r, OFFICE.skill);
   });
+  // The first round has its sick too: as at a closing (systems.ts), if every clinic that stands is open.
+  life.places.forEach((_, r) => put(block, t.MOVE[9]!, r, Math.floor(Math.max(0, world.regions[r]!.people - linesOf(block, r, CLINICS).run * KINDS[CLINICS]!.serves!) / PEOPLE.sick)));
   // What the goals compare with.
   life.places.forEach((_, r) => [0, 1, 3].forEach((c, i) => {
     const now = at(block, t.GROUND.now[c]!, r), row = r * 3 + i;
