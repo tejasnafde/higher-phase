@@ -1,11 +1,11 @@
 // What screens, scripts and bots read of a living world. Every figure is worked out from the tables when it is asked for: nothing is copied and nothing is
 // written. A refused act, an idle works and a waiting site all say what is missing, how much of it, and where.
-import { HELD, nameOf, siteOf, sitesOf, waysOf } from './asks';
+import { groundTown, HELD, nameOf, siteOf, sitesOf, waysOf } from './asks';
 import { at, type Block, cols } from './block';
 import { BUILD, BUS, DAY, isLineOf, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
 import { GOALS } from './goals';
 import { fieldsUnder, type Ground } from './ground';
-import { metresBetween, minutesTo as ringsOf, placesOn, townOf } from './journey';
+import { metresBetween, minutesTo as ringsOf, placesOn } from './journey';
 import { aged, linesOf, meanTrust, ROUND_DAYS } from './life';
 import { settingOf } from './settings';
 import { groundAt, quartersOf } from './sites';
@@ -124,7 +124,7 @@ export function quarterViews({ block, world }: Game, r: number): QuarterView[] {
   });
 }
 export function travelOf(game: Game, r: number): TravelView {
-  const { block } = game, town = townOf(block, r), { quarters } = town, mark = settingOf(block, 'mark'), flows = new Map<string, FlowView>();
+  const { block } = game, town = groundTown(game, r), { quarters } = town, mark = settingOf(block, 'mark'), flows = new Map<string, FlowView>();
   const sums = quarters.map(() => ({ travel: 0, minutes: 0, over: 0 }));
   const ways = waysOf(game, r, ({ from, to, people, seconds, steps }) => {
     const minutes = Math.floor((seconds + 59) / 60), overMark = seconds > mark * 60, lines = steps.filter((s) => s.line >= 0).map((s) => s.line), sum = sums[from]!;
@@ -135,7 +135,7 @@ export function travelOf(game: Game, r: number): TravelView {
     let here = from;
     for (const s of steps) {
       const line = town.lines[s.line], a = quarters[here]!, b = quarters[s.to]!;
-      length[!line ? 'foot' : line.kind === RAIL ? 'rail' : line.kind === BUS ? 'bus' : 'road'] += line?.metres ?? metresBetween(a.east, a.north, b.east, b.north);
+      length[!line ? 'foot' : line.kind === RAIL ? 'rail' : line.kind === BUS ? 'bus' : 'road'] += line?.metres ?? (town.walk ?? metresBetween)(a.east, a.north, b.east, b.north);
       here = s.to;
     }
     const mode = from === to ? 'within' : (['rail', 'bus', 'road', 'foot'] as const).reduce((best, m) => (length[m] > length[best] ? m : best));
@@ -185,7 +185,7 @@ export function plotViews({ block }: Game, r: number): PlotView[] {
   return out;
 }
 /** Minutes one way from each quarter to a spot, for the rings round what is being placed. */
-export const ringsAt = ({ block }: Game, r: number, east: number, north: number): { quarter: number; minutes: number }[] => ringsOf(townOf(block, r), east, north);
+export const ringsAt = (game: Game, r: number, east: number, north: number): { quarter: number; minutes: number }[] => ringsOf(groundTown(game, r), east, north);
 export const landOfPlace = (game: Game, r: number): Ground => groundAt(game, r);
 /** Hectares of field a building would take, in hundredths. */
 export const fieldsTaken = (game: Game, r: number, east: number, north: number, wide: number, deep: number): number => fieldsUnder(groundAt(game, r), east, north, wide, deep) * WAYS.hectares;
