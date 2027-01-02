@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Higher Phase: the four places</title>
+    <link rel="icon" href="data:," />
+    <style>
+      @font-face { font-family: "PT Sans Narrow"; font-weight: 700; src: url(/src/ui/fonts/PTSansNarrow-Bold.ttf); }
+      @font-face { font-family: "PT Sans Narrow"; font-weight: 400; src: url(/src/ui/fonts/PTSansNarrow-Regular.ttf); }
+      html, body { margin: 0; height: 100%; background: #d5cdb9; color: #e6e5dc; overflow: hidden; font: 400 17px/1.35 "PT Sans Narrow", sans-serif; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+      aside { position: fixed; left: 0; top: 0; background: #11161cee; padding: 10px 14px; max-width: 250px; }
+      aside button, aside select { font: inherit; color: #e6e5dc; background: #2a3238; border: 0; border-bottom: 3px solid #0a0d10; padding: 3px 9px; margin: 0 4px 6px 0; cursor: pointer; }
+      aside button[aria-pressed=true] { background: #e6e5dc; color: #11161c; }
+      pre { margin: 6px 0 0; font: inherit; white-space: pre-wrap; }
+      .bare aside { display: none; }
+    </style>
+  </head>
+  <body>
+    <canvas id="map"></canvas>
+    <aside><div id="places"></div><div id="acts"></div><div id="looks"></div><pre id="said"></pre><pre id="cost"></pre></aside>
+    <script type="module" src="/src/render/dev/place.ts"></script>
+  </body>
+</html>
