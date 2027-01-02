@@ -829,7 +829,7 @@ The window of section 8 runs for its sixteen rounds with all twenty systems. Bui
 | The sum of trust (9.2) | Not checked from outside yet: what was won in a round is not kept |
 
 People whose homes are missing count as living in endangered ones. The mark "opened damaged" is 650,000 millionths for now (invented).
-The version number of the rules is 5, so older saves no longer load.
+The version number of the rules is 6, so older saves no longer load.
 
 **Settings (owner, 2027-01-02, `docs/GAME-SETTINGS.md`).** They stand in rows 1 to 11 of `rule`, filled from the `settings` of the world's data by `settings.ts`, which is the one place that reads them: mark and limit of the way to work, the day, the gap, who may be missed, stores, damage, trust, blows, climate, reaction. Goals take the marks out of `rule` too, which is the one table outside their own that can change a verdict. "One in a thousand may be missed" excuses who lacks something, waits, or travels too long. It never excuses compulsion, arms, or a turn that nobody gave. `stores` changes yards and reserves and not the machines that stand. Length is not there yet, because nothing in the rules ends a game by its length.
 
@@ -848,20 +848,25 @@ In the Malwa a quarter is a town with its villages. Fields are worked from home 
 | Food could not fail | A dry season one year in five, a line that stands still one round in five, floods that wash lines out (odds from memory or invented, marked in `data.ts`) |
 | Machines were plenty | Plant opens at 600 of 1,000, and fewer machines come over the edge |
 | An estate took two cells and a line of kitchens twenty-five | One and nine. Mumbai had no room otherwise |
+| People walked over water (design 31, fault A) | A walk follows dry, connected cells: no water, no marsh, nothing outside the border (`walk.ts`). Where the straight line is dry it is the way. Between the quarters that stand in Mumbai this changes little: Dharavi to Bandra 59 to 63 minutes, and no pair across Thane Creek was within 90 minutes on foot before. It counts for what is built: a site on the far bank no longer belongs to the quarter opposite, and the rings of a screen go round |
+| One neighbour ran a whole works (design 31, fault B) | Output follows who can fill the posts. Each trade's hands are laid over its posts, those who live in reach fill them, and what stays empty makes nothing. `beyond` of a quarter now counts these empty posts |
 
-Played by scripts on seeds 9 to 16, which the scripts were not tuned on. Means at the end of round 16; the opening round has a day of 351 minutes and 1,513,000 persons over 30 minutes, 22.5 in 100.
+Played by scripts on seeds 9 to 24, which the scripts were not tuned on. Means at the end of round 16, before faults A and B were mended and after.
 
-| Plan | Day, minutes | Persons over 30 min | In 100 | No clinic, in 100 | Poor homes, in 100 | Machine lines at work | Trust | Seeds with hunger |
-|---|---|---|---|---|---|---|---|---|
-| Kitchens first | 302 | 1,430,000 | 20.3 | 20 | 35 | 60 | 480 | 0 of 8 |
-| Near each other | 312 | 1,175,000 | 15.5 | 20 | 26 | 50 | 477 | 0 of 8 |
-| Machines first | 310 | 1,548,000 | 21.8 | 22 | 44 | 87 | 474 | 0 of 8 |
-| Councils alone | 314 | 1,535,000 | 22.2 | 21 | 43 | 50 | 427 | 1 of 8 |
-| Works far out | 355 | 2,016,000 | 26.6 | 21 | 44 | 50 | 433 | 0 of 8 |
-| Ordered about | 357 | 1,480,000 | 21.6 | 32 | 41 | 45 | 1 | 4 of 8 |
+| Plan | Day, minutes | Persons over 30 min | In 100 | No clinic, in 100 | Poor homes, in 100 | Machine lines at work | Trust | No work in reach | Seeds with hunger |
+|---|---|---|---|---|---|---|---|---|---|
+| The first round | 351, now 329 | 1,513,000 | 22.5 | | | | | | |
+| Kitchens first | 302, now 285 | 1,433,000, now 1,434,000 | 20.3, now 20.4 | 20, now 24 | 35 | 67, now 65 | 479, now 467 | 1,010,000 | 0 of 16 |
+| Near each other | 312, now 308 | 1,179,000, now 1,161,000 | 15.6, now 15.3 | 21, now 24 | 26 | 57, now 55 | 475, now 469 | 294,000 | 0 of 16 |
+| Machines first | 310, now 295 | 1,549,000 | 21.8, now 21.9 | 21, now 26 | 44 | 94, now 90 | 474, now 468 | 1,013,000 | 0 of 16 |
+| Councils alone | 314, now 296 | 1,535,000 | 22.2 | 21, now 26 | 43 | 57, now 54 | 424, now 422 | 929,000 | 3 of 16 |
+| Works far out | 355, now 321 | 2,017,000, now 2,004,000 | 26.6, now 26.5 | 21, now 24 | 44 | 57 | 432, now 435 | 1,600,000 | 0 of 16 |
+| Ordered about | 357, now 341 | 1,480,000, now 1,483,000 | 21.6, now 21.7 | 32, now 36 | 41 | 52, now 49 | 1, now 2 | 942,000 | 8 of 16 |
 
-**Not reached.** The aim was a third fewer persons over the mark in four years. The best script brings them down by 22 in 100, and their share by 31 in 100, because more people have work at the end. Cement and builders are the limit. Machines first ends only 4 minutes better than councils alone: what it has is plant for the years after the window, which the window does not count.
-**How good the best plan is.** Kitchens first ends 12.2 minutes better than councils alone in the mean of seeds 9 to 24, between 10.8 and 14.2, with a script tuned on seeds 1 to 8. `window.test.ts` judges it on those sixteen: better on every one, and in the mean by at least a quarter of what councils win by themselves, which is about 9 minutes. That bar was set when the result was known. An earlier one of 12 minutes on seeds 1 to 3 was met by tuning on the same three, and proved little.
+**The day fell for a bad reason, and it is not mended.** Who has no work in reach works no paid minutes, and the day is a mean over all adults. So a place where a million people cannot get to work shows a shorter day. Before, their posts ran and their hours were counted, though nobody was there. "Near each other" used to end 2 minutes better than councils alone and now ends 12 minutes worse, because it leaves 294,000 without work in reach where the others leave about a million. It did not become a worse plan. Until the goal of the short day (9.1) deals with this, a day is read beside the number of those without work in reach.
+**A city that opens with full trains.** At the first closing 835,000 workers of Mumbai have no work in reach and 789,000 posts from Colaba to Parel stand empty. The railways from Goregaon to Andheri and from Kurla to Dadar are full. What a line carries (12 trains an hour of 1,500 places for a programme) is invented, and so is where the works stand. The opening rests on these numbers.
+**Not reached.** The aim was a third fewer persons over the mark in four years. The best script brings them down by 22 in 100, and their share by 31 in 100, because more people have work at the end. Cement and builders are the limit. Machines first ends only a minute or two better than councils alone: what it has is plant for the years after the window, which the window does not count.
+**How good the best plan is.** Kitchens first ends 11.2 minutes better than councils alone in the mean of seeds 9 to 24, between 9.9 and 12.8 (12.2, 10.8 and 14.2 before faults A and B were mended), with a script tuned on seeds 1 to 8. `window.test.ts` judges it on those sixteen: better on every one, and in the mean by at least a quarter of what councils win by themselves, which is about 8 minutes. That bar was set when the result was known. An earlier one of 12 minutes on seeds 1 to 3 was met by tuning on the same three, and proved little.
 **Known.** Nobody went without in the first five rounds of any game of the table. In the first year a player sees the store of Mumbai shrink, and no hunger. Better tools ordered in the first round come too late for the paddy of the second year. The Malwa has millions of tonnes over, so its lost rice makes nobody hungry. A way of keeping a store at Rewari was chosen out of ten on seeds 1 to 8; on seeds 9 to 24 it left no game hungry, where 3 of 16 were without it (measured with the near plan before the work of the paddy was raised). After that, kitchens first with the store had none hungry on the same seeds, and councils alone 3.
 
 **Who goes where (`state.travel(region)`, 2027-01-02).** The table `commute` counts journeys at the place of work, so a map painted from it shows Bandra darkest, where half of those who come to work travel over the mark. Of those who live there 16 in 100 do; the long ways begin in Kurla, Govandi and Bhandup. `travel` plays the same sum again from the tables and hands out the homes: for each quarter its people, those who travel, the mean and who is over the mark, and the flows from home to work with their minutes, lines and main mode, the 80 biggest and a count of the rest. Nothing is kept, so neither the tables nor the hash changed. It shows how people live and work now, and `commute` how they did at the last closing.

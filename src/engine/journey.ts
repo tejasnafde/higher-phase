@@ -32,8 +32,11 @@ export interface Town {
   /** Minutes one way: the mark to win by, and what nobody goes beyond. */
   mark: number;
   cap: number;
+  /** Metres on foot between two cells. Without it nothing lies in the way. */
+  walk?: typeof metresBetween;
 }
-export function townOf(block: Block, r: number): Town {
+const walkIn = ({ walk = metresBetween }: Town): typeof metresBetween => walk;
+export function townOf(block: Block, r: number, walk?: typeof metresBetween): Town {
   const quarters: Town['quarters'] = [], lines: Town['lines'] = [], place = new Int32Array(Q).fill(-1);
   for (let q = 0; q < Q; q++) {
     const row = r * Q + q, kind = at(block, QUARTER.kind, row);
@@ -45,7 +48,7 @@ export function townOf(block: Block, r: number): Town {
     const row = r * L + l, kind = at(block, LINE.kind, row);
     if (kind !== 0) lines.push({ row, kind, a: place[at(block, LINE.a, row)]!, b: place[at(block, LINE.b, row)]!, metres: at(block, LINE.metres, row), room: roomOnLine(kind, at(block, LINE.places, row)) });
   }
-  return { quarters, lines, mark: settingOf(block, 'mark'), cap: settingOf(block, 'cap') };
+  return { quarters, lines, mark: settingOf(block, 'mark'), cap: settingOf(block, 'cap'), ...(walk ? { walk } : {}) };
 }
 
 /** Of a thousand people of a quarter, those who moved there for their work. */
@@ -68,10 +71,10 @@ class Ways {
     this.find();
   }
   private find(): void {
-    const { n, seconds, next, rides, town } = this;
+    const { n, seconds, next, rides, town } = this, walk = walkIn(town);
     town.quarters.forEach((a, i) => town.quarters.forEach((b, j) => {
       const k = i * n + j;
-      seconds[k] = i === j ? (a.kind === COUNTRY ? WAYS.village : WAYS.within) * 60 : secondsFor(metresBetween(a.east, a.north, b.east, b.north), WAYS.foot);
+      seconds[k] = i === j ? (a.kind === COUNTRY ? WAYS.village : WAYS.within) * 60 : secondsFor(walk(a.east, a.north, b.east, b.north), WAYS.foot);
       next[k] = j;
       rides[k] = -1;
     }));
@@ -111,7 +114,7 @@ class Ways {
 }
 
 export interface Journeys {
-  /** By quarter of the region: posts filled, posts nobody can reach in time, and of those filled the persons over the mark and the minutes one way added up. */
+  /** By quarter of the region: posts filled, posts that stay empty because nobody who could fill them gets there, and of those filled the persons over the mark and the minutes one way added up. */
   filled: Float64Array;
   beyond: Float64Array;
   over: Float64Array;
@@ -128,7 +131,7 @@ export interface Going { from: number; to: number; people: number; seconds: numb
 
 /**
  * Who goes where. A part of those who work have looked over the whole district, and weighed posts against the way; the rest take what is nearest.
- * `workers` and `posts` by quarter of the region. `heard` is told of everybody who sets out, for whoever draws them; it changes nothing.
+ * `workers` and `posts` by quarter of the region; posts are those for which the region has a trained hand, so one that stays empty is out of reach. `heard` is told of everybody who sets out, for whoever draws them; it changes nothing.
  */
 export function journeys(town: Town, workers: Float64Array, posts: Float64Array, heard?: (going: Going) => void): Journeys {
   const out: Journeys = { filled: new Float64Array(Q), beyond: new Float64Array(Q), over: new Float64Array(Q), minutes: new Float64Array(Q), workers, idle: new Float64Array(Q), riders: new Float64Array(L) };
@@ -161,7 +164,7 @@ export function journeys(town: Town, workers: Float64Array, posts: Float64Array,
   }
   quarters.forEach(({ q }, j) => {
     out.idle[q] = people[j]!;
-    if (open[j]! > 0 && !quarters.some((from, i) => from.people > 0 && ways.seconds[i * n + j]! <= cap)) out.beyond[q] = open[j]!;
+    out.beyond[q] = open[j]!;
   });
   town.lines.forEach((line, l) => { if (line.room > 0) out.riders[line.row % L] = line.room - Math.min(ways.left[2 * l]!, ways.left[2 * l + 1]!); });
   return out;
@@ -169,8 +172,8 @@ export function journeys(town: Town, workers: Float64Array, posts: Float64Array,
 
 /** Minutes one way from every quarter to a point that is not built yet, on foot from the quarter nearest to it. For the rings a screen paints round what is being placed. */
 export function minutesTo(town: Town, east: number, north: number): { quarter: number; minutes: number }[] {
-  const ways = new Ways(town), { n } = ways;
-  const last = town.quarters.map((x) => secondsFor(metresBetween(x.east, x.north, east, north), WAYS.foot));
+  const ways = new Ways(town), { n } = ways, walk = walkIn(town);
+  const last = town.quarters.map((x) => secondsFor(walk(x.east, x.north, east, north), WAYS.foot));
   return town.quarters.map(({ q }, i) => {
     let best = last[i]!;
     for (let j = 0; j < n; j++) if (j !== i) best = Math.min(best, ways.seconds[i * n + j]! + last[j]!);

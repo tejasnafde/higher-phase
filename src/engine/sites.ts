@@ -6,6 +6,7 @@ import { HOMES, isLineOf, KINDS, OTHER, type Other, TOOLS, WAYS } from './data';
 import { cannotStand, type Ground, groundOf, spotNear } from './ground';
 import { metresBetween } from './journey';
 import { HEAD, L, LINE, PLOT, PROJECT, Q, QUARTER } from './tables';
+import { metresOnFoot, NO_WAY } from './walk';
 import type { Game } from './world';
 
 export interface NewSite {
@@ -20,6 +21,8 @@ export interface NewSite {
   /** The seat that asks, and one. Nought for a council. */
   by: number;
 }
+/** Metres on foot that a quarter reaches, twice as far as across its corner: what lies further round is another bank. */
+const OTHER_BANK = 2 * metresBetween(0, 0, WAYS.apart, WAYS.apart);
 export const groundAt = (game: Game, r: number): Ground => groundOf(game.world.life!.places[r]!);
 /** Cells of a region that hold something new, by north * wide + east. */
 export function takenCells(block: Block, r: number, ground: Ground): Set<number> {
@@ -48,16 +51,21 @@ export function beginSite(game: Game, site: NewSite): string | null {
   const hasPlace = kind < KINDS.length || kind === HOMES;
   if (hasPlace) {
     const ground = groundAt(game, r), taken = takenCells(block, r, ground), [wide, deep] = sizeOf(kind, lines), isTaken = (x: number, y: number) => taken.has(y * ground.wide + x);
+    /** Near as the crow flies, and a long way round: the other bank. */
+    const across = (q: number, x: number, y: number): boolean => {
+      const east = at(block, QUARTER.east, r * Q + q), north = at(block, QUARTER.north, r * Q + q);
+      return Math.max(Math.abs(east - x), Math.abs(north - y)) <= WAYS.apart && metresOnFoot(ground, east, north, x, y) > OTHER_BANK;
+    };
     let cell = site.cell;
     if (!cell) {
       if (!quarters.includes(quarter)) return 'there is no such quarter';
-      const spot = spotNear(ground, at(block, QUARTER.east, r * Q + quarter), at(block, QUARTER.north, r * Q + quarter), wide, deep, isTaken, WAYS.apart);
+      const spot = spotNear(ground, at(block, QUARTER.east, r * Q + quarter), at(block, QUARTER.north, r * Q + quarter), wide, deep, (x, y) => isTaken(x, y) || across(quarter, x, y), WAYS.apart);
       if (!spot) return no('open ground', wide * deep, 'there is no open ground for it', quarter);
       cell = spot;
     } else {
       const why = cannotStand(ground, cell[0], cell[1], wide, deep, isTaken);
       if (why !== null) return no('ground', wide * deep, why);
-      const far = (q: number) => Math.max(Math.abs(at(block, QUARTER.east, r * Q + q) - cell![0]), Math.abs(at(block, QUARTER.north, r * Q + q) - cell![1]));
+      const far = (q: number) => (across(q, cell![0], cell![1]) ? NO_WAY : Math.max(Math.abs(at(block, QUARTER.east, r * Q + q) - cell![0]), Math.abs(at(block, QUARTER.north, r * Q + q) - cell![1])));
       quarter = quarters.reduce((best, q) => (far(q) < far(best) ? q : best), quarters[0]!);
       if (far(quarter) > WAYS.apart) {
         // Out in the fields: a quarter of its own, where nobody lives yet. What stands here needs homes, or a line.
