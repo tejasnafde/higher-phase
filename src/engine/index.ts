@@ -6,7 +6,7 @@ import { at, type Block, col, cols } from './block';
 import { SIZE } from './layout';
 import type { Ground } from './ground';
 import { timed } from './living';
-import { type GoalView, goalViews, landOfPlace, lineViews, type LineView, placeOf, type PlaceView, plotViews, type PlotView, quarterViews, travelOf, type TravelView, type QuarterView, ringsAt, siteViews, type SiteView, worksViews, type WorksView } from './read';
+import { lookingBy, type LookingView, type GoalView, goalViews, landOfPlace, lineViews, type LineView, placeOf, type PlaceView, plotViews, type PlotView, quarterViews, travelOf, type TravelView, type QuarterView, ringsAt, siteViews, type SiteView, worksViews, type WorksView } from './read';
 import { newGame } from './round';
 import { type Settings, settingsOf } from './settings';
 import { restored, snapshot } from './save';
@@ -16,7 +16,7 @@ import { buildWorld, CONTROLS, type EngineEvent, type Game, type World, type Wor
 export type { Act, Part } from './acts';
 export type { Think } from './turn';
 export { STANDARD, type Settings } from './settings';
-export { type GoalView, catalogue, GOOD_NAMES, type JourneyView, type LineView, type Offer, type PlaceView, type PlotView, type QuarterView, type ResidentView, type FlowView, type TravelView, type SiteView, type WorksView } from './read';
+export { type GoalView, type LookingView, catalogue, GOOD_NAMES, type JourneyView, type LineView, type Offer, type PlaceView, type PlotView, type QuarterView, type ResidentView, type FlowView, type TravelView, type SiteView, type WorksView } from './read';
 export { grainForMumbai } from './window';
 export { type Ground, LAND_KINDS, type Sheet } from './ground';
 export type { Sheets } from './window';
@@ -43,6 +43,8 @@ export interface CampaignState {
   quarters(region: string): QuarterView[];
   /** Who lives where and works where, now: by home quarter, and as flows for a map. Worked out anew at each call, so ask once a round and not in every frame. */
   travel(region: string): TravelView;
+  /** Who works, who is blocked and by what, and who is not looking, for each group of a region. `place` gives the sum. */
+  looking(region: string): (LookingView & { group: string })[];
   works(region: string): WorksView[];
   sites(region: string): SiteView[];
   lines(region: string): LineView[];
@@ -75,6 +77,7 @@ function readerOf(world: World, now: () => Game): CampaignState {
     get settings() { return settingsOf(block()); },
     quarters: (name) => quarterViews(now(), living(name)),
     travel: (name) => travelOf(now(), living(name)),
+    looking: (name) => lookingBy(now(), living(name)),
     works: (name) => worksViews(now(), living(name)),
     sites: (name) => siteViews(now(), living(name)),
     lines: (name) => lineViews(now(), living(name)),

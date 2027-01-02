@@ -4,7 +4,7 @@ import { nameOf, takesOf } from './asks';
 import { at, type Block, freeRow, put, takeRow } from './block';
 import { HOMES, isLineOf, KINDS, OTHER, type Other, TOOLS, WAYS } from './data';
 import { cannotStand, type Ground, groundOf, spotNear } from './ground';
-import { metresBetween } from './journey';
+import { metresBetween, metresOfLine } from './journey';
 import { HEAD, L, LINE, PLOT, PROJECT, Q, QUARTER } from './tables';
 import { metresOnFoot, NO_WAY } from './walk';
 import type { Game } from './world';
@@ -82,7 +82,7 @@ export function beginSite(game: Game, site: NewSite): string | null {
   if (isLineOf(kind)) {
     const other = site.other ?? -1;
     if (!quarters.includes(quarter) || !quarters.includes(other) || quarter === other) return 'there are no such quarters';
-    metres = metresBetween(...pointOf(block, r, quarter), ...pointOf(block, r, other));
+    metres = metresOfLine(kind, ...pointOf(block, r, quarter), ...pointOf(block, r, other));
     let room = false;
     for (let l = 0; l < L; l++) { const row = r * L + l, a = at(block, LINE.a, row), b = at(block, LINE.b, row); if (at(block, LINE.kind, row) === 0 || (at(block, LINE.kind, row) === kind && ((a === quarter && b === other) || (a === other && b === quarter)))) room = true; }
     // Lines that are being laid will want a row too.

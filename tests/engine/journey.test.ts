@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUS, RAIL, ROAD, WAYS } from '../../src/engine/data';
-import { journeys, metresBetween, minutesTo, placesOn, roomOnLine, rootOf, secondsFor, type Town } from '../../src/engine/journey';
+import { journeys, metresBetween, minutesTo, mostOnLine, placesOn, roomOnLine, rootOf, secondsFor, type Town } from '../../src/engine/journey';
 import { STANDARD } from '../../src/engine/settings';
 import { Q } from '../../src/engine/tables';
 
@@ -25,6 +25,28 @@ describe('the way to work', () => {
     // Sixteen kilometres: an hour and more by bus, and far too far to walk.
     const ways = journeys(town([0, 50], [[BUS, 0, 1, 100]]), by(5000), by(0, 5000));
     expect([ways.riders[0], ways.filled[1], ways.idle[0]]).toEqual([100 * WAYS.peak, 100 * WAYS.peak, 5000 - 100 * WAYS.peak]);
+  });
+  it('people still get on when the places are taken, up to a limit, and those of a full line share its crush', () => {
+    const line = (room: number, most: number) => { const t = town([0, 50], [[RAIL, 0, 1]]); return { ...t, lines: [{ ...t.lines[0]!, room, most }] }; };
+    const ways = journeys(line(1000, 2500), by(5000), by(0, 5000)), easy = journeys(line(1000, 2500), by(900), by(0, 900));
+    expect([ways.riders[0], ways.pressed[0], ways.crushed[0], ways.idle[0]]).toEqual([2500, 1500, 1500, 2500]);
+    expect([easy.riders[0], easy.pressed[0], easy.crushed[0]]).toEqual([900, 0, 0]);
+    expect(mostOnLine(RAIL, 800) / roomOnLine(RAIL, 800)).toBe(2.5);
+    expect(mostOnLine(ROAD, 800)).toBe(0);
+  });
+  it('who stays on the train waits once, and fills every line he rides', () => {
+    const cells = [0, 20, 40, 60], rails = ([0, 1, 2] as const).map((a) => [RAIL, a, a + 1] as const), heard: { seconds: number; steps: { to: number; line: number }[] }[] = [];
+    const ways = journeys(town(cells, rails), by(1000), by(0, 0, 0, 1000), (x) => heard.push(x));
+    expect(heard[0]!.seconds).toBe(3 * (metresBetween(0, 0, 20, 0) * WAYS.rail[0]! / 1000) + WAYS.rail[1]! * 60);
+    expect(heard[0]!.steps).toEqual([{ to: 1, line: 0 }, { to: 2, line: 1 }, { to: 3, line: 2 }]);
+    expect([...ways.riders].slice(0, 3)).toEqual([1000, 1000, 1000]);
+    // Who goes from one railway to another walks and waits again. A stretch that both use joins them, and there nobody changes.
+    const over = (...bits: number[]) => { const all: number[] = [], own = town(cells.slice(0, 3), rails.slice(0, 2)); journeys({ ...own, lines: own.lines.map((l, i) => ({ ...l, railways: bits[i]! })) }, by(1000), by(0, 0, 1000), (x) => all.push(x.seconds)); return all[0]!; };
+    expect(over(1, 2)).toBe(over(1, 1) + WAYS.rail[1]! * 60);
+    expect(over(3, 2)).toBe(over(1, 1));
+    // Two buses in a row are two waits.
+    const buses = journeys(town(cells.slice(0, 3), [[BUS, 0, 1], [BUS, 1, 2]]), by(1000), by(0, 0, 1000));
+    expect(buses.minutes[2]! / 1000).toBeGreaterThan(2 * WAYS.bus[1]!);
   });
   it('nobody takes a job over ninety minutes away', () => {
     // Nobody lives where the work is.

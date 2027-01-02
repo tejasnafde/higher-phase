@@ -4,7 +4,7 @@ import { type Evidence, GOALS, type GroupRow, judge, overLimit, type PastRow, ty
 
 const group = (): GroupRow => ({ minutes: 21_600_000, adultDays: 90_000, overLongest: 0, unserved: [0, 0, 0, 0, 0, 0, 0, 0], adults: 1000, people: 1500, hadTurn: 100, decided: 1, recallShut: 0 });
 const place = (): PlaceRow => ({
-  charged: 0, endangered: 0, poor: 10, living: 1000, waitingOverYear: 0, longWay: 0, forced: 0, held: 0, arms: 0, force: 0, ground: 0, officeTasks: 0, compelled: 0, powersOpen: 0, endedWrongly: 0,
+  charged: 0, endangered: 0, poor: 10, living: 1000, waitingOverYear: 0, longWay: 0, noWork: 0, forced: 0, held: 0, arms: 0, force: 0, ground: 0, officeTasks: 0, compelled: 0, powersOpen: 0, endedWrongly: 0,
 });
 /** 300 places that opened damaged, of which 200 have risen. */
 const past = (): PastRow[] => Array.from({ length: 300 }, (_, i) => ({ opening: 500_000, ends: i < 200 ? [600_000, 0, 0, 0, 0, 600_000] : [500_000, 0, 0, 0, 0, 500_000], damaged: true }));
@@ -22,7 +22,8 @@ const run = (change: (e: Evidence, s: Standing) => void) => {
 
 /** Goal, what is told, what passes, what fails by one. */
 const pairs: [goal: number, name: string, passes: (e: Evidence) => void, fails: (e: Evidence) => void][] = [
-  [0, 'the short day: 21,600,000 minutes of 1,000 adults in 90 days, or one more', () => {}, (e) => { e.groups[0]!.minutes = 21_600_001; }],
+  [0, 'the short day: the longest trade is at its four hours, or a minute over', () => {}, (e) => { e.groups[0]!.overLongest = 1; }],
+  [3, 'good places: everybody who wants work reaches it, or one person does not, however short the day of the others', (e) => { e.groups[0]!.minutes = 16_200_000; }, (e) => { e.groups[0]!.minutes = 16_200_000; e.places[0]!.noWork = 1; }],
   [1, 'needs are free, P4: 90 rations on day 1, or on day 89 after two months without', () => {}, (e) => { e.groups[0]!.unserved = [1, 1, 0, 0, 0, 0, 0, 0]; }],
   [2, 'the planet: soil as five years ago, or one millionth less', () => {}, (e) => { e.past[299]!.ends[0] = 499_999; }],
   [2, 'the planet: 200 of 300 risen, or 199', () => {}, (e) => { e.past[0]!.ends = e.past[0]!.ends.map(() => 500_000); }],

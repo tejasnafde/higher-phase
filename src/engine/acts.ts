@@ -2,12 +2,12 @@
 // peers", 3). Who sent first and who sits where in the lobby play no part.
 import { add, at, attempt, col, cols, inUse, put, takeRow } from './block';
 import { reach, wayTo } from './carriage';
-import { BUILD, BUS, FARMING, HOMES, KINDS, LEARN, RAIL, ROAD, TOOLS, TRUST, WORKSHOPS } from './data';
+import { BUILD, BUILDERS, BUS, DAY, FARMING, HOMES, KINDS, LEARN, RAIL, ROAD, TOOLS, TRUST, WORKSHOPS } from './data';
 import { SIZE } from './layout';
 import { crewOf, linesOf, meanTrust } from './life';
 import { AGREED, DECLINED, OFFERED } from './pledge';
 import { beginSite, giveUp } from './sites';
-import { CHOICE, MEETING, O, PROJECT, Q, RAN, RUN_AGREED, RUN_ORDERED, RUN_PLAIN, RUN_STOPPED, TRAIN_KIND, TRAIN_MANY, W } from './tables';
+import { CHOICE, MEETING, O, PROJECT, Q, RAN, RUN_AGREED, RUN_ORDERED, RUN_PLAIN, RUN_SHORT, RUN_STOPPED, TRAIN_KIND, TRAIN_MANY, W } from './tables';
 import { dueOf, giveBack, needOf, nowOf, pinFor, rankOf, REASONS, reserve, roomOf, serveQueue, TICKS, toPushOut } from './trip';
 import { FOR_ACTS, FOR_PLACES, keyOf, mix, turnOf } from './throws';
 import { CONTROLS, type Game } from './world';
@@ -29,6 +29,8 @@ export type Part =
   | { type: 'tools'; at: string; kind: number; lines: number }
   /** How a kind of works runs. More is two hours longer; it needs consent, or `order` and its cost in trust. */
   | { type: 'run'; at: string; kind: number; run: 'plain' | 'stop' | 'more'; order?: boolean }
+  /** A shift of so many hours, and as many more posts as it takes hours from each. The works run as long as before. */
+  | { type: 'run'; at: string; kind: number; run: 'short'; hours: number; order?: boolean }
   /** Who the workshops teach. Their teachers come off the floor. None ends it. */
   | { type: 'train'; at: string; kind: number; many: number }
   /** A meeting about something that is to open, which gives its word on when. */
@@ -206,10 +208,14 @@ function atHome(game: Game, seat: number, r: number, part: Extract<Part, { at: s
     }
     case 'run': {
       if (!isWorks(part.kind) || KINDS[part.kind]!.staff === 0 || linesOf(block, r, part.kind).run + linesOf(block, r, part.kind).still === 0) return 'there are no such works';
-      if (part.run !== 'more') { if (part.run !== 'plain' && part.run !== 'stop') return 'works cannot run like that'; choose(part.kind, part.run === 'stop' ? RUN_STOPPED : RUN_PLAIN); return null; }
+      if (part.run === 'short') {
+        if (part.kind === FARMING || part.kind === BUILDERS) return 'fields and sites call their hands by the day';
+        if (!whole(part.hours, DAY.shortest, DAY.shift - 1)) return 'there is no such shift';
+      } else if (part.run !== 'more') { if (part.run !== 'plain' && part.run !== 'stop') return 'works cannot run like that'; choose(part.kind, part.run === 'stop' ? RUN_STOPPED : RUN_PLAIN); return null; }
       const level = meanTrust(block, r), need = at(block, MEETING.state, r) === 1 && at(block, MEETING.about, r) === part.kind + 1 ? TRUST.consentMet : TRUST.consent;
-      if (level < need && part.order !== true) { game.lack = { what: 'trust', amount: need - level, at: name }; return 'people do not agree to a longer day'; }
-      choose(part.kind, level < need ? RUN_ORDERED : RUN_AGREED);
+      if (level < need && part.order !== true) { game.lack = { what: 'trust', amount: need - level, at: name }; return part.run === 'more' ? 'people do not agree to a longer day' : 'people do not agree to other shifts'; }
+      if (part.run === 'short') choose(part.kind, RUN_SHORT + 2 * (DAY.shift - 1 - part.hours) + (level < need ? 1 : 0));
+      else choose(part.kind, level < need ? RUN_ORDERED : RUN_AGREED);
       return null;
     }
     case 'train': {

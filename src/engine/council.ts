@@ -1,9 +1,9 @@
 // What councils do by themselves at an opening, in the phases Choose and Settle (ENGINE.md section 6, in its plain form). Each ranks its own sites by the hours
 // they save for an hour of building, from its books. Then all wishes are settled together: a site begins only when its goods are in the yard, or on offer.
 // What a council leaves to the seats: ways, better tools, extra shifts, training ahead, and where homes would shorten a journey.
-import { children, sitesOf, staffOf, takesOf } from './asks';
+import { children, paidIn, shiftOf, sitesOf, staffOf, takesOf } from './asks';
 import { at, attempt, type Block } from './block';
-import { BUILD, CLINICS, COUNCIL, DAY, HOMES, KINDS, KITCHENS, NEED, SCHOOLS, WATERWORKS } from './data';
+import { BUILD, CLINICS, COUNCIL, HOMES, KINDS, KITCHENS, NEED, SCHOOLS, WATERWORKS } from './data';
 import { linesOf, regionsOf } from './life';
 import { kind } from './post';
 import { beginSite, quartersOf } from './sites';
@@ -53,7 +53,7 @@ export function wishes(game: Game): void {
     if (room <= 0 || at(block, COUNCILS.people, r) * 2 < at(block, COUNCILS.tasks, r)) continue;
     const ranked = MINE.map((k, i) => {
       const coming = live.reduce((n, row) => n + (at(block, PROJECT.kind, row) === k ? at(block, PROJECT.lines, row) : 0), 0), { lack, serves, minutes } = lackOf(game, r, k, coming);
-      const lines = Math.min(COUNCIL.atOnce, Math.floor((lack + serves - 1) / serves)), hands = k === HOMES ? 0 : staffOf(block, r, k, KINDS[k]!.staff) * DAY.paid;
+      const lines = Math.min(COUNCIL.atOnce, Math.floor((lack + serves - 1) / serves)), hands = k === HOMES ? 0 : staffOf(block, r, k, KINDS[k]!.staff) * paidIn(shiftOf(block, r, k));
       const saved = lines === 0 ? 0 : Math.min(lack, lines * serves) * minutes - lines * hands, work = takesOf(k, Math.max(1, lines), 0).minutes;
       return { k, i, lines, worth: saved <= 0 ? 0 : Math.floor(saved * 1000 / Math.floor(work / 1000)) };
     }).filter((w) => w.worth > 0).sort((a, b) => b.worth - a.worth || a.i - b.i);

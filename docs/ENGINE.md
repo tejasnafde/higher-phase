@@ -10,7 +10,7 @@ of politics, habit and trust are invented. A figure without a mark inside a form
 
 ## The design in ten lines
 1. One world of 315 regions, 160 rounds of a quarter year, from 2030 to the end of 2069. One state, no second model for any screen or scenario.
-2. Twenty systems share 81 tables of whole numbers in one block of 12 MB. Each table has one writer. Everybody else sends it a message.
+2. Twenty systems share 82 tables of whole numbers in one block of 12 MB. Each table has one writer. Everybody else sends it a message.
 3. **Ask, grant, run, post.** All claims on scarce things are heard together. Only a complete, granted claim runs. Everything is booked once.
 4. A round has one closing turn and one opening turn, each worked whole. Between them lies the open play. Nothing is ever half done in a save.
 5. What is made in a round can be used in the next. Current is made inside the claim that uses it. A trip is paid for whole before it leaves.
@@ -59,7 +59,7 @@ plain chips, fine chips, medicine, rail shops, ports, computing halls, robot wor
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 81 tables, 3,076,469 whole numbers, 12.31 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 82 tables, 3,120,884 whole numbers, 12.48 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
@@ -534,7 +534,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 2. *Size.* A works of 1,200 or a kitchen of 4,000 meals changes nothing that can be seen among 2.3 million people. What a player places stands for a whole complex or a programme for one quarter, sized so that one act visibly moves that quarter's number.
 3. *Sources.* ESA WorldCover (CC BY 4.0) was read again and is allowed. The India districts of geoBoundaries are ODbL, and DataMeet states two different licences: neither comes in without the owner's yes. Copernicus GLO-30 has a licence of its own, so heights stay with ETOPO, which is here already.
 
-**An aim that was missed: a third fewer people with a long way to work in four years.** The best script we have brings down the persons who travel over 30 minutes by 22 in 100 (seeds 9 to 16, section 13), and that stands (integrator, 2027-01-02). Cement and the hours of builders are the limit: homes beside the work go up no faster, and a wider line gives room and no speed. No number was bent to reach the aim. What could honestly carry it further is a faster way, a metro and through trains, which is being designed apart from this.
+**An aim that was missed: a third fewer people with a long way to work in four years.** The best script we have brings down the persons who travel over 30 minutes by 22 in 100 (seeds 9 to 16, section 13; 24 in 100 on seeds 9 to 24 since the lines were mended), and that stands (integrator, 2027-01-02). Cement and the hours of builders are the limit: homes beside the work go up no faster, and a wider line gives room and no speed. No number was bent to reach the aim. What could honestly carry it further is a faster way, a metro and through trains, which is being designed apart from this.
 
 ## 9. Proof
 ### 9.1 Winning and losing
@@ -544,13 +544,64 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 
 | Goal | A quarter passes when | Kept in | Passes | Fails by one |
 |---|---|---|---|---|
-| **The short day** | For every group: minutes of the day <= 240 x adult-days. For every trade in a group: paid minutes for each of its crew + the group's unpaid minutes for each adult <= 240 a day | `proof` | 1,000 adults, 90 days, 21,600,000 minutes | 21,600,001 |
+| **The short day** | For every trade in a group: paid minutes and way of each of its crew **who really worked** + the group's unpaid minutes for each adult <= 240 a day. For every group: its unpaid minutes alone <= 240. No mean over all adults counts here (owner, 2027-01-02) | `proof` | The longest trade at 240 minutes | One minute over |
 | **Needs are free** | Persons unserved of the six needs = 0, for food in each of its three months. Persons asked to pay = 0. The rule says free for all six | `proof`, `place` | 90 rations come on day 1 | The same 90 come on day 89: the first two months were missed |
 | **The planet is healing** | At the year's end: net carbon of the year < 0 kg; heat < heat 20 rounds ago; in every region soil, wells and cover >= five years ago; of those that opened damaged, 3 x risen >= 2 x damaged; no veil in any quarter | `streak`, `past` | Soil 600,000, five years ago 600,000. 300 damaged, 200 risen. Net -1 kg | Soil 599,999; or 199 risen; or net 0 kg |
-| **Good places everywhere** | Longest less shortest day among groups <= 60 minutes an adult. Nobody in a home in danger. At most 1 person in 100 of a region in a poor home. Nobody waiting over a year to move, forced or held. **Nobody travels over 30 minutes one way to work** | `proof`, `place` | Ten wish to go, three homes: three go, seven wait three rounds, homes come | The seventh still waits in the fifth round |
+| **Good places everywhere** | Longest less shortest day among groups <= 60 minutes an adult. Nobody in a home in danger. At most 1 person in 100 of a region in a poor home. Nobody waiting over a year to move, forced or held. **Nobody travels over 30 minutes one way to work, and nobody who wants work can reach none** (owner, 2027-01-02) | `proof`, `place` | Ten wish to go, three homes: three go, seven wait three rounds, homes come | The seventh still waits in the fifth round |
 | **The old powers are gone** | Compelled acts at any tick = 0. An act compels when it binds people whose council did not say yes, **whatever it is called**. At the year's end: powers still open = 0, used or not, and powers ended wrongly this year = 0. Ended rightly means that its task was done or that people do it themselves | `place` | A dormant power ends on the last tick of December, its task done | It is still open at that closing; or it ended then with its task undone |
 | **Peace** | Arms in the hands of any band = 0. Persons in a standing force = 0. Ground held or contested = 0 | `place` | 400 militia of the district, recallable, no band armed | One rifle still with a core; or one person in a force apart |
 | **People govern** | For every group with adults: **different people** who took a turn with a vote in the year >= 1 in 10. At least one of its proposals decided, yes or no. Recall open at every tick. Tasks an office settled for them = 0 | `proof`, `place` | 1,000 adults, 25 a quarter, 100 different people; one proposal refused with a reason | 99 different people; or the same 25 four times; or 100 who sat and watched |
+
+**Who wants work (owner, 2027-01-02, `docs/WORK.md`).** Nobody can win while people who want work can reach none, so a day that is short because people have no work is no win. Ways there: new works, better transport, places for children, training, or sharing the work out. At each closing everybody of 15 and over stands in one cell of the table `looking`, by group of the region (`looking.ts`, read as `place(...).looking` and `state.looking(region)`):
+
+| Group | Reason | Who | Where the number comes from |
+|---|---|---|---|
+| **Working** | | Has a trade and a post he gets to. Also who stays away for want of trust: his post is there | The tables |
+| **Blocked** | No way there | Has a trade, and no post with a free place within 90 minutes | The journeys, spread over the trades by number |
+| | No place for a child | Has no trade, and a child of 3 to 14 without a place in a creche or school needs somebody at home | One grown person for 3 such children (invented) |
+| | No training | Has no trade, and posts stand empty for want of one who knows it | Posts less crew, by trade |
+| | No post | All others: a trade whose works were stopped, closed or never ran, builders without a site, and who has no trade and is free | What is left |
+| **Not looking** | Old | 65 and over, without a trade | `age` |
+| | Studying | 576 of 1,000 from 15 to 17, 284 of 1,000 from 18 to 23 | UDISE+ and AISHE 2021-22, **from memory, to check** |
+| | Ill | Who is sick at the closing | The sickness of the round |
+| | With a small child by choice | One for two children under 3 | Invented |
+
+- **No act sets "not looking".** It follows from ages, the sick and the young children. Who is sent away from his post goes to "no post", and a test holds that this never helps the goal.
+- **One reason each:** the first in the order of the table. A creche moves people out of "no place for a child"; the blocked fall only by as many as then find a post, and the rest stand under "no post", where the next thing to build can be read.
+- **Care falls on women and men as the housework does** (`use`). The hours are counted there and only there; this table counts persons.
+- **A trade is laid down** at 65 and at death. Moving, or closing the works, does not end it, so nobody leaves the count by a new name.
+- **Fewer come where trust is low or the day is long.** That rule stood already: a longer day costs trust, and under 250 of trust fewer come. Nothing was added, or it would count twice.
+- **Works that wait** for steel or current do not block their people: they have a post. Nor do they shorten anybody's day, because the day is counted over those who really worked.
+- **Waiting for the season** is a group of its own, neither at work nor blocked. The fields call for so many of their hands as the work of the season fills on 25 days. In the Malwa 652,000 of them wait from January to March, and none from April to June. It counts against no goal, and the player sees it. Whether the country should have work for them in winter is a question for the game, not for this table.
+- **The setting "1 in 1,000 may be missed"** never excuses people who want work and reach none (integrator, 2027-01-02).
+- **Not counted yet:** ways without steps, and people made ill by their last post. Both are reasons in `docs/WORK.md` and the engine has no evidence for either.
+
+**Sharing the work out (owner, 2027-01-02).** `run` with `short` and a number of hours from 7 to 2 gives the works of a kind in a place a shorter shift. They run as long as before, so each line needs more people: `posts = hands in plain shifts x (480 - 10) / (60 x hours - 10)`, rounded up. Ten minutes of every shift go to handing over (invented).
+- New posts are filled like all others: by and by where nothing has to be learnt, and by training where it does. Only people who are looking, and who can get there, fill them. Until they come the works make less.
+- It needs the same consent as a longer shift, or an order at the usual price, which is paid for as long as the order stands.
+- Fields and sites are left out, because they call their hands by the day.
+- It costs more training, more handing over, and more riders. Six hours in the offices of Mumbai bring in over 200,000 people within six rounds.
+
+**Can everybody reach four hours? Not today, and the engine lets one trade cheat (worked out 2027-01-02).** For a person with work, 240 = paid minutes + way + a grown person's share of the work at home. At best, with a place in a kitchen, a creche and at a tap for everybody:
+
+| Minutes a day | Plain shift | Three hours | Two hours |
+|---|---|---|---|
+| Paid, over the whole week | 411 | 154 | 102 |
+| Way: 24 one way, six days of seven | 41 | 41 | 41 |
+| At home, shared equally between women and men | 79 | 79 | 79 |
+| **Together** | **531** | **274** | **222** |
+| The same for a woman while men do a ninth of it, as at the opening | 592 | 335 | 283 |
+
+So only a shift of two hours fits, and only after the work at home is shared. Two trades in Faridabad, where 1,233,000 people work or would:
+| | Clinics | Machine building | All trades but fields and sites |
+|---|---|---|---|
+| Posts in plain shifts that the place needs | 21,000 for everybody | 48,000 that stand | about 702,000 |
+| The same in shifts of two hours | 90,000 | 205,000 | about 3,000,000 |
+| Who can fill them | 69,000 more to train | 157,000 more to train | 1,233,000 |
+
+One trade can get there by training. All together cannot: the work that is there would have to fall by about 59 in 100 in Faridabad and 67 in Mumbai. Without that, the shortest shift that fills every post is about 4.6 hours there and 5.8 in Mumbai, which makes a day of about 360 and 420 minutes. Better tools save a fifth and drafts at most 8 in 100 of office work. **So the short day cannot be honestly won with what the engine has now, and the goal is not softened for it.**
+- **The cheat.** Eight in ten posts are offices, shops and "all other work", and nothing in the engine depends on them. Put on two hours with six in ten posts empty, they lose nothing anybody notices. Until that work has an effect, a win on the short day would prove nothing.
+- **What is missing:** what office and shop work is for, and how much of it a planned economy no longer needs. Brief 19c counts 37 minutes a person in trade, finance and government, and section 5 H asks to halve them. And means to shorten the housework that is left: cleaning, and care for children under 3.
 
 The 60 minutes, the 1 in 100 and the 1 in 10 are invented. Nobody has to invent a recall to prove that one is possible. Counts that run through the year (turns, proposals) are judged in its fourth quarter.
 
@@ -573,6 +624,8 @@ To the unit, every round, in every build and not only in tests. Opening and clos
 | Each good | Opening in yards, sidings, sites and on the way + made + salvaged + come in over the edge = the same places now + used + eaten + spoiled + lost + gone out over the edge. Only a window has an edge |
 | People | Last round + born - died = all rows of `age` (added up over all places, because people move between them); each of those away has a home row; homes, trades by age band, followers and people who had a turn never pass the people they are drawn from |
 | Minutes | For each group, the eleven uses add up to what there is |
+| Work | For each place: who has a post and gets there + who reaches none = everybody with a trade, without fields and sites; posts filled + posts left empty for want of a way = posts for which there is a hand (owner, 2027-01-02) |
+| Grown people | For each group of a region: working + waiting for the season + blocked by each reason + not looking by each reason = all of 15 and over in `age`, and no part is under nought |
 | Fuel | Dug + opening = burnt + in yards + on the way + lost |
 | The air | Opening + given off - taken out = now, by recipe, land, sea, wood and machines. Traded steel carries its carbon as a mark for the account by final use, not as a second emission |
 | Plant | Opened + built = lots in all states + scrapped + destroyed |
@@ -829,7 +882,7 @@ The window of section 8 runs for its sixteen rounds with all twenty systems. Bui
 | The sum of trust (9.2) | Not checked from outside yet: what was won in a round is not kept |
 
 People whose homes are missing count as living in endangered ones. The mark "opened damaged" is 650,000 millionths for now (invented).
-The version number of the rules is 6, so older saves no longer load.
+The version number of the rules is 8, so older saves no longer load.
 
 **Settings (owner, 2027-01-02, `docs/GAME-SETTINGS.md`).** They stand in rows 1 to 11 of `rule`, filled from the `settings` of the world's data by `settings.ts`, which is the one place that reads them: mark and limit of the way to work, the day, the gap, who may be missed, stores, damage, trust, blows, climate, reaction. Goals take the marks out of `rule` too, which is the one table outside their own that can change a verdict. "One in a thousand may be missed" excuses who lacks something, waits, or travels too long. It never excuses compulsion, arms, or a turn that nobody gave. `stores` changes yards and reserves and not the machines that stand. Length is not there yet, because nothing in the rules ends a game by its length.
 
@@ -863,10 +916,52 @@ Played by scripts on seeds 9 to 24, which the scripts were not tuned on. Means a
 | Works far out | 355, now 321 | 2,017,000, now 2,004,000 | 26.6, now 26.5 | 21, now 24 | 44 | 57 | 432, now 435 | 1,600,000 | 0 of 16 |
 | Ordered about | 357, now 341 | 1,480,000, now 1,483,000 | 21.6, now 21.7 | 32, now 36 | 41 | 52, now 49 | 1, now 2 | 942,000 | 8 of 16 |
 
-**The day fell for a bad reason, and it is not mended.** Who has no work in reach works no paid minutes, and the day is a mean over all adults. So a place where a million people cannot get to work shows a shorter day. Before, their posts ran and their hours were counted, though nobody was there. "Near each other" used to end 2 minutes better than councils alone and now ends 12 minutes worse, because it leaves 294,000 without work in reach where the others leave about a million. It did not become a worse plan. Until the goal of the short day (9.1) deals with this, a day is read beside the number of those without work in reach.
-**A city that opens with full trains.** At the first closing 835,000 workers of Mumbai have no work in reach and 789,000 posts from Colaba to Parel stand empty. The railways from Goregaon to Andheri and from Kurla to Dadar are full. What a line carries (12 trains an hour of 1,500 places for a programme) is invented, and so is where the works stand. The opening rests on these numbers.
-**Not reached.** The aim was a third fewer persons over the mark in four years. The best script brings them down by 22 in 100, and their share by 31 in 100, because more people have work at the end. Cement and builders are the limit. Machines first ends only a minute or two better than councils alone: what it has is plant for the years after the window, which the window does not count.
-**How good the best plan is.** Kitchens first ends 11.2 minutes better than councils alone in the mean of seeds 9 to 24, between 9.9 and 12.8 (12.2, 10.8 and 14.2 before faults A and B were mended), with a script tuned on seeds 1 to 8. `window.test.ts` judges it on those sixteen: better on every one, and in the mean by at least a quarter of what councils win by themselves, which is about 8 minutes. That bar was set when the result was known. An earlier one of 12 minutes on seeds 1 to 3 was met by tuning on the same three, and proved little.
+**The day fell for a bad reason.** Who has no work in reach works no paid minutes, and this day is a mean over all adults, so a place where a million people cannot get to work shows a shorter one. "Near each other" looks 12 minutes worse than councils alone in this table only because it brings people to work. No plan is ranked by that mean any more: see the next table, and the win rule in 9.1.
+**Trains as they are in Mumbai (integrator, 2027-01-02).** With faults A and B mended, 835,000 workers of Mumbai had no work in reach at the first closing. Full trains looked like the cause, and were not: with real train loads alone the number was 865,000. The cause was that each quarter passed by rail charged the walk and the wait of 11 minutes again, so nobody from Thane reached the south within 90 minutes. Now who is on a train stays on it and waits once. Changing from one railway to another costs nothing yet, which is too kind.
+- **Loads.** A train of twelve cars is rated for 2,400, and more than 6,000 ride in it at the peak, up to 16 standing on a square metre (MRVC, Corporate Plan, July 2025, section 1, read 2027-01-02). So a line has its rated places and a hard limit of 2.5 times as many. Buses have 1.5 times (invented). The other three places keep their short branch trains of 1,500 (invented) and get the same limit.
+- **Trains an hour are derived by one rule for every railway; no source gives them.** The Western has two corridors with a train every three minutes at best (the same plan, sections 6 and 7.1), so 40 an hour each way, and runs 1,410 services a day both ways on 2026-02-01 (Ministry of Railways, statement of 2026-02-11, PRID 2226395, read 2027-01-02). Every other railway gets 40 x its services / 1,410. **If their peaks are flatter than the Western's, this gives them too many.**
+
+| Railway | Services a day | Trains an hour, each way | Source of the services |
+|---|---|---|---|
+| Western | 1,410 | 40 | The statement |
+| Central, main line | 894 | 25 | What is left of the 1,820 of Central Railway |
+| Harbour | 614 | 17: 12 towards Panvel, 5 towards Goregaon | The statement. 172 to Goregaon from an undated page on the line (Wikipedia), the rest to the east |
+| Thane to Vashi and Panvel | 262 | 7 | Press report of 2018 (localpress.co.in), which gives 614 for the Harbour line as well |
+| Nerul and Belapur to Uran | 50 | 1 | Press reports of December 2025 (ThePrint and others) |
+
+- **Length of a railway.** 1.1 times the straight line between two quarters, for lines that stand and lines that are built. Fourteen stretches in Mumbai add up to 111 km of track against 101 km: distances from CSMT and Churchgate by station (Wikipedia, Central line; timetables on IndiaRailInfo for the Western), 17 km from Thane to Vashi (the plan, section 6), 27 km for the line to Uran (Wikipedia, which counts both its branches). Streets keep 1.3. A new railway therefore costs 15 in 100 less than before.
+- **Changing.** Who goes from one railway to another walks and waits again, 11 minutes as at the start. Railways that share a stretch are bits in `localLine`; between Colaba and Dadar three of them do. Their trains are still counted together there, so a full Central train can be dodged on the Western without a loss. That is too kind. Rail that a player builds is one railway of its own.
+- **Too kind to Uran as well:** everybody waits 11 minutes, also for a train that comes once an hour.
+- **Crushed** are the riders beyond the rated places. All who ride a full line share its crush by their number, and who uses several counts with the worst. `state.lines` gives places, limit, riders and crushed; quarters and residents give who of their people ride so. It costs 10 minutes each way to get over it, which lengthens the day, and 20 of trust while it is new and more than a tenth of those who work ride so, under the same cause as a long way (all invented). It is answered by more trains on a line, a line elsewhere, or work and homes nearer to each other. Shifts at other hours are not there yet.
+
+**What is left of the opening,** with the lines mended a second time. At the first closing 446,000 in Mumbai have no way to a post, 1,226,000 of 5.78 million ride crushed, and 1,717,000 travel over 30 minutes. Of the people in the 80 biggest flows 38 in 100 take over 20 minutes and 4 over an hour; brief 16 (C1, table 7) has 39 and 5. Nothing was set to come near that, apart from `mixed` and `half`, which were set before.
+- **Who has no way:** 181,000 in Thane, 143,000 in Govandi and Chembur, 112,000 in Navi Mumbai, 10,000 in Uran. With fewer trains on the Central and Harbour lines more people are left behind than before (375,000). Mira-Bhayandar reaches work now.
+- **Where posts stay empty:** 330,000 in Colaba and Fort, 71,000 in Girgaon and Dongri.
+- **The 503,000 posts of Colaba and Fort are invented.** I looked for posts by ward and found none to read; the Sixth Economic Census and the transport study of the region should have them. I would replace the offices of all sixteen quarters by such a count, and not move only these. Until then they stand as they were.
+
+**The plans, with the lines mended twice and everybody counted** (commit 103d860, seeds 9 to 24, means at the end of round 16, all four places). Two figures are read together: the day of who has work (his work and way, and a grown person's share of the work at home), and who would work and is blocked. No plan is ranked by one of them alone.
+
+| Plan | Day of who works, minutes | Blocked | No way there | No place for a child | No post | At work | Ride crushed | Over 30 min | No clinic, poor homes, in 100 | Trust | Seeds with hunger |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| The first round | 611 | 6,293,000 | | | | | 1,255,000 | 1,900,000, 26.7 in 100 | | | |
+| Kitchens first | 571 | 6,898,000 | 757,000 | 736,000 | 5,404,000 | 7,629,000 | 872,000 | 1,594,000, 21.8 in 100 | 23, 36 | 458 | 0 of 16 |
+| Kitchens first, offices on six hours | 555 | 6,669,000 | 793,000 | 724,000 | 5,152,000 | 7,866,000 | 874,000 | 1,615,000, 21.4 in 100 | 23, 35 | 455 | 0 of 16 |
+| Near each other | 578 | 6,510,000 | 175,000 | 693,000 | 5,642,000 | 8,021,000 | 41,000 | 1,437,000, 18.7 in 100 | 23, 27 | 464 | 0 of 16 |
+| Near each other, offices on six hours | 562 | 6,164,000 | 206,000 | 692,000 | 5,265,000 | 8,364,000 | 46,000 | 1,478,000, 18.4 in 100 | 23, 27 | 467 | 0 of 16 |
+| Machines first | 579 | 6,557,000 | 588,000 | 755,000 | 5,214,000 | 7,966,000 | 1,279,000 | 1,934,000, 25.8 in 100 | 24, 44 | 456 | 0 of 16 |
+| Councils alone | 587 | 6,880,000 | 571,000 | 745,000 | 5,564,000 | 7,629,000 | 1,186,000 | 1,870,000, 25.7 in 100 | 25, 43 | 409 | 3 of 16 |
+| Works far out | 608 | 6,100,000 | 1,063,000 | 800,000 | 4,235,000 | 8,439,000 | 1,400,000 | 2,688,000, 33.1 in 100 | 23, 44 | 424 | 0 of 16 |
+| Ordered about | 600 | 6,791,000 | 492,000 | 1,004,000 | 5,276,000 | 7,579,000 | 1,278,000 | 1,911,000, 26.2 in 100 | 34, 41 | 1 | 8 of 16 |
+
+About 761,000 farm hands wait for the season in every plan, because round 16 is the first quarter of a year. Fewer than 1,000 people in any plan but "ordered about" are blocked for want of training.
+- **No plan lowers the number of blocked people much.** 6.3 million would work and are kept from it in the first round, and 6.1 to 6.9 million at the end. Why it grows under most plans has not been taken apart. Works far out has the fewest, 6,100,000, with the longest ways and the longest day, because it builds 160 lines of offices at a time; near each other with offices on six hours has 6,164,000 and short ways. So nothing the scripts play comes near the goal.
+- **Kitchens first has the shortest day and not the fewest blocked:** 16 minutes under councils alone (11.6 to 19.7 by seed), and as many blocked. Near each other is 9 under (5.7 to 9.5), with 370,000 fewer blocked and hardly anybody crushed.
+- **Six hours in the offices** take another 16 and 17 minutes off the day (8.6 to 19.3, and 16.2 to 17.6) and bring 230,000 and 350,000 people out of the blocked. Part of it is the cheat named in 9.1: posts in offices that stay empty hurt nobody.
+- **The ways.** Near each other brings the persons over 30 minutes down by 24 in 100 against the first round, and their share by 30 in 100.
+- **Before this count** the same table showed only people with a trade and no post in reach, 522,000 in the first round. That number was too small by twelve times.
+
+**Not reached.** The aim was a third fewer persons over the mark in four years. The best script brings them down by 24 in 100, and their share by 30 in 100, because more people have work at the end. Cement and builders are the limit. Machines first ends 8 minutes better than councils alone: what it has is plant for the years after the window, which the window does not count.
+**How good the best plan is, by the mean over all adults that the test still reads.** When faults A and B were mended, kitchens first ended 11.2 minutes better than councils alone in the mean of seeds 9 to 24, between 9.9 and 12.8 (12.2, 10.8 and 14.2 before faults A and B were mended), with a script tuned on seeds 1 to 8. `window.test.ts` judges it on those sixteen: better on every one, and in the mean by at least a quarter of what councils win by themselves, which is about 8 minutes. That bar was set when the result was known. An earlier one of 12 minutes on seeds 1 to 3 was met by tuning on the same three, and proved little.
 **Known.** Nobody went without in the first five rounds of any game of the table. In the first year a player sees the store of Mumbai shrink, and no hunger. Better tools ordered in the first round come too late for the paddy of the second year. The Malwa has millions of tonnes over, so its lost rice makes nobody hungry. A way of keeping a store at Rewari was chosen out of ten on seeds 1 to 8; on seeds 9 to 24 it left no game hungry, where 3 of 16 were without it (measured with the near plan before the work of the paddy was raised). After that, kitchens first with the store had none hungry on the same seeds, and councils alone 3.
 
 **Who goes where (`state.travel(region)`, 2027-01-02).** The table `commute` counts journeys at the place of work, so a map painted from it shows Bandra darkest, where half of those who come to work travel over the mark. Of those who live there 16 in 100 do; the long ways begin in Kurla, Govandi and Bhandup. `travel` plays the same sum again from the tables and hands out the homes: for each quarter its people, those who travel, the mean and who is over the mark, and the flows from home to work with their minutes, lines and main mode, the 80 biggest and a count of the rest. Nothing is kept, so neither the tables nor the hash changed. It shows how people live and work now, and `commute` how they did at the last closing.
