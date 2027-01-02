@@ -9,6 +9,8 @@ files:
   - clean.mjs
   - updater.mjs
   - build-info.json
+  # Empty but in a test version (build-info.mjs).
+  - test-build/**
   - from: ../dist
     to: dist
     filter: ['**/*', '!**/*.map']

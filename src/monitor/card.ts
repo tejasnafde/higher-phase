@@ -1,8 +1,8 @@
-// How long the graphics card works at a picture, through EXT_disjoint_timer_query_webgl2. One picture in eight is asked
-// about, and the answer comes some frames later. Where there is no such extension, nothing is asked and nothing said.
+// How long the graphics card works at a picture, through EXT_disjoint_timer_query_webgl2. One picture in 32 is asked
+// about, and the answer comes some frames later. This is the dear part of the monitor, so only test versions have it. Where there is no such extension, nothing is asked and nothing said.
 import type { Ring } from './figures';
 
-const EVERY = 8;
+const EVERY = 32;
 const AT_ONCE = 4;
 
 export class Card {

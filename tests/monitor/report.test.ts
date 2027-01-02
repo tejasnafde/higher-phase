@@ -29,7 +29,7 @@ test('an error is kept with the game, the part it was in and what came before', 
   m.play(game);
   m.frame(0);
   m.see(2, 77, [{ type: 'waitingFor' }, { type: 'peerLeft', seat: 1 }]);
-  m.note('order ready');
+  m.order('ready');
   m.begin('session');
   const error = new TypeError('no row 4');
   fail(error);

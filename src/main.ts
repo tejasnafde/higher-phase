@@ -33,9 +33,11 @@ let loading = true;
 await new Promise<void>((done) => { requestAnimationFrame(() => setTimeout(done)); });
 
 const input = createInput(document.body);
+const recorder = __HP_TEST_BUILD__ ? (await import('./monitor/record')).createRecorder({ version: GAME_VERSION, commit: __HP_COMMIT__, root: uiRoot, monitor, hidden: monitor.hiding, settings: () => readSettings().settings }) : null;
 const renderer = createRenderer(canvas) as MapRenderer;
 monitor.graphics(canvas);
 const audio = createAudio();
+if (recorder) { const play = audio.play.bind(audio); audio.play = (sound) => { if (sound === 'refuse') recorder.refused(); play(sound); }; }
 // Opening the sound device can take most of a second, so it is done here and not at the first click.
 audio.resume();
 let session: Session | null = null;
@@ -43,7 +45,7 @@ let session: Session | null = null;
 const simWorker = openWorker(() => monitor.thread(start()));
 
 const ui = createUi(uiRoot, {
-  net: createNet(simApi.createSim, findOffered, { engine: simWorker.engine, watch: monitor.net }),
+  net: createNet(simApi.createSim, findOffered, { engine: simWorker.engine, watch: monitor.net && recorder ? { ...monitor.net, ...recorder } : monitor.net ?? null }),
   sim: simApi,
   asker: simWorker.asker,
   input,
@@ -56,11 +58,13 @@ const ui = createUi(uiRoot, {
     session = next;
     const { scenario, seed } = next.replay();
     monitor.play({ scenario: scenario.key, scenarioVersion: scenario.version, seed, role: next.role });
+    recorder?.play(next.localSeat, true);
   },
   onQuit() {
     session?.dispose();
     session = null;
     monitor.play(null);
+    recorder?.play(null, false);
   },
 });
 
@@ -106,8 +110,10 @@ function loop(now: number): void {
   }
   monitor.frame(now);
   monitor.begin('input');
-  const commands = ui.handle(input.poll(dt));
-  for (const command of commands) monitor.note(`order ${command.type}`);
+  const intents = input.poll(dt);
+  recorder?.intents(intents);
+  const commands = ui.handle(intents);
+  for (const command of commands) monitor.order(command.type);
   monitor.end('input');
   monitor.begin('session');
   // handle() may have opened or closed the session, so it is read only now.
@@ -117,6 +123,7 @@ function loop(now: number): void {
   if (frame) monitor.see(frame.state.clock.round, frame.state.clock.turn, frame.sessionEvents);
   monitor.begin('screens');
   ui.update(frame, dt);
+  recorder?.frame();
   monitor.end('screens');
   if (session) {
     opening?.dispose();

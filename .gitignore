@@ -9,3 +9,4 @@ release/
 test-results/
 desktop/build-info.json
 .vite-frames/
+desktop/test-build/

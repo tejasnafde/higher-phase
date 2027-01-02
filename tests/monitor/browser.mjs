@@ -1,27 +1,32 @@
 // The monitor in a real browser, one at a time, on the game itself. Not part of `pnpm test`.
 //   BROWSER=<executable> PLAYWRIGHT=<folder of playwright-core> node tests/monitor/browser.mjs check [folder for the panel's picture]
-//   ... node tests/monitor/browser.mjs cost <seconds> <runs>
+//   ... node tests/monitor/browser.mjs cost <seconds> <pairs>
+//   ... node tests/monitor/browser.mjs builds <seconds> <pairs>
 // check: breaks the page and the worker on purpose, saves a report with F8 and reads it.
-// cost: the same game with the monitor and without it, by turns, and then what its calls of one frame cost by themselves.
-import { mkdirSync, readFileSync } from 'node:fs';
-import { cpus, loadavg } from 'node:os';
+// cost: one game with the monitor on and off by turns, with the card's clock and without, and then what its calls cost by themselves.
+// builds: the built game with HP_TEST_BUILD and without it.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpus, loadavg, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createServer } from 'vite';
 
 const [mode = 'check', a, b = '3'] = process.argv.slice(2);
+// Before vite reads its settings: with the recorder, unless the caller says 0.
+process.env.HP_TEST_BUILD ??= '1';
 const root = new URL('../..', import.meta.url).pathname;
 const { chromium } = await import(pathToFileURL(join(process.env.PLAYWRIGHT, 'index.mjs')).href);
+const { createServer } = await import('vite');
 const server = await createServer({ root, logLevel: 'error', cacheDir: join(root, 'node_modules/.vite-monitor'), optimizeDeps: { entries: ['index.html', 'tests/monitor/blank.html'] }, server: { port: 5317, strictPort: true, hmr: false, watch: null } });
 await server.listen();
-const unheld = mode === 'cost' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [];
+const unheld = mode !== 'check' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : [];
 const browser = await chromium.launch({ executablePath: process.env.BROWSER, args: ['--headless=new', '--use-angle=metal', ...unheld] });
 
 let failed = 0;
 const say = (name, ok, detail = '') => { if (!ok) failed += 1; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `: ${detail}`}`); };
 
-async function play(query = '', card = true) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+async function play(query = '', card = true, site = 'http://localhost:5317/') {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   await page.addInitScript((timed) => {
     // Without the card's clock, and what the calls to it take in the game itself.
     const gl = WebGL2RenderingContext.prototype;
@@ -34,9 +39,11 @@ async function play(query = '', card = true) {
     }
     const real = window.requestAnimationFrame.bind(window);
     window.frames_ = null;
-    window.requestAnimationFrame = (fn) => real((now) => { const from = performance.now(); fn(now); window.frames_?.push([from, performance.now() - from]); });
+    window.requestAnimationFrame = (fn) => real((now) => {
+      if (window.hold_) { window.go_ = () => { window.go_ = null; window.requestAnimationFrame(fn); }; return; }
+      const from = performance.now(); fn(now); window.frames_?.push([from, performance.now() - from]); });
   }, card);
-  await page.goto(`http://localhost:5317/${query}`);
+  await page.goto(`${site}${query}`);
   // The first start of a profile waits for a hand when the map is ready.
   await page.waitForSelector('.dawn.ready', { timeout: 120_000, state: 'attached' });
   await page.mouse.click(5, 5);
@@ -61,6 +68,20 @@ async function check() {
     const s = JSON.parse(localStorage.getItem('higher-phase:settings') ?? '{}');
     localStorage.setItem('higher-phase:settings', JSON.stringify({ ...s, name: 'Rosa Diaz' }));
   });
+  // A walk over the screens, and presses that do nothing.
+  for (const key of ['1', '1', '2', '2', 'm', 'Escape']) { await page.keyboard.press(key); await page.waitForTimeout(600); }
+  await page.locator('.builds .entry').first().click();
+  await page.waitForTimeout(500);
+  // The first thing in that menu, put where it may not stand.
+  await page.locator('.leaf .cell:not([data-f="close"])').first().click();
+  for (const [x, y] of [[640, 300], [300, 250], [900, 480]]) { await page.mouse.move(x, y); await page.waitForTimeout(200); await page.mouse.click(x, y); await page.waitForTimeout(300); }
+  await page.keyboard.press('Escape');
+  // Taking down where nothing stands is refused, whatever the delegation has.
+  await page.locator('.builds .entry').last().click();
+  await page.waitForTimeout(500);
+  await page.mouse.click(500, 560);
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('t');
   await page.waitForTimeout(13_000);
   await page.keyboard.press('F9');
@@ -96,36 +117,127 @@ async function check() {
   say('nothing went out', outside.length === 0, outside.join());
   console.log(`      ${Math.round(text.length / 1024)} KB`);
 
+  await page.evaluate(() => { location.hash = ''; });
+  const games = await page.evaluate(() => window.recordings.last());
+  const [head, ...lines] = games[0].trim().split('\n').map((l) => JSON.parse(l));
+  const count = {};
+  for (const l of lines) count[l[0]] = (count[l[0]] ?? 0) + 1;
+  say('the game was recorded by itself', games.length === 1 && head.kind === 'higher-phase-recording' && ['turn', 'hash', 'machine', 'press', 'screen', 'refused', 'note', 'figures', 'fault'].every((k) => count[k] > 0), JSON.stringify(count));
+  console.log(`      ${lines.filter((l) => ['press', 'screen', 'refused', 'pause'].includes(l[0])).map((l) => l.join(' ')).join(' | ')}`);
+  const leaks = ['Rosa', 'Diaz', '10.0.0.9', 'KX7M2Q', 'token=', '/Users/', 'localhost'].filter((w) => games[0].includes(w));
+  say('no name, room, address or folder in the recording', leaks.length === 0, leaks.join());
+  if (a) writeFileSync(join(a, 'recording.ndjson'), games[0]);
+  console.log(`      ${Math.round(games[0].length / 1024)} KB for ${Math.round(r.atSec)} s`);
+
   await page.reload();
   await page.locator('[data-f="new"]').first().waitFor({ timeout: 120_000 });
   const next = await saved(page);
   say('the next run holds the last one', next.lastRun?.closed === true && next.lastRun.faults.length > 0);
-  await page.close();
+  const title = await page.locator('.records').textContent();
+  say('the title page says that it records', /records/.test(title), title);
+  if (a) await page.screenshot({ path: join(a, 'title.jpg'), type: 'jpeg', quality: 88 });
+  // The page dies in the middle of a game. What was written lies in the next page of the same browser.
+  for (const id of ['new', 'scenarios', 'place', 'begin']) await page.locator(`[data-f="${id}"]`).first().click();
+  await page.locator('[data-f="ready"]').first().waitFor({ timeout: 120_000 });
+  await page.waitForTimeout(1000);
+  await page.keyboard.press('t');
+  await page.waitForTimeout(14_000);
+  const died = await page.evaluate(() => performance.timeOrigin + performance.now());
+  const cdp = await page.context().newCDPSession(page);
+  void cdp.send('Page.crash').catch(() => {});
+  await new Promise((ok) => page.once('crash', ok));
+  const after = await page.context().newPage();
+  await after.goto('http://localhost:5317/');
+  await after.waitForFunction(() => window.recordings, null, { timeout: 120_000 });
+  const left = (await after.evaluate(() => window.recordings.unfiled())).filter((p) => p.number === 0);
+  const made = (text) => Date.parse(JSON.parse(text.split('\n')[0]).made);
+  const last = left.sort((x, y) => made(x.text) - made(y.text)).at(-1).text;
+  const newest = Math.max(...last.trim().split('\n').slice(1).map((l) => JSON.parse(l)).filter((l) => ['press', 'screen', 'figures', 'note'].includes(l[0])).map((l) => l[1]));
+  const hashes = last.trim().split('\n').map((l) => JSON.parse(l)).filter((l) => l[0] === 'hash');
+  // A checkpoint comes every 25 turns of 200 ms.
+  say('a page that dies loses only the last seconds', left.length === 2 && hashes.length > 0 && died - made(last) - newest < 6000, `${left.length} recordings, lived ${Math.round(died - made(last))} ms, last entry with a time at ${newest} ms, last checkpoint after turn ${hashes.at(-1)?.[1]}`);
+  if (a) writeFileSync(join(a, 'crashed.ndjson'), last);
+  await after.close();
 }
 
 const at = (list, q) => list[Math.min(list.length - 1, Math.floor(list.length * q))];
 const two = (n) => Math.round(n * 1000) / 1000;
+/** One game: the monitor goes off and on by turns, and each pair is compared with itself. What else the machine does then falls on both. */
 async function cost() {
-  for (let i = 0; i < Number(b); i += 1) {
-    // The order changes, so that a machine that grows warm does not count against one of them.
-    const kinds = ['on', 'without the card', 'off'];
-    for (const kind of [...kinds.slice(i % 3), ...kinds.slice(0, i % 3)]) {
-      const page = await play(kind === 'off' ? '?monitor=off' : '', kind === 'on');
-      await page.waitForTimeout(12_000);
+  const turn = Number(a ?? 10) * 1000;
+  for (const clock of [true, false]) {
+    const page = await play('', clock);
+    await page.waitForTimeout(12_000);
+    const one = async (on) => {
+      await page.evaluate((yes) => { window.monitorOn(yes); }, on);
+      await page.waitForTimeout(500);
       await page.evaluate(() => { window.frames_ = []; window.asked_ = 0; });
-      await page.waitForTimeout(Number(a ?? 20) * 1000);
+      await page.waitForTimeout(turn);
       const [all, asked] = await page.evaluate(() => [window.frames_, window.asked_]);
       const work = all.map((x) => x[1]).sort((x, y) => x - y);
-      const mean = work.reduce((x, y) => x + y, 0) / work.length;
-      console.log(`BENCH ${JSON.stringify({ part: 'monitor', cpu: cpus()[0]?.model, browser: browser.version(), kind, load: two(loadavg()[0]), cardCallsMs: two(asked / all.length), frames: all.length, frame: two((all.at(-1)[0] - all[0][0]) / (all.length - 1)), script: { mean: two(mean), p50: two(at(work, 0.5)), p95: two(at(work, 0.95)), p99: two(at(work, 0.99)) } })}`);
-      await page.close();
+      return { script: work.reduce((x, y) => x + y, 0) / work.length, p95: at(work, 0.95), frame: (all.at(-1)[0] - all[0][0]) / (all.length - 1), asked: asked / all.length };
+    };
+    const pairs = [];
+    for (let i = 0; i < Number(b); i += 1) {
+      const first = i % 2 === 0;
+      const x = await one(first);
+      const y = await one(!first);
+      const [on, off] = first ? [x, y] : [y, x];
+      pairs.push({ on, off });
+      console.log(`BENCH ${JSON.stringify({ part: 'pair', cpu: cpus()[0]?.model, browser: browser.version(), cardClock: clock, load: two(loadavg()[0]), on: Object.values(on).map(two), off: Object.values(off).map(two) })}`);
     }
+    const spread = (name) => { const d = pairs.map((p) => p.on[name] - p.off[name]).sort((x, y) => x - y); return { median: two(at(d, 0.5)), from: two(d[0]), to: two(d.at(-1)) }; };
+    console.log(`BENCH ${JSON.stringify({ part: 'on less off, ms', cardClock: clock, pairs: pairs.length, script: spread('script'), frame: spread('frame') })}`);
+    await page.close();
   }
   const page = await browser.newPage();
   await page.goto('http://localhost:5317/tests/monitor/blank.html');
-  for (let i = 0; i < Number(b); i += 1) console.log(`BENCH ${JSON.stringify({ part: 'calls', ...await page.evaluate(async () => (await import('/tests/monitor/calls.js')).calls()) })}`);
+  for (let i = 0; i < 3; i += 1) console.log(`BENCH ${JSON.stringify({ part: 'calls', ...await page.evaluate(async () => (await import('/tests/monitor/calls.js')).calls()) })}`);
 }
-try { await (mode === 'cost' ? cost() : check()); } finally {
+/** The built game with the recorder and without it, side by side in one browser: one runs while the other is held, by turns. */
+async function builds() {
+  const { preview } = await import('vite');
+  const made = [];
+  for (const [flag, port] of [['1', 5318], ['0', 5319]]) {
+    const out = mkdtempSync(join(tmpdir(), 'higher-phase-cost-'));
+    execFileSync(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', out, '--logLevel', 'error'], { cwd: root, env: { ...process.env, HP_TEST_BUILD: flag } });
+    const served = await preview({ root, logLevel: 'error', build: { outDir: out }, preview: { port, strictPort: true } });
+    const page = await play('', true, `http://localhost:${port}/`);
+    say(`build ${flag}`, await page.evaluate(() => 'recordings' in window) === (flag === '1'));
+    await page.keyboard.press('t');
+    await page.waitForTimeout(12_000);
+    await page.evaluate(() => { window.hold_ = true; });
+    made.push({ out, served, page });
+  }
+  const one = async ({ page }) => {
+    await page.bringToFront();
+    await page.evaluate(() => { window.hold_ = false; window.go_?.(); });
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => { window.frames_ = []; });
+    await page.waitForTimeout(Number(a ?? 10) * 1000);
+    const all = await page.evaluate(() => { window.hold_ = true; return window.frames_; });
+    const work = all.map((x) => x[1]).sort((x, y) => x - y);
+    return { script: work.reduce((x, y) => x + y, 0) / work.length, p95: at(work, 0.95), frame: (all.at(-1)[0] - all[0][0]) / (all.length - 1), over16: work.filter((w) => w > 16.7).length };
+  };
+  const pairs = [];
+  for (let i = 0; i < Number(b); i += 1) {
+    const first = i % 2;
+    const x = await one(made[first]);
+    const y = await one(made[1 - first]);
+    const [on, off] = first === 0 ? [x, y] : [y, x];
+    pairs.push({ on, off });
+    console.log(`BENCH ${JSON.stringify({ part: 'builds', cpu: cpus()[0]?.model, browser: browser.version(), load: two(loadavg()[0]), on: Object.values(on).map(two), off: Object.values(off).map(two) })}`);
+  }
+  for (const name of ['script', 'p95', 'frame']) {
+    const d = pairs.map((p) => p.on[name] - p.off[name]).sort((x, y) => x - y);
+    const mean = d.reduce((x, y) => x + y, 0) / d.length;
+    const error = Math.sqrt(d.reduce((x, y) => x + (y - mean) ** 2, 0) / (d.length - 1) / d.length);
+    const of = (which) => { const l = pairs.map((p) => p[which][name]).sort((x, y) => x - y); return [two(at(l, 0.5)), two(l.at(-1))]; };
+    console.log(`BENCH ${JSON.stringify({ part: 'recorder and all less none, ms', name, pairs: d.length, on: of('on'), off: of('off'), mean: two(mean), error: two(error), median: two(at(d, 0.5)) })}`);
+  }
+  for (const { out, served, page } of made) { await page.close(); await served.close(); rmSync(out, { recursive: true, force: true }); }
+}
+try { await { cost, builds, check }[mode](); } finally {
   await browser.close();
   await server.close();
 }

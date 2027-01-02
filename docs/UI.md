@@ -232,8 +232,8 @@ the game stands still while the menu or what it opened is open, then goes on as 
 With friends it runs on, and the menu says so. Leaving asks only if something would be
 lost. In every such question the safe answer is lit first.
 
-**F9** shows the figures of `src/monitor`, for us and not for players, so nothing on a screen names it. **F8** saves a
-report, in the browser as on the desktop.
+**F8** saves a report, in the browser as on the desktop. In a test version (`RECORDING.md`) **F9** shows the figures of
+`src/monitor`, for us and not for players, so nothing on a screen names it, and the title page says in one line that games are recorded.
 
 ## Every use of `setting()` today, and what it becomes
 Done on 2027-01-02, every row.

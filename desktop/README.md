@@ -164,6 +164,8 @@ The room server's address comes from the repository variable `VITE_SIGNAL_URL`.
   anywhere. The shell's only request is the one for updates.
 - **F8** saves the logs, `report.json` and a picture as one zip on the desktop. The picture is left out when names
   could be in it. "How to read a report" in `docs/ARCHITECTURE.md` says what is where. `clean.mjs` takes names, rooms, addresses and folders out.
+- **Test versions:** packed with `HP_TEST_BUILD=1`. They also write every game to `recordings/` beside the saves (`docs/RECORDING.md`).
+  Never release one: `node release.mjs clean <folder>` finds it.
 - **Icon:** `node desktop/icon.mjs` draws it.
 - **Signature:** on Windows none. On macOS a release is signed and notarized
   (above), and any other build gets an ad-hoc one, because Apple silicon refuses

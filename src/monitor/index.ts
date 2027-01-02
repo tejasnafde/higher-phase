@@ -76,7 +76,7 @@ interface Port {
 export interface Options {
   version: string;
   protocol: number;
-  /** False leaves everything out, to measure what it costs. */
+  /** False leaves everything out. */
   on?: boolean;
   /** What the game alone can say of this machine now, for example the quality it draws at. */
   facts?: () => Record<string, unknown>;
@@ -90,7 +90,8 @@ const heap = (): number | null => {
 };
 const whenIdle = (fn: () => void): void => { if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: 2000 }); else setTimeout(fn); };
 
-export function createMonitor({ version, protocol, on = true, facts = () => ({}), hidden = () => [] }: Options) {
+export function createMonitor({ version, protocol, on: wanted = true, facts = () => ({}), hidden = () => [] }: Options) {
+  let on = wanted;
   const parts = new Timers(1024);
   // Known from the start, so that they always stand in this order.
   for (const name of [...KNOWN, ...PARTS]) parts.begin(name);
@@ -105,6 +106,8 @@ export function createMonitor({ version, protocol, on = true, facts = () => ({})
   const rows = new Float32Array(ROWS * COLUMNS.length);
   let rowCount = 0;
   const notes: string[] = [];
+  /** The recorder of a test version. */
+  let listener: (kind: 'note' | 'fault', what: unknown) => void = () => {};
   const faults: Fault[] = [];
   let faultsLeftOut = 0;
   const secret = new Set<string>();
@@ -125,7 +128,9 @@ export function createMonitor({ version, protocol, on = true, facts = () => ({})
     if (!on) return;
     notes.push(`${seconds().toFixed(1)} s: ${text}`);
     if (notes.length > NOTES) notes.shift();
+    listener('note', text);
   }
+  const hiding = (): string[] => [...secret, ...hidden().filter((w) => w !== null)];
   const figures = (): Figures => ({
     frames: parts.lines(), card: cardTime.summary(), drawCalls: calls.summary(), triangles: triangles.summary(), longTasks: long.summary(),
     roundTrips: trips.lines(), worker: threadLines, peers: peers.lines(),
@@ -141,6 +146,8 @@ export function createMonitor({ version, protocol, on = true, facts = () => ({})
     const before = notes.slice(-25);
     note(`${b.kind} in the ${where}`);
     faults.push({ ...b, where, atSec: seconds(), times: 1, round: game && now.round, turn: game && now.turn, before, figures: figures() });
+    const { figures: _, before: __, ...f } = faults.at(-1)!;
+    listener('fault', { ...f, message: clean(f.message, hiding()), stack: clean(f.stack, hiding()) });
     keep(false);
   }
 
@@ -165,13 +172,13 @@ export function createMonitor({ version, protocol, on = true, facts = () => ({})
   const known = (): Record<string, unknown> => { try { return facts(); } catch { return {}; } };
   /** Every text in it that came from an error is cleaned. All others are words of ours and numbers. */
   function report(): Report {
-    const hide = [...secret, ...hidden().filter((w) => w !== null)];
+    const hide = hiding();
     return {
       made: new Date().toISOString(), version, protocol, atSec: seconds(), loadedAtSec: loadedAt,
       machine: {
         browser: navigator.userAgent, cores: navigator.hardwareConcurrency, memoryGB: (navigator as { deviceMemory?: number }).deviceMemory ?? null,
         window: [innerWidth, innerHeight], screen: [screen.width, screen.height], pixelRatio: devicePixelRatio,
-        card: card.name, cardTimed: card.timed, heapMB: heap(), ...known(),
+        card: card.name, cardTimed: __HP_TEST_BUILD__ && card.timed, heapMB: heap(), ...known(),
       },
       game: game && { ...game, ...now },
       figures: figures(), history: { columns: COLUMNS, rows: history(0) }, happened: [...notes],
@@ -209,23 +216,28 @@ export function createMonitor({ version, protocol, on = true, facts = () => ({})
     try {
       new PerformanceObserver((list) => { for (const e of list.getEntries()) long.add(e.duration); }).observe({ type: 'longtask' });
     } catch { /* Only Chromium tells. */ }
-    setInterval(() => whenIdle(() => { addRow(); keep(false); }), ROW_EVERY_MS);
-    const panel = createPanel(() => ({ figures: figures(), faults, splits: peers.splits, heapMB: heap(), card: card.timed }));
+    setInterval(() => whenIdle(() => { if (__HP_TEST_BUILD__) addRow(); keep(false); }), ROW_EVERY_MS);
+    const panel = __HP_TEST_BUILD__ ? createPanel(() => ({ figures: figures(), faults, splits: peers.splits, heapMB: heap(), card: card.timed })) : null;
     window.addEventListener('keydown', (e) => {
-      if (e.repeat || (e.code !== 'F9' && e.code !== 'F8')) return;
+      if (e.repeat || e.shiftKey || (e.code !== 'F8' && !(e.code === 'F9' && panel))) return;
       e.preventDefault();
-      if (e.code === 'F9') panel.toggle(); else save();
+      if (e.code === 'F9') panel?.toggle(); else save();
     });
     // The desktop shell asks here when F8 is pressed: it gets the key before the page does. `hide` and `names` go no
     // further than the shell: what to take out of its log, and whether the window may show a name.
-    Object.assign(window, { monitorReport: () => ({
-      report: report(), hide: [...secret, ...hidden().filter((w) => w !== null)], names: secret.size > 0 || document.querySelector('input:not([type=range])') !== null,
+    // For tests/monitor/browser.mjs, which turns it off and on again in one game to measure its cost.
+    Object.assign(window, { monitorOn: (yes: boolean) => { on = yes; last = drawnAt = -1; parts.drop(); }, monitorReport: () => ({
+      report: report(), hide: hiding(), names: secret.size > 0 || document.querySelector('input:not([type=range])') !== null,
     }) });
   }
 
   return {
     report,
-    note,
+    /** What the player orders, in test versions only. */
+    order(type: string): void { if (__HP_TEST_BUILD__) note(`order ${type}`); },
+    /** Each thing that happens, for the recorder. */
+    listen(to: typeof listener): void { listener = to; },
+    hiding,
     /** At the head of each frame. `at` is what requestAnimationFrame gave. */
     frame(at: number): void {
       if (!on) return;
@@ -249,11 +261,11 @@ export function createMonitor({ version, protocol, on = true, facts = () => ({})
       canvas.addEventListener('webglcontextlost', () => { card.lost(); note('graphics context lost'); });
       canvas.addEventListener('webglcontextrestored', () => { card.open(canvas); note('graphics context back'); });
     },
-    beforeMap(): void { if (on) { parts.begin('map'); card.begin(); } },
+    beforeMap(): void { if (on) { parts.begin('map'); if (__HP_TEST_BUILD__) card.begin(); } },
     /** `pictures` is how many the map has drawn: it leaves a frame out while the card is behind. */
     afterMap(cost: { calls: number; triangles: number }, pictures: number): void {
       if (!on) return;
-      card.end(pictures !== drawn);
+      if (__HP_TEST_BUILD__) card.end(pictures !== drawn);
       parts.end('map');
       if (pictures === drawn) return;
       drawn = pictures;

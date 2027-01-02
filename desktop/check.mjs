@@ -3,7 +3,7 @@
 // Usage: node check.mjs <the app's executable> [folder for pictures] [--full-screen]
 // The window takes neither the mouse nor the keyboard. Only --full-screen does,
 // for about 20 seconds at the end: use it where nobody is working.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
@@ -138,6 +138,7 @@ try {
   const leaked = ['192.168', 'KX7M2Q', 'somebody', 'Secret', 'token', tmpdir()].filter((w) => told.includes(w));
   report('no address, room or folder is in it', leaked.length === 0, leaked.join(', '));
 
+  const tests = await page.evaluate(() => 'recordings' in window);
   await page.click('[data-f="menu"]');
   await wait(500);
   await page.screenshot({ path: path.join(shots, '8-menu.png') });
@@ -170,6 +171,11 @@ try {
   const end = await run.ended();
   report('Quit closes it', end === 0, String(end));
   console.log(`\n${readFileSync(path.join(profile, 'higher-phase.log'), 'utf8')}`);
+
+  const games = path.join(profile, 'recordings');
+  const files = existsSync(games) ? readdirSync(games, { recursive: true }).filter((f) => f.endsWith('.ndjson')) : [];
+  report(tests ? 'a test version wrote the game to a file' : 'nothing was recorded', files.length === (tests ? 1 : 0), files.join(', '));
+  if (files.length > 0) cpSync(games, path.join(shots, 'recordings'), { recursive: true });
 
   if (takesScreen) {
     const full = () => run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());

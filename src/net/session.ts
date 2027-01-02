@@ -25,7 +25,7 @@ import type { SeatState } from '../shared/state';
 import type { TurnInput } from '../shared/turns';
 import { randomId } from './bytes';
 import { isCommand, isHostAct } from './check-command';
-import { Game, type GameDeps, type Played } from './game';
+import { Game, type GameDeps, type NetWatch, type Played } from './game';
 import {
   cleanName, decodeFromGuest, decodeFromHost, encode, type FromGuest, type FromHost, MAX_COMMANDS_PER_TURN, type Member, sameName, type Term,
 } from './messages';
@@ -170,7 +170,7 @@ export class OfflineSession extends BaseSession {
   }
   protected tick(ms: number): void {
     this.acc += ms;
-    while (this.collect() && this.acc >= TURN_MS) this.game.play([{ commands: this.queue.splice(0), bots: null, hash: false }]);
+    while (this.collect() && this.acc >= TURN_MS) this.game.play([{ commands: this.queue.splice(0), bots: null, hash: __HP_TEST_BUILD__ && hashedAfter(this.game.next) }]);
   }
   protected players(): { seat: SeatId; name: string }[] {
     return this.names;
@@ -256,6 +256,7 @@ export class NetSession extends BaseSession {
   private saidLost = false;
 
   private readonly stops: (() => void)[] = [];
+  private post: ReturnType<NonNullable<NetWatch['room']>> | undefined;
   private readonly clock: (() => number) | undefined;
   private lastFrame = 0;
   private lastTick = 0;
@@ -287,6 +288,16 @@ export class NetSession extends BaseSession {
         if (this.transport.peers.length === 0) this.emit({ type: 'problem', problem });
       }),
     );
+    if (__HP_TEST_BUILD__ && this.deps.watch?.room) {
+      this.post = this.deps.watch.room({
+        isHost: () => this.role === 'host',
+        free: () => this.synced && !this.taking && this.received - this.game.turns <= 2 && this.transport.peers.includes(this.hostId),
+        direct: () => this.transport.route(this.hostId) === 'direct',
+        send: (to, bytes) => { const out = new Uint8Array(bytes.length + 1); out.set(bytes, 1); this.transport.send(to === 'host' ? this.hostId : to, out); },
+        peers: () => [...this.followers].filter(([, f]) => f.down === null).map(([id]) => id),
+      });
+      this.stops.push(() => this.post?.stop());
+    }
     this.clock = options.clock;
     if (this.clock) {
       this.lastFrame = this.lastTick = this.clock();
@@ -348,6 +359,8 @@ export class NetSession extends BaseSession {
 
   private onMessage(from: PeerId, bytes: Uint8Array): void {
     if (this.disposed) return;
+    // A piece of a recording begins with a nought, and no message of the game does.
+    if (__HP_TEST_BUILD__ && bytes[0] === 0) { this.post?.hear(from, from === this.hostId, bytes.subarray(1)); return; }
     if (this.taking) {
       if (this.held.length < MAX_HELD) this.held.push([from, bytes]);
     } else if (this.role === 'host') {

@@ -187,8 +187,8 @@ here ran at once, on the thread that draws. The next section says what is there 
   a changed host could play them badly, but only by commands the rules allow.
 
 ## How to read a report
-**F8** saves a report, in the browser as a JSON file and on the desktop as a zip with the logs. **F9**
-shows the same figures live. Nothing is sent anywhere. In the zip the figures are under `monitor` in
+**F8** saves a report, in the browser as a JSON file and on the desktop as a zip with the logs. In a test version
+(`RECORDING.md`) **F9** shows the same figures live, and only there are `card` and `history` filled. A report is never sent anywhere. In the zip the figures are under `monitor` in
 `report.json`. Read it in this order:
 
 1. **What machine:** `machine` (graphics card, cores, window, quality, whether the sim has a worker),
@@ -213,7 +213,7 @@ Each figure is `mean`, `p95` and `worst` of the last values (1,024 frames), `eve
 Times are in milliseconds, `atSec` in seconds since the page opened.
 
 **What cannot be measured:** graphics card time without `EXT_disjoint_timer_query_webgl2` (`cardTimed: false`),
-and never for the globe on the title page. Memory and long tasks outside Chromium. Page memory in a browser is rounded and
+and never for the globe on the title page. Memory and long tasks outside Chromium. The card is timed in one picture of 32, because asking it costs time itself. Page memory in a browser is rounded and
 refreshed rarely; on the desktop it is exact. The worker's own memory: only the desktop's `processes` hold it, together with the page.
 Browsers round their clocks (0.1 ms in Chromium), so trust the mean of a very short part and not its `p95`.
 

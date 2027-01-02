@@ -5,7 +5,7 @@ import { PROTOCOL_VERSION } from '../shared/constants';
 import type { SeatId } from '../shared/ids';
 import { type FindScenario, NetError, type Replay, type SaveFile, type TurnCommands } from '../shared/net';
 import type { Scenario } from '../shared/scenario';
-import type { CreateSim, Sim } from '../shared/sim';
+import type { BotAct, CreateSim, Sim } from '../shared/sim';
 import type { SeatState } from '../shared/state';
 import { type CreateEngine, type Engine, playHere, type TurnInput, type TurnResult } from '../shared/turns';
 import { fromBase64, toBase64 } from './bytes';
@@ -23,6 +23,21 @@ export interface NetWatch {
   differ(split: { turn: number; seat: SeatId | null; here: number | null; there: number | null; tables?: { table: string; here: number; there: number | null }[] }): void;
   /** Names, room codes and addresses, which may not be in a report. */
   hide(words: readonly string[]): void;
+  // The rest is for the recorder of a test version (src/monitor/record), and nobody calls it in any other.
+  /** A game begins, or goes on from a save. It may only be the trial of a save. */
+  begun?(game: Omit<Replay, 'log' | 'turns'>, save: SaveFile | null): void;
+  played?(turn: number, commands: readonly Command[], bots: readonly BotAct[], hash: number | null): void;
+  /** Lends a room's links to send recordings to the host. */
+  room?(line: RoomLine): { hear(from: string, fromHost: boolean, bytes: Uint8Array): void; stop(): void };
+}
+export interface RoomLine {
+  isHost(): boolean;
+  /** False while this peer catches up or has no link. */
+  free(): boolean;
+  direct(): boolean;
+  /** To the host, or from the host to a peer. */
+  send(to: string | 'host', bytes: Uint8Array): void;
+  peers(): readonly string[];
 }
 
 /** What a game needs from outside. */
@@ -83,6 +98,7 @@ export class Game {
     private readonly opening: Omit<Replay, 'log' | 'turns'>,
     /** Turns in which somebody did something. */
     readonly log: TurnCommands[],
+    private readonly watch?: NetWatch | undefined,
   ) {}
 
   static start(deps: GameDeps, key: string, seed: number, seats: SeatSetup[]): Game {
@@ -90,7 +106,8 @@ export class Game {
     if (!scenario) throw new NetError('versionDiffers');
     const opening = { protocol: PROTOCOL_VERSION, scenario: { key, version: scenario.version }, seed, seats };
     const made = open(deps, { ...opening, log: [], turns: 0 });
-    return new Game(deps.engine ?? playHere, made.scenario, made.sim, 0, opening, []);
+    if (__HP_TEST_BUILD__) deps.watch?.begun?.(opening, null);
+    return new Game(deps.engine ?? playHere, made.scenario, made.sim, 0, opening, [], deps.watch);
   }
 
   /** Resumes from the snapshot. Throws a NetError when the save is damaged, or belongs to another version. */
@@ -106,7 +123,8 @@ export class Game {
       throw new NetError('saveUnreadable');
     }
     if (sim.hash() !== save.hash) throw new NetError('saveUnreadable');
-    return new Game(deps.engine ?? playHere, scenario, sim, turns, opening, [...log]);
+    if (__HP_TEST_BUILD__) deps.watch?.begun?.(opening, save);
+    return new Game(deps.engine ?? playHere, scenario, sim, turns, opening, [...log], deps.watch);
   }
 
   /** Plays a replay from its seed to its last turn, at once. No bot is asked: what they did is in the log. */
@@ -157,6 +175,7 @@ export class Game {
       const { turns: turn } = this;
       if (t.commands.length > 0 || r.bots.length > 0) this.log.push({ turn, commands: t.commands, ...(r.bots.length > 0 ? { bots: [...r.bots] } : {}) });
       this.turns++;
+      if (__HP_TEST_BUILD__) this.watch?.played?.(turn, t.commands, r.bots, r.hash);
       return { ...r, turn, commands: t.commands, own: t.bots === null };
     });
   }

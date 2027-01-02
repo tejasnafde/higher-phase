@@ -4,6 +4,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { clean } from './clean.mjs';
 import { buildZip, gpuParts, stamp, stripPaths } from './report.mjs';
 import { createUpdater } from './updater.mjs';
@@ -445,5 +446,8 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('page', (_event, kind, data) => HEARD[kind]?.(data));
     setMenu();
     createWindow();
+    // Only a test version has this file.
+    const recordings = path.join(here, 'test-build', 'recordings.mjs');
+    if (existsSync(recordings)) void import(pathToFileURL(recordings).href).then((m) => m.startRecordings(inData('recordings'), (script) => (win && up ? win.webContents.executeJavaScript(script) : null), log));
   });
 }
