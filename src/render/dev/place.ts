@@ -9,6 +9,7 @@ import mumbai from '../../ground/real/mumbai.ground?url';
 import rewari from '../../ground/real/rewari.ground?url';
 import { type Look, PlaceMap } from '../place/index';
 import type { Hand } from '../place/placing';
+import { sampleResidents } from './place-sample';
 
 const query = new URLSearchParams(location.search), canvas = document.getElementById('map') as HTMLCanvasElement, el = (id: string): HTMLElement => document.getElementById(id)!;
 if (query.has('bare')) document.body.classList.add('bare');
@@ -26,6 +27,8 @@ function go(id: string, x?: number, z?: number, distance?: number, heading = 0, 
   const { origin, wide, deep } = p.site;
   eye.look({ x: origin.x + (x ?? wide / 2), z: origin.z + (z ?? deep / 2) }, distance ?? Math.max(deep * 1.95, wide * 1.2), heading, 0, now);
 }
+/** Tells the map the state, and the made-up journeys of residents beside it. */
+function tellMap(): void { map.tell(sim.state, NAMES); for (const id of PLACES) map.live(id, sampleResidents(sim.state, NAMES[id])); }
 const resize = (): void => map.resize(innerWidth, innerHeight, Number(query.get('pixel') ?? Math.min(devicePixelRatio, 1.5)));
 addEventListener('resize', resize);
 resize();
@@ -38,7 +41,7 @@ function turn(): void {
   if (acts.length > 0) waiting = [];
   for (const e of sim.step(acts)) if (e.type === 'refused') said = `refused: ${e.reason}${e.missing ? `, ${e.missing.what}` : ''}`;
 }
-function act(part: Part & { at: string }): void { waiting.push({ seat: seatOf(part.at), n: n++, parts: [part] }); turn(); if (waiting.length > 0) turn(); map.tell(sim.state, NAMES); }
+function act(part: Part & { at: string }): void { waiting.push({ seat: seatOf(part.at), n: n++, parts: [part] }); turn(); if (waiting.length > 0) turn(); tellMap(); }
 /** Plays so many rounds, one turn to a picture. */
 function rounds(many: number): void { until = Math.max(until, sim.state.round) + many; }
 function playOn(): void {
@@ -46,11 +49,11 @@ function playOn(): void {
   const was = sim.state.round;
   if (sim.state.next === 'play' && readied !== was) { readied = was; waiting.push(...world.seats.map((_, seat): Act => ({ seat, n: n++, parts: [{ type: 'ready', on: true }] }))); }
   turn();
-  if (sim.state.round !== was) map.tell(sim.state, NAMES);
+  if (sim.state.round !== was) tellMap();
 }
 turn();
 while (sim.state.next !== 'play') turn();
-map.tell(sim.state, NAMES);
+tellMap();
 
 /** The place under the middle of the picture, or the nearest. */
 const here = (): PlaceId => map.places.reduce((a, b) => { const far = (o: typeof a): number => Math.hypot(Math.max(o.site.origin.x - eye.to.x, 0, eye.to.x - o.site.origin.x - o.site.wide), Math.max(o.site.origin.z - eye.to.z, 0, eye.to.z - o.site.origin.z - o.site.deep)); return far(b) < far(a) ? b : a; }).ground.id;
@@ -116,7 +119,7 @@ function steer(dt: number): void {
 function tell(): void {
   const g = map.hand?.ghost, d = map.hand?.drawn, name = (q: number | null): string => (q === null || !map.hand ? 'a new quarter' : sim.state.quarters(map.hand.at).find((x) => x.q === q)!.name);
   const text = g ? `${offers[g.kind]?.name ?? 'homes'}: ${g.why ?? 'may stand'}\n${name(g.quarter)}, ${g.hectares} ha of field` : d ? `${d.way}: ${d.why ?? `${d.stops.map(name).join(', ')} to ${d.to === null ? '...' : name(d.to)}, ${(d.metres / 1000).toFixed(1)} km`}` : '';
-  el('said').textContent = [`round ${sim.state.round}`, text, said].filter(Boolean).join('\n');
+  el('said').textContent = [`round ${sim.state.round}`, text, said, look === 'travel' ? 'SAMPLE journeys, not the engine' : ''].filter(Boolean).join('\n');
 }
 
 const [id = 'mumbai', ...where] = (query.get('at') ?? 'mumbai').split(',');

@@ -5,11 +5,11 @@ import { SIZE } from '../../engine/layout';
 import { CELL_METRES, isInside, type PlaceId, type RealGround, slopeAt } from '../../ground/real';
 import { FAR, MOST, PIECE, SMALL } from './fabric';
 import { cornerOf, metresOf, middleOf, siteOf, type Flat, type Site } from './frame';
-import { groundMaterial } from './ground';
+import { groundMaterial, KEPT } from './ground';
 import { sheetOf, STEEP, type Coast, type Sheet } from './sheet';
 import { type Ghost, Hand, LINE_KINDS } from './placing';
 import { Track } from './route';
-import { classOf, figuresFor, type Leg, LONGEST, Network, OUT } from './travel';
+import { type By, classOf, figuresFor, FLOWS, type Leg, LONGEST, Network, OUT, type Residents } from './travel';
 import { Marks } from './marks';
 import { riversIn } from './rivers';
 import { routeOf } from './route';
@@ -70,6 +70,9 @@ class Pieces {
   send(): void { this.geometry.instanceCount = this.count; this.attribute.clearUpdateRanges(); this.attribute.addUpdateRange(0, this.count * 2); this.attribute.needsUpdate = true; }
 }
 
+/** Where the box of figures may stand, from the building, in heights of a name: under it first. */
+const SPOTS = [[0, 3.6], [4, 3.6], [-4, 3.6], [5, 5.6], [-5, 5.6], [0, 6], [5, -5], [-5, -5], [0, -6.5]] as const;
+
 /** Hands that one line of a kind needs. */
 const STAFF = new Map(catalogue().map((o) => [o.kind, o.staff]));
 
@@ -124,7 +127,7 @@ export class One {
       uSheet: { value: new Vector4(sheet.west, sheet.north, sheet.cols * sheet.step, sheet.rows * sheet.step) }, uGrid: { value: new Vector4(site.wide, site.deep, Math.cos(a), Math.sin(a)) }, uTowns: { value: new Vector4(manner.lanes, manner.towers, manner.sheds, manner.high) },
       uCity: { value: CITY[ground.id] }, uCore: { value: bytes(this.cores(), ground.cols, ground.rows, true) },
       uGrow: { value: new Vector2(RISE, WHOLE) },
-      uWay: { value: new Array<number>(SIZE.Q).fill(0) }, uUnder: { value: bytes(this.under, 64, 64, false) }, uGhost: { value: new Vector4() }, uHand: { value: new Vector3() }, uQuarters: { value: Array.from({ length: SIZE.Q }, () => new Vector4()) },
+      uWay: { value: new Array<number>(SIZE.Q).fill(0) }, uKeep: { value: Array.from({ length: KEPT }, () => new Vector4()) }, uUnder: { value: bytes(this.under, 64, 64, false) }, uGhost: { value: new Vector4() }, uHand: { value: new Vector3() }, uQuarters: { value: Array.from({ length: SIZE.Q }, () => new Vector4()) },
     };
     const uniforms = { ...shared, ...this.own };
     const put = (g: BufferGeometry, m: ShaderMaterial, order: number): Mesh => {
@@ -160,7 +163,7 @@ export class One {
     this.quarters = quarters.map((q) => ({ q: q.q, name: q.name, at: middleOf(rows, q.east, q.north), people: q.people }));
     const uq = this.own.uQuarters!.value as Vector4[];
     uq.forEach((v) => v.set(0, 0, 0, 0));
-    for (const q of quarters) { const m = middleOf(rows, q.east, q.north); uq[q.q]!.set(m.x, m.z, q.travel === 0 ? 0 : q.overMark / q.travel, 1); }
+    for (const q of quarters) { const m = middleOf(rows, q.east, q.north); uq[q.q]!.set(m.x, m.z, this.overMark(q.q), 1); }
     const items = this.layout.items(quarters, state.works(name), plots, sites);
     const yards = items.map((i): Yard => { const { wide: w, deep: d } = shapeOf(i.kind), turned = Math.abs(Math.sin((i.turn * Math.PI) / 180)), a = ((w * (1 - turned) + d * turned) * i.size) / 2, b = ((d * (1 - turned) + w * turned) * i.size) / 2; return { x0: i.x - a, z0: i.z - b, x1: i.x + a, z1: i.z + b }; });
     this.settle(yards);
@@ -221,7 +224,8 @@ export class One {
       const { kind } = LINE_KINDS[d.way], of = (q: number): Flat => this.quarters.find((x) => x.q === q)!.at, first = d.stops[0], last = d.stops.at(-1);
       // Between two quarters it shows the way it will take; before that, a straight thread.
       this.ghosts.line(d, kind, [...d.stops.flatMap((q, i) => (i > 0 ? this.route(d.stops[i - 1]!, q) : [])), ...(last === undefined ? [hand.middle, hand.middle] : d.to === null ? [of(last), hand.middle] : this.route(last, d.to))], first === undefined ? hand.middle : of(first));
-    } else { this.coming = null; this.ghosts.none(); }
+    } else if (this.asked && this.state && this.residents && hand) { this.coming = null; this.ghosts.ways(this.longest()); return; } else { this.coming = null; this.ghosts.none(); }
+    this.going = null;
   }
   /** How travel is shown: 1 by ways and marks, 2 with the towns in the colour of their way too, 3 by marks alone. */
   form = 1;
@@ -233,7 +237,8 @@ export class One {
     const classes = this.own.uWay!.value as number[];
     classes.fill(0);
     for (const l of legs) classes[l.quarter] = classOf(l.minutes);
-    const apart = [...legs].filter((l) => l.minutes > LONGEST).sort((a, b) => a.minutes - b.minutes).slice(0, 3);
+    // Crossed-out ways are for a spot that nobody reaches. Where some do, those who cannot have their grey mark and no line.
+    const apart = legs.some((l) => l.minutes <= LONGEST) ? [] : [...legs].sort((a, b) => a.minutes - b.minutes).slice(0, 3);
     const tracks = legs.map((l): Track | null => {
       const of = classOf(l.minutes), a = where(l.quarter);
       if (this.form === 3 || (of === OUT && !apart.includes(l))) return null;
@@ -247,9 +252,15 @@ export class One {
     this.coming = { legs, tracks, hands: staff > 0 ? figuresFor(staff, legs, new Map(this.quarters.map((q) => [q.q, q.people]))) : null, at: m, high: this.high(m.x, m.z) };
     return out.reverse();
   }
+  private markGoing(g: NonNullable<One['going']>, marks: Marks, on: (x: number, y: number, z: number, out: [number, number]) => boolean, size: number, time: number): void {
+    const { origin } = this.site, out: [number, number] = [0, 0], step: [number, number, number, number] = [0, 0, 0, 0], kept: [number, number][] = [], h = size * 1.25;
+    g.ways.forEach((w, i) => { const ends = [0, w.track.length].map((m) => { w.track.at(m, step); return on(origin.x + step[0], 0, origin.z + step[1], out) ? [out[0], out[1]] : [0, 0]; }), many = Math.min(3, Math.floor(Math.hypot(ends[0]![0]! - ends[1]![0]!, ends[0]![1]! - ends[1]![1]!) / (size * 4))); for (let k = 0; k < many; k += 1) { w.track.at(w.track.length * ((time * 0.06 + k / many + i * 0.37) % 1), step); if (on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out)) marks.mover(out[0], out[1], size * 0.92, w.of, w.by); } });
+    for (const m of g.marks) { if (!on(origin.x + m.at.x, this.high(m.at.x, m.at.z), origin.z + m.at.z, out)) continue; const x = Math.round(out[0]), y = Math.round(out[1] - size * 1.75); if (kept.some(([a, b]) => Math.abs(a - x) < Marks.wide(m.minutes, h) + 4 && Math.abs(b - y) < h * 1.5)) continue; kept.push([x, y]); marks.quarter(x, y, h, classOf(m.minutes), m.by, m.minutes); }
+  }
   /** Sets the marks of travel on the picture. `on` takes a point of the country sheet to it. */
   mark(marks: Marks, on: (x: number, y: number, z: number, out: [number, number]) => boolean, size: number, time: number): void {
-    const t = this.coming;
+    const t = this.coming, g = this.going;
+    if (g) { this.markGoing(g, marks, on, size, time); return; }
     if (!t) return;
     const { origin } = this.site, out: [number, number] = [0, 0], step: [number, number, number, number] = [0, 0, 0, 0], kept: [number, number, number][] = [], h = size * 1.25, end: [number, number] = [0, 0];
     const there = on(origin.x + t.at.x, t.high, origin.z + t.at.z, end);
@@ -263,7 +274,18 @@ export class One {
       const long = on(origin.x + step[0], 0, origin.z + step[1], out) ? Math.hypot(out[0] - far, out[1] - up) : 0, many = Math.min(3, Math.floor(long / (size * 4.5)));
       for (let k = 0; k < many; k += 1) { track.at(track.length * ((time * 0.06 + k / many + i * 0.37) % 1), step); if (on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out) && !this.quarters.some((q) => { const o: [number, number] = [0, 0]; return on(origin.x + q.at.x, 0, origin.z + q.at.z, o) && Math.abs(o[0] - out[0]) < size * 3.6 && o[1] - out[1] > -size * 1.3 && o[1] - out[1] < size * 2.9; })) marks.mover(out[0], out[1], size * 0.92, of, l.by); }
     });
-    if (there && t.hands) kept.push([end[0], end[1] + size * 3.1, size * 9]);
+    // The box stands where it covers least of the ways, and stays there until another spot is plainly better.
+    const box: [number, number] = [0, 0];
+    if (there && t.hands) {
+      const points: number[] = [];
+      for (const track of t.tracks) if (track) for (let k = 0; k <= 24; k += 1) { track.at((track.length * k) / 24, step); if (on(origin.x + step[0], 0, origin.z + step[1], out)) points.push(out[0], out[1]); }
+      for (const q of this.quarters) if (on(origin.x + q.at.x, 0, origin.z + q.at.z, out)) for (const dx of [-2, 0, 2]) points.push(out[0] + dx * size, out[1], out[0] + dx * size, out[1] - size * 1.75);
+      let least = Infinity, best = 0;
+      SPOTS.forEach(([dx, dy], i) => { const x = end[0] + dx * size, y = end[1] + dy * size; let n = Math.hypot(dx, dy) * 0.12 - (i === this.spot ? 1.5 : 0); for (let k = 0; k < points.length; k += 2) if (Math.abs(points[k]! - x) < size * 5 && Math.abs(points[k + 1]! - y) < size * 1.5) n += 1; if (n < least) { least = n; best = i; } });
+      this.spot = best;
+      box[0] = Math.round(end[0] + SPOTS[best]![0] * size); box[1] = Math.round(end[1] + SPOTS[best]![1] * size);
+      kept.push([box[0], box[1], size * 9]);
+    }
     for (const l of [...t.legs].sort((a, b) => a.minutes - b.minutes)) {
       const a = this.quarters.find((q) => q.q === l.quarter)!.at, none = l.minutes > LONGEST;
       if (!on(origin.x + a.x, this.high(a.x, a.z), origin.z + a.z, out)) continue;
@@ -272,8 +294,34 @@ export class One {
       kept.push([x, y, w]);
       marks.quarter(x, y, h, classOf(l.minutes), l.most, none ? null : l.minutes);
     }
-    if (there && t.hands) marks.hands(Math.round(end[0]), Math.round(end[1] + size * 3.1), size * 1.35, t.hands);
+    if (there && t.hands) marks.hands(box[0], box[1], size * 1.35, t.hands, end[0], box[1] > end[1]);
   }
+  private residents: Residents | null = null;
+  private asked = false;
+  private spot = 0;
+  private going: { marks: { at: Flat; minutes: number; by: By }[]; ways: { track: Track; of: number; by: By }[] } | null = null;
+  private overMark(q: number): number { const h = this.residents?.homes.find((x) => x.quarter === q); return h && h.travel > 0 ? h.overMark / h.travel : 0; }
+  /** Who lives here and travels long. Until it is told, the look for travel says nothing. */
+  live(residents: Residents | null): void {
+    this.residents = residents;
+    for (const q of this.quarters) (this.own.uQuarters!.value as Vector4[])[q.q]!.z = this.overMark(q.q);
+    this.show();
+  }
+  /** Whether the look for travel is on: then the largest of the long journeys are drawn from home to work. */
+  ask(on: boolean): void { if (on !== this.asked) { this.asked = on; this.show(); } }
+  private longest(): Way[] {
+    const state = this.state!, network = this.network ??= new Network(state.quarters(this.hand!.at), state.lines(this.hand!.at)), where = (q: number): Flat => this.quarters.find((x) => x.q === q)!.at, ways = new Map<string, { line: Flat[]; of: number; by: By }>(), marks: { at: Flat; minutes: number; by: By }[] = [];
+    for (const f of (this.residents?.flows ?? []).filter((x) => x.home !== x.work && classOf(x.minutes) > 1).slice(0, FLOWS)) {
+      const legs = network.between(f.home, f.work), of = Math.min(3, classOf(f.minutes));
+      if (legs.length === 0) continue;
+      for (const l of legs) { const key = `${l.from} ${l.to}`, was = ways.get(key); if (!was) ways.set(key, { line: l.by === 'foot' ? [where(l.from), where(l.to)] : this.route(l.from, l.to), of, by: l.by }); else was.of = Math.max(was.of, of); }
+      if (!marks.some((m) => m.at === where(f.home))) marks.push({ at: where(f.home), minutes: f.minutes, by: legs.reduce((a, b) => (b.by === 'train' || (b.by === 'bus' && a.by !== 'train') ? b : a)).by });
+    }
+    this.going = { marks, ways: [...ways.values()].map((w) => ({ track: new Track(w.line), of: w.of, by: w.by })) };
+    return [...ways].map(([key, w]) => ({ key: `go ${key}`, kind: ROAD, line: w.line, stage: 1, full: 0, reach: w.of }));
+  }
+  /** Land that has to stay empty for a reason: danger, noise, flood. Nothing else may look like this. */
+  keep(zones: readonly { x: number; z: number; metres: number }[]): void { const u = this.own.uKeep!.value as Vector4[]; u.forEach((v, i) => { const z = zones[i]; v.set(z?.x ?? 0, z?.z ?? 0, z?.metres ?? 0, 0); }); }
   /** What moves by itself. */
   step(time: number, distance: number): void {
     // Trains are drawn larger the farther one is, and not at all where they would be dust.
@@ -347,7 +395,7 @@ export class One {
     const counts = [far.count, near.count, far.count, near.count, fine.count];
     this.houses.forEach((m, i) => { m.visible = counts[i]! > 0; });
     // A place nobody can see costs nothing.
-    const seen = this.seen(all, sx, sz);
+    const seen = this.seen = this.inSight(all, sx, sz);
     this.meshes[0]!.visible = seen;
     this.works.visible = seen && over.y < 600_000;
     this.works.turn(eye, { x: sx, z: sz }, all);
@@ -355,7 +403,8 @@ export class One {
     if (!seen) this.ways.mesh.visible = false; else this.ways.mesh.visible = (this.ways.mesh.geometry.index?.count ?? 0) > 0 && over.y < 500_000;
     this.trees.turn(eye, { x: sx, z: sz }, all);
   }
-  private seen(all: Matrix4, sx: number, sz: number): boolean {
+  seen = true;
+  private inSight(all: Matrix4, sx: number, sz: number): boolean {
     const { west, north } = this.sheet, { wide, deep } = this.site, e = all.elements, out = [0, 0, 0, 0, 0];
     for (const x of [-west, wide + west]) for (const z of [-north, deep + north]) {
       const X = x + sx, Z = z + sz, w = e[3]! * X + e[11]! * Z + e[15]!, a = e[0]! * X + e[8]! * Z + e[12]!, b = e[1]! * X + e[9]! * Z + e[13]!;

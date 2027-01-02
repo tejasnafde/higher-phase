@@ -14,6 +14,7 @@ import { FIELD_POINTS, MOST, NOISE, paintFields, paintNoise, paintPieces, POINTS
 import { degreesOf, flatOf, metresOf, METRES_A_DEGREE, MIDDLE, type Degrees, type Flat } from './frame';
 import { Marks } from './marks';
 import { Needs } from './needs';
+import type { Residents } from './travel';
 import type { Hand } from './placing';
 import { riversOutside } from './rivers';
 import { through, TRUNKS } from './route';
@@ -129,6 +130,10 @@ export class PlaceMap {
     if (now !== this.named) { this.named = now; this.name(); }
     this.season(state.round % 4);
   }
+  /** Tells where people live who travel long, for the look that shows it. */
+  live(id: string, residents: Residents | null): void { this.places.find((p) => p.ground.id === id)?.live(residents); }
+  /** Shows land that must stay empty, in metres of the place. */
+  keep(id: string, zones: readonly { x: number; z: number; metres: number }[]): void { this.places.find((p) => p.ground.id === id)?.keep(zones); }
   /** Asks one of the two questions, or none. */
   ask(look: Look): void { this.asked = look; }
 
@@ -220,7 +225,7 @@ export class PlaceMap {
     this.needs.place((x, y, z, out) => this.onPicture(x, y, z, out), look.y, this.size, eye.width, eye.height, d);
     this.names.place((n, out) => this.onPicture(n.x, n.y, n.z, out), this.size, eye.width, eye.height, d, dt);
     this.marks.begin();
-    this.held?.mark(this.marks, (x, y, z, out) => this.onPicture(x, y, z, out), this.size, this.time);
+    for (const p of this.places) { p.ask(this.asked === 'travel'); if (this.held === p || (!this.held && p.seen)) p.mark(this.marks, (x, y, z, out) => this.onPicture(x, y, z, out), this.size, this.time); }
     this.marks.end(eye.width, eye.height);
     this.renderer.info.reset();
     this.renderer.render(this.scene, camera);

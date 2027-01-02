@@ -31,6 +31,16 @@ export class Network {
       if (j !== m && j !== i && through < seconds[i * n + j]!) { seconds[i * n + j] = through; next[i * n + j] = next[i * n + m]!; }
     }
   }
+  /** The stretches from one quarter to another, and how each is gone. */
+  between(home: number, work: number): { from: number; to: number; by: By }[] {
+    const { quarters, next, by } = this, n = quarters.length, out: { from: number; to: number; by: By }[] = [], end = quarters.findIndex((q) => q.q === work);
+    let k = quarters.findIndex((q) => q.q === home);
+    if (k < 0 || end < 0) return out;
+    while (k !== end) { const to = next[k * n + end]!; out.push({ from: quarters[k]!.q, to: quarters[to]!.q, by: by[k * n + to]! }); k = to; }
+    return out;
+  }
+  /** Minutes one way between two quarters. */
+  minutes(home: number, work: number): number { const at = (q: number): number => this.quarters.findIndex((x) => x.q === q); return Math.floor((this.seconds[at(home) * this.quarters.length + at(work)]! + 59) / 60); }
   /** The way from each quarter to a cell. Only the last stretch, from the quarter nearest to it, is always on foot. */
   to(east: number, north: number): Leg[] {
     const { quarters, seconds, next, by, metres } = this, n = quarters.length, foot = quarters.map((q) => metresBetween(q.east, q.north, east, north)), last = foot.map((m) => secondsFor(m, RULES.foot));
@@ -44,6 +54,14 @@ export class Network {
     });
   }
 }
+
+/** The journeys of those who LIVE in a quarter: how many travel to work, and how many of them longer than the mark. The engine will say this; what its `QuarterView` says today is counted where the work stands, and is not this. */
+export interface Home { quarter: number; travel: number; overMark: number }
+/** So many people who go from where they live to where they work. */
+export interface Flow { home: number; work: number; people: number; minutes: number }
+export interface Residents { homes: readonly Home[]; /** The largest first. */ flows: readonly Flow[]; /** Made up, for the bench. */ sample?: boolean }
+/** Of these at most so many are drawn, so that the picture stays one. */
+export const FLOWS = 6;
 
 /** Of a hundred who live somewhere, about so many work. The engine counted 36 to 39 in the first rounds. */
 const WORK = 0.36;

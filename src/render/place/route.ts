@@ -78,7 +78,7 @@ export class Track {
   }
 }
 
-/** The railway between the places: stations it passes, by longitude and latitude. Ends are the places themselves. Towns from `globe/marks.json`, the rest read off the map of the Earth and rounded to a tenth of a degree. */
+/** The railway between the places: stations it passes, by longitude and latitude. These points were written down from general knowledge by the one who made this map and not taken from a source: good to about a kilometre near the places and to some kilometres between them. Put measured ones here when there is an allowed source. */
 export const TRUNKS: Readonly<Record<string, { from: string; to: string; by: readonly (readonly [lon: number, lat: number])[] }>> = {
   'Bathinda line': { from: 'malwa', to: 'rewari', by: [[74.94, 30.21], [75.72, 29.15], [76.14, 28.79], [76.62, 28.19]] },
   'Delhi line': { from: 'malwa', to: 'faridabad', by: [[74.94, 30.21], [75.85, 30.24], [75.85, 30.9], [76.83, 30.36], [76.98, 29.69], [76.97, 29.39], [77.01, 28.99], [77.2, 28.68], [77.24, 28.62], [77.255, 28.585], [77.29, 28.505], [77.305, 28.45], [77.308, 28.411], [77.31, 28.385], [77.315, 28.341], [77.322, 28.26], [77.335, 28.15], [77.42, 27.9], [77.67, 27.48]] },

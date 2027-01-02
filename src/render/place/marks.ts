@@ -69,13 +69,13 @@ export class Marks {
     (this.at.array as Float32Array).set([x, y, w, h], this.n * 4); (this.ink.array as Float32Array).set([...rgb(colour), SIGNS.indexOf(sign)], this.n * 4);
     this.n += 1;
   }
-  private plate(x: number, y: number, w: number, h: number, colour: string, tail: 1 | -1): void {
+  private plate(x: number, y: number, w: number, h: number, colour: string, tail: 1 | -1, at = x): void {
     const e = Math.max(2, Math.round(h * 0.07));
     const sign = tail > 0 ? 'tail' : 'tailUp';
-    this.put(sign, x, y + tail * (h * 0.86), h * 0.62, h * 0.72 + e * 2, '#1b1a1c');
+    this.put(sign, at, y + tail * (h * 0.86), h * 0.62, h * 0.72 + e * 2, '#1b1a1c');
     this.put('solid', x, y, w + e * 2, h + e * 2, '#1b1a1c');
     this.put('solid', x, y, w, h, colour);
-    this.put(sign, x, y + tail * (h * 0.83 - 1), h * 0.5, h * 0.66, colour);
+    this.put(sign, at, y + tail * (h * 0.83 - 1), h * 0.5, h * 0.66, colour);
   }
   /** The points of the picture a mark takes, from its middle. */
   static wide(minutes: number | null, h: number): number { return minutes === null ? h * 1.15 : h * (1.12 + 0.48 * String(minutes).length + 0.98); }
@@ -94,9 +94,9 @@ export class Marks {
   mover(x: number, y: number, h: number, of: number, by: By): void { const [paper, ink] = TRAVEL[of] as readonly [string, string]; this.put('round', x, y, h * 1.22, h * 1.22, '#1b1a1c'); this.put('round', x, y, h * 1.06, h * 1.06, paper); this.put(by, x, y, h * 0.66, h * 0.66, ink); }
   cross(x: number, y: number, h: number): void { this.put('round', x, y, h * 1.3, h * 1.3, '#efe6d0'); this.put('cross', x, y, h, h, '#4a4640'); }
   /** Ten figures under the building, so that the quarter it lies by keeps its mark: those who can come, in the colours of their ways, and the places nobody can fill. */
-  hands(x: number, y: number, h: number, parts: readonly number[]): void {
+  hands(x: number, y: number, h: number, parts: readonly number[], to: number, below: boolean): void {
     const step = h * 0.62, w = step * 10 + h * 0.4;
-    this.plate(x, y, w, h * 1.3, '#f6eed9', -1);
+    this.plate(x, y, w, h * 1.3, '#f6eed9', below ? -1 : 1, Math.max(x - w / 2 + h * 0.5, Math.min(x + w / 2 - h * 0.5, to)));
     let i = 0;
     parts.forEach((many, k) => { for (let j = 0; j < many; j += 1, i += 1) this.put(k === 3 ? 'empty' : 'figure', x + (i - 4.5) * step, y, h, h, k === 3 ? '#6b655c' : k === 1 ? '#b57708' : TRAVEL[k + 1]![0]!); });
   }

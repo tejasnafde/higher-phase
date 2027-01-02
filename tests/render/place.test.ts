@@ -201,6 +201,12 @@ describe('placing', () => {
     const sim = opened();
     for (const at of Object.values(NAMES)) { const net = new Network(sim.state.quarters(at), sim.state.lines(at)); for (const [e, n] of [[70, 90], [100, 60], [20, 30], [140, 110]] as const) expect(net.to(e, n).map((l) => ({ quarter: l.quarter, minutes: l.minutes }))).toEqual(sim.state.rings(at, e, n)); }
   });
+  it('goes from home to work over the lines there are', () => {
+    const sim = opened(), net = new Network(sim.state.quarters('Mumbai'), sim.state.lines('Mumbai')), q = sim.state.quarters('Mumbai'), way = net.between(q[0]!.q, q.at(-1)!.q);
+    expect(way[0]!.from).toBe(q[0]!.q); expect(way.at(-1)!.to).toBe(q.at(-1)!.q);
+    way.slice(1).forEach((l, i) => expect(l.from).toBe(way[i]!.to));
+    for (const l of way) if (l.by !== 'foot') expect(sim.state.lines('Mumbai').some((x) => (x.from === l.from && x.to === l.to) || (x.from === l.to && x.to === l.from))).toBe(true);
+  });
   it('leads every way to the spot, and fills ten figures or leaves them empty', () => {
     const sim = opened(), q = sim.state.quarters('Faridabad'), net = new Network(q, sim.state.lines('Faridabad')), people = new Map(q.map((x) => [x.q, x.people])), town = net.to(75, 107);
     for (const from of town) { let l = from, steps = 0; while (l.next !== null && steps < 30) { const k = town.find((x) => x.quarter === l.next)!; expect(k.minutes).toBeLessThanOrEqual(l.minutes); l = k; steps += 1; } expect(l.next).toBe(null); }

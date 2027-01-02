@@ -81,6 +81,7 @@ about 90 m are closed, because bridges look like land from above; so a narrow da
 ## Not to be trusted
 - The satellite saw 2021. What was built since, such as Navi Mumbai's airport, is not in it.
 - The tide: the shore is where WorldCover puts lasting water.
+- **The railway between the places on the map** (`src/render/place/route.ts`) is not from a source. Its points were written down from general knowledge: good to about a kilometre near the places, to some kilometres between them. That holds for the main line by Delhi, Faridabad and Palwal and for the freight corridor south of Faridabad.
 - Canals and the smaller roads and rails are narrower than a cell. Canals in Malwa show as lines of trees, the Agra Canal hardly at all.
 - Heights are from points about 460 m apart. Kanheri hill is 432 m here and 468 m in truth; short steep banks and quarry walls do not show.
 - The Yamuna moves. District and river do not agree everywhere, and some of Faridabad lies on the far bank.

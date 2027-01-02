@@ -65,6 +65,8 @@ export class Ghosts {
     this.mesh.visible = false;
     this.thread.show([{ key: 'line', kind, line: line.length > 1 ? line : [from, from], stage: 1, full: 0, free: true, bad: d.why !== null && d.stops.length > 0 && d.to !== null }]);
   }
+  /** Ways alone, with no building. */
+  ways(ways: readonly Way[]): void { this.mesh.visible = false; this.thread.show(ways); }
   none(): void { this.mesh.visible = false; this.thread.mesh.visible = false; }
   dispose(): void { this.thread.dispose(); (this.mesh.material as ShaderMaterial).dispose(); this.mesh.removeFromParent(); }
 }

@@ -192,18 +192,22 @@ vec3 townAt(vec2 p, vec2 q, float crowd, float px) {
 // Everything that is dry. kind: town, trees, open, marsh, with the noise of their edges in them already.
 vec3 landAt(vec2 p, vec2 q, vec4 kind, float crowd, vec4 n, float px) {
   float w = clamp(px / 420.0, 0.012, 0.5);
-  vec3 c = fieldAt(q, n, px);
-  c = mix(c, wildAt(q, n), smoothstep(0.46 - w, 0.46 + w, kind.b));
-  c = mix(c, woodAt(q, n, px), smoothstep(0.45 - w, 0.45 + w, kind.g));
+  // Each is worked out only where it shows. This runs for every point of the picture, and most of them show one thing.
+  float wild = smoothstep(0.46 - w, 0.46 + w, kind.b), wood = smoothstep(0.45 - w, 0.45 + w, kind.g), swampy = smoothstep(0.45 - w, 0.45 + w, kind.a), town = smoothstep(0.47 - w, 0.47 + w, kind.r);
+  float over = max(max(wood, swampy), town);
+  vec3 c = vec3(0.0);
+  if (over < 0.997) {
+    if (wild < 0.997) c = fieldAt(q, n, px);
+    if (wild > 0.003) c = mix(c, wildAt(q, n), wild);
+  }
+  if (wood > 0.003) c = mix(c, woodAt(q, n, px), wood);
   // Mangrove: dark, with the mud of its creeks showing.
-  float swampy = smoothstep(0.45 - w, 0.45 + w, kind.a);
   if (swampy > 0.003) {
     vec4 t = texture(uNoise, q / 620.0);
     vec3 swamp = mix(${vec('#3c5a48')}, ${vec('#5f7c5c')}, t.g);
     swamp = mix(swamp, ${vec('#8d8a72')}, smoothstep(0.035, 0.0, abs(t.r - 0.5)) * clamp(1.2 - px / 30.0, 0.0, 1.0) * 0.8);
     c = mix(c, swamp, swampy);
   }
-  float town = smoothstep(0.47 - w, 0.47 + w, kind.r);
   if (town > 0.003) c = mix(c, townAt(p, q, crowd, px), town);
   return c;
 }
