@@ -957,6 +957,26 @@ Played by scripts on seeds 9 to 24, which the scripts were not tuned on. Means a
 - **The posts are probably too few.** With us 38 of 100 adults work. In India 58 of 100 over 15 do (Periodic Labour Force Survey 2023-24), 49 in towns and 62 in the country, which counts family work on the farm and at the stall. Our lines of offices, shops and works are invented by quarter. Nothing was changed for it; it is the integrator's to decide.
 - **Known:** everybody grows a year older at once, in the first quarter of a year, so the children under 3 step up through the year and fall at its turn.
 
+**The plans, with the right ages and offices that matter** (commit dbf9518, seeds 9 to 24, means at the end of round 16, all four places). No plan is ranked by one figure alone.
+
+| Plan | Day of who works, minutes | Blocked | No way there | No post | At work | Ride crushed | Over 30 min | No clinic, poor homes, in 100 | Trust | Seeds with hunger |
+|---|---|---|---|---|---|---|---|---|---|---|
+| The first round (seed 9) | 579 | 8,203,000 | 591,000 | 7,414,000 | 8,050,000 | 1,252,000 | 1,899,000, 26.7 in 100 | | | |
+| Kitchens first | 550 | 8,511,000 | 753,000 | 7,704,000 | 7,614,000 | 909,000 | 1,599,000, 21.9 in 100 | 22, 34 | 455 | 0 of 16 |
+| The same, offices on six hours | 535 | 8,242,000 | 774,000 | 7,416,000 | 7,841,000 | 921,000 | 1,629,000, 21.7 in 100 | 24, 34 | 453 | 0 of 16 |
+| The same, and needless work ended as posts open | 534 | 8,377,000 | 751,000 | 7,576,000 | 7,704,000 | 912,000 | 1,601,000, 21.7 in 100 | 24, 34 | 455 | 0 of 16 |
+| Near each other | 554 | 8,088,000 | 163,000 | 7,884,000 | 8,034,000 | 39,000 | 1,418,000, 18.4 in 100 | 22, 25 | 458 | 0 of 16 |
+| The same, offices on six hours | 540 | 7,826,000 | 180,000 | 7,608,000 | 8,268,000 | 39,000 | 1,459,000, 18.4 in 100 | 24, 26 | 461 | 0 of 16 |
+| The same, and needless work ended as posts open | 539 | 7,966,000 | 163,000 | 7,766,000 | 8,122,000 | 39,000 | 1,436,000, 18.4 in 100 | 23, 25 | 464 | 0 of 16 |
+| Machines first | 556 | 8,150,000 | 586,000 | 7,514,000 | 7,966,000 | 1,291,000 | 1,949,000, 25.9 in 100 | 23, 42 | 456 | 0 of 16 |
+| Councils alone | 563 | 8,458,000 | 562,000 | 7,843,000 | 7,652,000 | 1,204,000 | 1,886,000, 25.8 in 100 | 23, 42 | 418 | 3 of 16 |
+| Works far out | 582 | 7,673,000 | 1,057,000 | 6,571,000 | 8,458,000 | 1,415,000 | 2,674,000, 32.9 in 100 | 21, 42 | 421 | 0 of 16 |
+| Ordered about | 556 | 8,342,000 | 489,000 | 7,602,000 | 7,626,000 | 1,285,000 | 1,924,000, 26.4 in 100 | 33, 40 | 0 | 6 of 16 |
+
+- **Six hours in the offices now cost something:** 1 to 2 more in 100 people are without a clinic while the new posts fill. They still take 14 minutes off the day and about 265,000 people out of the blocked.
+- **Ending needless work does not help in this script.** Against six hours alone the day is 1 minute shorter and 140,000 more are blocked, because every post that ends is a post less while millions look for one. The script does not use the rooms that come free. It would pay where people are short and not posts.
+- **"Ordered about" has a short day and the worst of all the rest:** nobody trusts the council, a third have no clinic, and 6 of 16 games go hungry. The day alone ranks nothing.
+
 **The plans before the ages were mended and offices mattered** (commit 103d860, seeds 9 to 24, means at the end of round 16, all four places). Two figures are read together: the day of who has work (his work and way, and a grown person's share of the work at home), and who would work and is blocked. No plan is ranked by one of them alone.
 
 | Plan | Day of who works, minutes | Blocked | No way there | No place for a child | No post | At work | Ride crushed | Over 30 min | No clinic, poor homes, in 100 | Trust | Seeds with hunger |

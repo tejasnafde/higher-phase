@@ -69,14 +69,17 @@ describe('trust and bread', () => {
   it('who orders everybody about ends with clinics and schools that nobody staffs, and a longer day than councils alone', () => {
     const ran = (sim: Campaign, kind: number) => { const w = sim.state.works('Mumbai').find((x) => x.kind === kind)!; return w.ran / w.wanted; };
     const poor = play(careless, 9, 16).sim, councils = play(alone, 9, 16).sim;
-    for (const kind of [CLINICS, SCHOOLS]) { expect(ran(poor, kind)).toBeLessThan(0.8); expect(ran(councils, kind)).toBeGreaterThan(0.95); }
+    for (const kind of [CLINICS, SCHOOLS]) expect(ran(councils, kind)).toBeGreaterThan(0.95);
+    // With the UN's ages there are fewer children than the schools have places, so the same absence shows in children turned away and less in the share that ran.
+    expect(ran(poor, CLINICS)).toBeLessThan(0.8); expect(ran(poor, SCHOOLS)).toBeLessThan(0.9);
+    expect([councils, poor].map((sim) => sim.state.place('Mumbai').without.school > 300_000)).toEqual([false, true]);
     expect(measure(poor).care).toBeGreaterThan(measure(councils).care + 5);
     expect(measure(poor).day).toBeGreaterThan(measure(councils).day + 25);
   }, 60_000);
   it('bread fails on some seeds and not on others, and a store at Rewari saves it', () => {
     const bare: Plan = (sim, round) => near(sim, round).map((list) => list.filter((p) => p.type !== 'send'));
-    expect([16, 19, 20].map((seed) => hungry(bare, seed) > 1e6)).toEqual([true, true, true]);
+    expect([14, 16, 19].map((seed) => hungry(bare, seed) > 1e6)).toEqual([true, true, true]);
     expect([9, 10].map((seed) => hungry(bare, seed))).toEqual([0, 0]);
-    expect([16, 19, 20].map((seed) => hungry(near, seed))).toEqual([0, 0, 0]);
+    expect([14, 16, 19].map((seed) => hungry(near, seed))).toEqual([0, 0, 0]);
   }, 120_000);
 });
