@@ -10,7 +10,7 @@ of politics, habit and trust are invented. A figure without a mark inside a form
 
 ## The design in ten lines
 1. One world of 315 regions, 160 rounds of a quarter year, from 2030 to the end of 2069. One state, no second model for any screen or scenario.
-2. Twenty systems share 74 tables of whole numbers in one block of 9.9 MB. Each table has one writer. Everybody else sends it a message.
+2. Twenty systems share 81 tables of whole numbers in one block of 12 MB. Each table has one writer. Everybody else sends it a message.
 3. **Ask, grant, run, post.** All claims on scarce things are heard together. Only a complete, granted claim runs. Everything is booked once.
 4. A round has one closing turn and one opening turn, each worked whole. Between them lies the open play. Nothing is ever half done in a save.
 5. What is made in a round can be used in the next. Current is made inside the claim that uses it. A trip is paid for whole before it leaves.
@@ -53,27 +53,27 @@ or school: it is a present condition, and a person leaves it by getting those th
 **Goods kept in stores (16):** grain and pulses, animal food, fertiliser, returned nutrients, coal, oil and gas, ore, steel, copper, cement, plain chips, fine chips,
 spare parts, cloth and household goods, medicine, timber. Current is made and used within the round. Kits are not goods: a kit is plant that has a purpose (section 5, B).
 
-**Kinds of works (32):** farm machinery, grain stores, kitchens, water and sewers, clinics, schools and creches, cloth and household, coal stations, oil and gas
+**Kinds of works (35):** farm machinery, grain stores, kitchens, water and sewers, clinics, schools and creches, cloth and household, coal stations, oil and gas
 stations, sun and wind, firm clean stations, power stores, ore mines, coal pits, oil and gas wells, steel, cement, copper, fertiliser, machine building, parts and repair,
-plain chips, fine chips, medicine, rail shops, ports, computing halls, robot works, air works, pumps and drains, dykes and dams, forestry. Each has a second way of working:
+plain chips, fine chips, medicine, rail shops, ports, computing halls, robot works, air works, pumps and drains, dykes and dams, forestry, technical workshops, builders, offices with shops and all other work. The last three came with the ground (section 8): who teaches a trade, who builds, and where most people of a city work must stand somewhere, or nobody travels to them. Each has a second way of working:
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 74 tables, 2,466,864 whole numbers, 9.87 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 81 tables, 2,992,679 whole numbers, 11.97 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
 | the frame | `head` |
 | Stores | `stock`, `ledger` |
 | Works | `ran` |
-| Building, moving | `lot`, `kit`, `project`, `rig` |
+| Building, moving | `lot`, `kit`, `project`, `rig`, and of the ground `quarter`, `standing`, `localLine`, `plot` |
 | Land | `area`, `field` |
 | Ground | `ground`, `wood` |
 | Sky | `sky`, `hot`, `emitted` |
 | Power | `power`, `line`, `wire` |
 | Transport | `track`, `want`, `load`, `committed`, `aside` |
-| People | `age`, `home`, `crew`, `study`, `away`, `move`, `peopleRest` |
-| Hours | `use`, `base`, `freed` |
+| People | `age`, `home`, `living`, `crew`, `study`, `away`, `move`, `peopleRest` |
+| Hours | `use`, `commute`, `riders`, `base`, `freed` |
 | Needs | `unserved`, `paid` |
 | Councils | `choice`, `council`, `turn`, `books` |
 | Trust | `trust`, `loss`, `meeting`, `judged`, `told` |
@@ -116,15 +116,15 @@ Left acts on top. **r**: the other reads its tables. **s**: it sends the other a
 ```
    W B L D K E T S P H N C U O R M V G Q Z
 W  # b . s s s s s . s s r . . . s . . . .
-B  r # s r r b b b b b r r r r r r r b . .
-L  . . # b b s . s . s . r . r r . r . . .
+B  r # s r r b b b b b r r b r r r r b . .
+L  . r # b b s . s . s . r . r r . r . . .
 D  . . r # b r . . . . . . . . . r r . . s
 K  . . r r # r . r r r . r . r . r r . r s
 E  . . . s s # r s . s r r . . . r . . . .
 T  . b . . s s # s . b . r . . r . . b . .
 S  . . . . . . . # . . . . . . . . . . . .
 P  r r . . . r r . # b r r r r r r r r r s
-H  . . . . . . . . b # . b r r . r r . r s
+H  r . . . . . . . b # s b r r . r r . r s
 N  . . . s s s . s b s # r b . r . r . r s
 C  r b r r . r b r r b r # b b b r b b r s
 U  . r r . . . . r r r . r # r r r r r . .
@@ -138,7 +138,7 @@ Z  . . . . . . . . . . . r . . . . r . r #
 ```
 A system writes its own tables and no others. In tests it gets read-only views of the rest, so a breach is a crash and not a habit.
 
-**215 of 380 one-way links exist, and 44 pairs have none.** Each empty pair was asked: is there a real effect that no third system carries?
+**218 of 380 one-way links exist, and 44 pairs have none.** Each empty pair was asked: is there a real effect that no third system carries?
 
 | Pairs with nothing between them | Right? |
 |---|---|

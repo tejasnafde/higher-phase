@@ -80,8 +80,8 @@ export const tonnes = (good: number, amount: number): number => { const per = pe
 
 /** What a trip may still spend of a thing. All but food, medicine and fuel for a restart leave what the first ranks took last round, and a tenth. */
 function free(game: Game, thing: number, urgent: boolean): number {
-  const { block, world } = game, r = Math.floor(thing / THINGS), t = thing - r * THINGS;
-  const there = t < PASSING ? world.gives[thing]! - at(block, RESERVED[t]!, r) - at(block, CHARGED[t]!, r) : freeStock(block, r, t - GOODS);
+  const { block } = game, r = Math.floor(thing / THINGS), t = thing - r * THINGS;
+  const there = t < PASSING ? game.gives[thing]! - at(block, RESERVED[t]!, r) - at(block, CHARGED[t]!, r) : freeStock(block, r, t - GOODS);
   if (urgent) return there;
   const aside = at(block, ASIDE[t]!, r);
   return there - aside - Math.floor(aside / 10);

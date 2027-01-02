@@ -1,9 +1,11 @@
 // A round: one opening, the play, one closing (ENGINE.md section 4). Step 0 has none of the twenty systems. Works, blows and needs are rows set by hand in
 // the fixed data, and they go through the same phases, messages and postings as the systems will.
+import { NO_PROBE, type Probe } from '../shared/probe';
 import { add, at, type Block, type Col, col, cols, put } from './block';
 import { judge, type Evidence, type GroupRow, GOALS, type PastRow, type PlaceRow, type Standing } from './goals';
 import { asksOf, type Claim, grantAll } from './grant';
 import { SIZE } from './layout';
+import { givesOf } from './life';
 import { balance, kind, Mail, openLedger, Postings } from './post';
 import { advanceLoads, bookWants, freeStock, needOf, onHand, openTrips, reopenings, serveQueue, shut, TICKS, DAYS } from './trip';
 import { FOR_CLAIMS, keyOf, mix } from './throws';
@@ -32,8 +34,9 @@ const HUNGRY = cols('unserved', 'persons without food in month 1, 2, 3');
 const LOAD = { state: col('load', 'state'), to: col('load', 'to'), good: col('load', 'good'), kg: col('load', 'kg') };
 const AGE = col('age', 'persons at home here, each once');
 
-export function newGame(world: World, seed: number): Game {
-  return { block: openBlock(world, seed), world, mail: new Mail(), postings: new Postings(), events: [], freed: false };
+export function newGame(world: World, seed: number, probe: Probe = NO_PROBE): Game {
+  const block = openBlock(world, seed);
+  return { block, world, mail: new Mail(), postings: new Postings(), events: [], gives: givesOf({ block, world }), probe, lack: null, freed: false };
 }
 
 const clear = (block: Block, c: Col): void => { block.cells.fill(0, c.low, c.low + c.rows); if (c.high >= 0) block.cells.fill(0, c.high, c.high + c.rows); };

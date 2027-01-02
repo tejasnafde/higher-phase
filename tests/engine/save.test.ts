@@ -48,7 +48,16 @@ describe('a save', () => {
   const busy = { ...valley({ seats: ['Ana', 'Bot Bo'] }) };
   const world: WorldData = { ...busy, seats: [{ name: 'Ana', regions: ['Hills', 'Plain'] }, { name: 'Bot', regions: ['Harbour', 'Island', 'Delta'], control: 'bot' }] };
   const open = () => createCampaign(world, 3, answers);
-  const same = (x: Uint8Array, y: Uint8Array): boolean => { let i = 0; while (i < x.length && x[i] === y[i]) i++; return i === x.length && i === y.length; };
+  /** Every byte, four at a time and then the last ones. */
+  const same = (x: Uint8Array, y: Uint8Array): boolean => {
+    if (x.length !== y.length) return false;
+    const n = x.length >> 2, a = new Int32Array(x.buffer, x.byteOffset, n), b = new Int32Array(y.buffer, y.byteOffset, n);
+    let i = 0;
+    while (i < n && a[i] === b[i]) i++;
+    if (i < n) return false;
+    for (i = n * 4; i < x.length; i++) if (x[i] !== y[i]) return false;
+    return true;
+  };
   const acts = (sim: Campaign, turn: number): Act[] => {
     if (sim.state.next === 'close') return [];
     if (turn === 2) return [{ seat: 0, n: turn, parts: [{ type: 'speed', speed: 4 }] }];
