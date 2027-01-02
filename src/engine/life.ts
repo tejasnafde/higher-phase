@@ -1,6 +1,6 @@
 // A world with all twenty systems: its fixed data by region, its opening, and what passes with each round. A world without `life` has only the rows that
 // are set by hand, which the tests of the frame use.
-import { at, type Block, put } from './block';
+import { at, type Block, col, cols, put } from './block';
 import { BUS, COAL_STATION, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS } from './data';
 import { metresBetween, placesOn } from './journey';
 import * as t from './tables';
@@ -9,6 +9,7 @@ import { split, Stop, sum } from './whole';
 import { EVENING, type Game, MINUTES, NOON, STATION, THINGS, WATER, WIRE, type World } from './world';
 
 const { C, A, Q, L, W } = t;
+const PAST = cols('past', 'millionths at the opening and the last six year ends'), DAMAGED = col('past', 'opened damaged');
 /** Days in a round. */
 export const ROUND_DAYS = 90;
 
@@ -205,6 +206,14 @@ export function openLife(block: Block, world: World): void {
     put(block, t.COUNCILS.checks, r, COUNCIL.checks);
     put(block, t.MACHINE.use[1]!, r, OFFICE.opening); put(block, t.MACHINE.skill, r, OFFICE.skill);
   });
+  // What the goals compare with.
+  life.places.forEach((_, r) => [0, 1, 3].forEach((c, i) => {
+    const now = at(block, t.GROUND.now[c]!, r), row = r * 3 + i;
+    for (const p of PAST) put(block, p, row, now);
+    put(block, DAMAGED, row, now < GROUNDS.damaged ? 1 : 0);
+  }));
+  put(block, col('streak', 'founding seats'), 0, world.seats.length);
+  put(block, col('streak', 'opening people'), 0, sum(world.regions.map((r) => r.people), 'people'));
   t.SKIES.heat.forEach((c) => put(block, c, 0, SKY.heat));
   put(block, t.SKIES.methane, 0, SKY.methane); put(block, t.SKIES.haze, 0, SKY.haze);
   put(block, t.RULE, 0, 63);

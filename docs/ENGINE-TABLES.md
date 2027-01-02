@@ -3,7 +3,7 @@
 Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`. Do not edit by hand. The rules stand in `ENGINE.md`.
 
 ## Tables
-81 tables, 2,992,679 whole numbers, 11.97 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
+81 tables, 2,993,309 whole numbers, 11.97 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
 
 | Table | Owner | One row for each | Rows | Cells | Fields |
 |---|---|---|---|---|---|
@@ -40,7 +40,7 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | study | People | region x kind | 11,025 | 22,050 | minutes learnt toward the next crews 2w <= 2.7e13 |
 | living | People | region x quarter | 5,040 | 5,040 | persons at home in this quarter <= 2e8 |
 | away | People | row | 1,024 | 10,240 | home; where; trade; group; age band; persons; back in round; doing what; pledge; state <= 2e9 |
-| move | People | region | 315 | 3,150 | persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick x10 <= 2e8 |
+| move | People | region | 315 | 3,780 | persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick x10; born, died this round x2 <= 2e8 |
 | peopleRest | People | region x group | 2,520 | 7,560 | remainders of births, deaths, sickness x3 <= 1e7 |
 | use | Hours | region x group | 2,520 | 60,480 | minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= 2.7e13 |
 | commute | Hours | region x quarter | 5,040 | 35,280 | posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach <= 2e9 |
@@ -97,7 +97,7 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | Class | Made in | Used in | If refused | How it is kept |
 |---|---|---|---|---|
 | **ask** | Ask | Grant | The part refused does not run. Its reason is stored. It is asked again next round, never owed | Not kept: both phases are in the closing turn |
-| **post** | Run | Post or Live | Cannot be refused: it was granted | Not kept: same turn |
+| **post** | Run | Post, Live or Judge, where its receiver is worked | Cannot be refused: it was granted | Not kept: same turn |
 | **word** | Post, Live or Judge | a later step of the same closing: the receiver has not been worked yet | Cannot be refused: it is a fact | Not kept: same turn |
 | **blow** | Blows | Blows, before Books | Taken as far as the thing is there, booked as lost | Not kept: same turn. What a band will do stands in `strike` from the closing before |
 | **plan** | Choose or Settle | Settle or Book, same opening | Back to `want`, or to next round's choice, with its reason | Not kept: same turn. What is accepted is a row of its owner |

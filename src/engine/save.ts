@@ -5,6 +5,7 @@ import { at, type Block, checkCells, checkLists, col, newBlock } from './block';
 import { GOALS } from './goals';
 import { fullHash } from './hash';
 import { WORDS } from './layout';
+import { givesOf } from './life';
 import { standingOf } from './round';
 import { keyOf, mix } from './throws';
 import { checkLoads, TICKS } from './trip';
@@ -52,10 +53,11 @@ export function restored(run: Running, bytes: Uint8Array): Running {
   if (sum !== sumOf(picture, log)) throw new Stop('this save is damaged');
   if (log.world !== run.game.world.key) throw new Stop(`this save is of another world: ${log.world}`);
 
-  const next = begin(run.game.world, 0, run.think);
+  const next = begin(run.game.world, 0, run.think, run.game.probe);
   next.picture = picture;
   next.game.block.cells.set(picture.cells);
   checkPicture(next);
+  next.game.gives = givesOf(next.game);
   for (const { acts, bots } of log.since) step(next, acts, bots);
   next.acted = log.acted;
   return next;

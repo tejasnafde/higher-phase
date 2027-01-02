@@ -104,7 +104,7 @@ export interface Kind {
 const rows = told('kind', {
   farmMachinery: [{ name: 'farm machinery', staff: 1000, women: 300, rank: 4, learn: 0, site: [500, 400, 0, 200], rounds: 1, cells: [1, 1], life: 40, parts: 20 }, 'invented: a line is the farmers of a district and their tractors'],
   grainStores: [{ name: 'grain stores', staff: 40, women: 200, rank: 3, evening: 1, learn: 0, site: [1200, 400, 0, 20], rounds: 1, cells: [1, 1], life: 160, parts: 10 }, 'brief 29: a covered store for 50,000 t'],
-  kitchens: [{ name: 'kitchens', staff: 1500, women: 600, rank: 1, noon: 20, evening: 20, serves: 50_000, learn: 0, site: [22_500, 8_750, 0, 300], rounds: 1, cells: [5, 5], life: 80, parts: 30 }, 'brief 29 times 25: 100,000 meals a day for a quarter. Current and machines invented'],
+  kitchens: [{ name: 'kitchens', staff: 1500, women: 600, rank: 1, noon: 20, evening: 20, serves: 50_000, learn: 0, site: [22_500, 8_750, 0, 100], rounds: 1, cells: [5, 5], life: 80, parts: 10 }, 'brief 29 times 25: 100,000 meals a day for a quarter. Current invented, and machines too: 2 kg for each person served'],
   water: [{ name: 'water and sewers', staff: 150, women: 200, rank: 1, noon: 20, evening: 10, serves: 50_000, learn: 0, site: [7000, 1000, 0, 150], rounds: 1, cells: [1, 1], life: 120, parts: 20 }, 'brief 29 times 5; the persons served, current and machines invented'],
   clinics: [{ name: 'clinics', staff: 450, women: 550, rank: 1, evening: 4, takes: [[14, 6]], serves: 50_000, learn: 0, site: [5500, 1500, 0, 100], rounds: 1, cells: [2, 2], life: 120, parts: 10 }, 'brief 29 times 5; current, machines and medicine (1 kg for a hundred people a round) invented'],
   schools: [{ name: 'schools and creches', staff: 1000, women: 600, rank: 1, evening: 2, serves: 10_000, learn: 0, site: [10_000, 2500, 0, 0], rounds: 1, cells: [4, 3], life: 160, parts: 2 }, 'brief 29 times 12.5; current invented'],
@@ -199,6 +199,7 @@ export const LAND = told('land', {
 
 export const GROUNDS = told('grounds', {
   opening: [[620_000, 640_000, 1_000_000, 450_000, 0], 'invented: soil, wells, river store, cover and ice at the opening, in millionths'],
+  damaged: [650_000, 'invented: soil, wells or cover that open under this, in millionths, count as damaged; the rule is in docs/ENGINE.md section 13'],
   will: [800, 'invented: will to sow at the opening, in thousandths'],
   soilUp: [60, 'invented: millionths of soil that fields with pulses or rest win back in a round'],
   uptake: [1500, 'brief 21: 100 million hectares take in about 1.3 Gt a year at full growth; here kg for a hectare of young or grown wood in a round, rounded down to half'],
@@ -229,7 +230,8 @@ export const TRUST = told('trust', {
   longer: [40, 'docs/JOB-10-TRUST.md: a longer week unexplained'],
   without: [40, 'docs/JOB-10-TRUST.md: people went without'],
   kept: [10, 'docs/JOB-10-TRUST.md'],
-  inUse: [40, 'docs/JOB-10-TRUST.md: something in use'],
+  inUse: [40, 'docs/JOB-10-TRUST.md: something in use. Here it is won whole only when it reaches the whole place'],
+  heard: [4, 'invented: for each who uses something new, so many hear of it'],
   lighter: [60, 'docs/JOB-10-TRUST.md: lighter work at the year\'s end'],
   word: [40, 'docs/JOB-10-TRUST.md: a meeting\'s word kept'],
   up: [80, 'docs/JOB-10-TRUST.md: the most won in a round'],

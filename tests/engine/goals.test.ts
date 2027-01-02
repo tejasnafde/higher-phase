@@ -4,7 +4,7 @@ import { type Evidence, GOALS, type GroupRow, judge, overLimit, type PastRow, ty
 
 const group = (): GroupRow => ({ minutes: 21_600_000, adultDays: 90_000, overLongest: 0, unserved: [0, 0, 0, 0, 0, 0, 0, 0], adults: 1000, hadTurn: 100, decided: 1, recallShut: 0 });
 const place = (): PlaceRow => ({
-  charged: 0, endangered: 0, poor: 10, living: 1000, waitingOverYear: 0, forced: 0, held: 0, arms: 0, force: 0, ground: 0, officeTasks: 0, compelled: 0, powersOpen: 0, endedWrongly: 0,
+  charged: 0, endangered: 0, poor: 10, living: 1000, waitingOverYear: 0, longWay: 0, forced: 0, held: 0, arms: 0, force: 0, ground: 0, officeTasks: 0, compelled: 0, powersOpen: 0, endedWrongly: 0,
 });
 /** 300 places that opened damaged, of which 200 have risen. */
 const past = (): PastRow[] => Array.from({ length: 300 }, (_, i) => ({ opening: 500_000, ends: i < 200 ? [600_000, 0, 0, 0, 0, 600_000] : [500_000, 0, 0, 0, 0, 500_000], damaged: true }));
@@ -28,6 +28,7 @@ const pairs: [goal: number, name: string, passes: (e: Evidence) => void, fails: 
   [2, 'the planet: 200 of 300 risen, or 199', () => {}, (e) => { e.past[0]!.ends = e.past[0]!.ends.map(() => 500_000); }],
   [2, 'the planet: one kilogram taken in, or none', () => {}, (e) => { e.world.net = 0; }],
   [3, 'good places: the seventh found a home in the fourth round, or still waits in the fifth', () => {}, (e) => { e.places[0]!.waitingOverYear = 1; }],
+  [3, 'good places: everybody is at work within the mark, or one person travels longer', () => {}, (e) => { e.places[0]!.longWay = 1; }],
   [4, 'the old powers, P1: one that compels nobody ends on December\'s last tick, or is open at that closing', () => {}, (e) => { e.places[0]!.powersOpen = 1; }],
   [4, 'the old powers, P2: people do its task themselves, or it ended with the task undone', () => {}, (e) => { e.places[0]!.endedWrongly = 1; }],
   [5, 'peace: no band is armed, or one rifle is left', () => {}, (e) => { e.places[0]!.arms = 1; }],

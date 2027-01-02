@@ -1,15 +1,22 @@
 // The campaign engine, as src/net, a worker or a test holds it. Today's grain line stays in src/sim; both answer the same contract.
+import { NO_PROBE, type Probe } from '../shared/probe';
 import type { SimOf } from '../shared/sim';
 import type { Act } from './acts';
 import { at, type Block, col, cols } from './block';
 import { SIZE } from './layout';
+import type { Ground } from './ground';
+import { timed } from './living';
+import { landOfPlace, lineViews, type LineView, placeOf, type PlaceView, plotViews, type PlotView, quarterViews, type QuarterView, ringsAt, siteViews, type SiteView, worksViews, type WorksView } from './read';
 import { restored, snapshot } from './save';
 import { begin, step, type Think } from './turn';
 import { buildWorld, CONTROLS, type EngineEvent, type WorldData } from './world';
 
 export type { Act, Part } from './acts';
 export type { Think } from './turn';
-export { ENGINE_VERSION, type EngineEvent, type WorldData } from './world';
+export { catalogue, GOOD_NAMES, type JourneyView, type LineView, type Offer, type PlaceView, type PlotView, type QuarterView, type SiteView, type WorksView } from './read';
+export { grainForMumbai } from './window';
+export { type Ground, LAND_KINDS, setGround } from './ground';
+export { ENGINE_VERSION, type EngineEvent, type Lack, type WorldData } from './world';
 
 /** A thin reader over the block. It copies nothing and writes nothing. */
 export interface CampaignState {
@@ -23,6 +30,16 @@ export interface CampaignState {
   stock(region: string, good: number): number;
   /** What its books say. */
   books(region: string, good: number): number;
+  /** Of a world with all twenty systems. People, the day, trust, homes, who went without, and the way to work: its mean and who is over the mark. */
+  place(region: string): PlaceView;
+  quarters(region: string): QuarterView[];
+  works(region: string): WorksView[];
+  sites(region: string): SiteView[];
+  lines(region: string): LineView[];
+  plots(region: string): PlotView[];
+  ground(region: string): Ground;
+  /** Minutes one way from each quarter to a spot, for the rings round what is being placed. */
+  rings(region: string, east: number, north: number): { quarter: number; minutes: number }[];
 }
 export type Campaign = SimOf<CampaignState, Act, EngineEvent, Act>;
 
@@ -30,12 +47,13 @@ const ROUND = col('head', 'round'), TICK = col('head', 'tick'), NEXT = col('head
 const YARD = col('stock', 'in the yard'), BOOKS = cols('books', 'stock of 16 goods');
 const TURNS = ['close', 'open', 'play'] as const;
 
-/** Opens a world. `think` is what the seats' bots do; left out, they do nothing. */
-export function createCampaign(data: WorldData, seed: number, think: Think = () => []): Campaign {
+/** Opens a world. `think` is what the seats' bots do; left out, they do nothing. `probe` hears which stretch of work begins and ends. */
+export function createCampaign(data: WorldData, seed: number, think: Think = () => [], probe: Probe = NO_PROBE): Campaign {
   const world = buildWorld(data);
-  let run = begin(world, seed, think);
+  let run = begin(world, seed, think, probe);
   const block = (): Block => run.game.block;
   const region = (name: string): number => { const r = world.regions.findIndex((x) => x.name === name); if (r < 0) throw new RangeError(`there is no region ${name}`); return r; };
+  const living = (name: string): number => { if (!world.life) throw new RangeError('this world has no people to look at'); return region(name); };
   const state: CampaignState = {
     seats: world.seats.map(({ name }, s) => ({ name, get control() { return CONTROLS[at(block(), PLAYS, s)]!; } })),
     get round() { return at(block(), ROUND, 0); },
@@ -43,6 +61,14 @@ export function createCampaign(data: WorldData, seed: number, think: Think = () 
     get next() { return TURNS[at(block(), NEXT, 0)]!; },
     stock: (name, good) => at(block(), YARD, region(name) * SIZE.G + good),
     books: (name, good) => at(block(), BOOKS[good]!, region(name)),
+    place: (name) => placeOf(run.game, living(name)),
+    quarters: (name) => quarterViews(run.game, living(name)),
+    works: (name) => worksViews(run.game, living(name)),
+    sites: (name) => siteViews(run.game, living(name)),
+    lines: (name) => lineViews(run.game, living(name)),
+    plots: (name) => plotViews(run.game, living(name)),
+    ground: (name) => landOfPlace(run.game, living(name)),
+    rings: (name, east, north) => ringsAt(run.game, living(name), east, north),
   };
   return {
     state,
@@ -50,6 +76,6 @@ export function createCampaign(data: WorldData, seed: number, think: Think = () 
     get acted() { return run.acted; },
     snapshot: () => snapshot(run),
     restore: (bytes) => { run = restored(run, bytes); },
-    hash: () => run.hasher.hash(block()),
+    hash: () => timed(run.game, 'hash', () => run.hasher.hash(block())),
   };
 }

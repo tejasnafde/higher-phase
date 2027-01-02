@@ -10,7 +10,7 @@ export type Phase = 'Ask' | 'Grant' | 'Run' | 'Post' | 'Live' | 'Judge' | 'Prove
 /** In which phases a class may be made, and in which used. At the end of the last of these none may be left. */
 const WHEN: Record<Class, readonly [made: readonly Phase[], used: readonly Phase[]]> = {
   ask: [['Ask', 'Grant'], ['Grant']], // work by hand is asked for inside the grant, when rank 1 has been heard
-  post: [['Run'], ['Post', 'Live']],
+  post: [['Run'], ['Post', 'Live', 'Judge']],
   word: [['Post', 'Live', 'Judge'], ['Live', 'Judge', 'Prove']],
   blow: [['Blows'], ['Blows']],
   plan: [['Choose', 'Settle'], ['Settle', 'Book']],
@@ -25,6 +25,9 @@ const usedIn = (k: number, phase: Phase): boolean => {
   const [, to, cls] = SENDS[k]!;
   return WHEN[cls][1].includes(phase) && (cls !== 'post' || STEPS.some(([p, who]) => p === phase && who.split(' ').includes(to)));
 };
+
+/** Nobody can use it in this phase or a later one of its class. */
+const isLate = (k: number, phase: Phase): boolean => { const used = WHEN[SENDS[k]![2]][1], i = used.indexOf(phase); return i < 0 || !used.slice(i).some((p) => usedIn(k, p)); };
 
 /** The number of a message in layout.ts. One that is not listed there has no class, and stops the run when its file loads. */
 export function kind(from: Sys, to: Sys, cls: Class, what: string): number {
@@ -42,7 +45,7 @@ export class Mail {
 
   /** Begins a phase. What the last one should have used must be gone. */
   enter(phase: Phase): void {
-    const late = this.messages.find((m) => !m.used && !usedIn(m.kind, phase));
+    const late = this.messages.find((m) => !m.used && isLate(m.kind, phase));
     if (late) throw new Stop(`left over at ${phase}: ${nameOf(late.kind)}, row ${late.row}`);
     this.phase = phase;
     this.messages = this.messages.filter((m) => !m.used);

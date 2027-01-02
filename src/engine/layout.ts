@@ -63,7 +63,7 @@ export const TABLES: Table[] = [
   ['study', 'P', R * W, 'region x kind', `minutes learnt toward the next crews 2w <= ${MIN}`],
   ['living', 'P', R * Q, 'region x quarter', `persons at home in this quarter <= ${MAN}`],
   ['away', 'P', 1024, 'row', `home; where; trade; group; age band; persons; back in round; doing what; pledge; state <= ${ID}`],
-  ['move', 'P', R, 'region', `persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick x10 <= ${MAN}`],
+  ['move', 'P', R, 'region', `persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick x10; born, died this round x2 <= ${MAN}`],
   ['peopleRest', 'P', R * C, 'region x group', 'remainders of births, deaths, sickness x3 <= 1e7'],
   // hours
   ['use', 'H', R * C, 'region x group', `minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= ${MIN}`],
@@ -179,7 +179,7 @@ export const TO_WRITE_BOOKS = 'stock ground lot';
 /** Messages. The class says when a message is made, when it is used, what a refusal means and how it is kept. */
 export const CLASSES = {
   ask: ['Ask', 'Grant', 'The part refused does not run. Its reason is stored. It is asked again next round, never owed', 'Not kept: both phases are in the closing turn'],
-  post: ['Run', 'Post or Live', 'Cannot be refused: it was granted', 'Not kept: same turn'],
+  post: ['Run', 'Post, Live or Judge, where its receiver is worked', 'Cannot be refused: it was granted', 'Not kept: same turn'],
   word: ['Post, Live or Judge', 'a later step of the same closing: the receiver has not been worked yet', 'Cannot be refused: it is a fact', 'Not kept: same turn'],
   blow: ['Blows', 'Blows, before Books', 'Taken as far as the thing is there, booked as lost', 'Not kept: same turn. What a band will do stands in `strike` from the closing before'],
   plan: ['Choose or Settle', 'Settle or Book, same opening', 'Back to `want`, or to next round\'s choice, with its reason', 'Not kept: same turn. What is accepted is a row of its owner'],

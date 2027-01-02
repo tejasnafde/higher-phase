@@ -36,7 +36,7 @@ export const TRACK = { paths: c('track', 'paths a round'), repair: c('track', 'r
 export const WANT = { kg: c('want', 'still wanted, kg'), offered: c('want', 'still offered, kg') };
 export const AGE = c('age', 'persons at home here, each once'), HOME = cols('home', 'persons in sound, poor, endangered homes, and empty places');
 export const CREW = c('crew', 'persons by their one main trade'), STUDY = c('study', 'minutes learnt toward the next crews');
-export const MOVE = cols('move', 'persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick'), REST = cols('peopleRest', 'remainders of births, deaths, sickness');
+export const MOVE = cols('move', 'persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick'), LIVES = cols('move', 'born, died this round'), REST = cols('peopleRest', 'remainders of births, deaths, sickness');
 export const USE = cols('use', 'minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest'), BASE = cols('base', 'minutes a day at the opening of the game, the year, the plan period');
 export const UNSERVED = { food: cols('unserved', 'persons without food in month 1, 2, 3'), rest: cols('unserved', 'home, water, light and heat, care, school and creche, household goods, journey') };
 export const CHOICE = { value: c('choice', 'value'), round: c('choice', 'round of the last change'), cause: c('choice', 'cause') };

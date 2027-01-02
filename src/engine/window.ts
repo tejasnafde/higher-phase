@@ -90,7 +90,7 @@ const LINES = told('line', {
   'Bathinda line': [{ a: 'Malwa', b: 'Rewari', days: 1, km: 301, single: true, paths: 540, sets: 4, crews: 5, home: 'Malwa' }, 'brief 09 F4: 301 km. Paths, sets and crews invented: the line also carries others'],
   'Ludhiana line': [{ a: 'Malwa', b: 'Faridabad', days: 2, km: 447, single: true, paths: 360, sets: 2, crews: 3, home: 'Malwa' }, 'brief 09 F2: 447 km, single track; the rest invented'],
   'Dadri line': [{ a: 'Faridabad', b: 'Rewari', days: 1, km: 127, single: false, paths: 900, sets: 2, crews: 3, home: 'Rewari' }, 'brief 09 F3: 127 km; the rest invented'],
-  'Western line': [{ a: 'Rewari', b: 'Mumbai', days: 3, km: 1377, single: false, paths: 900, sets: 7, crews: 8, home: 'Rewari' }, 'brief 09 F1: 1,504 km less 127; the rest invented'],
+  'Western line': [{ a: 'Rewari', b: 'Mumbai', days: 3, km: 1377, single: false, paths: 900, sets: 9, crews: 10, home: 'Rewari' }, 'brief 09 F1: 1,504 km less 127; the rest invented'],
 } satisfies Record<string, readonly [StretchData | object, string]>) as Record<string, Omit<StretchData, 'name' | 'trip'> & { km: number }>;
 
 const ORDER = ['Faridabad', 'Malwa', 'Mumbai', 'Rewari'] as const;

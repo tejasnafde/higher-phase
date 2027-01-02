@@ -240,6 +240,7 @@ export function buildWorld(data: WorldData): World {
   });
   numbers(works.map((w) => `${w.region} ${w.kind}`));
   if (works.some((w) => !(w.kind >= 0 && w.kind < SIZE.W))) throw new Stop('a kind of works is 0 to 31');
+  if (data.life && (works.length > 0 || (data.blows ?? []).length > 0)) throw new Stop('a world with the twenty systems has no works or blows set by hand');
   const line = numbers(stretches.map((s) => s.name));
   const blows = (data.blows ?? []).map((b): Blow => ('stretch' in b ? { ...b, stretch: line[b.stretch] ?? never(b.stretch) } : { round: b.round, region: region(b.at), good: b.good, kg: b.kg }));
   function never(name: string): never { throw new Stop(`there is no stretch ${name}`); }
