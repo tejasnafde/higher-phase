@@ -1,14 +1,14 @@
 // What screens, scripts and bots read of a living world. Every figure is worked out from the tables when it is asked for: nothing is copied and nothing is
 // written. A refused act, an idle works and a waiting site all say what is missing, how much of it, and where.
 import { BUILDING, FIELD, groundTown, GUARD, HELD, JOURNEY, nameOf, shiftOf, siteOf, sitesOf, staffOf, waysOf, WORKS } from './asks';
-import { at, type Block, col, cols } from './block';
+import { at, attempt, type Block, col, cols } from './block';
 import { BUILD, BUS, DAY, FARMING, isLineOf, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
 import { GOALS } from './goals';
-import { fieldsUnder, type Ground } from './ground';
-import { metresBetween, minutesTo as ringsOf, mostOnLine, placesOn, roomOnLine } from './journey';
+import { cannotStand, FIELD as FARMLAND, fieldsUnder, type Ground } from './ground';
+import { type Going, journeys, metresBetween, minutesTo as ringsOf, mostOnLine, placesOn, roomOnLine, type Town } from './journey';
 import { aged, crewOf, linesOf, meanTrust, ROUND_DAYS } from './life';
 import { settingOf } from './settings';
-import { groundAt, quartersOf } from './sites';
+import { beginSite, groundAt, type NewSite, quartersOf, sizeOf, takenCells } from './sites';
 import { homesOf } from './systems';
 import * as t from './tables';
 import { A, C, isOrdered, L, LINE, LIVING, LOOKING, PLOT, PROJECT, Q, QUARTER, RAN, RIDERS, RUN_SHORT, STANDING, standRow, W, WAY } from './tables';
@@ -91,6 +91,29 @@ export interface QuarterView extends JourneyView {
 /** The journeys of the people who live in a quarter, wherever they work. `travel` and `idle` together are its workers in trades with a place of work. */
 export interface ResidentView extends JourneyView { q: number; people: number; idle: number; crushed: number }
 export type Mode = 'within' | 'foot' | 'road' | 'bus' | 'rail';
+/** How people of a quarter would come to a spot where nothing stands yet, by the same ways and waits as to any other work. */
+export interface WayView {
+  quarter: number;
+  /** One way. */
+  minutes: number;
+  /** It is beyond the longest way to work that anybody takes in this game. */
+  refused: boolean;
+  /** What carries them over the longest part of it. */
+  mode: Mode;
+  /** One after another: the quarter a stretch ends at, or null at the spot, and the line it rides as a place in the list of `lines`, or -1 on foot. */
+  steps: { to: number | null; line: number; mode: Mode }[];
+}
+/** What the engine would say to a site, without beginning it. */
+export interface TrialView {
+  /** Why not, or null. */
+  why: string | null;
+  /** The quarter it would belong to; null when it would found one, or is refused. */
+  quarter: number | null;
+  /** The cells of a building, row by row from the south-west: why each alone is refused, or null, and whether it is a field. Empty for a line. */
+  wide: number;
+  deep: number;
+  cells: { why: string | null; field: boolean }[];
+}
 /** People who go from one quarter to another by the same way. */
 export interface FlowView {
   home: number;
@@ -157,6 +180,18 @@ export function quarterViews({ block, world }: Game, r: number): QuarterView[] {
     };
   });
 }
+const modeOn = (town: Town, line: number): Mode => { const l = town.lines[line]; return !l ? 'foot' : l.kind === RAIL ? 'rail' : l.kind === BUS ? 'bus' : 'road'; };
+/** What carries them over the longest part of a way. */
+function modeOf(town: Town, { from, steps }: Going): Mode {
+  const length: Record<Mode, number> = { within: 0, foot: 0, road: 0, bus: 0, rail: 0 };
+  let here = from;
+  for (const s of steps) {
+    const a = town.quarters[here]!, b = town.quarters[s.to]!;
+    length[modeOn(town, s.line)] += town.lines[s.line]?.metres ?? (town.walk ?? metresBetween)(a.east, a.north, b.east, b.north);
+    here = s.to;
+  }
+  return (['rail', 'bus', 'road', 'foot'] as const).reduce((best, m) => (length[m] > length[best] ? m : best));
+}
 export function travelOf(game: Game, r: number): TravelView {
   const { block } = game, town = groundTown(game, r), { quarters } = town, mark = settingOf(block, 'mark'), flows = new Map<string, FlowView>();
   const sums = quarters.map(() => ({ travel: 0, minutes: 0, over: 0 }));
@@ -165,14 +200,7 @@ export function travelOf(game: Game, r: number): TravelView {
     sum.travel += people; sum.minutes += people * minutes; sum.over += overMark ? people : 0;
     const key = `${from} ${to} ${seconds} ${lines.join()}`, known = flows.get(key);
     if (known) { known.people += people; return; }
-    const length: Record<Mode, number> = { within: 0, foot: 0, road: 0, bus: 0, rail: 0 };
-    let here = from;
-    for (const s of steps) {
-      const line = town.lines[s.line], a = quarters[here]!, b = quarters[s.to]!;
-      length[!line ? 'foot' : line.kind === RAIL ? 'rail' : line.kind === BUS ? 'bus' : 'road'] += line?.metres ?? (town.walk ?? metresBetween)(a.east, a.north, b.east, b.north);
-      here = s.to;
-    }
-    const mode = from === to ? 'within' : (['rail', 'bus', 'road', 'foot'] as const).reduce((best, m) => (length[m] > length[best] ? m : best));
+    const mode = from === to ? 'within' : modeOf(town, { from, to, people, seconds, steps });
     flows.set(key, { home: quarters[from]!.q, work: quarters[to]!.q, people, minutes, overMark, mode, lines });
   });
   const all = [...flows.values()].sort((a, b) => b.people - a.people || a.home - b.home || a.work - b.work || a.minutes - b.minutes || (a.lines.join() < b.lines.join() ? -1 : 1)), left = all.slice(FLOWS);
@@ -220,6 +248,29 @@ export function plotViews({ block }: Game, r: number): PlotView[] {
 }
 /** Minutes one way from each quarter to a spot, for the rings round what is being placed. */
 export const ringsAt = (game: Game, r: number, east: number, north: number): { quarter: number; minutes: number }[] => ringsOf(groundTown(game, r), east, north);
+/** The way from each quarter to a spot. One worker is sent from every quarter to a post on the spot, by the rules of the journeys themselves, so nothing is told twice. */
+export function waysTo(game: Game, r: number, east: number, north: number): WayView[] {
+  const town = groundTown(game, r), { quarters, cap } = town, end = quarters.length, one = new Float64Array(Q + 1), posts = new Float64Array(Q + 1), out: WayView[] = [];
+  for (const { q } of quarters) one[q] = 1;
+  posts[Q] = end;
+  // The spot stands as a quarter with a number no quarter can have, and here nobody is refused, so that the far ones are told of too.
+  const wide: Town = { ...town, cap: Infinity, quarters: [...quarters, { q: Q, kind: t.TOWN, east, north, people: 0 }] };
+  journeys(wide, one, posts, (going) => {
+    out.push({ quarter: quarters[going.from]!.q, minutes: Math.floor((going.seconds + 59) / 60), refused: going.seconds > cap * 60, mode: modeOf(wide, going), steps: going.steps.map((s) => ({ to: s.to === end ? null : quarters[s.to]!.q, line: s.line, mode: modeOn(wide, s.line) })) });
+  });
+  return out.sort((a, b) => a.quarter - b.quarter);
+}
+/** Begins a site, hears what is said, and puts every cell back as it was: the same words and the same quarter as the act itself would get. */
+export function trialOf(game: Game, r: number, site: Omit<NewSite, 'r' | 'by'>): TrialView {
+  const { block, events } = game, { lack } = game, mark = events.length, before = quartersOf(block, r), DONE = 'done';
+  let quarter: number | null = null;
+  const said = attempt(block, () => { const why = beginSite(game, { ...site, r, by: 0 }); if (why === null) { const e = events.at(-1)!; quarter = e.type === 'begun' && before.includes(e.quarter) ? e.quarter : null; } return why ?? DONE; });
+  events.length = mark; game.lack = lack;
+  const why = said === DONE ? null : said;
+  if (!site.cell) return { why, quarter, wide: 0, deep: 0, cells: [] };
+  const ground = groundAt(game, r), taken = takenCells(block, r, ground), [wide, deep] = sizeOf(site.kind, site.lines), [east, north] = site.cell;
+  return { why, quarter, wide, deep, cells: Array.from({ length: wide * deep }, (_, i) => { const x = east + (i % wide), y = north + Math.floor(i / wide), no = cannotStand(ground, x, y, 1, 1, (a, b) => taken.has(b * ground.wide + a)); return { why: no, field: no === null && ground.land[y * ground.wide + x] === FARMLAND }; }) };
+}
 export const landOfPlace = (game: Game, r: number): Ground => groundAt(game, r);
 /** Hectares of field a building would take, in hundredths. */
 export const fieldsTaken = (game: Game, r: number, east: number, north: number, wide: number, deep: number): number => fieldsUnder(groundAt(game, r), east, north, wide, deep) * WAYS.hectares;

@@ -6,7 +6,7 @@ import { at, type Block, col, cols } from './block';
 import { SIZE } from './layout';
 import type { Ground } from './ground';
 import { timed } from './living';
-import { lookingBy, type LookingView, type GoalView, goalViews, landOfPlace, lineViews, type LineView, placeOf, type PlaceView, plotViews, type PlotView, quarterViews, travelOf, type TravelView, type QuarterView, ringsAt, siteViews, type SiteView, worksViews, type WorksView } from './read';
+import { lookingBy, type LookingView, type GoalView, goalViews, landOfPlace, lineViews, type LineView, placeOf, type PlaceView, plotViews, type PlotView, quarterViews, travelOf, type TravelView, type QuarterView, ringsAt, siteViews, type SiteView, trialOf, type TrialView, waysTo, type WayView, worksViews, type WorksView } from './read';
 import { type Settings, settingsOf } from './settings';
 import { restored, snapshot } from './save';
 import { begin, step, type Think } from './turn';
@@ -15,7 +15,7 @@ import { buildWorld, CONTROLS, type EngineEvent, type WorldData } from './world'
 export type { Act, Part } from './acts';
 export type { Think } from './turn';
 export { STANDARD, type Settings } from './settings';
-export { type GoalView, type LookingView, catalogue, GOOD_NAMES, type JourneyView, type LineView, type Offer, type PlaceView, type PlotView, type QuarterView, type ResidentView, type FlowView, type TravelView, type SiteView, type WorksView } from './read';
+export { type GoalView, type LookingView, catalogue, GOOD_NAMES, type JourneyView, type LineView, type Offer, type PlaceView, type PlotView, type QuarterView, type ResidentView, type FlowView, type TravelView, type SiteView, type TrialView, type WayView, type WorksView } from './read';
 export { grainForMumbai } from './window';
 export { type Ground, LAND_KINDS, type Sheet } from './ground';
 export type { Sheets } from './window';
@@ -51,6 +51,10 @@ export interface CampaignState {
   ground(region: string): Ground;
   /** Minutes one way from each quarter to a spot, for the rings round what is being placed. */
   rings(region: string, east: number, north: number): { quarter: number; minutes: number }[];
+  /** The whole way from each quarter to a spot: its minutes, what it rides, and whether it is longer than anybody goes. Worked out at each call. */
+  ways(region: string, east: number, north: number): WayView[];
+  /** What the engine would say to a site, and which quarter it would belong to. Nothing is begun. With `cell` a building, with `other` a line from `quarter`. */
+  trial(region: string, site: { kind: number; lines: number; quarter?: number; cell?: readonly [east: number, north: number]; other?: number }): TrialView;
 }
 export type Campaign = SimOf<CampaignState, Act, EngineEvent, Act>;
 
@@ -84,6 +88,8 @@ export function createCampaign(data: WorldData, seed: number, think: Think = () 
     plots: (name) => plotViews(run.game, living(name)),
     ground: (name) => landOfPlace(run.game, living(name)),
     rings: (name, east, north) => ringsAt(run.game, living(name), east, north),
+    ways: (name, east, north) => waysTo(run.game, living(name), east, north),
+    trial: (name, site) => trialOf(run.game, living(name), { quarter: -1, ...site }),
   };
   return {
     state,

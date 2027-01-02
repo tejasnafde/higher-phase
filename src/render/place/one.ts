@@ -9,7 +9,7 @@ import { groundMaterial, KEPT } from './ground';
 import { sheetOf, STEEP, type Coast, type Sheet } from './sheet';
 import { type Ghost, Hand, LINE_KINDS } from './placing';
 import { Track } from './route';
-import { type By, classOf, figuresFor, type Leg, LONGEST, longest, Network, OUT, SIGN_OF, stretches, walkOf } from './travel';
+import { type By, classOf, figuresFor, type Leg, legsOf, longest, OUT, shared, SIGN_OF, stretches, walkOf } from './travel';
 import { Marks } from './marks';
 import { riversIn } from './rivers';
 import { along, evenly, routeOf } from './route';
@@ -182,7 +182,6 @@ export class One {
   /** Shows what the engine says of this place. Call it after every turn, and after an act. */
   tell(state: CampaignState, name: string): void {
     this.state = state;
-    this.network = null;
     this.travels = this.asked ? state.travel(name) : null;
     this.hand ??= new Hand(() => this.state!, name, this.ground.rows);
     const { rows } = this.ground, quarters = state.quarters(name), plots = state.plots(name), sites = state.sites(name);
@@ -277,36 +276,46 @@ export class One {
     } else if (this.travels && hand) { this.coming = null; this.ghosts.ways(this.longest(this.travels)); return; } else { this.coming = null; this.ghosts.none(); }
     this.going = null;
   }
-  private network: Network | null = null;
-  private coming: { kind: number; legs: readonly Leg[]; tracks: readonly (Track | null)[]; hands: readonly number[] | null; at: Flat; high: number } | null = null;
-  /** Finds the ways to the building in the hand, and gives them as lines. Those who share a stretch share its line. */
+  private coming: { kind: number; legs: readonly Leg[]; /** What is walked and ridden, each stretch once. */ tracks: readonly { track: Track; of: number; by: By }[]; /** Ways nobody can go. */ barred: readonly Track[]; hands: readonly number[] | null; at: Flat; high: number } | null = null;
+  /** The ways to the building in the hand, as lines. Those who share a stretch share its line. */
   private travelTo(g: Ghost, spot: Flat): Way[] {
-    const state = this.state!, name = this.hand!.at, network = this.network ??= new Network(state.quarters(name), state.lines(name), state.ground(name)), legs = network.to(g.east, g.north), where = (q: number): Flat => this.quarters.find((x) => x.q === q)!.at, out: Way[] = [];
+    const legs = legsOf(g.ways), where = (q: number | null): Flat => (q === null ? { ...spot } : this.quarters.find((x) => x.q === q)!.at);
     // Crossed-out ways are for a spot that nobody reaches. Where some do, those who cannot have their grey mark and no line.
-    const apart = legs.some((l) => l.minutes <= LONGEST) ? [] : [...legs].sort((a, b) => a.minutes - b.minutes).slice(0, 3);
-    const tracks = legs.map((l): Track | null => {
-      const of = classOf(l.minutes), a = where(l.quarter);
-      if (of === OUT && !apart.includes(l)) return null;
-      const b = l.next === null || of === OUT ? { ...spot } : where(l.next);
-      // A way that nobody can go is a straight dashed line; a walk goes round the water.
-      const line = of === OUT ? [a, b] : l.by === 'foot' || l.next === null ? this.walk(a, b) : this.route(l.quarter, l.next, l.by === 'train');
-      out.push({ key: `way ${l.quarter}`, kind: ROAD, line, stage: 1, full: 0, reach: of });
-      return new Track(line);
-    });
+    const apart = legs.some((l) => !l.refused) ? [] : [...legs].sort((a, b) => a.minutes - b.minutes).slice(0, 3);
+    // A walk goes round the water. A way that nobody can go is a straight dashed line.
+    const ways = shared(legs).map((w) => ({ ...w, line: w.by === 'foot' || w.to === null ? this.walk(where(w.from), where(w.to)) : this.route(w.from, w.to, w.by === 'train') })).filter((w) => w.line.length > 1);
+    const barred = apart.map((l) => [where(l.quarter), where(null)]);
+    const tracks = ways.map((w) => ({ track: new Track(w.line), of: w.of, by: w.by }));
     const staff = (STAFF.get(g.kind) ?? 0) * g.lines;
     const m = this.hand!.middle;
-    this.coming = { kind: g.kind, legs, tracks, hands: staff > 0 ? figuresFor(staff, legs, new Map(this.quarters.map((q) => [q.q, q.people]))) : null, at: m, high: this.high(m.x, m.z) };
-    return out.reverse();
+    this.coming = { kind: g.kind, legs, tracks, barred: barred.map((l) => new Track(l)), hands: staff > 0 ? figuresFor(staff, legs, new Map(this.quarters.map((q) => [q.q, q.people]))) : null, at: m, high: this.high(m.x, m.z) };
+    return [...barred.map((line, i): Way => ({ key: `barred ${i}`, kind: ROAD, line, stage: 1, full: 0, reach: OUT })), ...ways.sort((a, b) => b.of - a.of).map((w): Way => ({ key: `way ${w.from} ${w.to} ${w.by}`, kind: ROAD, line: w.line, stage: 1, full: 0, reach: w.of }))];
   }
   /** Whether a point of the picture lies on the name or the mark of a quarter, where nothing may pass over it. */
   private named(on: (x: number, y: number, z: number, out: [number, number]) => boolean, [x, y]: readonly [number, number], size: number): boolean {
     const { origin } = this.site, o: [number, number] = [0, 0];
     return this.quarters.some((q) => on(origin.x + q.at.x, 0, origin.z + q.at.z, o) && Math.abs(o[0] - x) < size * 3.6 && o[1] - y > -size * 1.3 && o[1] - y < size * 2.9);
   }
+  /** Small signs that go along the ways, three to a stretch at most and none over a name. */
+  private move(ways: readonly { track: Track; of: number; by: By }[], marks: Marks, on: (x: number, y: number, z: number, out: [number, number]) => boolean, size: number, time: number): void {
+    const { origin } = this.site, out: [number, number] = [0, 0], step: [number, number, number, number] = [0, 0, 0, 0];
+    ways.forEach((w, i) => {
+      const [a, b] = [0, w.track.length].map((m) => { w.track.at(m, step); return on(origin.x + step[0], 0, origin.z + step[1], out) ? [out[0], out[1]] : [0, 0]; }) as [[number, number], [number, number]], many = Math.min(3, Math.floor(Math.hypot(a[0] - b[0], a[1] - b[1]) / (size * 4)));
+      for (let k = 0; k < many; k += 1) { w.track.at(w.track.length * ((time * 0.06 + k / many + i * 0.37) % 1), step); if (on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out) && !this.named(on, out, size)) marks.mover(out[0], out[1], size * 0.92, w.of, w.by); }
+    });
+  }
   private markGoing(g: NonNullable<One['going']>, marks: Marks, on: (x: number, y: number, z: number, out: [number, number]) => boolean, size: number, time: number): void {
     const { origin } = this.site, out: [number, number] = [0, 0], step: [number, number, number, number] = [0, 0, 0, 0], kept: [number, number][] = [], h = size * 1.25;
-    g.ways.forEach((w, i) => { const ends = [0, w.track.length].map((m) => { w.track.at(m, step); return on(origin.x + step[0], 0, origin.z + step[1], out) ? [out[0], out[1]] : [0, 0]; }), many = Math.min(3, Math.floor(Math.hypot(ends[0]![0]! - ends[1]![0]!, ends[0]![1]! - ends[1]![1]!) / (size * 4))); for (let k = 0; k < many; k += 1) { w.track.at(w.track.length * ((time * 0.06 + k / many + i * 0.37) % 1), step); if (on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out) && !this.named(on, out, size)) marks.mover(out[0], out[1], size * 0.92, w.of, w.by); } });
+    this.move(g.ways, marks, on, size, time);
     for (const m of g.marks) { if (!on(origin.x + m.at.x, this.high(m.at.x, m.at.z), origin.z + m.at.z, out)) continue; const x = Math.round(out[0]), y = Math.round(out[1] - size * 1.75); if (kept.some(([a, b]) => Math.abs(a - x) < Marks.wide(m.minutes, h) + 4 && Math.abs(b - y) < h * 1.5)) continue; kept.push([x, y]); marks.quarter(x, y, h, classOf(m.minutes), m.by, m.minutes); }
+    // A train or bus with more people than places says so on its own line, where there is room for the sign.
+    for (const l of g.packed) for (const k of [0.5, 0.38, 0.62, 0.26, 0.74]) {
+      l.track.at(l.track.length * k, step);
+      if (!on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out)) continue;
+      const x = Math.round(out[0]), y = Math.round(out[1]), w = Marks.packedWide(l.percent, h);
+      if (this.named(on, out, size) || kept.some(([a, b]) => Math.abs(a - x) < (w + Marks.wide(60, h)) / 2 + 4 && Math.abs(b - y) < h * 1.8)) continue;
+      kept.push([x, y]); marks.packed(x, y, h, l.bus, l.percent); break;
+    }
   }
   /** Sets the marks of travel on the picture. `on` takes a point of the country sheet to it. */
   mark(marks: Marks, on: (x: number, y: number, z: number, out: [number, number]) => boolean, size: number, time: number): void {
@@ -316,20 +325,13 @@ export class One {
     const { origin } = this.site, out: [number, number] = [0, 0], step: [number, number, number, number] = [0, 0, 0, 0], kept: [number, number, number][] = [], h = size * 1.25, end: [number, number] = [0, 0];
     const there = on(origin.x + t.at.x, t.high, origin.z + t.at.z, end);
     // Those on the way first, so that the marks lie over them.
-    t.legs.forEach((l, i) => {
-      const track = t.tracks[i], of = classOf(l.minutes);
-      if (!track) return;
-      if (of === OUT) { track.at(track.length / 2, step); if (on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out)) marks.cross(out[0], out[1], size * 0.95); return; }
-      const a = this.quarters.find((q) => q.q === l.quarter)!.at, far = on(origin.x + a.x, 0, origin.z + a.z, out) ? out[0] : 0, up = out[1];
-      track.at(track.length, step);
-      const long = on(origin.x + step[0], 0, origin.z + step[1], out) ? Math.hypot(out[0] - far, out[1] - up) : 0, many = Math.min(3, Math.floor(long / (size * 4.5)));
-      for (let k = 0; k < many; k += 1) { track.at(track.length * ((time * 0.06 + k / many + i * 0.37) % 1), step); if (on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out) && !this.named(on, out, size)) marks.mover(out[0], out[1], size * 0.92, of, l.by); }
-    });
+    for (const track of t.barred) { track.at(track.length / 2, step); if (on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out)) marks.cross(out[0], out[1], size * 0.95); }
+    this.move(t.tracks, marks, on, size, time);
     // The box stands where it covers least of the ways, and stays there until another spot is plainly better.
     const box: [number, number] = [0, 0];
     if (there) {
       const points: number[] = [];
-      for (const track of t.tracks) if (track) for (let k = 0; k <= 24; k += 1) { track.at((track.length * k) / 24, step); if (on(origin.x + step[0], 0, origin.z + step[1], out)) points.push(out[0], out[1]); }
+      for (const track of [...t.tracks.map((w) => w.track), ...t.barred]) for (let k = 0; k <= 24; k += 1) { track.at((track.length * k) / 24, step); if (on(origin.x + step[0], 0, origin.z + step[1], out)) points.push(out[0], out[1]); }
       for (const q of this.quarters) if (on(origin.x + q.at.x, 0, origin.z + q.at.z, out)) for (const dx of [-2, 0, 2]) points.push(out[0] + dx * size, out[1], out[0] + dx * size, out[1] - size * 1.75);
       let least = Infinity, best = 0;
       SPOTS.forEach(([dx, dy], i) => { const x = end[0] + dx * size, y = end[1] + dy * size; let n = Math.hypot(dx, dy) * 0.12 - (i === this.spot ? 1.5 : 0); for (let k = 0; k < points.length; k += 2) if (Math.abs(points[k]! - x) < size * 5.6 && Math.abs(points[k + 1]! - y) < size * 1.5) n += 1; if (n < least) { least = n; best = i; } });
@@ -338,12 +340,12 @@ export class One {
       kept.push([box[0], box[1], size * (t.hands ? 10.5 : 2)]);
     }
     for (const l of [...t.legs].sort((a, b) => a.minutes - b.minutes)) {
-      const a = this.quarters.find((q) => q.q === l.quarter)!.at, none = l.minutes > LONGEST;
+      const a = this.quarters.find((q) => q.q === l.quarter)!.at, none = l.refused;
       if (!on(origin.x + a.x, this.high(a.x, a.z), origin.z + a.z, out)) continue;
       const x = Math.round(out[0]), y = Math.round(out[1] - size * 1.75), w = Marks.wide(none ? null : l.minutes, h);
       if (kept.some(([a_, b_, c_]) => Math.abs(a_ - x) < (c_ + w) / 2 + 4 && Math.abs(b_ - y) < h * 1.5)) continue;
       kept.push([x, y, w]);
-      marks.quarter(x, y, h, classOf(l.minutes), l.most, none ? null : l.minutes);
+      marks.quarter(x, y, h, classOf(l.minutes, l.refused), l.most, none ? null : l.minutes);
     }
     if (there) marks.hands(box[0], box[1], size * 1.35, t.hands, end[0], box[1] > end[1], t.kind);
   }
@@ -351,7 +353,7 @@ export class One {
   private travels: TravelView | null = null;
   private asked = false;
   private spot = 0;
-  private going: { marks: { at: Flat; minutes: number; by: By }[]; ways: { track: Track; of: number; by: By }[] } | null = null;
+  private going: { marks: { at: Flat; minutes: number; by: By }[]; ways: { track: Track; of: number; by: By }[]; /** Lines that carry more than they have places for, the fullest first. */ packed: { track: Track; bus: boolean; percent: number }[] } | null = null;
   private overMark(q: number): number { const h = this.travels?.residents.find((x) => x.q === q); return h && h.travel > 0 ? h.overMark / h.travel : 0; }
   /** Whether the look for travel is on: where those live who travel over the mark, and the largest of their journeys from home to work. */
   ask(on: boolean): void {
@@ -369,7 +371,8 @@ export class One {
       for (const l of legs) { const key = `${l.from} ${l.to}`, was = ways.get(key); if (!was) ways.set(key, { line: l.by === 'foot' ? this.walk(where(l.from), where(l.to)) : this.route(l.from, l.to, l.by === 'train'), of, by: l.by }); else was.of = Math.max(was.of, of); }
       if (!marks.some((m) => m.at === where(f.home))) marks.push({ at: where(f.home), minutes: f.minutes, by: SIGN_OF[f.mode] });
     }
-    this.going = { marks, ways: [...ways.values()].map((w) => ({ track: new Track(w.line), of: w.of, by: w.by })) };
+    const packed = lines.filter((l) => l.crushed > 0 && l.room > 0).sort((a, b) => b.riders / b.room - a.riders / a.room).map((l) => ({ track: new Track(this.route(l.from, l.to, l.kind === RAIL)), bus: l.kind !== RAIL, percent: Math.round((l.riders / l.room) * 100) }));
+    this.going = { packed, marks, ways: [...ways.values()].map((w) => ({ track: new Track(w.line), of: w.of, by: w.by })) };
     return [...ways].map(([key, w]) => ({ key: `go ${key}`, kind: ROAD, line: w.line, stage: 1, full: 0, reach: w.of }));
   }
   /** Land that has to stay empty for a reason: danger, noise, flood. Nothing else may look like this. */

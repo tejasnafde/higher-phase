@@ -306,7 +306,9 @@ to draw; the name after it says what the picture is.
   the stacks**, **repair**.
 - **Ways to work**, the same wherever travel is shown, on the map and off it: on foot
   (a stride), by cycle, by bus (from the front), by train (from the front, rails under it).
-  Each goes with its minutes, and a way nobody can take has a cross over it. The map
+  Each goes with its minutes, and a way nobody can take has a cross over it. A train or a
+  bus that carries more people than it has places for is **packed**: the same front with
+  heads filling it, and how full it is as a percentage, set on the line itself. The map
   draws them in `src/render/place/marks.ts`.
 - **Trains**: one wagon for its load: grain, kit, goods, coach. **Mixed train**,
   **local train**.
