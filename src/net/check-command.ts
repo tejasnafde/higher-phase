@@ -4,7 +4,7 @@
 import type { Act, Command, CommandHeader, HostAct, ProjectCrew } from '../shared/commands';
 import type { PathId, ProjectId } from '../shared/ids';
 import type { BotAct } from '../shared/sim';
-import type { AppealState, AmendmentTerms, BotReason, DraftTerms, KitReason, PlanLimit, Ruling, SowingNeed, SowingReason, TrainWish } from '../shared/state';
+import type { AppealState, AmendmentTerms, BotReason, DraftTerms, KitReason, PlanLimit, Ruling, SowingNeed, SowingReason, TrainRefusal, TrainWish } from '../shared/state';
 import type {
   Burden, ComparisonRow, Custody, Direction, Fallback, FittingWay, ForceInstrument, Governance, MandateTerms, Measure, OrderChange,
   OrderTerms, PlanningAccess, PlanningReach, PledgeTerms, PledgeThing, PowerFunction, Quantity, RotaLine, SettlementOffer, Sex,
@@ -132,7 +132,7 @@ const act = tagged<Act, 'type'>('type', {
   signOrder: { order: count },
   setService: { service: count, runs: flag, window: count, priority: flag },
   askForTrain: { service: count, wish: orNull(obj<TrainWish>({ runs: flag, window: count, priority: flag, route: orNull<PathId[]>(counts) })) },
-  answerTrain: { service: count, from: count, agree: flag },
+  answerTrain: { service: count, from: count, agree: flag, why: optional(word<TrainRefusal>({ hunger: true, late: true, other: true, gone: true, holds: true })) },
   setKit: { order: count, site: count, technique: count, way, custody, service: countOrNull, project: optional<ProjectId>(count) },
   setTechnique: { site: count, technique: count },
   setGovernance: { site: count, governance },

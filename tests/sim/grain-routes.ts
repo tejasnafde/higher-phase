@@ -4,7 +4,7 @@ import { fx } from '../../src/shared/fixed';
 import type { Sim } from '../../src/shared/sim';
 import { ORDER, SERVICE } from '../../src/shared/scenarios/grain-line-ids';
 import { creche, grain, kit, openStore, otherCrop, railheadRoute, signed, week, type Route, type Step } from '../fixtures/grain-line-worked-example';
-import { BUILDING, GROUND, GROUP, SEAT, SITE, TECHNIQUE } from './ground';
+import { BUILDING, GROUND, GROUP, SEAT, SITE, TECHNIQUE, grainLine } from './ground';
 
 export { railheadRoute };
 export type { Route };
@@ -33,13 +33,16 @@ export const kitchenRoute: Route = {
   5: (sim) => [week(sim, harbour, GROUP.dockers, ['women', 'cooking', -1.35])],
 };
 
+/** A route alone writes every week itself from the first round, as the sum does: no council changes one. With people who do their daily work, the councils do theirs. */
+const ownWeeks = (sim: Sim): Step[] => sim.state.groups.map((g) => ({ seat: sim.state.regions.find((r) => r.id === grainLine.groups[g.id]!.region)!.seat, act: { type: 'setRota', group: g.id, week: g.week } }));
+
 /** Sends each step of a route once, in the first stage of its round. */
-export function follow(route: Route, also: (sim: Sim) => Step[] = () => []): (sim: Sim) => Step[] {
+export function follow(route: Route, also?: (sim: Sim) => Step[]): (sim: Sim) => Step[] {
   let last = -1;
   return (sim) => {
     const { round, phase } = sim.state.clock;
-    if (round === last || phase === 'congress') return also(sim);
+    if (round === last || phase === 'congress') return also?.(sim) ?? [];
     last = round;
-    return [...(route[round]?.(sim) ?? []), ...also(sim)];
+    return [...(round === 0 && !also ? ownWeeks(sim) : []), ...(route[round]?.(sim) ?? []), ...(also?.(sim) ?? [])];
   };
 }

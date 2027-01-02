@@ -326,6 +326,7 @@ function inSession(d: Desk): void {
   const { s, w } = d;
   const sitting = w.congress;
   if (!sitting) return;
+  answerTrains(d);
   const { stage } = w.clock;
   const me = at(w.seats, d.seat);
   const ready = me.readyStage === stage;
@@ -400,7 +401,7 @@ export function botActs(state: WorldState, s: Scenario, seat: SeatId): BotAct[] 
     for (const a of state.congress?.amendments ?? []) {
       if (state.congress?.stage === 'amendments' && a.answer === 'open' && state.congress.drafts.some((x) => x.id === a.draft && x.sponsor === seat)) d.send({ type: 'answerAmendment', amendment: a.id, accept: false });
     }
-    if (phase !== 'congress') refuseTrains(d);
+    refuseTrains(d);
     if (me.readyStage !== stage) {
       if ((voting === 'draftVote' || voting === 'finalVote') && me.votes) d.send({ type: 'vote', ballot: voting, choice: null });
       else d.send({ type: 'ready', stage });

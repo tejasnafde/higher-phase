@@ -10,7 +10,7 @@ import { h, type Focus, type Kid, type VNode } from '../vnode';
 import { cap, fig, goodsList, list, plural, roman, seatName, serviceName, siteName, theSeat, unitOf } from '../words';
 import { alertsOf } from '../alerts';
 import { asksTrains, theTrain, waitsFor } from '../asks';
-import { firstReason } from '../ground';
+import { firstReason, leadsSomewhere } from '../ground';
 import { enterDemolish, openNews } from '../modes';
 import { slipHasKeys, slipOf } from '../news';
 import { outlook, rounds } from './forecast';
@@ -210,7 +210,7 @@ export function bar(env: Game, m: Model, on: string | null, focus: Focus | null)
       clock(env, on), outlook(env, on),
       !map ? null
         : m.mode.kind !== 'inspect' ? modeBar(env, m, on)
-          : env.scenario.map && env.state.works ? h('div.builds', null, ...MENUS.map((menu, n) => {
+          : env.scenario.map && env.state.works ? h('div.builds', null, ...MENUS.filter((menu) => leadsSomewhere(env, m, menu)).map((menu, n) => {
             const open = top?.kind === 'build' && top.menu === menu;
             return press(h('span.small', null, MENU_NAMES[menu]), {
               id: `menu:${menu}`, x: 12 + n * 2, y: 900, hint: 'What you can build here, and what each thing costs.',

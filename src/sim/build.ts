@@ -10,7 +10,7 @@ import { begun, effectsOf, goesUp, placeOf, railGangs, regionOf, stagesOf, typeO
 import { isAmount, isRound, known } from './check';
 import { planRuns, setWeek, takeUp, useTechnique } from './close';
 import { textOf } from './codec';
-import { setRota } from './planning';
+import { restaff, setRota } from './planning';
 import { gone, hasWindowPassed } from './trains';
 
 /** A region's builders can keep an eye on so many sites, surveys included. */
@@ -219,6 +219,7 @@ export function applyBuild(c: Ctx, seat: SeatId, a: BuildAct): RefusalReason | n
       if (a.use === null) putBack(c, b);
       else if (shut) takeUp(c, b.site);
       openRuns(c, b);
+      restaff(c, regionOf(c, b.site));
       c.ev.push({ type: 'buildingUse', building: b.id, site: b.site, use: b.use });
       return null;
     }

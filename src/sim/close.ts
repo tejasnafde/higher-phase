@@ -4,7 +4,7 @@ import { inSeason, planPeriodOf, roundOfYear, yearOf } from '../shared/calendar'
 import { shareOut, type Fixed } from '../shared/fixed';
 import { id, type AppealId, type GoodId, type KitId, type ProcessId, type ProposalId, type RegionId, type SeatId, type SiteId, type TechniqueId } from '../shared/ids';
 import { weekPerCrew } from '../shared/opening';
-import type { AppealState, HarvestRecord, PledgeState, SiteReport } from '../shared/state';
+import type { AppealState, HarvestRecord, OrderState, PledgeState, SiteReport } from '../shared/state';
 import type { GroupDef } from '../shared/scenario';
 import type { RotaLine } from '../shared/terms';
 import { addStock, at, copy, depotOf, F, holds, homeShare, minute, ONE, recipesAt, shiftsOf, stockAt, stopsOf, trainedCrews, type Ctx } from './base';
@@ -12,7 +12,7 @@ import { isOpenBuilding, needsBuilding, typeOf } from './buildings';
 import { yieldTimes } from './conditions';
 import { judge } from './measure';
 import { finishWorks } from './projects';
-import { balanceRota } from './rota';
+import { staffRegion } from './rota';
 import { yieldOf, type RoundWork } from './round';
 import { judgeGame } from './verdict';
 
@@ -461,8 +461,8 @@ function readyKits(c: Ctx): void {
     sites.add(k.site);
   }
   for (const site of sites) {
-    // Nobody can set a rota for a kit that is not there yet, so a forecast staffs it from the work it ends.
-    if (takeUp(c, site) && c.trace) for (const m of balanceRota(c, at(s.sites, site).region)) setWeek(c, m.group, m.week);
+    // Nobody can set a rota for a kit that is not there yet, so it is staffed from the work it ends.
+    if (takeUp(c, site)) staffRegion(c, at(s.sites, site).region);
   }
 }
 
@@ -527,6 +527,16 @@ function propose(c: Ctx): void {
   }
 }
 
+/** Whether a kit for an order that nobody has settled still lies with its giver. The order waits for as long as the kit does. */
+function waitsInStore(c: Ctx, o: OrderState): boolean {
+  const { s, w } = c;
+  const t = o.terms;
+  const open = (x: OrderState) => x.status === 'unsettled' || x.status === 'suspended';
+  if (!w.works || !open(o) || t.kind !== 'kit') return false;
+  const before = w.orders.filter((x) => x.id < o.id && x.giver === o.giver && open(x) && x.terms.kind === 'kit' && x.terms.kitType === t.kitType).length;
+  return w.kits.filter((k) => k.kitType === t.kitType && k.status === 'inStore' && at(w.regions, at(s.sites, k.site).region).seat === o.giver).length > before;
+}
+
 /** Closes the round that was worked and opens the next. In the real world it also judges the game. */
 export function closeRound(c: Ctx, rw: RoundWork): void {
   const { s, w, scope } = c;
@@ -561,6 +571,8 @@ export function closeRound(c: Ctx, rw: RoundWork): void {
   const newYear = round % s.length.roundsPerYear === 0;
   for (const o of w.orders) {
     if (o.status === 'ended' || o.lastRound === null || o.lastRound >= round || (o.terms.kind === 'kit' && o.status === 'running')) continue;
+    // What a sitting put off for the year can be settled again once the year is over.
+    if (!c.trace && waitsInStore(c, o)) { o.status = 'unsettled'; continue; }
     o.status = 'ended';
     c.ev.push({ type: 'orderEnded', order: o.id });
     if (!c.trace) minute(c, o.giver, { kind: 'orderEnded', order: o.id });

@@ -437,6 +437,8 @@ export interface GroupState {
   goodwill: Fixed;
   /** For people who come for the season: crews that are here in the open round. Left out for residents. */
   here?: Fixed;
+  /** Its week was set by a player's own hand. The council leaves it as it is. */
+  byHand?: boolean;
 }
 
 /** A path in play. */
@@ -491,7 +493,11 @@ export interface TrainAsk {
   round: number;
   /** The keeper's answer. It can be read until the round closes, and then the ask goes. */
   answer?: 'agreed' | 'refused';
+  /** Why a bot refused. Left out when a person did. */
+  why?: TrainRefusal;
 }
+/** People would go short; a train that matters more would be late; another wish for the train was agreed; it has left; the seat is only held. */
+export type TrainRefusal = 'hunger' | 'late' | 'other' | 'gone' | 'holds';
 
 /** An ecological stock in play. */
 export interface StockState {

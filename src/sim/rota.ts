@@ -6,6 +6,8 @@ import type { RotaLine, Sex } from '../shared/terms';
 import { roundOfYear } from '../shared/calendar';
 import { at, F, ONE, rateOf, recipesAt, shiftsOf, wantedRuns, zeros, type Ctx } from './base';
 import { homeOwed, sheltered } from './buildings';
+import { setWeek } from './close';
+import { tooLong } from './planning';
 import { demandFor } from './round';
 
 /** Work moves in half shifts, so a rota stays readable. */
@@ -66,8 +68,20 @@ function sameWeek(a: readonly RotaLine[], b: readonly RotaLine[]): boolean {
   return true;
 }
 
-/** New weeks for the groups of a region whose rota no longer fits; empty when all is well. */
-export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: RotaLine[] }[] {
+/**
+ * The council of a region fits its weeks to its work by itself, unless a bot leads it and does so with its own acts.
+ * Weeks that a player set by hand stay. It takes all the new weeks or none: where people are too few, the work stands still and says so.
+ */
+export function staffRegion(c: Ctx, region: RegionId): void {
+  const bot = !c.w.works || at(c.w.seats, at(c.w.regions, region).seat).control === 'bot';
+  if (bot && !c.trace) return;
+  const weeks = balanceRota(c, region, (g) => !bot && at(c.w.groups, g).byHand === true);
+  if (!bot && weeks.some((m) => tooLong(c, m.group, m.week) !== null)) return;
+  for (const m of weeks) setWeek(c, m.group, m.week);
+}
+
+/** New weeks for the groups of a region whose rota no longer fits; empty when all is well. Groups that are held keep theirs. */
+export function balanceRota(c: Ctx, region: RegionId, held: (g: GroupId) => boolean = () => false): { group: GroupId; week: RotaLine[] }[] {
   const { s, w, ix } = c;
   const groups = at(ix.groupsOf, region);
   const sites = at(ix.sitesOf, region);
@@ -99,7 +113,7 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
   }
   const now = (g: GroupId, sex: Sex) => nowArr[slotOf(g, sex)]!;
   const perCrew = (g: GroupId, sex: Sex, shifts: number) => Math.floor((shifts * ONE) / crews(g, sex));
-  const people = groups.flatMap((g) => (['women', 'men'] as const).filter((x) => crews(g, x) > 0).map((sex) => ({ group: g, sex, slot: slotOf(g, sex) })));
+  const people = groups.filter((g) => !held(g)).flatMap((g) => (['women', 'men'] as const).filter((x) => crews(g, x) > 0).map((sex) => ({ group: g, sex, slot: slotOf(g, sex) })));
 
   const put = (g: GroupId, proto: Omit<RotaLine, 'shifts' | 'sex'>, sex: Sex, shifts: number) => {
     nowArr[slotOf(g, sex)]! += shifts;
@@ -115,7 +129,7 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
       let bestPer = -1;
       for (let i = 0; i < rows.length; i += 1) {
         const r = rows[i]!;
-        if (r.line.shifts <= 0 || !match(r)) continue;
+        if (r.line.shifts <= 0 || held(r.group) || !match(r)) continue;
         const p = perCrew(r.group, r.line.sex, now(r.group, r.line.sex));
         if (!best || p > bestPer) { best = r; bestPer = p; }
       }
@@ -160,7 +174,7 @@ export function balanceRota(c: Ctx, region: RegionId): { group: GroupId; week: R
       for (const r of [...rows]) {
         if (short <= 0) break;
         const other = r.line.site;
-        if (!post(r) || other === null || other === site || !skilled(r.group, skill.id)) continue;
+        if (!post(r) || held(r.group) || other === null || other === site || !skilled(r.group, skill.id)) continue;
         const spare = Math.min(r.line.shifts, give(other) - wants(other), (pool.get(r.group) ?? 0));
         if (spare <= 0) continue;
         const move = Math.min(short, spare);

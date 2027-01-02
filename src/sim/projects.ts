@@ -10,7 +10,7 @@ import { addStock, at, depotOf, F, ONE, type Ctx } from './base';
 import { enterWork, openRuns, sendHome } from './build';
 import { begun, buildWorksSnap, crewOf, effectsOf, expectedCrews, goesUp, homeOwed, regionOf, stagesOf, typeOf } from './buildings';
 import { planRuns, setWeek, takeUp } from './close';
-import { balanceRota } from './rota';
+import { staffRegion } from './rota';
 import { available, crewAt, draw, type RoundWork } from './round';
 import { timetable } from './trains';
 
@@ -173,9 +173,8 @@ export function finishWorks(c: Ctx, rw: RoundWork): void {
       works.trains = [];
       timetable(c);
     }
-    if (!c.trace) return;
-    // Nobody can set a rota for what does not stand yet, so a forecast staffs it from the work it ends.
-    for (const region of changed) for (const m of balanceRota(c, at(s.regions, region).id)) setWeek(c, m.group, m.week);
+    // Nobody can set a rota for what does not stand yet, so it is staffed from the work it ends, in the forecast and in the world alike.
+    for (const region of changed) staffRegion(c, at(s.regions, region).id);
   } finally {
     c.snap = prevSnap;
   }

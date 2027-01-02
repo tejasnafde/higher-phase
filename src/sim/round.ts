@@ -875,7 +875,7 @@ function ship(c: Ctx, rw: RoundWork, m: Shipment, shipKind: RecordedShipment['ki
       c.trace.loads.push({ round: rw.round, from: m.from, to: m.to, good: m.good, short: m.ordered - left, path: fits < Math.min(m.ordered, there) && slots <= hands ? tightest : null,
         ...(fits < Math.min(m.ordered, there) && hands < slots ? { loading: at(rw.handling, m.from) <= at(rw.handling, m.to) ? m.from : m.to } : {}) });
       if (rec) rec.loadShipKeys.push(shipKey);
-      if (m.pledge !== null || w.orders.some((o) => o.id === m.order && o.signedBy.includes(m.giver))) {
+      if (m.pledge !== null || (w.orders.some((o) => o.id === m.order && o.signedBy.includes(m.giver)) && !(people && gaveWay(c, rw, m)))) {
         c.trace.broken.push({ seat: m.giver });
         if (rec) rec.brokenOwners.push({ kind: 'ship', key: shipKey, id: m.order ?? m.pledge ?? -1 });
       }
@@ -1037,6 +1037,9 @@ function moveKit(c: Ctx, rw: RoundWork, o: OrderState, t: KitTerms, taken: KitId
   }
   rw.fitters.push({ kit: kit.id, from, order: o.id });
 }
+/** Whether a traveller stays at home because a fitter of the same delegation has the seat. */
+const gaveWay = (c: Ctx, rw: RoundWork, m: Shipment): boolean => c.w.works !== undefined && rw.manifest.some((l) => l.service === m.service && l.good === c.ix.seats && l.amount > 0
+  && c.w.orders.some((o) => o.id === l.order && o.giver === m.giver && o.terms.kind === 'kit'));
 /** Whether a train that has left took the kit of an order, or its fitter. */
 const carried = (c: Ctx, service: ServiceId, order: OrderId, fitter: boolean): boolean => (c.w.works?.trains ?? [])
   .some((x) => x.service === service && x.loads.some((l) => l.order === order && l.amount > 0 && (l.good === c.ix.seats) === fitter));
@@ -1077,7 +1080,8 @@ function shipments(c: Ctx, rw: RoundWork): void {
         const svcDirty = t.service !== null && scope.dirtyServices[t.service] === 1;
         if (!giverDirty && !targetDirty && !svcDirty && !scope.isOrderDirty(o.id)) continue;
       }
-      due.push({ seat: o.giver, rank: 0, id: o.id, send: () => moveKit(c, rw, o, t, taken) });
+      // On a map a kit and its fitter go before whoever else the same delegation sends.
+      due.push({ seat: o.giver, rank: w.works ? -1 : 0, id: o.id, send: () => moveKit(c, rw, o, t, taken) });
     }
   }
   for (const p of w.pledges) {
