@@ -6,7 +6,7 @@ export default kind({
   base: { w: 5, d: 6.5, storeys: 2, roof: 'sheet' as 'sheet' | 'patched' | 'flat', upper: 'same' as 'same' | 'sheet' },
   make(m, p) {
     const f = 2.7, a = p.w / 2, b = p.d / 2, h = p.storeys * f - 0.3, door = { bay: p.w, storey: f, w: 1.1, h: 2, sill: 0, pane: '#2e2c2b', frame: '#3f6f86', edge: 0.09, panes: [1, 1] } as const, win = { bay: 2.3, storey: f, w: 0.95, h: 0.95, pane: '#343638', frame: '#5d7f86', panes: [2, 1], odds: 0.75, boxes: 0.1 } as const;
-    if (!m.near) { m.paint('wall', 'plaster', win).box(-a, 0, -b, a, h, b, 'du'); if (p.roof === 'flat') m.paint('#a2937c', 'concrete').block(0, h, 0, p.w, 0.3, p.d); else m.paint('roof', p.roof).lean(0, h, 0, p.w, p.d, 0.7, 0.35); return; }
+    if (!m.near) { m.paint('wall', 'plaster', win).box(-a, 0, -b, a, h, b, 'du'); if (p.roof === 'flat') m.paint('#a2937c', 'concrete').quad([-a, h, b], [a, h, b], [a, h, -b], [-a, h, -b]); else m.paint('roof', p.roof).lean(0, h, 0, p.w, p.d, 0.7, 0.35); return; }
     m.paint('wall', 'plaster', door).quad([-a, 0, b], [a, 0, b], [a, f, b], [-a, f, b]).paint('wall', 'plaster', win).box(-a, 0, -b, a, f, b, 'sdu');
     if (p.storeys > 1) {
       // The upper rooms lean out a little over the lane.

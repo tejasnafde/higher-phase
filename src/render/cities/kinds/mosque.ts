@@ -6,6 +6,12 @@ export default kind({
   base: { w: 20, d: 20, minaret: 'ringed' as 'ringed' | 'slim' | 'square' | 'mud', dome: 4, high: 30 },
   make(m, p) {
     const a = p.w / 2, b = p.d / 2, n = m.near ? 10 : 5, win = { bay: 3.6, storey: 7, w: 1.5, h: 4.2, sill: 1.2, pane: '#35302b', frame: '#8a6f50', edge: 0.12, panes: [2, 4], arch: 1, band: 0.4 } as const, x = -a + 2, z = b - 2, H = p.high;
+    if (!m.near) {
+      m.paint('wall', 'stone', win).box(-a, 0, -b, a, 7.5, b, 'du').paint('#a89a80', 'concrete').quad([-a, 7.5, b], [a, 7.5, b], [a, 7.5, -b], [-a, 7.5, -b]);
+      if (p.dome > 0) m.paint('trim', 'stone').lathe(0, 7.5, -b * 0.15, [[p.dome, 0], [p.dome * 0.86, 2.4 + p.dome * 0.6], [0, 2.4 + p.dome * 1.15]], 4);
+      m.paint('wall', p.minaret === 'mud' ? 'plaster' : 'stone').lathe(x, 0, z, p.minaret === 'mud' ? [[2.6, 0], [0, H * 0.7]] : p.minaret === 'square' ? [[2.6, 0], [2.3, H * 0.86]] : [[1.9, 0], [0.9, H * 0.98]], 3);
+      return;
+    }
     m.paint('wall', 'stone', win).box(-a, 0, -b, a, 7.5, b, 'du').paint('#a89a80', 'concrete').quad([-a, 7.4, b], [a, 7.4, b], [a, 7.4, -b], [-a, 7.4, -b]);
     if (p.dome > 0) m.paint('wall', 'stone', { bay: 1.8, storey: 2.4, w: 0.7, h: 1.4, arch: 1, pane: '#35302b' }).lathe(0, 7.4, -b * 0.15, [[p.dome, 0], [p.dome, 2.4]], n).paint('trim', 'stone').dome(0, 9.8, -b * 0.15, p.dome, p.dome * 1.15, n, m.near ? 4 : 2, 0.07);
     m.paint('wall', 'stone');

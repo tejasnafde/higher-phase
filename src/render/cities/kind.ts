@@ -14,7 +14,7 @@ export const SIZES = {
   /** A tree. */
   tree: { near: 64, far: 8 },
   /** One of its sort on Earth. */
-  landmark: { near: 4000, far: 200 },
+  landmark: { near: 4000, far: 480 },
 } as const;
 export type Size = keyof typeof SIZES;
 

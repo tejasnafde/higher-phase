@@ -70,7 +70,7 @@ void main() {
   vPaint = paint.a > 0 ? paintOf(ink[paint.a - 1]) * pow(rgb * 255.0 / 128.0, vec3(2.2)) : pow(rgb, vec3(2.2));
   vAccent = iInk.w;
   int kind = what.x & 65535;
-  vKind = ivec2(kind & 255, kind >> 8);
+  vKind = ivec2(kind & 31, kind >> 5);
   vUv = vec2(float(corner.w), float(c < 2 ? what.y : what.z)) / (vKind.y > 0 ? 256.0 : 100.0);
   vLit = dot(N, uSun);
   vUp = N.y;
@@ -113,7 +113,7 @@ void main() {
     float row = floor(m.y / 0.085), s = clamp(1.2 - px * 11.0, 0.0, 1.0);
     vec2 g = vec2(fract(m.x / 0.24 + mod(row, 2.0) * 0.5), fract(m.y / 0.085));
     c *= mix(1.0, 0.84 + 0.3 * texelFetch(uNoise, ivec2(floor(m.x / 0.24 + mod(row, 2.0) * 0.5), row) & 255, 0).a, s);
-    c = mix(c, vec3(0.50, 0.45, 0.38), max(line(g.x, 0.03, 0.03), line(g.y, 0.09, 0.08)) * s * 0.55);
+    c = mix(c, vec3(0.50, 0.45, 0.38), max(line(g.x, 0.03, 0.03), line(g.y, 0.09, 0.08)) * clamp(1.3 - px * 30.0, 0.0, 1.0) * 0.55);
     c *= 0.9 + 0.24 * big.r - age * 0.2 * smoothstep(0.5, 0.9, big.g);
   } else if (finish == 4) {
     // Sheet: ribs, seams from sheet to sheet, and rust.
@@ -165,7 +165,7 @@ void main() {
     float b = line(fract(m.x / 0.13) - 0.5, 0.16, fw.x / 0.13), top = smoothstep(0.80, 0.86, m.y - floor(m.y / 20.0) * 20.0);
     c *= mix(0.72, mix(0.30, 1.0, b), clamp(1.3 - px * 14.0, 0.0, 1.0));
   } else if (finish == 10 || finish == 19) {
-    c *= 0.78 + 0.44 * texture(uNoise, m / 2.3 + vOwn.xz * 3.0).b;
+    c *= 0.60 + 0.42 * texture(uNoise, m / 2.3 + vOwn.xz * 3.0).b + 0.42 * smoothstep(0.35, 0.65, texture(uNoise, m / 7.0 + vOwn.zx * 5.0).g);
     c *= 0.90 + 0.22 * vOwn.z;
   } else if (finish == 16) {
     c *= 0.75 + 0.5 * texture(uNoise, vec2(m.x / 0.5, m.y / 3.0)).b;
@@ -267,7 +267,7 @@ void main() {
 }`;
 const STREET_FRAGMENT = /* glsl */ `
 ${COMMON}
-uniform float uTime;
+uniform float uTime; uniform vec3 uRoofs;
 varying vec3 vPaint; varying vec2 vUv; varying vec2 vSide; varying float vAway; flat varying int vFloor; varying float vSeed;
 void main() {
   vec3 c = vPaint;
@@ -286,6 +286,8 @@ void main() {
     c = mix(c, uAir, (smoothstep(0.42 - w, 0.42, k) - smoothstep(0.52, 0.52 + w, k)) * 0.24 * clamp(1.2 - w * 3.0, 0.0, 1.0));
   }
   if (uCover.x > 0.0 && vFloor != 4) c = mix(c, vec3(0.80, 0.84, 0.90), uCover.x * (vFloor == 1 ? 0.35 : 0.85) * smoothstep(0.2, 0.6, fine.g + 0.25));
+  // Where the houses end for the eye the ground takes their colour, all but water and green.
+  if (vFloor != 4 && vFloor != 3) c = mix(c, uRoofs * (0.66 + 0.6 * big.g), smoothstep(uGrow.y * 0.7, uGrow.x * 0.95, vAway) * 0.8);
   c *= vec3(1.0, 0.97, 0.92);
   gl_FragColor = inked(throughAir(c, vAway));
 }`;

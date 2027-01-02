@@ -18,7 +18,7 @@ export default kind({
     m.paint(p.bark, 'bark').lathe(0, 0, 0, [[p.high * 0.032, 0], [p.high * 0.02, y0 * 1.25]], 4);
     if (p.form === 'slim') { lump(0, y0 * 0.8, 0, r, H * 0.7, 0.94, n); lump(0, y0 + H * 0.4, 0, r * 0.72, H * 0.6, 1.08, n); } else if (p.form === 'umbrella') {
       for (let i = 0; i < 3; i += 1) { const t = i * 2.1 + m.r.next(); m.paint(p.bark, 'bark').beam([0, y0 * 0.8, 0], [Math.cos(t) * r * 0.5, y0 + H * 0.35, Math.sin(t) * r * 0.5], 0.3); }
-      lump(0, y0 + H * 0.3, 0, r * 0.72, H * 0.7, 1.06, n); for (let i = 0; i < p.lumps - 1; i += 1) { const t = (i / (p.lumps - 1)) * 6.28 + m.r.next(); lump(Math.cos(t) * r * 0.55, y0 + H * m.r.span(0.1, 0.25), Math.sin(t) * r * 0.55, r * 0.52, H * 0.5, m.r.span(0.88, 1), 5); }
+      lump(0, y0 + H * 0.3, 0, r * 0.72, H * 0.7, 1.06, 6); for (let i = 0; i < p.lumps - 1; i += 1) { const t = (i / (p.lumps - 1)) * 6.28 + m.r.next(); lump(Math.cos(t) * r * 0.55, y0 + H * m.r.span(0.1, 0.25), Math.sin(t) * r * 0.55, r * 0.52, H * 0.5, m.r.span(0.88, 1), 5); }
     } else if (p.form === 'layers') { for (let i = 0; i < 3; i += 1) lump(m.r.span(-0.1, 0.1) * r, y0 + H * i * 0.3, 0, r * (1 - i * 0.24), H * 0.34, 0.9 + i * 0.09, 6); } else { lump(0, y0, 0, r * 0.84, H, 1.03, n); for (let i = 0; i < p.lumps - 1; i += 1) { const t = (i / (p.lumps - 1)) * 6.28 + m.r.next() * 2; lump(Math.cos(t) * r * 0.48, y0 + H * m.r.span(0, 0.25), Math.sin(t) * r * 0.48, r * 0.55, H * 0.6, m.r.span(0.86, 1), 5); } }
   },
 });

@@ -8,7 +8,7 @@ export default kind({
   make(m, p) {
     const f = 3.1, h = p.storeys * f, a = p.w / 2, b = p.d / 2, win: Front = { bay: 3, storey: f, w: 1.35, h: 1.3, sill: 0.9, pane: '#343c40', frame: '#e8e2d2', edge: 0.09, panes: [3, 1], brow: 0.24, odds: 0.9 }, g = b - 1.5;
     m.paint('wall', 'plaster', win).box(-a, 0, -b, a, h, m.near ? g : b, 'du');
-    if (!m.near) { m.paint('#a8947c', 'concrete').quad([-a, h, b], [a, h, b], [a, h, -b], [-a, h, -b]); m.paint('wall', 'plaster').block(-a * 0.4, h, -b * 0.5, 3, 2.5, 3.6); return; }
+    if (!m.near) { m.paint('#a8947c', 'concrete').quad([-a, h, b], [a, h, b], [a, h, -b], [-a, h, -b]); m.paint('wall', 'plaster').box(-a * 0.4 - 1.5, h, -b * 0.5 - 1.8, -a * 0.4 + 1.5, h + 2.5, -b * 0.5 + 1.8, 'dnw'); return; }
     // The front half juts out from the first floor up; a car or a shop has the room below.
     const x0 = -a, x1 = a * (p.car ? 0.15 : 0.1);
     m.paint('wall', 'plaster', win, 1.04).box(x1, p.car ? 0 : f, g, a, h, b, 'dun');

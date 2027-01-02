@@ -37,14 +37,16 @@ export interface Front {
   /** A box of a cooler or a cage under this share of windows. */
   boxes?: number;
 }
-/** All fronts that were ever used, for the table of the shader. Nought is no front. */
-export const FRONTS: Front[] = [];
-const known = new Map<string, number>();
-function numberOf(f: Front): number {
-  const key = JSON.stringify(f);
-  let n = known.get(key);
-  if (n === undefined) { FRONTS.push(f); n = FRONTS.length; known.set(key, n); if (n > 255) throw new Error('more than 255 fronts: share some'); }
-  return n;
+/** The fronts a stock uses, for the table of the shader. Nought is no front. */
+export class Fronts {
+  readonly list: Front[] = [];
+  private readonly known = new Map<string, number>();
+  numberOf(f: Front): number {
+    const key = JSON.stringify(f);
+    let n = this.known.get(key);
+    if (n === undefined) { this.list.push(f); n = this.list.length; this.known.set(key, n); if (n > 2047) throw new Error('more than 2047 fronts in one place'); }
+    return n;
+  }
 }
 
 /** Numbers in one face: four corners with their place across, four leanings, paint, finish. Written by `Stock` into the texture. */
@@ -71,7 +73,7 @@ export class Mason {
   private front: Front | null = null;
   private m: readonly number[] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
   /** `unit` is how many metres one metre of the drawing stands for, for what is larger than 300 m. */
-  constructor(readonly near: boolean, seed = 1, readonly unit = 1) { this.r = chance(seed); }
+  constructor(readonly near: boolean, seed = 1, readonly unit = 1, private readonly fronts = new Fronts()) { this.r = chance(seed); }
   get count(): number { return this.faces.length / FACE; }
 
   /** Paints what follows. `shade` makes it darker or lighter. */
@@ -121,7 +123,7 @@ export class Mason {
       this.high = Math.max(this.high, p[1]);
       this.reach = [Math.max(this.reach[0], Math.abs(p[0])), Math.max(this.reach[1], Math.abs(p[2]))];
     }
-    this.faces.push(...lean, ...this.colour, this.finish | ((f ? numberOf(f) : 0) << 8), v0, v1, 0, 0, 0, 0, 0);
+    this.faces.push(...lean, ...this.colour, this.finish | ((f ? this.fronts.numberOf(f) : 0) << 5), v0, v1, 0, 0, 0, 0, 0);
     return this;
   }
   tri(a: P3, b: P3, c: P3): this { return this.quad(a, b, c, c); }

@@ -2,7 +2,7 @@
 // The game does not use it; there the land is the real ground.
 import { hash2 } from '../chance';
 import type { Place } from './place';
-import { metresFrom, type Land } from './town';
+import { freeOf, metresFrom, type Land } from './town';
 
 const soft = (x: number, z: number, size: number, seed: number): number => {
   const i = Math.floor(x / size), j = Math.floor(z / size), u = x / size - i, v = z / size - j, s = u * u * (3 - 2 * u), t = v * v * (3 - 2 * v);
@@ -37,7 +37,7 @@ export function landOf(p: Place, half = p.sketch.half ?? 9000): Lie {
   }
   const read = (from: Float32Array, x: number, z: number): number => { const u = Math.min(CELLS - 1e-3, Math.max(0, (x + half) / step)), v = Math.min(CELLS - 1e-3, Math.max(0, (z + half) / step)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * N + i; return (from[k]! * (1 - a) + from[k + 1]! * a) * (1 - b) + (from[k + N]! * (1 - a) + from[k + N + 1]! * a) * b; };
   const high = (x: number, z: number): number => read(heights, x, z), steep = (x: number, z: number): number => Math.hypot(high(x + 45, z) - high(x - 45, z), high(x, z + 45) - high(x, z - 45)) / 90;
-  const marks = (p.marks ?? []).map((k) => ({ at: m(k.at), free: k.free ?? Math.hypot(k.kind.base.w, k.kind.base.d) / 2 + 12 })), edge = s.town * 1000;
+  const marks = (p.marks ?? []).map((k) => ({ at: m(k.at), free: freeOf(k) })), edge = s.town * 1000;
   const central = (x: number, z: number): number => Math.max(0, 1 - Math.hypot(x, z) / edge);
   return {
     size: step, half, heights, shores, high, central, shore: (x, z) => read(shores, x, z),

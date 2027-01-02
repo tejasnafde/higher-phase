@@ -5,7 +5,7 @@ import { chance, hash2, type Chance } from '../chance';
 import { Block, far, type P2 } from './block';
 import { FLOOR, type Floor } from './glsl';
 import { of, type Inks, type Part } from './kind';
-import type { Place, Quarter } from './place';
+import type { Mark, Place, Quarter } from './place';
 import { inkOf, type Choice, type Model, type Stock } from './stock';
 import plotWall from './kinds/wall';
 
@@ -64,12 +64,16 @@ export function quarterOf(p: Place, land: Land, i: number, j: number, at: P2): Q
   return list.at(-1)!;
 }
 
+/** Metres round a landmark that stay free. */
+export const freeOf = (m: Mark): number => m.free ?? Math.hypot(m.kind.base.w, m.kind.base.d) / 2 + 12;
+
 /** What a pattern of streets works with. */
 export class Tiler {
   readonly stands: Stand[] = [];
   readonly patches: Patch[] = [];
   readonly choices: readonly Choice[];
-  constructor(readonly stock: Stock, readonly land: Land, readonly quarter: Quarter, readonly r: Chance) { this.choices = this.of(quarter.mix); }
+  private readonly marks: readonly { at: P2; free: number; ground?: string | undefined }[];
+  constructor(readonly stock: Stock, readonly land: Land, readonly quarter: Quarter, readonly r: Chance) { this.choices = this.of(quarter.mix); this.marks = (stock.place.marks ?? []).map((m) => ({ at: metresFrom(stock.place, m.at), free: freeOf(m), ground: m.ground })); }
   get place(): Place { return this.stock.place; }
   of(parts: readonly Part[]): Choice[] { const inks: Inks = { ...this.place.inks, ...this.quarter.inks }; return parts.flatMap((p) => this.stock.few(p, inks)); }
 
@@ -140,9 +144,26 @@ export class Tiler {
     for (let i = 0; i < n; i += 1) for (let j = 0; j < m; j += 1) this.patch([q.at(i / n, j / m), q.at((i + 1) / n, j / m), q.at((i + 1) / n, (j + 1) / m), q.at(i / n, (j + 1) / m)], colour, floor, level, seed);
   }
   patch(at: readonly [P2, P2, P2, P2], colour: string, floor: Floor, level: number, seed = this.r.next(), wild = false): void {
-    const x = (at[0][0] + at[2][0]) / 2, z = (at[0][1] + at[2][1]) / 2;
-    if ((!wild && this.land.town(x, z) < 0.5) || this.land.shore(x, z) > -2) return;
+    const x = (at[0][0] + at[2][0]) / 2, z = (at[0][1] + at[2][1]) / 2, big = Math.max(far(at[0], at[2]), far(at[1], at[3])), shore = this.land.shore(x, z);
+    if (!wild && this.land.town(x, z) < 0.5) return;
+    // Round a landmark lies its own ground, and no street or yard of the quarter.
+    for (const m of this.marks) {
+      const d = Math.hypot(x - m.at[0], z - m.at[1]) - m.free;
+      if (d > big / 2 || wild) continue;
+      if (big > 16 && d > -big / 2) { this.quarters(at, colour, floor, level, seed); return; }
+      if (d < 0) { if (level > 0) return; if (m.ground) { colour = m.ground; floor = 'paving'; } }
+    }
+    // Along the water a patch is cut smaller and smaller, so that the quay follows the shore.
+    if (shore > -2 - big / 2 && at.some((c) => this.land.shore(...c) > -2)) {
+      if (big < 14 || shore > big) return;
+      this.quarters(at, colour, floor, level, seed, wild);
+      return;
+    }
     this.patches.push({ at, ink: inkOf(colour), floor: FLOOR[floor], level, seed });
+  }
+  private quarters([a, b, c, d]: readonly [P2, P2, P2, P2], colour: string, floor: Floor, level: number, seed: number, wild = false): void {
+    const mid = (p: P2, q: P2): P2 => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ab = mid(a, b), bc = mid(b, c), cd = mid(c, d), da = mid(d, a), o = mid(ab, cd);
+    for (const q of [[a, ab, o, da], [ab, b, bc, o], [o, bc, c, cd], [da, o, cd, d]] as const) this.patch(q, colour, floor, level, seed, wild);
   }
   /** A street from point to point. */
   road(a: P2, b: P2, wide: number, colour = this.quarter.road ?? '#6e6a66', floor: Floor = this.quarter.roadFloor ?? 'asphalt', level = 2): void {

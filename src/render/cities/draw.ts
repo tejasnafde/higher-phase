@@ -43,6 +43,9 @@ class Heap {
 const reachOf = (v: number): number => Math.round(v / 100);
 const quads = (n: number): number[] => Array.from({ length: n }, (_, q) => [0, 1, 2, 0, 2, 3].map((k) => q * 4 + k)).flat();
 
+/** What a town looks like from so far that its houses run together: roofs, and some of the walls. */
+function farOf(p: Place): Vector3 { const out = new Vector3(), list = [...p.inks.roof, ...p.inks.roof, ...p.inks.wall]; for (const ink of list) { const c = inkOf(ink); out.add(new Vector3(((c >> 16) / 255) ** 2.2, (((c >> 8) & 255) / 255) ** 2.2, ((c & 255) / 255) ** 2.2)); } return out.divideScalar(list.length); }
+
 export class City {
   readonly uniforms: Record<string, IUniform>;
   readonly meshes: readonly Mesh[];
@@ -72,7 +75,7 @@ export class City {
     }
     const uniforms: Record<string, IUniform> = this.uniforms = {
       uNoise: { value: scenery.noise }, uEye: { value: new Vector3() }, uShift: { value: new Vector3() }, uSun: { value: new Vector3(...scenery.sun) }, uAir: { value: new Vector3(...scenery.air) }, uHaze: { value: new Vector2(3000, 30_000) },
-      uGrow: { value: new Vector2(this.reach, this.reach * 0.8) }, uCover: { value: new Vector4() }, uTime: { value: 0 }, uFaces: { value: null }, uFronts: { value: null }, ...scenery.uniforms,
+      uGrow: { value: new Vector2(this.reach, this.reach * 0.8) }, uCover: { value: new Vector4() }, uTime: { value: 0 }, uRoofs: { value: farOf(p) }, uFaces: { value: null }, uFronts: { value: null }, ...scenery.uniforms,
     };
     const mesh = (h: Heap, m: ShaderMaterial, order: number): Mesh => { const out = new Mesh(h.geometry, m); out.frustumCulled = false; out.matrixAutoUpdate = false; out.renderOrder = order; scene.add(out); return out; };
     this.meshes = [mesh(this.houses, houseMaterial(uniforms, scenery.highAt, false), 0), mesh(this.floors, streetMaterial(uniforms, scenery.highAt), 8), mesh(this.shades, houseMaterial(uniforms, scenery.highAt, true), 10)];
@@ -112,7 +115,7 @@ export class City {
     (u.uEye!.value as Vector3).set(eye.x, eye.y, eye.z); (u.uShift!.value as Vector3).set(shift.x, shift.y, shift.z);
     (u.uGrow!.value as Vector2).set(this.reach, this.reach * 0.8);
     (u.uCover!.value as Vector4).x = place.snow ?? 0;
-    if (this.written !== this.stock.count) { this.faces?.dispose(); this.fronts?.dispose(); this.faces = this.stock.texture(); this.fronts = frontTable(); u.uFaces!.value = this.faces; u.uFronts!.value = this.fronts; this.written = this.stock.count; }
+    if (this.written !== this.stock.count) { this.faces?.dispose(); this.fronts?.dispose(); this.faces = this.stock.texture(); this.fronts = frontTable(this.stock.fronts); u.uFaces!.value = this.faces; u.uFronts!.value = this.fronts; this.written = this.stock.count; }
     // The lists are written anew only when the eye has moved by a share of its height or turned by a degree or two: they hold a
     // little more than is in sight.
     const e = all.elements, step = Math.max(1, Math.abs(eye.y - this.land.high(eye.x, eye.z)) * 0.03), n = (v: number, s: number): number => Math.round(v / s), key = `${n(eye.x, step)} ${n(eye.y, step)} ${n(eye.z, step)} ${n(Math.atan2(e[3]!, -e[11]!), 0.03)} ${n(e[7]!, 0.03)} ${n(px, 40)} ${reachOf(this.reach)}`;
@@ -163,14 +166,19 @@ export class City {
   }
   /** The middle of the nearest street to a point, and its way, in degrees, as near as may be to the one asked for. */
   nearestWay(x: number, z: number, heading: number): { x: number; z: number; heading: number } {
-    let best = Infinity, out = { x, z, heading };
-    for (const l of this.laid.values()) if (Math.hypot(l.x - x, l.z - z) < 400) for (const p of l.tile.patches) {
-      if (p.level !== 2) continue;
-      const [a, b, c, d] = p.at, mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, way = (Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI, turns = [way, way + 180].map((w) => ((((w - heading) % 360) + 540) % 360) - 180), t = Math.abs(turns[0]!) < Math.abs(turns[1]!) ? turns[0]! : turns[1]!;
-      const miss = Math.hypot(mx - x, mz - z) + Math.abs(t) * 4 - Math.min(14, Math.hypot(d[0] - a[0], d[1] - a[1])) * 3;
-      if (miss < best) { best = miss; out = { x: mx, z: mz, heading: heading + t }; }
+    const ways: { miss: number; x: number; z: number; heading: number }[] = [], near: Stand[] = [];
+    for (const l of this.laid.values()) if (Math.hypot(l.x - x, l.z - z) < 520) {
+      near.push(...l.tile.stands);
+      for (const p of l.tile.patches) {
+        if (p.level !== 2) continue;
+        const [a, b, c, d] = p.at, mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, way = (Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180) / Math.PI, turns = [way, way + 180].map((w) => ((((w - heading) % 360) + 540) % 360) - 180), t = Math.abs(turns[0]!) < Math.abs(turns[1]!) ? turns[0]! : turns[1]!;
+        ways.push({ miss: Math.hypot(mx - x, mz - z) + Math.abs(t) * 4 - Math.min(14, Math.hypot(d[0] - a[0], d[1] - a[1])) * 3, x: mx, z: mz, heading: heading + t });
+      }
     }
-    return out;
+    ways.sort((a, b) => a.miss - b.miss);
+    // The first from which one sees down the street and not into a wall or a crown.
+    const blocked = (X: number, Z: number, free: number): boolean => near.some((s) => { const dx = X - s.x, dz = Z - s.z, c = Math.cos(s.turn), n = Math.sin(s.turn); return Math.abs(dx * c + dz * n) < (s.m.w * s.sx) / 2 + free && Math.abs(-dx * n + dz * c) < (s.m.d * s.sz) / 2 + free; });
+    return ways.slice(0, 400).find((w) => { const h = (w.heading * Math.PI) / 180; return !blocked(w.x, w.z, 1.9) && [6, 14, 24, 38, 55].every((t) => !blocked(w.x + Math.sin(h) * t, w.z - Math.cos(h) * t, 0.5)); }) ?? ways[0] ?? { x, z, heading };
   }
   /** What is drawn now: things and faces. */
   get drawn(): { houses: number; shades: number; floors: number; pieces: number; triangles: number } { return { houses: this.houses.n, shades: this.shades.n, floors: this.floors.n, pieces: this.laid.size, triangles: (this.houses.n + this.shades.n) * EIGHT * 2 + this.floors.n * 2 }; }

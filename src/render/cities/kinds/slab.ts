@@ -6,7 +6,7 @@ export type SlabFront = 'plain' | 'loggias' | 'balconies' | 'gallery';
 const base = { w: 60, d: 12.5, storeys: 9, front: 'loggias' as SlabFront, skin: 'panel' as 'panel' | 'plaster' | 'brick', cap: 'flat' as 'flat' | 'hip', stairs: 4, tanks: false, glazed: 0.5, painted: false, bay: 3.2 };
 /** The long house of flats, set up from parts of a works. The same idea stands from Havana to Ulaanbaatar; its skin, its balconies and its height tell where. */
 const slab: Kind<typeof base> = kind({
-  name: 'slab', says: 'The long block of flats: panels, loggias, balconies or galleries', size: 'block', base, over: 1.8,
+  name: 'slab', says: 'The long block of flats: panels, loggias, balconies or galleries', size: 'block', base, over: 2,
   make(m, p) {
     const f = 2.85, plinth = 0.9, h = plinth + p.storeys * f, a = p.w / 2, b = p.d / 2, skin = p.skin;
     const win: Front = { bay: p.bay, storey: f, w: 1.5, h: 1.4, sill: 0.85, pane: '#38434b', frame: '#dcd8cc', edge: 0.07, panes: [2, 1], boxes: p.tanks ? 0.25 : 0.04 };
@@ -33,7 +33,7 @@ const slab: Kind<typeof base> = kind({
     } else if (p.front !== 'plain') m.paint('trim', 'plaster', { bay: p.front === 'gallery' ? p.w : w, storey: f, w: w * 0.6, h: 1.4, sill: 1.1, pane: '#4a5961', odds: p.front === 'gallery' ? 1 : p.glazed }, 0.97).quad([-a + w, plinth + f, b + 1], [a - w * 0.3, plinth + f, b + 1], [a - w * 0.3, h - 0.3, b + 1], [-a + w, h - 0.3, b + 1]);
     if (p.cap === 'hip') { m.paint('roof', 'sheet').hip(0, h, 0, p.w, p.d, 2.8, 0.5); return; }
     m.paint('wall', skin).parapet(0, h, 0, p.w, p.d, 0.8, '#77716a', 0.3);
-    if (m.near) for (let i = 0; i < p.stairs; i += 1) { const x = -a + (p.w * (i + 0.5)) / p.stairs; m.paint('wall', 'plaster', null, 0.95).block(x, h, -b * 0.3, 3.4, 2.5, 3.2); if (p.tanks) m.paint('#23272a').lathe(x + 4, h + 0.5, 0, [[0.9, 0], [0.9, 1.5], [0.4, 1.9], [0, 1.9]], 7); }
+    if (m.near) for (let i = 0; i < p.stairs; i += 1) { const x = -a + (p.w * (i + 0.5)) / p.stairs; m.paint('wall', 'plaster', null, 0.95).block(x, h, -b * 0.3, 3.4, 2.5, 3.2); if (p.tanks) m.paint('#23272a').lathe(Math.min(x + 4, a - 1), h + 0.5, 0, [[0.9, 0], [0.9, 1.5], [0.4, 1.9], [0, 1.9]], 7); }
   },
 });
 export default slab;

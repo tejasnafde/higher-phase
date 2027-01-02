@@ -46,7 +46,7 @@ export default kind({
 | house | 300 | 16 | one house |
 | block | 840 | 32 | flats, a school, a mosque |
 | great | 1,600 | 64 | a tower, a works |
-| landmark | 8,000 | 400 | one of its sort |
+| landmark | 8,000 | 960 | one of its sort |
 
 ## A place
 Copy the place that is most like yours. `mumbai.ts` (crowded, sea), `ulaanbaatar.ts` (slabs and plots, hills). What to fill in:
@@ -81,4 +81,18 @@ Data: its trees, how many on a hectare, the ground in the wet and the dry months
 5. The renderer needs a stencil, as it has: a shadow falls once.
 
 ## Landmarks not modelled, for the lead to decide
-See the table at the end of this file when a place is finished.
+The rule: no close model when the designer lives or died less than 70 years ago (before 1957 is free in 2027), or when we do not know.
+
+| Place | Landmark | Designer | Why it waits |
+|---|---|---|---|
+| Bengaluru | Vidhana Soudha (1956) | B. R. Manickam, died 1964 | under 70 years |
+| Cairo | Cairo Tower (1961) | Naoum Shebib, died 1985 | under 70 years |
+| Lagos | Cathedral Church of Christ (1946) | Bagan Benjamin | year of death not found |
+| Lagos | National Theatre (1976) | not confirmed | too young in any case |
+| Tokyo | Tokyo Tower (1958) | Tachu Naito, died 1970 (from memory) | under 70 years |
+| Havana | Capitolio (1929) | Eugenio Rayneri Piedra, died 1960; Raul Otero, year not found | under 70 years |
+| Ulaanbaatar | Zaisan memorial; the front of the Government Palace | not looked up | not known |
+
+Modelled, with years from memory unless a file says more: Gateway of India (Wittet, 1926), CSMT (Stevens, 1900), Gandan (1913), Giza, the mosque of Muhammad
+Ali, the Marunouchi station (Tatsuno, 1919), El Morro, Helsinki cathedral (Engel, 1840), Uspenski (Gornostaev, 1862), the glass house of Lalbagh (1889).
+The temple tower of Bengaluru, the temple of Tokyo and the bridge of Lagos are of a type, not portraits.

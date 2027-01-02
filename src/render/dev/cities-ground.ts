@@ -45,7 +45,7 @@ void main() {
   g = mix(g, vec3(0.80, 0.84, 0.90), max(smoothstep(-60.0, 60.0, l.r - uWild.y + (b.g - 0.5) * 260.0) * (1.0 - smoothstep(0.25, 0.42, steep)), uCover.x * 0.9));
   float town = smoothstep(0.46, 0.54, l.b + (b.g - 0.5) * 0.12);
   // Where houses are no longer drawn one by one the ground takes their colour.
-  vec3 roofs = mix(uTown, uRoof, 0.16 + 0.24 * b.g) * (0.72 + 0.3 * b.r);
+  vec3 roofs = mix(uTown, uRoof, 0.16 + 0.24 * b.g) * (0.50 + 0.3 * b.r + 0.5 * a.g); roofs = mix(roofs, uWet * 0.8, 0.7 * smoothstep(0.60, 0.68, a.b));
   g = mix(g, mix(uTown * (0.86 + 0.2 * b.r), roofs, smoothstep(uGrow.y * 0.8, uGrow.x, vAway)), town);
   float lit = smoothstep(0.35, 0.95, dot(n, uSun)); g *= mix(vec3(0.50, 0.49, 0.56), vec3(1.12, 1.07, 0.98), lit);
   // The beach, and the water with the lines of an engraver along the shore.
