@@ -98,6 +98,6 @@ export const rowOf = (s: SaveFile, find: FindScenario, about: About | null = nul
     name: s.name, scenario: scenario?.title ?? '',
     seats: auto && own ? own : s.replay.seats.filter((x) => !x.bot).map((x) => [x.name, scenario?.seats[x.seat]?.name].filter(Boolean).join(', ')).join('; '),
     old: s.replay.protocol !== PROTOCOL_VERSION || scenario?.version !== s.replay.scenario.version,
-    ...(auto ? { auto } : {}), ...(about?.left ? { left: true } : {}), ...(about ? { when: whenWords(about.at, now) } : {}), ...(about && scenario ? { round: cap(roundName(scenario.length, about.round)) } : {}),
+    ...(scenario?.alone ? { alone: true } : {}), ...(auto ? { auto } : {}), ...(about?.left ? { left: true } : {}), ...(about ? { when: whenWords(about.at, now) } : {}), ...(about && scenario ? { round: cap(roundName(scenario.length, about.round)) } : {}),
   };
 };

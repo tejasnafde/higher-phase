@@ -10,6 +10,8 @@ import type { Session } from './shared/net';
 import { simApi } from './sim';
 import { openWorker, start } from './sim/worker-link';
 import { startup, type Opening } from './startup';
+import type { Places, Start } from './places';
+import type { Thread, Watch } from './places/table';
 import { createUi } from './ui';
 import { readSettings } from './ui/saves';
 
@@ -66,12 +68,42 @@ const ui = createUi(uiRoot, {
     monitor.play(null);
     recorder?.play(null, false);
   },
+  onAlone: openAlone,
 });
+
+// The four places are played on their own engine, map and screens (src/places). While they are open, the map and the pages of the menus rest.
+let places: Places | null = null;
+let openingPlaces = false;
+async function openAlone(start: Start, back: () => void): Promise<void> {
+  openingPlaces = true;
+  opening?.dispose();
+  opening = null;
+  canvas.style.visibility = 'hidden';
+  const { openPlaces, KEY } = await import('./places');
+  // The recorder knows a game by what src/net tells of one. The commands are this engine's acts, and it passes them through as they are.
+  const watch: Watch | null = recorder && { begun: (game) => recorder.begun(game, null), played: recorder.played };
+  const close = (): void => {
+    places = null;
+    openingPlaces = false;
+    canvas.style.visibility = '';
+    monitor.graphics(canvas);
+    monitor.play(null);
+    recorder?.play(null, false);
+    back();
+  };
+  const next = await openPlaces({
+    root: uiRoot, input, audio, watch, back: close,
+    thread: () => monitor.thread(new Worker(new URL('./places/worker.ts', import.meta.url), { type: 'module' })) as unknown as Thread,
+    begun(seat, seed, on) { monitor.graphics(on); monitor.play({ scenario: KEY, scenarioVersion: findOffered(KEY)!.version, seed, role: 'offline' }); recorder?.play(seat, true); },
+  }, start);
+  // It may have been left already, where it could not be opened.
+  if (openingPlaces) places = next;
+}
 
 function resize(): void {
   renderer.resize(window.innerWidth, window.innerHeight, Math.min(window.devicePixelRatio, 2));
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { resize(); places?.resize(); });
 resize();
 // Browsers start sound only after a gesture.
 for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, () => audio.resume(), { once: true });
@@ -112,6 +144,23 @@ function loop(now: number): void {
   monitor.begin('input');
   const intents = input.poll(dt);
   recorder?.intents(intents);
+  if (openingPlaces) {
+    monitor.end('input');
+    if (places) {
+      monitor.begin('map');
+      monitor.beforeMap();
+      places.frame(intents, dt);
+      if (places) { monitor.afterMap(places.cost, 1); monitor.see(places.round, places.turn, []); }
+      monitor.end('map');
+      recorder?.frame();
+    }
+    monitor.begin('sound');
+    audio.update(null, ui.view, dt);
+    monitor.end('sound');
+    monitor.end('script');
+    requestAnimationFrame(loop);
+    return;
+  }
   const commands = ui.handle(intents);
   for (const command of commands) monitor.order(command.type);
   monitor.end('input');

@@ -192,7 +192,7 @@ export interface Result {
 }
 
 /** A save as the list shows it. */
-export interface SaveRow { name: string; scenario: string; seats: string; /** Made by the game itself. */ auto?: boolean; /** Made as the player left the game. */ left?: boolean; /** The day and the time, where they are known. */ when?: string; /** The year and the round, where they are known. */ round?: string; /** Made by another version of the game or of its scenario, or of a scenario that has left the game. It cannot be played. */ old?: boolean }
+export interface SaveRow { name: string; scenario: string; seats: string; /** Made by the game itself. */ auto?: boolean; /** Made as the player left the game. */ left?: boolean; /** The day and the time, where they are known. */ when?: string; /** The year and the round, where they are known. */ round?: string; /** Made by another version of the game or of its scenario, or of a scenario that has left the game. It cannot be played. */ old?: boolean; /** Of a scenario that is played alone: no room can be opened on it. */ alone?: boolean }
 
 /** Everything a page is built from beside the model. */
 export interface Env {

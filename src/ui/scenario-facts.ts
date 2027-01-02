@@ -14,10 +14,11 @@ export function leastMinutes(s: Scenario): number | null {
 }
 
 export function factsOf(s: Scenario): Fact[] {
-  const minutes = leastMinutes(s);
+  // The clock of a scenario with screens of its own is not the one these minutes are worked out from.
+  const minutes = s.alone ? null : leastMinutes(s);
   const { years } = s.length;
   const places = s.seats.length;
-  const people = Math.min(places, MAX_SEATS);
+  const people = s.alone ? 1 : Math.min(places, MAX_SEATS);
   return [
     ...(minutes === null ? [] : [{ sign: 'time', number: `${minutes}+`, word: 'minutes' } as const]),
     ...(years === null ? [] : [{ sign: 'year', number: `${years}`, word: years === 1 ? 'year' : 'years' } as const]),

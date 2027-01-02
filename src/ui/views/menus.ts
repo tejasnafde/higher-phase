@@ -104,7 +104,8 @@ export function scenariosScreen(env: Env, m: Model, on: string | null): VNode {
       })),
       h('article', { key: s.key }, h('div.top', null, h('div.view', null, whereOf(s)), h('div.facts', null, ...factsOf(s).map((f) => figure(f.sign, f.number, f.word)))), h('h3', null, s.title), h('p', null, s.premise))),
     h('div.band', null, h('div.acts', null, out,
-      lobby ? goal('Play this one', { id: 'place', x: 100, y: 100, confirm: (mm) => ({ model: { ...mm, screen: 'lobby' }, effects: [{ type: 'lobby', act: (l) => {
+      lobby && s.alone ? press('Play this one', { id: 'place', x: 100, y: 100 }, on, { kind: 'goal', off: 'This one is played alone for now.' })
+        : lobby ? goal('Play this one', { id: 'place', x: 100, y: 100, confirm: (mm) => ({ model: { ...mm, screen: 'lobby' }, effects: [{ type: 'lobby', act: (l) => {
           if (l.scenarioKey === s.key) return;
           // Another scenario empties every place. The host sits down again, and is not left to watch.
           l.setScenario(s.key);
@@ -250,12 +251,12 @@ export function soloScreen(env: Env, m: Model, on: string | null): VNode {
   const lineOf = (x: SeatDef): number => (x === seat ? m.setup.line : null) ?? x.openingLine;
   if (reads(m)) return reading(s, on, seat, pick, lineOf, (mm, l) => set(mm, { line: l as LineId }));
   const seen = aimed(s, on) ?? seat;
-  const { friends } = m.setup;
+  const friends = m.setup.friends && !s.alone;
   return h('section.sheet.setup', { key: 'solo' },
     h('header', null, h('h2', null, 'Choose your place'),
-      picks(null, [{ value: false, word: 'With bots', hint: 'You play one delegation. Bots play the others.' }, { value: true, word: 'With friends', hint: 'You get a code to share. Bots play the rest.' }], friends, { id: 'company', x: 90, y: 0 }, (mm, v) => set(mm, { friends: v }), on)),
+      s.alone ? null : picks(null, [{ value: false, word: 'With bots', hint: 'You play one delegation. Bots play the others.' }, { value: true, word: 'With friends', hint: 'You get a code to share. Bots play the rest.' }], friends, { id: 'company', x: 90, y: 0 }, (mm, v) => set(mm, { friends: v }), on)),
     railway(s, seat, seen, on, (stop) => ({ focus: { id: `seat:${s.seats.indexOf(stop.seat)}`, x: stop.x / 10, y: 1, confirm: (mm) => pick(mm, stop.seat) }, under: marks(s, stop.seat) })),
-    band(...saysOf(s, seen, on), [back(env, 101, on), more(10, 101, s.seats.indexOf(seat), on)],
+    band(...saysOf(s, seen, on), [back(env, 101, on), s.alone ? null : more(10, 101, s.seats.indexOf(seat), on)],
       friends ? goal('Open a room', { id: 'host', x: 100, y: 100, confirm: (mm) => ({ model: { ...mm, notice: 'Opening a room.' }, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: s.key, save: null, seat: seat.id, line: mm.setup.line }], sound: 'confirm' }) }, on)
         : goal('Start', { id: 'begin', x: 100, y: 100, confirm: (mm) => ({ model: mm, effects: [{ type: 'playOffline', scenarioKey: s.key, seat: seat.id, line: mm.setup.line }], sound: 'stamp' }) }, on)));
 }
@@ -304,7 +305,7 @@ export function savesScreen(env: Env, _m: Model, on: string | null): VNode {
     ...(s.old ? [h('td', { colspan: 2 }, 'No longer playable')] : [
       h('td', null, button('Play alone', { id: `resume:${n}`, x: 40, y, confirm: (mm) => (inGame(env) && env.loses?.() ? openPanel(mm, { kind: 'sure', of: n }) : { model: mm, effects: [{ type: 'resume', save: n }], sound: 'confirm' }) }, on)),
       // A room is opened from the title, when no game is running.
-      h('td', null, inGame(env) ? null : button('Host it', { id: `host:${n}`, x: 60, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: '', save: n }], sound: 'confirm' }) }, on))]),
+      h('td', null, inGame(env) || s.alone ? null : button('Host it', { id: `host:${n}`, x: 60, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'host', name: mm.setup.name, scenarioKey: '', save: n }], sound: 'confirm' }) }, on))]),
     h('td', null, button('Delete', { id: `erase:${n}`, x: 80, y, confirm: (mm) => ({ model: mm, effects: [{ type: 'eraseSave', save: n }], sound: 'back' }) }, on)));
   const named = all.filter(({ s }) => !s.auto);
   const autos = all.filter(({ s }) => s.auto);

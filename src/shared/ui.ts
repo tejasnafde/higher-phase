@@ -6,7 +6,8 @@ import type { Command } from './commands';
 import type { Asker } from './ask';
 import type { GameAudio } from './audio';
 import type { InputSource, Intent } from './input';
-import type { FindScenario, Frame, NetApi, Session } from './net';
+import type { SeatId } from './ids';
+import type { FindScenario, Frame, NetApi, SaveFile, Session } from './net';
 import type { GameRenderer } from './render';
 import type { SimApi } from './sim';
 import type { ViewState } from './view';
@@ -33,6 +34,8 @@ export interface UiDeps {
   onSession(session: Session): void;
   /** The player has left the game. */
   onQuit(): void;
+  /** A scenario that is played on its own screens: in a seat of its card, or from a save. `back` is called when it is left and the title comes again. */
+  onAlone?(start: { seat: SeatId } | { save: SaveFile; seat: SeatId | null }, back: () => void): void;
 }
 
 /** What src/ui offers. */

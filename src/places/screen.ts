@@ -1,0 +1,52 @@
+// What stands over the map of the four places, worked out from the state and from what the player is doing. It changes nothing.
+import type { CampaignState } from '../engine/index';
+import type { Sign } from '../ui/pictograms';
+import * as say from './lines';
+import { h, Sheet, type Kid, type VNode } from './page';
+
+/** The places as the railway passes them, north to south, each with the sign of what it has. */
+export const ROW: readonly { at: string; sign: Sign }[] = [{ at: 'Malwa', sign: 'grain' }, { at: 'Faridabad', sign: 'kit' }, { at: 'Rewari', sign: 'rail' }, { at: 'Mumbai', sign: 'homes' }];
+
+/** What the player is doing. */
+export interface View {
+  on: string | null;
+  menu: boolean;
+  running: boolean;
+  pace: number;
+  /** The place the eye is over. */
+  over: string;
+  /** A short word about something that happened, such as a save. */
+  word: string | null;
+  size: number;
+  still: boolean;
+}
+export interface Does {
+  menu(open: boolean): void;
+  run(on: boolean): void;
+  pace(n: number): void;
+  go(at: string): void;
+  save(): void;
+  leave(): void;
+}
+export interface Page { root: VNode; sheet: Sheet }
+
+export const monthsOf = (round: number): string => say.MONTHS[round % 4]!;
+export const yearOf = (round: number): number => Math.floor(round / 4) + 1;
+
+export function pageOf(s: CampaignState, mine: string, v: View, does: Does): Page {
+  const p = new Sheet(v.on);
+  const layer = (...kids: Kid[]): VNode => h('div.ui.places', { class: v.still ? 'still' : null, style: `--size:${v.size}` }, ...kids);
+  const head = h('header.head', null,
+    h('div.when', null, h('b', null, monthsOf(s.round)), h('span.small', null, say.YEAR(yearOf(s.round))), h('i.gone', { style: `--gone:${Math.round(s.tick / 6)}%` })),
+    h('nav.line', null, ...ROW.map(({ at, sign: what }, n) => h('div.calls', { class: at === mine ? 'mine' : null }, at === mine ? h('em', null, say.YOU) : null,
+      p.press(`place:${at}`, 10 + n * 20, 0, say.NAMES[at]!, () => does.go(at), { sign: what, kind: 'stopplate', goes: true, chosen: at === v.over })))));
+  if (v.menu) {
+    // Only the menu can be pressed while it is open.
+    const q = new Sheet(v.on), item = (id: string, y: number, word: string, act: () => void): VNode => q.press(id, 0, y, word, act);
+    return { sheet: q, root: layer(head, h('aside.menu', { role: 'dialog' }, h('h2', null, say.MENU_TITLE), item('resume', 0, say.RESUME, () => does.menu(false)), item('save', 1, say.SAVE, does.save), item('leave', 2, say.LEAVE, does.leave)), foot(null, null)) };
+  }
+  function foot(left: Kid, right: Kid): VNode { return h('footer.foot', null, h('div.left', null, left), h('p.word', { role: 'status' }, v.word), h('div.right', null, right)); }
+  const speeds = h('div.speeds', { role: 'radiogroup' }, ...say.SPEEDS.map((word, n) => p.press(`pace:${n}`, 20 + n, 90, h('i.ticks', { 'data-n': n + 1, 'aria-label': word }), () => does.pace(n), { chosen: n === v.pace }, word)));
+  return { sheet: p, root: layer(head, foot([p.press('menu', 0, 90, say.MENU, () => does.menu(true), { goes: true }), speeds],
+    v.running ? p.press('stop', 90, 90, say.STOP, () => does.run(false), { sign: 'pause' }) : p.press('goal', 100, 90, say.START(monthsOf(s.round)), () => does.run(true), { kind: 'goal' }))) };
+}
