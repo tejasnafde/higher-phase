@@ -2,6 +2,7 @@
 //
 // Current is no thing of its own. A unit that needs it takes, in the same bundle, what making it takes from the supply its region is at: free
 // current, then its stations, then lines from others. So nobody runs a station for a claim that is then refused.
+import { mulDivRem } from '../shared/fixed';
 import { Stop } from './whole';
 
 /** What one MWh takes from each supply of each region: list[region * many + supply], pairs of thing and amount. An empty list is no supply. */
@@ -68,61 +69,63 @@ function grow(): void {
   a.set(what); b.set(much); c.set(side);
   what = a; much = b; side = c;
 }
+/** Far more than a product of two whole numbers can be rounded by. */
+const CLEARLY = 0.999999999;
 /** More cells than one bundle can have. */
 const ROOM = 4096;
 
-/** The share of a thing that each claim on it gets, in thousandths. Rounded so that it is never too much. */
-function shareOf(have: number, asked: number): number {
-  if (!(asked <= Number.MAX_SAFE_INTEGER)) throw new Stop(`more is asked than can be counted: ${asked}`);
-  if (asked <= have) return 1000;
-  return have <= 9e12 ? Math.floor(have * 1000 / asked) : Math.floor(Math.floor(have / 1024) * 1000 / (Math.floor(asked / 1024) + 1));
+/** The whole units of `left` that are a claim's equal share when `asked` is wanted of a thing and `have` is there. Exact at any size. */
+function shareOf(left: number, have: number, asked: number): number {
+  const product = left * have;
+  return product <= Number.MAX_SAFE_INTEGER ? Math.floor(product / asked) : mulDivRem(left, have, asked).quotient;
 }
 
 /**
- * Hears all claims, rank by rank. In a rank, from one picture, each gets the same share of the scarcest thing its bundle uses; what is left goes
- * claim by claim in whole units, in the order of `turn`. A region whose claims were held back by their supply goes on to the next one, and those
+ * Hears all claims, rank by rank. In a rank, from one picture, each gets the same share of the scarcest thing its bundle uses, in whole units;
+ * what is left goes claim by claim in whole units, in the order of `turn`. A region whose claims were held back by their supply goes on to the next one, and those
  * claims are heard again, until no region can go on. Nothing is ever given back.
  *
  * `have` is what is on hand, by thing, and is left with what remains. `below` gives the same water one place downstream, or -1: a unit taken here
- * is taken at every place below. `got` receives the units granted. `before` is called before each rank is heard.
+ * is taken at every place below. `got` receives the units granted. `before` is called before each rank is heard,
+ * and may still change the units and the turn of its claims.
  */
 export function grantAll(
   asks: Asks, have: Float64Array, regions: number, by: Supplies, below: Int32Array, got: Float64Array, before?: (rank: number) => void,
 ): void {
   const { rank, place, units, noon, evening, from, thing, per } = asks;
-  const things = have.length, lists: Int32Array[] = [];
-  for (let r = 0; r < RANKS; r++) lists.push(new Int32Array(asks.n));
-  const counts = new Int32Array(RANKS);
-  for (let j = 0; j < asks.n; j++) { const i = asks.turn[j]!, r = rank[i]!; lists[r]![counts[r]!++] = i; }
-
-  const asked = new Float64Array(things), share = new Int32Array(things), seen = new Int32Array(things);
+  const things = have.length, live = new Int32Array(asks.n);
+  /** What is asked of each thing, and what of it there was before anybody took. */
+  const asked = new Float64Array(things), picture = new Float64Array(things), seen = new Int32Array(things);
   const noonAt = new Int32Array(regions), eveningAt = new Int32Array(regions), goesOn = new Uint8Array(regions);
-  const start = new Int32Array(asks.n + 1);
+  /** Where the bundle of each open claim begins, and whether it has one. */
+  const start = new Int32Array(asks.n + 1), runs = new Uint8Array(asks.n);
   let n = 0, head = 0;
 
   /** Adds to the bundle that began at `head`, there and at every place down the river. */
   const add = (first: number, amount: number, who: number): void => {
+    if (amount === 0) return; // what costs nothing is not asked for
     for (let t = first; t >= 0; t = below[t]!) {
       const q = seen[t]!;
       if (q >= head && q < n && what[q] === t) { much[q]! += amount; side[q]! |= who; }
       else { seen[t] = n; what[n] = t; much[n] = amount; side[n++] = who; }
     }
   };
-  /** Writes out what one unit of claim i takes now. Nothing is written when it wants current and no supply is left. */
-  const bundle = (i: number): void => {
+  /** Writes out what one unit of claim i takes now. False when it wants current and no supply is left. */
+  const bundle = (i: number): boolean => {
     head = n;
     const r = place[i]!, a = noon[i]!, b = evening[i]!;
-    if ((a > 0 && noonAt[r]! >= by.many) || (b > 0 && eveningAt[r]! >= by.many)) return;
+    if ((a > 0 && noonAt[r]! >= by.many) || (b > 0 && eveningAt[r]! >= by.many)) return false;
     while (n + ROOM > size) grow();
     for (let q = from[i]!; q < from[i + 1]!; q++) add(thing[q]!, per[q]!, 0);
     if (a > 0) { const l = by.noon[r * by.many + noonAt[r]!]!; for (let k = 0; k < l.length; k++) add(l[k]![0], l[k]![1] * a, NOON); }
     if (b > 0) { const l = by.evening[r * by.many + eveningAt[r]!]!; for (let k = 0; k < l.length; k++) add(l[k]![0], l[k]![1] * b, EVENING); }
+    return true;
   };
 
   for (let r = 0; r < RANKS; r++) {
     before?.(r);
-    const live = lists[r]!;
-    let open = counts[r]!;
+    let open = 0;
+    for (let j = 0; j < asks.n; j++) { const i = asks.turn[j]!; if (rank[i] === r && units[i]! > 0) live[open++] = i; }
     noonAt.fill(0); eveningAt.fill(0);
     skipEmpty(by, noonAt, eveningAt);
     while (open > 0) {
@@ -131,16 +134,23 @@ export function grantAll(
       for (let j = 0; j < open; j++) {
         const i = live[j]!, left = units[i]! - got[i]!;
         start[j] = n;
-        bundle(i);
+        runs[j] = bundle(i) ? 1 : 0;
         for (let q = start[j]!; q < n; q++) asked[what[q]!]! += left * much[q]!;
       }
       start[open] = n;
-      for (let t = 0; t < things; t++) share[t] = shareOf(have[t]!, asked[t]!);
+      for (let t = 0; t < things; t++) {
+        if (!(asked[t]! <= Number.MAX_SAFE_INTEGER)) throw new Stop(`more is asked than can be counted: ${asked[t]}`);
+      }
+      picture.set(have);
       for (let j = 0; j < open; j++) {
-        const i = live[j]!, a = start[j]!, b = start[j + 1]!;
-        let least = a < b ? 1000 : 0;
-        for (let q = a; q < b; q++) if (share[what[q]!]! < least) least = share[what[q]!]!;
-        const x = Math.floor((units[i]! - got[i]!) * least / 1000);
+        if (runs[j] === 0) continue;
+        const i = live[j]!, a = start[j]!, b = start[j + 1]!, left = units[i]! - got[i]!;
+        let x = left;
+        for (let q = a; q < b; q++) {
+          const t = what[q]!, all = asked[t]!, there = picture[t]!;
+          // x units are the claim's share when x * all <= left * there. Products that are clearly so need no exact division.
+          if (all > there && x * all > left * there * CLEARLY) x = Math.min(x, shareOf(left, there, all));
+        }
         if (x <= 0) continue;
         got[i]! += x;
         for (let q = a; q < b; q++) have[what[q]!]! -= x * much[q]!;
@@ -148,7 +158,7 @@ export function grantAll(
       let still = 0;
       for (let j = 0; j < open; j++) {
         const i = live[j]!, a = start[j]!, b = start[j + 1]!, left = units[i]! - got[i]!;
-        if (a === b || left <= 0) continue;
+        if (runs[j] === 0 || left <= 0) continue;
         let most = left;
         for (let q = a; q < b; q++) { const y = have[what[q]!]!; if (y < most * much[q]!) most = Math.floor(y / much[q]!); }
         if (most > 0) { got[i]! += most; for (let q = a; q < b; q++) have[what[q]!]! -= most * much[q]!; }

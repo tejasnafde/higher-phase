@@ -20,7 +20,7 @@ const MAN = '2e8', KG = '2e12', MIN = '2.7e13', WORLD = '8e15', ID = '2e9', ROUN
 /** What passes with the round and cannot be kept, in the order of world.ts. */
 const PASSING = 'minutes of 8 groups, water, noon, evening, 3 kinds of station, 8 rooms on wires';
 export const TABLES: Table[] = [
-  ['head', 'F', 1, 'world', `version; seed; round; tick; next turn (close, open, play); speed; bot point; commands accepted; won in round; lost in round; free rows x20; spare x34 <= ${ID}`],
+  ['head', 'F', 1, 'world', `version; seed; round; tick; next turn (close, open, play); speed; bot point; commands accepted; won in round; lost in round; free rows x20; last number of a load; digest of the bots' picture; spare x32 <= ${ID}`],
   // stores
   ['stock', 'S', R * G, 'region x good', `in the yard 2w <= ${KG}; kept back and left out of the books 2w <= ${KG}; promised to a load, pledge or site 2w <= ${KG}; reserve, for rank 1 alone 2w <= ${KG}`],
   ['ledger', 'S', G, 'good', `opened, made, used, eaten, spoiled, lost, salvaged, on the way x8 2w <= ${WORLD}`],
@@ -46,9 +46,9 @@ export const TABLES: Table[] = [
   ['line', 'E', R * 4, 'region x 4 supplies over wires', 'from region; kind of station; noon; evening room, MWh; loss in thousandths; wires used as row <= 2e9'],
   ['wire', 'E', E, 'stretch', 'MWh a round in one hour; noon; evening booked <= 2e9'],
   // transport
-  ['track', 'T', E, 'stretch', `single or double; paths a round; repair; closed until; days; home region <= ${ID}; sets; sets fit; sets coming; crews; berths <= 1e6; trips possible; trips reserved; trips left <= 1e6; tonnes booked out, back x2; tonnes left out, back x2 <= 2e9; trips waiting, by supply x17 <= 1e6; days of its sets that the next round still owes <= 2e9`],
+  ['track', 'T', E, 'stretch', `single or double; paths a round; repair; closed until; days; home region <= ${ID}; sets; sets fit; sets coming; crews; berths <= 1e6; trips possible; trips reserved; trips left; trips waiting, by supply x17 <= 1e8; tonnes booked out, back x2 2w; tonnes left out, back x2 2w <= ${KG}; days of its sets that are lost to this round; days of its sets that the next round still owes <= 2e9`],
   ['want', 'T', R * G, 'region x good', `still wanted, kg 2w; still offered, kg 2w <= ${KG}; since round; why it waits <= ${ROUND}`],
-  ['load', 'T', 12288, 'row', `good; from; to; pin; rank; for whom; project or pledge; state; leg now; leaves it at tick; number of legs; wanted since round <= ${ID}; kg 2w; of these wanted 2w; of these on offer 2w <= ${KG}; way, 3 stretches in a cell x8 <= 1073741823`],
+  ['load', 'T', 12288, 'row', `good; from; to; pin; rank; for whom; project or pledge; state; leg now; leaves it at tick; number of legs; wanted since round; its number in the order of booking <= ${ID}; kg 2w; of these wanted 2w; of these on offer 2w <= ${KG}; way, 3 stretches in a cell x8 <= 1073741823`],
   ['committed', 'T', R, 'region', `reserved for this round's trips: ${PASSING} x22 2w; charged x22 2w <= ${MIN}`],
   ['aside', 'T', R, 'region', `what ranks 0 to 2 took at the last closing, of each thing x38 2w <= ${MIN}`],
   // people
@@ -98,7 +98,7 @@ export const TABLES: Table[] = [
   ['mark', 'V', 4096, 'row', `what an answer left behind: kind; place; who; size; until <= ${ID}`],
   ['person', 'V', 512, 'row', `born; home; trade; side; office; group; alive; text x5 <= ${ID}`],
   // pledges
-  ['pledge', 'G', 4096, 'row', `giver; receiver; what; for which month; due; otherwise; signatures as bits; state <= ${ID}; promised, reserved, sent, arrived, released, in the good's own unit x5 2w <= ${KG}`],
+  ['pledge', 'G', 4096, 'row', `giver; receiver; from region; to region; what; for which month; due; otherwise; signatures as bits; state <= ${ID}; promised, reserved, sent, arrived, released, in the good's own unit x5 2w <= ${KG}`],
   ['word', 'G', 16 * 16, 'seat x seat', 'pledges kept, broken x2 <= 1e6'],
   // Congress
   ['rule', 'Q', 64, 'rule', `value <= ${ID}`],

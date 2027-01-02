@@ -54,60 +54,8 @@ describe('the grant', () => {
   });
 });
 
-// ---- A slow second version, with a table for each bundle, BigInt, and nothing kept between two hearings.
+// The independent answer that every award and every debit is compared with stands in review.test.ts: 5,000 small worlds, written by another hand.
 type Small = { claims: Claim[]; have: number[]; regions: number; many: number; noon: Supply[]; evening: Supply[]; below: number[]; turn: number[] };
-
-function slow({ claims, have, many, noon, evening, below, turn }: Small): { got: number[]; left: number[] } {
-  const left = have.map(BigInt), got = claims.map(() => 0n);
-  const bundleOf = (c: Claim, a: number, b: number): Map<number, { much: bigint; own: boolean; noon: boolean; evening: boolean }> | null => {
-    const r = c.place ?? 0, out = new Map<number, { much: bigint; own: boolean; noon: boolean; evening: boolean }>();
-    const need = (list: readonly (readonly [number, number])[], times: number, who: 'own' | 'noon' | 'evening') => {
-      for (const [first, x] of list) for (let t = first; t >= 0; t = below[t]!) {
-        const row = out.get(t) ?? { much: 0n, own: false, noon: false, evening: false };
-        row.much += BigInt(x) * BigInt(times); row[who] = true;
-        out.set(t, row);
-      }
-    };
-    need(c.takes, 1, 'own');
-    if (c.noon) { if (a >= many) return null; need(noon[r * many + a]!, c.noon, 'noon'); }
-    if (c.evening) { if (b >= many) return null; need(evening[r * many + b]!, c.evening, 'evening'); }
-    return out;
-  };
-  for (let rank = 0; rank < 7; rank++) {
-    const at = Array.from({ length: 9 }, () => ({ noon: 0, evening: 0 }));
-    const past = () => at.forEach((p, r) => { while (p.noon < many && noon[r * many + p.noon]?.length === 0) p.noon++; while (p.evening < many && evening[r * many + p.evening]?.length === 0) p.evening++; });
-    past();
-    let open = turn.filter((i) => claims[i]!.rank === rank);
-    while (open.length > 0) {
-      const bundles = new Map(open.map((i) => [i, bundleOf(claims[i]!, at[claims[i]!.place ?? 0]!.noon, at[claims[i]!.place ?? 0]!.evening)]));
-      const picture = left.slice(), rest = (i: number) => BigInt(claims[i]!.units) - got[i]!;
-      const asked = left.map((_, t) => open.reduce((n, i) => n + rest(i) * (bundles.get(i)?.get(t)?.much ?? 0n), 0n));
-      const give = (i: number, x: bigint) => { got[i]! += x; for (const [t, b] of bundles.get(i)!) left[t]! -= x * b.much; };
-      for (const i of open) {
-        const b = bundles.get(i);
-        if (!b) continue;
-        const shares = [...b.keys()].map((t) => (asked[t]! <= picture[t]! ? 1000n : picture[t]! * 1000n / asked[t]!));
-        give(i, rest(i) * shares.reduce((x, y) => (y < x ? y : x), 1000n) / 1000n);
-      }
-      const move = new Set<string>(), again: number[] = [];
-      for (const i of open) {
-        const b = bundles.get(i);
-        if (!b) continue;
-        while (rest(i) > 0n && [...b].every(([t, x]) => left[t]! >= x.much)) give(i, 1n);
-        if (rest(i) === 0n) continue;
-        const gone = [...b].filter(([t, x]) => left[t]! < x.much).map(([, x]) => x);
-        if (gone.some((x) => !x.noon && !x.evening)) continue;
-        again.push(i);
-        if (gone.some((x) => x.noon)) move.add(`${claims[i]!.place ?? 0} noon`);
-        if (gone.some((x) => x.evening)) move.add(`${claims[i]!.place ?? 0} evening`);
-      }
-      at.forEach((p, r) => { if (move.has(`${r} noon`)) p.noon++; if (move.has(`${r} evening`)) p.evening++; });
-      past();
-      open = again;
-    }
-  }
-  return { got: got.map(Number), left: left.map(Number) };
-}
 
 function smallWorld(seed: number): Small {
   const d = dice(seed), regions = 1 + d(3), many = d(4), things = regions * 5;
@@ -122,25 +70,13 @@ function smallWorld(seed: number): Small {
   };
 }
 
-describe('the slow twin', () => {
-  it('gives the same on 2,000 small worlds', () => {
-    let refused = 0;
-    for (let seed = 1; seed <= 2000; seed++) {
-      const w = smallWorld(seed), left = Float64Array.from(w.have), got = new Float64Array(w.claims.length);
-      grantAll(asksOf(w.claims, Int32Array.from(w.turn)), left, w.regions, w, Int32Array.from(w.below), got);
-      const twin = slow(w);
-      expect([...got], `world ${seed}`).toEqual(twin.got);
-      expect([...left], `world ${seed}`).toEqual(twin.left);
-      if (w.claims.some((c, i) => got[i]! < c.units)) refused++;
-    }
-    // Worlds in which nothing was scarce would prove nothing.
-    expect(refused).toBeGreaterThan(1000);
-  });
+describe('the grant on 2,000 small worlds', () => {
   it('leaves no unit refused that could still run, but for a few that want noon and evening both', () => {
     // A region stands at one noon and one evening supply at a time, so a pair it has passed is not tried again. ENGINE.md section 13 says so.
     let missed = 0, both = 0;
     for (let seed = 1; seed <= 2000; seed++) {
-      const w = smallWorld(seed), { got, left } = slow(w);
+      const w = smallWorld(seed), left = Float64Array.from(w.have), got = new Float64Array(w.claims.length);
+      grantAll(asksOf(w.claims, Int32Array.from(w.turn)), left, w.regions, w, Int32Array.from(w.below), got);
       w.claims.forEach((c, i) => {
         if (got[i]! >= c.units) return;
         const r = c.place ?? 0, all = (n: number | undefined) => (n ? Array.from({ length: w.many }, (_, s) => s) : [-1]);

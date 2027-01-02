@@ -5,7 +5,7 @@ import { dice } from './dice';
 describe('T16: four days left', () => {
   it('sends A to Y and B to X, so that both are in time', () => {
     const g = graph(4, [[0, 2, 1], [0, 3, 4], [1, 2, 4], [1, 3, 5]]), out: Way[] = [];
-    timely(g, Float64Array.of(1, 1, 0, 0), Float64Array.of(0, 0, 1, 1), new Float64Array(8).fill(9), Int32Array.of(0, 1, 2, 3), 4, out);
+    timely(g, Float64Array.of(1, 1, 0, 0), Float64Array.of(0, 0, 1, 1), new Float64Array(8).fill(9), Int32Array.of(0, 1, 2, 3), [4, 4, 4, 4], out);
     expect(out.map((w) => [w.from, w.to, w.days]).sort()).toEqual([[0, 3, 4], [1, 2, 4]]);
   });
 });
@@ -88,7 +88,7 @@ describe('carriage against an independent answer', () => {
       if (w.N > 6) continue;
       const a = [Float64Array.from(w.spare), Float64Array.from(w.want), Float64Array.from(w.room)] as const;
       count.late = 0;
-      timely(g, ...a, w.turn, left, ways);
+      timely(g, ...a, w.turn, new Float64Array(w.N).fill(left), ways);
       account(w, g, ways, ...a);
       if (count.late === 0) continue;
       const mine = ways.reduce((n, l) => n + (l.days <= left ? l.amount : 0), 0), top = tryAll(w, g, left);

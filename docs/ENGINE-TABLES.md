@@ -3,11 +3,11 @@
 Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`. Do not edit by hand. The rules stand in `ENGINE.md`.
 
 ## Tables
-74 tables, 2,441,264 whole numbers, 9.77 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
+74 tables, 2,466,864 whole numbers, 9.87 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
 
 | Table | Owner | One row for each | Rows | Cells | Fields |
 |---|---|---|---|---|---|
-| head | the frame | world | 1 | 64 | version; seed; round; tick; next turn (close, open, play); speed; bot point; commands accepted; won in round; lost in round; free rows x20; spare x34 <= 2e9 |
+| head | the frame | world | 1 | 64 | version; seed; round; tick; next turn (close, open, play); speed; bot point; commands accepted; won in round; lost in round; free rows x20; last number of a load; digest of the bots' picture; spare x32 <= 2e9 |
 | stock | Stores | region x good | 5,040 | 40,320 | in the yard 2w <= 2e12; kept back and left out of the books 2w <= 2e12; promised to a load, pledge or site 2w <= 2e12; reserve, for rank 1 alone 2w <= 2e12 |
 | ledger | Stores | good | 16 | 256 | opened, made, used, eaten, spoiled, lost, salvaged, on the way x8 2w <= 8e15 |
 | ran | Works | region x kind | 10,080 | 30,240 | line-days run <= 1e8; what refused the rest <= 64; rounds it has waited <= 1000 |
@@ -25,9 +25,9 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | power | Power | region | 315 | 4,725 | free noon and evening; made; used; refused, each noon and evening x8; lake; battery; battery room <= 2e9; restart fuel, kg <= 2e9 |
 | line | Power | region x 4 supplies over wires | 1,260 | 7,560 | from region; kind of station; noon; evening room, MWh; loss in thousandths; wires used as row <= 2e9 |
 | wire | Power | stretch | 1,024 | 3,072 | MWh a round in one hour; noon; evening booked <= 2e9 |
-| track | Transport | stretch | 1,024 | 36,864 | single or double; paths a round; repair; closed until; days; home region <= 2e9; sets; sets fit; sets coming; crews; berths <= 1e6; trips possible; trips reserved; trips left <= 1e6; tonnes booked out, back x2; tonnes left out, back x2 <= 2e9; trips waiting, by supply x17 <= 1e6; days of its sets that the next round still owes <= 2e9 |
+| track | Transport | stretch | 1,024 | 41,984 | single or double; paths a round; repair; closed until; days; home region <= 2e9; sets; sets fit; sets coming; crews; berths <= 1e6; trips possible; trips reserved; trips left; trips waiting, by supply x17 <= 1e8; tonnes booked out, back x2 2w; tonnes left out, back x2 2w <= 2e12; days of its sets that are lost to this round; days of its sets that the next round still owes <= 2e9 |
 | want | Transport | region x good | 5,040 | 30,240 | still wanted, kg 2w; still offered, kg 2w <= 2e12; since round; why it waits <= 1e6 |
-| load | Transport | row | 12,288 | 319,488 | good; from; to; pin; rank; for whom; project or pledge; state; leg now; leaves it at tick; number of legs; wanted since round <= 2e9; kg 2w; of these wanted 2w; of these on offer 2w <= 2e12; way, 3 stretches in a cell x8 <= 1073741823 |
+| load | Transport | row | 12,288 | 331,776 | good; from; to; pin; rank; for whom; project or pledge; state; leg now; leaves it at tick; number of legs; wanted since round; its number in the order of booking <= 2e9; kg 2w; of these wanted 2w; of these on offer 2w <= 2e12; way, 3 stretches in a cell x8 <= 1073741823 |
 | committed | Transport | region | 315 | 27,720 | reserved for this round's trips: minutes of 8 groups, water, noon, evening, 3 kinds of station, 8 rooms on wires x22 2w; charged x22 2w <= 2.7e13 |
 | aside | Transport | region | 315 | 23,940 | what ranks 0 to 2 took at the last closing, of each thing x38 2w <= 2.7e13 |
 | age | People | region x group x year of age | 226,800 | 226,800 | persons at home here, each once <= 2e8 |
@@ -67,7 +67,7 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | receipt | Events | ring | 16,384 | 212,992 | roll; odds; base; place; round; three factors with their acts x6; called by; answer <= 2e9 |
 | mark | Events | row | 4,096 | 20,480 | what an answer left behind: kind; place; who; size; until <= 2e9 |
 | person | Events | row | 512 | 6,144 | born; home; trade; side; office; group; alive; text x5 <= 2e9 |
-| pledge | Pledges | row | 4,096 | 73,728 | giver; receiver; what; for which month; due; otherwise; signatures as bits; state <= 2e9; promised, reserved, sent, arrived, released, in the good's own unit x5 2w <= 2e12 |
+| pledge | Pledges | row | 4,096 | 81,920 | giver; receiver; from region; to region; what; for which month; due; otherwise; signatures as bits; state <= 2e9; promised, reserved, sent, arrived, released, in the good's own unit x5 2w <= 2e12 |
 | word | Pledges | seat x seat | 256 | 512 | pledges kept, broken x2 <= 1e6 |
 | rule | Congress | rule | 64 | 64 | value <= 2e9 |
 | mandate | Congress | row | 512 | 4,608 | which; where; since; until; asked by; body that takes over; task; task done; how it ended <= 2e9 |

@@ -5,7 +5,7 @@ import { judge, type Evidence, type GroupRow, GOALS, type PastRow, type PlaceRow
 import { asksOf, type Claim, grantAll } from './grant';
 import { SIZE } from './layout';
 import { balance, kind, Mail, openLedger, Postings } from './post';
-import { advanceLoads, bookWants, freeStock, needOf, onHand, openTrips, shut, TICKS, DAYS } from './trip';
+import { advanceLoads, bookWants, freeStock, needOf, onHand, openTrips, reopenings, serveQueue, shut, TICKS, DAYS } from './trip';
 import { FOR_CLAIMS, keyOf, mix } from './throws';
 import { split, Stop } from './whole';
 import { COAL, EVENING, type Game, GOODS, GRAIN, NOON, openBlock, PASSING, peopleOf, THINGS, type World } from './world';
@@ -114,12 +114,15 @@ function onTheWay(block: Block): Float64Array {
 export function advance(game: Game, tick: number): void {
   const { block } = game;
   game.postings = new Postings();
-  for (const due of [MONTH, SECOND_BOOKING, 2 * MONTH, tick]) {
+  const opens = reopenings(game, tick);
+  for (const due of [...new Set([MONTH, SECOND_BOOKING, 2 * MONTH, tick, ...opens])].sort((a, b) => a - b)) {
     if (due <= at(block, TICK, 0) || due > tick) continue;
     advanceLoads(game, due);
     // Bread is eaten when the loads of that tick are in.
     if (due === MONTH || due === 2 * MONTH) eat(game, due === MONTH ? 0 : 1);
     if (due === SECOND_BOOKING) bookWants(game);
+    // A way that opens is room that came free: who has waited for it goes before any new act.
+    if (opens.includes(due)) serveQueue(game);
   }
   game.freed = false;
 }
@@ -160,23 +163,28 @@ export function closing(game: Game): void {
   const claims: Claim[] = world.works.map((w) => ({ rank: w.rank, place: w.region, units: 0, noon: w.noon ?? 0, evening: w.evening ?? 0, takes: w.takes }));
   for (const m of mail.waiting(M.inputs)) claims[mail.use(m).row]!.units = m.amount;
   for (const m of mail.waiting(M.bread)) claims.push({ rank: 1, place: mail.use(m).row, units: m.amount, takes: [[m.row * THINGS + GOODS + GRAIN, world.ration]] });
-  const asks = asksOf(claims, turnOfClaims(game, claims)), got = new Float64Array(claims.length);
+  const start = onHand(game), things = start.length, rooms = roomsForGoods(game, claims, things), got = new Float64Array(claims.length);
+  const asks = asksOf(claims, turnOfClaims(game, claims, claims.map((_, i) => i))), have = Float64Array.from([...start, ...rooms]);
+  const below = new Int32Array(have.length).fill(-1);
+  below.set(world.below);
 
-  const start = onHand(game), have = start.slice(), things = have.length;
   const restart = new Float64Array(world.regions.length), reserve = new Float64Array(things), mark = new Float64Array(things), aside = new Float64Array(things);
   /** Takes back what a rank was lent and did not use. Its own store goes first. Gives what was used of the loan. */
   const settle = (t: number, own: number, lent: number): number => { const took = own + lent - have[t]!; have[t] = Math.max(0, own - took); return Math.max(0, took - own); };
-  grantAll(asks, have, world.regions.length, world.supplies, world.below, got, (rank) => {
+  grantAll(asks, have, world.regions.length, world.supplies, below, got, (rank) => {
     if (rank === 0) world.regions.forEach((_, r) => { have[r * THINGS + GOODS + COAL]! += at(block, RESTART, r); });
     if (rank === 1) {
       world.regions.forEach((_, r) => { const t = r * THINGS + GOODS + COAL; restart[r] = settle(t, start[t]!, at(block, RESTART, r)); });
-      mark.set(have);
+      mark.set(have.subarray(0, things));
       for (let t = 0; t < things; t++) if (t % THINGS >= GOODS) have[t]! += at(block, RESERVE, Math.floor(t / THINGS) * G + t % THINGS - GOODS);
     }
     if (rank === 2) {
       for (let t = 0; t < things; t++) if (t % THINGS >= GOODS) reserve[t] = settle(t, mark[t]!, at(block, RESERVE, Math.floor(t / THINGS) * G + t % THINGS - GOODS));
       world.works.forEach((w, i) => { if (w.instead >= 0) mail.send(M.byHand, i, world.works[w.instead]!.units - got[w.instead]!); });
-      for (const m of mail.waiting(M.byHand)) asks.units[mail.use(m).row] = m.amount;
+      const hands: number[] = [];
+      for (const m of mail.waiting(M.byHand)) { const { row, amount } = mail.use(m); hands.push(row); claims[row]!.units = asks.units[row] = amount; }
+      // Only now is it known how much each lacks, and need goes first.
+      asks.turn = Int32Array.from([...turnOfClaims(game, claims, hands), ...asks.turn.filter((i) => asks.rank[i] !== 2)]);
     }
     if (rank === 3) for (let t = 0; t < things; t++) aside[t] = start[t]! - have[t]!;
   });
@@ -204,7 +212,7 @@ export function closing(game: Game): void {
   world.works.forEach((w, i) => {
     const row = w.region * W + w.kind, short = got[i]! < asks.units[i]!;
     put(block, RAN.units, row, got[i]!);
-    put(block, RAN.refused, row, short ? whatRefused(claims[i]!, have, world.below) : 0);
+    put(block, RAN.refused, row, short ? whatRefused(claims[i]!, have, below, things) : 0);
     put(block, RAN.waited, row, short ? Math.min(at(block, RAN.waited, row) + 1, RAN.waited.most) : 0);
   });
   mail.work('T', 0);
@@ -242,20 +250,39 @@ const adults = (block: Block, r: number, g: number): number => {
   return n;
 };
 
+/**
+ * Room in the yard is a thing like any other where a yard could overflow: a unit that makes goods takes the room for them, or does not run.
+ * Adds those takes to the claims and gives the room of each such yard. They are numbered after all other things. Almost always there are none.
+ */
+function roomsForGoods({ block, world }: Game, claims: Claim[], things: number): number[] {
+  const most = new Float64Array(world.regions.length * G), number: Record<number, number> = {}, rooms: number[] = [];
+  const units = (w: World['works'][number]) => (w.instead < 0 ? w.units : world.works[w.instead]!.units);
+  for (const w of world.works) for (const [good, kg] of w.makes ?? []) most[w.region * G + good]! += units(w) * kg;
+  world.works.forEach((w, i) => {
+    const more = (w.makes ?? []).filter(([good]) => at(block, YARD, w.region * G + good) + most[w.region * G + good]! > YARD.most).map(([good, kg]) => {
+      const row = w.region * G + good;
+      if (number[row] === undefined) { number[row] = things + rooms.length; rooms.push(YARD.most - at(block, YARD, row)); }
+      return [number[row]!, kg] as const;
+    });
+    if (more.length > 0) claims[i]!.takes = [...claims[i]!.takes, ...more];
+  });
+  return rooms;
+}
+
 /** What is left after equal shares goes by need per head, rounds waited, and a throw on the claim's own name. */
-function turnOfClaims(game: Game, claims: readonly Claim[]): Int32Array {
+function turnOfClaims(game: Game, claims: readonly Claim[], rows: readonly number[]): Int32Array {
   const { block, world } = game, seed = at(block, SEED, 0), round = at(block, ROUND, 0);
-  const keys = claims.map((c, i) => {
-    const w = world.works[i], r = c.place!, name = w ? `works ${w.name}` : `bread ${world.places[r]!}`;
+  const keys = rows.map((i) => {
+    const c = claims[i]!, w = world.works[i], r = c.place!, name = w ? `works ${w.name}` : `bread ${world.places[r]!}`;
     return { i, need: needOf(game, r, c.units), waited: w ? at(block, RAN.waited, r * W + w.kind) : 0, luck: mix(seed, FOR_CLAIMS, keyOf(name), round), name };
   });
   keys.sort((a, b) => b.need - a.need || b.waited - a.waited || a.luck - b.luck || (a.name < b.name ? -1 : 1));
   return Int32Array.from(keys, (k) => k.i);
 }
 
-/** The thing that held a claim back, and one. Water may be there and be spoken for further down the river. When its own things are there, it was the current. */
-function whatRefused(c: Claim, have: Float64Array, below: Int32Array): number {
-  for (const [first, amount] of c.takes) for (let t = first; t >= 0; t = below[t]!) if (have[t]! < amount) return first % THINGS + 1;
+/** The thing that held a claim back, and one; after all things, that the yard is full. Water may be there and be spoken for further down the river. When its own things are there, it was the current. */
+function whatRefused(c: Claim, have: Float64Array, below: Int32Array, things: number): number {
+  for (const [first, amount] of c.takes) for (let t = first; t >= 0; t = below[t]!) if (have[t]! < amount) return (first < things ? first % THINGS : THINGS) + 1;
   return ((c.noon ?? 0) > 0 ? NOON : EVENING) + 1;
 }
 

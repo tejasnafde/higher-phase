@@ -240,11 +240,11 @@ export function wayTo(g: Graph, from: number, to: number, by: Int32Array): numbe
 }
 
 /**
- * What can still arrive in time comes first, then the most that arrives at all, then the fewest tonne-days.
- * If every load of the best coverage is in time, no other plan can have more in time, and it stands. Only else are stores and wants paired within the
- * days left, sent by the shortest ways with room, and the rest covered as before; the better of the two plans is taken. Good, and not exact.
+ * What can still arrive in time comes first, each want by its own `due`, counted like the days of the graph, then the most that arrives at all, then the fewest tonne-days.
+ * If every load of the best coverage is in time, no other plan can have more in time, and it stands. Only else are stores and wants paired within
+ * their time, sent by the shortest ways with room, and the rest covered as before; the better of the two plans is taken. Good, and not exact.
  */
-export function timely(g: Graph, spare: Float64Array, want: Float64Array, room: Float64Array, turn: Int32Array, left: number, out: Way[] = []): number {
+export function timely(g: Graph, spare: Float64Array, want: Float64Array, room: Float64Array, turn: Int32Array, due: ArrayLike<number>, out: Way[] = []): number {
   type Stand = [spare: Float64Array, want: Float64Array, room: Float64Array];
   const copy = (): Stand => [spare.slice(), want.slice(), room.slice()];
   const total = (ways: Way[], worth: (w: Way) => number) => ways.reduce((n, w) => n + worth(w), 0);
@@ -252,16 +252,18 @@ export function timely(g: Graph, spare: Float64Array, want: Float64Array, room: 
 
   const a = copy(), first: Way[] = [];
   best(g, ...a, turn, first);
-  if (first.every((w) => w.days <= left)) return keep(first, a);
+  if (first.every((w) => w.days <= due[w.to]!)) return keep(first, a);
 
   count.late++;
   const b = copy(), second: Way[] = [], days = new Float64Array(g.N), by = new Int32Array(g.N);
+  let farthest = 0;
+  for (let t = 0; t < g.N; t++) if (want[t]! > 0) farthest = Math.max(farthest, due[t]!);
   for (;;) {
     const pairs: [number, number, number][] = [];
     for (let s = 0; s < g.N; s++) {
       if (b[0][s]! <= 0) continue;
-      reach(g, s, b[2], 1, turn, days, by, left);
-      for (let t = 0; t < g.N; t++) if (b[1][t]! > 0 && days[t]! < Infinity) pairs.push([s, t, days[t]!]);
+      reach(g, s, b[2], 1, turn, days, by, farthest);
+      for (let t = 0; t < g.N; t++) if (b[1][t]! > 0 && days[t]! <= due[t]!) pairs.push([s, t, days[t]!]);
     }
     if (pairs.length === 0) break;
     // Pair stores with wants as if each pair had a stretch of its own, and then send what really has room.
@@ -272,7 +274,7 @@ export function timely(g: Graph, spare: Float64Array, want: Float64Array, room: 
     let did = false;
     for (const m of match) {
       for (let need = m.amount; need > 0;) {
-        reach(g, m.from, b[2], 1, turn, days, by, left);
+        reach(g, m.from, b[2], 1, turn, days, by, due[m.to]!);
         if (days[m.to] === Infinity) break;
         const arcs = wayTo(g, m.from, m.to, by), can = arcs.reduce((n, k) => Math.min(n, b[2][k]!), need);
         for (const k of arcs) b[2][k]! -= can;
@@ -286,7 +288,7 @@ export function timely(g: Graph, spare: Float64Array, want: Float64Array, room: 
   }
   best(g, ...b, turn, second);
   // In time, then in all, then the fewest days.
-  const worth = (w: Way[]) => [total(w, (x) => (x.days <= left ? x.amount : 0)), total(w, (x) => x.amount), -total(w, (x) => x.days * x.amount)];
+  const worth = (w: Way[]) => [total(w, (x) => (x.days <= due[x.to]! ? x.amount : 0)), total(w, (x) => x.amount), -total(w, (x) => x.days * x.amount)];
   const x = worth(first), y = worth(second), i = x.findIndex((n, j) => n !== y[j]);
   return i >= 0 && y[i]! > x[i]! ? keep(second, b) : keep(first, a);
 }

@@ -44,7 +44,7 @@ function jobs(): Job[] {
   const carry = (rules: ((good: number, room: Float64Array) => number)[]) => () => { const room = Float64Array.from(rooms); return rules.reduce((n, rule, good) => n + rule(good, room), 0); };
   const a = (good: number): [typeof g, Float64Array, Float64Array] => [g, spare[good]!.slice(), want[good]!.slice()];
   const cheap = (good: number, room: Float64Array) => near(...a(good), room, turn), most = (good: number, room: Float64Array) => best(...a(good), room, turn);
-  const inTime = (left: number) => (good: number, room: Float64Array) => timely(...a(good), room, turn, left);
+  const inTime = (left: number) => (good: number, room: Float64Array) => timely(...a(good), room, turn, new Float64Array(N).fill(left));
   const of = <T>(n: number, x: T): T[] => Array.from({ length: n }, () => x);
 
   // The grant. Things of a region: 0-7 minutes of 8 groups, 8-23 goods, 24 water, 25 and 26 free noon and evening, 27-29 lines of 3 kinds of

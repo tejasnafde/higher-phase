@@ -10,7 +10,7 @@ of politics, habit and trust are invented. A figure without a mark inside a form
 
 ## The design in ten lines
 1. One world of 315 regions, 160 rounds of a quarter year, from 2030 to the end of 2069. One state, no second model for any screen or scenario.
-2. Twenty systems share 74 tables of whole numbers in one block of 9.8 MB. Each table has one writer. Everybody else sends it a message.
+2. Twenty systems share 74 tables of whole numbers in one block of 9.9 MB. Each table has one writer. Everybody else sends it a message.
 3. **Ask, grant, run, post.** All claims on scarce things are heard together. Only a complete, granted claim runs. Everything is booked once.
 4. A round has one closing turn and one opening turn, each worked whole. Between them lies the open play. Nothing is ever half done in a save.
 5. What is made in a round can be used in the next. Current is made inside the claim that uses it. A trip is paid for whole before it leaves.
@@ -59,7 +59,7 @@ plain chips, fine chips, medicine, rail shops, ports, computing halls, robot wor
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 74 tables, 2,441,264 whole numbers, 9.77 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 74 tables, 2,466,864 whole numbers, 9.87 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
@@ -227,12 +227,12 @@ flowchart LR
 | 5 | Making | |
 | 6 | Building, study, trials | |
 
-A council may change the order of ranks 4 to 6, and the Congress that of 3 to 6. **Within a rank:** from one picture, each claim gets the same share of the scarcest thing its bundle uses. Then what is left goes claim by claim, whole units only, in the order of *need per head, rounds waited, and a throw keyed by the claim's own name*. A region whose claims were held back by their supply goes on to its next supply, and those claims are heard again. It ends when no region can go on. Nothing is held for an unfinished bundle, so nothing is ever given back. River water counts at its place and at every place downstream.
+A council may change the order of ranks 4 to 6, and the Congress that of 3 to 6. **Within a rank:** from one picture, each claim gets the same share of the scarcest thing its bundle uses, rounded down to whole units from the exact ratio and never from a rounded one. Then what is left goes claim by claim, whole units only, in the order of *need per head, rounds waited, and a throw keyed by the claim's own name*. A region whose claims were held back by their supply goes on to its next supply, and those claims are heard again. It ends when no region can go on. Nothing is held for an unfinished bundle, so nothing is ever given back. River water counts at its place and at every place downstream.
 
 ### A trip is paid for before it leaves
 A trip is one train out and back on one stretch. It is reserved **whole** at the opening, when the first load is put on it, or by an act: paths for both legs, the set for all its days, crew minutes for both legs, traction for both legs as a bundle of the same supplies, and the goods. A load over several stretches needs a place in a trip on each. What cannot be reserved whole is not booked, and the want stays open.
 - At its pin it leaves, and everything is **charged once**: goods out of the yard, fuel burnt, minutes worked (`committed` and `use`). The closing subtracts what is committed and asks for none of it again.
-- If its way is shut before the pin, all is given back and no receipt is written. If its way is shut later, the load waits where it is, with its set.
+- If its way is shut before the pin, all is given back and no receipt is written. If its way is shut later, the load waits where it is, with its set. The set is missing for as long as it stands, in this round and in the next, once for each train and not for each load.
 - **Lower ranks cannot take tonight's light.** At the opening each region first sets aside what ranks 0 to 2 took last round and a tenth more, rounded down. Trips with food, medicine and fuel for a restart may use that part. All other trips live from the rest.
 
 ### The opening turn
@@ -248,7 +248,7 @@ A trip is one train out and back on one stretch. It is reserved **whole** at the
 A turn is 200 ms, and a tick is one turn at speed 1. Play has 600 ticks. Commands are worked in the turn the host put them in. Loads leave at their pin and arrive at their date. **Whatever has arrived when the closing begins is simply in the yard,** and may feed a person or mend a mill. So a load needs no second message to Needs, and nothing can be counted twice.
 - **Bread is eaten by the month.** At ticks 200 and 400 each region eats a month's food from its yard, at rank 1, and the closing serves the third month. Who got none is counted there and then, for that month. Bread that comes on day 89 feeds the third month and does not undo the first. Medicine is used the same way.
 - **Help inside the month.** An act can send relief by air or lorry past a broken line. It costs ten times the fuel and hands for a tonne (invented), is paid like a trip, and arrives in days; its row in `load` has no stretches. It is dear on purpose, and it is how a flood can be met without a missed month.
-- **Freed room goes to the standing queue first.** `want` keeps what each place still lacks and since when. When room comes free, the wants that can use it are served by rank, need and waiting, in the same turn and before any new act. At tick 300 all open wants are booked again.
+- **Freed room goes to the standing queue first.** `want` keeps what each place still lacks and since when. When room comes free, the wants that can use it are served by rank, need and waiting, in the same turn and before any new act. A stretch that opens again is room that came free. At tick 300 all open wants are booked again.
 
 **When an effect is felt.** *Same closing:* current, hours, services, damage already booked. *Next round:* everything made, harvested, built, learnt, believed or reported. *Later:* long loads, buildings, trades, questions, ice, sea. A chain needs one round for each link, and a player can count it.
 
@@ -270,12 +270,12 @@ The class fixes who makes it when, who uses it when, what a refusal means and ho
 ### Turns, saves and peers
 1. **Every turn is: work, acts, hash.** Work is a closing, or an opening, or the next ticks of play. Then the acts of that turn. Then the hash, if one is due. The host puts each act in a numbered turn (`src/net/session.ts` does this today); when a packet arrived plays no part. A pin at tick 50 is passed by the work of the turn that reaches tick 50, so an act in that turn is too late, on every machine and in every replay.
 2. **A closing turn carries no acts.** `head` says what the next turn is, so the host holds them for one turn, and they are worked after the opening. A bundle that breaks this is refused by every peer. So no act can slip between the proof and the hash.
-3. **All acts of a turn stand in one order.** The key is: rank, need per head, a throw keyed by *seat name, the act's own number and the round*, and then the seat's name and the act's number. The lower throw goes first. It is one total order for the turn, whatever the acts have in common, so it cannot run in a circle, and the place in the lobby plays no part. Acts of one seat that depend on each other are sent as **one joint act**. It has one key, with the rank of its least urgent part, and it happens whole or not at all.
+3. **All acts of a turn stand in one order.** The key is: rank, need per head, a throw keyed by *seat name, the act's own number and the round*, and then the seat's name and the act's number. The lower throw goes first. It is one total order for the turn, whatever the acts have in common, so it cannot run in a circle, and the place in the lobby plays no part. Acts of one seat that depend on each other are sent as **one joint act**. It has one key, with the rank of its least urgent part, and it happens whole or not at all. Two *different* acts of one seat under one number are both refused, or the order of the packets would choose; the same act sent twice is done once.
 4. **There is no half-finished opening.** Closing is one turn and opening is the next. A save may fall between them, and everything that crosses stands in the block.
 5. **A load knows its way.** Its row keeps the stretches, up to 24, the leg it is on and the tick it leaves that leg. A washed-out stretch stops the loads that have it before them, and no others. A longer way is booked as two loads.
 6. **The hash** is a hash of the tables' hashes. Closing, opening, save and load work all of them. At the checkpoints between (every 25 turns, as today) only the 27 tables that acts and ticks can write are worked again (`PLAY` in `layout.ts`), `head` and `stock` among them. *Checked* (`hash.test.ts`): after a change in every one of them the parts give the full hash. In tests every checkpoint is also worked in full.
-7. **Bots act at fixed points:** ticks 150, 300, 450 and 600. After the opening and after the first three of these, when the acts of that turn are done, every peer keeps a copy of the block (0.3 ms). The host's second worker thinks from that copy, and its acts are due in the turn that reaches the next point. If they are late, the host waits there. The log holds what they did, so guests and replays never ask a bot. **No turn passes more than one point:** "ready" and high speed run up to the next point and go on in the next turn. Ready counts only in play.
-8. **A save is the copy from the last point, and the turns since.** Loading restores the copy, starts the bots' job from it, and plays the turns since. A new host has the same copy and does the same. So the bots' picture is rebuilt and not replaced. `snapshot` returns both as one row of bytes, `restore` takes them, and `hash` gives today's number. A player's "what if" shows the turn it was made for, and is thrown away when an act has changed what it rests on. Neither may see hidden stocks, the hidden draw or a coming throw.
+7. **Bots act at fixed points:** ticks 150, 300, 450 and 600. After the opening and after the first three of these, when the acts of that turn are done, every peer keeps a copy of the block (0.3 ms). The host's second worker thinks from that copy, and its acts are due in the turn that reaches the next point. If they are late, the host waits there. The log holds what they did, so guests and replays never ask a bot. Whether the host thinks or tells, a bot's act counts only for its own seat, only if that seat was a bot's in the picture and still is, and it cannot say who plays a seat. `head` keeps a digest of the picture, so two peers whose bots would part later have different hashes now. **No turn passes more than one point:** "ready" and high speed run up to the next point and go on in the next turn. Ready counts only in play.
+8. **A save is the copy from the last point, and the turns since.** Loading restores the copy, starts the bots' job from it, and plays the turns since. A new host has the same copy and does the same. So the bots' picture is rebuilt and not replaced. The save also holds what the bots did last, and a sum over all of it. Loading checks the sum, every cell against its bounds, the clock, the lists and the way of every load before it plays a turn, and touches the running game only when all is sound. `snapshot` returns this as one row of bytes, `restore` takes them, and `hash` gives today's number. A player's "what if" shows the turn it was made for, and is thrown away when an act has changed what it rests on. Neither may see hidden stocks, the hidden draw or a coming throw.
 9. **Joining** sends those bytes packed, and not as base64 inside JSON, which would add a third.
 10. **The contract.** `Sim` in `src/shared/sim.ts` names the grain line's types, and `src/net` reads `state.seats` from it. Step 0 makes it general without changing it: `SimOf<State, Command, Event, Act>`, with `Sim = SimOf<WorldState, Command, SimEvent, BotAct>`, and the same for the turn types in `src/shared/turns.ts`. The campaign's `state` is a thin reader over the block that offers `seats` with `control`, the clock and lookups by name. `step`, `snapshot`, `restore`, `hash` and `acted` keep their meaning. Each engine has its own protocol number, and a save names its engine.
 
@@ -473,6 +473,22 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 | Hash of the tables play can write | 4.6 to 5.7 | 2.4 to 2.5 | 1264898431 |
 | One good with late loads: no search goes farther than the days left | 28.3 to 33.9 | 11.4 to 18.4 | 9,503,041 t, 32 searches |
 
+**After the repairs of the review,** old and new code in turn, three runs each, on a quiet machine (load 2), the same world. Median range; worst call, ms.
+
+| Loop | Before | After |
+|---|---|---|
+| **Grant** | 21.1 to 21.4; 37.3 | **24.5 to 25.0; 29.9** |
+| Grant, first call | 56 to 59 | 66 to 78 |
+| Carriage as chosen | 17.7 to 17.9; 18.5 | 17.8 to 17.9; 30.5 |
+| All 16 goods the cheaper way | 11.6 to 11.8; 12.6 | 11.6 to 11.8; 12.0 |
+| All 16 goods best | 63.5 to 65.6; 74.3 | 63.6 to 65.9; 67.8 |
+| One good, 12 days left | 11.3 to 11.6; 12.3 | 11.5 to 11.8; 15.5 |
+| Hash of every table; of what play can write | 4.7; 1.7 | 4.7 to 4.9; 1.7 |
+| Copy of the block | 0.25 to 0.39; 0.6 | 0.25 to 0.33; 0.35 |
+
+- **Exact shares cost the grant 3 to 4 ms, about a sixth.** The answer is another one, as it must be: 53,126,308 units and not 53,128,218, fingerprint 2083184495 and not 2820129931. Carriage gives the same as before.
+- **Not in this table:** the digest of the bots' picture is one more hash after the opening and at three points, about 10 ms a round by these figures. Trips, stops, the queue and loading were not timed at full size.
+
 **Budget** (brief 12: plain turn under 4 ms, close under 100, bots of a round under 7,500, a join under 10 s). The Windows column is the M1 doubled, which is a guess. **Nobody has run this on a GTX 1650 class laptop.**
 
 | Work | M1, ms | Windows, ms | Measured? |
@@ -485,7 +501,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 | An act that books one load | 0.1 to 0.9 | 0.2 to 1.8 | One search to one whole good |
 | **One whole round** | **about 190** | **about 380** | |
 | Host's bots, 32 trial rounds without hash | 2,600 | 5,200 | No |
-| Joining, 1,500 turns to catch up after the bytes have come | 400 | 800 | No. The block is 9.8 MB before packing, and the turns since the last bot point are at most a few hundred |
+| Joining, 1,500 turns to catch up after the bytes have come | 400 | 800 | No. The block is 9.9 MB before packing, and the turns since the last bot point are at most a few hundred |
 | Forty years with no one playing | 18 s | 36 s | No |
 
 **On the guessed Windows machine the opening turn misses 100 ms, and the closing is at the edge and misses it in a fourth round.** Both work in the worker, so they cost no drawing time, and a turn is 200 ms long. Still that is over the budget. Two cures stand ready and neither changes a rule: plain loops (they halved the grant), and Settle and Book as two turns without acts, since accepted sites are rows by then and nothing else crosses. The first round is the slowest (up to three times in the trial), so the loading screen plays two rounds in a scratch world.
@@ -668,7 +684,7 @@ A new folder `src/engine`, which imports only from `src/shared` and from itself,
 | 5 | `throws.ts`: throws and orders by key | `throws` | The same key gives the same throw; the lobby plays no part |
 | 6 | `hash.ts` | `hash` | T18 |
 | 7 | `post.ts`: classes, boxes, postings, the ledger | `post` | A message left over, used twice or sent to one who has judged stops the run |
-| 8 | `grant.ts` | `grant` | T5, T6, the river, and a slow twin on 2,000 small worlds |
+| 8 | `grant.ts` | `grant`, `review` | T5, T6, the river, and the reviewer's independent answer on 5,000 small worlds |
 | 9 | `carriage.ts`: best, timely, the cheaper way, trips | `carriage` | T16, T17, and the independent answer on 2,000 small worlds |
 | 10 | `trip.ts`: reserve, charge, give back, route, standing queue | `trip` | T1 to T4, T15 |
 | 11 | `acts.ts`: one order for a turn, joint acts | `acts` | T9 in all orders |
@@ -726,7 +742,7 @@ Building showed these. Each was repaired in the smallest way that keeps the rule
 | **A load pushed out of its train could not go back to its old place in the queue** | `load` keeps since when it was wanted, how much of it was wanted and how much was on offer |
 | **Which supply would pay for a trip was not kept,** so it could not be given back exactly | `track` counts its waiting trips by supply: eight at home, the restart fuel, eight at the other end |
 | **Losing needs the number of founding seats, the opening people and whether an offer to return stands.** None of them was evidence | Fields of `streak` |
-| **"Opened damaged" had no meaning a program could test** | A mark in `past`, set by the opening data. Who is marked is for step 2. *For the owner to confirm* |
+| **"Opened damaged" had no meaning a program could test** | A mark in `past`, set by the opening data. For now: soil, wells and cover of a region each for itself, marked once in the data of 2030 when it stands below the local level needed to sustain use without further loss, and fixed from then on. So later damage does not change who counts, and a place that is dry by nature need not grow wetter. *Open: for the owner to confirm* |
 | `use`, `trust`, `loss` and `emitted` can be written in play and were not in the list of tables hashed again | The list has 27 tables |
 | **The order of a grant needs the rounds a claim has waited,** and no table kept them | A field of `ran` |
 | `seat` had the switch "takes part" eight times, once for each council | Once. A seat takes part or it does not |
@@ -739,7 +755,7 @@ Building showed these. Each was repaired in the smallest way that keeps the rule
 | Left open | Chosen |
 |---|---|
 | A claim that wants noon *and* evening current, when its region stands at one supply for each | The rule as written. It can refuse a unit that a pair of supplies already passed could still have run: 19 claims in 2,000 small worlds, none that want only one of the two. The test holds the 19 |
-| "Hunger" in the verdict | The worst of the three months, over the whole world. *For the owner to confirm* |
+| "Hunger" in the verdict | The largest of the three monthly world totals. So people who went hungry in different months are not added up as if they had missed the same meal. *Open: for the owner to confirm* |
 | "Damaged" and "risen" in healing | A row is one region with its soil, wells or cover. Risen means above its opening. Healing cannot pass before year 5 ends |
 | "Longest less shortest day" | Over all groups of the world |
 | Where a load of several stretches is charged | All of it at its one pin |
@@ -748,3 +764,29 @@ Building showed these. Each was repaired in the smallest way that keeps the rule
 | A load whose way is shut | It waits where it is and goes on when the way opens |
 
 **In the tables and not yet worked:** relief by air and lorry (P5 is tested as evidence only), medicine by month, goods set aside at the moment a pledge is accepted, the end of a power and its evidence, what a screen may see, the packing of the block for a joining peer, the quarters of proof as bits. The shape of an act that comes over the wire is checked for its numbers and names, and not yet for its form: that is for the join with `src/net`.
+
+### What the review of step 0 found, and what was done
+An independent reviewer broke step 0 in 25 places and added 3 notes (`docs/research/30-engine-step-0-review.md`). All 28 were right and all are repaired; each has its example in `tests/engine/review.test.ts`, and `repair.test.ts` looks at the same rules from another side. The old slow twin of the grant was written by the same hand as the grant and shared its fault, so it is gone.
+
+| Found | Done |
+|---|---|
+| **Equal shares were cut to thousandths,** so two claims for three of two units got 2 and 0. Large halves shrank, and a cost of nought still competed | Whole units from the exact ratio. What costs nothing is not asked for. The independent answer differed on 499 of 5,000 small worlds and now on none |
+| **A trip whose noon and evening current meet in one river spent the water twice** | A fare is added up by region and thing, with the whole river, when the world is built |
+| **A refused load could leave goods promised** when a cell overflowed on the way | Room is checked before writing, and an attempt that throws is undone too |
+| **Food was called timely by the closing** and not by the month that needs it | Each want has its own date, in ticks, with the roundings of a real journey |
+| **A load to oneself kept a promise to another** | A pledge names both its places. It is made to the seat where it arrives, and only that way keeps it |
+| Bots: orders after the seat was lost, for other seats, or about who plays | Refused on every peer by the same rule (section 4, Turns, 7) |
+| A fraction as a good, and pledge -1 | Checked before they give a rank |
+| **A damaged save became the game,** a missing list asked the bots again, and the log held the caller's own arrays | Section 4, Turns, 8. The log keeps copies |
+| Work by hand was put in order before anybody knew how much was lacking | Put in order after rank 1 |
+| What ranks 0 to 2 took could not be raised by a tenth when it was very large | The tenth is added, not multiplied |
+| **A works could fill a yard over its limit** and stop the game | Room in the yard is a thing of the grant where a yard could overflow. "The yard is full" is a reason |
+| A set that stood with its load was free again at the next opening | `track` counts the days lost to this round and owed to the next |
+| A way that opened inside a round did not wake the queue | It does, at its tick |
+| Room for chips was counted in kilograms | Counted in the unit of the good |
+| Which load gives way hung on a row number | The one booked last. `load` keeps its number in the order of booking |
+| Equal blocks could hide different bot pictures | The digest in `head` |
+| **Proof:** a missing count passed, a missing year passed, year five was compared with nothing, and an old pass outlived new evidence | What is missing counts against the goal, and cannot end a row of hungry closings. Year five is compared with the opening. Only earlier quarters of this year are remembered |
+| Notes: trips over a million, sums over 2^53, the bots' last acts after loading | Wider fields, exact sums, and kept in the save |
+
+**Still so, and known.** A yearly reading of nought and a reading nobody made look alike in a fixed column; a system that writes evidence must say which it is. When a stop takes sets away, loads already booked on that stretch for later in the round keep their place: whether a timetable could run them belongs to step 1's test "trips against timetables". The sum in a save finds damage and not deceit. The version number of the rules is 2, so saves of step 0 no longer load.

@@ -102,7 +102,7 @@ export interface Stretch extends Omit<StretchData, 'home'> { home: number }
 export const OWN = 8, FROM_RESTART = 8, OTHER_END = 9, PAYERS = 17;
 /** What one trip takes, out and back, when a certain supply pays. */
 export interface Fare {
-  /** Things over all regions, each once. */
+  /** Things over all regions, each once: water also at every place down the river, added up where two draughts meet. */
   takes: readonly Pair[];
   /** Coal out of the restart store of the home region, kg. */
   restart: number;
@@ -190,7 +190,10 @@ export function buildWorld(data: WorldData): World {
   function fare(s: Stretch, payer: number): Fare | null {
     const { group, minutes, noon, evening } = s.trip, out: [number, number][] = [];
     let restart = 0;
-    const add = (thing: number, amount: number) => { const row = out.find((t) => t[0] === thing); if (amount <= 0) return; if (row) row[1] += amount; else out.push([thing, amount]); };
+    const add = (first: number, amount: number) => {
+      if (amount <= 0) return;
+      for (let thing = first; thing >= 0; thing = below[thing]!) { const row = out.find((t) => t[0] === thing); if (row) row[1] += amount; else out.push([thing, amount]); }
+    };
     add(s.home * THINGS + MINUTES + group, minutes);
     if (noon === 0 && evening === 0) return payer === 0 ? { takes: out, restart } : null;
     const far = place(s.a) === s.home ? place(s.b) : place(s.a), from = payer >= OTHER_END ? far : s.home;
@@ -234,7 +237,7 @@ export function buildWorld(data: WorldData): World {
 export const CLOSE = 0, OPEN = 1, PLAY = 2;
 export const CONTROLS = ['player', 'bot', 'botHolding'] as const;
 /** The number of the rules. Another number is another game: a save and a peer must have the same. */
-export const ENGINE_VERSION = 1;
+export const ENGINE_VERSION = 2;
 
 /** The block as the game opens, before the first opening turn. */
 export function openBlock(world: World, seed: number): Block {

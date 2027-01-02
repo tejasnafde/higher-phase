@@ -3,7 +3,7 @@
 import { add, at, type Block, type Col, col, cols, put } from './block';
 import { type Class, SENDS, SIZE, stepsOf, type Sys } from './layout';
 import { SITE_GOODS, COAL } from './world';
-import { Stop } from './whole';
+import { checked, Stop } from './whole';
 
 export type Phase = 'Ask' | 'Grant' | 'Run' | 'Post' | 'Live' | 'Judge' | 'Prove' | 'Blows' | 'Books' | 'Choose' | 'Settle' | 'Book' | 'Play';
 
@@ -113,10 +113,11 @@ export class Postings {
 /** Kilograms of a good in every place: yards, restart stores, sites, and on the way. */
 function standing(block: Block, good: number): number {
   let n = at(block, WAY, good);
-  for (let r = 0; r < R; r++) n += at(block, YARD, r * G + good);
-  if (good === COAL) for (let r = 0; r < R; r++) n += at(block, RESTART, r);
+  const more = (kg: number) => { n = checked(n + kg, 0, Number.MAX_SAFE_INTEGER, `good ${good}, all that stands`); };
+  for (let r = 0; r < R; r++) more(at(block, YARD, r * G + good));
+  if (good === COAL) for (let r = 0; r < R; r++) more(at(block, RESTART, r));
   const site = SITE_GOODS.indexOf(good as never);
-  if (site >= 0) for (let row = 0; row < SITES[site]!.rows; row++) n += at(block, SITES[site]!, row);
+  if (site >= 0) for (let row = 0; row < SITES[site]!.rows; row++) more(at(block, SITES[site]!, row));
   return n;
 }
 
@@ -131,11 +132,15 @@ export function openLedger(block: Block): void {
 /** Opening + made + salvaged = what stands now + used + eaten + spoiled + lost, to the unit. Stops with the good, the round and the phase. */
 export function balance(block: Block, round: number, phase: Phase): void {
   const way = new Float64Array(G);
-  for (let row = 0; row < LOAD.state.rows; row++) if (at(block, LOAD.state, row) > 1) way[at(block, LOAD.good, row)]! += at(block, LOAD.kg, row);
+  for (let row = 0; row < LOAD.state.rows; row++) if (at(block, LOAD.state, row) > 1) {
+    const good = at(block, LOAD.good, row);
+    way[good] = checked(way[good]! + at(block, LOAD.kg, row), 0, Number.MAX_SAFE_INTEGER, `good ${good}, all that is on the way`);
+  }
   for (let good = 0; good < G; good++) {
-    const f = (i: number) => at(block, FLOWS[i]!, good);
-    const came = f(0) + f(1) + f(6), went = standing(block, good) + f(2) + f(3) + f(4) + f(5);
+    const f = (i: number) => BigInt(at(block, FLOWS[i]!, good));
+    // Each field is exact, and their sums can pass 2^53.
+    const came = f(0) + f(1) + f(6), went = BigInt(standing(block, good)) + f(2) + f(3) + f(4) + f(5);
     if (came !== went) throw new Stop(`good ${good}, round ${round}, ${phase}: ${came} kg came and ${went} kg are accounted for`);
-    if (way[good] !== f(7)) throw new Stop(`good ${good}, round ${round}, ${phase}: the loads on the way hold ${way[good]} kg and the ledger ${f(7)}`);
+    if (BigInt(way[good]!) !== f(7)) throw new Stop(`good ${good}, round ${round}, ${phase}: the loads on the way hold ${way[good]} kg and the ledger ${f(7)}`);
   }
 }
