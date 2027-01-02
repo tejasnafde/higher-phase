@@ -1,0 +1,267 @@
+// One place on the GPU: its sheets, its land, its houses.
+import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, FloatType, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, RedFormat, RGBAFormat, Scene, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform, type ShaderMaterial } from 'three';
+import type { CampaignState } from '../../engine/index';
+import { CELL_METRES, isInside, type PlaceId, type RealGround, slopeAt } from '../../ground/real';
+import { FAR, MOST, PIECE, SMALL } from './fabric';
+import { cornerOf, middleOf, siteOf, type Flat, type Site } from './frame';
+import { groundMaterial } from './ground';
+import { sheetOf, STEEP, type Coast, type Sheet } from './sheet';
+import { Hand, REACH, reachOf } from './placing';
+import { routeOf } from './route';
+import { Layout } from './stands';
+import { shapeOf } from './stock';
+import { CORNERS, FACES, townMaterial } from './town';
+import { Trees } from './trees';
+import { BUS, RAIL, ROAD, Traffic, Ways, type Way } from './ways';
+import { Works } from './works';
+import { Ghosts } from './ghost';
+
+/** What a town is like, beside how many live there: degrees its streets are turned, its lanes, towers and sheds as shares, and how high it grows. */
+export interface Manner { turn: number; lanes: number; towers: number; sheds: number; high: number; by: number; stride: number }
+export const MANNERS: Readonly<Record<PlaceId, Manner>> = {
+  faridabad: { turn: -14, lanes: 0.3, towers: 0.06, sheds: 0.36, high: 1, by: 4, stride: 1 },
+  malwa: { turn: 4, lanes: 0.2, towers: 0, sheds: 0.22, high: 0.7, by: 2, stride: 4 },
+  mumbai: { turn: 9, lanes: 0.4, towers: 0.2, sheds: 0.25, high: 1, by: 4, stride: 1 },
+  rewari: { turn: -6, lanes: 0.2, towers: 0, sheds: 0.25, high: 0.8, by: 4, stride: 1 },
+};
+/** Metres from the eye at which houses begin to rise, stand whole, are drawn with all their blocks, and with what is on the roofs. */
+export const RISE = 15_000, WHOLE = 8000, FULL = 3200, FINE = 1100;
+
+/** Where the grid of the streets lies, as the shaders have it. */
+export function streets(turn: number): { to(x: number, z: number): [number, number]; from(x: number, z: number): [number, number] } {
+  const a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const bx = (x: number, y: number): number => Math.sin(y * 0.00187 + 1.3) * 92 + Math.sin(y * 0.00071 + x * 0.00042) * 150, by = (x: number, y: number): number => Math.sin(x * 0.00163 + 0.4) * 88 + Math.sin(x * 0.00083 - y * 0.00037 + 2) * 140;
+  return {
+    to: (x, z) => { const u = x * c + z * s, v = -x * s + z * c; return [u + bx(u, v), v + by(u, v)]; },
+    from: (x, z) => { let u = x, v = z; for (let i = 0; i < 4; i += 1) { const nu = x - bx(u, v), nv = z - by(u, v); u = nu; v = nv; } return [u * c - v * s, u * s + v * c]; },
+  };
+}
+
+const halves = (from: Float32Array): Uint16Array => { const out = new Uint16Array(from.length); for (let i = 0; i < from.length; i += 1) out[i] = DataUtils.toHalfFloat(from[i]!); return out; };
+function smooth(t: DataTexture, mips: boolean): DataTexture { t.magFilter = LinearFilter; t.minFilter = mips ? LinearMipmapLinearFilter : LinearFilter; t.generateMipmaps = mips; t.anisotropy = mips ? 4 : 1; t.needsUpdate = true; return t; }
+function bytes(data: Uint8Array, wide: number, deep: number, soft: boolean): DataTexture { const t = new DataTexture(data, wide, deep, RedFormat, UnsignedByteType); t.unpackAlignment = 1; t.magFilter = soft ? LinearFilter : NearestFilter; t.minFilter = t.magFilter; t.needsUpdate = true; return t; }
+export function numbers(data: Float32Array, wide: number, deep: number): DataTexture { const t = new DataTexture(data, wide, deep, RGBAFormat, FloatType); t.minFilter = NearestFilter; t.magFilter = NearestFilter; t.needsUpdate = true; return t; }
+
+/** Pieces of town that are in sight go into these each time the eye moves. */
+class Pieces {
+  readonly cells: Float32Array;
+  readonly attribute: InstancedBufferAttribute;
+  readonly geometry = new InstancedBufferGeometry();
+  count = 0;
+  constructor(blocks: number, room: number) {
+    const index = new Uint16Array(blocks * FACES.length);
+    for (let b = 0; b < blocks; b += 1) FACES.forEach((f, i) => { index[b * FACES.length + i] = b * CORNERS + f; });
+    this.cells = new Float32Array(room * 2);
+    this.attribute = new InstancedBufferAttribute(this.cells, 2).setUsage(35048);
+    this.geometry.setIndex(new BufferAttribute(index, 1));
+    this.geometry.setAttribute('iCell', this.attribute);
+    this.geometry.instanceCount = 0;
+  }
+  add(x: number, y: number): void { if (this.count * 2 + 1 < this.cells.length) { this.cells[this.count * 2] = x; this.cells[this.count * 2 + 1] = y; this.count += 1; } }
+  send(): void { this.geometry.instanceCount = this.count; this.attribute.clearUpdateRanges(); this.attribute.addUpdateRange(0, this.count * 2); this.attribute.needsUpdate = true; }
+}
+
+export class One {
+  readonly site: Site;
+  readonly sheet: Sheet;
+  readonly manner: Manner;
+  /** What only this place has; everything else is shared by all. */
+  readonly own: Record<string, IUniform>;
+  readonly meshes: Mesh[] = [];
+  /** Where something has been built and no house may stand: a byte for a quarter of a cell. */
+  readonly clear: DataTexture;
+  private readonly lattice: Float32Array;
+  private readonly far = new Pieces(FAR, 2600);
+  private readonly near = new Pieces(MOST, 420);
+  private readonly fine = new Pieces(SMALL, 60);
+  private readonly made: { dispose(): void }[] = [];
+  private readonly houses: Mesh[] = [];
+  private readonly works: Works;
+  private readonly ways: Ways;
+  private readonly traffic: Traffic;
+  private readonly trees: Trees;
+  private readonly layout: Layout;
+  private readonly ghosts: Ghosts;
+  private readonly routes = new Map<string, Flat[]>();
+  private readonly reach = new Uint8Array(REACH * REACH);
+  private readonly under = new Uint8Array(64 * 64);
+  /** Where the quarters of the engine are, in metres of the place. */
+  quarters: { q: number; at: Flat; people: number }[] = [];
+  /** What the player holds over this place, once the engine has been heard. */
+  hand: Hand | null = null;
+  private state: CampaignState | null = null;
+
+  constructor(readonly ground: RealGround, shared: Record<string, IUniform>, tables: { blocks: DataTexture; fittings: DataTexture }, scene: Scene, coast?: Coast) {
+    const manner = this.manner = MANNERS[ground.id], site = this.site = siteOf(ground), sheet = this.sheet = sheetOf(ground, manner.by, coast), a = (manner.turn * Math.PI) / 180;
+    const kinds = smooth(new DataTexture(sheet.kinds, sheet.cols, sheet.rows, RGBAFormat, UnsignedByteType), true), facts = smooth(new DataTexture(halves(sheet.facts), sheet.cols, sheet.rows, RGBAFormat, HalfFloatType), true);
+    const high = smooth(new DataTexture(halves(sheet.heights), ground.cols, ground.rows, RedFormat, HalfFloatType), false);
+    this.clear = smooth(new DataTexture(new Uint8Array(ground.cols * ground.rows * 16), ground.cols * 4, ground.rows * 4, RedFormat, UnsignedByteType), false);
+    this.clear.unpackAlignment = 1;
+    this.own = {
+      uKinds: { value: kinds }, uFacts: { value: facts }, uHigh: { value: high }, uClear: { value: this.clear }, uShift: { value: new Vector3() }, uEye: { value: new Vector3() }, uCorner: { value: new Vector2(site.origin.x, site.origin.z) },
+      uSheet: { value: new Vector4(sheet.west, sheet.north, sheet.cols * sheet.step, sheet.rows * sheet.step) }, uGrid: { value: new Vector4(site.wide, site.deep, Math.cos(a), Math.sin(a)) }, uTowns: { value: new Vector4(manner.lanes, manner.towers, manner.sheds, manner.high) },
+      uGrow: { value: new Vector2(RISE, WHOLE) },
+      uReach: { value: bytes(this.reach, REACH, REACH, true) }, uUnder: { value: bytes(this.under, 64, 64, false) }, uGhost: { value: new Vector4() }, uHand: { value: new Vector3() }, uQuarters: { value: Array.from({ length: 16 }, () => new Vector4()) },
+    };
+    const uniforms = { ...shared, ...this.own };
+    const put = (g: BufferGeometry, m: ShaderMaterial, order: number): Mesh => {
+      const mesh = new Mesh(g, m);
+      mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = order;
+      scene.add(mesh); this.meshes.push(mesh); this.made.push(g, m);
+      return mesh;
+    };
+    put(this.land(manner.stride), groundMaterial(uniforms, true, coast !== undefined), 1);
+    const blocks = { uBlocks: { value: tables.blocks }, uHouses: { value: tables.blocks } }, houses = townMaterial({ ...uniforms, ...blocks }, false, false), shade = townMaterial({ ...uniforms, ...blocks }, true, false);
+    this.houses.push(put(this.far.geometry, houses, 0), put(this.near.geometry, houses, 0), put(this.far.geometry, shade, 10), put(this.near.geometry, shade, 10), put(this.fine.geometry, townMaterial({ ...uniforms, uBlocks: { value: tables.fittings }, uHouses: { value: tables.blocks } }, false, true), 0));
+    this.made.push(kinds, facts, high, this.clear);
+    this.lattice = this.pieces();
+    this.works = new Works(scene, uniforms);
+    this.ways = new Ways(scene, uniforms, true);
+    this.traffic = new Traffic(scene, uniforms, true);
+    this.trees = new Trees(scene, uniforms, site.wide, site.deep);
+    this.ghosts = new Ghosts(scene, uniforms);
+    const cell = (x: number, z: number): [number, number] => [Math.floor(x / CELL_METRES), Math.floor(z / CELL_METRES)], on = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < site.wide && z < site.deep;
+    this.layout = new Layout({ wide: site.wide, deep: site.deep, rows: ground.rows, share: (k, x, z) => this.share(k, x, z), shore: (x, z) => this.shore(x, z), inside: (x, z) => isInside(ground, ...cell(x, z)), steep: (x, z) => on(x, z) && slopeAt(ground, ...cell(x, z)) > 1 }, ground.id.length * 131 + ground.cols);
+    this.made.push(this.works, this.ways, this.traffic, this.trees, this.ghosts, this.own.uReach!.value as DataTexture, this.own.uUnder!.value as DataTexture);
+  }
+  /** Shows what the engine says of this place. Call it after every turn, and after an act. */
+  tell(state: CampaignState, name: string): void {
+    this.state = state;
+    this.hand ??= new Hand(() => this.state!, name, this.ground.rows);
+    const { rows } = this.ground, quarters = state.quarters(name), plots = state.plots(name), sites = state.sites(name);
+    this.quarters = quarters.map((q) => ({ q: q.q, at: middleOf(rows, q.east, q.north), people: q.people }));
+    const uq = this.own.uQuarters!.value as Vector4[];
+    uq.forEach((v) => v.set(0, 0, 0, 0));
+    for (const q of quarters) { const m = middleOf(rows, q.east, q.north); uq[q.q]!.set(m.x, m.z, q.travel === 0 ? 0 : q.overMark / q.travel, 1); }
+    const items = this.layout.items(quarters, state.works(name), plots, sites);
+    this.works.show(items);
+    const laid: Way[] = state.lines(name).map((l) => ({ key: `${l.kind} ${l.from} ${l.to}`, kind: l.kind, line: this.route(l.from, l.to), stage: 1, full: l.room === 0 ? 0 : l.riders / l.room }));
+    for (const s of sites) if (s.kind >= ROAD && s.kind <= RAIL) laid.push({ key: `site ${s.row}`, kind: s.kind, line: this.route(s.quarter, s.other), stage: Math.min(0.99, s.stage / 100), full: 0 });
+    this.ways.show(laid);
+    this.traffic.run(laid);
+    // No house stands where something was built, nor on a way.
+    const data = this.clear.image.data as Uint8Array, wide = this.ground.cols * 4, step = CELL_METRES / 4;
+    data.fill(0);
+    const block = (x0: number, z0: number, x1: number, z1: number): void => { for (let j = Math.max(0, Math.floor(z0 / step)); j < Math.min(rows * 4, Math.ceil(z1 / step)); j += 1) data.fill(255, j * wide + Math.max(0, Math.floor(x0 / step)), j * wide + Math.min(wide, Math.ceil(x1 / step))); };
+    for (const i of items) { const { wide: w, deep: d } = shapeOf(i.kind), turned = Math.abs(Math.sin((i.turn * Math.PI) / 180)), a = ((w * (1 - turned) + d * turned) * i.size) / 2, b = ((d * (1 - turned) + w * turned) * i.size) / 2; block(i.x - a + 20, i.z - b + 20, i.x + a - 20, i.z + b - 20); }
+    for (const p of plots) { const c = cornerOf(rows, p.east, p.north, p.deep); block(c.x, c.z, c.x + p.wide * CELL_METRES, c.z + p.deep * CELL_METRES); }
+    for (const w of laid) if (w.kind !== BUS) for (let i = 0; i + 1 < w.line.length; i += 1) { const a = w.line[i]!, b = w.line[i + 1]!, n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 40); for (let k = 0; k <= n; k += 1) { const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n; block(x - 8, z - 8, x + 8, z + 8); } }
+    this.clear.needsUpdate = true;
+    this.hand.look();
+    this.show();
+  }
+  /** The way between two quarters, found once. */
+  private route(a: number, b: number): Flat[] {
+    const from = this.quarters.find((q) => q.q === Math.min(a, b))?.at, to = this.quarters.find((q) => q.q === Math.max(a, b))?.at;
+    if (!from || !to) return [];
+    const key = `${from.x} ${from.z} ${to.x} ${to.z}`;
+    let line = this.routes.get(key);
+    if (!line) {
+      const { site, ground } = this, step = CELL_METRES * (site.wide > 100_000 ? 3 : 1);
+      line = routeOf({ wide: site.wide, deep: site.deep, step, cost: (x, z) => (this.shore(x, z) > -60 ? 7 : 1) + this.share(3, x, z) * 2.5 + this.share(1, x, z) * 1.4 + slopeAt(ground, Math.min(ground.cols - 1, Math.floor(x / CELL_METRES)), Math.min(ground.rows - 1, Math.floor(z / CELL_METRES))) * 2.4 - this.share(0, x, z) * 0.35 }, from, to);
+      this.routes.set(key, line);
+    }
+    return line;
+  }
+  /** Draws what is in the hand as it is now. */
+  show(): void {
+    const { hand, own } = this, h = own.uHand!.value as Vector3, g = hand?.ghost, d = hand?.drawn;
+    h.set(g ? 1 : 0, g?.why === null ? 1 : 0, g ? 1 : 0);
+    if (g && hand) {
+      const c = cornerOf(this.ground.rows, g.east, g.north, g.deep), spot = { x: c.x + CELL_METRES / 2, z: c.z + (g.deep - 0.5) * CELL_METRES };
+      (own.uGhost!.value as Vector4).set(c.x, c.z, c.x + g.wide * CELL_METRES, c.z + g.deep * CELL_METRES);
+      for (let j = 0; j < 64; j += 1) for (let i = 0; i < 64; i += 1) this.under[j * 64 + i] = g.cells[Math.floor((j / 64) * g.deep) * g.wide + Math.floor((i / 64) * g.wide)]!;
+      (own.uUnder!.value as DataTexture).needsUpdate = true;
+      reachOf(spot, g.rings, this.quarters, this.site.wide, this.site.deep, this.reach);
+      (own.uReach!.value as DataTexture).needsUpdate = true;
+      const q = this.quarters.find((x) => x.q === g.quarter), m = hand.middle;
+      this.ghosts.building(g, c, q ? [q.at, m] : null);
+    } else if (d && hand) {
+      const kind = d.way === 'road' ? ROAD : d.way === 'bus' ? BUS : RAIL, from = this.quarters.find((q) => q.q === d.from)?.at;
+      // Between two quarters it shows the way it will take; before that, a straight thread.
+      this.ghosts.line(d, kind, d.from !== null && d.to !== null ? this.route(d.from, d.to) : from ? [from, hand.middle] : [hand.middle, hand.middle], from ?? hand.middle);
+    } else this.ghosts.none();
+  }
+  /** What moves by itself. */
+  step(time: number, distance: number): void {
+    // Trains are drawn larger the farther one is, and not at all where they would be dust.
+    const eye = this.own.uEye!.value as Vector3, near = Math.hypot(Math.max(-eye.x, eye.x - this.site.wide, 0), Math.max(-eye.z, eye.z - this.site.deep, 0));
+    if (distance > 70_000 || near > distance * 3) { this.traffic.mesh.visible = false; return; }
+    this.traffic.step(time, Math.max(1, Math.min(13, distance / 2100)));
+  }
+  private land(stride: number): BufferGeometry {
+    const { site, sheet } = this, step = CELL_METRES * stride, line = (long: number, pad: number): number[] => [-pad, ...Array.from({ length: Math.round(long / step) + 1 }, (_, i) => i * step), long + pad];
+    const xs = line(site.wide, sheet.west), zs = line(site.deep, sheet.north), at = new Float32Array(xs.length * zs.length * 3), index = new Uint32Array((xs.length - 1) * (zs.length - 1) * 6);
+    zs.forEach((z, j) => xs.forEach((x, i) => { at.set([x, 0, z], (j * xs.length + i) * 3); }));
+    for (let j = 0, n = 0; j + 1 < zs.length; j += 1) for (let i = 0; i + 1 < xs.length; i += 1, n += 6) { const a = j * xs.length + i, b = a + xs.length; index.set([a, b, a + 1, a + 1, b, b + 1], n); }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(at, 3));
+    g.setIndex(new BufferAttribute(index, 1));
+    return g;
+  }
+  /** The share of a kind (0 town, 1 trees, 2 open, 3 marsh) at a point of the place. */
+  share(kind: number, x: number, z: number): number {
+    const { sheet } = this, i = Math.floor((x + sheet.west) / sheet.step), j = Math.floor((z + sheet.north) / sheet.step);
+    return i < 0 || j < 0 || i >= sheet.cols || j >= sheet.rows ? 0 : sheet.kinds[(j * sheet.cols + i) * 4 + kind]! / 255;
+  }
+  /** Metres to the shore, above nought in the water. */
+  shore(x: number, z: number): number {
+    const { sheet } = this, i = Math.floor((x + sheet.west) / sheet.step), j = Math.floor((z + sheet.north) / sheet.step);
+    return i < 0 || j < 0 || i >= sheet.cols || j >= sheet.rows ? -1 : sheet.facts[(j * sheet.cols + i) * 4]!;
+  }
+  /** How high the land is drawn at a point. */
+  high(x: number, z: number): number {
+    const { cols, rows } = this.ground, { heights } = this.sheet, u = Math.max(0, Math.min(cols - 1.001, x / CELL_METRES - 0.5)), v = Math.max(0, Math.min(rows - 1.001, z / CELL_METRES - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * cols + i;
+    return ((heights[k]! * (1 - a) + heights[k + 1]! * a) * (1 - b) + (heights[k + cols]! * (1 - a) + heights[k + cols + 1]! * a) * b) * STEEP;
+  }
+  /** Every piece of the grid of streets that has town in it, with its middle and its height. */
+  private pieces(): Float32Array {
+    const { site } = this, grid = streets(this.manner.turn), ends = [[0, 0], [site.wide, 0], [0, site.deep], [site.wide, site.deep]].map(([x, z]) => grid.to(x!, z!)), lo = [0, 1].map((k) => Math.floor(Math.min(...ends.map((e) => e[k]!)) / PIECE) - 3), hi = [0, 1].map((k) => Math.ceil(Math.max(...ends.map((e) => e[k]!)) / PIECE) + 3), out: number[] = [];
+    for (let j = lo[1]!; j < hi[1]!; j += 1) for (let i = lo[0]!; i < hi[0]!; i += 1) {
+      const [x, z] = grid.from((i + 0.5) * PIECE, (j + 0.5) * PIECE);
+      if (x < 0 || z < 0 || x > site.wide || z > site.deep) continue;
+      if ([[0, 0], [95, 95], [-95, 95], [95, -95], [-95, -95]].some(([a, b]) => this.share(0, x + a!, z + b!) > 0.34)) out.push(i, j, x, this.high(x, z), z);
+    }
+    return Float32Array.from(out);
+  }
+  /** Puts the place where it lies from the eye and finds the pieces of town in sight. `all` takes map metres round what the eye looks at to the picture. */
+  turn(at: Flat, over: { x: number; y: number; z: number }, all: Matrix4): void {
+    const { origin, wide, deep } = this.site, sx = origin.x - at.x, sz = origin.z - at.z, eye = this.own.uEye!.value as Vector3;
+    (this.own.uShift!.value as Vector3).set(sx, 0, sz);
+    eye.set(over.x - sx, over.y, over.z - sz);
+    const { far, near, fine, lattice } = this;
+    far.count = 0; near.count = 0; fine.count = 0;
+    const off = Math.max(-eye.x, eye.x - wide, -eye.z, eye.z - deep, 0);
+    if (off < RISE && eye.y < RISE) {
+      const e = all.elements, R = 240;
+      for (let k = 0; k < lattice.length; k += 5) {
+        const x = lattice[k + 2]!, y = lattice[k + 3]!, z = lattice[k + 4]!, away = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
+        if (away > RISE) continue;
+        const X = x + sx, Z = z + sz, w = e[3]! * X + e[7]! * y + e[11]! * Z + e[15]!, r = R * 4.3;
+        if (w < -R) continue;
+        const cx = e[0]! * X + e[4]! * y + e[8]! * Z + e[12]!, cy = e[1]! * X + e[5]! * y + e[9]! * Z + e[13]!;
+        if (cx > w + r || cx < -w - r || cy > w + r || cy < -w - r * 1.6) continue;
+        (away < FULL ? near : far).add(lattice[k]!, lattice[k + 1]!);
+        if (away < FINE) fine.add(lattice[k]!, lattice[k + 1]!);
+      }
+      far.send(); near.send(); fine.send();
+    }
+    const counts = [far.count, near.count, far.count, near.count, fine.count];
+    this.houses.forEach((m, i) => { m.visible = counts[i]! > 0; });
+    // A place nobody can see costs nothing.
+    const seen = this.seen(all, sx, sz);
+    this.meshes[0]!.visible = seen;
+    this.works.visible = seen && over.y < 600_000;
+    if (!seen) this.ways.mesh.visible = false; else this.ways.mesh.visible = (this.ways.mesh.geometry.index?.count ?? 0) > 0 && over.y < 500_000;
+    this.trees.turn(eye, { x: sx, z: sz }, all);
+  }
+  private seen(all: Matrix4, sx: number, sz: number): boolean {
+    const { west, north } = this.sheet, { wide, deep } = this.site, e = all.elements, out = [0, 0, 0, 0, 0];
+    for (const x of [-west, wide + west]) for (const z of [-north, deep + north]) {
+      const X = x + sx, Z = z + sz, w = e[3]! * X + e[11]! * Z + e[15]!, a = e[0]! * X + e[8]! * Z + e[12]!, b = e[1]! * X + e[9]! * Z + e[13]!;
+      if (a > w) out[0]! += 1; if (a < -w) out[1]! += 1; if (b > w) out[2]! += 1; if (b < -w) out[3]! += 1; if (w < 0) out[4]! += 1;
+    }
+    return out.every((n) => n < 4);
+  }
+  dispose(): void { for (const m of this.meshes) m.removeFromParent(); for (const m of this.made) m.dispose(); }
+}
