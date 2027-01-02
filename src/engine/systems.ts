@@ -9,7 +9,7 @@ import {
 import { overLimit } from './goals';
 import { groundOf, fieldsUnder } from './ground';
 import { placesOn } from './journey';
-import { aged, crewOf, linesOf, regionsOf, ROUND_DAYS, spread, tradesOf } from './life';
+import { aged, comeOf, crewOf, keptForWork, linesOf, regionsOf, ROUND_DAYS, spread, tradesOf } from './life';
 import { kind } from './post';
 import { settingOf } from './settings';
 import * as t from './tables';
@@ -36,7 +36,7 @@ const isDone = (block: Block, a: Ask): boolean => a.goods === 'site' && at(block
 /** Kilograms of a harvest from the hectares that were reaped. The worst season of the crop holds the rest back. */
 export function harvestOf(block: Block, r: number, c: number, hectares: number): number {
   const crop = CROP_LIST[c]!, warmer = Math.max(0, at(block, t.SKIES.heat[0]!, 0) - SKY.heat), lost = Math.floor(warmer * (LAND.heat as readonly number[])[crop.area]! / 1_000_000);
-  const factors = [Math.floor(at(block, t.GROUND.now[0]!, r) * 1000 / GROUNDS.opening[0]!), at(block, t.FIELDS.season[c]!, r), LAND.loss, 1000 - Math.min(900, lost), 1000 - at(block, t.HIT.size, r * 8 + 1)];
+  const factors = [Math.floor(at(block, t.GROUND.now[0]!, r) * 1000 / GROUNDS.opening[0]!), at(block, t.FIELDS.season[c]!, r), LAND.loss, 1000 - Math.min(900, lost), 1000 - at(block, t.HIT.size, r * 8 + 1), 1000 - at(block, t.HIT.size, r * 8 + 2)];
   return factors.reduce((kg, f) => Math.floor(kg * f / 1000), hectares * crop.kg);
 }
 
@@ -68,6 +68,18 @@ const SITE = [9, STEEL, 8, 12] as const;
 /** Works. How each ran, and what held the rest back: what, how much and where. */
 export function worksOf(game: Game, done: Done, refused: (i: number) => { why: number; much: number }): void {
   const { block } = game;
+  // The row of farm machinery counts hectares worked and wanted in this season, and says what the field that lacks most was short of.
+  for (const r of regionsOf(game.world)) {
+    let got = 0, wanted = 0, most = 0, why = 0, much = 0;
+    done.closing.asks.forEach((a, i) => {
+      if (a.sys !== 'L' || a.r !== r || a.row >= 100) return;
+      got += a.got; wanted += a.wanted;
+      if (a.wanted - a.got <= most) return;
+      const no = a.got < a.claim.units ? refused(i) : a.held;
+      most = a.wanted - a.got; why = no?.why ?? 0; much = no?.much ?? 0;
+    });
+    for (const [c, n] of [[RAN.units, got], [RAN.wanted, wanted], [RAN.refused, why], [RAN.missing, much], [RAN.where, 0]] as const) put(block, c, r * W + FARMING, n);
+  }
   done.closing.asks.forEach((a, i) => {
     if (a.goods === 'site' && at(block, PROJECT.kind, a.row) === TOOLS && isDone(block, a)) {
       const row = a.r * W + at(block, PROJECT.other, a.row), { run, still } = linesOf(block, a.r, at(block, PROJECT.other, a.row));
@@ -434,8 +446,9 @@ function hire(block: Block, r: number): void {
     if (kind.learn > 0 || kind.staff === 0) return;
     const posts = linesOf(block, r, k).run * staffOf(block, r, k, kind.staff), open = posts - crewOf(block, r, k), service = SERVICES.includes(k);
     if (open <= 0) return;
-    const many = service ? open : Math.min(open, Math.floor(posts * LEARN.hire / 1000)), left = many - enter(block, r, k, many, [0, 1, 2]);
-    if (!service || left <= 0) return;
+    // Who is called to a kitchen or a clinic comes at once where people trust their council. Where they do not, posts fill like any other.
+    const many = service && comeOf(block, r) === 1000 ? open : Math.min(open, Math.floor(posts * LEARN.hire / 1000)), left = many - enter(block, r, k, many, [0, 1, 2]);
+    if (!service || left <= 0 || comeOf(block, r) < 1000) return;
     const crew = Array.from({ length: C * 4 }, (_, i) => at(block, t.CREW, crewRow(r, OFFICES, Math.floor(i / 4), i % 4)));
     spread(Math.min(left, sum(crew, 'offices')), crew).forEach((n, i) => { if (n > 0) { add(block, t.CREW, crewRow(r, OFFICES, Math.floor(i / 4), i % 4), -n); add(block, t.CREW, crewRow(r, k, Math.floor(i / 4), i % 4), n); } });
   });
@@ -465,7 +478,7 @@ function movers(game: Game, done: Done): void {
     const row = r * Q + q, people = at(block, t.LIVING, row), sound = at(block, QUARTER.places[0]!, row), poor = at(block, QUARTER.places[1]!, row);
     return [Math.max(0, people - sound - poor), Math.min(poor, Math.max(0, people - sound))];
   };
-  const empty = (r: number, q: number): number => Math.max(0, at(block, QUARTER.places[0]!, r * Q + q) - at(block, t.LIVING, r * Q + q));
+  const empty = (r: number, q: number): number => Math.max(0, at(block, QUARTER.places[0]!, r * Q + q) - at(block, t.LIVING, r * Q + q), keptForWork(game, r, q));
   const go = (r: number, q: number, s: number, p: number, many: number): void => {
     const a = at(block, QUARTER.kind, r * Q + q), b = at(block, QUARTER.kind, s * Q + p), base = (a - 1) * 4, to = (b - 1) * 4;
     if (r !== s || a !== b) split(many, [0, 1, 2, 3].map((i) => peopleOf(block, r, base + i))).forEach((n, i) => movePersons(block, [r, base + i], [s, to + i], n));
@@ -477,7 +490,9 @@ function movers(game: Game, done: Done): void {
   for (const r of regions) {
     // The quarter with the most posts for each of its people draws first, so that homes beside work fill first.
     const ways = done.closing.ways[r]!, open = places(r).filter((q) => empty(r, q) > 0).sort((a, b) => ways.filled[b]! * Math.max(1, at(block, t.LIVING, r * Q + a)) - ways.filled[a]! * Math.max(1, at(block, t.LIVING, r * Q + b)) || a - b);
-    for (const danger of [true, false]) for (const p of open) for (const q of places(r)) {
+    // Who has the longest way comes first: those of the quarters with the fewest posts for their people.
+    const from = places(r).sort((a, b) => ways.filled[a]! * Math.max(1, at(block, t.LIVING, r * Q + b)) - ways.filled[b]! * Math.max(1, at(block, t.LIVING, r * Q + a)) || a - b);
+    for (const danger of [true, false]) for (const p of open) for (const q of from) {
       if (p === q) continue;
       const people = at(block, t.LIVING, r * Q + q), many = Math.min(empty(r, p), danger ? badly(r, q)[0] : Math.min(badly(r, q)[1], Math.floor(people * PEOPLE.moveMost / 1000)));
       if (many > 0) go(r, q, r, p, many);

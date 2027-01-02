@@ -260,7 +260,7 @@ export function buildWorld(data: WorldData): World {
 export const CLOSE = 0, OPEN = 1, PLAY = 2;
 export const CONTROLS = ['player', 'bot', 'botHolding'] as const;
 /** The number of the rules. Another number is another game: a save and a peer must have the same. */
-export const ENGINE_VERSION = 4;
+export const ENGINE_VERSION = 5;
 
 /** The block as the game opens, before the first opening turn. */
 export function openBlock(world: World, seed: number): Block {
