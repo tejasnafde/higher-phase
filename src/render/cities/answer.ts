@@ -18,9 +18,11 @@ function unlike(a: Region, b: Region): number {
 export function answerFor(id: string): Answer {
   const at = BY.get(id);
   if (!at) throw new Error(`no region ${id}`);
-  const spoken = new Map(Object.values(PLACES).map((p) => [p.region, p])), own = spoken.get(id);
+  const spoken = new Map(Object.values(PLACES).filter((p) => p.speaks !== false).map((p) => [p.region, p])), own = spoken.get(id);
   if (own) return { place: own, from: id, why: 'its own' };
   let best: Region | null = null, least = Infinity;
   for (const r of ALL) { if (!spoken.has(r.id)) continue; const far = apart(at, r), miss = unlike(at, r) + far / 1500 - (at.near.includes(r.id) ? 1.5 : 0); if (miss < least) { least = miss; best = r; } }
   return { place: spoken.get(best!.id)!, from: best!.id, why: `as ${best!.name}, until it has its own` };
 }
+/** The regions that have no place of their own yet. All 315 are to have one: until then they borrow. */
+export const borrowing = (): string[] => ALL.filter((r) => answerFor(r.id).from !== r.id).map((r) => r.id);

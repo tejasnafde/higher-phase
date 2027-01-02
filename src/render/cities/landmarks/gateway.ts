@@ -1,9 +1,10 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 
 /** The Gateway of India, Bombay (George Wittet, died 1926): an arch of yellow basalt on the harbour, with four turrets and a dome within. */
-export default kind({
-  name: 'gateway', says: 'Gateway of India, Mumbai: a great arch, two halls, four turrets', size: 'landmark', stiff: true,
+export default landmark({
+  name: 'gateway', says: 'Gateway of India, Mumbai: a great arch, two halls, four turrets',
   base: { w: 47, d: 25, h: 26 },
+  stands: [{ at: [72.8347, 18.9221], turn: -62, free: 60, ground: '#b3a78f' }],
   make(m, p) {
     const S = '#c29a63', D = '#a17c4d', H = 20, near = m.near, n = near ? 12 : 4;
     m.paint(D, 'stone').box(-p.w / 2, 0, -p.d / 2, p.w / 2, 1, p.d / 2);

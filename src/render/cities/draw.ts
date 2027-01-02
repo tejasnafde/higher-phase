@@ -53,15 +53,23 @@ export class City {
   fine = 46;
   /** Metres to which houses are drawn one by one. */
   reach = 5200;
-  private readonly houses = new Heap(ONE, ROOM, ['iAt', 'iBy', 'iInk'], quads(EIGHT));
-  private readonly shades = new Heap(ONE, ROOM, ['iAt', 'iBy', 'iInk'], quads(EIGHT));
-  private readonly floors = new Heap(PATCH, FLOORS, ['iA', 'iB', 'iC'], [0, 1, 2, 0, 2, 3]);
+  /** Milliseconds in a frame for writing the lists, and how much more than the picture they hold: 1 is a little, 2 is twice that. */
+  patience = 0.8;
+  slack = 2;
+  /** One set is on the screen while the next is written. */
+  private readonly sets = [0, 1].map(() => ({ houses: new Heap(ONE, ROOM, ['iAt', 'iBy', 'iInk'], quads(EIGHT)), shades: new Heap(ONE, ROOM, ['iAt', 'iBy', 'iInk'], quads(EIGHT)), floors: new Heap(PATCH, FLOORS, ['iA', 'iB', 'iC'], [0, 1, 2, 0, 2, 3]) }));
+  private on = 0;
+  private writing: Generator<void, void> | null = null;
+  /** From where the lists being written, or those last written, are seen. */
+  private from = { x: 0, y: 0, z: 0, a: 0, b: 0 };
   private readonly laid = new Map<string, Laid>();
   private readonly marks: { stand: Stand; round: number }[] = [];
   private faces: Texture | null = null;
   private fronts: Texture | null = null;
   private written = -1;
   private was = '';
+  /** How often the lists were written. */
+  rewrites = 0;
   private time = 0;
 
   constructor(private readonly scene: Scene, readonly stock: Stock, readonly land: Land, scenery: Scenery) {
@@ -78,7 +86,7 @@ export class City {
       uGrow: { value: new Vector2(this.reach, this.reach * 0.8) }, uCover: { value: new Vector4() }, uTime: { value: 0 }, uRoofs: { value: farOf(p) }, uFaces: { value: null }, uFronts: { value: null }, ...scenery.uniforms,
     };
     const mesh = (h: Heap, m: ShaderMaterial, order: number): Mesh => { const out = new Mesh(h.geometry, m); out.frustumCulled = false; out.matrixAutoUpdate = false; out.renderOrder = order; scene.add(out); return out; };
-    this.meshes = [mesh(this.houses, houseMaterial(uniforms, scenery.highAt, false), 0), mesh(this.floors, streetMaterial(uniforms, scenery.highAt), 8), mesh(this.shades, houseMaterial(uniforms, scenery.highAt, true), 10)];
+    this.meshes = [mesh(this.sets[0]!.houses, houseMaterial(uniforms, scenery.highAt, false), 0), mesh(this.sets[0]!.floors, streetMaterial(uniforms, scenery.highAt), 8), mesh(this.sets[0]!.shades, houseMaterial(uniforms, scenery.highAt, true), 10)];
   }
   get place(): Place { return this.stock.place; }
 
@@ -116,21 +124,27 @@ export class City {
     (u.uGrow!.value as Vector2).set(this.reach, this.reach * 0.8);
     (u.uCover!.value as Vector4).x = place.snow ?? 0;
     if (this.written !== this.stock.count) { this.faces?.dispose(); this.fronts?.dispose(); this.faces = this.stock.texture(); this.fronts = frontTable(this.stock.fronts); u.uFaces!.value = this.faces; u.uFronts!.value = this.fronts; this.written = this.stock.count; }
-    // The lists are written anew only when the eye has moved by a share of its height or turned by a degree or two: they hold a
-    // little more than is in sight.
-    const e = all.elements, step = Math.max(1, Math.abs(eye.y - this.land.high(eye.x, eye.z)) * 0.03), n = (v: number, s: number): number => Math.round(v / s), key = `${n(eye.x, step)} ${n(eye.y, step)} ${n(eye.z, step)} ${n(Math.atan2(e[3]!, -e[11]!), 0.03)} ${n(e[7]!, 0.03)} ${n(px, 40)} ${reachOf(this.reach)}`;
-    if (key === this.was) return;
-    this.was = key;
+    // The lists are written anew only when the eye has moved by a share of its height or turned by a few degrees: they hold
+    // more than is in sight.
+    const el = all.elements, wide = this.slack * 0.03, step = Math.max(1, Math.abs(eye.y - this.land.high(eye.x, eye.z)) * wide), n = (v: number, s: number): number => Math.round(v / s), now = { x: eye.x, y: eye.y, z: eye.z, a: Math.atan2(el[3]!, -el[11]!), b: el[7]! }, key = `${n(eye.x, step)} ${n(eye.y, step)} ${n(eye.z, step)} ${n(now.a, wide)} ${n(now.b, wide)} ${n(px, 40)} ${reachOf(this.reach)}`;
+    const f = this.from, far = this.rewrites === 0 || Math.hypot(now.x - f.x, now.y - f.y, now.z - f.z) > step * 2.5 || Math.abs(now.a - f.a) > wide * 2.5 || Math.abs(now.b - f.b) > wide * 2.5;
+    if (key !== this.was && (!this.writing || far)) { this.was = key; this.from = now; this.writing = this.write({ x: eye.x, y: eye.y, z: eye.z }, { x: shift.x, y: shift.y, z: shift.z }, Float64Array.from(el), px); }
+    if (!this.writing) return;
+    // After a jump of the eye all is written at once; else a little in each frame, and then the two sets change places.
+    for (const until = far ? Infinity : performance.now() + this.patience; ;) { if (this.writing.next().done) { this.writing = null; this.rewrites += 1; return; } if (performance.now() > until) return; }
+  }
+  private *write(eye: { x: number; y: number; z: number }, shift: { x: number; y: number; z: number }, e: Float64Array, px: number): Generator<void, void> {
+    const room = 1 + 0.07 * this.slack;
     // Near the ground the first houses hide the rest, all but the tall ones.
     const low = eye.y - this.land.high(eye.x, eye.z) < 40;
-    const { houses, shades, floors, reach } = this, seen: [number, Laid][] = [];
+    const { reach } = this, next = 1 - this.on, { houses, shades, floors } = this.sets[next]!, seen: [number, Laid][] = [];
     houses.n = 0; shades.n = 0; floors.n = 0;
     const inSight = (x: number, y: number, z: number, r: number): boolean => {
       const X = x + shift.x, Y = y + shift.y, Z = z + shift.z, w = e[3]! * X + e[7]! * Y + e[11]! * Z + e[15]!;
       if (w < -r) return false;
       const a = e[0]! * X + e[4]! * Y + e[8]! * Z + e[12]!, b = e[1]! * X + e[5]! * Y + e[9]! * Z + e[13]!;
       // How far a ball reaches on the picture is more than its size, by the lens.
-      return Math.abs(a) < w * 1.07 + r * (1 + Math.hypot(e[0]!, e[4]!, e[8]!)) && Math.abs(b) < w * 1.07 + r * (1 + Math.hypot(e[1]!, e[5]!, e[9]!));
+      return Math.abs(a) < w * room + r * (1 + Math.hypot(e[0]!, e[4]!, e[8]!)) && Math.abs(b) < w * room + r * (1 + Math.hypot(e[1]!, e[5]!, e[9]!));
     };
     for (const l of this.laid.values()) { const y = (l.low + l.high) / 2, d = Math.hypot(l.x - eye.x, y - eye.y, l.z - eye.z); if (d < reach + l.round && inSight(l.x, y, l.z, l.round + (l.high - l.low) / 2)) seen.push([d, l]); }
     // The nearest first, so that what they hide is not painted.
@@ -143,7 +157,8 @@ export class City {
       if (shade !== buffer) numbersOf(s, s.m.far, shade, 0);
       shades.add(shade);
     }
-    for (const [d, l] of seen) {
+    for (const [k, [d, l]] of seen.entries()) {
+      if (k % 6 === 5) yield;
       const { stands } = l.tile, close = Math.max(1, d - l.round);
       if ((l.most / close) * px < this.fine) {
         // Far off: the small ones are left out first.
@@ -159,7 +174,9 @@ export class City {
       }
     }
     for (let level = 0; level < 5; level += 1) for (const [d, l] of seen) if (level === 0 || level === 2 || d < reach * 0.5) { const a = level > 0 ? l.levels[level - 1]! : 0, b = l.levels[level]!; if (b > a) floors.add(l.ground.subarray(a * PATCH, b * PATCH)); }
+    yield;
     houses.send(); shades.send(); floors.send();
+    this.on = next; [houses, floors, shades].forEach((h, k) => { this.meshes[k]!.geometry = h.geometry; });
     // What is far behind is laid again when it is wanted.
     if (this.laid.size > 4200) for (const [k, l] of this.laid) if (Math.hypot(l.x - eye.x, l.z - eye.z) > reach * 1.8) this.laid.delete(k);
     for (const l of this.laid.values()) if (l.near.length > 0 && Math.hypot(l.x - eye.x, l.z - eye.z) > 2500) l.near = [];
@@ -181,6 +198,6 @@ export class City {
     return ways.slice(0, 400).find((w) => { const h = (w.heading * Math.PI) / 180; return !blocked(w.x, w.z, 1.9) && [6, 14, 24, 38, 55].every((t) => !blocked(w.x + Math.sin(h) * t, w.z - Math.cos(h) * t, 0.5)); }) ?? ways[0] ?? { x, z, heading };
   }
   /** What is drawn now: things and faces. */
-  get drawn(): { houses: number; shades: number; floors: number; pieces: number; triangles: number } { return { houses: this.houses.n, shades: this.shades.n, floors: this.floors.n, pieces: this.laid.size, triangles: (this.houses.n + this.shades.n) * EIGHT * 2 + this.floors.n * 2 }; }
-  dispose(): void { for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } this.faces?.dispose(); this.fronts?.dispose(); }
+  get drawn(): { houses: number; shades: number; floors: number; pieces: number; triangles: number } { const { houses, shades, floors } = this.sets[this.on]!; return { houses: houses.n, shades: shades.n, floors: floors.n, pieces: this.laid.size, triangles: (houses.n + shades.n) * EIGHT * 2 + floors.n * 2 }; }
+  dispose(): void { for (const m of this.meshes) { this.scene.remove(m); (m.material as ShaderMaterial).dispose(); } for (const t of this.sets) for (const h of [t.houses, t.shades, t.floors]) h.geometry.dispose(); this.faces?.dispose(); this.fronts?.dispose(); }
 }

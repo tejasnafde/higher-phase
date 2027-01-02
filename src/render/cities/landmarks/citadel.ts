@@ -1,9 +1,10 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 
 /** The mosque of Muhammad Ali on the Citadel of Cairo (Yusuf Boshnak, finished 1848): one great dome, half domes round it, two needles of minarets, and the wall of the fortress. */
-export default kind({
-  name: 'citadel', says: 'The mosque on the Citadel of Cairo: a great dome, half domes, two needles, a fortress wall', size: 'landmark', stiff: true, over: 8,
+export default landmark({
+  name: 'citadel', says: 'The mosque on the Citadel of Cairo: a great dome, half domes, two needles, a fortress wall', over: 8,
   base: { w: 150, d: 130, h: 84 },
+  stands: [{ at: [31.2599, 30.0287], turn: -60, free: 130, ground: '#c2ab80' }],
   make(m) {
     const S = '#d3c3a0', L = '#b9b3a6', near = m.near, n = near ? 18 : 7, win = { bay: 5, storey: 9, w: 2, h: 5, sill: 2, pane: '#3a3733', frame: '#c9b88f', edge: 0.16, panes: [2, 4], arch: 1, band: 0.5 } as const;
     // The fortress: a wall with round towers.

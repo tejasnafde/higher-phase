@@ -1,9 +1,10 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 
 /** The red brick station of Tokyo on the Marunouchi side (Tatsuno Kingo, died 1919; opened 1914): three storeys of brick with white bands, and two domes. */
-export default kind({
-  name: 'marunouchi', says: 'The brick station of Tokyo: a third of a kilometre with white bands and two domes', size: 'landmark', stiff: true, over: 2,
+export default landmark({
+  name: 'marunouchi', says: 'The brick station of Tokyo: a third of a kilometre with white bands and two domes', over: 2,
   base: { w: 300, d: 70, h: 36 },
+  stands: [{ at: [139.7661, 35.6812], turn: 72, free: 150, ground: '#b3ada0' }],
   make(m, p) {
     const B = '#9a4f3c', W = '#ddd6c6', S = '#4b5359', near = m.near, a = p.w / 2 - 5, z0 = 8, z1 = 27, win = { bay: 4.2, storey: 5.2, w: 1.6, h: 3, sill: 1.1, pane: '#39434a', frame: '#e6e0d2', edge: 0.14, panes: [2, 3], band: 0.55, brow: 0.2 } as const;
     m.paint(B, 'brick', win).box(-a, 0, z0, a, 15.6, z1, 'du').paint(W, 'stone').box(-a - 0.4, 15.6, z0 - 0.4, a + 0.4, 16.6, z1 + 0.4).paint(S, 'slate');

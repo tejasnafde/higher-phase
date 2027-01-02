@@ -1,10 +1,11 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 import type { Mason } from '../mason';
 
 /** The temple of Migjid Janraisig at Gandan, Ulaanbaatar (1913): white walls that lean in, and green tiled roofs one over the other with lifted corners. */
-export default kind({
-  name: 'gandan', says: 'Gandan, Ulaanbaatar: white battered walls, tiled roofs with lifted corners', size: 'landmark', stiff: true, over: 3,
+export default landmark({
+  name: 'gandan', says: 'Gandan, Ulaanbaatar: white battered walls, tiled roofs with lifted corners', over: 3,
   base: { w: 32, d: 28, h: 40 },
+  stands: [{ at: [106.8950, 47.9222], turn: 0, free: 90, ground: '#b5a78a', inks: { roof: ['#4f7a5c'] } }],
   make(m, p) {
     const n = m.near ? 4 : 1, roof = (q: Mason, y: number, w: number, d: number, top: number, rise: number, lift: number): void => {
       for (const [t, a, b, c] of [[0, w / 2, d / 2, top / 2], [90, d / 2, w / 2, (top * d) / w / 2], [180, w / 2, d / 2, top / 2], [270, d / 2, w / 2, (top * d) / w / 2]] as const) q.within(0, y, 0, t, (s) => {

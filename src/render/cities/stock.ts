@@ -31,7 +31,7 @@ export function settle<P extends Sized>(k: Kind<P>, how: Loose<P>, r: Chance): P
 /** Runs a maker once. */
 export function made<P extends Sized>(k: Kind<P>, p: P, near: boolean, seed: number, fronts?: Fronts): Mason {
   // What is longer than the numbers of a corner reach is drawn smaller, and stretched again by the shader.
-  const great = Math.max(p.w, p.d, Number((p as unknown as Plain).h ?? 0)), m = new Mason(near, seed, 2 ** Math.max(0, Math.ceil(Math.log2(great / 600))), fronts);
+  const great = Math.max(p.w, p.d, Number((p as unknown as Plain).h ?? 0)), m = new Mason(near, seed, k.lies ? 1 : 2 ** Math.max(0, Math.ceil(Math.log2(great / 600))), fronts);
   k.make(m, p);
   return m;
 }
@@ -59,7 +59,7 @@ export class Stock {
     let out = this.single.get(key);
     if (!out) {
       const near = made(k, p, true, seed, this.fronts), far = made(k, p, false, seed, this.fronts);
-      out = { kind: k, w: p.w, d: p.d, h: Math.max(near.high, far.high), near: this.write(near), far: this.write(far), unit: Math.log2(near.unit), faces: [near.count, far.count] };
+      out = { kind: k, w: p.w, d: p.d, h: Math.max(near.high, far.high), near: this.write(near), far: this.write(far), unit: k.lies ? 7 : Math.log2(near.unit), faces: [near.count, far.count] };
       this.single.set(key, out);
     }
     return out;

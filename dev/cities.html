@@ -19,12 +19,26 @@
       #names { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
       #names span { position: absolute; left: 0; top: 0; white-space: nowrap; background: #e6e0d0; color: #1a1816; padding: 0 5px 1px; font-weight: 700; font-size: 15px; }
       .bare aside { display: none; }
+      .side { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #11161c; }
+      .side canvas, .side #names { display: none; }
+      .side div { position: relative; }
+      .side iframe { width: 100%; height: 100%; border: 0; display: block; }
+      .side b { position: absolute; left: 0; bottom: 0; background: #11161c; padding: 1px 12px; }
     </style>
   </head>
   <body>
     <canvas id="map"></canvas>
     <div id="names"></div>
     <aside><label>Region of the game<select id="region"></select></label><div id="places"></div><div id="views"></div><pre id="said"></pre><pre id="cost"></pre></aside>
-    <script type="module" src="/src/render/dev/cities.ts"></script>
+    <script type="module">
+      // ?side=moscow,beijing&view=street puts places next to each other, each in a page of its own; else the one page.
+      const q = new URLSearchParams(location.search), side = q.get('side')?.split(',');
+      if (!side) await import('/src/render/dev/cities.ts');
+      else {
+        q.delete('side'); document.body.className = 'side bare';
+        for (const place of side) { const f = document.createElement('iframe'), n = document.createElement('b'), d = document.createElement('div'); q.set('place', place); f.src = `?bare&still&${q}`; if (!q.has('unnamed')) n.textContent = place[0].toUpperCase() + place.slice(1); d.append(f, n); document.body.append(d); await new Promise((ok) => { const look = setInterval(() => { if (f.contentWindow?.ready !== undefined) { clearInterval(look); ok(); } }, 100); }); }
+        Object.assign(window, { ready: 0, draw: () => document.querySelectorAll('iframe').forEach((f) => f.contentWindow.draw(0)), cost: () => ({}) });
+      }
+    </script>
   </body>
 </html>

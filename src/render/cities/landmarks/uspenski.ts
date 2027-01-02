@@ -1,9 +1,10 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 
 /** The Uspenski cathedral on its rock in Helsinki (Aleksei Gornostaev, died 1862): red brick, a bell tower, and thirteen golden caps on green roofs. */
-export default kind({
-  name: 'uspenski', says: 'Uspenski, Helsinki: red brick on a rock, green roofs, golden caps', size: 'landmark', stiff: true,
+export default landmark({
+  name: 'uspenski', says: 'Uspenski, Helsinki: red brick on a rock, green roofs, golden caps',
   base: { w: 76, d: 76, h: 52 },
+  stands: [{ at: [24.9600, 60.1684], turn: 72, free: 46, ground: '#a29c90' }],
   make(m, p) {
     const B = '#96503c', G = '#6d8f7e', O = '#c9a04a', near = m.near, k = near ? 10 : 4, y0 = 6, win = { bay: 3.6, storey: 12, w: 1.1, h: 5.4, sill: 3, pane: '#33393d', frame: '#c9b49a', edge: 0.14, panes: [2, 4], arch: 1, brow: 0.2 } as const;
     m.paint('#8f8a86', 'stone').lathe(0, -3, 0, [[38, 0], [33, 5], [31, 8.9], [0, 9]], near ? 11 : 6, 0, 1, true);

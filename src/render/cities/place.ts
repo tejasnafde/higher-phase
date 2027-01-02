@@ -53,10 +53,14 @@ export interface Sketch {
   readonly water?: readonly (readonly Degrees[])[];
   readonly rivers?: readonly { readonly line: readonly Degrees[]; readonly wide: number }[];
   readonly isles?: readonly (readonly Degrees[])[];
+  /** Big roads and railways, which cut through everything: the page draws them, the game has its own. */
+  readonly ways?: readonly { readonly line: readonly Degrees[]; readonly wide: number; readonly rail?: boolean }[];
   /** Hills: where, metres high, and metres to their foot. */
   readonly hills?: readonly (readonly [lon: number, lat: number, high: number, wide: number])[];
   /** Metres from the middle to the edge of the page's land; 9000 when not said. */
   readonly half?: number;
+  /** The slope, as rise over run, at which the town gives up; 0.31 when not said. */
+  readonly steep?: number;
   /** Kilometres from the middle to the edge of the town. */
   readonly town: number;
   /** Where the page looks from: what is looked at, metres away, heading, and degrees down. */
@@ -68,6 +72,8 @@ export interface PlaceData {
   readonly id: string; readonly name: string;
   /** The region of the game it lies in (`../planet/regions.json`), and whether it speaks for the whole region. */
   readonly region: string;
+  /** False when it is one spot, or a second town, of a region that another place speaks for. */
+  readonly speaks?: boolean;
   readonly at: Degrees;
   readonly inks: Inks;
   /** How old its walls look, from 0 to 1. Old is not broken. */
@@ -87,6 +93,8 @@ export interface PlaceData {
   /** Snow on the roofs in winter, 0 to 1. */
   readonly snow?: number;
 }
+/** A ring road: a round line of points so many kilometres from a middle. */
+export const roundWay = (at: Degrees, km: number): Degrees[] => Array.from({ length: 41 }, (_, i) => { const t = (i / 40) * Math.PI * 2; return [at[0] + (Math.cos(t) * km) / (111.32 * Math.cos((at[1] * Math.PI) / 180)), at[1] + (Math.sin(t) * km) / 110.57] as const; });
 export type Place = PlaceData;
 export const place = (p: PlaceData): Place => p;
 export type { Sized };

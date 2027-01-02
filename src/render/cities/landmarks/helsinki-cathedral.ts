@@ -1,10 +1,11 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 import type { Front } from '../mason';
 
 /** The cathedral over the Senate Square of Helsinki (Carl Ludvig Engel, died 1840): a white cross with four porches, a green dome, four small ones, and the great stair. */
-export default kind({
-  name: 'helsinki-cathedral', says: 'The cathedral of Helsinki: a white cross, a green dome among four, the great stair', size: 'landmark', stiff: true,
+export default landmark({
+  name: 'helsinki-cathedral', says: 'The cathedral of Helsinki: a white cross, a green dome among four, the great stair',
   base: { w: 76, d: 92, h: 66 },
+  stands: [{ at: [24.9522, 60.1704], turn: -18, free: 68, ground: '#a7a196' }],
   make(m, p) {
     const W = '#ece9df', G = '#6f9484', near = m.near, n = near ? 20 : 8, y0 = 9, win: Front = { bay: 5, storey: 14, w: 1.9, h: 7.5, sill: 3, pane: '#3b454b', frame: '#dcd8cc', edge: 0.14, panes: [2, 5], brow: 0.3 };
     // The stair down to the square, and the terrace it leads to.

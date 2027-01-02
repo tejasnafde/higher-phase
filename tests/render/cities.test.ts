@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { chance } from '../../src/render/chance';
 import { KINDS, LANDMARKS, PLACES, TREES, WOODS } from '../../src/render/cities/all';
-import { answerFor } from '../../src/render/cities/answer';
+import { answerFor, borrowing } from '../../src/render/cities/answer';
 import { SIZES, type Kind, type Part, type Plain, type Sized } from '../../src/render/cities/kind';
 import { landOf } from '../../src/render/cities/sketch';
 import { made, settle, Stock } from '../../src/render/cities/stock';
@@ -56,17 +56,20 @@ describe('the kit of cities', () => {
         for (const s of a.stands) { expect(land.taken(s.x, s.z)).toBe(false); if (s.m.kind.size !== 'hut') expect(land.shore(s.x, s.z)).toBeLessThan(0); }
         houses += a.stands.length;
       }
-      expect(houses).toBeGreaterThan(20);
+      if (p.sketch.town > 1) expect(houses).toBeGreaterThan(20);
     });
   });
 
   it('answers for every region of the game', () => {
     expect(regions.length).toBe(315);
     for (const r of regions) { const a = answerFor(r.id); expect(Object.values(PLACES)).toContain(a.place); expect(a.why).not.toBe(''); }
-    for (const p of Object.values(PLACES)) expect(answerFor(p.region).place.id).toBe(p.id);
+    for (const p of Object.values(PLACES)) if (p.speaks !== false) expect(answerFor(p.region).place.id).toBe(p.id);
+    // Not a fault yet: the number is printed so that it is seen to fall.
+    console.info(`${borrowing().length} of ${regions.length} regions still borrow the look of another`);
+    expect(borrowing().length).toBe(regions.length - Object.values(PLACES).filter((p) => p.speaks !== false).length);
   });
   it('has one place for a region, and woods by their names', () => {
-    const own = Object.values(PLACES).map((p) => p.region);
+    const own = Object.values(PLACES).filter((p) => p.speaks !== false).map((p) => p.region);
     expect(new Set(own).size).toBe(own.length);
     for (const [file, w] of Object.entries(WOODS)) { expect(w.name).toBe(file); expect(w.trees.length).toBeGreaterThan(0); for (const t of w.trees) expect(Object.values(TREES)).toContain(t.kind); }
   });

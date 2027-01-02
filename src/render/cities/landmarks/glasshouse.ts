@@ -1,9 +1,10 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 
 /** The glass house in the gardens of Lalbagh, Bengaluru (1889, after the Crystal Palace): a cross of glass and white iron with a raised middle. */
-export default kind({
-  name: 'glasshouse', says: 'The glass house of Lalbagh, Bengaluru: a cross of white iron and glass', size: 'landmark', stiff: true,
+export default landmark({
+  name: 'glasshouse', says: 'The glass house of Lalbagh, Bengaluru: a cross of white iron and glass',
   base: { w: 96, d: 52, h: 24 },
+  stands: [{ at: [77.5848, 12.9497], turn: 0, free: 75, ground: '#8f9a5c' }],
   make(m, p) {
     const W = '#e6e6da', G = '#8fb0ac', near = m.near, arm = (x: number, z: number, l: number, turn: number, r: number, y: number): void => { m.within(x, 0, z, turn, (q) => {
       const k = near ? 7 : 3, at = (i: number): readonly [number, number] => { const t = (i / k) * Math.PI; return [Math.cos(t) * r, y + Math.sin(t) * r * 0.72]; };

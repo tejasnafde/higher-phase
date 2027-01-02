@@ -1,10 +1,11 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 import type { Mason } from '../mason';
 
 /** A temple of the old low town of Tokyo in the manner of the seventeenth century: a red gate, a great tiled hall, a pagoda of five roofs. After the type, not after the rebuilding of one of them. */
-export default kind({
-  name: 'pagoda', says: 'A temple of old Tokyo: a red gate, a great tiled hall, five roofs one over the other', size: 'landmark', stiff: true, over: 3,
+export default landmark({
+  name: 'pagoda', says: 'A temple of old Tokyo: a red gate, a great tiled hall, five roofs one over the other', over: 3,
   base: { w: 84, d: 96, h: 52 },
+  stands: [{ at: [139.7957, 35.7146], turn: 0, free: 62, ground: '#b3ab9a' }],
   make(m, p) {
     const near = m.near, n = near ? 4 : 1, T = '#6a7177', R = '#a83a2c', W = '#e6dfcf';
     /** A roof with four sides that lift at the corners. */

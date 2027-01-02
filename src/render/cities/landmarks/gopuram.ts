@@ -1,9 +1,10 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 
 /** A temple of the South of India: a tower of painted storeys over the gate, a wall round the court, the shrine within. Old Bangalore has several; this is none in particular. */
-export default kind({
-  name: 'gopuram', says: 'A temple of South India: a tower of painted storeys over the gate, a court, a shrine', size: 'landmark', stiff: true,
+export default landmark({
+  name: 'gopuram', says: 'A temple of South India: a tower of painted storeys over the gate, a court, a shrine',
   base: { w: 34, d: 46, h: 27 },
+  stands: [{ at: [77.5762, 12.9690], turn: -90, free: 42, ground: '#b0a088' }],
   make(m, p) {
     const b = p.d / 2, a = p.w / 2, near = m.near, S = '#c2b294';
     for (const [x0, z0, x1, z1] of [[-a, b - 1, -5, b], [5, b - 1, a, b], [-a, -b, a, -b + 1], [-a, -b, -a + 1, b], [a - 1, -b, a, b]] as const) { const n = Math.round(Math.max(x1 - x0, z1 - z0) / 2); m.paint('#b5503e', 'plaster').box(x0, 0, z0, x1, 3.6, z1); if (near) for (let i = 0; i < n; i += 2) { const t = (i + 0.5) / n, w = x1 - x0 > z1 - z0; m.paint('#ece2cc', 'plaster').box(w ? x0 + (x1 - x0) * t - 0.5 : x0 - 0.03, 0, w ? z0 - 0.03 : z0 + (z1 - z0) * t - 0.5, w ? x0 + (x1 - x0) * t + 0.5 : x1 + 0.03, 3.62, w ? z1 + 0.03 : z0 + (z1 - z0) * t + 0.5); } }

@@ -22,6 +22,8 @@ export interface Land {
   wood(x: number, z: number): number;
   /** Something else stands or runs here. */
   taken(x: number, z: number): boolean;
+  /** Big roads and railways that the kit is to draw. Left out when the map draws them. */
+  readonly ways?: readonly { readonly line: readonly P2[]; readonly wide: number; readonly rail: boolean }[];
 }
 export interface Stand { m: Model; x: number; y: number; z: number; turn: number; sx: number; sz: number; inks: readonly [number, number, number, number]; seed: number; age: number; sink: number }
 /** A piece of ground: its corners round with the sun, colour, what it is, and over which others it lies. */
@@ -86,8 +88,8 @@ export class Tiler {
     for (const c of from) if (fits(c)) { u -= c.weight; if (u <= 0) return c; }
     return null;
   }
-  /** Whether the town reaches here. Towards its edge there is less and less of it. */
-  reaches(x: number, z: number): boolean { const t = this.land.town(x, z); return t > 0.5 && (t > 0.8 || this.r.next() < (t - 0.42) * 2.6); }
+  /** Whether the town reaches here. Towards its edge there is less and less of it: first gaps, then a house here and there. */
+  reaches(x: number, z: number): boolean { const t = this.land.town(x, z); return t > 0.5 && (t > 0.9 || this.r.next() < 0.16 + (t - 0.5) * 2.1); }
 
   /** Sets a thing down with its front to where `turn` looks. Says whether it stands. */
   put(c: Choice, x: number, z: number, turn: number, sx = 1, sz = 1, wild = false): boolean {
@@ -219,7 +221,20 @@ export function layTile(stock: Stock, land: Land, i: number, j: number): Tile {
     }
   }
   if (town < 0.98) country(t, whole, land);
+  for (const way of land.ways ?? []) for (let k = 0; k + 1 < way.line.length; k += 1) cross(t, i, j, way.line[k]!, way.line[k + 1]!, way.wide, way.rail);
   return { i, j, quarter: town > 0.5 ? quarter : null, stands: t.stands, patches: t.patches, middle };
+}
+/** The part of a big road or a railway that lies in this piece: a bed, its tracks or lanes, and a green strip in the middle of a road. */
+function cross(t: Tiler, i: number, j: number, a: P2, b: P2, wide: number, rail: boolean): void {
+  const l = far(a, b), n = Math.max(1, Math.round(l / 24)), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, on = (k: number, s: number): P2 => [a[0] + ((b[0] - a[0]) * k) / n + nx * s, a[1] + ((b[1] - a[1]) * k) / n + nz * s];
+  for (let k = 0; k < n; k += 1) {
+    const [pi, pj] = pieceAt(t.place, ...on(k + 0.5, 0));
+    if (pi !== i || pj !== j) continue;
+    const strip = (from: number, to: number, colour: string, floor: Floor, level: number): void => { t.patch([on(k, from), on(k + 1, from), on(k + 1, to), on(k, to)], colour, floor, level, 0.5, true); };
+    strip(-wide / 2, wide / 2, rail ? '#7f7668' : '#6b6966', rail ? 'earth' : 'asphalt', 3);
+    if (rail) for (let s = -wide / 2 + 5; s < wide / 2 - 3; s += 5.2) strip(s - 0.8, s + 0.8, '#57504a', 'asphalt', 4); else if (wide > 40) strip(-3, 3, '#7f8c55', 'grass', 4);
+    if (!rail && wide > 40 && k % 2 === 0) for (const s of [-wide / 2 - 3, wide / 2 + 3]) t.tree(...on(k + 0.5, s));
+  }
 }
 /** What lies between the town and the hills: fields, and the wood of the place. */
 function country(t: Tiler, q: Block, land: Land): void {

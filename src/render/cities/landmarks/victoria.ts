@@ -1,10 +1,11 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 import type { Front, Mason } from '../mason';
 
 /** Victoria Terminus, Bombay (Frederick William Stevens, died 1900), now Chhatrapati Shivaji Maharaj Terminus: pointed arches, turrets, a ribbed dome over the stairs, and the train sheds behind. */
-export default kind({
-  name: 'victoria', says: 'The great terminus of Mumbai: a court, turrets, a ribbed dome, train sheds', size: 'landmark', stiff: true,
+export default landmark({
+  name: 'victoria', says: 'The great terminus of Mumbai: a court, turrets, a ribbed dome, train sheds',
   base: { w: 100, d: 170, h: 58 },
+  stands: [{ at: [72.8356, 18.9402], turn: 75, free: 105, ground: '#a79c88' }],
   make(m, p) {
     const S = '#b99a6c', L = '#d8c6a0', R = '#7f4a38', near = m.near, k = near ? 10 : 5, b = p.d / 2, win: Front = { bay: 4, storey: 6.6, w: 2.3, h: 4.6, sill: 0.8, pane: '#39393a', frame: '#d8c6a0', edge: 0.16, panes: [2, 3], arch: 0.95, band: 0.5, brow: 0.2 };
     const turret = (q: Mason, x: number, y: number, z: number, r: number, h: number): void => { q.paint(S, 'stone').lathe(x, y, z, [[r, 0], [r, h], [r * 1.25, h + 0.3], [r * 1.25, h + 0.9]], near ? 8 : 4).paint(L, 'stone').lathe(x, y + h + 0.9, z, [[r * 1.2, 0], [r * 0.5, r * 2.2], [0, r * 4]], near ? 8 : 4); };

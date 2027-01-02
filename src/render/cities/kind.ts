@@ -15,6 +15,8 @@ export const SIZES = {
   tree: { near: 64, far: 8 },
   /** One of its sort on Earth. */
   landmark: { near: 4000, far: 480 },
+  /** A landmark of many houses: a palace, a ruined town. */
+  site: { near: 8000, far: 1200 },
 } as const;
 export type Size = keyof typeof SIZES;
 
@@ -34,6 +36,8 @@ export interface Kind<P extends Sized = Sized & Plain> {
   readonly over?: number;
   /** Metres from one to the next that it is drawn for, as the wires of a pole. It is pulled to the true ones. */
   readonly span?: number;
+  /** It lies on the ground as the ground runs, each corner by itself: ruins and terraces on a slope. At most 600 m wide. */
+  readonly lies?: boolean;
   /** It stands by itself and is never pulled wider or narrower. */
   readonly stiff?: boolean;
 }

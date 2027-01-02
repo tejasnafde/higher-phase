@@ -44,6 +44,9 @@ noise.wrapS = RepeatWrapping; noise.wrapT = RepeatWrapping; noise.magFilter = Li
 const lie = landOf(place), own = { uLie: { value: lieTexture(lie) }, uHalf: { value: lie.half } };
 const city = new City(scene, new Stock(place), lie, { highAt: HIGH_AT, uniforms: own, noise, sun: SUN, air: [air.r, air.g, air.b] });
 scene.add(groundMesh(place, lie, city.uniforms));
+// ?once writes the lists all at one time, as they were at first: to measure against.
+if (query.has('once')) { city.patience = Infinity; city.slack = 1; }
+for (const k of (query.get('hide') ?? '').split(',').filter(Boolean)) city.meshes[Number(k)]!.visible = false;
 const camera = new PerspectiveCamera(30, 16 / 9, 1, 200_000);
 
 /** The eye: where it is, where it looks, and how wide. */
@@ -79,13 +82,13 @@ function draw(dt: number): void {
   for (const [k, n] of (shown?.names ?? []).entries()) { const s = el('names').children[k] as HTMLElement, e = all.elements, X = n.x + zero.x, Y = zero.y + 1, Z = n.z + 3 + zero.z, w = e[3]! * X + e[7]! * Y + e[11]! * Z + e[15]!; s.style.transform = `translate(${((e[0]! * X + e[4]! * Y + e[8]! * Z + e[12]!) / w + 1) * 0.5 * innerWidth - s.offsetWidth / 2}px, ${(1 - (e[1]! * X + e[5]! * Y + e[9]! * Z + e[13]!) / w) * 0.5 * innerHeight}px)`; s.hidden = w < 0; }
 }
 const resize = (): void => { renderer.setPixelRatio(Number(query.get('pixel') ?? 1)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; };
-addEventListener('resize', resize); resize();
+resize(); addEventListener('resize', () => { resize(); draw(0); });
 for (const n of shown?.names ?? []) { const s = document.createElement('span'); s.textContent = n.text; el('names').append(s); }
 
 const to = (change: Record<string, string>): void => { const q = new URLSearchParams(location.search); for (const k of ['place', 'region', 'sheet', 'look']) if (!(k in change)) q.delete(k); for (const [k, v] of Object.entries(change)) q.set(k, v); location.search = q.toString(); };
 const button = (where: string, text: string, pressed: boolean, act: () => void): void => { const b = document.createElement('button'); b.textContent = text; b.ariaPressed = String(pressed); b.onclick = act; el(where).append(b); };
 for (const [id, p] of Object.entries(PLACES)) button('places', p.name, !sheet && p.id === place.id, () => to({ place: id, view }));
-const views = (): void => { el('views').textContent = ''; for (const [v, text] of [['street', 'From the street'], ['hill', 'From a hill'], ['high', 'From high up']] as const) button('views', text, !sheet && v === view, () => { look(v); views(); }); for (const s of ['kinds', 'trees', 'landmarks']) button('views', `All ${s}`, sheet === s, () => to({ sheet: s })); };
+const views = (): void => { el('views').textContent = ''; for (const [v, text] of [['street', 'From the street'], ['hill', 'From a hill'], ['high', 'From high up']] as const) button('views', text, !sheet && v === view, () => { look(v); views(); }); button('views', 'Four towns of slabs', false, () => { location.search = `side=moscow,vladivostok,pyongyang,beijing&view=${view}`; }); for (const s of ['kinds', 'trees', 'landmarks']) button('views', `All ${s}`, sheet === s, () => to({ sheet: s })); };
 views();
 const select = el('region') as HTMLSelectElement;
 for (const r of regions) { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; o.selected = r.id === (asked ?? place.region); select.append(o); }
@@ -104,12 +107,17 @@ canvas.onpointermove = (e) => { if (!held) return; const dx = e.clientX - held.x
 canvas.onpointerup = () => { held = null; };
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); const h = eye.heading * RAD, d = eye.down * RAD, above = Math.max(3, eye.y - lie.high(eye.x, eye.z)), s = -e.deltaY * 0.002 * above * (view === 'street' ? 0.8 : 2); eye.x += Math.sin(h) * Math.cos(d) * s; eye.z -= Math.cos(h) * Math.cos(d) * s; eye.y = Math.max(lie.high(eye.x, eye.z) + 2, eye.y - Math.sin(d) * s); }, { passive: false });
 
+/** Frames in which the lists were written anew against those in which they were not. */
+let split = {};
 /** Draws so many pictures while the eye moves, each waited for, and gives the milliseconds of each. */
 function measure(n: number): number[] {
-  const gl = renderer.getContext(), one = new Uint8Array(4), out: number[] = [], h0 = eye.heading, x0 = eye.x, above = eye.y - Math.max(0, lie.high(eye.x, eye.z));
+  const gl = renderer.getContext(), one = new Uint8Array(4), out: number[] = [], wrote: number[] = [], kept: number[] = [], h0 = eye.heading, x0 = eye.x, above = eye.y - Math.max(0, lie.high(eye.x, eye.z));
+  let seen = city.rewrites;
   // It turns by ten degrees to each side and glides by half its height, as a player would.
-  for (let i = 0; i < n + 10; i += 1) { const t = performance.now(); eye.heading = h0 + Math.sin(i * 0.02) * 10; eye.x = x0 + Math.sin(i * 0.02) * above * 0.5; draw(0.008); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); if (i >= 10) out.push(performance.now() - t); }
+  for (let i = 0; i < n + 10; i += 1) { const t = performance.now(); eye.heading = h0 + Math.sin(i * 0.02) * 10; eye.x = x0 + Math.sin(i * 0.02) * above * 0.5; draw(0.008); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one); if (i >= 10) { const ms = performance.now() - t; out.push(ms); (city.rewrites > seen ? wrote : kept).push(ms); } seen = city.rewrites; }
   eye.heading = h0; eye.x = x0;
+  const mid = (a: number[]): number => [...a].sort((p, q) => p - q)[a.length >> 1] ?? 0;
+  split = { wrote: wrote.length, wroteMs: +mid(wrote).toFixed(2), keptMs: +mid(kept).toFixed(2) };
   return out;
 }
 let last = performance.now(), count = 0, since = last;
@@ -122,5 +130,5 @@ function frame(now: number): void {
   if (!still) requestAnimationFrame(frame);
 }
 let still = query.has('still');
-Object.assign(window, { city, eye, look, measure, draw, ready, stop: () => { still = true; }, cost: () => ({ ...city.drawn, calls: renderer.info.render.calls, all: renderer.info.render.triangles }) });
+Object.assign(window, { city, eye, look, measure, split: () => split, draw, ready, stop: () => { still = true; }, cost: () => ({ ...city.drawn, calls: renderer.info.render.calls, all: renderer.info.render.triangles }) });
 if (!still) requestAnimationFrame(frame);

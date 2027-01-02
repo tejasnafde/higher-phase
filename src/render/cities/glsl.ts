@@ -44,7 +44,7 @@ vec3 unoct(int v) {
 void main() {
   int c = gl_VertexID & 3, face = int(iBy.z) + (gl_VertexID >> 2), x = (face & ${ROW - 1}) * 8, y = face / ${ROW};
   ivec4 corner = texelFetch(uFaces, ivec2(x + c, y), 0), paint = texelFetch(uFaces, ivec2(x + 5, y), 0), what = texelFetch(uFaces, ivec2(x + 6, y), 0);
-  int packed_ = int(iBy.w), seed = packed_ & 255, unit = 1 << ((packed_ >> 21) & 7);
+  int packed_ = int(iBy.w), seed = packed_ & 255, size = (packed_ >> 21) & 7, unit = size == 7 ? 1 : 1 << size;
   float age = float((packed_ >> 8) & 15) / 15.0, sink = float((packed_ >> 12) & 511) * 0.1;
   vec3 q = vec3(corner.xyz) * 0.01 * float(unit);
   vAway = length(iAt.xyz - uEye);
@@ -56,6 +56,7 @@ void main() {
   q.y *= grow;
   float ca = cos(iAt.w), sa = sin(iAt.w);
   vec3 w = vec3(iAt.x + ca * q.x - sa * q.z, iAt.y + q.y, iAt.z + sa * q.x + ca * q.z);
+  if (size == 7) w.y += highAt(w.xz) - iAt.y;
 #ifdef SHADOW
   float up = max(q.y, 0.0);
   w.xz -= uSun.xz / uSun.y * up;

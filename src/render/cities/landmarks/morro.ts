@@ -1,9 +1,10 @@
-import { kind } from '../kind';
+import { landmark } from '../landmark';
 
 /** The castle of the Three Kings at the mouth of the harbour of Havana (1589 to 1630), with its lighthouse of 1845. */
-export default kind({
-  name: 'morro', says: 'El Morro, Havana: bastions that grow out of the rock, and the light', size: 'landmark', stiff: true,
+export default landmark({
+  name: 'morro', says: 'El Morro, Havana: bastions that grow out of the rock, and the light',
   base: { w: 204, d: 110, h: 45 },
+  stands: [{ at: [-82.3566, 23.1506], turn: 150, free: 120, ground: '#b3a684' }],
   make(m, p) {
     const S = '#b8a47c', R = '#8a7a60', n = m.near ? 12 : 6;
     // The plan goes round with the sun; each wall leans in, with a round moulding and a parapet.
