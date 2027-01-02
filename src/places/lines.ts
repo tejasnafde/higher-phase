@@ -15,6 +15,36 @@ export const START = (months: string): string => `Start ${months}`;
 export const STOP = 'Stop the clock';
 export const SPEEDS = ['Slow', 'Normal', 'Fast'] as const;
 
+/** A number of people as one says it: two figures and no more. */
+export function about(n: number): string {
+  if (n >= 950_000) return `${Number((n / 1e6).toFixed(n < 9.95e6 ? 1 : 0))} million`;
+  const by = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, n))) - 1);
+  return (Math.round(n / by) * by).toLocaleString('en-GB');
+}
+/** What is worth doing first, on the card in the lower left corner. `a` and `b` are quarters, `at` a place, `n` people who go without. */
+interface Words { a: string; b: string; at: string; n: string }
+export const AIMS: Readonly<Record<'rail' | 'bus' | 'machines' | 'clinics' | 'schools', { says(w: Words): string; pin(w: Words): string; press(w: Words): string }>> = {
+  rail: { says: ({ b, n }) => `The trains to ${b} are full. ${n} people cannot get to work.`, pin: () => 'No room on the trains', press: () => 'Lay a second track' },
+  bus: { says: ({ n }) => `There is work in town, but ${n} villagers cannot get there in time.`, pin: () => 'No bus to town', press: ({ a }) => `Run a bus from ${a}` },
+  machines: { says: ({ at, n }) => `${n} people in ${at} have no clinic. New ones wait for our machines.`, pin: () => 'Our machine works', press: ({ at }) => `Send machines to ${at}` },
+  clinics: { says: ({ n, at }) => `${n} people in ${at} have no clinic. Most of them live here.`, pin: () => 'No clinic near', press: () => 'Build clinics here' },
+  schools: { says: ({ n }) => `${n} children have no creche or school. Somebody stays at home with them, mostly the mother.`, pin: () => 'No room at the creche', press: () => 'Build creches here' },
+};
+/** The same card when it is done: what comes of it, and from which month. */
+export const HELPS: Readonly<Record<'work' | 'care' | 'school', (n: string, month: string) => string>> = {
+  work: (n, month) => `From ${month}, ${n} more people get to work.`,
+  care: (n, month) => `From ${month}, ${n} more people have a clinic.`,
+  school: (n, month) => `From ${month}, ${n} more children have a place.`,
+};
+export const FROM = (round: number, rounds: number): string => `${rounds >= 4 ? 'next ' : ''}${['April', 'July', 'October', 'January'][(round + rounds) % 4]!}`;
+export const NOT_NOW = 'Not now';
+export const SHOW = 'Show me';
+/** Under a place on the line across the top. */
+export const ASKS = 'asks for machines';
+export const SENT = 'machines on the way';
+/** Before the engine's own reason, when something could not be done. */
+export const REFUSED = (why: string): string => `Not possible: ${why}.`;
+
 /** The menu of a game, in the middle of the map. */
 export const MENU_TITLE = 'Menu';
 export const RESUME = 'Resume';

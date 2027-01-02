@@ -5,6 +5,7 @@ import { type Act, type CampaignState, ENGINE_VERSION, type EngineEvent, lookAt,
 import { HASH_EVERY_TURNS, PROTOCOL_VERSION, TURN_MS } from '../shared/constants';
 import type { LineId, SeatId } from '../shared/ids';
 import type { Replay, SaveFile, TurnCommands } from '../shared/net';
+import type { Aim } from './aims';
 import { createCore, type FromCore, type Logged, type Opening, type ToCore, worldOf } from './core';
 
 /** The key of the scenario in menus, saves and recordings. */
@@ -33,6 +34,10 @@ export class Table {
   running = false;
   pace = 0;
   turn = 0;
+  /** What would help most in the round that is open. Undefined while it is being worked out, null when nothing does. */
+  aim: Aim | null | undefined = undefined;
+  /** Set when a turn with acts of this player has been played. Whoever shows them sets it back. */
+  acted = false;
   readonly state: CampaignState;
   private readonly mirror: Mirror;
   private readonly log: Logged[] = [];
@@ -69,10 +74,12 @@ export class Table {
 
   private hear(m: FromCore): void {
     if (m.t === 'up') { this.up = true; return; }
+    if (m.t === 'advised') { if (m.round === this.state.round) this.aim = m.aim; return; }
     if (m.t === 'failed') { this.broken = m.error; return; }
     for (const [from, cells] of m.cells) this.mirror.block.cells.set(cells, from);
     if (m.t === 'opened') { this.ready = true; return; }
     const { events, bots, hash } = m.result, acts = this.sent ?? [];
+    if (acts.some((a) => a.seat === this.seat && a.parts.some((p) => p.type !== 'speed'))) this.acted = true;
     if (acts.length > 0 || bots.length > 0) this.log.push({ turn: this.turn, acts, bots });
     this.hash = hash!;
     this.turn += 1;
@@ -81,6 +88,8 @@ export class Table {
     this.come.push(...events);
   }
 
+  /** Asks the worker what would help most now. The answer comes to `aim`. */
+  ask(): void { this.aim = undefined; this.thread.postMessage({ t: 'advise', seat: this.seat }); }
   /** Something this player does. The number comes back with a refusal. */
   act(...parts: Part[]): number { const n = this.n++; this.queue.push({ seat: this.seat, n, parts }); return n; }
   /** Starts the clock, or stops it. The speed is in the state, so it is an act like any other. */

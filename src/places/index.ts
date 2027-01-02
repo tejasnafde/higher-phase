@@ -17,7 +17,8 @@ import { addAuto, addNamed, readSettings } from '../ui/saves';
 import { moveFocus } from '../ui/vnode';
 import * as say from './lines';
 import './places.css';
-import { monthsOf, pageOf, type Page, type View, yearOf } from './screen';
+import { monthsOf, pageOf, wordsFor, type Page, type View, yearOf } from './screen';
+import type { Aim } from './aims';
 import { KEY, Table, type Thread, type Watch } from './table';
 import type { VNode } from './page';
 
@@ -89,7 +90,7 @@ export async function openPlaces(deps: Deps, start: Start): Promise<Places> {
     out.focus();
   }
 
-  const view: View = { on: 'goal', menu: false, running: false, pace: 0, over: mine, word: null, size: settings.size ?? 1, still: settings.stillness ?? false };
+  const view: View = { on: 'goal', menu: false, running: false, pace: 0, over: mine, word: null, aim: null, size: settings.size ?? 1, still: settings.stillness ?? false };
   let dirty = true, word = 0, page: Page | null = null, shown: VNode | null = null, round = -1, saved = -1, device = '', wasRunning = false;
   const inform = (text: string): void => { view.word = text; word = WORD; dirty = true; };
 
@@ -113,9 +114,35 @@ export async function openPlaces(deps: Deps, start: Start): Promise<Places> {
     const { to } = map!.eye, far = ({ site: { origin: o, wide, deep } }: PlaceMap['places'][number]): number => Math.hypot(Math.max(o.x - to.x, 0, to.x - o.x - wide), Math.max(o.z - to.z, 0, to.z - o.z - deep));
     return CALLED[map!.places.reduce((a, b) => (far(b) < far(a) ? b : a)).ground.id];
   }
+  // ---- What is worth doing first. The pin stands where it is, or half way along a line.
+  const pin = Object.assign(document.createElement('div'), { className: 'pin' }), spot = { x: 0, y: 0, z: 0 }, on: [number, number] = [0, 0];
+  let asked = -1, tried = -1;
+  /** Where an aim is, in metres of the country sheet, and how long its line is. */
+  function whereOf(a: Aim): { x: number; y: number; z: number; long: number } {
+    const p = map!.places.find((o) => o.ground.id === IDS[a.kind === 'machines' ? mine : a.at])!, of = (n: number): { x: number; z: number } => p.quarters.find((q) => q.q === n)!.at;
+    const from = of(a.quarter), to = of(a.other ?? a.quarter), x = (from.x + to.x) / 2, z = (from.z + to.z) / 2;
+    return { x: p.site.origin.x + x, y: p.high(x, z), z: p.site.origin.z + z, long: Math.hypot(to.x - from.x, to.z - from.z) };
+  }
+  function show(now = false): void { const w = whereOf(view.aim!.is); map!.eye.look({ x: w.x, z: w.z }, Math.max(9000, w.long * 2.4), 0, 0, now); }
+  function offer(a: Aim): void {
+    view.aim = { is: a, stage: 'open', seen: true };
+    Object.assign(spot, whereOf(a));
+    pin.textContent = say.AIMS[a.kind].pin(wordsFor(table!.state, mine, a));
+    dirty = true;
+  }
+  /** Keeps the pin over its spot, and off the strips and the card. */
+  function place(): void {
+    const a = view.aim, seen = a !== null && map!.onPicture(spot.x, spot.y, spot.z, on) && on[0] > 40 && on[0] < innerWidth - 40 && on[1] > innerHeight * 0.16 && on[1] < innerHeight * 0.88;
+    pin.hidden = !seen || a.stage !== 'open' || view.menu || view.running;
+    if (!pin.hidden) pin.style.transform = `translate(${Math.round(on[0])}px, ${Math.round(on[1])}px) translate(-50%, -100%)`;
+    if (a && a.seen !== seen) { a.seen = seen; dirty = true; }
+  }
   const does: Parameters<typeof pageOf>[3] = {
     menu(open) { view.menu = open; view.on = open ? 'resume' : 'menu'; if (open) { wasRunning = table!.running; if (wasRunning) table!.run(false); } else if (wasRunning) table!.run(true); },
-    run(on) { table!.run(on); audio.play(on ? 'stamp' : 'back'); },
+    aim() { tried = table!.act(...view.aim!.is.parts); audio.play('stamp'); },
+    show() { show(); },
+    later() { view.aim = null; view.on = 'goal'; },
+    run(on) { if (on) view.aim = null; table!.run(on); audio.play(on ? 'stamp' : 'back'); },
     pace(n) { view.pace = n; table!.run(table!.running, n); },
     go(at) { go(at); },
     save() { const ok = put(false); does.menu(false); inform(ok ? say.SAVED : say.NO_ROOM); },
@@ -160,7 +187,7 @@ export async function openPlaces(deps: Deps, start: Start): Promise<Places> {
       case 'confirm': pressed(view.on); return;
       case 'back': case 'menu': does.menu(!view.menu); dirty = true; return;
       case 'changeScale': if (!view.menu) eye.zoom(i.by > 0 ? 0.45 : 2.2); return;
-      case 'pause': case 'ready': if (!view.menu) pressed(table!.running ? 'stop' : 'goal'); return;
+      case 'pause': case 'ready': if (!view.menu) { if (table!.running) pressed('stop'); else { view.aim = null; does.run(true); dirty = true; } } return;
       case 'speed': if (!view.menu) pressed(`pace:${Math.max(0, Math.min(2, view.pace + i.by))}`); return;
     }
   }
@@ -170,6 +197,7 @@ export async function openPlaces(deps: Deps, start: Start): Promise<Places> {
     // What was lit has gone: then the one thing this screen is for is lit.
     if (!page.sheet.cells.some((c) => c.id === view.on)) { view.on = (page.sheet.cells.find((c) => c.id === 'goal' || c.id === 'stop') ?? page.sheet.cells[0])?.id ?? null; page = pageOf(table!.state, mine, view, does); }
     patch(host, 0, shown, page.root);
+    if (!shown) host.append(pin);
     shown = page.root;
     dirty = false;
   }
@@ -187,8 +215,15 @@ export async function openPlaces(deps: Deps, start: Start): Promise<Places> {
     if (table.broken) throw table.broken;
     // A new game first opens its first round, so that there is something to look at.
     while (table.state.next !== 'play') { table.update(1); await new Promise((done) => setTimeout(done, 15)); }
+    if (table.state.tick === 0) table.ask();
     map.tell(table.state, CALLED);
+    // What is worth doing is worked out while the map is made ready, and the game opens on it.
+    if (table.state.tick === 0) {
+      asked = table.state.round;
+      while (table.aim === undefined && !table.broken) await new Promise((done) => setTimeout(done, 30));
+    }
     go(mine, true);
+    if (table.aim) { offer(table.aim); show(true); }
     map.draw(0);
     deps.begun(seat, seed, canvas);
     table.retell();
@@ -216,6 +251,12 @@ export async function openPlaces(deps: Deps, start: Start): Promise<Places> {
         dirty = true;
       }
       if (table.state.next === 'play' && table.settled && table.state.round !== saved) { saved = table.state.round; if (settings.autosave !== 'off' && (settings.autosave !== 'year' || saved % 4 === 0)) { played = table.turn; inform(put(true) ? say.SAVED : say.NO_ROOM); } }
+      for (const e of events) if (e.type === 'refused' && e.seat === mine) { inform(say.REFUSED(e.reason)); if (e.n === tried) tried = -1; }
+      // The map shows at once what has been ordered.
+      if (table.acted) { table.acted = false; map.tell(table.state, CALLED); if (tried >= 0 && view.aim) { view.aim.stage = 'done'; tried = -1; } dirty = true; }
+      if (table.state.next === 'play' && table.state.tick === 0 && table.settled && !table.running && asked !== table.state.round) { asked = table.state.round; table.ask(); }
+      if (asked === table.state.round && table.aim) { if (!table.running && !view.aim) offer(table.aim); table.aim = null; }
+      place();
       if (word > 0 && (word -= dt) <= 0) { view.word = null; dirty = true; }
       const here = over();
       if (here !== view.over || view.running !== table.running) { view.over = here; view.running = table.running; dirty = true; }

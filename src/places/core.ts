@@ -4,6 +4,7 @@ import { type Act, type Campaign, createCampaign, type EngineEvent, grainForMumb
 import { PLACES, type PlaceId, readGround } from '../ground/real';
 import { NO_PROBE, type Probe } from '../shared/probe';
 import { playTurn, type TurnInputOf, type TurnResultOf } from '../shared/turns';
+import { advise, type Aim } from './aims';
 import { thinker } from './bots';
 
 export type TurnIn = TurnInputOf<Act, Act>;
@@ -17,13 +18,16 @@ export interface Opening { seed: number; seats: readonly Player[]; grounds: Read
 export type ToCore =
   /** Opens a game and plays what was played of it. With a hash, the end must match it. */
   | { t: 'open'; opening: Opening; log: readonly Logged[]; turns: number; hash: number | null }
-  | { t: 'play'; turn: TurnIn };
+  | { t: 'play'; turn: TurnIn }
+  /** What would help most now. The game itself is not touched. */
+  | { t: 'advise'; seat: number };
 /** Runs of cells by the number of their first. */
 export type Cells = [from: number, cells: Int32Array][];
 export type FromCore =
   | { t: 'up' }
   | { t: 'opened'; cells: Cells }
   | { t: 'played'; result: TurnOut; cells: Cells }
+  | { t: 'advised'; round: number; aim: Aim | null }
   | { t: 'failed'; error: unknown };
 
 export function worldOf({ seats, grounds }: Opening): WorldData {
@@ -31,6 +35,8 @@ export function worldOf({ seats, grounds }: Opening): WorldData {
   return { ...world, seats: world.seats.map((s, i) => ({ ...s, control: seats[i] ?? 'bot' })) };
 }
 
+/** Rounds of a game: four years. */
+export const ROUNDS = 16;
 /** Cells in one run. Most of the block is empty in a world of four regions, so most runs never travel. */
 const RUN = 4096;
 function changes(was: Int32Array, now: Int32Array): Cells {
@@ -45,19 +51,25 @@ function changes(was: Int32Array, now: Int32Array): Cells {
 }
 
 export function createCore(post: (m: FromCore) => void, probe: Probe = NO_PROBE): (m: ToCore) => void {
-  let sim: Campaign | null = null, sent = new Int32Array(0) as Int32Array;
+  let sim: Campaign | null = null, trial: (() => Campaign) | null = null, sent = new Int32Array(0) as Int32Array;
   post({ t: 'up' });
   return (m) => {
     try {
       if (m.t === 'open') {
         const world = worldOf(m.opening);
         sim = createCampaign(world, m.opening.seed, thinker(world), probe);
+        // A second game of the same world, to try things in. Made when it is first asked for.
+        const { seed } = m.opening;
+        let second: Campaign | null = null;
+        trial = () => (second ??= createCampaign(world, seed, thinker(world)));
         // The page's mirror begins as this one does.
         sent = lookAt(world).block.cells;
         let next = 0;
         for (let turn = 0; turn < m.turns; turn += 1) { const here = m.log[next]?.turn === turn ? m.log[next++] : undefined; sim.step(here?.acts ?? [], here?.bots ?? []); }
         if (m.hash !== null && sim.hash() !== m.hash) throw new Error('this save was played by other rules');
         post({ t: 'opened', cells: changes(sent, sim.cells) });
+      } else if (m.t === 'advise') {
+        if (sim && trial) post({ t: 'advised', round: sim.state.round, aim: advise(sim, trial(), m.seat, ROUNDS) });
       } else if (sim) {
         const result = playTurn(sim, m.turn);
         post({ t: 'played', result, cells: changes(sent, sim.cells) });

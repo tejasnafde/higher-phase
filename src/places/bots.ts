@@ -50,7 +50,8 @@ export function botParts(s: State, at: string, round: number): Part[] {
     if (round > 2 && s.place(at).trust >= 400) parts.push({ type: 'run', at, kind: MACHINES, run: 'more' });
   }
   const spare = maker ? s.stock(at, PARTS) - 1.2e6 : 0;
-  if (round > 1 && round < 14 && spare > 3e5) for (const [to, share] of [['Mumbai', 0.7], ['Malwa', 0.3]] as const) parts.push({ type: 'send', good: PARTS, from: at, to, kg: Math.floor(spare * share) });
+  // Everybody's building waits for machines. Each place gets some, by its people, but the junction never so little that nothing opens there.
+  if (round < 14 && spare > 3e5) for (const [to, share] of [['Mumbai', 0.55], ['Malwa', 0.3], ['Rewari', 0.15]] as const) parts.push({ type: 'send', good: PARTS, from: at, to, kg: Math.floor(spare * share) });
   if (round === 0 && at !== 'Rewari') build(BUILDERS, big ? 10 : 4, most(BUILDERS));
   if (round < LAST) {
     if (lines(WORKSHOPS) === 0) build(WORKSHOPS, people > 5e6 ? 3 : 1, most(BUILDERS));
