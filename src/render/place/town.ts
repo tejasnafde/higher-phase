@@ -44,7 +44,7 @@ void main() {
     float clear_ = textureLod(uClear, p / uGrid.xy, 0.0).r;
     float ground = highAt(p), away = length(vec3(p.x, ground, p.y) - uEye);
     float grow = smoothstep(uGrow.x, uGrow.y, away);
-    if (kind.r + ragged(p) * 0.8 > 0.5 && shore < -max(size.x, size.y) * 0.5 - 6.0 && clear_ < 0.5 && grow > 0.0) {
+    if (max(kind.r, grownAt(p)) + ragged(p) * 0.8 > 0.5 && shore < -max(size.x, size.y) * 0.5 - 6.0 && clear_ < 0.5 && grow > 0.0) {
       int paint = int(b.w), house = box;
       float foot = 0.0;
 #ifdef SMALL

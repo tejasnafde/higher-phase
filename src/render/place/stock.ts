@@ -7,6 +7,7 @@ import { builtKey } from '../models/built';
 import type { Plume } from '../models/campaign';
 import { modelOf, type ModelKey } from '../registry';
 import { Solid } from '../solid';
+import type { Yard } from './yards';
 import { CELL_METRES } from '../../ground/real';
 
 const RED = '#a3121a', CREAM = '#e6dcc2', CONCRETE = '#b8ae9c', BRICK = '#a5674c', STEEL = '#767b80', TEAL = '#3b625d', OCHRE = '#c88a3a', DARK = '#3a3633', WATER = '#3f6f78', GREEN = '#7c8a4a', PALE = '#d4cab6', COAL = '#2b2a2b', OXIDE = '#7c4236', COPPER = '#5f8f7c';
@@ -19,6 +20,8 @@ interface Look {
   draw?(g: Solid): void;
   /** What its yard is paved with. */
   yard: string;
+  /** The yards of a site that has several: west, north, across and deep, in quarters of a cell from its corner. Without them the whole site is one yard. */
+  yards?: readonly (readonly [west: number, north: number, across: number, deep: number])[];
   plumes?: readonly Plume[];
 }
 const smoke = (x: number, y: number, z: number, size = 26, ink: readonly [number, number, number] = [0.9, 0.88, 0.84]): Plume => ({ x, y, z, size, rise: 7, thick: 0.5, life: 14, many: 7, ink });
@@ -60,10 +63,11 @@ const heap = (g: Solid, x: number, z: number, r: number, h: number, colour: stri
 const LOOKS: Readonly<Record<string, Look>> = {
   'farm machinery': { yard: '#b59f78', parts: [...many('rail.goodsShed', [[-58, -62], [40, -62]], 0, 1.3), ...many('machine.combine', grid(3, 2, 58, 62, 4, 40), 20, 4.2), ...many('machine.parkedTrolley', [[-98, 20], [-98, 62]], 0, 3.2)] },
   'grain stores': { yard: '#b3a78f', parts: [[whole('railhead'), 0, -46, 0, 0.6], [whole('coveredStore'), -52, 66, 0, 0.55], [whole('coveredStore'), 58, 66, 0, 0.55]] },
-  kitchens: { yard: '#8d9a5c', parts: [...many(whole('commonKitchen'), [[-185, -155], [185, -155], [0, 165]], 0, 1.5), ...many(whole('canteen'), [[0, -190], [-250, 150], [250, 150], [-120, 20], [130, 15]], 0, 1.2)], plumes: [smoke(-58, 51, -248, 24, [0.96, 0.96, 0.95]), smoke(126, 51, 72, 24, [0.96, 0.96, 0.95])] },
-  'water and sewers': { yard: '#93a063', parts: [['mark.waterTank', 84, -76, 0, 2.2]], draw: (g) => { for (const [x, z] of [[-66, -58], [14, -58], [-66, 30], [14, 30]] as const) { g.paint(CONCRETE, 'concrete').lathe(x, 0, z, [[34, 0], [34, 5], [31, 5], [31, 3.4]], 26).paint(WATER, 'enamel').lathe(x, 3.4, z, [[31, 0], [0, 0.02]], 26).paint(OCHRE, 'enamel').beam([x - 31, 5.6, z], [x + 31, 5.6, z], 2.2, 0.8); } for (let i = 0; i < 4; i += 1) g.paint(CONCRETE, 'concrete').box(-96 + i * 44, 0, 82, -58 + i * 44, 4, 112).paint(WATER, 'enamel').box(-93 + i * 44, 4, 85, -61 + i * 44, 4.1, 109, 'dnsew'); slab(g, 90, 20, 34, 60, 12, CREAM, CONCRETE, TEAL); } },
-  clinics: { yard: '#9aa266', parts: many('civic.clinic', [[-160, 130], [-40, 160], [150, 140]], 0, 1.6), draw: (g) => { slab(g, 0, -40, 250, 30, 44, CREAM, PALE, RED); slab(g, 0, -120, 34, 130, 32, CREAM, PALE, RED); slab(g, 0, 20, 74, 90, 11, PALE, CREAM); g.paint(PALE, 'concrete').lathe(150, 0, -130, [[30, 0], [30, 1], [0, 1.1]], 24).paint(RED, 'enamel').box(146, 1.2, -148, 154, 1.5, -112).box(132, 1.2, -134, 168, 1.5, -126); } },
-  'schools and creches': { yard: '#8f9a58', parts: [...many('civic.school', [[-330, -230], [-150, -230], [30, -230]], 0, 2.1), ...many(whole('creche'), [[-340, 180], [-140, 220]], 0, 2)], draw: (g) => { g.paint('#b06a4e', 'paving').lathe(270, 0.4, 130, [[150, 0], [0, 0.1]], 40).paint(GREEN, 'grass').lathe(270, 0.8, 130, [[116, 0], [0, 0.1]], 40); g.paint(CREAM, 'windows').box(190, 0, -330, 400, 24, -270).paint(RED, 'enamel').box(188, 20, -332, 402, 24.6, -268, 'd'); } },
+  // A site of these is a neighbourhood and no park: each house has its own paved yard, and the town goes on between them.
+  kitchens: { yard: '#b3a58b', yards: [[1, 1, 3, 3], [8, 2, 3, 3], [5, 8, 3, 3], [5, 1, 2, 2], [1, 6, 2, 2], [5, 5, 2, 2], [9, 8, 2, 2], [1, 10, 2, 2]], parts: [...many(whole('commonKitchen'), [[-218.75, -218.75], [218.75, -156.25], [31.25, 218.75]], 0, 0.94), ...many(whole('canteen'), [[0, -250], [-250, 62.5], [0, 0], [250, 187.5], [-250, 312.5]], 0, 1.2)], plumes: [[-218.75, -218.75], [218.75, -156.25], [31.25, 218.75]].map(([x, z]) => smoke(x! + 80, 32, z! - 58, 20, [0.96, 0.96, 0.95])) },
+  'water and sewers': { yard: '#a6a084', parts: [['mark.waterTank', 84, -76, 0, 2.2]], draw: (g) => { for (const [x, z] of [[-66, -58], [14, -58], [-66, 30], [14, 30]] as const) { g.paint(CONCRETE, 'concrete').lathe(x, 0, z, [[34, 0], [34, 5], [31, 5], [31, 3.4]], 26).paint(WATER, 'enamel').lathe(x, 3.4, z, [[31, 0], [0, 0.02]], 26).paint(OCHRE, 'enamel').beam([x - 31, 5.6, z], [x + 31, 5.6, z], 2.2, 0.8); } for (let i = 0; i < 4; i += 1) g.paint(CONCRETE, 'concrete').box(-96 + i * 44, 0, 82, -58 + i * 44, 4, 112).paint(WATER, 'enamel').box(-93 + i * 44, 4, 85, -61 + i * 44, 4.1, 109, 'dnsew'); slab(g, 90, 20, 34, 60, 12, CREAM, CONCRETE, TEAL); } },
+  clinics: { yard: '#b9ad95', yards: [[1, 1, 6, 4], [0, 6, 2, 1], [3, 6, 2, 1], [6, 6, 2, 1]], parts: many('civic.clinic', [[-187.5, 156.25], [0, 156.25], [187.5, 156.25]], 0, 1.35), draw: (g) => { slab(g, 0, -40, 250, 30, 44, CREAM, PALE, RED); slab(g, 0, -120, 34, 130, 32, CREAM, PALE, RED); slab(g, 0, 20, 74, 90, 11, PALE, CREAM); g.paint(PALE, 'concrete').lathe(150, 0, -130, [[30, 0], [30, 1], [0, 1.1]], 24).paint(RED, 'enamel').box(146, 1.2, -148, 154, 1.5, -112).box(132, 1.2, -134, 168, 1.5, -126); } },
+  'schools and creches': { yard: '#b7a88c', yards: [[1, 1, 2, 2], [5, 2, 2, 2], [2, 8, 2, 2], [6, 9, 2, 2], [7, 5, 2, 2], [11, 0, 4, 2], [10, 6, 5, 5]], parts: [...many('civic.school', [[-375, -250], [-125, -187.5], [-312.5, 187.5]], 0, 1.9), ...many(whole('creche'), [[-62.5, 250], [0, 0]], 0, 1.25)], draw: (g) => { g.paint('#b06a4e', 'paving').lathe(281, 0.6, 156, [[148, 0], [0, 0.1]], 40).paint(GREEN, 'grass').lathe(281, 1, 156, [[112, 0], [0, 0.1]], 40); g.paint(CREAM, 'windows').box(207, 0, -342, 417, 24, -282).paint(RED, 'enamel').box(205, 20, -344, 419, 24.6, -280, 'd'); } },
   'cloth and household': { yard: '#ab9a80', parts: [...many('port.mill', [[-120, -50], [70, -50]], 0, 1.7), ['port.stack', 196, 44, 0, 1.6]], draw: (g) => { for (let i = 0; i < 9; i += 1) g.paint([RED, OCHRE, TEAL, CREAM][i % 4]!, 'tarp').quad([-200 + i * 40, 2, 104], [-176 + i * 40, 2, 104], [-176 + i * 40, 15, 80], [-200 + i * 40, 15, 80]); }, plumes: [smoke(196, 70, 44, 22)] },
   'coal stations': { yard: '#8f877c', parts: [['power.coal', -40, -40, 0, 1.5]], draw: (g) => { heap(g, -210, 250, 80, 34, COAL); heap(g, -70, 265, 70, 28, COAL); cooling(g, 230, 180, 120); cooling(g, 70, 240, 104); }, plumes: [smoke(230, 120, 180, 90, [0.97, 0.97, 0.97]), smoke(70, 104, 240, 80, [0.97, 0.97, 0.97])] },
   'oil and gas stations': { yard: '#a39a88', draw: (g) => { for (const [x, z] of [[-150, -120], [-60, -120], [-150, -30]] as const) { g.paint(PALE, 'enamel').lathe(x, 6, z, [[0, 0], [24, 9], [34, 32], [24, 55], [0, 64]], 18); for (const a of [0, 1, 2, 3, 4, 5]) g.paint(STEEL, 'enamel').bar([x + Math.cos(a) * 31, 0, z + Math.sin(a) * 31], [x + Math.cos(a) * 31, 34, z + Math.sin(a) * 31], 1.3, 5); } for (const x of [60, 120, 180]) { shed(g, x, 30, 46, 110, 22, TEAL, STEEL, 5); stack(g, x, -60, 78, 7); } tank(g, -120, 130, 44, 24, CREAM, 6); tank(g, -10, 130, 44, 24, CREAM, 6); }, plumes: [smoke(60, 78, -60, 20), smoke(120, 78, -60, 20), smoke(180, 78, -60, 20)] },
@@ -81,7 +85,7 @@ const LOOKS: Readonly<Record<string, Look>> = {
   'parts and repair': { yard: '#a8997f', parts: [[whole('jig'), 0, -60, 0, 1.15], ...many('works.sawHall', grid(5, 1, 24.2, 0, -30, 52), 0, 1), ['works.lorrySteel', 72, 50, 30, 3]] },
   'plain chips': { yard: '#b2ab9a', parts: [['heavy.fab', 0, 0, 0, 1.35]] },
   'fine chips': { yard: '#b2ab9a', parts: [['heavy.fab', -60, -120, 0, 1.6]], draw: (g) => { for (const x of [-220, -80, 60]) { g.paint('#e9e5da', 'enamel').box(x - 62, 0, 120, x + 62, 40, 290).paint(TEAL, 'panes').box(x - 62.5, 27, 119.5, x + 62.5, 34, 290.5, 'ud'); } for (let i = 0; i < 6; i += 1) tank(g, 200 + (i % 2) * 44, 130 + Math.floor(i / 2) * 50, 15, 44, '#eef0ec', 5); } },
-  medicine: { yard: '#9aa26b', draw: (g) => { slab(g, -20, -60, 170, 46, 20, '#efe8d8', PALE, TEAL); slab(g, -60, 30, 60, 60, 13, '#efe8d8', PALE, TEAL); for (let i = 0; i < 6; i += 1) tank(g, 20 + (i % 3) * 28, 20 + Math.floor(i / 3) * 34, 10, 26, '#c9d2cf', 7); g.paint(TEAL, 'enamel').box(-30, 21.5, -74, -18, 24, -38).box(-42, 21.5, -62, -6, 24, -50); } },
+  medicine: { yard: '#aea78d', draw: (g) => { slab(g, -20, -60, 170, 46, 20, '#efe8d8', PALE, TEAL); slab(g, -60, 30, 60, 60, 13, '#efe8d8', PALE, TEAL); for (let i = 0; i < 6; i += 1) tank(g, 20 + (i % 3) * 28, 20 + Math.floor(i / 3) * 34, 10, 26, '#c9d2cf', 7); g.paint(TEAL, 'enamel').box(-30, 21.5, -74, -18, 24, -38).box(-42, 21.5, -62, -6, 24, -50); } },
   'rail shops': { yard: '#96897a', parts: [['heavy.repair', -90, 0, 0, 1.45], ['rail.engineShed', 130, -40, 0, 1.7], ...many('rail.loco', [[110, 70], [170, 70]], 90, 2.2)] },
   ports: { yard: '#a89f8f', parts: [...many('heavy.quay', [[-380, -60], [-130, -60], [120, -60], [370, -60]], 0, 1.24), ...many('heavy.quayCrane', [[-300, 120], [-60, 120], [180, 120], [400, 120]], 0, 1.3), ['heavy.boxShip', 60, 214, 90, 1.7], ...many('port.shed', [[-400, -200], [-200, -200], [0, -200], [200, -200], [400, -200]], 0, 1.5)] },
   'computing halls': { yard: '#9c9a90', draw: (g) => { for (const z of [-60, 30]) { g.paint('#4f555a', 'enamel').box(-95, 0, z - 32, 80, 17, z + 32).paint(RED, 'enamel').box(-95.4, 12.4, z - 32.4, 80.4, 14.2, z + 32.4, 'ud'); for (let i = 0; i < 12; i += 1) g.paint('#c5c7c3', 'enamel').lathe(-84 + (i % 6) * 30, 17, z - 15 + Math.floor(i / 6) * 30, [[10, 0], [10, 5], [7, 5], [6, 2.4], [0, 2.4]], 12); } for (let i = 0; i < 6; i += 1) g.paint(STEEL, 'enamel').box(90, 0, -80 + i * 26, 108, 9, -62 + i * 26); } },
@@ -93,7 +97,7 @@ const LOOKS: Readonly<Record<string, Look>> = {
   'technical workshops': { yard: '#a79a80', parts: [[whole('schoolWorkshop'), -160, 0, 0, 1.9], [whole('schoolWorkshop'), 170, 0, 0, 1.9]], draw: (g) => { g.paint(CREAM, 'concrete').box(-10, 0, -60, 10, 62, -40).paint(RED, 'enamel').within(0, 54, -39.4, 0, (s) => { for (let i = 0; i < 8; i += 1) s.within(0, 0, 0, 0, (k) => k.box(-2, 6, 0, 2, 10.5, 1), 0, i * 45); s.lathe(0, 0, 0, [[8, 0], [8, 1.2], [0, 1.2]], 18); }, 0); } },
   builders: { yard: '#a98f6c', parts: [['site.crane', -60, -50, 20, 1.2], ['site.crane', 56, -20, 140, 1.2], ...many('site.masonry', grid(4, 2, 34, 30, -10, 70), 0, 2.6)], draw: (g) => { shed(g, 70, 84, 80, 30, 9, OCHRE, STEEL, 3); } },
   'offices, shops and all other work': { yard: '#a79c89', draw: (g) => { slab(g, -40, -50, 54, 24, 76, PALE, CREAM, RED); slab(g, 46, -40, 84, 22, 40, CREAM, PALE, TEAL); g.paint(CREAM, 'panes').box(-90, 0, 24, 90, 8, 76, 'ud').paint(CONCRETE, 'concrete').box(-94, 8, 20, 94, 10, 80); for (let i = 0; i < 6; i += 1) g.paint(i % 2 ? RED : OCHRE, 'tarp').quad([-88 + i * 30, 5, 86], [-62 + i * 30, 5, 86], [-62 + i * 30, 8, 77], [-88 + i * 30, 8, 77]); } },
-  homes: { yard: '#8f9a5c', parts: [...many('home.walkupSouth', [[-58, -66], [58, -66], [-58, 58]], 0, 1.6), ...many('home.panel', [[58, 64]], 0, 1.6), ...many('tree.neem', [[0, -4], [-104, -4], [102, 0]], 0, 1.5)] },
+  homes: { yard: '#a99c82', parts: [...many('home.walkupNorth', [[-76, -84], [2, -84], [-76, 28], [80, 28]], 0, 1.5), ...many('home.walkupSouth', [[80, -84], [-76, -28], [2, 28]], 0, 1.6), ...many('home.panel', [[2, -28], [80, -28], [-40, 86], [42, 86]], 0, 1.35), ...many('tree.neem', [[-38, -56], [42, -56], [-38, 2], [42, 2], [-88, 60], [4, 58], [90, 62]], 0, 1.3)] },
 };
 /** Kinds of the engine that stand on cells, and homes, which are 40. */
 export const HOME_KIND = 40;
@@ -101,7 +105,7 @@ export const nameOfKind = (kind: number): string => (kind === HOME_KIND ? 'homes
 export const cellsOf = (kind: number): readonly [number, number] => (kind === HOME_KIND ? OTHER[HOME_KIND] : KINDS[kind]!).cells;
 
 /** One complex as one mesh: `position`, `normal`, `tone` (paint by its root, and what it is made of) and how open it is to the sky. */
-export interface Shape { geometry: BufferGeometry; /** The same without what is too small to be seen from far off. */ far: BufferGeometry; plumes: readonly Plume[]; wide: number; deep: number; high: number }
+export interface Shape { geometry: BufferGeometry; /** The same without what is too small to be seen from far off. */ far: BufferGeometry; plumes: readonly Plume[]; wide: number; deep: number; high: number; /** What it takes of its site, from its middle. Between several yards the town goes on. */ yards: readonly Yard[] }
 const made = new Map<string, Shape>();
 /** Everything this many metres off is drawn in the form that its model keeps for there. */
 const FROM = 950;
@@ -111,19 +115,25 @@ export function shapeOf(kind: number): Shape {
   if (known) return known;
   const look = LOOKS[name], [w, d] = cellsOf(kind), wide = w * CELL_METRES, deep = d * CELL_METRES;
   if (!look) throw new Error(`no shape for ${name}`);
-  const own = new Solid().grounded(5), m = 7;
-  own.paint(look.yard, 'paving').box(-wide / 2 + m, 0, -deep / 2 + m, wide / 2 - m, 0.5, deep / 2 - m, 'd');
-  // A wall round it with a gate to the south, so that it reads as one thing among houses.
-  own.paint(CREAM, 'plaster').box(-wide / 2 + m, 0, -deep / 2 + m, wide / 2 - m, 2.6, -deep / 2 + m + 1.4).box(-wide / 2 + m, 0, -deep / 2 + m, -wide / 2 + m + 1.4, 2.6, deep / 2 - m).box(wide / 2 - m - 1.4, 0, -deep / 2 + m, wide / 2 - m, 2.6, deep / 2 - m).box(-wide / 2 + m, 0, deep / 2 - m - 1.4, -14, 2.6, deep / 2 - m).box(14, 0, deep / 2 - m - 1.4, wide / 2 - m, 2.6, deep / 2 - m);
+  const own = new Solid().grounded(5), part = CELL_METRES / 4;
+  const yards: readonly Yard[] = look.yards?.map(([x, z, a, b]) => ({ x0: x * part - wide / 2, z0: z * part - deep / 2, x1: (x + a) * part - wide / 2, z1: (z + b) * part - deep / 2 })) ?? [{ x0: -wide / 2, z0: -deep / 2, x1: wide / 2, z1: deep / 2 }];
+  for (const y of yards) {
+    const m = look.yards ? 4 : 7, x0 = y.x0 + m, z0 = y.z0 + m, x1 = y.x1 - m, z1 = y.z1 - m, mid = (x0 + x1) / 2;
+    own.paint(look.yard, 'paving').box(x0, 0, z0, x1, 0.5, z1, 'd');
+    // A wall round it with a gate to the south, so that it reads as one thing among houses.
+    own.paint(CREAM, 'plaster').box(x0, 0, z0, x1, 2.6, z0 + 1.4).box(x0, 0, z0, x0 + 1.4, 2.6, z1).box(x1 - 1.4, 0, z0, x1, 2.6, z1).box(x0, 0, z1 - 1.4, mid - 14, 2.6, z1).box(mid + 14, 0, z1 - 1.4, x1, 2.6, z1);
+  }
   look.draw?.(own);
   const parts: { g: BufferGeometry; m: Matrix4 }[] = [{ g: own.build(), m: new Matrix4() }];
-  for (const [key, x, z, turn = 0, size = 1] of look.parts ?? []) {
+  // Trees in the corners of each small yard; a whole yard has them painted along its wall.
+  const shade: Part[] = look.yards ? yards.flatMap(({ x0, z0, x1, z1 }) => many('tree.neem', [[x0 + 15, z0 + 15], [x1 - 15, z0 + 17], [x0 + 16, z1 - 15], [x1 - 15, z1 - 16]], 0, 1.3)) : [];
+  for (const [key, x, z, turn = 0, size = 1] of [...(look.parts ?? []), ...shade]) {
     const { lods } = modelOf(key), lod = lods.find((l) => l.until >= FROM) ?? lods.at(-1)!;
     parts.push({ g: lod.geometry, m: new Matrix4().makeTranslation(x, 0.4, z).multiply(new Matrix4().makeRotationY((-turn * Math.PI) / 180)).multiply(new Matrix4().makeScale(size, size, size)) });
   }
   const geometry = joined(parts);
   geometry.computeBoundingBox();
-  const shape = { geometry, far: coarse(geometry, Math.max(wide, deep)), plumes: look.plumes ?? [], wide, deep, high: geometry.boundingBox!.max.y };
+  const shape = { geometry, far: coarse(geometry, look.yards ? Math.max(...yards.map((y) => y.x1 - y.x0)) * 1.7 : Math.max(wide, deep)), plumes: look.plumes ?? [], wide, deep, high: geometry.boundingBox!.max.y, yards };
   made.set(name, shape);
   return shape;
 }

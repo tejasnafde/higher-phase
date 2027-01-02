@@ -23,6 +23,7 @@ struct Spot {
   float ward;     // from nought to one and the same for the ten or so blocks of a ward, which were built together
   float seed;     // from nought to one, its own for every block
   float other;    // and another
+  vec2 grown;     // from nought to one: how much of an old town it is, and how much of a colony that nobody laid out
 };`;
 
 export interface Kit {
@@ -47,8 +48,10 @@ export const PLAIN: Kit = {
   choose: /* glsl */ `
 int standsHere(Spot s) {
   float crowd = s.people * uTowns.w, a = s.seed, b = s.other, w = b < 0.14 ? a : s.ward;
-  if (crowd > 45.0 && fract(a * 31.7) + (s.hood - 0.5) * 0.25 > 0.975) return -1;
+  if (crowd > 45.0 && max(s.grown.x, s.grown.y) < 0.4 && fract(a * 31.7) + (s.hood - 0.5) * 0.25 > 0.975) return -1;
   int t;
+  if (crowd > 26.0 && s.grown.x > 0.3 + a * 0.3) return (b < 0.46 ? ${at('courts')} : b < 0.8 ? ${at('lanes')} : ${at('centre')}) * 2 + int(a * 97.0) % 2;
+  if (crowd > 26.0 && s.grown.y > 0.3 + a * 0.3) return (b < 0.86 ? ${at('lanes')} : b < 0.95 ? ${at('courts')} : ${at('sheds')}) * 2 + int(a * 97.0) % 2;
   if (crowd < 26.0) t = ${at('village')};
   else if (s.hood + w * 0.16 < uTowns.z) t = ${at('sheds')};
   else if (s.hood + w * 0.16 > 1.0 - uTowns.x) t = ${at('lanes')};

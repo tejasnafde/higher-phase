@@ -116,7 +116,7 @@ function steer(dt: number): void {
 }
 function tell(): void {
   const g = map.hand?.ghost, d = map.hand?.drawn, name = (q: number | null): string => (q === null || !map.hand ? 'a new quarter' : sim.state.quarters(map.hand.at).find((x) => x.q === q)!.name);
-  const text = g ? `${offers[g.kind]?.name ?? 'homes'}: ${g.why ?? 'may stand'}\n${name(g.quarter)}, ${g.hectares} ha of field` : d ? `${d.way}: ${d.why ?? `${d.stops.map(name).join(', ')} to ${d.to === null ? '...' : name(d.to)}, ${(d.metres / 1000).toFixed(1)} km`}` : '';
+  const text = g ? `${offers[g.kind]?.name ?? 'homes'}: ${g.why ?? 'may stand'}${g.why ? '' : `\n${name(g.quarter)}, ${g.hectares} ha of field`}` : d ? `${d.way}: ${d.why ?? `${d.stops.map(name).join(', ')} to ${d.to === null ? '...' : name(d.to)}, ${(d.metres / 1000).toFixed(1)} km`}` : '';
   el('said').textContent = [`round ${sim.state.round}`, text, said].filter(Boolean).join('\n');
 }
 

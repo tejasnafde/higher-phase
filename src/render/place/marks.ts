@@ -4,7 +4,7 @@ import { CanvasTexture, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
 import { shapeOf } from './stock';
 import type { By } from './travel';
 
-const CELL = 64, SIGNS = ['foot', 'cycle', 'bus', 'train', 'figure', 'empty', 'cross', 'solid', 'round', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'min', 'min2', 'tail', 'tailUp', 'thing'] as const, MOST = 700;
+const CELL = 64, SIGNS = ['foot', 'cycle', 'bus', 'train', 'figure', 'empty', 'cross', 'solid', 'round', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'min', 'min2', 'tail', 'tailUp', 'packed', 'packedBus', 'percent', 'thing'] as const, MOST = 700;
 type Sign = (typeof SIGNS)[number];
 /** Ink and paper of the four classes, by travel.ts. Each differs in lightness too, and the minutes say the same in figures. */
 export const TRAVEL = [[], ['#2f6b3a', '#f6eed9'], ['#e0a02c', '#1b1a1c'], ['#a3121a', '#f6eed9'], ['#8d877c', '#efe6d0']] as const;
@@ -62,6 +62,15 @@ function sheet(): CanvasTexture {
   // From the front: the glass, two lamps and the wheels under it.
   put('bus', () => { g.fillRect(8, 5, 32, 34); g.fillRect(11, 38, 7, 6); g.fillRect(30, 38, 7, 6); g.fillRect(3.5, 14, 3, 10); g.fillRect(41.5, 14, 3, 10); g.fillStyle = '#000'; g.fillRect(12, 12, 24, 14); g.fillRect(15, 7.2, 18, 2.6); dot(14.5, 32.5, 2.6); dot(33.5, 32.5, 2.6); });
   put('train', () => { g.moveTo(10, 36); g.lineTo(10, 14); g.quadraticCurveTo(10, 4, 24, 4); g.quadraticCurveTo(38, 4, 38, 14); g.lineTo(38, 36); g.fill(); line(3.4, 14, 38, 8, 45); line(3.4, 34, 38, 40, 45); line(3, 11, 42, 37, 42); g.fillStyle = '#000'; g.fillRect(14, 13, 8.5, 11); g.fillRect(25.5, 13, 8.5, 11); dot(16.5, 30.5, 2.5); dot(31.5, 30.5, 2.5); });
+  // From the side, with heads in every window and two who hang on at the doors: more people than places.
+  const full = (bus: boolean): void => {
+    g.beginPath(); g.roundRect(6, 9, 36, 28, bus ? 7 : 3); g.fill();
+    if (bus) { dot(15, 39, 5); dot(33, 39, 5); } else { for (const x of [12, 19, 29, 36]) dot(x, 40, 3.2); line(2.6, 3, 45, 45, 45); }
+    g.fillStyle = '#000'; g.fillRect(9, 13, 30, 13); g.fillStyle = '#fff';
+    for (const x of [12.5, 20.2, 27.9, 35.6]) { dot(x, 18.6, 3.3); g.fillRect(x - 3.3, 22.6, 6.6, 4); }
+    dot(3.6, 15, 3.2); line(4, 3.6, 21, 3.2, 31); dot(44.4, 15, 3.2); line(4, 44.4, 21, 44.8, 31);
+  };
+  put('packed', () => full(false)); put('packedBus', () => full(true));
   const body = (): void => { g.beginPath(); g.arc(24, 9, 6, 0, 7); g.moveTo(14, 18); g.lineTo(34, 18); g.lineTo(34, 33); g.lineTo(30.5, 33); g.lineTo(30.5, 46); g.lineTo(17.5, 46); g.lineTo(17.5, 33); g.lineTo(14, 33); g.closePath(); };
   put('figure', () => { body(); g.fill(); });
   put('empty', () => { body(); g.lineWidth = 2.8; g.setLineDash([4, 4.6]); g.stroke(); });
@@ -72,6 +81,7 @@ function sheet(): CanvasTexture {
   put('tailUp', () => { g.moveTo(6, 48); g.lineTo(42, 48); g.lineTo(24, 22); g.fill(); });
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let d = 0; d < 10; d += 1) put(String(d) as Sign, () => { g.font = '700 46px "PT Sans Narrow", sans-serif'; g.fillText(String(d), 24, 26); });
+  put('percent', () => { g.font = '700 42px "PT Sans Narrow", sans-serif'; g.fillText('%', 24, 26); });
   // One word over two cells.
   for (const [s, x] of [['min', 1], ['min2', -47]] as const) put(s, () => { g.textAlign = 'left'; g.font = '700 40px "PT Sans Narrow", sans-serif'; g.fillText('min', x, 27); });
   const t = new CanvasTexture(c);
@@ -118,6 +128,15 @@ export class Marks {
     for (let i = 0; i < figures.length; i += 1) this.put(figures[i] as Sign, left + h * (1.28 + 0.48 * i), y, h * 0.94, h * 0.94, ink);
     const m = left + h * (1.12 + 0.48 * figures.length + 0.4);
     this.put('min', m, y + h * 0.05, h * 0.66, h * 0.66, ink); this.put('min2', m + h * 0.66 * 0.97, y + h * 0.05, h * 0.66, h * 0.66, ink);
+  }
+  static packedWide(percent: number, h: number): number { return h * (1.62 + 0.48 * String(percent).length + 0.62); }
+  /** On a line with more riders than places: a train or bus that is packed, and its riders for every hundred places. On plain paper, since the colours tell of minutes. */
+  packed(x: number, y: number, h: number, bus: boolean, percent: number): void {
+    const ink = '#1b1a1c', w = Marks.packedWide(percent, h), left = x - w / 2, e = Math.max(2, Math.round(h * 0.07)), figures = String(percent);
+    this.put('solid', x, y, w + e * 2, h * 1.16 + e * 2, ink); this.put('solid', x, y, w, h * 1.16, '#f6eed9');
+    this.put(bus ? 'packedBus' : 'packed', left + h * 0.72, y, h * 1.1, h * 1.1, ink);
+    for (let i = 0; i < figures.length; i += 1) this.put(figures[i] as Sign, left + h * (1.62 + 0.48 * i), y, h * 0.94, h * 0.94, ink);
+    this.put('percent', left + h * (1.66 + 0.48 * figures.length + 0.06), y, h * 0.86, h * 0.86, ink);
   }
   /** One who is on the way. */
   mover(x: number, y: number, h: number, of: number, by: By): void { const [paper, ink] = TRAVEL[of] as readonly [string, string]; this.put('round', x, y, h * 1.22, h * 1.22, '#1b1a1c'); this.put('round', x, y, h * 1.06, h * 1.06, paper); this.put(by, x, y, h * 0.66, h * 0.66, ink); }

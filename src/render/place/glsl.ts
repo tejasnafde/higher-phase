@@ -40,9 +40,27 @@ vec4 inked(vec3 c) { return vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)), 1.0); }
 export const STREETS = /* glsl */ `
 uniform vec4 uGrid;      // sides of the place in metres; cosine and sine of the way its streets run
 uniform vec4 uTowns;     // how many of its towns are lanes, towers and sheds; people on a hectare where towns grow high
-// Streets run by a grid that the land has bent.
-vec2 bent(vec2 q) { return vec2(sin(q.y * 0.00187 + 1.3) * 92.0 + sin(q.y * 0.00071 + q.x * 0.00042) * 150.0, sin(q.x * 0.00163 + 0.4) * 88.0 + sin(q.x * 0.00083 - q.y * 0.00037 + 2.0) * 140.0); }
-vec2 toStreets(vec2 p) { vec2 q = vec2(p.x * uGrid.z + p.y * uGrid.w, -p.x * uGrid.w + p.y * uGrid.z); return q + bent(q); }
+uniform vec4 uKnots[8];   // old towns and colonies: the middle, along the streets; one over the radius; 1 for old, -1 for a colony, 0 ends the list
+// How much a point belongs to an old town, and to a colony that nobody laid out.
+vec2 knotAt(vec2 q) {
+  vec2 k = vec2(0.0);
+  for (int i = 0; i < 8; i++) {
+    if (uKnots[i].w == 0.0) break;
+    vec2 d = (q - uKnots[i].xy) * uKnots[i].z;
+    float f = smoothstep(0.0, 0.7, 1.0 - dot(d, d));
+    k = max(k, uKnots[i].w > 0.0 ? vec2(f, 0.0) : vec2(0.0, f));
+  }
+  return k;
+}
+// Streets run by a grid that the land has bent. In an old town they wind, in a colony they are crooked. The same sums are in one.ts.
+vec2 bent(vec2 q) {
+  vec2 k = knotAt(q), b = vec2(sin(q.y * 0.00187 + 1.3) * 92.0 + sin(q.y * 0.00071 + q.x * 0.00042) * 150.0, sin(q.x * 0.00163 + 0.4) * 88.0 + sin(q.x * 0.00083 - q.y * 0.00037 + 2.0) * 140.0);
+  if (k.x > 0.0) b += k.x * vec2(sin(q.y * 0.0098 + 0.7) * 27.0 + sin(q.y * 0.021 + q.x * 0.004) * 6.0, sin(q.x * 0.0107 + 2.1) * 25.0 + sin(q.x * 0.019 - q.y * 0.005) * 6.0);
+  if (k.y > 0.0) b += k.y * vec2(sin(q.y * 0.017 + 1.9) * 10.0 + sin(q.x * 0.006 + q.y * 0.011) * 11.0, sin(q.x * 0.0155 + 0.3) * 11.0 + sin(q.y * 0.007 - q.x * 0.010) * 11.0);
+  return b;
+}
+vec2 alongGrid(vec2 p) { return vec2(p.x * uGrid.z + p.y * uGrid.w, -p.x * uGrid.w + p.y * uGrid.z); }
+vec2 toStreets(vec2 p) { vec2 q = alongGrid(p); return q + bent(q); }
 vec2 fromStreets(vec2 s) { vec2 q = s; for (int i = 0; i < 4; i++) q = s - bent(q); return vec2(q.x * uGrid.z - q.y * uGrid.w, q.x * uGrid.w + q.y * uGrid.z); }
 vec4 lot(ivec2 c, int k) { return texelFetch(uNoise, ivec2((c.x * 7 + k * 53) & 255, (c.y * 11 + k * 29) & 255), 0); }
 `;
@@ -52,11 +70,12 @@ export const PLACE = /* glsl */ `
 uniform sampler2D uKinds;
 uniform sampler2D uFacts;
 uniform sampler2D uHigh;
-uniform sampler2D uClear;
+uniform sampler2D uClear;   // where no house may stand; and where a town has grown round what was built
 uniform vec4 uSheet;     // metres it goes past the corner, west and north; its sides
 ${STREETS}
 vec2 onSheet(vec2 p) { return (p + uSheet.xy) / uSheet.zw; }
 float highAt(vec2 p) { return textureLod(uHigh, p / uGrid.xy, 0.0).r * STEEP; }
+float grownAt(vec2 p) { return textureLod(uClear, p / uGrid.xy, 0.0).g; }
 // How ragged an edge is: a share to add to what a point is.
 float ragged(vec2 p) { vec4 n = texture(uNoise, p / 1450.0), m = texture(uNoise, p / 390.0 + 0.2); return (n.g - 0.5) * 0.3 + (m.g - 0.5) * 0.2; }
 `;
@@ -71,15 +90,15 @@ int pieceFor(ivec2 c, vec2 mid, float people, float core, out int turns) {
   ivec2 ward = ivec2(floor((vec2(c) + wander * 7.0) / vec2(4.0, 3.0)));
   vec4 own = lot(c, 2);
   turns = int((own.a < 0.12 ? fract(own.a * 51.0) : lot(ward, 5).a) * 3.99);
-  return standsHere(Spot(c, uCity, people * (0.72 + 0.56 * texture(uNoise, mid / 5200.0).r), core, texture(uNoise, mid / 3900.0 + 0.37).g, lot(ward, 4).a, lot(c, 0).a, lot(c, 1).a));
+  return standsHere(Spot(c, uCity, people * (0.72 + 0.56 * texture(uNoise, mid / 5200.0).r), core, texture(uNoise, mid / 3900.0 + 0.37).g, lot(ward, 4).a, lot(c, 0).a, lot(c, 1).a, knotAt(alongGrid(mid))));
 }
 #ifdef PLACED
 uniform sampler2D uCore;   // metres to the middle of the nearest quarter, as a share of 20 km
 int pieceOf(ivec2 c, out int turns) {
   vec2 mid = fromStreets((vec2(c) + 0.5) * ${f(PIECE)});
   // A town frays out: its last blocks are thin and green, whatever the count of their quarter says.
-  float fray = mix(0.28, 1.0, smoothstep(0.50, 0.92, textureLod(uKinds, onSheet(mid), 0.0).r));
-  return pieceFor(c, mid, textureLod(uFacts, onSheet(mid), 0.0).b * fray, textureLod(uCore, mid / uGrid.xy, 0.0).r * 20000.0, turns);
+  float grown = grownAt(mid), fray = mix(0.28, 1.0, smoothstep(0.50, 0.92, textureLod(uKinds, onSheet(mid), 0.0).r));
+  return pieceFor(c, mid, max(textureLod(uFacts, onSheet(mid), 0.0).b * fray, grown * 110.0), textureLod(uCore, mid / uGrid.xy, 0.0).r * 20000.0, turns);
 }
 #endif
 `;
@@ -186,9 +205,16 @@ vec3 townAt(vec2 p, vec2 q, float crowd, float px) {
     float w = px / 250.0, path = 1.0 - smoothstep(0.012, 0.012 + w, min(abs(u.x + u.y * 0.4), abs(u.y - u.x * 0.3))), crowns = smoothstep(0.44, 0.60, texture(uNoise, q / 170.0).b * 0.6 + max(e.x, e.y) * 0.8);
     h = mix(mix(${vec('#7f9450')}, ${vec('#50693a')}, crowns), ${vec('#d6c8a4')}, path * 0.8);
     h = mix(h, ${vec('#b9a98c')}, smoothstep(0.462 - w, 0.466, max(e.x, e.y)) * (1.0 - smoothstep(0.03, 0.2, w)));
+    h = mix(h, ${vec('#94906c')}, smoothstep(12.0, 55.0, px) * 0.75);
   } else {
     h = textureGrad(uPieces, vec3(u + 0.5, float(piece)), ds, dt).rgb;
     h *= mix(vec3(1.0), TINT[piece], smoothstep(5.0, 22.0, px));
+    // From high up a town is one body in which its parts differ, not a board of squares.
+    if (px > 12.0) {
+      vec2 k = knotAt(alongGrid(p));
+      vec3 body = mix(mix(${vec('#a59278')}, ${vec('#94765f')}, smoothstep(60.0, 420.0, crowd)), ${vec('#94705a')}, k.y);
+      h = mix(h, mix(body, ${vec('#8c5546')}, k.x), smoothstep(12.0, 55.0, px) * 0.62);
+    }
     h *= mix(vec3(1.0), mix(vec3(1.16, 1.13, 1.04), vec3(0.74, 0.63, 0.60), smoothstep(60.0, 620.0, crowd)), smoothstep(9.0, 40.0, px) * 0.85);
   }
   return h * (0.92 + 0.16 * texture(uNoise, q / 2600.0).g);
