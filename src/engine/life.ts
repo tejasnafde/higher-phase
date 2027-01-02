@@ -1,9 +1,9 @@
 // A world with all twenty systems: its fixed data by region, its opening, and what passes with each round. A world without `life` has only the rows that
 // are set by hand, which the tests of the frame use.
 import { at, type Block, col, cols, put } from './block';
-import { BUS, COAL_STATION, EVENTS, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS } from './data';
+import { BUS, COAL_STATION, EVENTS, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS, WAYS } from './data';
 import type { Ground } from './ground';
-import { metresBetween, placesOn } from './journey';
+import { metresOfLine, placesOn } from './journey';
 import * as t from './tables';
 import { BANDS, COUNTRY, crewRow, isWoman, lotRow, standRow, TOWN } from './tables';
 import { scale, split, Stop, sum } from './whole';
@@ -30,7 +30,11 @@ export interface QuarterData {
   /** Lines of works that stand here. */
   works: Partial<Record<KindKey, number>>;
 }
-export type LocalKind = 'road' | 'bus' | 'rail';
+/**
+ * `suburban` is rail with trains of twelve cars, and is counted in trains an hour; the others in programmes. Its railways are bits: who goes from one to another
+ * gets off, walks and waits again. Rail without a bit is a branch, and all branches of a place are one railway.
+ */
+export type LocalKind = 'road' | 'bus' | 'rail' | 'suburban';
 export interface PlaceData {
   at: string;
   /** The ground, in cells. */
@@ -39,7 +43,7 @@ export interface PlaceData {
   quarters: readonly QuarterData[];
   /** Its cells. Left out, they are invented. */
   ground?: Ground;
-  lines: readonly (readonly [kind: LocalKind, from: number, to: number, many: number])[];
+  lines: readonly (readonly [kind: LocalKind, from: number, to: number, many: number, railways?: number])[];
   /** Of a thousand people, those whom the old order kept out. */
   kept: number;
   crops: readonly (readonly [crop: string, hectares: number])[];
@@ -190,12 +194,12 @@ export function openLife(block: Block, world: World): void {
         posts[kind]![q.kind === 'town' ? 0 : 1]! += lines * KINDS[kind]!.staff;
       });
     });
-    place.lines.forEach(([name, a, b, many], l) => {
+    place.lines.forEach(([name, a, b, many, railways = 0], l) => {
       const row = r * L + l, kind = name === 'road' ? ROAD : name === 'bus' ? BUS : RAIL, from = place.quarters[a], to = place.quarters[b];
       if (!from || !to) throw new Stop(`${place.at}: a line to a quarter that is not there`);
       put(block, t.LINE.kind, row, kind); put(block, t.LINE.a, row, a); put(block, t.LINE.b, row, b);
-      put(block, t.LINE.metres, row, metresBetween(from.east, from.north, to.east, to.north));
-      put(block, t.LINE.places, row, placesOn(kind) * many);
+      put(block, t.LINE.metres, row, metresOfLine(kind, from.east, from.north, to.east, to.north)); put(block, t.LINE.railways, row, railways);
+      put(block, t.LINE.places, row, name === 'suburban' ? WAYS.longTrain * many : placesOn(kind) * many);
     });
 
     for (let g = 0; g < C; g++) {

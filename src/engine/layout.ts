@@ -34,7 +34,7 @@ export const TABLES: Table[] = [
   // the ground: where people live and work, and the ways between
   ['quarter', 'B', R * Q, 'region x 20 quarters', `town, country or none; east, in cells; north, in cells; its own name, or built since <= ${ID}; places in sound, poor, endangered homes x3 <= ${MAN}`],
   ['standing', 'B', R * Q * W, 'region x quarter x kind', 'lines that stand here <= 1e6'],
-  ['localLine', 'B', R * L, 'region x 32 local lines', `road, bus or rail; from quarter; to quarter; metres; places an hour <= ${ID}`],
+  ['localLine', 'B', R * L, 'region x 32 local lines', `road, bus or rail; from quarter; to quarter; metres; places an hour; railways that run on it, as bits <= ${ID}`],
   ['plot', 'B', 4096, 'row', `region; kind; quarter; east; north; cells wide; cells deep; its project, and one; state <= ${ID}`],
   // land
   ['area', 'L', R, 'region', 'hectares: 5 food crops, pulses, fibre, herds, resting, forest, wet land, built x12 <= 1e9'],
@@ -67,8 +67,9 @@ export const TABLES: Table[] = [
   ['peopleRest', 'P', R * C, 'region x group', 'remainders of births, deaths, sickness x3 <= 1e7'],
   // hours
   ['use', 'H', R * C, 'region x group', `minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= ${MIN}`],
-  ['commute', 'H', R * Q, 'region x quarter', `posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach <= ${ID}`],
-  ['riders', 'H', R * L, 'region x local line', `riders each way a day; who found no place <= ${MAN}`],
+  ['commute', 'H', R * Q, 'region x quarter', `posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach; of these, who ride crushed <= ${ID}`],
+  ['looking', 'H', R * C, 'region x group', `grown persons at work, without a way to a post, without child care, without training, with a trade and no post, with neither, too old, studying, ill, with a small child by choice, waiting for the season in the fields x11 <= ${MAN}`],
+  ['riders', 'H', R * L, 'region x local line', `riders each way a day; of these, more than it has places for <= ${MAN}`],
   ['base', 'H', R * C, 'region x group', 'minutes a day at the opening of the game, the year, the plan period x3 <= 1440'],
   ['freed', 'H', R * C, 'region x group', `minutes freed this plan period to rest, building, learning, governing x4 2w <= 6e14`],
   // needs
@@ -115,7 +116,7 @@ export const TABLES: Table[] = [
   ['ballot', 'Q', 32, 'row', `draft: by whom; votes as bits; terms x14 <= ${ID}`],
   // goals: what proves a win or a loss, and nothing else decides it
   ['proof', 'Z', R * C, 'region x group', `this quarter: minutes worked 2w; adult-days 2w <= ${MIN}; longest trade over its limit, minutes 2w <= ${MIN}; persons unserved of six needs, food by month x8; adults; people of any age; had a turn this year, each once <= ${MAN}; proposals decided; rounds recall was shut; quarters failed as bits <= 1e6`],
-  ['place', 'Z', R, 'region', `persons charged; in danger; in poor homes; living here; waiting over a year; forced; held; arms with a band; standing force; longer than the mark on the way to work <= ${MAN}; ground held; tasks an office settled; acts that compelled; powers open; powers ended wrongly this year; quarters failed as bits <= 1e6`],
+  ['place', 'Z', R, 'region', `persons charged; in danger; in poor homes; living here; waiting over a year; forced; held; arms with a band; standing force; longer than the mark on the way to work; want work and reach none <= ${MAN}; ground held; tasks an office settled; acts that compelled; powers open; powers ended wrongly this year; quarters failed as bits <= 1e6`],
   ['past', 'Z', R * 3, 'region x soil, wells, cover', 'millionths at the opening and the last six year ends x7 <= 1e6; opened damaged <= 1'],
   ['streak', 'Z', 1, 'world', `heat now, and 20 rounds ago x2; veil used; rounds in a row of each way to lose x4; what is free, as bits; founding seats; seats taking part; seats captured; an offer to return stands <= ${ID}; net carbon of the year, kg 2w signed; people living 2w; opening people 2w; opening people under restoration 2w <= ${WORLD}`],
   ['goal', 'Z', 7, 'goal', `quarters passed as bits; since; last broken; where <= ${ID}`],
@@ -160,7 +161,7 @@ export const READS: Record<Sys, string> = {
   E: 'lot hit hot ground crew rule choice band books',
   T: 'books choice hit band crew pledge mandate lot rule word project move power',
   S: 'mandate choice lot hot rule trust',
-  P: 'quarter commute unserved use hot hit lot band choice habit trust project question rule',
+  P: 'quarter commute looking unserved use hot hit lot band choice habit trust project question rule',
   H: 'quarter standing localLine living age crew choice robot hot hit band away mandate home machine habit council question meeting project trust committed',
   N: 'quarter living standing habit age home lot rule choice power',
   C: 'quarter standing localLine living commute use lot ran crew age load project area field hot power track want unserved paid trust loss habit band machine learnt question hit blow card mark pledge word rule mandate goal study home sky wire move',

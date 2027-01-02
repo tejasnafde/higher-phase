@@ -20,6 +20,9 @@ export const DAY = told('day', {
   awake: [960, 'docs/ENGINE.md section 5 H: sixteen hours'],
   workDays: [[6, 7], 'six days of seven, as the week of 48 hours'],
   shiftMore: [250, 'brief 29 section 5: two hours more a day give a quarter more output, in thousandths'],
+  shift: [8, 'hours of a plain shift: the legal day, as the week of 48 hours'],
+  shortest: [2, 'invented: hours of the shortest shift that can be agreed'],
+  handOver: [10, 'invented: minutes of every shift in which one hands over to the next and nothing is made'],
   grown: [15, 'docs/ENGINE.md section 9: an adult is 15 or older'],
   old: [65, 'brief 29 section 6: retired at 65'],
 });
@@ -31,13 +34,17 @@ export const WAYS = told('ways', {
   bus: [[180, 11], 'brief 29 section 2: 3 minutes a kilometre, 11 to walk and wait'],
   rail: [[90, 11], 'brief 29 section 2: 1.5 minutes a kilometre, 11 to walk and wait'],
   detour: [1300, 'invented: a way is 1.3 times the straight line, in thousandths'],
+  track: [1100, 'docs/ENGINE.md section 13: a railway is 1.1 times the straight line, in thousandths. Fourteen stretches in Mumbai, 111 km of track against 101 km'],
   within: [10, 'invented: minutes one way inside a town quarter; brief 16 has 61 in 100 men under 20 minutes'],
   mixed: [600, 'invented: set with `half`, so that Mumbai opens near brief 16, C1 table 7: 39 in 100 over 20 minutes and 5 over an hour. Of a thousand who work, those who looked over the whole district'],
   half: [15, 'invented: set with `mixed`: minutes one way at which a post draws half as many'],
   village: [25, 'invented: minutes one way inside a country quarter, which is a small town and its villages over 10 to 16 km: half work in their own village, half ride about 10 km. A mean, so nobody inside one is counted above the mark of 30'],
   busPlaces: [80, 'invented: places in a city bus, seated and standing'],
   buses: [60, 'invented: buses an hour on a trunk line that is placed as one programme'],
-  railPlaces: [1500, 'invented: places in a short electric train'],
+  railPlaces: [1500, 'invented: rated places in a short electric train'],
+  longTrain: [2400, 'docs/ENGINE.md section 13: rated places in a suburban train of twelve cars (MRVC, Corporate Plan, July 2025, section 1)'],
+  crush: [[1500, 2500], 'by bus and by rail, in thousandths of the rated places, the most who get in. Rail from docs/ENGINE.md section 13: more than 6,000 in a train rated for 2,400 (MRVC, Corporate Plan, July 2025, section 1), here for every train; the bus invented'],
+  tired: [10, 'invented: minutes a day, each way, that somebody who rides crushed needs to get over it'],
   trains: [12, 'invented: trains an hour on a branch'],
   peak: [3, 'invented: hours over which a shift begins'],
   apart: [12, 'invented: cells (3 km) from the nearest quarter at which a building begins a quarter of its own'],
@@ -71,6 +78,13 @@ export const NEED = told('need', {
   evening: [3, 'invented: MWh in the evening for 100 people in a round'],
   menShare: [110, 'brief 09, T1: men carry about a ninth of the housework and care, in thousandths'],
   menCustom: [500, 'an equal share, in thousandths: where the habit of sharing ends'],
+});
+
+/** Who of the grown people without a trade is not looking for work, and who is kept from it (docs/WORK.md). */
+export const LOOK = told('look', {
+  study: [[[15, 18, 576], [18, 24, 284]], 'from memory, to check: of a thousand from 15 to 17 in higher secondary school (UDISE+ 2021-22), and from 18 to 23 in higher education (AISHE 2021-22)'],
+  choose: [500, 'invented: grown persons who stay with a small child by choice, for a thousand children under 3'],
+  keeps: [3, 'invented: children from 3 to 14 without a place in a creche or school who keep one grown person at home'],
 });
 
 export interface Kind {
@@ -245,6 +259,7 @@ export const TRUST = told('trust', {
   holdMost: [200, 'docs/ENGINE.md section 5 U: a fifth of what is above the need, in thousandths'],
   longerBy: [30, 'docs/JOB-10-TRUST.md: half a shift a week, here minutes a day'],
   journey: [20, 'invented: lost when more than a tenth of those who work travel over the mark for two rounds'],
+  crushed: [20, 'invented: lost when more than a tenth of those who work ride crushed, on top of what a long way costs, and like that only while it is new'],
   opening: [[350, 350, 300, 300, 350, 350, 300, 300], 'docs/ENGINE.md section 5 U: 300 to 400 at the opening; by group'],
 });
 

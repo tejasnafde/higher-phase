@@ -125,7 +125,8 @@ describe('getting more out of what stands', () => {
     for (const sim of [with_, without]) pass(sim, 8);
     const line = with_.state.lines('Faridabad').find((l) => l.kind === 43 && l.from + l.to === 3 && Math.abs(l.from - l.to) === 1)!;
     expect(line.riders).toBeGreaterThan(0);
-    expect(line.riders).toBeLessThanOrEqual(line.room);
+    expect(line.riders).toBeLessThanOrEqual(line.most);
+    expect(line.crushed).toBe(Math.max(0, line.riders - line.room));
     expect(with_.state.place('Faridabad').overMark).toBeLessThan(without.state.place('Faridabad').overMark);
   });
 });

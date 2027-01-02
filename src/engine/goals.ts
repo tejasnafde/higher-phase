@@ -2,10 +2,10 @@
 
 /** What a quarter showed of one group in one region. An empty group is a row of nothing, and passes. */
 export interface GroupRow {
-  /** Minutes of the day, paid and unpaid. */
+  /** Minutes of the day, paid and unpaid. A mean over all adults, so it falls when people lose their work, and no day is judged by it: it only measures the gap between groups. */
   minutes: number;
   adultDays: number;
-  /** Minutes by which the longest trade is over its four hours, from `overLimit`. */
+  /** Minutes by which the longest trade is over its four hours, from `overLimit`, for those of it who really worked; or the work at home of a grown person, if that alone is over. */
   overLongest: number;
   /** Persons without food in month 1, 2 and 3, and without a home, water, light and heat, care, school in the quarter. */
   unserved: number[];
@@ -29,6 +29,8 @@ export interface PlaceRow {
   waitingOverYear: number;
   /** Persons whose way to work is longer than the mark of this game, one way. */
   longWay: number;
+  /** Persons who want work and reach none. */
+  noWork: number;
   forced: number;
   held: number;
   arms: number;
@@ -123,7 +125,7 @@ const longer = (a: GroupRow, b: GroupRow): boolean => BigInt(a.minutes) * BigInt
 
 export function judge(e: Evidence, before: Standing): Verdict {
   const last = e.quarter === 3, { world: w, marks } = e;
-  // Who may be missed, where the game was set up so. Only among those who lack something or wait for it: compulsion, arms and a turn are never excused.
+  // Who may be missed, where the game was set up so. Only among those who lack something or wait for it: compulsion, arms, a turn, and people who want work and reach none are never excused.
   const spared = (n: number, of: number): number => Math.max(0, n - Math.floor(of * marks.missed / 1000));
   // The largest breach of each goal. Nought is no breach.
   const worst = GOALS.map(() => 0), where = GOALS.map(() => -1);
@@ -131,7 +133,6 @@ export function judge(e: Evidence, before: Standing): Verdict {
 
   let longest = -1, shortest = -1;
   e.groups.forEach((g, row) => {
-    breach(0, row, g.minutes - marks.day * g.adultDays);
     breach(0, row, g.overLongest);
     // A count that is missing proves nothing, so it counts against the goal.
     for (let i = 0; i < NEEDS; i++) breach(1, row, known(g.unserved[i]) ? spared(g.unserved[i]!, g.people) : 1);
@@ -152,7 +153,7 @@ export function judge(e: Evidence, before: Standing): Verdict {
 
   e.places.forEach((p, row) => {
     breach(1, row, p.charged);
-    for (const n of [spared(p.endangered, p.living), 100 * p.poor - p.living, spared(p.waitingOverYear, p.living), spared(p.longWay, p.living), p.forced, p.held]) breach(3, row, n);
+    for (const n of [spared(p.endangered, p.living), 100 * p.poor - p.living, spared(p.waitingOverYear, p.living), spared(p.longWay, p.living), p.noWork, p.forced, p.held]) breach(3, row, n);
     breach(4, row, p.compelled);
     if (last) { breach(4, row, p.powersOpen); breach(4, row, p.endedWrongly); }
     for (const n of [p.arms, p.force, p.ground]) breach(5, row, n);
