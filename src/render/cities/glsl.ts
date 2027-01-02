@@ -166,7 +166,8 @@ void main() {
     float b = line(fract(m.x / 0.13) - 0.5, 0.16, fw.x / 0.13), top = smoothstep(0.80, 0.86, m.y - floor(m.y / 20.0) * 20.0);
     c *= mix(0.72, mix(0.30, 1.0, b), clamp(1.3 - px * 14.0, 0.0, 1.0));
   } else if (finish == 10 || finish == 19) {
-    c *= 0.60 + 0.42 * texture(uNoise, m / 2.3 + vOwn.xz * 3.0).b + 0.42 * smoothstep(0.35, 0.65, texture(uNoise, m / 7.0 + vOwn.zx * 5.0).g);
+    // Small leaves that part light from shade, finer the nearer one stands, and no blots.
+    float l0 = texture(uNoise, m / 0.9 + vOwn.xz * 3.0).b, l1 = texture(uNoise, m / 2.1 + vOwn.zx * 5.0).g; c *= mix(0.94, 0.58 + 0.72 * smoothstep(0.25, 0.75, l0 * 0.6 + l1 * 0.4), clamp(1.4 - px * 3.0, 0.0, 1.0));
     c *= 0.90 + 0.22 * vOwn.z;
   } else if (finish == 16) {
     c *= 0.75 + 0.5 * texture(uNoise, vec2(m.x / 0.5, m.y / 3.0)).b;

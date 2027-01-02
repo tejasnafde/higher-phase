@@ -45,7 +45,7 @@ export interface Wood {
 }
 
 /** One of its sort on Earth. One file under `landmarks/` for each. */
-export interface Mark { readonly kind: Kind<any>; readonly at: Degrees; /** The way its front looks: 0 south, 90 west. */ readonly turn?: number; readonly how?: Plain; readonly inks?: Partial<Inks>; /** Metres round it that stay free of houses. */ readonly free?: number; /** The ground round it. */ readonly ground?: string }
+export interface Mark { readonly kind: Kind<any>; readonly at: Degrees; /** The way its front looks: 0 south, 90 west. */ readonly turn?: number; readonly how?: Plain; readonly inks?: Partial<Inks>; /** Its ground is a square of so many metres, wide and deep, and not a round. */ readonly square?: readonly [number, number]; /** Metres round it that stay free of houses. */ readonly free?: number; /** The ground round it. */ readonly ground?: string }
 
 /** A rough map for the page only. The game has the real ground. */
 export interface Sketch {
@@ -66,6 +66,8 @@ export interface Sketch {
   /** Where the page looks from: what is looked at, metres away, heading, and degrees down. */
   readonly street: readonly [lon: number, lat: number, heading: number];
   readonly hill: readonly [lon: number, lat: number, away: number, heading: number, down: number];
+  /** Between the houses most people live in, from a little above. Where nothing is said, the street seen from higher up. */
+  readonly yard?: readonly [lon: number, lat: number, away: number, heading: number, down: number];
 }
 
 export interface PlaceData {
@@ -79,7 +81,7 @@ export interface PlaceData {
   /** How old its walls look, from 0 to 1. Old is not broken. */
   readonly age: readonly [number, number];
   /** Which way its streets run in degrees, how crooked they are (0 to 1), how wide they are, and which line is a main road. */
-  readonly grid: { readonly turn: number; readonly crooked: number; readonly main: number; readonly minor: number; readonly every: number };
+  readonly grid: { readonly turn: number; readonly crooked: number; readonly main: number; readonly minor: number; readonly every: number; /** From 0 to 1: how far the cross streets bend to rings round the middle, and the long ones run out from it. */ readonly rings?: number; /** From 0 to 1: how many houses of one piece share one colour. */ readonly alike?: number };
   readonly quarters: readonly Quarter[];
   /** Quarters whose place is known: the name, the middle, metres round it. */
   readonly known?: readonly { readonly quarter: string; readonly at: Degrees; readonly round: number }[];

@@ -5,7 +5,7 @@ import type { Mason } from '../mason';
 export default landmark({
   name: 'forbidden-city', says: 'The old palace of Beijing: halls with yellow roofs on one line, red walls, a moat', size: 'site', over: 4,
   base: { w: 812, d: 1128, h: 38 },
-  stands: [{ at: [116.3972, 39.9163], turn: 0, free: 560, ground: '#a39c90' }],
+  stands: [{ at: [116.3972, 39.9163], turn: 0, square: [840, 1170], ground: '#a39c90' }],
   make(m) {
     const Y = '#c2913a', R = '#96392c', S = '#d6d0c2', near = m.near, a = 375, b = 480;
     /** A hall: red posts and doors under a hipped roof with lifted ends, one roof or two. */

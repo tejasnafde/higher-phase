@@ -33,9 +33,11 @@ export interface Tile { i: number; j: number; quarter: Quarter | null; stands: S
 export const TILE = 250;
 const RAD = Math.PI / 180;
 
+/** How much nearer a point of the grid lies when its squares are drawn as rings: the corners come in, the sides stay. */
+const bent = (x: number, z: number, rings: number): number => 1 - rings + (rings * Math.max(Math.abs(x), Math.abs(z), 1e-6)) / Math.max(Math.hypot(x, z), 1e-6);
 /** Where streets cross. Neighbours ask for the same corner and get the same answer. */
 export function cornerOf(p: Place, i: number, j: number): P2 {
-  const { turn, crooked } = p.grid, k = crooked * 105, x = i * TILE + (hash2(i, j, 11) - 0.5) * k, z = j * TILE + (hash2(i, j, 12) - 0.5) * k, b = crooked * 130;
+  const { turn, crooked, rings = 0 } = p.grid, k = crooked * 105, bend = bent(i, j, rings), x = i * bend * TILE + (hash2(i, j, 11) - 0.5) * k, z = j * bend * TILE + (hash2(i, j, 12) - 0.5) * k, b = crooked * 130;
   const bx = x + Math.sin(z * 0.00187 + 1.3) * b + Math.sin(z * 0.00071 + x * 0.00042) * b * 1.5, bz = z + Math.sin(x * 0.00163 + 0.4) * b + Math.sin(x * 0.00083 - z * 0.00037 + 2) * b * 1.5;
   const c = Math.cos(turn * RAD), s = Math.sin(turn * RAD);
   return [bx * c - bz * s, bx * s + bz * c];
@@ -43,7 +45,8 @@ export function cornerOf(p: Place, i: number, j: number): P2 {
 /** About which piece a point lies in. */
 export function pieceAt(p: Place, x: number, z: number): readonly [number, number] {
   const c = Math.cos(p.grid.turn * RAD), s = Math.sin(p.grid.turn * RAD);
-  return [Math.floor((x * c + z * s) / TILE), Math.floor((-x * s + z * c) / TILE)];
+  const u = (x * c + z * s) / TILE, v = (-x * s + z * c) / TILE, bend = bent(u, v, p.grid.rings ?? 0);
+  return [Math.floor(u / bend), Math.floor(v / bend)];
 }
 /** From degrees to metres of the town. */
 export function metresFrom(p: Place, [lon, lat]: readonly [number, number]): P2 { return [(lon - p.at[0]) * 111_320 * Math.cos(p.at[1] * RAD), (p.at[1] - lat) * 110_574]; }
@@ -68,14 +71,22 @@ export function quarterOf(p: Place, land: Land, i: number, j: number, at: P2): Q
 
 /** Metres round a landmark that stay free. */
 export const freeOf = (m: Mark): number => m.free ?? Math.hypot(m.kind.base.w, m.kind.base.d) / 2 + 12;
+/** Metres from a point to the ground that a landmark keeps, below nought on it. */
+export function offMark(m: Mark, at: P2, x: number, z: number): number {
+  const dx = x - at[0], dz = z - at[1];
+  if (!m.square) return Math.hypot(dx, dz) - freeOf(m);
+  const t = (m.turn ?? 0) * RAD, c = Math.cos(t), s = Math.sin(t);
+  return Math.max(Math.abs(dx * c + dz * s) - m.square[0] / 2, Math.abs(-dx * s + dz * c) - m.square[1] / 2);
+}
 
 /** What a pattern of streets works with. */
 export class Tiler {
   readonly stands: Stand[] = [];
   readonly patches: Patch[] = [];
   readonly choices: readonly Choice[];
-  private readonly marks: readonly { at: P2; free: number; ground?: string | undefined }[];
-  constructor(readonly stock: Stock, readonly land: Land, readonly quarter: Quarter, readonly r: Chance) { this.choices = this.of(quarter.mix); this.marks = (stock.place.marks ?? []).map((m) => ({ at: metresFrom(stock.place, m.at), free: freeOf(m), ground: m.ground })); }
+  private readonly hue: number;
+  private readonly marks: readonly { mark: Mark; at: P2; ground?: string | undefined }[];
+  constructor(readonly stock: Stock, readonly land: Land, readonly quarter: Quarter, readonly r: Chance, alikeAt = 0) { this.choices = this.of(quarter.mix); this.hue = alikeAt; this.marks = (stock.place.marks ?? []).map((m) => ({ mark: m, at: metresFrom(stock.place, m.at), ground: m.ground })); }
   get place(): Place { return this.stock.place; }
   of(parts: readonly Part[]): Choice[] { const inks: Inks = { ...this.place.inks, ...this.quarter.inks }; return parts.flatMap((p) => this.stock.few(p, inks)); }
 
@@ -101,7 +112,7 @@ export class Tiler {
     if (wet > -3 && !this.quarter.streets.name.startsWith('water')) return false;
     if (wet > -3) { top = Math.max(top, 0); low = top; }
     if (top - low > 16) return false;
-    const ink = (k: keyof Inks): number => inkOf(r.of(c.inks[k])), [young, old] = this.place.age;
+    const { alike = 0 } = this.place.grid, ink = (k: keyof Inks): number => { const all = c.inks[k], any = r.of(all); return inkOf(k === 'wall' && alike > 0 && r.next() < alike ? all[Math.floor(this.hue * all.length)]! : any); }, [young, old] = this.place.age;
     this.stands.push({ m, x, y: top, z, turn, sx, sz, inks: [ink('wall'), ink('roof'), ink('trim'), ink('accent')], seed: Math.floor(r.next() * 256), age: r.span(young, old), sink: top - low + (m.kind.size === 'tree' ? 0 : 0.3) });
     return true;
   }
@@ -150,18 +161,28 @@ export class Tiler {
     if (!wild && this.land.town(x, z) < 0.5) return;
     // Round a landmark lies its own ground, and no street or yard of the quarter.
     for (const m of this.marks) {
-      const d = Math.hypot(x - m.at[0], z - m.at[1]) - m.free;
+      const d = offMark(m.mark, m.at, x, z);
       if (d > big / 2 || wild) continue;
       if (big > 16 && d > -big / 2) { this.quarters(at, colour, floor, level, seed); return; }
       if (d < 0) { if (level > 0) return; if (m.ground) { colour = m.ground; floor = 'paving'; } }
     }
     // Along the water a patch is cut smaller and smaller, so that the quay follows the shore.
     if (shore > -2 - big / 2 && at.some((c) => this.land.shore(...c) > -2)) {
-      if (big < 14 || shore > big) return;
-      this.quarters(at, colour, floor, level, seed, wild);
-      return;
+      if (shore > big) return;
+      if (big > 34) { this.quarters(at, colour, floor, level, seed, wild); return; }
+      const kept = this.trimmed(at, -2);
+      if (!kept) return;
+      at = kept;
     }
     this.patches.push({ at, ink: inkOf(colour), floor: FLOOR[floor], level, seed });
+  }
+  /** A small piece on the shore keeps to the land: each corner in the water is drawn back to the line of the shore. */
+  private trimmed(at: readonly [P2, P2, P2, P2], keep: number): readonly [P2, P2, P2, P2] | null {
+    const dry = at.filter(([x, z]) => this.land.shore(x, z) < keep);
+    if (dry.length === 4) return at;
+    if (dry.length === 0) return null;
+    const mx = dry.reduce((s, p) => s + p[0], 0) / dry.length, mz = dry.reduce((s, p) => s + p[1], 0) / dry.length;
+    return at.map(([x, z]) => { if (this.land.shore(x, z) < keep) return [x, z]; let a = 0, b = 1; for (let k = 0; k < 6; k += 1) { const t = (a + b) / 2; if (this.land.shore(mx + (x - mx) * t, mz + (z - mz) * t) < keep) a = t; else b = t; } return [mx + (x - mx) * a, mz + (z - mz) * a]; }) as unknown as readonly [P2, P2, P2, P2];
   }
   private quarters([a, b, c, d]: readonly [P2, P2, P2, P2], colour: string, floor: Floor, level: number, seed: number, wild = false): void {
     const mid = (p: P2, q: P2): P2 => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ab = mid(a, b), bc = mid(b, c), cd = mid(c, d), da = mid(d, a), o = mid(ab, cd);
@@ -203,7 +224,7 @@ export function layTile(stock: Stock, land: Land, i: number, j: number): Tile {
   const p = stock.place, c = [cornerOf(p, i, j), cornerOf(p, i + 1, j), cornerOf(p, i + 1, j + 1), cornerOf(p, i, j + 1)] as const, whole = new Block(...c), middle = whole.middle, r = chance((Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x51f1) >>> 0);
   const spots: P2[] = [middle, ...c, whole.at(0.5, 0), whole.at(0, 0.5), whole.at(1, 0.5), whole.at(0.5, 1)], town = Math.max(...spots.map((s) => land.town(...s)));
   if (spots.every((s) => land.shore(...s) > 60)) return { i, j, quarter: null, stands: [], patches: [], middle };
-  const quarter = quarterOf(p, land, i, j, middle), t = new Tiler(stock, land, quarter, r), [n, e, s, w] = [width(p, j) / 2, width(p, i + 1) / 2, width(p, j + 1) / 2, width(p, i) / 2];
+  const quarter = quarterOf(p, land, i, j, middle), t = new Tiler(stock, land, quarter, r, hash2(i, Math.floor(j / 3), 41)), [n, e, s, w] = [width(p, j) / 2, width(p, i + 1) / 2, width(p, j + 1) / 2, width(p, i) / 2];
   if (town > 0.5) {
     t.ground(whole, quarter.ground, quarter.floor ?? 'earth', 0);
     // Each piece draws the roads on two of its sides; its neighbours draw the others.

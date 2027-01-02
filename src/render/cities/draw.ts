@@ -126,7 +126,7 @@ export class City {
     if (this.written !== this.stock.count) { this.faces?.dispose(); this.fronts?.dispose(); this.faces = this.stock.texture(); this.fronts = frontTable(this.stock.fronts); u.uFaces!.value = this.faces; u.uFronts!.value = this.fronts; this.written = this.stock.count; }
     // The lists are written anew only when the eye has moved by a share of its height or turned by a few degrees: they hold
     // more than is in sight.
-    const el = all.elements, wide = this.slack * 0.03, step = Math.max(1, Math.abs(eye.y - this.land.high(eye.x, eye.z)) * wide), n = (v: number, s: number): number => Math.round(v / s), now = { x: eye.x, y: eye.y, z: eye.z, a: Math.atan2(el[3]!, -el[11]!), b: el[7]! }, key = `${n(eye.x, step)} ${n(eye.y, step)} ${n(eye.z, step)} ${n(now.a, wide)} ${n(now.b, wide)} ${n(px, 40)} ${reachOf(this.reach)}`;
+    const el = all.elements, wide = this.slack * 0.03, step = Math.max(1, Math.abs(eye.y - this.land.high(eye.x, eye.z)) * wide), n = (v: number, s: number): number => Math.round(v / s), now = { x: eye.x, y: eye.y, z: eye.z, a: Math.atan2(el[3]!, -el[11]!), b: el[7]! }, key = `${n(eye.x, step)} ${n(eye.y, step)} ${n(eye.z, step)} ${n(now.a, wide)} ${n(now.b, wide)} ${n(px, 40)} ${n(Math.hypot(el[0]!, el[4]!, el[8]!), 0.05)} ${reachOf(this.reach)}`;
     const f = this.from, far = this.rewrites === 0 || Math.hypot(now.x - f.x, now.y - f.y, now.z - f.z) > step * 2.5 || Math.abs(now.a - f.a) > wide * 2.5 || Math.abs(now.b - f.b) > wide * 2.5;
     if (key !== this.was && (!this.writing || far)) { this.was = key; this.from = now; this.writing = this.write({ x: eye.x, y: eye.y, z: eye.z }, { x: shift.x, y: shift.y, z: shift.z }, Float64Array.from(el), px); }
     if (!this.writing) return;

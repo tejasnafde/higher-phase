@@ -55,14 +55,14 @@ let view = query.get('view') ?? 'hill';
 function around(x: number, z: number, away: number, heading: number, down: number, lens: number): void { const h = heading * RAD, d = down * RAD, y = Math.max(0, lie.high(x, z)); Object.assign(eye, { x: x - Math.sin(h) * Math.cos(d) * away, y: y + Math.sin(d) * away, z: z + Math.cos(h) * Math.cos(d) * away, heading, down, lens }); eye.y = Math.max(eye.y, Math.max(0, lie.high(eye.x, eye.z)) + 3); }
 function look(v: string): void {
   view = v;
-  const { street, hill } = place.sketch, q = query.get('look')?.split(',').map(Number);
+  const { street, hill } = place.sketch, yard = place.sketch.yard ?? [street[0], street[1], 420, street[2], 14] as const, q = query.get('look')?.split(',').map(Number);
   if (sheet) { const d = Number(query.get('away') ?? 330); around(0, -Number(query.get('deep') ?? 55), d, Number(query.get('turn') ?? 18), Number(query.get('down') ?? 24), 28); } else if (q) { const [x, z] = metresFrom(place, [q[0]!, q[1]!]); around(x, z, q[2]!, q[3]!, q[4]!, Number(query.get('lens') ?? 30)); } else if (v === 'street') {
     // One stands in the middle of the nearest street and looks along it.
     const [x, z] = metresFrom(place, [street[0], street[1]]);
     city.ensure(x, z, 1500);
     const way = city.nearestWay(x, z, street[2]);
     Object.assign(eye, { x: way.x, z: way.z, y: Math.max(0, lie.high(way.x, way.z)) + Number(query.get('up') ?? 4.2), heading: way.heading, down: -3, lens: 52 });
-  } else if (v === 'high') around(0, 0, 6800, hill[3], 50, 30); else { const [x, z] = metresFrom(place, [hill[0], hill[1]]); around(x, z, hill[2], hill[3], hill[4], 32); }
+  } else if (v === 'yard') { const [x, z] = metresFrom(place, [yard[0], yard[1]]); around(x, z, yard[2], yard[3], yard[4], 32); } else if (v === 'high') around(0, 0, 6800, hill[3], 50, 30); else { const [x, z] = metresFrom(place, [hill[0], hill[1]]); around(x, z, hill[2], hill[3], hill[4], 32); }
 }
 const all = new Matrix4(), zero = { x: 0, y: 0, z: 0 };
 let px = 1000;
@@ -74,7 +74,7 @@ function draw(dt: number): void {
   px = innerHeight / (2 * Math.tan((eye.lens / 2) * RAD));
   const haze = city.uniforms.uHaze!.value as { set(a: number, b: number): void };
   haze.set(sheet ? 4000 : above < 40 ? 1500 : Math.max(2200, above * 3), sheet ? 9000 : above < 40 ? 26_000 : Math.max(26_000, above * 12));
-  city.reach = sheet ? 2000 : above < 40 ? 2800 : Math.min(9000, Math.max(6500, above * 1.3));
+  city.reach = sheet ? 2000 : above < 40 ? 2800 : Math.min(12_000, Math.max(6500, above * 2.1));
   zero.x = -eye.x; zero.y = -eye.y; zero.z = -eye.z;
   city.turn(eye, zero, all, px, dt);
   renderer.info.reset();
@@ -88,7 +88,7 @@ for (const n of shown?.names ?? []) { const s = document.createElement('span'); 
 const to = (change: Record<string, string>): void => { const q = new URLSearchParams(location.search); for (const k of ['place', 'region', 'sheet', 'look']) if (!(k in change)) q.delete(k); for (const [k, v] of Object.entries(change)) q.set(k, v); location.search = q.toString(); };
 const button = (where: string, text: string, pressed: boolean, act: () => void): void => { const b = document.createElement('button'); b.textContent = text; b.ariaPressed = String(pressed); b.onclick = act; el(where).append(b); };
 for (const [id, p] of Object.entries(PLACES)) button('places', p.name, !sheet && p.id === place.id, () => to({ place: id, view }));
-const views = (): void => { el('views').textContent = ''; for (const [v, text] of [['street', 'From the street'], ['hill', 'From a hill'], ['high', 'From high up']] as const) button('views', text, !sheet && v === view, () => { look(v); views(); }); button('views', 'Four towns of slabs', false, () => { location.search = `side=moscow,vladivostok,pyongyang,beijing&view=${view}`; }); for (const s of ['kinds', 'trees', 'landmarks']) button('views', `All ${s}`, sheet === s, () => to({ sheet: s })); };
+const views = (): void => { el('views').textContent = ''; for (const [v, text] of [['street', 'From the street'], ['yard', 'Between the houses'], ['hill', 'From a hill'], ['high', 'From high up']] as const) button('views', text, !sheet && v === view, () => { look(v); views(); }); button('views', 'Four towns of slabs', false, () => { location.search = `side=moscow,vladivostok,pyongyang,beijing&view=${view}`; }); for (const s of ['kinds', 'trees', 'landmarks']) button('views', `All ${s}`, sheet === s, () => to({ sheet: s })); };
 views();
 const select = el('region') as HTMLSelectElement;
 for (const r of regions) { const o = document.createElement('option'); o.value = r.id; o.textContent = r.name; o.selected = r.id === (asked ?? place.region); select.append(o); }
@@ -96,7 +96,7 @@ select.onchange = () => to({ region: select.value, view });
 el('said').textContent = got ? `${regions.find((r) => r.id === asked)!.name}: ${got.why}` : place.name;
 
 look(view);
-{ const far = view === 'high' ? 8500 : view === 'hill' ? 5200 : 2600, [x, z] = view === 'hill' && !sheet ? [eye.x + Math.sin(eye.heading * RAD) * 1800, eye.z - Math.cos(eye.heading * RAD) * 1800] : [eye.x, eye.z]; if (!sheet) city.ensure(x, z, far); }
+{ const on = view === 'high' ? 3600 : 2600, far = view === 'high' ? 8500 : view === 'hill' ? 6800 : view === 'yard' ? 4200 : 2600, [x, z] = (view === 'hill' || view === 'high') && !sheet ? [eye.x + Math.sin(eye.heading * RAD) * on, eye.z - Math.cos(eye.heading * RAD) * on] : [eye.x, eye.z]; if (!sheet) city.ensure(x, z, far); }
 draw(0);
 const ready = Math.round(performance.now() - started);
 

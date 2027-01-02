@@ -45,11 +45,11 @@ void main() {
   // Snow on the heights, and everywhere in winter.
   g = mix(g, vec3(0.80, 0.84, 0.90), max(smoothstep(-60.0, 60.0, l.r - uWild.y + (b.g - 0.5) * 260.0) * (1.0 - smoothstep(0.25, 0.42, steep)), uCover.x * 0.9));
   // Fields: strips of one crop each, laid along the ditches, as far as one sees.
-  vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * (vAt + (a.rg - 0.5) * 160.0) / vec2(230.0, 120.0); q.x += hash(vec2(floor(q.y), 3.0)) * 5.0; float f = hash(floor(q));
+  vec2 q = mat2(0.94, 0.34, -0.34, 0.94) * (vAt + vec2(sin(vAt.y / 610.0), sin(vAt.x / 530.0)) * 60.0) / vec2(230.0, 120.0); q.x += hash(vec2(floor(q.y), 3.0)) * 5.0; float f = hash(floor(q));
   g = mix(g, mix(uWet, uDry, f) * (0.78 + 0.34 * hash(floor(q) + 7.0)), uWild.z * 0.75 * (1.0 - smoothstep(0.02, 0.05, steep)) * (1.0 - smoothstep(0.4, 0.7, l.a)) * (1.0 - smoothstep(60.0, 150.0, px)));
   float town = smoothstep(0.46, 0.54, l.b + (b.g - 0.5) * 0.12);
   // Where houses are no longer drawn one by one the ground takes their colour.
-  vec3 roofs = mix(uTown, uRoof, 0.16 + 0.24 * b.g) * (0.58 + 0.26 * b.r + 0.36 * a.g) * (1.0 + (hash(floor(q * vec2(5.0, 3.0))) - 0.5) * 0.7 * (1.0 - smoothstep(14.0, 45.0, px))); roofs = mix(roofs, uWet * 0.8, 0.7 * smoothstep(0.60, 0.68, a.b));
+  vec3 roofs = mix(uTown, uRoof, 0.16 + 0.24 * b.g) * (0.58 + 0.26 * b.r + 0.36 * a.g) * (1.0 + (hash(floor(vAt / vec2(46.0, 34.0))) - 0.5) * 0.45 * (1.0 - smoothstep(8.0, 30.0, px))); roofs = mix(roofs, uWet * 0.8, 0.7 * smoothstep(0.60, 0.68, a.b));
   g = mix(g, mix(uTown * (0.86 + 0.2 * b.r), roofs, smoothstep(uGrow.y * 0.8, uGrow.x, vAway)), town);
   float lit = smoothstep(0.35, 0.95, dot(n, uSun)); g *= mix(vec3(0.50, 0.49, 0.56), vec3(1.12, 1.07, 0.98), lit);
   // The beach, and the water with the lines of an engraver along the shore.

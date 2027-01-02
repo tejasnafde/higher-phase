@@ -12,7 +12,7 @@ export default kind({
     for (let i = 0; i < n; i += 1) {
       const t = ((i + t0) / n) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), up = m.near ? (i % 3) * 0.3 : 0.3, w = p.fan ? r * 0.36 : r * 0.2, q = (u: number, h: number, v: number): P3 => [top[0] + c * u - s * v, top[1] + h, top[2] + s * u + c * v], lit: P3 = [c * 0.5, 0.9, s * 0.5];
       m.paint(p.leaf, 'frond', null, 0.86 + 0.13 * (i % 3));
-      if (!m.near) { m.quad(q(r * 0.95, -r * p.droop * 0.7, -w), q(r * 0.95, -r * p.droop * 0.7, w), q(0, 0.4, w), q(0, 0.4, -w), [lit, lit, lit, lit]); continue; }
+      if (!m.near) { m.quad(q(r * 0.95, -r * p.droop * 0.7, w), q(r * 0.95, -r * p.droop * 0.7, -w), q(0, 0.4, -w), q(0, 0.4, w), [lit, lit, lit, lit]); continue; }
       const k = r * 0.55, y1 = r * (0.28 + up * 0.5), y2 = r * (0.1 + up * 0.5 - p.droop * 0.95);
       m.leaf(q(0, 0, -w * 0.3), q(0, 0, w * 0.3), q(k, y1, w), q(k, y1, -w), [lit, lit, lit, lit]).leaf(q(k, y1, -w), q(k, y1, w), q(r, y2, w * 0.25), q(r, y2, -w * 0.25), [lit, lit, lit, lit]);
     }
