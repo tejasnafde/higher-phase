@@ -48,7 +48,7 @@ export const isIdle = (w: WorksView | undefined): boolean => w !== undefined && 
 
 export class Layout {
   /** Spots already given, so that a works does not move when another is built. */
-  private readonly spots = new Map<string, { x: number; z: number; turn: number; size: number }>();
+  private readonly spots = new Map<string, { kind: number; x: number; z: number; turn: number; size: number }>();
   constructor(private readonly land: Land, private readonly seed: number) {}
 
   items(quarters: readonly QuarterView[], works: readonly WorksView[], plots: readonly PlotView[], sites: readonly SiteView[]): Item[] {
@@ -62,20 +62,21 @@ export class Layout {
         out.push({ key: `plot ${p.kind} ${p.east + i} ${p.north + j}`, kind: p.kind, quarter: p.quarter, x: corner.x + (i + w / 2) * CELL_METRES, z: corner.z + (j + d / 2) * CELL_METRES, turn: 0, size: 1, long: Math.max(w, d) * CELL_METRES, stage: p.standing ? 1 : Math.min(0.96, (site?.stage ?? 0) / 100), idle: p.standing && isIdle(by.get(p.kind)), held: site?.missing != null, until: Infinity });
       }
     }
+    const built = [...out];
     // What was built since has cells of its own; only the rest stood here before.
     for (const q of quarters) {
       const wants = q.works.map(({ kind, lines }) => ({ kind, lines: lines - plots.filter((p) => p.standing && p.kind === kind && p.quarter === q.q).length })).filter((w) => w.lines > 0).sort((a, b) => rankOf(a.kind) - rankOf(b.kind));
       for (const { kind, lines } of wants) for (let n = 0; n < manyFor(lines); n += 1) {
-        const key = `old ${q.q} ${kind} ${n}`, spot = this.spots.get(key) ?? this.find(kind, n, middleOf(rows, q.east, q.north), out);
+        const key = `old ${q.q} ${kind} ${n}`, was = this.spots.get(key), spot = was && !covered(was, kind, built) ? was : this.find(kind, n, middleOf(rows, q.east, q.north), [...out, ...[...this.spots].filter(([k]) => k !== key).map(([, s]) => ({ x: s.x, z: s.z, long: Math.max(...cellsOf(s.kind)) * CELL_METRES * s.size }))]);
         if (!spot) continue;
-        this.spots.set(key, spot);
-        out.push({ key, kind, quarter: q.q, ...spot, long: Math.max(...cellsOf(kind)) * CELL_METRES * spot.size, stage: 1, idle: isIdle(by.get(kind)), held: false, until: Infinity });
+        this.spots.set(key, { ...spot, kind });
+        out.push({ key, quarter: q.q, ...spot, kind, long: Math.max(...cellsOf(kind)) * CELL_METRES * spot.size, stage: 1, idle: isIdle(by.get(kind)), held: false, until: Infinity });
       }
     }
     return spaced(out);
   }
   /** A spot near the middle of a quarter: ground that suits it, clear of the shore, of steep land and of what stands. */
-  private find(kind: number, n: number, mid: Flat, others: readonly Item[]): { x: number; z: number; turn: number; size: number } | null {
+  private find(kind: number, n: number, mid: Flat, others: readonly Pick<Item, 'x' | 'z' | 'long'>[]): { x: number; z: number; turn: number; size: number } | null {
     const { land, seed } = this, [w, d] = cellsOf(kind), most = Math.max(w, d), size = most > 2 ? Math.max(0.42, 1.7 / most) : 0.92, half = (most * CELL_METRES * size) / 2;
     let best = Infinity, out: { x: number; z: number; turn: number; size: number } | null = null;
     for (let j = -22; j <= 22; j += 1) for (let i = -22; i <= 22; i += 1) {
@@ -98,6 +99,11 @@ export class Layout {
     return out;
   }
 }
+/** Whether something has since been built where this stood. The engine gives the cells and does not know of it, so this one makes room. */
+const covered = (at: { x: number; z: number; size: number }, kind: number, built: readonly Item[]): boolean => {
+  const half = (Math.max(...cellsOf(kind)) * CELL_METRES * at.size) / 2;
+  return built.some((b) => { const [w, d] = cellsOf(b.kind); return Math.abs(b.x - at.x) < half + (w * CELL_METRES) / 2 && Math.abs(b.z - at.z) < half + (d * CELL_METRES) / 2; });
+};
 /** From how far off each is still drawn. The eye goes up, marks keep their size, and one after another gives way. */
 export function spaced(items: Item[]): Item[] {
   const order = [...items].sort((a, b) => (a.stage < 1 ? 0 : 1) - (b.stage < 1 ? 0 : 1) || rankOf(a.kind) - rankOf(b.kind) || (a.key < b.key ? -1 : 1));

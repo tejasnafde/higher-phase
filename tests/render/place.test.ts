@@ -146,6 +146,18 @@ describe('what stands where', () => {
     for (const i of b) expect(c.find((x) => x.key === i.key)).toMatchObject({ x: i.x, z: i.z });
     b.forEach((i, k) => b.slice(k + 1).forEach((j) => expect(Math.hypot(i.x - j.x, i.z - j.z)).toBeGreaterThan(Math.min(i.long, j.long) / 2)));
   });
+  it('makes room where something is built over what stood there, and moves nothing else', () => {
+    const sim = opened(), q = sim.state.quarters('Faridabad'), w = sim.state.works('Faridabad'), one = new Layout(flat, 5), before = one.items(q, w, [], []), hit = before.find((i) => i.kind === 3)!;
+    const east = Math.floor(hit.x / CELL_METRES), north = flat.rows - 1 - Math.floor(hit.z / CELL_METRES);
+    const after = one.items(q, w, [{ kind: 1, name: 'grain stores', quarter: 99, east, north, wide: 1, deep: 1, standing: true }], []), on = after.find((i) => i.key.startsWith('plot'))!;
+    expect(Math.hypot(on.x - hit.x, on.z - hit.z)).toBeLessThan(CELL_METRES);
+    const now = after.find((i) => i.key === hit.key)!;
+    expect(Math.hypot(now.x - on.x, now.z - on.z)).toBeGreaterThan(CELL_METRES * 0.9);
+    const moved = before.filter((i) => { const k = after.find((x) => x.key === i.key)!; return k.x !== i.x || k.z !== i.z; });
+    for (const m of moved) expect(Math.max(Math.abs(m.x - on.x), Math.abs(m.z - on.z))).toBeLessThan((m.long + CELL_METRES) / 2);
+    const old = after.filter((i) => i.key.startsWith('old'));
+    for (const m of moved) for (const o of old) if (o.key !== m.key) { const k = after.find((x) => x.key === m.key)!; expect(Math.hypot(k.x - o.x, k.z - o.z)).toBeGreaterThan((k.long + o.long) / 2); }
+  });
   it('calls a works idle when it is stopped or hardly ran, and not when it waits for nothing', () => {
     const w = { kind: 15, name: 'steel', lines: 2, shut: 0, ran: 90, wanted: 100, waited: 0, run: 0, missing: null };
     expect([isIdle(w), isIdle({ ...w, run: 1 }), isIdle({ ...w, ran: 3 }), isIdle({ ...w, lines: 0 }), isIdle(undefined)]).toEqual([false, true, true, true, false]);
