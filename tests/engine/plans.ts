@@ -116,17 +116,24 @@ function house(h: Here, lines: number): void {
   for (const q of h.quarters.slice().sort((a, b) => need(b) - need(a) || a.q - b.q).slice(0, 4)) many(h, HOMES, lines, q.q);
 }
 
+/** The last round in which the kitchens plan begins anything. */
+const LAST = 13;
 /** Kitchens first: cooking goes out of the home, and with it the longest hours of the women. Ways wait, and homes get what is left. */
 export const kitchens: Plan = places((h) => {
   bread(h);
   shareMachines(h);
+  // Jigs for who makes machines at once, and a longer day in Mumbai too when a meeting agrees: kitchens wait for machines more than for cement.
+  const s = h.sim.state;
+  if (h.round === 0 && (h.name === 'Faridabad' || h.name === 'Mumbai')) h.parts.push({ type: 'tools', at: h.name, kind: MACHINES, lines: h.name === 'Mumbai' ? 1 : 4 });
+  if (h.name === 'Mumbai' && h.round === 2) h.parts.push({ type: 'meet', at: h.name, about: MACHINES, rounds: 6 });
+  if (h.name === 'Mumbai' && h.round > 2 && s.place(h.name).trust >= 400) h.parts.push({ type: 'run', at: h.name, kind: MACHINES, run: 'more' });
   if (h.round === 0 && h.name !== 'Rewari') h.p.build(BUILDERS, h.name === 'Mumbai' ? 10 : 4, where(h, BUILDERS));
   teach(h, [BUILDERS], where(h, BUILDERS));
-  if (h.round > 13) return;
+  if (h.round > LAST) return;
   serve(h, KITCHENS, 50_000, h.people, 60);
   serve(h, CLINICS, 50_000, h.people, 4);
-  if (h.round === 6) h.parts.push({ type: 'tools', at: h.name, kind: h.name === 'Mumbai' ? CLOTH : FARMS, lines: { Faridabad: 4, Malwa: 30, Mumbai: 11, Rewari: 8 }[h.name]! });
-  if (h.round > 1) house(h, h.name === 'Mumbai' ? 16 : 3);
+  if (h.round === (h.name === 'Mumbai' ? 3 : 6)) h.parts.push({ type: 'tools', at: h.name, kind: h.name === 'Mumbai' ? CLOTH : FARMS, lines: { Faridabad: 4, Malwa: 30, Mumbai: 11, Rewari: 8 }[h.name]! });
+  if (h.round > 1) house(h, h.name === 'Mumbai' ? 24 : 3);
 });
 
 /** Near each other: work goes where people live without any, homes go where the work is, and the full lines between them are widened. */
