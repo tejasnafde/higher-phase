@@ -241,7 +241,10 @@
    "https://www.wikidata.org/wiki/Q1920336",
    "https://www.wikidata.org/wiki/Q2472818",
    "https://www.wikidata.org/wiki/Q995915",
-   "https://www.wikidata.org/wiki/Q7895036"
+   "https://www.wikidata.org/wiki/Q7895036",
+   "https://en.wikipedia.org/wiki/Utqiagvik,_Alaska",
+   "https://en.wikipedia.org/wiki/Quonset_hut",
+   "https://en.wikipedia.org/wiki/Juneau,_Alaska"
   ],
   "sure": "high"
  },
@@ -750,7 +753,9 @@
    "https://www.wikidata.org/wiki/Q630212",
    "https://www.wikidata.org/wiki/Q7110757",
    "https://www.wikidata.org/wiki/Q3322071",
-   "https://www.wikidata.org/wiki/Q1012991"
+   "https://www.wikidata.org/wiki/Q1012991",
+   "https://en.wikipedia.org/wiki/Exchange_District",
+   "https://en.wikipedia.org/wiki/Grain_elevator"
   ],
   "sure": "high"
  },
@@ -1456,7 +1461,9 @@
    "https://www.wikidata.org/wiki/Q1456859",
    "https://www.wikidata.org/wiki/Q756106",
    "https://www.wikidata.org/wiki/Q4906071",
-   "https://www.wikidata.org/wiki/Q7704400"
+   "https://www.wikidata.org/wiki/Q7704400",
+   "https://en.wikipedia.org/wiki/Chisasibi",
+   "https://en.wikipedia.org/wiki/Oujé-Bougoumou"
   ],
   "sure": "middling"
  },
@@ -4855,8 +4862,7 @@
       "where": "core"
      },
      {
-      "what": "Aircraft works: white flat halls with sliding doors along runways. Built as long plain sheds with low pitched or saw-tooth roofs, few doors but tall ones, bands of high windows, beside round tanks, pipes on trestles and one or more tall round stacks; yard of cinders, rails and lorries.",
-      "kind": "works-and-stores",
+      "what": "Aircraft works: white flat halls with sliding doors along runways. Spans of 60 m and more without posts, low curved or flat roofs, strip of glass at the eave, concrete apron with tails of aircraft over the fence, parking for thousands.",
       "share": 14,
       "where": "edge"
      },
@@ -12750,12 +12756,12 @@
     "builds": [
      {
       "what": "Chalet: 3 to 5 storeys, white plaster ground floor, dark larch above, rows of balconies, broad low gable with stone slabs; most are flats and hotels.",
-      "share": 70,
+      "share": 82,
       "where": "everywhere"
      },
      {
       "what": "Old log granary, mazot: 1 to 2 storeys, black larch logs on stilts with round flat stones against mice, slab roof.",
-      "share": 30,
+      "share": 18,
       "where": "core"
      }
     ],
@@ -13983,8 +13989,7 @@
       "where": "everywhere"
      },
      {
-      "what": "Cube and panel house: 2 storeys, block, flat or low roof, as in most Slovak villages since the 1960s. Detached or paired on a small fenced plot, plastered block or brick walls, pitched roof with one or two dormers, wide windows with blinds, terrace and garage at the side, hedge, lawn and a few fruit trees.",
-      "kind": "eu-house",
+      "what": "Cube and panel house: 2 storeys, block, flat or low roof, as in most Slovak villages since the 1960s. Square plan of about 10 by 10 m, four equal sides with wide three-part windows, pebble render or plaster in beige with coloured bands, flat or very low tin roof, balcony on a corner, garage in the cellar, garden in rows behind a low fence.",
       "share": 30,
       "where": "edge"
      }
@@ -20124,8 +20129,7 @@
       "where": "edge"
      },
      {
-      "what": "House and new tower: 1 storey log or brick; 18 to 25 storeys. Four-square room block of logs notched at the corners, high foot, gable or hip roof in tin or sheet, three or more upright windows with carved frames and shutters on the street end, porch at the side, plank fence and gate, yard with bath house, woodpile and potato rows.",
-      "kind": "log-house",
+      "what": "House and new tower: 1 storey log or brick; 18 to 25 storeys. The houses with carved window frames, tin hip roof, plank gate and vegetable yard; behind them slabs of yellow and brown brick on a concrete frame with stacked glazed loggias and a car-filled court.",
       "share": 20,
       "where": "edge"
      }
@@ -21122,13 +21126,13 @@
     "builds": [
      {
       "what": "Felt yurt camp: round white felt tent 6 m wide, 1.5 m wall, low cone roof with stove pipe, orange wooden door to the east, solar panel and satellite dish, log winter hut with roofed stone pen near by.",
-      "share": 52,
+      "share": 34,
       "where": "everywhere"
      },
      {
       "what": "Steppe-town house: 1 storey, log or plank, plastered, blue shutters, coal shed. Four-square room block of logs notched at the corners, high foot, gable or hip roof in tin or sheet, three or more upright windows with carved frames and shutters on the street end, porch at the side, plank fence and gate, yard with bath house, woodpile and potato rows.",
       "kind": "log-house",
-      "share": 48,
+      "share": 66,
       "where": "everywhere"
      }
     ],
@@ -21186,7 +21190,7 @@
     "lon": 92.8594,
     "lat": 56.0236,
     "built": "1855",
-    "designer": "Набалов, Яков Михайлович (d. 1866), Yakov Alfeev (d. 1853)",
+    "designer": "Yakov Nabalov (d. 1866), Yakov Alfeev (d. 1853)",
     "shape": "Small tent-roofed chapel alone on a hill, printed on a banknote"
    },
    {
@@ -21254,8 +21258,7 @@
       "where": "middle"
      },
      {
-      "what": "Garden-house belt and new tower: 1 to 17 storeys. Square plan with a low four-sided roof in asbestos sheet or coloured metal, brick, block or plastered clay walls, two windows with patterned frames to the street, solid metal gate and fence, and behind it a paved yard with summer kitchen, vine frame, hen house and vegetable plot.",
-      "kind": "su-private-house",
+      "what": "Garden-house belt and new tower: 1 to 17 storeys. Hundreds of small plank summer houses with attic roofs on plots of 600 square metres, greenhouse and water butt; at the town edge brick and panel towers with glazed loggias.",
       "share": 18,
       "where": "edge"
      }
@@ -21864,8 +21867,7 @@
       "where": "middle"
      },
      {
-      "what": "House and tower mix: 1 to 25 storeys. Square plan with a low four-sided roof in asbestos sheet or coloured metal, brick, block or plastered clay walls, two windows with patterned frames to the street, solid metal gate and fence, and behind it a paved yard with summer kitchen, vine frame, hen house and vegetable plot.",
-      "kind": "su-private-house",
+      "what": "House and tower mix: 1 to 25 storeys. Wooden or block houses with sheet hip roofs, sheds and gardens in the gullies, and above them on the ridges white, blue and terracotta concrete towers with glazed loggias.",
       "share": 26,
       "where": "edge"
      }
@@ -22562,7 +22564,7 @@
     "lon": 27.5847,
     "lat": 53.9158,
     "built": "1944-58",
-    "designer": "Olga Ladyguina (d. 2008)",
+    "designer": "",
     "shape": "One long composed avenue in ochre plaster"
    },
    {
@@ -23108,8 +23110,13 @@
     "builds": [
      {
       "what": "Khata: 1 storey, clay and straw on a timber or wattle frame, white lime with a brown or blue foot, hipped roof of thatch once and asbestos sheet or tin now, small windows with flowers, wattle fence.",
-      "share": 90,
+      "share": 66,
       "where": "everywhere"
+     },
+     {
+      "what": "Brick house with plot: 1 storey, white lime brick or an older clay house faced in brick, hipped roof in sheet or cement slate, glazed porch, painted metal gate, well, orchard.",
+      "share": 24,
+      "where": "edge"
      },
      {
       "what": "Potter's shed and club: brick kiln sheds, 1 storey. Walls of bare red brick with a low cement-sheet roof, round or square kiln with a short stack, shelves of pots outdoors, white club house with painted porch.",
@@ -23859,8 +23866,7 @@
       "where": "everywhere"
      },
      {
-      "what": "New tower and house: 12 to 30 storeys beside 2-storey block houses with vine roofs. Concrete frame filled with light block, skin of thin brick or ventilated panel in stripes, glazed loggias stacked in full-height columns, flat roof with lift huts, shops with many signs in the ground floor, court packed with cars and a rubber playground.",
-      "kind": "su-tower-new",
+      "what": "New tower and house: 12 to 30 storeys beside 2-storey block houses with vine roofs. The towers concrete frames in pale render or stone sheet with many balconies and no courtyard; the houses block or brick with a tin roof, iron stair and arbour over a walled yard.",
       "share": 22,
       "where": "edge"
      }
@@ -25187,12 +25193,12 @@
     "builds": [
      {
       "what": "Desert brick or clay box: 1 storey, two rooms, flat roof, half drifted in by sand. Thick unplastered walls, tiny window, door away from the wind, domed clay oven and brushwood fence outside, water tank on wheels, saxaul stacked for fuel.",
-      "share": 58,
+      "share": 84,
       "where": "everywhere"
      },
      {
       "what": "Turkmen yurt: lattice tent with reed mat skirt under dark felt, dome roof, red woven door, used beside the house.",
-      "share": 42,
+      "share": 16,
       "where": "everywhere"
      }
     ],
@@ -25445,12 +25451,12 @@
     "builds": [
      {
       "what": "Foothill mud house: 1 storey, rammed clay in layers (pakhsa), rounded edges, flat earth roof on poplar poles, porch to the south, dung cakes and hay on top.",
-      "share": 84,
+      "share": 64,
       "where": "everywhere"
      },
      {
       "what": "Brick house and school: 1 to 2 storeys, brick, blue tin. Flat-fronted walls of bare yellow or red brick, low gable roof, glazed veranda along the yard side, walled plot with apricots and mulberry; the school longer with rows of wide windows.",
-      "share": 16,
+      "share": 36,
       "where": "core"
      }
     ],
@@ -26664,13 +26670,19 @@
     "builds": [
      {
       "what": "Haicao house: 1 storey, granite blocks in rose-brown, very steep thick roof of grey eelgrass up to 2 m deep with a net against wind, chimney at the end.",
-      "share": 56,
+      "share": 34,
+      "where": "edge"
+     },
+     {
+      "what": "Brick village house: 1 storey, red brick or rendered block with rose-brown stone at the foot, red machine-tile gable roof, gate on the south side of a paved yard, nets and kelp drying in front.",
+      "kind": "cn-row-house",
+      "share": 36,
       "where": "edge"
      },
      {
       "what": "New seaside block: 6 to 18 storeys, pastel with pointed roofs, many empty but in summer. Concrete shear-wall slab, two to four flats to a landing, stepped plan with deep slots for kitchens and baths, all main rooms and full-width balconies to the south, enclosed in glass by the owners, air-conditioner ledges in lines, flat roof with lift huts and a decorative frame; set in equal rows in a fenced garden with shops in the base.",
       "kind": "cn-slab",
-      "share": 44,
+      "share": 30,
       "where": "core"
      }
     ],
@@ -26909,13 +26921,13 @@
     "builds": [
      {
       "what": "Dikengyuan, sunken yard: a square pit 6 to 7 m deep and 12 m wide cut in flat loess, eight to twelve vaulted cave rooms in its walls, a ramp tunnel, a tree in the middle, low brick kerb on top; only treetops are seen.",
-      "share": 58,
+      "share": 30,
       "where": "everywhere"
      },
      {
       "what": "Brick house on top: 1 to 2 storeys, red brick, flat roof. Main range of three to five rooms facing south with wide windows and a door in the middle, blank north wall, low side rooms for kitchen and store, paved yard with a tiled gate to the lane, high brick wall, vegetable bed, persimmon or jujube tree, maize drying in front.",
       "kind": "cn-north-yard",
-      "share": 42,
+      "share": 70,
       "where": "edge"
      }
     ],
@@ -27084,8 +27096,7 @@
       "where": "core"
      },
      {
-      "what": "Farm-belt villa: 2 to 3 storeys, tiled, pointed roofs, along canals. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
-      "kind": "cn-row-house",
+      "what": "Farm-belt villa: 2 to 3 storeys, tiled, pointed roofs, along canals. White or pink tile front, steep small roofs in red or blue glazed tile with a spire or ball, big blue-glass stair window, balcony, one family each in even rows, vegetable strip and boat steps behind.",
       "share": 10,
       "where": "edge"
      }
@@ -27546,8 +27557,7 @@
       "where": "everywhere"
      },
      {
-      "what": "New brick house: 3 storeys, render in matching ochre by order. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
-      "kind": "cn-row-house",
+      "what": "New brick house: 3 storeys, render in matching ochre by order. Brick and concrete frame under a grey tile gable roof, wood-look window frames, hall and kitchen below, guest rooms and balcony above, stone steps between terraces.",
       "share": 24,
       "where": "edge"
      }
@@ -27706,8 +27716,7 @@
       "where": "core"
      },
      {
-      "what": "New village house: 2 to 3 storeys, block, white with black caps by rule. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
-      "kind": "cn-row-house",
+      "what": "New village house: 2 to 3 storeys, block, white with black caps by rule. Low pitched dark tile roof over white walls, stepped gable ends, two or three bays, hall in the middle, upstairs balcony, cement yard, in straight rows set out by plan beside the fields.",
       "share": 18,
       "where": "edge"
      }
@@ -28072,13 +28081,13 @@
     "builds": [
      {
       "what": "Diaojiaolou: 2 to 3 storeys, fir frame, L-plan, one wing standing on stilts down the slope with a gallery and upturned corner eaves, grey tile, boards oiled brown; pigs or store below.",
-      "share": 52,
+      "share": 36,
       "where": "edge"
      },
      {
       "what": "Concrete row house: 5 to 7 storeys, tile, on a river terrace. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
       "kind": "cn-row-house",
-      "share": 48,
+      "share": 64,
       "where": "core"
      }
     ],
@@ -28593,12 +28602,12 @@
      {
       "what": "Row house: 5 to 7 storeys, tile, one family wide. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
       "kind": "cn-row-house",
-      "share": 40,
+      "share": 54,
       "where": "middle"
      },
      {
       "what": "Weilongwu and fort house, weiwu: 2 to 4 storeys, square closed fort of brick, pebble and earth with four corner towers and gun slits, rooms on inner galleries for a whole clan.",
-      "share": 26,
+      "share": 12,
       "where": "edge"
      }
     ],
@@ -28885,13 +28894,13 @@
     "builds": [
      {
       "what": "Tulou: 3 to 5 storeys, closed ring or square of rammed earth up to 1.5 m thick, 30 to 70 m across, one gate, no windows below the third floor, tile roof sloping both in and out, inside wooden galleries with equal rooms for up to hundreds of people, shrine and wells in the yard.",
-      "share": 58,
+      "share": 40,
       "where": "everywhere"
      },
      {
       "what": "Block farmhouse: 2 to 4 storeys, bare brick or tile, beside terraces. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
       "kind": "cn-row-house",
-      "share": 42,
+      "share": 60,
       "where": "edge"
      }
     ],
@@ -29139,8 +29148,7 @@
       "where": "core"
      },
      {
-      "what": "Row house: 3 to 5 storeys. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
-      "kind": "cn-row-house",
+      "what": "Row house: 3 to 5 storeys. One family to a front 4 to 5 m wide, tiled or washed-pebble face, roller door with scooters behind, window cages, balcony with plants, sheet-metal room and steel tank on the flat roof.",
       "share": 60,
       "where": "everywhere"
      }
@@ -29181,8 +29189,7 @@
       "where": "edge"
      },
      {
-      "what": "Row house: 3 to 4 storeys. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
-      "kind": "cn-row-house",
+      "what": "Row house: 3 to 4 storeys. One family to a front 4 to 5 m wide, tiled or washed-pebble face, roller door with scooters behind, window cages, balcony with plants, sheet-metal room and steel tank on the flat roof.",
       "share": 26,
       "where": "middle"
      }
@@ -29213,12 +29220,12 @@
     "builds": [
      {
       "what": "Tao sunken house: house sunk 2 m in a stone-lined pit with only the thatched or felt roof showing, work house and open platform on posts beside, against typhoon; few left, at Ivalino and Iraraley.",
-      "share": 30,
+      "share": 6,
       "where": "everywhere"
      },
      {
       "what": "Concrete house of the 1980s on: 2 to 3 storeys, raw block, painted with boat patterns, open roof terraces. Flat slab roof, square frame, little plaster, tall windows to the sea; beside it an open raised platform under a thatch or sheet roof for resting, boats on the pebble beach.",
-      "share": 70,
+      "share": 94,
       "where": "everywhere"
      }
     ],
@@ -29537,13 +29544,13 @@
     "builds": [
      {
       "what": "Diaolou: 4 to 6 storeys, concrete or brick tower house with iron shutters, thick plain walls and a crown of arcades, domes and corner turrets, paid for by emigrants in the 1920s, standing in bamboo and paddies.",
-      "share": 38,
+      "share": 14,
       "where": "edge"
      },
      {
       "what": "Grey-brick comb-plan village house: 1 to 2 storeys, equal houses in straight rows with narrow cold lanes, pond in front, bamboo behind.",
       "kind": "cn-row-house",
-      "share": 36,
+      "share": 60,
       "where": "edge"
      },
      {
@@ -29763,13 +29770,13 @@
     "builds": [
      {
       "what": "Weilongwu: 1 to 2 storeys, white horseshoe: straight front halls with a half-round of rooms rising behind, half-moon pond before it, tile, up to 300 rooms of one Hakka clan.",
-      "share": 46,
+      "share": 22,
       "where": "edge"
      },
      {
       "what": "Row and new block: 4 to 28 storeys, tile. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
       "kind": "cn-row-house",
-      "share": 54,
+      "share": 78,
       "where": "core"
      }
     ],
@@ -30286,8 +30293,7 @@
       "where": "middle"
      },
      {
-      "what": "Fishing village house: 2 to 4 storeys, block, narrow lanes. Concrete frame filled with brick, one family to a front 4 to 10 m wide, roller door or hall with a shrine on the ground floor, tiled face to the road and bare brick sides, balcony on each floor, flat roof with stair hut, steel shade, water tank and solar heater, cement forecourt for drying crops or parking scooters.",
-      "kind": "cn-row-house",
+      "what": "Fishing village house: 2 to 4 storeys, block, narrow lanes. Painted or bare concrete cubes with flat roofs, roof rooms in sheet metal, balconies hung with nets and washing, shop or engine store below, coconut palms, boats at the lane's end.",
       "share": 16,
       "where": "edge"
      }
@@ -30354,13 +30360,13 @@
     "builds": [
      {
       "what": "Boat-shaped house: 1 storey, long barrel roof of thatch to near the ground on bent bamboo, walls of mud and straw, low doors at the ends; kept at Baicha while people moved to block houses in 1990 to 2010.",
-      "share": 24,
+      "share": 10,
       "where": "everywhere"
      },
      {
       "what": "New village house: 1 to 2 storeys, block, white or ochre render with Li figure patterns, tile or sheet roof.",
       "kind": "cn-row-house",
-      "share": 76,
+      "share": 90,
       "where": "everywhere"
      }
     ],
