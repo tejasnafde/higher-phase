@@ -1,7 +1,7 @@
 // What becomes of a closing in goods, plant, land, hours and people: the steps Post and Live of a living world (ENGINE.md section 4 and 5). Each system
 // writes its own tables. What it must tell another goes by a message, or is read from the claims that were granted.
 import type { Ask, Closing } from './asks';
-import { BUILDING, children, FIELD, GOVERNING, JOURNEY, LEARNING, nameOf, postsOf, REST, siteOf, staffOf, STOPPED, WORKS } from './asks';
+import { BUILDING, children, FIELD, GOVERNING, GUARD, JOURNEY, LEARNING, nameOf, postsOf, REST, siteOf, staffOf, STOPPED, WORKS } from './asks';
 import { add, at, type Block, type Col, cols, freeRow, put } from './block';
 import {
   BUILD, BUILDERS, CLINICS, CROP_LIST, DAY, FARMING, FORESTRY, GRAIN_STORES, GROUNDS, HOMES, isLineOf, KINDS, LAND, LEARN, NEED, OFFICES, PEOPLE, POWER, POWER_STORES, ROBOT_WORKS, SCHOOLS, SERVICES, SKY, TOOLS, TRIP, WATERWORKS, WAYS,
@@ -26,7 +26,7 @@ export const SAY = {
 };
 /** Rows of evidence about a place: the region times this, and the number of the field in the order of `PLACE` in round.ts. */
 export const PLACE_ROWS = 20;
-export const E_ENDANGERED = 1, E_POOR = 2, E_LONG_WAIT = 4, E_FORCED = 5, E_HELD = 6, E_ARMS = 7, E_FORCE = 8, E_GROUND = 9, E_OFFICE = 10, E_COMPELLED = 11, E_POWERS = 12, E_WRONG = 13, E_OVER = 14;
+export const E_ENDANGERED = 1, E_POOR = 2, E_LONG_WAIT = 4, E_FORCED = 5, E_HELD = 6, E_ARMS = 7, E_FORCE = 8, E_GROUND = 9, E_OFFICE = 10, E_COMPELLED = 11, E_POWERS = 12, E_WRONG = 13, E_OVER = 14, E_NO_WORK = 15;
 
 export interface Done { closing: Closing; start: Float64Array; have: Float64Array; reserve: Float64Array }
 
@@ -210,6 +210,15 @@ export function powerOf(game: Game, done: Done): void {
   }
 }
 
+/**
+ * Who wants work and reaches none (ENGINE.md section 9.1). A trade is laid down at 65 and at no other time, so nobody leaves the count by a new name: whoever
+ * has one, and has no post he can get to, or one in works that are stopped or worn out, is counted. Fields and sites have no fixed place and are left out.
+ */
+function noWorkOf(done: Done, r: number): number {
+  let n = done.closing.ways[r]!.idle.reduce((a, b) => a + b, 0);
+  for (const { r: here, hands } of done.closing.asks) if (hands && here === r) n += hands.there - hands.posts;
+  return n;
+}
 /** Hours. Every minute by its use, the way to work, and the longest trade. */
 export function hoursOf(game: Game, done: Done): void {
   const { block, world, mail } = game, regions = regionsOf(world), paid = new Float64Array(regions.length * W * C);
@@ -226,6 +235,10 @@ export function hoursOf(game: Game, done: Done): void {
     // The hands of the stations work inside the claims that used the current.
     const from = r * THINGS;
     let long = 0;
+    // Of a million of a trade, those who really worked: who has no post in reach does not shorten the day of the others, nor does a works that waits for steel.
+    // Where a service has more hands than the need asks for, all of them share the work, and that does.
+    const busy = new Float64Array(W).fill(1_000_000);
+    for (const a of done.closing.asks) if (a.r === r && a.hands) busy[a.row] = a.hands.all === 0 || a.claim.units === 0 ? 0 : Math.floor(Math.floor(a.hands.posts * 1_000_000 / a.hands.all) * a.got / a.claim.units);
     for (let g = 0; g < C; g++) {
       const row = r * C + g, took = done.start[from + g]! - done.have[from + g]!;
       const sumOfUses = t.USE.slice(0, REST).reduce((n, c) => n + at(block, c, row), 0), trips = at(block, CHARGED[g]!, r), station = took + trips - sumOfUses;
@@ -239,10 +252,12 @@ export function hoursOf(game: Game, done: Done): void {
       if (season === 0) for (const c of t.BASE) put(block, c, row, perDay); else if (season % 4 === 0) put(block, t.BASE[1]!, row, perDay);
       // A trade's longest day: its paid minutes and the group's work at home.
       const unpaid = at(block, t.USE[4]!, row) + at(block, t.USE[5]!, row);
-      let over = 0;
+      // Who has no trade has a day too, and mending and the guard are nobody's trade.
+      const shared = unpaid + at(block, t.USE[3]!, row) + at(block, t.USE[GUARD]!, row);
+      let over = Math.max(0, Math.floor((shared + days - 1) / Math.max(1, days)) - settingOf(block, 'day'));
       for (let k = 0; k < W; k++) {
         const many = [0, 1, 2, 3].reduce((n, band) => n + at(block, t.CREW, crewRow(r, k, g, band)), 0);
-        if (many > 0) over = Math.max(over, overLimit(paid[(r * W + k) * C + g]!, many * ROUND_DAYS, unpaid, days, settingOf(block, 'day')));
+        if (many > 0) over = Math.max(over, overLimit(paid[(r * W + k) * C + g]!, Math.floor(many * ROUND_DAYS * busy[k]! / 1_000_000), shared, days, settingOf(block, 'day')));
       }
       mail.send(SAY.day, row * 3, day); mail.send(SAY.day, row * 3 + 1, days); mail.send(SAY.day, row * 3 + 2, over);
     }
@@ -255,6 +270,7 @@ export function hoursOf(game: Game, done: Done): void {
     }
     for (let l = 0; l < L; l++) { put(block, t.RIDERS.n, r * L + l, ways.riders[l]!); put(block, t.RIDERS.crushed, r * L + l, ways.pressed[l]!); }
     mail.send(SAY.over, r * PLACE_ROWS + E_OVER, long);
+    mail.send(SAY.over, r * PLACE_ROWS + E_NO_WORK, noWorkOf(done, r));
   }
 }
 const CHARGED = cols('committed', 'charged');

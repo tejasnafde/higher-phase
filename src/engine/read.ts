@@ -1,8 +1,8 @@
 // What screens, scripts and bots read of a living world. Every figure is worked out from the tables when it is asked for: nothing is copied and nothing is
 // written. A refused act, an idle works and a waiting site all say what is missing, how much of it, and where.
 import { BUILDING, FIELD, groundTown, GUARD, HELD, JOURNEY, nameOf, siteOf, sitesOf, waysOf, WORKS } from './asks';
-import { at, type Block, cols } from './block';
-import { BUILD, BUS, DAY, isLineOf, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
+import { at, type Block, col, cols } from './block';
+import { BUILD, BUILDERS, BUS, DAY, FARMING, isLineOf, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
 import { GOALS } from './goals';
 import { fieldsUnder, type Ground } from './ground';
 import { metresBetween, minutesTo as ringsOf, mostOnLine, placesOn, roomOnLine } from './journey';
@@ -40,7 +40,7 @@ export interface JourneyView {
 export interface WorkView {
   /** Minutes a day of who has work and gets to it: his work and way, and a grown person's share of the work at home. */
   dayAtWork: number;
-  /** Persons who want work and can reach none. */
+  /** Persons who want work and can reach none, as the goal counts them: no post in reach, or one in works that are stopped or worn out. */
   noWork: number;
   /** Persons who ride in trains and buses beyond the places these have. */
   crushed: number;
@@ -112,14 +112,17 @@ export interface SiteView { row: number; kind: number; name: string; lines: numb
 export interface LineView { kind: number; name: string; from: number; to: number; metres: number; riders: number; room: number; most: number; crushed: number }
 export interface PlotView { kind: number; name: string; quarter: number; east: number; north: number; wide: number; deep: number; standing: boolean }
 
+const NO_WORK = col('place', 'want work and reach none');
 const PROOF = { minutes: cols('proof', 'this quarter: minutes worked')[0]!, days: cols('proof', 'adult-days')[0]! };
 const over = (travel: number, minutes: number, mark: number, limit: number): JourneyView => ({ travel, meanMinutes: travel === 0 ? 0 : Math.floor(minutes / travel), overMark: mark, mark: limit });
 
 export function placeOf({ block, world }: Game, r: number): PlaceView {
   const rows = Array.from({ length: Q }, (_, q) => r * Q + q), all = (c: typeof WAY.filled): number => rows.reduce((n, row) => n + at(block, c, row), 0);
   const groups = Array.from({ length: C }, (_, g) => r * C + g), lacking = (c: typeof LIVING): number => groups.reduce((n, row) => n + at(block, c, row), 0);
-  const spent = lacking(PROOF.minutes), atWork = [WORKS, FIELD, BUILDING, JOURNEY, GUARD].reduce((n, use) => n + lacking(t.USE[use]!), 0), noWork = all(WAY.idle);
-  const crews = KINDS.reduce((n, _, k) => n + crewOf(block, r, k), 0) - noWork;
+  const spent = lacking(PROOF.minutes), atWork = [WORKS, FIELD, BUILDING, JOURNEY, GUARD].reduce((n, use) => n + lacking(t.USE[use]!), 0), noWork = at(block, NO_WORK, r);
+  // Builders without a site and farm hands out of season have no day to measure. Of them so many are counted as their hours would fill.
+  const seasonal = Math.floor([FIELD, BUILDING].reduce((n, use) => n + lacking(t.USE[use]!), 0) / (DAY.paid * ROUND_DAYS));
+  const crews = KINDS.reduce((n, _, k) => n + (k === FARMING || k === BUILDERS ? 0 : crewOf(block, r, k)), 0) - noWork + seasonal;
   const days = lacking(PROOF.days), [home, water, light, care, school, goods] = t.UNSERVED.rest.map(lacking) as [number, number, number, number, number, number];
   return {
     name: world.places[r]!, people: peopleOf(block, r), ...over(all(WAY.filled), all(WAY.minutes), all(WAY.over), settingOf(block, 'mark')), day: days === 0 ? 0 : Math.floor(spent / days), dayAtWork: days === 0 || crews <= 0 ? 0 : Math.floor(atWork / (crews * ROUND_DAYS)) + Math.floor((spent - atWork) / days), noWork, crushed: all(WAY.crushed), longestDay: groups.reduce((n, row) => Math.max(n, at(block, PROOF.days, row) === 0 ? 0 : Math.floor(at(block, PROOF.minutes, row) / at(block, PROOF.days, row))), 0), trust: meanTrust(block, r), homes: homesOf(block, r),

@@ -1,7 +1,7 @@
 // What is chosen when a game is set up (docs/GAME-SETTINGS.md): in the state, the hash and the save, and read from one place.
 import { describe, expect, it } from 'vitest';
 import { createCampaign, type Settings, STANDARD } from '../../src/engine/index';
-import { judge } from '../../src/engine/goals';
+import { judge, overLimit } from '../../src/engine/goals';
 import { newGame, evidenceOf } from '../../src/engine/round';
 import { SETTING_KEYS } from '../../src/engine/settings';
 import { buildWorld } from '../../src/engine/world';
@@ -41,7 +41,7 @@ describe('the settings of a game', () => {
     const day = (minutes: number, marks: typeof e.marks) => {
       const world = evidenceOf(newGame(buildWorld(realWindow()), 1).block, 4, 3);
       world.marks = marks;
-      world.groups.forEach((g) => Object.assign(g, { adults: 1000, people: 1500, adultDays: 90_000, minutes: minutes * 90_000 }));
+      world.groups.forEach((g) => Object.assign(g, { adults: 1000, people: 1500, adultDays: 90_000, minutes: minutes * 90_000, overLongest: overLimit(minutes * 90_000, 90_000, 0, 90_000, marks.day) }));
       return judge(world, { passed: [7, 7, 7, 7, 7, 7, 7], hungry: 0, restored: 0, apart: 0 }).breaches.some((b) => b.goal === 0);
     };
     expect([day(240, { day: 240, gap: 60, missed: 0 }), day(241, { day: 240, gap: 60, missed: 0 }), day(300, e.marks), day(301, e.marks)]).toEqual([false, true, false, true]);

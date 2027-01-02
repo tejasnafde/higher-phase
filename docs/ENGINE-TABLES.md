@@ -3,7 +3,7 @@
 Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`. Do not edit by hand. The rules stand in `ENGINE.md`.
 
 ## Tables
-81 tables, 3,082,769 whole numbers, 12.33 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
+81 tables, 3,083,084 whole numbers, 12.33 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
 
 | Table | Owner | One row for each | Rows | Cells | Fields |
 |---|---|---|---|---|---|
@@ -81,7 +81,7 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | seat | Congress | seat | 16 | 128 | who plays it; line; votes; voted out until; ready; matters open; captured; takes part <= 2e9 |
 | ballot | Congress | row | 32 | 512 | draft: by whom; votes as bits; terms x14 <= 2e9 |
 | proof | Goals | region x group | 2,520 | 50,400 | this quarter: minutes worked 2w; adult-days 2w <= 2.7e13; longest trade over its limit, minutes 2w <= 2.7e13; persons unserved of six needs, food by month x8; adults; people of any age; had a turn this year, each once <= 2e8; proposals decided; rounds recall was shut; quarters failed as bits <= 1e6 |
-| place | Goals | region | 315 | 5,040 | persons charged; in danger; in poor homes; living here; waiting over a year; forced; held; arms with a band; standing force; longer than the mark on the way to work <= 2e8; ground held; tasks an office settled; acts that compelled; powers open; powers ended wrongly this year; quarters failed as bits <= 1e6 |
+| place | Goals | region | 315 | 5,355 | persons charged; in danger; in poor homes; living here; waiting over a year; forced; held; arms with a band; standing force; longer than the mark on the way to work; want work and reach none <= 2e8; ground held; tasks an office settled; acts that compelled; powers open; powers ended wrongly this year; quarters failed as bits <= 1e6 |
 | past | Goals | region x soil, wells, cover | 945 | 7,560 | millionths at the opening and the last six year ends x7 <= 1e6; opened damaged <= 1 |
 | streak | Goals | world | 1 | 20 | heat now, and 20 rounds ago x2; veil used; rounds in a row of each way to lose x4; what is free, as bits; founding seats; seats taking part; seats captured; an offer to return stands <= 2e9; net carbon of the year, kg 2w signed; people living 2w; opening people 2w; opening people under restoration 2w <= 8e15 |
 | goal | Goals | goal | 7 | 28 | quarters passed as bits; since; last broken; where <= 2e9 |

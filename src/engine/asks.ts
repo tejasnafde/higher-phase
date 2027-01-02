@@ -46,6 +46,8 @@ export interface Ask {
   held: { why: number; much: number; where: number } | null;
   /** What was wanted before that. */
   wanted: number;
+  /** Of a works, persons: the whole trade, those with a post they get to, and those of them whose post runs. */
+  hands: { all: number; there: number; posts: number } | null;
   /** Units that are only known when rank 1 has been heard. */
   later: (() => number) | null;
   got: number;
@@ -134,7 +136,7 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
   const groups = Array.from({ length: C }, (_, g) => aged(block, r, g, DAY.grown, DAY.old));
   const push = (sys: Sys, name: string, rank: number, units: number, more: Partial<Omit<Ask, 'claim'>> & { takes?: readonly Pair[]; noon?: number; evening?: number } = {}): Ask => {
     const { takes = [], noon = 0, evening = 0, ...rest } = more, all: Pair[] = [...takes];
-    const ask: Ask = { sys, name, r, claim: { rank, place: r, units: Math.max(0, units), noon, evening, takes: all }, use: -1, work: null, way: null, row: 0, goods: 'used', makes: [], carbon: 0, waited: 0, held: null, wanted: units, later: null, got: 0, ...rest };
+    const ask: Ask = { sys, name, r, claim: { rank, place: r, units: Math.max(0, units), noon, evening, takes: all }, use: -1, work: null, way: null, row: 0, goods: 'used', makes: [], carbon: 0, waited: 0, held: null, wanted: units, hands: null, later: null, got: 0, ...rest };
     for (let g = 0; g < C; g++) { const minutes = (ask.work?.[g] ?? 0) + (ask.way?.[g] ?? 0); if (minutes > 0) all.push([from + MINUTES + g, minutes]); }
     asks.push(ask);
     return ask;
@@ -186,9 +188,11 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
     const held = wanted === 0 || units >= wanted ? (choice === RUN_STOPPED ? { why: STOPPED, much: run, where: 0 } : run === 0 ? { why: WORN, much: still, where: 0 } : null)
       : hired - there > wanted - hired ? { why: NO_REACH, much: Math.floor((wanted - there) * staff / ROUND_DAYS), where: worst + 1 } : { why: noHands, much: Math.floor((wanted - byHands) * staff / ROUND_DAYS), where: 0 };
     const oneWay = all === 0 ? 0 : Math.floor(minutes / all) + tired, way = Math.floor(staff * oneWay * 2 * DAY.workDays[0]! / (1000 * DAY.workDays[1]!));
+    const trade = crew.reduce((a, b) => a + b, 0), placed = Math.min(trade, (run + still) * staff), arrive = all === 0 ? 0 : placed - Math.floor(placed * Math.floor(beyond / all) / 1_000_000);
     services[k] = push('W', kind.name, kind.rank, units, {
       use: WORKS, work: split(paid, crew), way: split(way, crew), row: k, makes: kind.makes ?? [], carbon: kind.carbon ?? 0, noon: kind.noon ?? 0, evening: kind.evening ?? 0,
       takes: (kind.takes ?? []).map(([g, kg]) => good(g, kg)), held, wanted: Math.max(wanted, 0), waited: at(block, RAN.waited, row),
+      hands: { all: trade, there: arrive, posts: Math.min(arrive, choice === RUN_STOPPED ? 0 : run * staff) },
     });
   });
   /** Persons a service reaches with what it was granted. */

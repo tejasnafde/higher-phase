@@ -53,6 +53,23 @@ describe('who fills the posts', () => {
     const ways = journeys(town(1), by(999, 1), by(0, 1000));
     expect([ways.filled[1], ways.beyond[1], ways.idle[0]]).toEqual([1, 999, 999]);
   });
+  it('who loses his work is counted, and his day makes nobody look freer (9.1)', () => {
+    const offices = 34, stop: typeof alone = (sim, round) => { void sim; return [[], [], round === 0 ? [{ type: 'run', at: 'Mumbai', kind: offices, run: 'stop' }] : [], []]; };
+    const before = play(alone, 9, 1).sim.state.place('Mumbai'), after = play(stop, 9, 1).sim.state.place('Mumbai');
+    expect(after.noWork).toBeGreaterThan(before.noWork + 2_000_000);
+    // The old mean falls by it, the day of who still works does not fall by more than the crowd that no longer rides.
+    expect(after.day).toBeLessThan(before.day - 60);
+    expect(after.dayAtWork).toBeGreaterThan(before.dayAtWork - 30);
+  });
+  it('everybody with a trade has a post he gets to, or is counted as having none (9.2)', () => {
+    const { sim } = play(alone, 9, 2);
+    for (const at of PLACES) {
+      const { residents } = sim.state.travel(at), quarters = sim.state.quarters(at), idle = quarters.reduce((n, q) => n + q.idle, 0);
+      expect(residents.every((r) => r.travel + r.idle >= 0 && r.crushed <= r.travel), at).toBe(true);
+      expect(sim.state.place(at).noWork, at).toBeGreaterThanOrEqual(idle);
+      expect(quarters.reduce((n, q) => n + q.travel + q.beyond, 0), at).toBeLessThanOrEqual(quarters.reduce((n, q) => n + q.posts, 0));
+    }
+  });
   it('the works of a place make no more than the people who get there can staff', () => {
     const { sim } = play(alone, 9, 1);
     for (const at of PLACES) {
