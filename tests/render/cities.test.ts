@@ -60,6 +60,14 @@ describe('the kit of cities', () => {
     });
   });
 
+  it('lays a piece anew when something is built, and on the streets of the map when it has them', () => {
+    const p = PLACES.mumbai!, land = landOf(p), [x, z] = metresFrom(p, [p.sketch.street[0], p.sketch.street[1]]), [i, j] = pieceAt(p, x, z), before = layTile(new Stock(p), land, i, j), [mx, mz] = before.middle;
+    const built = layTile(new Stock(p), { ...land, taken: (u, v) => Math.hypot(u - mx, v - mz) < 90 || land.taken(u, v) }, i, j);
+    expect(before.stands.some((s) => Math.hypot(s.x - mx, s.z - mz) < 90)).toBe(true);
+    expect(built.stands.some((s) => Math.hypot(s.x - mx, s.z - mz) < 90)).toBe(false);
+    const streets = { to: (u: number, v: number) => [u + 40, v - 30] as const, from: (u: number, v: number) => [u - 40, v + 30] as const }, [a, b] = pieceAt(p, x, z, { ...land, streets }), tile = layTile(new Stock(p), { ...land, streets }, a, b);
+    expect(Math.hypot(tile.middle[0] - ((a + 0.5) * 250 - 40), tile.middle[1] - ((b + 0.5) * 250 + 30))).toBeLessThan(1);
+  });
   it('answers for every region of the game', () => {
     expect(regions.length).toBe(315);
     for (const r of regions) { const a = answerFor(r.id); expect(Object.values(PLACES)).toContain(a.place); expect(a.why).not.toBe(''); }

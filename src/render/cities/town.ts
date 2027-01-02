@@ -22,6 +22,8 @@ export interface Land {
   wood(x: number, z: number): number;
   /** Something else stands or runs here. */
   taken(x: number, z: number): boolean;
+  /** The bent grid of 250 m, when the map has one: from metres to metres along the streets, and back. Then the kit's own grid is not used. */
+  readonly streets?: { to(x: number, z: number): readonly [number, number]; from(u: number, v: number): readonly [number, number] };
   /** Big roads and railways that the kit is to draw. Left out when the map draws them. */
   readonly ways?: readonly { readonly line: readonly P2[]; readonly wide: number; readonly rail: boolean }[];
 }
@@ -36,14 +38,16 @@ const RAD = Math.PI / 180;
 /** How much nearer a point of the grid lies when its squares are drawn as rings: the corners come in, the sides stay. */
 const bent = (x: number, z: number, rings: number): number => 1 - rings + (rings * Math.max(Math.abs(x), Math.abs(z), 1e-6)) / Math.max(Math.hypot(x, z), 1e-6);
 /** Where streets cross. Neighbours ask for the same corner and get the same answer. */
-export function cornerOf(p: Place, i: number, j: number): P2 {
+export function cornerOf(p: Place, i: number, j: number, land?: Land): P2 {
+  if (land?.streets) return land.streets.from(i * TILE, j * TILE);
   const { turn, crooked, rings = 0 } = p.grid, k = crooked * 105, bend = bent(i, j, rings), x = i * bend * TILE + (hash2(i, j, 11) - 0.5) * k, z = j * bend * TILE + (hash2(i, j, 12) - 0.5) * k, b = crooked * 130;
   const bx = x + Math.sin(z * 0.00187 + 1.3) * b + Math.sin(z * 0.00071 + x * 0.00042) * b * 1.5, bz = z + Math.sin(x * 0.00163 + 0.4) * b + Math.sin(x * 0.00083 - z * 0.00037 + 2) * b * 1.5;
   const c = Math.cos(turn * RAD), s = Math.sin(turn * RAD);
   return [bx * c - bz * s, bx * s + bz * c];
 }
 /** About which piece a point lies in. */
-export function pieceAt(p: Place, x: number, z: number): readonly [number, number] {
+export function pieceAt(p: Place, x: number, z: number, land?: Land): readonly [number, number] {
+  if (land?.streets) { const [u, v] = land.streets.to(x, z); return [Math.floor(u / TILE), Math.floor(v / TILE)]; }
   const c = Math.cos(p.grid.turn * RAD), s = Math.sin(p.grid.turn * RAD);
   const u = (x * c + z * s) / TILE, v = (-x * s + z * c) / TILE, bend = bent(u, v, p.grid.rings ?? 0);
   return [Math.floor(u / bend), Math.floor(v / bend)];
@@ -231,7 +235,7 @@ export const wallOf = (how: Parameters<typeof of<typeof plotWall.base>>[2], inks
 
 /** Lays one piece of the town and of the country round it. */
 export function layTile(stock: Stock, land: Land, i: number, j: number): Tile {
-  const p = stock.place, c = [cornerOf(p, i, j), cornerOf(p, i + 1, j), cornerOf(p, i + 1, j + 1), cornerOf(p, i, j + 1)] as const, whole = new Block(...c), middle = whole.middle, r = chance((Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x51f1) >>> 0);
+  const p = stock.place, c = [cornerOf(p, i, j, land), cornerOf(p, i + 1, j, land), cornerOf(p, i + 1, j + 1, land), cornerOf(p, i, j + 1, land)] as const, whole = new Block(...c), middle = whole.middle, r = chance((Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ 0x51f1) >>> 0);
   const spots: P2[] = [middle, ...c, whole.at(0.5, 0), whole.at(0, 0.5), whole.at(1, 0.5), whole.at(0.5, 1)], town = Math.max(...spots.map((s) => land.town(...s)));
   if (spots.every((s) => land.shore(...s) > 60)) return { i, j, quarter: null, stands: [], patches: [], middle };
   const quarter = quarterOf(p, land, i, j, middle), t = new Tiler(stock, land, quarter, r, hash2(i, Math.floor(j / 3), 41)), [n, e, s, w] = [width(p, j) / 2, width(p, i + 1) / 2, width(p, j + 1) / 2, width(p, i) / 2];
@@ -260,7 +264,7 @@ export function layTile(stock: Stock, land: Land, i: number, j: number): Tile {
 function cross(t: Tiler, i: number, j: number, a: P2, b: P2, wide: number, rail: boolean): void {
   const l = far(a, b), n = Math.max(1, Math.round(l / 24)), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, on = (k: number, s: number): P2 => [a[0] + ((b[0] - a[0]) * k) / n + nx * s, a[1] + ((b[1] - a[1]) * k) / n + nz * s];
   for (let k = 0; k < n; k += 1) {
-    const [pi, pj] = pieceAt(t.place, ...on(k + 0.5, 0));
+    const [pi, pj] = pieceAt(t.place, ...on(k + 0.5, 0), t.land);
     if (pi !== i || pj !== j) continue;
     const strip = (from: number, to: number, colour: string, floor: Floor, level: number): void => { t.patch([on(k, from), on(k + 1, from), on(k + 1, to), on(k, to)], colour, floor, level, 0.5, true); };
     strip(-wide / 2, wide / 2, rail ? '#7f7668' : '#6b6966', rail ? 'earth' : 'asphalt', 3);

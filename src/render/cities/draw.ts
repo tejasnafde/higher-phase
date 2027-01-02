@@ -114,7 +114,7 @@ export class City {
   }
   /** Lays what is missing within `reach` of a point, for so many milliseconds. Says whether all of it is there. */
   ensure(x: number, z: number, reach: number, ms = Infinity): boolean {
-    const [ci, cj] = pieceAt(this.place, x, z), n = Math.ceil(reach / TILE) + 1, until = performance.now() + ms;
+    const [ci, cj] = pieceAt(this.place, x, z, this.land), n = Math.ceil(reach / TILE) + 1, until = performance.now() + ms;
     for (let ring = 0; ring <= n; ring += 1) for (let i = ci - ring; i <= ci + ring; i += 1) for (let j = cj - ring; j <= cj + ring; j += i === ci - ring || i === ci + ring ? 1 : Math.max(1, ring * 2)) {
       if (Math.hypot(i - ci, j - cj) > n) continue;
       const key = `${i} ${j}`;
@@ -124,6 +124,8 @@ export class City {
     }
     return true;
   }
+  /** Something was built or cleared within `round` metres of a point: the pieces there are laid anew when they are next asked for. */
+  change(x: number, z: number, round: number): void { for (const [k, l] of this.laid) if (Math.hypot(l.x - x, l.z - z) < round + l.round) { this.laid.delete(k); this.was = ''; } }
   /** Brings the lists up to what the eye sees. `over` is the eye in metres of the town, `all` takes points less `shift` to the picture, `px` is the height of the picture in points over that of the view at one metre. */
   turn(eye: { x: number; y: number; z: number }, shift: { x: number; y: number; z: number }, all: Matrix4, px: number, dt = 0): void {
     const u = this.uniforms, { place } = this;
