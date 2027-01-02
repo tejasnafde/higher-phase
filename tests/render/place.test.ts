@@ -1,12 +1,14 @@
 // The map of the four places, without a GPU: where things lie, what the hand says, and that it says the same as the engine.
 import { describe, expect, it } from 'vitest';
+import { figuresFor, Network } from '../../src/render/place/travel';
+import { levelled, outsideOf } from '../../src/render/place/yards';
 import { catalogue, createCampaign, grainForMumbai, type Act, type Campaign, type Part } from '../../src/engine/index';
 import { KINDS } from '../../src/engine/data';
 import { CELL_METRES, isInside, PLACES } from '../../src/ground/real';
 import coast from '../../src/ground/real/mumbai-coast.json';
 import { Eye, FURTHEST, NEAREST, slantAt } from '../../src/render/place/eye';
 import { cellUnder, cornerOf, degreesOf, flatOf, metresOf, middleOf, siteOf } from '../../src/render/place/frame';
-import { FARM, FREE, ghostAt, Hand, NOT, quarterFor, REACH, reachOf } from '../../src/render/place/placing';
+import { FARM, FREE, ghostAt, Hand, NOT, quarterFor } from '../../src/render/place/placing';
 import { routeOf, Track } from '../../src/render/place/route';
 import { parted, riversIn } from '../../src/render/place/rivers';
 import { sheetOf } from '../../src/render/place/sheet';
@@ -95,6 +97,24 @@ describe('rivers', () => {
   });
 });
 
+describe('yards', () => {
+  const yard = { x0: 500, z0: 500, x1: 1000, z1: 1000 };
+  it('lie on level ground, and land away from them stays as it is', () => {
+    const slope = Float32Array.from({ length: 100 }, (_, i) => (i % 10) * 10), out = levelled(slope, 10, 10, [yard]), under = [1, 2, 3, 4].flatMap((j) => [1, 2, 3, 4].map((i) => out[j * 10 + i]!));
+    expect(new Set(under)).toEqual(new Set([25]));
+    expect([out[0], out[6], out[99]]).toEqual([0, 60, 90]);
+    expect(slope[11]).toBe(10);
+  });
+  it('end a street at their edge and let it go on behind them', () => {
+    const out = outsideOf([{ x: 0, z: 700 }, { x: 2000, z: 700 }], [yard]);
+    expect(out.length).toBe(2);
+    expect(out[0]!.at(-1)!.x).toBeGreaterThan(480); expect(out[0]!.at(-1)!.x).toBeLessThanOrEqual(500);
+    expect(out[1]![0]!.x).toBeGreaterThanOrEqual(1000);
+    const far = [{ x: 0, z: 100 }, { x: 2000, z: 100 }];
+    expect(outsideOf(far, [yard])).toEqual([far]);
+  });
+});
+
 describe('what stands where', () => {
   it('leads main streets from crossing to crossing, on dry land, and none across another', () => {
     const lines = mainStreets({ wide: 12_000, deep: 12_000, town: () => 1, dry: (x) => x < 9000 }, [{ x: 5000, z: 5000 }], 3);
@@ -110,6 +130,11 @@ describe('what stands where', () => {
       seen.add(`${p.count} ${s.wide.toFixed(1)} ${s.deep.toFixed(1)} ${s.high.toFixed(1)}`);
     }
     expect(seen.size).toBe(KINDS.length + 1);
+  });
+  it('has a form for far off that is much lighter and as large', () => {
+    const kinds = catalogue().filter((x) => x.kind <= HOME_KIND).map((o) => shapeOf(o.kind)), sum = (of: (s: (typeof kinds)[number]) => number): number => kinds.reduce((n, s) => n + of(s), 0);
+    expect(sum((s) => s.far.index!.count)).toBeLessThan(sum((s) => s.geometry.index!.count) / 3);
+    for (const s of kinds) { s.far.computeBoundingBox(); const a = s.far.boundingBox!, b = s.geometry.boundingBox!; expect(a.max.y).toBeGreaterThan(b.max.y * 0.8); expect(a.max.x - a.min.x).toBeCloseTo(b.max.x - b.min.x, 0); }
   });
   it('keeps each shape on its own cells', () => {
     for (let k = 0; k <= HOME_KIND; k += 1) { if (k >= KINDS.length && k !== HOME_KIND) continue; const s = shapeOf(k), [w, d] = cellsOf(k); expect(s.wide, `${k}`).toBeLessThanOrEqual(w * CELL_METRES + 2); expect(s.deep, `${k}`).toBeLessThanOrEqual(d * CELL_METRES + 2); }
@@ -172,10 +197,16 @@ describe('placing', () => {
     expect(hand.ghost!.why).not.toBeNull();
     expect(hand.put()).toBeNull();
   });
-  it('gives the minutes of the engine at each quarter, and never less than the nearest way', () => {
-    const sim = opened(), g = ghostAt(sim.state, 'Faridabad', 1, 1, 100, 60), at = sim.state.quarters('Faridabad').map((q) => ({ q: q.q, at: middleOf(160, q.east, q.north) })), out = new Uint8Array(REACH * REACH);
-    reachOf(middleOf(160, 100, 60), g.rings, at, 44_000, 40_000, out);
-    for (const r of g.rings) { const m = at.find((x) => x.q === r.quarter)!.at, v = out[Math.floor((m.z / 40_000) * REACH) * REACH + Math.floor((m.x / 44_000) * REACH)]! / 2; expect(v).toBeLessThanOrEqual(Math.min(128, r.minutes + 3)); }
+  it('finds the same minutes as the engine from every quarter of every place, near and far', () => {
+    const sim = opened();
+    for (const at of Object.values(NAMES)) { const net = new Network(sim.state.quarters(at), sim.state.lines(at)); for (const [e, n] of [[70, 90], [100, 60], [20, 30], [140, 110]] as const) expect(net.to(e, n).map((l) => ({ quarter: l.quarter, minutes: l.minutes }))).toEqual(sim.state.rings(at, e, n)); }
+  });
+  it('leads every way to the spot, and fills ten figures or leaves them empty', () => {
+    const sim = opened(), q = sim.state.quarters('Faridabad'), net = new Network(q, sim.state.lines('Faridabad')), people = new Map(q.map((x) => [x.q, x.people])), town = net.to(75, 107);
+    for (const from of town) { let l = from, steps = 0; while (l.next !== null && steps < 30) { const k = town.find((x) => x.quarter === l.next)!; expect(k.minutes).toBeLessThanOrEqual(l.minutes); l = k; steps += 1; } expect(l.next).toBe(null); }
+    const near = figuresFor(1200, town, people), none = figuresFor(1200, town.map((l) => ({ ...l, minutes: 200 })), people);
+    expect(near.reduce((a, b) => a + b, 0)).toBe(10); expect(near[3]).toBe(0); expect(near[0]).toBeGreaterThan(5);
+    expect(none).toEqual([0, 0, 0, 10]);
   });
 });
 

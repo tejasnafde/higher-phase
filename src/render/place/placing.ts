@@ -111,27 +111,3 @@ export class Hand {
     return part;
   }
 }
-
-/** Points of the sheet that shows how long the way to a spot is, each way. */
-export const REACH = 96;
-/** The minutes that one point of colour stands for in that sheet; 127 of them are as far as it goes. */
-export const MINUTE = 2;
-/**
- * Minutes to the spot from anywhere in the place. In a quarter it is what the engine says. Between quarters it is the quicker
- * of two: along a road to the nearest quarters and on from there, or straight to the spot. The engine counts only quarters, so
- * the line between two of them is a picture and not a rule.
- */
-export function reachOf(spot: Flat, rings: Ghost['rings'], quarters: readonly { q: number; at: Flat }[], wide: number, deep: number, out: Uint8Array): void {
-  const a = ((RULES.road as readonly number[])[0]! / 60_000) * (RULES.detour / 1000), known = quarters.flatMap(({ q, at }) => { const r = rings.find((x) => x.quarter === q); return r ? [{ ...at, minutes: r.minutes }] : []; });
-  // This runs each time the building comes to another cell, so it asks for a root only where one can be the least.
-  const b = a * 2.5 * MINUTE, c = a * MINUTE;
-  for (let j = 0; j < REACH; j += 1) {
-    const z = ((j + 0.5) / REACH) * deep;
-    for (let i = 0; i < REACH; i += 1) {
-      const x = ((i + 0.5) / REACH) * wide, sx = x - spot.x, sz = z - spot.z;
-      let best = Math.min(255, Math.sqrt(sx * sx + sz * sz) * b);
-      for (let n = 0; n < known.length; n += 1) { const k = known[n]!, left = (best - k.minutes * MINUTE) / c, dx = x - k.x, dz = z - k.z, far = dx * dx + dz * dz; if (left > 0 && far < left * left) best = k.minutes * MINUTE + Math.sqrt(far) * c; }
-      out[j * REACH + i] = best + 0.5;
-    }
-  }
-}

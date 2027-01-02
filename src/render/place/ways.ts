@@ -28,7 +28,7 @@ const LEVELS: readonly Level[] = ['surface', 'raised', 'tunnel', 'water'], PAINT
 /** Metres over the land of a line on pillars. */
 const RAISED = 14;
 /** A line as the map draws it, through as many stops as it has. `stage` under one is a line that is being laid; `free` one that is only thought of. */
-export interface Way { key: string; kind: number; line: readonly Flat[]; /** Where it stops between its ends and at them; marked when there are more than two. */ stops?: readonly Flat[]; stage: number; /** Share of its room that is taken. */ full: number; free?: boolean; bad?: boolean }
+export interface Way { key: string; kind: number; line: readonly Flat[]; /** Where it stops between its ends and at them; marked when there are more than two. */ stops?: readonly Flat[]; stage: number; /** Share of its room that is taken. */ full: number; free?: boolean; bad?: boolean; /** How long they travel who use it, by travel.ts: its colour and the pattern of its line. */ reach?: number }
 
 const HEIGHT = /* glsl */ `
 #ifndef PLACED
@@ -51,7 +51,8 @@ void main() {
   vec2 p = position.xz;
   float y = highAt(p), away = length(vec3(p.x, y, p.y) - uEye);
   float metres = aLook.x, points = aLook.y;
-  if (aSort.w > 0.5) points = 7.0;
+  if (aSort.w > 0.5) points = aSort.w > 5.5 ? 6.0 : aSort.w > 2.5 ? 9.0 : 7.0;
+  if (aSort.w > 2.5) metres = min(metres, 9.0);
 #ifndef PLACED
   if (aSort.x < 0.5) points = mix(5.5, 3.6, smoothstep(400000.0, 2500000.0, uFar));
 #endif
@@ -98,7 +99,15 @@ void main() {
   } else c = mix(${vec('#eadfc4')}, ${vec('#5d5046')}, smoothstep(0.66 - s, 0.66 + s, v));
   if (vLevel > 1.5 && k < 5.5) { float w = fwidth(along); a *= 0.2 + 0.8 * smoothstep(0.4 - w, 0.4 + w, abs(fract(along / (vLevel > 2.5 ? 3.0 : 2.2)) - 0.5) * 2.0); }
   if (vSort.y < 1.0) { float w = fwidth(along); a *= 0.25 + 0.75 * smoothstep(0.36 - w, 0.36 + w, abs(fract(along / 4.0) - 0.5) * 2.0); c = mix(c, ${vec('#b0461f')}, 0.6); }
-  if (vSort.w > 0.5) { c = vSort.w > 1.5 ? ${vec('#a3121a')} : ${vec('#f4ecd8')}; c = mix(c, ${vec('#1b1c1e')}, smoothstep(0.62 - s, 0.62 + s, v)); }
+  if (vSort.w > 2.5) {
+    // A way to work. Near is a whole line, farther is broken into long strokes, far into short ones, and arrows run along it to the spot.
+    float of = vSort.w - 2.0, w = fwidth(along), on = of < 1.5 ? 1.0 : of < 2.5 ? 1.0 - smoothstep(0.40 - w * 0.2, 0.40 + w * 0.2, abs(fract(along / 6.0) - 0.5)) : 1.0 - smoothstep(0.28 - w * 0.4, 0.28 + w * 0.4, abs(fract(along / 2.6) - 0.5));
+    c = of < 1.5 ? ${vec('#2f6b3a')} : of < 2.5 ? ${vec('#e0a02c')} : of < 3.5 ? ${vec('#a3121a')} : ${vec('#4a4640')};
+    float u = fract((along + v * 0.55) / 3.0 - uTime * 0.55), uw = fwidth((along + v * 0.55) / 3.0), arrow = smoothstep(0.36 - uw, 0.36, u) * (1.0 - smoothstep(0.56, 0.56 + uw, u)) * step(of, 3.5) * (1.0 - smoothstep(0.3, 0.6, uw));
+    c = mix(c, ${vec('#f6eed9')}, arrow * (1.0 - smoothstep(0.6 - s, 0.6, v)) * 0.85);
+    c = mix(c, of < 3.5 ? ${vec('#1b1a1c')} : ${vec('#efe6d0')}, smoothstep(0.66 - s, 0.66 + s, v));
+    a = (1.0 - smoothstep(1.0 - s, 1.0, v)) * on;
+  } else if (vSort.w > 0.5) { c = vSort.w > 1.5 ? ${vec('#a3121a')} : ${vec('#f4ecd8')}; c = mix(c, ${vec('#1b1c1e')}, smoothstep(0.62 - s, 0.62 + s, v)); }
   if (a < 0.01) discard;
   gl_FragColor = vec4(inked(throughAir(c, vAway)).rgb, a);
 }`;
@@ -114,7 +123,7 @@ export class Ways {
   show(ways: readonly Way[]): void {
     const at: number[] = [], side: number[] = [], sort: number[] = [], look: number[] = [], ink: number[] = [], index: number[] = [];
     for (const w of [...ways].sort((a, b) => a.kind - b.kind)) {
-      const own = LINE_LOOKS[w.kind]!, paint = PAINTS.indexOf(own.paint), level = LEVELS.indexOf(own.level), colour = [1, 3, 5].map((i) => parseInt((own.ink ?? '#a3121a').slice(i, i + 2), 16) / 255), say = (p: number, wide: number): void => { sort.push(p, w.stage, w.full, w.bad ? 2 : w.free ? 1 : 0); look.push(own.metres * wide, own.points * wide, level); ink.push(...colour); };
+      const own = LINE_LOOKS[w.kind]!, paint = PAINTS.indexOf(own.paint), level = LEVELS.indexOf(own.level), colour = [1, 3, 5].map((i) => parseInt((own.ink ?? '#a3121a').slice(i, i + 2), 16) / 255), say = (p: number, wide: number): void => { sort.push(p, w.stage, w.full, w.reach ? 2 + w.reach : w.bad ? 2 : w.free ? 1 : 0); look.push(own.metres * wide, own.points * wide, level); ink.push(...colour); };
       let along = 0;
       w.line.forEach((p, i) => {
         const a = w.line[Math.max(0, i - 1)]!, b = w.line[Math.min(w.line.length - 1, i + 1)]!, l = Math.hypot(b.x - a.x, b.z - a.z) || 1, n = at.length / 3;

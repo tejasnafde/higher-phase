@@ -1,17 +1,21 @@
 // One place on the GPU: its sheets, its land, its houses.
 import { BufferAttribute, BufferGeometry, DataTexture, DataUtils, FloatType, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NearestFilter, RedFormat, RGBAFormat, Scene, UnsignedByteType, Vector2, Vector3, Vector4, type IUniform, type ShaderMaterial } from 'three';
-import type { CampaignState } from '../../engine/index';
+import { catalogue, type CampaignState } from '../../engine/index';
 import { SIZE } from '../../engine/layout';
 import { CELL_METRES, isInside, type PlaceId, type RealGround, slopeAt } from '../../ground/real';
 import { FAR, MOST, PIECE, SMALL } from './fabric';
 import { cornerOf, metresOf, middleOf, siteOf, type Flat, type Site } from './frame';
 import { groundMaterial } from './ground';
 import { sheetOf, STEEP, type Coast, type Sheet } from './sheet';
-import { Hand, LINE_KINDS, REACH, reachOf } from './placing';
+import { type Ghost, Hand, LINE_KINDS } from './placing';
+import { Track } from './route';
+import { classOf, figuresFor, type Leg, LONGEST, Network, OUT } from './travel';
+import { Marks } from './marks';
 import { riversIn } from './rivers';
 import { routeOf } from './route';
 import { Layout } from './stands';
 import { mainStreets, STREETS } from './streets';
+import { levelled, outsideOf, type Yard } from './yards';
 import { Smoke } from './smoke';
 import { shapeOf } from './stock';
 import { CORNERS, FACES, townMaterial } from './town';
@@ -66,6 +70,9 @@ class Pieces {
   send(): void { this.geometry.instanceCount = this.count; this.attribute.clearUpdateRanges(); this.attribute.addUpdateRange(0, this.count * 2); this.attribute.needsUpdate = true; }
 }
 
+/** Hands that one line of a kind needs. */
+const STAFF = new Map(catalogue().map((o) => [o.kind, o.staff]));
+
 export class One {
   readonly site: Site;
   readonly sheet: Sheet;
@@ -91,8 +98,13 @@ export class One {
   private readonly layout: Layout;
   private readonly ghosts: Ghosts;
   private readonly avenues: readonly Way[];
+  /** The land as it was before anything was laid on it, and how it is drawn now. */
+  private heights: Float32Array;
+  private readonly highs: DataTexture;
+  /** The yards the land was last levelled for, and the streets that are left between them. */
+  private yards = '';
+  private open: readonly Way[] = [];
   private readonly routes = new Map<string, Flat[]>();
-  private readonly reach = new Uint8Array(REACH * REACH);
   private readonly under = new Uint8Array(64 * 64);
   /** Where the quarters of the engine are, in metres of the place. */
   quarters: { q: number; name: string; at: Flat; people: number }[] = [];
@@ -103,7 +115,8 @@ export class One {
   constructor(readonly ground: RealGround, shared: Record<string, IUniform>, tables: { blocks: DataTexture; fittings: DataTexture }, kit: Kit, scene: Scene, coast?: Coast) {
     const manner = this.manner = MANNERS[ground.id], site = this.site = siteOf(ground), rivers = this.rivers = coast ? [] : riversIn(ground, site), sheet = this.sheet = sheetOf(ground, manner.by, coast, rivers), a = (manner.turn * Math.PI) / 180;
     const kinds = smooth(new DataTexture(sheet.kinds, sheet.cols, sheet.rows, RGBAFormat, UnsignedByteType), true), facts = smooth(new DataTexture(halves(sheet.facts), sheet.cols, sheet.rows, RGBAFormat, HalfFloatType), true);
-    const high = smooth(new DataTexture(halves(sheet.heights), ground.cols, ground.rows, RedFormat, HalfFloatType), false);
+    this.heights = sheet.heights;
+    const high = this.highs = smooth(new DataTexture(halves(sheet.heights), ground.cols, ground.rows, RedFormat, HalfFloatType), false);
     this.clear = smooth(new DataTexture(new Uint8Array(ground.cols * ground.rows * 16), ground.cols * 4, ground.rows * 4, RedFormat, UnsignedByteType), false);
     this.clear.unpackAlignment = 1;
     this.own = {
@@ -111,7 +124,7 @@ export class One {
       uSheet: { value: new Vector4(sheet.west, sheet.north, sheet.cols * sheet.step, sheet.rows * sheet.step) }, uGrid: { value: new Vector4(site.wide, site.deep, Math.cos(a), Math.sin(a)) }, uTowns: { value: new Vector4(manner.lanes, manner.towers, manner.sheds, manner.high) },
       uCity: { value: CITY[ground.id] }, uCore: { value: bytes(this.cores(), ground.cols, ground.rows, true) },
       uGrow: { value: new Vector2(RISE, WHOLE) },
-      uReach: { value: bytes(this.reach, REACH, REACH, true) }, uUnder: { value: bytes(this.under, 64, 64, false) }, uGhost: { value: new Vector4() }, uHand: { value: new Vector3() }, uQuarters: { value: Array.from({ length: SIZE.Q }, () => new Vector4()) },
+      uWay: { value: new Array<number>(SIZE.Q).fill(0) }, uUnder: { value: bytes(this.under, 64, 64, false) }, uGhost: { value: new Vector4() }, uHand: { value: new Vector3() }, uQuarters: { value: Array.from({ length: SIZE.Q }, () => new Vector4()) },
     };
     const uniforms = { ...shared, ...this.own };
     const put = (g: BufferGeometry, m: ShaderMaterial, order: number): Mesh => {
@@ -125,7 +138,7 @@ export class One {
     this.houses.push(put(this.far.geometry, houses, 0), put(this.near.geometry, houses, 0), put(this.far.geometry, shade, 10), put(this.near.geometry, shade, 10), put(this.fine.geometry, townMaterial({ ...uniforms, uBlocks: { value: tables.fittings }, uHouses: { value: tables.blocks } }, kit, false, true), 0));
     this.made.push(this.own.uCore!.value as DataTexture, kinds, facts, high, this.clear);
     this.lattice = this.pieces();
-    this.works = new Works(scene, uniforms);
+    this.works = new Works(scene, uniforms, (x, z) => this.high(x, z));
     this.smoke = new Smoke(scene, uniforms);
     this.ways = new Ways(scene, uniforms, true);
     this.traffic = new Traffic(scene, uniforms, true);
@@ -134,12 +147,14 @@ export class One {
     const cell = (x: number, z: number): [number, number] => [Math.floor(x / CELL_METRES), Math.floor(z / CELL_METRES)], on = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < site.wide && z < site.deep;
     this.layout = new Layout({ wide: site.wide, deep: site.deep, rows: ground.rows, share: (k, x, z) => this.share(k, x, z), shore: (x, z) => this.shore(x, z), inside: (x, z) => isInside(ground, ...cell(x, z)), steep: (x, z) => on(x, z) && slopeAt(ground, ...cell(x, z)) > 1 }, ground.id.length * 131 + ground.cols);
     this.avenues = mainStreets({ wide: site.wide, deep: site.deep, town: (x, z) => this.share(0, x, z), dry: (x, z) => this.shore(x, z) < -50 }, ground.quarters.map((q) => ({ x: metresOf(q.x), z: metresOf(q.y) })), ground.cols).map((line, i) => ({ key: `street ${i}`, kind: STREETS, line, stage: 1, full: 0 }));
+    this.open = this.avenues;
     this.ways.show(this.avenues);
-    this.made.push(this.works, this.smoke, this.ways, this.traffic, this.trees, this.ghosts, this.own.uReach!.value as DataTexture, this.own.uUnder!.value as DataTexture);
+    this.made.push(this.works, this.smoke, this.ways, this.traffic, this.trees, this.ghosts, this.own.uUnder!.value as DataTexture);
   }
   /** Shows what the engine says of this place. Call it after every turn, and after an act. */
   tell(state: CampaignState, name: string): void {
     this.state = state;
+    this.network = null;
     this.hand ??= new Hand(() => this.state!, name, this.ground.rows);
     const { rows } = this.ground, quarters = state.quarters(name), plots = state.plots(name), sites = state.sites(name);
     this.quarters = quarters.map((q) => ({ q: q.q, name: q.name, at: middleOf(rows, q.east, q.north), people: q.people }));
@@ -147,24 +162,36 @@ export class One {
     uq.forEach((v) => v.set(0, 0, 0, 0));
     for (const q of quarters) { const m = middleOf(rows, q.east, q.north); uq[q.q]!.set(m.x, m.z, q.travel === 0 ? 0 : q.overMark / q.travel, 1); }
     const items = this.layout.items(quarters, state.works(name), plots, sites);
+    const yards = items.map((i): Yard => { const { wide: w, deep: d } = shapeOf(i.kind), turned = Math.abs(Math.sin((i.turn * Math.PI) / 180)), a = ((w * (1 - turned) + d * turned) * i.size) / 2, b = ((d * (1 - turned) + w * turned) * i.size) / 2; return { x0: i.x - a, z0: i.z - b, x1: i.x + a, z1: i.z + b }; });
+    this.settle(yards);
     this.works.show(items);
     this.smoke.show(items);
     const laid: Way[] = state.lines(name).map((l) => ({ key: `${l.kind} ${l.from} ${l.to}`, kind: l.kind, line: this.route(l.from, l.to), stage: 1, full: l.room === 0 ? 0 : l.riders / l.room }));
     for (const s of sites) if (s.kind >= ROAD && s.kind <= RAIL) laid.push({ key: `site ${s.row}`, kind: s.kind, line: this.route(s.quarter, s.other), stage: Math.min(0.99, s.stage / 100), full: 0 });
     this.traffic.run(laid);
     // A main street that runs where a road, a rail or a works lies is not drawn twice: the houses give way to both alike.
-    laid.unshift(...this.avenues);
+    laid.unshift(...this.open);
     this.ways.show(laid);
     // No house stands where something was built, nor on a way.
     const data = this.clear.image.data as Uint8Array, wide = this.ground.cols * 4, step = CELL_METRES / 4;
     data.fill(0);
     const block = (x0: number, z0: number, x1: number, z1: number): void => { for (let j = Math.max(0, Math.floor(z0 / step)); j < Math.min(rows * 4, Math.ceil(z1 / step)); j += 1) data.fill(255, j * wide + Math.max(0, Math.floor(x0 / step)), j * wide + Math.min(wide, Math.ceil(x1 / step))); };
-    for (const i of items) { const { wide: w, deep: d } = shapeOf(i.kind), turned = Math.abs(Math.sin((i.turn * Math.PI) / 180)), a = ((w * (1 - turned) + d * turned) * i.size) / 2, b = ((d * (1 - turned) + w * turned) * i.size) / 2; block(i.x - a + 20, i.z - b + 20, i.x + a - 20, i.z + b - 20); }
+    for (const y of yards) block(y.x0 + 20, y.z0 + 20, y.x1 - 20, y.z1 - 20);
     for (const p of plots) { const c = cornerOf(rows, p.east, p.north, p.deep); block(c.x, c.z, c.x + p.wide * CELL_METRES, c.z + p.deep * CELL_METRES); }
     for (const w of laid) if (w.kind !== BUS) for (let i = 0; i + 1 < w.line.length; i += 1) { const a = w.line[i]!, b = w.line[i + 1]!, n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 40); for (let k = 0; k <= n; k += 1) { const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n; block(x - 8, z - 8, x + 8, z + 8); } }
     this.clear.needsUpdate = true;
     this.hand.look();
     this.show();
+  }
+  /** Lays the land level under the yards and leads the streets round them, when a yard has come or gone. */
+  private settle(yards: readonly Yard[]): void {
+    const key = yards.map((y) => `${Math.round(y.x0)} ${Math.round(y.z0)} ${Math.round(y.x1)} ${Math.round(y.z1)}`).join();
+    if (key === this.yards) return;
+    this.yards = key;
+    this.heights = levelled(this.sheet.heights, this.ground.cols, this.ground.rows, yards);
+    (this.highs.image.data as Uint16Array).set(halves(this.heights));
+    this.highs.needsUpdate = true;
+    this.open = this.avenues.flatMap((w) => outsideOf(w.line, yards).map((line, i) => ({ ...w, key: `${w.key} ${i}`, line })));
   }
   /** The way between two quarters, found once. */
   private route(a: number, b: number): Flat[] {
@@ -182,21 +209,70 @@ export class One {
   /** Draws what is in the hand as it is now. */
   show(): void {
     const { hand, own } = this, h = own.uHand!.value as Vector3, g = hand?.ghost, d = hand?.drawn;
-    h.set(g ? 1 : 0, g?.why === null ? 1 : 0, g ? 1 : 0);
+    h.set(g ? 1 : 0, g?.why === null ? 1 : 0, g && this.form === 2 ? 1 : 0);
     if (g && hand) {
       const c = cornerOf(this.ground.rows, g.east, g.north, g.deep), spot = { x: c.x + CELL_METRES / 2, z: c.z + (g.deep - 0.5) * CELL_METRES };
       (own.uGhost!.value as Vector4).set(c.x, c.z, c.x + g.wide * CELL_METRES, c.z + g.deep * CELL_METRES);
       for (let j = 0; j < 64; j += 1) for (let i = 0; i < 64; i += 1) this.under[j * 64 + i] = g.cells[Math.floor((j / 64) * g.deep) * g.wide + Math.floor((i / 64) * g.wide)]!;
       (own.uUnder!.value as DataTexture).needsUpdate = true;
-      reachOf(spot, g.rings, this.quarters, this.site.wide, this.site.deep, this.reach);
-      (own.uReach!.value as DataTexture).needsUpdate = true;
-      const q = this.quarters.find((x) => x.q === g.quarter), m = hand.middle;
-      this.ghosts.building(g, c, q ? [q.at, m] : null);
+      this.ghosts.building(g, c, this.travelTo(g, spot));
     } else if (d && hand) {
+      this.coming = null;
       const { kind } = LINE_KINDS[d.way], of = (q: number): Flat => this.quarters.find((x) => x.q === q)!.at, first = d.stops[0], last = d.stops.at(-1);
       // Between two quarters it shows the way it will take; before that, a straight thread.
       this.ghosts.line(d, kind, [...d.stops.flatMap((q, i) => (i > 0 ? this.route(d.stops[i - 1]!, q) : [])), ...(last === undefined ? [hand.middle, hand.middle] : d.to === null ? [of(last), hand.middle] : this.route(last, d.to))], first === undefined ? hand.middle : of(first));
-    } else this.ghosts.none();
+    } else { this.coming = null; this.ghosts.none(); }
+  }
+  /** How travel is shown: 1 by ways and marks, 2 with the towns in the colour of their way too, 3 by marks alone. */
+  form = 1;
+  private network: Network | null = null;
+  private coming: { legs: readonly Leg[]; tracks: readonly (Track | null)[]; hands: readonly number[] | null; at: Flat; high: number } | null = null;
+  /** Finds the ways to the building in the hand, and gives them as lines. Those who share a stretch share its line. */
+  private travelTo(g: Ghost, spot: Flat): Way[] {
+    const state = this.state!, name = this.hand!.at, network = this.network ??= new Network(state.quarters(name), state.lines(name)), legs = network.to(g.east, g.north), where = (q: number): Flat => this.quarters.find((x) => x.q === q)!.at, out: Way[] = [];
+    const classes = this.own.uWay!.value as number[];
+    classes.fill(0);
+    for (const l of legs) classes[l.quarter] = classOf(l.minutes);
+    const apart = [...legs].filter((l) => l.minutes > LONGEST).sort((a, b) => a.minutes - b.minutes).slice(0, 3);
+    const tracks = legs.map((l): Track | null => {
+      const of = classOf(l.minutes), a = where(l.quarter);
+      if (this.form === 3 || (of === OUT && !apart.includes(l))) return null;
+      const b = l.next === null || of === OUT ? { ...spot } : where(l.next), n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 400));
+      const line = l.by === 'foot' || l.next === null || of === OUT ? Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n })) : this.route(l.quarter, l.next);
+      out.push({ key: `way ${l.quarter}`, kind: ROAD, line, stage: 1, full: 0, reach: of });
+      return new Track(line);
+    });
+    const staff = (STAFF.get(g.kind) ?? 0) * g.lines;
+    const m = this.hand!.middle;
+    this.coming = { legs, tracks, hands: staff > 0 ? figuresFor(staff, legs, new Map(this.quarters.map((q) => [q.q, q.people]))) : null, at: m, high: this.high(m.x, m.z) };
+    return out.reverse();
+  }
+  /** Sets the marks of travel on the picture. `on` takes a point of the country sheet to it. */
+  mark(marks: Marks, on: (x: number, y: number, z: number, out: [number, number]) => boolean, size: number, time: number): void {
+    const t = this.coming;
+    if (!t) return;
+    const { origin } = this.site, out: [number, number] = [0, 0], step: [number, number, number, number] = [0, 0, 0, 0], kept: [number, number, number][] = [], h = size * 1.25, end: [number, number] = [0, 0];
+    const there = on(origin.x + t.at.x, t.high, origin.z + t.at.z, end);
+    // Those on the way first, so that the marks lie over them.
+    t.legs.forEach((l, i) => {
+      const track = t.tracks[i], of = classOf(l.minutes);
+      if (!track) return;
+      if (of === OUT) { track.at(track.length / 2, step); if (on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out)) marks.cross(out[0], out[1], size * 0.95); return; }
+      const a = this.quarters.find((q) => q.q === l.quarter)!.at, far = on(origin.x + a.x, 0, origin.z + a.z, out) ? out[0] : 0, up = out[1];
+      track.at(track.length, step);
+      const long = on(origin.x + step[0], 0, origin.z + step[1], out) ? Math.hypot(out[0] - far, out[1] - up) : 0, many = Math.min(3, Math.floor(long / (size * 4.5)));
+      for (let k = 0; k < many; k += 1) { track.at(track.length * ((time * 0.06 + k / many + i * 0.37) % 1), step); if (on(origin.x + step[0], this.high(step[0], step[1]), origin.z + step[1], out) && !this.quarters.some((q) => { const o: [number, number] = [0, 0]; return on(origin.x + q.at.x, 0, origin.z + q.at.z, o) && Math.abs(o[0] - out[0]) < size * 3.6 && o[1] - out[1] > -size * 1.3 && o[1] - out[1] < size * 2.9; })) marks.mover(out[0], out[1], size * 0.92, of, l.by); }
+    });
+    if (there && t.hands) kept.push([end[0], end[1] + size * 3.1, size * 9]);
+    for (const l of [...t.legs].sort((a, b) => a.minutes - b.minutes)) {
+      const a = this.quarters.find((q) => q.q === l.quarter)!.at, none = l.minutes > LONGEST;
+      if (!on(origin.x + a.x, this.high(a.x, a.z), origin.z + a.z, out)) continue;
+      const x = Math.round(out[0]), y = Math.round(out[1] - size * 1.75), w = Marks.wide(none ? null : l.minutes, h);
+      if (kept.some(([a_, b_, c_]) => Math.abs(a_ - x) < (c_ + w) / 2 + 4 && Math.abs(b_ - y) < h * 1.5)) continue;
+      kept.push([x, y, w]);
+      marks.quarter(x, y, h, classOf(l.minutes), l.most, none ? null : l.minutes);
+    }
+    if (there && t.hands) marks.hands(Math.round(end[0]), Math.round(end[1] + size * 3.1), size * 1.35, t.hands);
   }
   /** What moves by itself. */
   step(time: number, distance: number): void {
@@ -233,7 +309,7 @@ export class One {
   }
   /** How high the land is drawn at a point. */
   high(x: number, z: number): number {
-    const { cols, rows } = this.ground, { heights } = this.sheet, u = Math.max(0, Math.min(cols - 1.001, x / CELL_METRES - 0.5)), v = Math.max(0, Math.min(rows - 1.001, z / CELL_METRES - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * cols + i;
+    const { cols, rows } = this.ground, { heights } = this, u = Math.max(0, Math.min(cols - 1.001, x / CELL_METRES - 0.5)), v = Math.max(0, Math.min(rows - 1.001, z / CELL_METRES - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * cols + i;
     return ((heights[k]! * (1 - a) + heights[k + 1]! * a) * (1 - b) + (heights[k + cols]! * (1 - a) + heights[k + cols + 1]! * a) * b) * STEEP;
   }
   /** Every piece of the grid of streets that has town in it, with its middle and its height. */
@@ -274,6 +350,7 @@ export class One {
     const seen = this.seen(all, sx, sz);
     this.meshes[0]!.visible = seen;
     this.works.visible = seen && over.y < 600_000;
+    this.works.turn(eye, { x: sx, z: sz }, all);
     this.smoke.visible = seen && over.y < 260_000;
     if (!seen) this.ways.mesh.visible = false; else this.ways.mesh.visible = (this.ways.mesh.geometry.index?.count ?? 0) > 0 && over.y < 500_000;
     this.trees.turn(eye, { x: sx, z: sz }, all);

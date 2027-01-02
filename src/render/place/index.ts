@@ -12,6 +12,7 @@ import { NEAR, paintCountry, readCountry, WINDOW } from './country';
 import { Eye } from './eye';
 import { FIELD_POINTS, MOST, NOISE, paintFields, paintNoise, paintPieces, POINTS, SEASONS, SMALL, tableOf } from './fabric';
 import { degreesOf, flatOf, metresOf, METRES_A_DEGREE, MIDDLE, type Degrees, type Flat } from './frame';
+import { Marks } from './marks';
 import { Needs } from './needs';
 import type { Hand } from './placing';
 import { riversOutside } from './rivers';
@@ -51,6 +52,7 @@ export class PlaceMap {
   private readonly water: Ways;
   private readonly expresses: Traffic;
   private readonly needs: Needs;
+  private readonly marks = new Marks();
   private asked: Look = 'plain';
   /** The place the player builds in, by its number. */
   private held: One | null = null;
@@ -91,8 +93,8 @@ export class PlaceMap {
     this.trunks = new Ways(this.scene, { ...this.shared, ...this.country }, false, 7);
     this.expresses = new Traffic(this.scene, { ...this.shared, ...this.country }, false);
     this.needs = new Needs();
-    this.scene.add(this.needs.mesh);
-    this.made.push(fine.land, fine.light, this.water, this.trunks, this.expresses, this.needs);
+    this.scene.add(this.needs.mesh, this.marks.mesh);
+    this.made.push(fine.land, fine.light, this.water, this.trunks, this.expresses, this.needs, this.marks);
     this.made.push(g, m, noise, country, this.tables.blocks, this.tables.fittings, this.shared.uFields!.value as DataArrayTexture, this.shared.uPieces!.value as DataArrayTexture);
   }
   /** Makes the map. The coast is that of Mumbai. The kit says what stands in a block of town (kit.ts). */
@@ -139,6 +141,8 @@ export class PlaceMap {
     this.held.hand!.hold(thing);
     this.point(this.eye.width / 2, this.eye.height / 2);
   }
+  /** Tries another way to show travel; see One.form. */
+  set form(n: number) { for (const p of this.places) { p.form = n; p.show(); } }
   get hand(): Hand | null { return this.held?.hand ?? null; }
   /** Brings what is held under a point of the picture. */
   point(px: number, py: number): void {
@@ -215,6 +219,9 @@ export class PlaceMap {
     if (d > 9000) this.expresses.step(this.time * Math.max(1, d / 30_000), Math.max(1, d / 2600)); else this.expresses.mesh.visible = false;
     this.needs.place((x, y, z, out) => this.onPicture(x, y, z, out), look.y, this.size, eye.width, eye.height, d);
     this.names.place((n, out) => this.onPicture(n.x, n.y, n.z, out), this.size, eye.width, eye.height, d, dt);
+    this.marks.begin();
+    this.held?.mark(this.marks, (x, y, z, out) => this.onPicture(x, y, z, out), this.size, this.time);
+    this.marks.end(eye.width, eye.height);
     this.renderer.info.reset();
     this.renderer.render(this.scene, camera);
     this.cost.calls = this.renderer.info.render.calls;

@@ -101,7 +101,7 @@ export const nameOfKind = (kind: number): string => (kind === HOME_KIND ? 'homes
 export const cellsOf = (kind: number): readonly [number, number] => (kind === HOME_KIND ? [2, 1] : KINDS[kind]!.cells);
 
 /** One complex as one mesh: `position`, `normal`, `tone` (paint by its root, and what it is made of) and how open it is to the sky. */
-export interface Shape { geometry: BufferGeometry; plumes: readonly Plume[]; wide: number; deep: number; high: number }
+export interface Shape { geometry: BufferGeometry; /** The same without what is too small to be seen from far off. */ far: BufferGeometry; plumes: readonly Plume[]; wide: number; deep: number; high: number }
 const made = new Map<string, Shape>();
 /** Everything this many metres off is drawn in the form that its model keeps for there. */
 const FROM = 950;
@@ -123,7 +123,7 @@ export function shapeOf(kind: number): Shape {
   }
   const geometry = joined(parts);
   geometry.computeBoundingBox();
-  const shape = { geometry, plumes: look.plumes ?? [], wide, deep, high: geometry.boundingBox!.max.y };
+  const shape = { geometry, far: coarse(geometry, Math.max(wide, deep)), plumes: look.plumes ?? [], wide, deep, high: geometry.boundingBox!.max.y };
   made.set(name, shape);
   return shape;
 }
@@ -150,5 +150,52 @@ export function joined(parts: readonly { g: BufferGeometry; m: Matrix4 }[]): Buf
   out.setAttribute('normal', new BufferAttribute(normal, 4, true));
   out.setAttribute('tone', new BufferAttribute(tone, 4, true));
   out.setIndex(new BufferAttribute(index, 1));
+  return out;
+}
+
+/** Parts smaller than the first share of the whole are left out, and parts smaller than the second with many faces become boxes. */
+const GONE = 0.045, BOXED = 0.24, MANY = 12;
+/** A shape as it looks from far off. Its parts are the faces that hang together by their corners. */
+export function coarse(from: BufferGeometry, long: number): BufferGeometry {
+  const at = from.getAttribute('position').array as Float32Array, normal = from.getAttribute('normal').array as Int8Array, tone = from.getAttribute('tone').array as Uint8Array, index = from.index!.array as Uint32Array, n = at.length / 3;
+  const up = new Int32Array(n).map((_, i) => i), known = new Map<string, number>(), top = (i: number): number => { let k = i; while (up[k] !== k) { up[k] = up[up[k]!]!; k = up[k]!; } return k; };
+  // Corners in one spot are one corner, though each face has its own.
+  for (let i = 0; i < n; i += 1) { const key = `${Math.round(at[i * 3]! * 10)} ${Math.round(at[i * 3 + 1]! * 10)} ${Math.round(at[i * 3 + 2]! * 10)}`, k = known.get(key); if (k === undefined) known.set(key, i); else up[top(i)] = top(k); }
+  for (let f = 0; f < index.length; f += 3) { const a = top(index[f]!); up[top(index[f + 1]!)] = a; up[top(index[f + 2]!)] = a; }
+  const parts = new Map<number, { faces: number[]; lo: number[]; hi: number[]; paint: Map<number, number> }>();
+  for (let f = 0; f < index.length; f += 3) {
+    const root = top(index[f]!);
+    let p = parts.get(root);
+    if (!p) parts.set(root, p = { faces: [], lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity], paint: new Map() });
+    p.faces.push(f);
+    for (let k = 0; k < 3; k += 1) { const c = index[f + k]!; for (let d = 0; d < 3; d += 1) { const v = at[c * 3 + d]!; p.lo[d] = Math.min(p.lo[d]!, v); p.hi[d] = Math.max(p.hi[d]!, v); } }
+    const c = index[f]!, t = (tone[c * 4]! << 24) | (tone[c * 4 + 1]! << 16) | (tone[c * 4 + 2]! << 8) | tone[c * 4 + 3]!;
+    p.paint.set(t, (p.paint.get(t) ?? 0) + 1);
+  }
+  const A: number[] = [], N: number[] = [], T: number[] = [], I: number[] = [];
+  for (const { faces, lo, hi, paint } of parts.values()) {
+    const size = Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!);
+    if (size < long * GONE) continue;
+    if (size < long * BOXED && faces.length > MANY) {
+      const t = [...paint].reduce((a, b) => (b[1] > a[1] ? b : a))[0], ink = [(t >>> 24) & 255, (t >>> 16) & 255, (t >>> 8) & 255, t & 255], [x0, y0, z0] = lo as [number, number, number], [x1, y1, z1] = hi as [number, number, number];
+      const side = (q: number[][], nx: number, ny: number, nz: number): void => { const s = A.length / 3; for (const c of q) { A.push(...c); N.push(nx, ny, nz, 0); T.push(...ink); } I.push(s, s + 1, s + 2, s, s + 2, s + 3); };
+      side([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], 0, 127, 0);
+      side([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 0, 0, 127); side([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], 0, 0, -127);
+      side([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], 127, 0, 0); side([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], -127, 0, 0);
+      continue;
+    }
+    const own = new Map<number, number>();
+    for (const f of faces) for (let k = 0; k < 3; k += 1) {
+      const c = index[f + k]!;
+      let to = own.get(c);
+      if (to === undefined) { own.set(c, to = A.length / 3); A.push(at[c * 3]!, at[c * 3 + 1]!, at[c * 3 + 2]!); N.push(normal[c * 4]!, normal[c * 4 + 1]!, normal[c * 4 + 2]!, 0); T.push(tone[c * 4]!, tone[c * 4 + 1]!, tone[c * 4 + 2]!, tone[c * 4 + 3]!); }
+      I.push(to);
+    }
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(new Float32Array(A), 3));
+  out.setAttribute('normal', new BufferAttribute(new Int8Array(N), 4, true));
+  out.setAttribute('tone', new BufferAttribute(new Uint8Array(T), 4, true));
+  out.setIndex(new BufferAttribute(new Uint32Array(I), 1));
   return out;
 }
