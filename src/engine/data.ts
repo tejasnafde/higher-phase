@@ -13,15 +13,13 @@ type Widened<V> = V extends number ? number : V;
 
 const T = 1000; // kg in a tonne
 
-/** The day, and the way to work. */
+/** The day. The longest way to work that people accept, and the mark to win by, are settings of the game (settings.ts). */
 export const DAY = told('day', {
   paid: [411, '48 hours a week spread over seven days, in minutes: the legal week in India (Factories Act 1948, from memory)'],
   most: [720, 'docs/ENGINE.md section 4: twelve hours a day at most'],
   awake: [960, 'docs/ENGINE.md section 5 H: sixteen hours'],
   workDays: [[6, 7], 'six days of seven, as the week of 48 hours'],
   shiftMore: [250, 'brief 29 section 5: two hours more a day give a quarter more output, in thousandths'],
-  cap: [90, 'the owner, 2027-01-02: nobody takes a job over 90 minutes away, one way'],
-  mark: [30, 'docs/ENGINE.md section 8: goal 4, proposed by the lead: minutes one way'],
   grown: [15, 'docs/ENGINE.md section 9: an adult is 15 or older'],
   old: [65, 'brief 29 section 6: retired at 65'],
 });
@@ -34,8 +32,9 @@ export const WAYS = told('ways', {
   rail: [[90, 11], 'brief 29 section 2: 1.5 minutes a kilometre, 11 to walk and wait'],
   detour: [1300, 'invented: a way is 1.3 times the straight line, in thousandths'],
   within: [10, 'invented: minutes one way inside a town quarter; brief 16 has 61 in 100 men under 20 minutes'],
-  mixed: [400, 'invented: of a thousand who work, those whose work lies anywhere in the district and not where it is nearest'],
-  village: [15, 'invented: minutes one way inside a country quarter'],
+  mixed: [600, 'invented: set with `half`, so that Mumbai opens near brief 16, C1 table 7: 39 in 100 over 20 minutes and 5 over an hour. Of a thousand who work, those who looked over the whole district'],
+  half: [15, 'invented: set with `mixed`: minutes one way at which a post draws half as many'],
+  village: [25, 'invented: minutes one way inside a country quarter, which is a small town and its villages over 10 to 16 km: half work in their own village, half ride about 10 km. A mean, so nobody inside one is counted above the mark of 30'],
   busPlaces: [80, 'invented: places in a city bus, seated and standing'],
   buses: [60, 'invented: buses an hour on a trunk line that is placed as one programme'],
   railPlaces: [1500, 'invented: places in a short electric train'],
@@ -104,7 +103,7 @@ export interface Kind {
 const rows = told('kind', {
   farmMachinery: [{ name: 'farm machinery', staff: 1000, women: 300, rank: 4, learn: 0, site: [500, 400, 0, 200], rounds: 1, cells: [1, 1], life: 40, parts: 20 }, 'invented: a line is the farmers of a district and their tractors'],
   grainStores: [{ name: 'grain stores', staff: 40, women: 200, rank: 3, evening: 1, learn: 0, site: [1200, 400, 0, 20], rounds: 1, cells: [1, 1], life: 160, parts: 10 }, 'brief 29: a covered store for 50,000 t'],
-  kitchens: [{ name: 'kitchens', staff: 1500, women: 600, rank: 1, noon: 20, evening: 20, serves: 50_000, learn: 0, site: [22_500, 8_750, 0, 100], rounds: 1, cells: [5, 5], life: 80, parts: 10 }, 'brief 29 times 25: 100,000 meals a day for a quarter. Current invented, and machines too: 2 kg for each person served'],
+  kitchens: [{ name: 'kitchens', staff: 1500, women: 600, rank: 1, noon: 20, evening: 20, serves: 50_000, learn: 0, site: [22_500, 8_750, 0, 100], rounds: 1, cells: [3, 3], life: 80, parts: 10 }, 'brief 29 times 25: 100,000 meals a day for a quarter. Current invented, and machines too: 2 kg for each person served. The brief gives each kitchen a cell of 6 hectares; here about 2'],
   water: [{ name: 'water and sewers', staff: 150, women: 200, rank: 1, noon: 20, evening: 10, serves: 50_000, learn: 0, site: [7000, 1000, 0, 150], rounds: 1, cells: [1, 1], life: 120, parts: 20 }, 'brief 29 times 5; the persons served, current and machines invented'],
   clinics: [{ name: 'clinics', staff: 450, women: 550, rank: 1, evening: 4, takes: [[14, 6]], serves: 50_000, learn: 0, site: [5500, 1500, 0, 100], rounds: 1, cells: [2, 2], life: 120, parts: 10 }, 'brief 29 times 5; current, machines and medicine (1 kg for a hundred people a round) invented'],
   schools: [{ name: 'schools and creches', staff: 1000, women: 600, rank: 1, evening: 2, serves: 10_000, learn: 0, site: [10_000, 2500, 0, 0], rounds: 1, cells: [4, 3], life: 160, parts: 2 }, 'brief 29 times 12.5; current invented'],
@@ -152,7 +151,7 @@ export const SERVICES: readonly number[] = [KITCHENS, WATERWORKS, CLINICS, SCHOO
 export const HOMES = 40, ROAD = 41, BUS = 42, RAIL = 43, TOOLS = 44;
 export interface Other { name: string; site: readonly [number, number, number, number]; rounds: number; cells: readonly [number, number] }
 export const OTHER = told('other', {
-  40: [{ name: 'homes', site: [3900, 1300, 0, 0], rounds: 2, cells: [2, 1] }, 'brief 29 and brief 16: an estate of 520 flats. One line of homes is one estate'],
+  40: [{ name: 'homes', site: [3900, 1300, 0, 0], rounds: 2, cells: [1, 1] }, 'brief 29 and brief 16: an estate of 520 flats. One line of homes is one estate. The brief gives it two cells; one is enough, for 31,000 square metres of floor on 62,500 of ground, and Mumbai has no more room'],
   41: [{ name: 'paved road', site: [500, 0, 0, 0], rounds: 1, cells: [0, 0] }, 'brief 29: for a kilometre'],
   42: [{ name: 'bus line', site: [0, 20, 0, 6], rounds: 1, cells: [0, 0] }, 'invented, for a kilometre: stops, and buses at a tonne of new parts each ten'],
   43: [{ name: 'branch rail', site: [900, 450, 10, 20], rounds: 2, cells: [0, 0] }, 'brief 29: for a kilometre; copper and machines invented'],
@@ -161,13 +160,14 @@ export const OTHER = told('other', {
 export const isLineOf = (kind: number): boolean => kind === ROAD || kind === BUS || kind === RAIL;
 
 export const BUILD = told('build', {
+  forWork: [800, 'brief 29 section 5: homes go by a public list, danger and the longest ways first. Of a thousand places in new homes, those that go by the way to work; the others stay with the quarter they stand in. The number invented'],
   flats: [2400, 'brief 29: people in an estate of 520 flats'],
   minutes: [11, 'brief 16: 32 hours and 165 kg of cement a square metre, so 11.6 minutes a kg, rounded down'],
   least: [200_000, 'invented: minutes for a project that takes little cement'],
   parts: [100, 'a site is granted in hundredths of itself, so that it can go on with what is there'],
   tools: [200, 'brief 29 section 5: a fifth less work for good, in thousandths'],
   shut: [300, 'docs/ENGINE.md section 5 W: a line under repair 300 stops'],
-  opening: [750, 'invented: repair at the opening'],
+  opening: [600, 'invented: repair at the opening. Half worn, after years in which nobody mended what made no profit'],
   idleWear: [4, 'docs/ENGINE.md section 5 W: a quarter of the wear standing still'],
   mendTo: [900, 'invented: councils mend up to this'],
   mendMost: [60, 'invented: repair points a line can win back in a round'],
@@ -181,6 +181,7 @@ export const LEARN = told('learn', {
   seats: [3000, 'brief 29 times 5: a workshop has room for so many at once'],
   day: [240, 'invented: minutes a day a person learns'],
   onFloorMost: [50, 'invented: of a thousand in a trade, the most that learn on the floor in a round'],
+  season: [25, 'from memory: rice is set out and wheat is cut within three to four weeks, and not over a whole round. Days in a round in which the work of a field counts'],
   hire: [100, 'invented: of a thousand posts that need no long learning, the most filled in a round'],
 });
 
@@ -240,6 +241,7 @@ export const TRUST = told('trust', {
   consent: [500, 'docs/ENGINE.md section 5 U: people lend a hand from 500. Extra shifts are then agreed to'],
   shift: [30, 'invented: lost in a round of extra shifts that were not agreed to'],
   holdUnder: [250, 'docs/ENGINE.md section 5 U'],
+  come: [1200, 'invented: of a thousand who are called to work, those who stay away for each point of trust under `holdUnder`, in thousandths of a person: 300 at nought. Strikes, slow work, and people who see to their own'],
   holdMost: [200, 'docs/ENGINE.md section 5 U: a fifth of what is above the need, in thousandths'],
   longerBy: [30, 'docs/JOB-10-TRUST.md: half a shift a week, here minutes a day'],
   journey: [20, 'invented: lost when more than a tenth of those who work travel over the mark for two rounds'],
@@ -270,8 +272,14 @@ export const REACTION = told('reaction', {
 });
 
 export const EVENTS = told('events', {
-  flood: [30_000, 'brief 22 has floods each monsoon; the odds a place, in millionths, invented'],
-  heat: [60_000, 'brief 09: the heat of spring 2022; the odds invented'],
+  flood: [100_000, 'brief 22 has floods each monsoon; the odds a monsoon for a place that floods like most, in millionths, invented'],
+  dry: [200_000, 'from memory: about one monsoon in five is weak in India. Odds a year for a place'],
+  dryWater: [500, 'invented: of a thousand, what rivers, canals and rain still bring in a dry season'],
+  dryLoss: [150, 'invented: of a thousand kg of a crop that stood through a dry season, lost beside what its water costs'],
+  late: [200_000, 'brief 09, C1: of a hundred planned grain trains 21 did not leave in 2021-22. Here a line stands still in one round of five; the form is invented'],
+  lateTicks: [200, 'invented: for a month'],
+  washTicks: [300, 'invented: a flood shuts a line for a month and a half'],
+  heat: [150_000, 'brief 09: the heat of spring 2022; the odds invented, higher than in the past because the world is warmer'],
   slide: [100_000, 'brief 16: landslides in Mumbai in 2021 and 2026; the odds for a place with endangered homes invented'],
   breakdown: [20_000, 'invented: a works with worn lines loses some, in millionths'],
   most: [900_000, 'docs/ENGINE.md section 5 V'],
@@ -299,7 +307,7 @@ export const HABIT = told('habit', {
 export interface Crop { name: string; area: number; sow: number; reap: number; kg: number; water: number; work: number; reaping: number; of: number }
 export const CROPS = told('crops', {
   wheat: [{ name: 'wheat', area: 1, sow: 2, reap: 0, kg: 5410, water: 1500, work: 2400, reaping: 2400, of: 1 }, 'brief 09, D7: 5.09 Mt on 941,503 ha. Water a round and work invented. Round 0 is April to June'],
-  rice: [{ name: 'rice', area: 2, sow: 0, reap: 2, kg: 4490, water: 5000, work: 9000, reaping: 4800, of: 2 }, 'brief 09, D2: 14.36 Mt in Punjab on about 3.2 million ha (the area from memory). Water and work invented'],
+  rice: [{ name: 'rice', area: 2, sow: 0, reap: 2, kg: 4490, water: 5000, work: 12_500, reaping: 4800, of: 2 }, 'brief 09, D2: 14.36 Mt in Punjab on about 3.2 million ha (the area from memory). Work worked out from brief 09, P5: about a million migrants come to Punjab for the paddy, by area a quarter of them to the Malwa, so planting takes the hands that live there and 250,000 more. A window has nobody outside it who could come. Water and reaping invented'],
   millet: [{ name: 'coarse grain and pulses', area: 5, sow: 1, reap: 2, kg: 1400, water: 300, work: 3600, reaping: 3600, of: 5 }, 'invented'],
 } satisfies Record<string, readonly [Crop, string]>);
 export const CROP_LIST: readonly Crop[] = Object.values(CROPS);

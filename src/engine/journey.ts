@@ -1,7 +1,8 @@
 // The way to work (ENGINE.md section 8). People live in quarters and work in quarters. Between them they walk, or ride on roads, buses and rails of the
 // place. Nobody takes work more than 90 minutes away. All times are in whole seconds.
 import { at, type Block } from './block';
-import { BUS, DAY, RAIL, ROAD, WAYS } from './data';
+import { BUS, RAIL, ROAD, WAYS } from './data';
+import { settingOf } from './settings';
 import { COUNTRY, L, LINE, LIVING, Q, QUARTER } from './tables';
 
 /** The whole number whose square is the largest not above n. */
@@ -25,8 +26,12 @@ export const placesOn = (kind: number): number => (kind === BUS ? WAYS.buses * W
 
 /** Where a region's people live and how they get about, out of its tables. */
 export interface Town {
-  quarters: { q: number; kind: number; east: number; north: number; people: number }[];
+  /** `near` are those of its people who moved there for their work, and take what is nearest. */
+  quarters: { q: number; kind: number; east: number; north: number; people: number; near?: number }[];
   lines: { row: number; kind: number; a: number; b: number; metres: number; room: number }[];
+  /** Minutes one way: the mark to win by, and what nobody goes beyond. */
+  mark: number;
+  cap: number;
 }
 export function townOf(block: Block, r: number): Town {
   const quarters: Town['quarters'] = [], lines: Town['lines'] = [], place = new Int32Array(Q).fill(-1);
@@ -40,8 +45,11 @@ export function townOf(block: Block, r: number): Town {
     const row = r * L + l, kind = at(block, LINE.kind, row);
     if (kind !== 0) lines.push({ row, kind, a: place[at(block, LINE.a, row)]!, b: place[at(block, LINE.b, row)]!, metres: at(block, LINE.metres, row), room: roomOnLine(kind, at(block, LINE.places, row)) });
   }
-  return { quarters, lines };
+  return { quarters, lines, mark: settingOf(block, 'mark'), cap: settingOf(block, 'cap') };
 }
+
+/** Of a thousand people of a quarter, those who moved there for their work. */
+const nearOf = ({ near = 0, people }: Town['quarters'][number]): number => Math.floor(near * 1000 / Math.max(1, people));
 
 /** The quickest ways between all quarters, over the lines that still have room. */
 class Ways {
@@ -97,7 +105,7 @@ class Ways {
 }
 
 export interface Journeys {
-  /** By quarter 0 to 15: posts filled, posts nobody can reach in time, and of those filled the persons over the mark and the minutes one way added up. */
+  /** By quarter of the region: posts filled, posts nobody can reach in time, and of those filled the persons over the mark and the minutes one way added up. */
   filled: Float64Array;
   beyond: Float64Array;
   over: Float64Array;
@@ -110,12 +118,12 @@ export interface Journeys {
 }
 
 /**
- * Who goes where. A part of those who work have their place anywhere in the district, in proportion to the posts; the rest take what is nearest.
- * `workers` and `posts` by quarter 0 to 15.
+ * Who goes where. A part of those who work have looked over the whole district, and weighed posts against the way; the rest take what is nearest.
+ * `workers` and `posts` by quarter of the region.
  */
 export function journeys(town: Town, workers: Float64Array, posts: Float64Array): Journeys {
   const out: Journeys = { filled: new Float64Array(Q), beyond: new Float64Array(Q), over: new Float64Array(Q), minutes: new Float64Array(Q), workers, idle: new Float64Array(Q), riders: new Float64Array(L) };
-  const { quarters } = town, n = quarters.length, ways = new Ways(town), cap = DAY.cap * 60;
+  const { quarters } = town, n = quarters.length, ways = new Ways(town), cap = town.cap * 60;
   const people = quarters.map(({ q }) => workers[q]!), open = quarters.map(({ q }) => posts[q]!), all = open.reduce((a, b) => a + b, 0);
   const go = (i: number, j: number, many: number): void => {
     for (let left = Math.min(many, people[i]!, open[j]!); left > 0;) {
@@ -125,15 +133,17 @@ export function journeys(town: Town, workers: Float64Array, posts: Float64Array)
       left -= went; people[i]! -= went; open[j]! -= went;
       out.filled[q]! += went;
       out.minutes[q]! += went * Math.floor((seconds + 59) / 60);
-      if (seconds > DAY.mark * 60) out.over[q]! += went;
+      if (seconds > town.mark * 60) out.over[q]! += went;
     }
   };
   const pairs = Array.from({ length: n * n }, (_, k) => k);
   // Ties go by the number of the pair, which belongs to the place and not to its row in the world.
   const nearest = (): number[] => { const seconds = ways.seconds.slice(); return pairs.sort((a, b) => seconds[a]! - seconds[b]! || a - b); };
   if (all > 0) {
-    const anywhere = people.map((x) => Math.floor(x * WAYS.mixed / 1000)), first = open.slice();
-    for (const k of nearest()) { const i = Math.floor(k / n), j = k % n; go(i, j, Math.floor(anywhere[i]! * first[j]! / all)); }
+    // Who looks further than the nearest post weighs how many posts a quarter has against the way there: at `half` minutes a post counts half.
+    const half = WAYS.half * 60, pull = Float64Array.from(pairs, (_, k) => { const s = ways.seconds[k]!; return s > cap ? 0 : open[k % n]! * Math.floor(1000 * half * half / (half * half + s * s)); });
+    const wide = people.map((x, i) => [Math.floor(x * WAYS.mixed * (1000 - nearOf(quarters[i]!)) / 1_000_000), pull.subarray(i * n, i * n + n).reduce((a, b) => a + b, 0)] as const);
+    for (const k of nearest()) { const i = Math.floor(k / n), [many, sum] = wide[i]!; if (sum > 0) go(i, k % n, Math.floor(many * pull[k]! / sum)); }
     for (const k of nearest()) go(Math.floor(k / n), k % n, Infinity);
     // Lines may have filled, and then another way was shorter for those who are left.
     for (const k of nearest()) go(Math.floor(k / n), k % n, Infinity);

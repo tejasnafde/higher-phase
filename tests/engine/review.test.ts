@@ -9,6 +9,7 @@ import { createCampaign } from '../../src/engine/index';
 import { PLAY, WORDS } from '../../src/engine/layout';
 import { balance, openLedger } from '../../src/engine/post';
 import { advance, closing, evidenceOf, opening } from '../../src/engine/round';
+import { STANDARD } from '../../src/engine/settings';
 import { begin, step } from '../../src/engine/turn';
 import { onHand, shut } from '../../src/engine/trip';
 import { buildWorld, COAL, FINE_CHIPS, GOODS, GRAIN, MINUTES, STEEL, WATER, WIRE, type WorldData } from '../../src/engine/world';
@@ -438,7 +439,9 @@ describe('orders and peers', () => {
 });
 
 function evidence(): Evidence {
+  // An empty block has nothing chosen in it, so the marks of a standard game are set here with the rest.
   const e = evidenceOf(newBlock(), 1, 23);
+  e.marks = { day: STANDARD.day, gap: STANDARD.gap, missed: STANDARD.missed };
   Object.assign(e.world, { heat: 1_660_000, heatBefore: 1_670_000, free: 63, net: -1, founding: 1, takingPart: 1, living: 100, openingPeople: 100 });
   Object.assign(e.groups[0]!, { adults: 100, adultDays: 9000, minutes: 2_160_000, hadTurn: 10, decided: 1 });
   e.places[0]!.living = 100;
@@ -458,7 +461,7 @@ describe('proof', () => {
     const e = evidence();
     e.groups[0]!.hadTurn--;
     expect(judge(e, before).won).toBe(false);
-    expect(overLimit(120 * 9e9, 9e9, 120 * 18e9 + 1, 18e9)).toBe(1);
+    expect(overLimit(120 * 9e9, 9e9, 120 * 18e9 + 1, 18e9, 240)).toBe(1);
   });
 
   it('cannot win without the food record of the only populated group', () => {

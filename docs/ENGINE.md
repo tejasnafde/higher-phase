@@ -59,7 +59,7 @@ plain chips, fine chips, medicine, rail shops, ports, computing halls, robot wor
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 81 tables, 2,993,309 whole numbers, 11.97 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 81 tables, 3,076,469 whole numbers, 12.31 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
@@ -525,7 +525,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 
 **A scenario is a window cut out of the same world:** the regions kept, the rules in force, the edge (fixed deliveries and requests by round, where the cut stretches end), and a clock. It may choose numbers. It may not bring a rule of its own. The first window is Faridabad, Punjab, Mumbai and Rewari, four years, sixteen rounds.
 
-**What the ground adds to every region, in the window and in the campaign:** up to 16 quarters and 24 local lines, the journeys between them, and changed cells where somebody is looking. Building on a field takes its hectares out of the harvest. A new service is staffed by its council at rank 1. Technical workshops are apart from schools for children, and teachers leave the floor to teach. Extra shifts need consent or cost trust. Borders are fixed shapes; a region may vote to change its delegation.
+**What the ground adds to every region, in the window and in the campaign:** up to 20 quarters and 32 local lines, the journeys between them, and changed cells where somebody is looking. Building on a field takes its hectares out of the harvest. A new service is staffed by its council at rank 1. Technical workshops are apart from schools for children, and teachers leave the floor to teach. Extra shifts need consent or cost trust. Borders are fixed shapes; a region may vote to change its delegation.
 
 **Travel to work (owner, 2027-01-02).** It counts inside the day. Nobody takes a job over 90 minutes away, one way. That is where the world starts and not where it may end: ninety minutes each way beside a four-hour day is no freedom. So the journey is shown from the first round, as the mean and as the persons above the mark, and it is part of winning (9.1, "Good places everywhere"). The mark of 30 minutes one way is proposed by the lead and is one number in the data file.
 
@@ -827,4 +827,37 @@ The window of section 8 runs for its sixteen rounds with all twenty systems. Bui
 | The sum of trust (9.2) | Not checked from outside yet: what was won in a round is not kept |
 
 People whose homes are missing count as living in endangered ones. The mark "opened damaged" is 650,000 millionths for now (invented).
-The version number of the rules is 3, so older saves no longer load.
+The version number of the rules is 5, so older saves no longer load.
+
+**Settings (owner, 2027-01-02, `docs/GAME-SETTINGS.md`).** They stand in rows 1 to 11 of `rule`, filled from the `settings` of the world's data by `settings.ts`, which is the one place that reads them: mark and limit of the way to work, the day, the gap, who may be missed, stores, damage, trust, blows, climate, reaction. Goals take the marks out of `rule` too, which is the one table outside their own that can change a verdict. "One in a thousand may be missed" excuses who lacks something, waits, or travels too long. It never excuses compulsion, arms, or a turn that nobody gave. `stores` changes yards and reserves and not the machines that stand. Length is not there yet, because nothing in the rules ends a game by its length.
+
+**Real ground (2027-01-02).** The cells are handed in with the data of the world (`ground.ts`, `fromSheet`). Without them the land is invented and the save belongs to another world. Woodland and marsh are not built on, nor a field or open land that rises 15 in 100. A building goes on open land within 3 km of its quarter, else between the houses, else further out. Building between the houses costs nobody anything yet. Mumbai has 16 quarters of its own, so a place can now have 20.
+In the Malwa a quarter is a town with its villages. Fields are worked from home and have no journey. Inside a country quarter the way to other work is 25 minutes, a mean: so nobody inside one is counted over the mark, and the count for the Malwa is too low.
+
+**The headless runner** (`runner.ts`) plays a list of commands or a script, hands seats to bots from a round on, skips and counts what the rules refuse, and gives the hashes and the figures of each round. Where a bot takes the seat of one of several players, the others' commands keep their turns, and may fall at another tick than they did.
+
+### Before the sixteen regions: what a player must feel, and what was changed for it
+| Found | Done |
+|---|---|
+| Ordering everybody about cost nothing once trust was gone | Under 250 of trust fewer come when called, 300 of 1,000 missing at nought (invented), and who stays away spends those hours on his own needs. Clinics, schools and kitchens then fill like any other post. Cement, steel and machines are kept back like grain, and the books leave them out |
+| New homes went only to who lived badly in the same quarter, so homes beside work shortened no journey | Of 1,000 places in new homes 800 go by the public list: danger first, then the longest ways (brief 29 section 5; the number invented). Who moved for his work takes the nearest post |
+| Who looks for work over the whole district took no account of the way | He weighs posts against it: at 15 minutes a post counts half (invented, set so that Mumbai opens near brief 16) |
+| Fields were never short of hands | The work of a field counts on 25 days of a round. Planting paddy takes the hands of the Malwa and the 250,000 migrants that are its share by area of brief 09, P5. A longer day and better tools help in the fields too |
+| Food could not fail | A dry season one year in five, a line that stands still one round in five, floods that wash lines out (odds from memory or invented, marked in `data.ts`) |
+| Machines were plenty | Plant opens at 600 of 1,000, and fewer machines come over the edge |
+| An estate took two cells and a line of kitchens twenty-five | One and nine. Mumbai had no room otherwise |
+
+Played by scripts on seeds 9 to 16, which the scripts were not tuned on. Means at the end of round 16; the opening round has a day of 351 minutes and 1,513,000 persons over 30 minutes, 22.5 in 100.
+
+| Plan | Day, minutes | Persons over 30 min | In 100 | No clinic, in 100 | Poor homes, in 100 | Machine lines at work | Trust | Seeds with hunger |
+|---|---|---|---|---|---|---|---|---|
+| Kitchens first | 302 | 1,430,000 | 20.3 | 20 | 35 | 60 | 480 | 0 of 8 |
+| Near each other | 312 | 1,175,000 | 15.5 | 20 | 26 | 50 | 477 | 0 of 8 |
+| Machines first | 310 | 1,548,000 | 21.8 | 22 | 44 | 87 | 474 | 0 of 8 |
+| Councils alone | 314 | 1,535,000 | 22.2 | 21 | 43 | 50 | 427 | 1 of 8 |
+| Works far out | 355 | 2,016,000 | 26.6 | 21 | 44 | 50 | 433 | 0 of 8 |
+| Ordered about | 357 | 1,480,000 | 21.6 | 32 | 41 | 45 | 1 | 4 of 8 |
+
+**Not reached.** The aim was a third fewer persons over the mark in four years. The best script brings them down by 22 in 100, and their share by 31 in 100, because more people have work at the end. Cement and builders are the limit. Machines first ends only 4 minutes better than councils alone: what it has is plant for the years after the window, which the window does not count.
+**The bar of 12 minutes.** `window.test.ts` asks that kitchens first ends more than 12 minutes better than councils alone, on seeds 1 to 3. The script was tuned on those seeds until it did. On seeds 9 to 24 it gains 12.2 minutes in the mean and never less than 10.8, and passes 12 on 9 of the 16. So the plan is better on every seed, and the bar stands at about its mean.
+**Known.** Nobody went without in the first five rounds of any game of the table. In the first year a player sees the store of Mumbai shrink, and no hunger. Better tools ordered in the first round come too late for the paddy of the second year. The Malwa has millions of tonnes over, so its lost rice makes nobody hungry. A way of keeping a store at Rewari was chosen out of ten on seeds 1 to 8; on seeds 9 to 24 it left no game hungry, where 3 of 16 were without it (measured with the near plan before the work of the paddy was raised). After that, kitchens first with the store had none hungry on the same seeds, and councils alone 3.

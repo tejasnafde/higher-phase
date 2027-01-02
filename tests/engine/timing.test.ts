@@ -1,7 +1,6 @@
 // The time of a round of the window and of each system by name, and the three plans side by side:
 // `ENGINE_BENCH=1 corepack pnpm exec vitest run tests/engine/timing.test.ts --silent=false --disable-console-intercept`. The clock is here and never in the engine.
 import { describe, expect, it } from 'vitest';
-import { createCampaign, grainForMumbai } from '../../src/engine/index';
 import { alone, careful, careless, measure, play } from './plans';
 
 declare const process: { env: Record<string, string | undefined>; getBuiltinModule(name: 'os'): { loadavg(): number[] } };
@@ -18,12 +17,11 @@ describe.runIf(ON)('the window on the clock', () => {
     const rounds: number[] = [], plain: number[] = [], turns: number[] = [];
     for (const seed of [1, 2, 3]) {
       let from = performance.now();
-      play(careful, seed, 16, () => { rounds.push(performance.now() - from); for (const [name, ms] of now) { const list = own.get(name) ?? []; list.push(ms); own.set(name, list); } now.clear(); from = performance.now(); }, createCampaign(grainForMumbai(), seed, undefined, probe));
+      const mark = (into: number[]) => () => { into.push(performance.now() - from); from = performance.now(); };
+      play(careful, seed, 16, { probe, each: () => { mark(rounds)(); for (const [name, ms] of now) { const list = own.get(name) ?? []; list.push(ms); own.set(name, list); } now.clear(); } });
       // The same with nobody listening: what listening itself costs. And the longest single turn, which is what a player feels.
-      const sim = createCampaign(grainForMumbai(), seed), step = sim.step.bind(sim);
-      sim.step = (acts, bots) => { const t = performance.now(), e = step(acts, bots); turns.push(performance.now() - t); return e; };
       from = performance.now();
-      play(careful, seed, 16, () => { plain.push(performance.now() - from); from = performance.now(); }, sim);
+      play(careful, seed, 16, { turn: (go) => { const t = performance.now(); go(); turns.push(performance.now() - t); }, each: mark(plain) });
     }
     const row = (name: string, list: readonly number[]) => `${name.padEnd(22)} ${median(list).toFixed(2).padStart(8)} ${worst(list).toFixed(2).padStart(8)}`;
     console.log([`load ${process.getBuiltinModule('os').loadavg().map((x) => x.toFixed(1)).join(' ')}`, 'ms a round               median    worst', row('a round, listening', rounds), row('a round, not', plain), row('one turn', turns), ...[...own].sort((a, b) => median(b[1]) - median(a[1])).map(([name, list]) => row(name, list))].join('\n'));
@@ -33,7 +31,7 @@ describe.runIf(ON)('the window on the clock', () => {
     const lines: string[] = [];
     for (const [name, plan] of Object.entries({ careful, alone, careless })) for (const seed of [1, 2, 3, 4, 5]) {
       const marks: string[] = [];
-      play(plan, seed, 16, (sim, round) => { if (round === 0 || round === 15) marks.push(JSON.stringify(measure(sim))); });
+      play(plan, seed, 16, { each: (sim, round) => { if (round === 0 || round === 15) marks.push(JSON.stringify(measure(sim))); } });
       lines.push(`${name} ${seed} first ${marks[0]!}`, `${name} ${seed} last  ${marks[1]!}`);
     }
     console.log(lines.join('\n'));

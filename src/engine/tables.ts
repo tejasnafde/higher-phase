@@ -54,7 +54,7 @@ export const PLEDGE = { giver: c('pledge', 'giver'), receiver: c('pledge', 'rece
 export const WORDS_KEPT = cols('word', 'pledges kept, broken');
 export const MANDATE = { which: c('mandate', 'which'), where: c('mandate', 'where'), until: c('mandate', 'until'), by: c('mandate', 'asked by'), done: c('mandate', 'task done') };
 export const RULE = c('rule', 'value');
-export const ACCOUNT = { waited: c('waited', 'minutes above four hours since round one'), year: cols('year', 'the yearly account') };
+export const ACCOUNT = { waited: c('waited', 'minutes above the day of this game since round one'), year: cols('year', 'the yearly account') };
 
 /** A field of many that share one name in the layout begins at the first; this adds up a row of them. */
 export const sumAt = (block: Block, many: readonly Col[], row: number): number => many.reduce((n, x) => n + at(block, x, row), 0);

@@ -3,11 +3,12 @@
 import { HELD, nameOf, siteOf, sitesOf } from './asks';
 import { at, type Block, cols } from './block';
 import { BUILD, DAY, isLineOf, KINDS, OTHER, type Other, SERVICES, WAYS } from './data';
+import { GOALS } from './goals';
 import { fieldsUnder, type Ground } from './ground';
 import { minutesTo as ringsOf, placesOn, townOf } from './journey';
-import { aged, linesOf, ROUND_DAYS } from './life';
+import { aged, linesOf, meanTrust, ROUND_DAYS } from './life';
+import { settingOf } from './settings';
 import { groundAt, quartersOf } from './sites';
-import { meanTrust } from './society';
 import { homesOf } from './systems';
 import * as t from './tables';
 import { A, C, L, LINE, LIVING, PLOT, PROJECT, Q, QUARTER, RAN, RIDERS, STANDING, standRow, W, WAY } from './tables';
@@ -40,11 +41,14 @@ export interface PlaceView extends JourneyView {
   people: number;
   /** Minutes a day of work, care and journey for one adult in the last round that closed. */
   day: number;
+  /** The same for the group whose day is longest. */
+  longestDay: number;
   trust: number;
   homes: { sound: number; poor: number; endangered: number; empty: number };
   /** Persons who went without in the last round that closed: food in its worst month, and each of the other needs. */
   without: { food: number; home: number; water: number; light: number; care: number; school: number; goods: number };
 }
+/** The journeys of a quarter are those to the work that stands in it. */
 export interface QuarterView extends JourneyView {
   q: number;
   name: string;
@@ -68,14 +72,14 @@ export interface LineView { kind: number; name: string; from: number; to: number
 export interface PlotView { kind: number; name: string; quarter: number; east: number; north: number; wide: number; deep: number; standing: boolean }
 
 const PROOF = { minutes: cols('proof', 'this quarter: minutes worked')[0]!, days: cols('proof', 'adult-days')[0]! };
-const over = (travel: number, minutes: number, mark: number): JourneyView => ({ travel, meanMinutes: travel === 0 ? 0 : Math.floor(minutes / travel), overMark: mark, mark: DAY.mark });
+const over = (travel: number, minutes: number, mark: number, limit: number): JourneyView => ({ travel, meanMinutes: travel === 0 ? 0 : Math.floor(minutes / travel), overMark: mark, mark: limit });
 
 export function placeOf({ block, world }: Game, r: number): PlaceView {
   const rows = Array.from({ length: Q }, (_, q) => r * Q + q), all = (c: typeof WAY.filled): number => rows.reduce((n, row) => n + at(block, c, row), 0);
   const groups = Array.from({ length: C }, (_, g) => r * C + g), lacking = (c: typeof LIVING): number => groups.reduce((n, row) => n + at(block, c, row), 0);
   const days = lacking(PROOF.days), [home, water, light, care, school, goods] = t.UNSERVED.rest.map(lacking) as [number, number, number, number, number, number];
   return {
-    name: world.places[r]!, people: peopleOf(block, r), ...over(all(WAY.filled), all(WAY.minutes), all(WAY.over)), day: days === 0 ? 0 : Math.floor(lacking(PROOF.minutes) / days), trust: meanTrust(block, r), homes: homesOf(block, r),
+    name: world.places[r]!, people: peopleOf(block, r), ...over(all(WAY.filled), all(WAY.minutes), all(WAY.over), settingOf(block, 'mark')), day: days === 0 ? 0 : Math.floor(lacking(PROOF.minutes) / days), longestDay: groups.reduce((n, row) => Math.max(n, at(block, PROOF.days, row) === 0 ? 0 : Math.floor(at(block, PROOF.minutes, row) / at(block, PROOF.days, row))), 0), trust: meanTrust(block, r), homes: homesOf(block, r),
     without: { food: Math.max(...t.UNSERVED.food.map(lacking)), home, water, light, care, school, goods },
   };
 }
@@ -85,7 +89,7 @@ export function quarterViews({ block, world }: Game, r: number): QuarterView[] {
     const row = r * Q + q, people = at(block, LIVING, row), sound = Math.min(people, at(block, QUARTER.places[0]!, row)), works = KINDS.map((k, kind) => ({ kind, name: k.name, lines: at(block, STANDING, standRow(r, q, kind)) })).filter((w) => w.lines > 0);
     return {
       q, name: names[q]?.name ?? `New quarter ${q + 1}`, kind: at(block, QUARTER.kind, row) === t.TOWN ? 'town' as const : 'country' as const, east: at(block, QUARTER.east, row), north: at(block, QUARTER.north, row), people, sound, poor: people - sound,
-      posts: at(block, WAY.posts, row), beyond: at(block, WAY.beyond, row), idle: at(block, WAY.idle, row), works, ...over(at(block, WAY.filled, row), at(block, WAY.minutes, row), at(block, WAY.over, row)),
+      posts: at(block, WAY.posts, row), beyond: at(block, WAY.beyond, row), idle: at(block, WAY.idle, row), works, ...over(at(block, WAY.filled, row), at(block, WAY.minutes, row), at(block, WAY.over, row), settingOf(block, 'mark')),
       serves: SERVICES.map((kind) => ({ kind, name: KINDS[kind]!.name, persons: at(block, STANDING, standRow(r, q, kind)) * KINDS[kind]!.serves! })),
     };
   });
@@ -144,3 +148,11 @@ export function catalogue(): Offer[] {
   return [...works, ...others];
 }
 export const adultsOf = (block: Block, r: number): number => Array.from({ length: C }, (_, g) => aged(block, r, g, DAY.grown, A)).reduce((a, b) => a + b, 0);
+
+/** A goal: whether the last quarter passed it, the quarters of this year that did, and where the largest breach was: a row of its own table, or -1. */
+export interface GoalView { name: string; passed: boolean; quarters: boolean[]; worst: number }
+export function goalViews({ block }: Game): GoalView[] {
+  const round = at(block, t.HEAD.round, 0), last = (round + 3) % 4;
+  return GOALS.map((name, goal) => { const bits = at(block, GOAL.passed, goal), quarters = [0, 1, 2, 3].map((q) => round > 0 && (bits & (1 << q)) !== 0); return { name, quarters, passed: quarters[last]!, worst: quarters[last] ? -1 : at(block, GOAL.where, goal) - 1 }; });
+}
+const GOAL = { passed: cols('goal', 'quarters passed as bits')[0]!, where: cols('goal', 'where')[0]! };

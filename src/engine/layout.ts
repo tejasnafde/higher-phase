@@ -3,7 +3,7 @@
 // Every cell is an Int32. The engine stops when a value passes the most its field can hold.
 
 /** Regions, places with sea zones, stretches, goods, kinds of works, groups, years of age, quarters and local lines of a region, choices of a council. */
-export const SIZE = { R: 315, N: 339, E: 1024, G: 16, W: 35, C: 8, A: 90, Q: 16, L: 24, O: 48 } as const;
+export const SIZE = { R: 315, N: 339, E: 1024, G: 16, W: 35, C: 8, A: 90, Q: 20, L: 32, O: 48 } as const;
 export const SYSTEMS = {
   W: 'Works', B: 'Building, moving', L: 'Land', D: 'Ground', K: 'Sky', E: 'Power', T: 'Transport', S: 'Stores', P: 'People', H: 'Hours',
   N: 'Needs', C: 'Councils', U: 'Trust', O: 'Habits', R: 'Reaction', M: 'Machines', V: 'Events', G: 'Pledges', Q: 'Congress', Z: 'Goals',
@@ -32,9 +32,9 @@ export const TABLES: Table[] = [
   ['project', 'B', 4096, 'row', `region; kind; way; lines; plant taken from (region, kind, way, place); repair; stage; due; meeting; order; four answers as bits; state; load; quarter; other quarter; begun in round; earliest round it can open; what held it back; what was missing; asked by, a seat and one <= ${ID}; goods brought x4 2w <= ${KG}; minutes done 2w <= ${MIN}; minutes needed 2w <= ${MIN}`],
   ['rig', 'B', R, 'region', 'practice at taking down and putting up <= 1000'],
   // the ground: where people live and work, and the ways between
-  ['quarter', 'B', R * Q, 'region x 16 quarters', `town, country or none; east, in cells; north, in cells; its own name, or built since <= ${ID}; places in sound, poor, endangered homes x3 <= ${MAN}`],
+  ['quarter', 'B', R * Q, 'region x 20 quarters', `town, country or none; east, in cells; north, in cells; its own name, or built since <= ${ID}; places in sound, poor, endangered homes x3 <= ${MAN}`],
   ['standing', 'B', R * Q * W, 'region x quarter x kind', 'lines that stand here <= 1e6'],
-  ['localLine', 'B', R * L, 'region x 24 local lines', `road, bus or rail; from quarter; to quarter; metres; places an hour <= ${ID}`],
+  ['localLine', 'B', R * L, 'region x 32 local lines', `road, bus or rail; from quarter; to quarter; metres; places an hour <= ${ID}`],
   ['plot', 'B', 4096, 'row', `region; kind; quarter; east; north; cells wide; cells deep; its project, and one; state <= ${ID}`],
   // land
   ['area', 'L', R, 'region', 'hectares: 5 food crops, pulses, fibre, herds, resting, forest, wet land, built x12 <= 1e9'],
@@ -114,12 +114,12 @@ export const TABLES: Table[] = [
   ['seat', 'Q', 16, 'seat', `who plays it; line; votes; voted out until; ready; matters open; captured; takes part <= ${ID}`],
   ['ballot', 'Q', 32, 'row', `draft: by whom; votes as bits; terms x14 <= ${ID}`],
   // goals: what proves a win or a loss, and nothing else decides it
-  ['proof', 'Z', R * C, 'region x group', `this quarter: minutes worked 2w; adult-days 2w <= ${MIN}; longest trade over its limit, minutes 2w <= ${MIN}; persons unserved of six needs, food by month x8; adults; had a turn this year, each once <= ${MAN}; proposals decided; rounds recall was shut; quarters failed as bits <= 1e6`],
+  ['proof', 'Z', R * C, 'region x group', `this quarter: minutes worked 2w; adult-days 2w <= ${MIN}; longest trade over its limit, minutes 2w <= ${MIN}; persons unserved of six needs, food by month x8; adults; people of any age; had a turn this year, each once <= ${MAN}; proposals decided; rounds recall was shut; quarters failed as bits <= 1e6`],
   ['place', 'Z', R, 'region', `persons charged; in danger; in poor homes; living here; waiting over a year; forced; held; arms with a band; standing force; longer than the mark on the way to work <= ${MAN}; ground held; tasks an office settled; acts that compelled; powers open; powers ended wrongly this year; quarters failed as bits <= 1e6`],
   ['past', 'Z', R * 3, 'region x soil, wells, cover', 'millionths at the opening and the last six year ends x7 <= 1e6; opened damaged <= 1'],
   ['streak', 'Z', 1, 'world', `heat now, and 20 rounds ago x2; veil used; rounds in a row of each way to lose x4; what is free, as bits; founding seats; seats taking part; seats captured; an offer to return stands <= ${ID}; net carbon of the year, kg 2w signed; people living 2w; opening people 2w; opening people under restoration 2w <= ${WORLD}`],
   ['goal', 'Z', 7, 'goal', `quarters passed as bits; since; last broken; where <= ${ID}`],
-  ['waited', 'Z', R * C, 'region x group', `minutes above four hours since round one 2w <= 5e15`],
+  ['waited', 'Z', R * C, 'region x group', `minutes above the day of this game since round one 2w <= 5e15`],
   ['start', 'Z', R * C, 'region x group', `each measure of life at the opening x8 <= ${ID}`],
   ['year', 'Z', 40, 'year', `the yearly account x32 2w <= ${WORLD}`],
 ];

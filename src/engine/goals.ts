@@ -10,6 +10,8 @@ export interface GroupRow {
   /** Persons without food in month 1, 2 and 3, and without a home, water, light and heat, care, school in the quarter. */
   unserved: number[];
   adults: number;
+  /** Everybody of the group, of any age. */
+  people: number;
   /** Different people who took a turn with a vote this year. */
   hadTurn: number;
   /** Proposals of theirs decided this year, yes or no. */
@@ -25,7 +27,7 @@ export interface PlaceRow {
   poor: number;
   living: number;
   waitingOverYear: number;
-  /** Persons whose way to work is longer than the mark of the data file, one way. */
+  /** Persons whose way to work is longer than the mark of this game, one way. */
   longWay: number;
   forced: number;
   held: number;
@@ -69,7 +71,11 @@ export interface WorldRow {
   captive: number;
 }
 
+/** What was chosen for this game: the day and the gap in minutes, and how many of a thousand may be missed. */
+export interface Marks { day: number; gap: number; missed: number }
+
 export interface Evidence {
+  marks: Marks;
   /** 0 to 3 in the year, and years since the opening from 0. */
   quarter: number;
   year: number;
@@ -98,17 +104,15 @@ export const GOALS = ['The short day', 'Needs are free', 'The planet is healing'
 const FREE_ALL = 63;
 /** Food by month, and five needs by the quarter. */
 const NEEDS = 8;
-const DAY = 240;
-const GAP = 60;
 const TOO_HOT = 2_500_000;
 
 /**
- * Minutes by which a trade is over four hours: paid minutes for each of its crew and the group's unpaid minutes for each adult.
+ * Minutes by which a trade is over the day of this game: paid minutes for each of its crew and the group's unpaid minutes for each adult.
  * Rounded up, so that nothing over the limit is ever nought. The products pass 2^53, so they are worked in BigInt.
  */
-export function overLimit(paid: number, crewDays: number, unpaid: number, adultDays: number): number {
+export function overLimit(paid: number, crewDays: number, unpaid: number, adultDays: number, day: number): number {
   if (crewDays === 0 || adultDays === 0) return 0;
-  const over = BigInt(paid) * BigInt(adultDays) + BigInt(unpaid) * BigInt(crewDays) - BigInt(DAY) * BigInt(crewDays) * BigInt(adultDays);
+  const over = BigInt(paid) * BigInt(adultDays) + BigInt(unpaid) * BigInt(crewDays) - BigInt(day) * BigInt(crewDays) * BigInt(adultDays);
   return over <= 0n ? 0 : Number((over + BigInt(adultDays) - 1n) / BigInt(adultDays));
 }
 
@@ -118,17 +122,19 @@ const known = (n: number | undefined): n is number => Number.isSafeInteger(n) &&
 const longer = (a: GroupRow, b: GroupRow): boolean => BigInt(a.minutes) * BigInt(b.adultDays) > BigInt(b.minutes) * BigInt(a.adultDays);
 
 export function judge(e: Evidence, before: Standing): Verdict {
-  const last = e.quarter === 3, { world: w } = e;
+  const last = e.quarter === 3, { world: w, marks } = e;
+  // Who may be missed, where the game was set up so. Only among those who lack something or wait for it: compulsion, arms and a turn are never excused.
+  const spared = (n: number, of: number): number => Math.max(0, n - Math.floor(of * marks.missed / 1000));
   // The largest breach of each goal. Nought is no breach.
   const worst = GOALS.map(() => 0), where = GOALS.map(() => -1);
   const breach = (goal: number, row: number, by: number) => { if (by > worst[goal]!) { worst[goal] = by; where[goal] = row; } };
 
   let longest = -1, shortest = -1;
   e.groups.forEach((g, row) => {
-    breach(0, row, g.minutes - DAY * g.adultDays);
+    breach(0, row, g.minutes - marks.day * g.adultDays);
     breach(0, row, g.overLongest);
     // A count that is missing proves nothing, so it counts against the goal.
-    for (let i = 0; i < NEEDS; i++) breach(1, row, known(g.unserved[i]) ? g.unserved[i]! : 1);
+    for (let i = 0; i < NEEDS; i++) breach(1, row, known(g.unserved[i]) ? spared(g.unserved[i]!, g.people) : 1);
     breach(6, row, g.recallShut);
     if (last) {
       breach(6, row, g.adults - 10 * g.hadTurn);
@@ -140,13 +146,13 @@ export function judge(e: Evidence, before: Standing): Verdict {
   });
   if (longest >= 0) {
     const a = e.groups[longest]!, b = e.groups[shortest]!, da = BigInt(a.adultDays), db = BigInt(b.adultDays);
-    if (BigInt(a.minutes) * db - BigInt(b.minutes) * da > BigInt(GAP) * da * db) breach(3, longest, 1);
+    if (BigInt(a.minutes) * db - BigInt(b.minutes) * da > BigInt(marks.gap) * da * db) breach(3, longest, 1);
   }
   if (w.free !== FREE_ALL) breach(1, 0, 1);
 
   e.places.forEach((p, row) => {
     breach(1, row, p.charged);
-    for (const n of [p.endangered, 100 * p.poor - p.living, p.waitingOverYear, p.longWay, p.forced, p.held]) breach(3, row, n);
+    for (const n of [spared(p.endangered, p.living), 100 * p.poor - p.living, spared(p.waitingOverYear, p.living), spared(p.longWay, p.living), p.forced, p.held]) breach(3, row, n);
     breach(4, row, p.compelled);
     if (last) { breach(4, row, p.powersOpen); breach(4, row, p.endedWrongly); }
     for (const n of [p.arms, p.force, p.ground]) breach(5, row, n);

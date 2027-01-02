@@ -20,14 +20,14 @@ export interface NewSite {
   /** The seat that asks, and one. Nought for a council. */
   by: number;
 }
-export const groundAt = (game: Game, r: number): Ground => { const p = game.world.life!.places[r]!; return groundOf(p.at, p.wide, p.deep, p.quarters); };
+export const groundAt = (game: Game, r: number): Ground => groundOf(game.world.life!.places[r]!);
 /** Cells of a region that hold something new, by north * wide + east. */
-export function takenCells(block: Block, r: number, ground: Ground): Uint8Array {
-  const taken = new Uint8Array(ground.land.length);
+export function takenCells(block: Block, r: number, ground: Ground): Set<number> {
+  const taken = new Set<number>();
   for (let p = 0; p < PLOT.state.rows; p++) {
     if (block.cells[PLOT.state.low + p] === 0 || at(block, PLOT.region, p) !== r) continue;
     const east = at(block, PLOT.east, p), north = at(block, PLOT.north, p);
-    for (let y = north; y < north + at(block, PLOT.deep, p); y++) for (let x = east; x < east + at(block, PLOT.wide, p); x++) taken[y * ground.wide + x] = 1;
+    for (let y = north; y < north + at(block, PLOT.deep, p); y++) for (let x = east; x < east + at(block, PLOT.wide, p); x++) taken.add(y * ground.wide + x);
   }
   return taken;
 }
@@ -47,11 +47,11 @@ export function beginSite(game: Game, site: NewSite): string | null {
   let { quarter } = site, metres = 0;
   const hasPlace = kind < KINDS.length || kind === HOMES;
   if (hasPlace) {
-    const ground = groundAt(game, r), taken = takenCells(block, r, ground), [wide, deep] = sizeOf(kind, lines), isTaken = (x: number, y: number) => taken[y * ground.wide + x] === 1;
+    const ground = groundAt(game, r), taken = takenCells(block, r, ground), [wide, deep] = sizeOf(kind, lines), isTaken = (x: number, y: number) => taken.has(y * ground.wide + x);
     let cell = site.cell;
     if (!cell) {
       if (!quarters.includes(quarter)) return 'there is no such quarter';
-      const spot = spotNear(ground, at(block, QUARTER.east, r * Q + quarter), at(block, QUARTER.north, r * Q + quarter), wide, deep, isTaken);
+      const spot = spotNear(ground, at(block, QUARTER.east, r * Q + quarter), at(block, QUARTER.north, r * Q + quarter), wide, deep, isTaken, WAYS.apart);
       if (!spot) return no('open ground', wide * deep, 'there is no open ground for it', quarter);
       cell = spot;
     } else {

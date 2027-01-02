@@ -11,6 +11,7 @@ import { byHand, livingAsks, livingBlows, livingBooks, livingJudge, livingLive, 
 import { balance, kind, Mail, openLedger, Postings } from './post';
 import { advanceLoads, bookWants, freeStock, onHand, openTrips, reopenings, serveQueue, shut, TICKS, DAYS } from './trip';
 import { FOR_CLAIMS, keyOf, mix } from './throws';
+import { settingOf } from './settings';
 import { EVIDENCE, WORLD_ROWS } from './society';
 import { type Done, E_WRONG, PLACE_ROWS, SAY } from './systems';
 import { split, Stop } from './whole';
@@ -272,7 +273,7 @@ export function closing(game: Game): void {
 
   mail.enter('Live');
   if (done) livingLive(game, done); else mail.work('P', 1);
-  world.regions.forEach((_, r) => { for (let g = 0; g < C; g++) mail.send(M.living, WORLD_ROWS + r * 9 + g, adults(block, r, g)); mail.send(M.living, WORLD_ROWS + r * 9 + 8, peopleOf(block, r)); });
+  world.regions.forEach((_, r) => { for (let g = 0; g < C; g++) mail.send(M.living, WORLD_ROWS + r * 17 + g, adults(block, r, g)); for (let g = 0; g < C; g++) mail.send(M.living, WORLD_ROWS + r * 17 + C + g, peopleOf(block, r, g)); mail.send(M.living, WORLD_ROWS + r * 17 + 16, peopleOf(block, r)); });
 
   mail.enter('Judge');
   if (done) livingJudge(game, done);
@@ -336,7 +337,7 @@ function whatRefused(c: Claim, left: number, have: Float64Array, below: Int32Arr
 
 const PROOF = {
   minutes: col('proof', 'this quarter: minutes worked'), adultDays: col('proof', 'adult-days'), over: col('proof', 'longest trade over its limit, minutes'),
-  unserved: cols('proof', 'persons unserved of six needs, food by month'), adults: col('proof', 'adults'), hadTurn: col('proof', 'had a turn this year, each once'),
+  unserved: cols('proof', 'persons unserved of six needs, food by month'), adults: col('proof', 'adults'), people: col('proof', 'people of any age'), hadTurn: col('proof', 'had a turn this year, each once'),
   decided: col('proof', 'proposals decided'), recall: col('proof', 'rounds recall was shut'),
 };
 const PLACE: readonly (readonly [keyof PlaceRow, Col])[] = ([
@@ -376,10 +377,10 @@ function takeWords(game: Game, round: number): void {
     put(block, PAST[1]!, row, amount);
   }
   for (const m of mail.waiting(SAY.sky)) { const { row, amount } = mail.use(m); put(block, [S.heat[0]!, S.heat[1]!, S.net][row]!, 0, amount); }
-  // Waiting: minutes above four hours since round one.
-  for (let i = 0; i < world.regions.length * C; i++) add(block, WAITED, i, Math.max(0, at(block, PROOF.minutes, i) - 240 * at(block, PROOF.adultDays, i)));
+  // Waiting: minutes above the day of this game since round one.
+  for (let i = 0; i < world.regions.length * C; i++) add(block, WAITED, i, Math.max(0, at(block, PROOF.minutes, i) - settingOf(block, 'day') * at(block, PROOF.adultDays, i)));
 }
-const WAITED = col('waited', 'minutes above four hours since round one');
+const WAITED = col('waited', 'minutes above the day of this game since round one');
 
 /** Goals takes its evidence into its own tables, and judges from those alone. */
 function prove(game: Game, round: number): void {
@@ -390,8 +391,8 @@ function prove(game: Game, round: number): void {
   let living = 0;
   for (const m of mail.waiting(M.living)) {
     if (m.row < WORLD_ROWS) { placeWord(block, mail.use(m)); continue; }
-    const { row, amount } = mail.use(m), r = Math.floor((row - WORLD_ROWS) / 9), g = (row - WORLD_ROWS) % 9;
-    if (g < 8) { put(block, PROOF.adults, r * C + g, amount); continue; }
+    const { row, amount } = mail.use(m), r = Math.floor((row - WORLD_ROWS) / 17), g = (row - WORLD_ROWS) % 17;
+    if (g < 16) { put(block, g < C ? PROOF.adults : PROOF.people, r * C + g % C, amount); continue; }
     put(block, LIVING, r, amount);
     living += amount;
   }
@@ -418,10 +419,10 @@ export const standingOf = (block: Block): Standing => ({
 export function evidenceOf(block: Block, regions: number, round: number): Evidence {
   const rows = <T>(n: number, row: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => row(i)), one = (c: Col) => at(block, c, 0);
   return {
-    quarter: round % 4, year: Math.floor(round / 4),
+    marks: { day: settingOf(block, 'day'), gap: settingOf(block, 'gap'), missed: settingOf(block, 'missed') }, quarter: round % 4, year: Math.floor(round / 4),
     groups: rows(regions * C, (i): GroupRow => ({
       minutes: at(block, PROOF.minutes, i), adultDays: at(block, PROOF.adultDays, i), overLongest: at(block, PROOF.over, i), unserved: PROOF.unserved.map((c) => at(block, c, i)),
-      adults: at(block, PROOF.adults, i), hadTurn: at(block, PROOF.hadTurn, i), decided: at(block, PROOF.decided, i), recallShut: at(block, PROOF.recall, i),
+      adults: at(block, PROOF.adults, i), people: at(block, PROOF.people, i), hadTurn: at(block, PROOF.hadTurn, i), decided: at(block, PROOF.decided, i), recallShut: at(block, PROOF.recall, i),
     })),
     places: rows(regions, (i) => Object.fromEntries(PLACE.map(([key, c]) => [key, at(block, c, i)])) as unknown as PlaceRow),
     past: rows(regions * 3, (i): PastRow => ({ opening: at(block, PAST[0]!, i), ends: PAST.slice(1).map((c) => at(block, c, i)), damaged: at(block, DAMAGED, i) === 1 })),

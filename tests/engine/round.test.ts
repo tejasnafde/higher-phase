@@ -120,8 +120,10 @@ describe('the valley, 160 rounds', () => {
     const steps = (n: number) => { const game = start(valley()); for (let r = 0; r < 6; r++) { opening(game); for (let t = n; t < 600; t += n) advance(game, t); advance(game, 600); closing(game); } return fullHash(game.block); };
     expect(new Set([1, 7, 600].map(steps)).size).toBe(1);
   });
-  it('nothing outside the tables of Goals changes the verdict', () => {
+  it('nothing outside the tables of Goals changes the verdict, but the marks that were chosen for the game', () => {
     const before = evidenceOf(first.block, 5, 159), block = copyOf(first.block), own = new Set(TABLES.filter((t) => t[1] === 'Z').map((t) => t[0]));
+    // The marks stand in `rule` and nowhere else (docs/GAME-SETTINGS.md): a copy among the evidence could differ from them.
+    own.add('rule');
     for (const s of SPANS) if (!own.has(s.table)) block.cells.fill(7, s.from, s.from + s.cells);
     expect(evidenceOf(block, 5, 159)).toEqual(before);
   });

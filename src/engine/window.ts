@@ -1,60 +1,89 @@
 // The first window: Faridabad, the Punjab Malwa, Mumbai and Rewari, four years of sixteen rounds (ENGINE.md section 8). Opening numbers only, and no rule.
 // Each block of numbers has its source or the word "invented" beside it, as in data.ts.
 import { told, TRIP } from './data';
+import { fromSheet, type Sheet } from './ground';
 import type { LifeData, LocalKind, PlaceData, QuarterData } from './life';
+import type { Settings } from './settings';
 import { COAL, EVENING, GOODS, GRAIN, MEDICINE, MINUTES, NOON, PARTS, STATION, STEEL, CEMENT, COPPER, type RegionData, type StretchData, type Take, WATER, WIRE, type WorldData } from './world';
 
 const T = 1000, CLOTH = 13, FERTILISER = 2;
 type Works = QuarterData['works'];
 const q = (name: string, kind: 'town' | 'country', east: number, north: number, people: number, homes: readonly [poor: number, endangered: number], works: Works): QuarterData => ({ name, kind, east, north, people, homes, works });
 
-/** Quarters, with cells from the south-west corner. Places and people are estimates of this file; only the sums follow a brief. */
+/** Quarters, with cells from the south-west corner. */
 const WHERE = told('window', {
   faridabad: [[
-    q('Old Faridabad', 'town', 58, 74, 430_000, [300, 10], { machines: 8, offices: 130, schools: 8, clinics: 6, water: 7, cloth: 3, partsWorks: 1 }),
-    q('New Town', 'town', 50, 66, 390_000, [160, 0], { machines: 14, offices: 160, schools: 8, clinics: 7, water: 8, partsWorks: 1 }),
-    q('Ballabgarh', 'town', 60, 44, 360_000, [320, 10], { machines: 9, offices: 60, schools: 6, clinics: 4, water: 5, cloth: 4, partsWorks: 1 }),
-    q('Sarai', 'town', 52, 94, 330_000, [420, 20], { machines: 7, offices: 70, schools: 5, clinics: 3, water: 4, cloth: 4 }),
-    q('Neharpar', 'town', 76, 64, 380_000, [120, 0], { offices: 30, schools: 6, clinics: 4, water: 6, builders: 20 }),
-    q('Prithla', 'town', 64, 24, 150_000, [350, 10], { machines: 2, offices: 14, schools: 2, clinics: 1, water: 2, builders: 10 }),
-    q('River villages', 'country', 92, 50, 160_000, [380, 30], { farmMachinery: 26, offices: 5, schools: 2, clinics: 1, water: 1 }),
-    q('Hill villages', 'country', 36, 46, 110_000, [420, 40], { farmMachinery: 14, offices: 3, schools: 1, clinics: 1, water: 1 }),
-  ], 'brief 29 section 4: 2.31 million people; brief 09 W1: engineering with 30,240 workers in listed units, here 48,000. The split by quarter is invented'],
+    q('Old Faridabad', 'town', 75, 107, 226_000, [320, 10], { offices: 110, schools: 4, clinics: 3, water: 3, machines: 6, cloth: 2, partsWorks: 1 }),
+    q('New Industrial Township', 'town', 67, 95, 340_000, [180, 0], { offices: 130, schools: 6, clinics: 4, water: 5, machines: 14, partsWorks: 1, builders: 10 }),
+    q('Dabua and Jawahar Colony', 'town', 60, 89, 356_000, [460, 30], { offices: 30, schools: 6, clinics: 4, water: 5, machines: 3, cloth: 4 }),
+    q('Sarai Khwaja', 'town', 70, 132, 190_000, [420, 20], { offices: 30, schools: 3, clinics: 2, water: 3, machines: 4, cloth: 2 }),
+    q('Surajkund', 'town', 61, 138, 72_000, [380, 30], { offices: 8, schools: 1, clinics: 1, water: 1 }),
+    q('Badkhal and Sainik Colony', 'town', 60, 102, 124_000, [200, 10], { offices: 40, schools: 2, clinics: 1, water: 2, machines: 2 }),
+    q('Ballabgarh', 'town', 77, 74, 258_000, [330, 10], { offices: 60, schools: 4, clinics: 3, water: 4, machines: 8, cloth: 3, partsWorks: 1 }),
+    q('Sectors by the canal', 'town', 79, 83, 131_000, [120, 0], { offices: 40, schools: 2, clinics: 2, water: 2 }),
+    q('Neharpar', 'town', 91, 101, 306_000, [150, 0], { offices: 24, schools: 5, clinics: 4, water: 4, builders: 20 }),
+    q('Tigaon', 'country', 105, 78, 88_000, [380, 30], { offices: 6, schools: 1, clinics: 1, water: 1, farmMachinery: 14 }),
+    q('Pali', 'country', 41, 99, 38_000, [420, 40], { offices: 2, schools: 1, water: 1, farmMachinery: 4 }),
+    q('Dhauj', 'country', 32, 62, 56_000, [440, 40], { offices: 3, schools: 1, clinics: 1, water: 1, farmMachinery: 7 }),
+    q('Sikri and Fatehpur Biloch', 'country', 64, 45, 65_000, [380, 20], { offices: 4, schools: 1, clinics: 1, water: 1, machines: 3, farmMachinery: 7 }),
+    q('Chhainsa', 'country', 133, 40, 37_000, [400, 30], { offices: 2, schools: 1, water: 1, farmMachinery: 4 }),
+    q('Mohna', 'country', 124, 20, 32_000, [400, 40], { offices: 2, farmMachinery: 4 }),
+  ], 'places, cells and people: docs/open-ground/REAL-GROUND.md, estimates for 2030 from the census of 2011; brief 09 W1: engineering with 30,240 workers in listed units, here 48,000. Works and homes by quarter are invented'],
   malwa: [[
-    q('Bathinda', 'town', 30, 40, 560_000, [240, 10], { offices: 130, schools: 9, clinics: 7, water: 8, cloth: 5, partsWorks: 1, grainStores: 24, builders: 20 }),
-    q('Sangrur', 'town', 120, 60, 480_000, [260, 10], { offices: 100, schools: 8, clinics: 6, water: 7, cloth: 4, machines: 2, grainStores: 20, builders: 20 }),
-    q('Moga', 'town', 76, 110, 440_000, [260, 10], { offices: 90, schools: 7, clinics: 5, water: 6, cloth: 3, grainStores: 18, builders: 10 }),
-    q('Muktsar', 'town', 14, 84, 360_000, [300, 10], { offices: 70, schools: 6, clinics: 4, water: 5, grainStores: 12, builders: 10 }),
-    q('Southern villages', 'country', 60, 24, 1_250_000, [380, 20], { farmMachinery: 260, offices: 90, schools: 17, clinics: 8, water: 9 }),
-    q('Eastern villages', 'country', 132, 92, 1_320_000, [380, 20], { farmMachinery: 280, offices: 90, schools: 18, clinics: 8, water: 9 }),
-    q('Northern villages', 'country', 90, 136, 1_260_000, [380, 20], { farmMachinery: 270, offices: 90, schools: 17, clinics: 8, water: 9 }),
-    q('Canal villages', 'country', 24, 120, 1_130_000, [420, 30], { farmMachinery: 240, offices: 80, schools: 15, clinics: 7, water: 8 }),
-  ], 'brief 29 section 4: 6.8 million people in five districts; the split is invented. Cells are drawn together: a hectare here is not a hectare of the map'],
+    q('Bathinda', 'town', 276, 225, 869_000, [260, 10], { offices: 150, schools: 12, clinics: 7, water: 8, cloth: 4, partsWorks: 1, grainStores: 14, builders: 20 }),
+    q('Rampura Phul', 'country', 388, 252, 348_000, [380, 20], { offices: 30, schools: 5, clinics: 3, water: 3, farmMachinery: 75, grainStores: 5 }),
+    q('Talwandi Sabo', 'country', 329, 125, 348_000, [380, 20], { offices: 25, schools: 5, clinics: 3, water: 3, farmMachinery: 75, grainStores: 5 }),
+    q('Moga', 'town', 363, 494, 671_000, [280, 10], { offices: 110, schools: 10, clinics: 5, water: 6, cloth: 2, grainStores: 12, builders: 10 }),
+    q('Nihal Singh Wala', 'country', 404, 394, 184_000, [380, 20], { offices: 12, schools: 3, clinics: 1, water: 2, farmMachinery: 40, grainStores: 2 }),
+    q('Bagha Purana', 'country', 334, 437, 244_000, [380, 20], { offices: 16, schools: 3, clinics: 2, water: 2, farmMachinery: 52, grainStores: 3 }),
+    q('Sri Muktsar Sahib', 'country', 110, 343, 370_000, [400, 30], { offices: 35, schools: 5, clinics: 3, water: 3, farmMachinery: 72, grainStores: 5 }),
+    q('Malout', 'country', 104, 216, 390_000, [420, 30], { offices: 35, schools: 6, clinics: 3, water: 4, farmMachinery: 80, grainStores: 5 }),
+    q('Giddarbaha', 'country', 169, 221, 245_000, [420, 30], { offices: 16, schools: 4, clinics: 2, water: 2, farmMachinery: 53, grainStores: 3 }),
+    q('Malerkotla', 'country', 636, 365, 494_000, [360, 10], { offices: 48, schools: 7, clinics: 4, water: 5, farmMachinery: 95, cloth: 2, grainStores: 4 }),
+    q('Dhuri', 'country', 630, 296, 287_000, [360, 10], { offices: 30, schools: 4, clinics: 2, water: 3, farmMachinery: 62, cloth: 1, grainStores: 4 }),
+    q('Sangrur', 'country', 621, 241, 406_000, [340, 10], { offices: 45, schools: 6, clinics: 3, water: 4, farmMachinery: 82, cloth: 1, machines: 2, grainStores: 5, builders: 20 }),
+    q('Sunam', 'country', 604, 189, 368_000, [360, 20], { offices: 28, schools: 5, clinics: 3, water: 3, farmMachinery: 78, cloth: 1, grainStores: 4 }),
+    q('Lehragaga', 'country', 607, 105, 143_000, [400, 20], { offices: 9, schools: 2, clinics: 1, water: 1, farmMachinery: 32, grainStores: 2 }),
+    q('Moonak', 'country', 638, 52, 145_000, [400, 20], { offices: 9, schools: 2, clinics: 1, water: 1, farmMachinery: 32, grainStores: 1 }),
+  ], 'places, cells and people: docs/open-ground/REAL-GROUND.md, estimates from the census of 2011 by tehsil. A quarter is a town with the villages round it. Two are counted as town, so that 72 in 100 live in the country, near the census (from memory). Works and homes by quarter are invented'],
   mumbai: [[
-    q('Island City', 'town', 30, 22, 1_900_000, [380, 20], { offices: 1100, schools: 36, clinics: 34, water: 34, ports: 6, cloth: 10, medicine: 2 }),
-    q('Mill Land', 'town', 34, 42, 1_500_000, [450, 20], { offices: 720, schools: 28, clinics: 24, water: 24, cloth: 22, partsWorks: 2 }),
-    q('Bandra and Kurla', 'town', 40, 64, 2_600_000, [480, 30], { offices: 980, schools: 44, clinics: 30, water: 36, cloth: 26, medicine: 3, partsWorks: 2 }),
-    q('Andheri', 'town', 34, 88, 2_500_000, [420, 20], { offices: 850, schools: 42, clinics: 30, water: 38, cloth: 20, medicine: 3, partsWorks: 2, builders: 40 }),
-    q('Borivali', 'town', 34, 120, 2_300_000, [380, 20], { offices: 380, schools: 38, clinics: 26, water: 36, cloth: 8, builders: 40 }),
-    q('Ghatkopar slopes', 'town', 56, 76, 1_700_000, [560, 110], { offices: 240, schools: 24, clinics: 12, water: 18, cloth: 16, machines: 2, builders: 40 }),
-    q('Govandi', 'town', 56, 56, 1_100_000, [640, 60], { offices: 110, schools: 13, clinics: 6, water: 10, cloth: 8 }),
-    q('Thane', 'town', 72, 104, 1_500_000, [340, 30], { offices: 330, schools: 26, clinics: 18, water: 24, cloth: 10, machines: 6, partsWorks: 2, builders: 20 }),
-    q('Navi Mumbai', 'town', 88, 54, 1_300_000, [220, 10], { offices: 320, schools: 24, clinics: 18, water: 24, cloth: 6, ports: 6, medicine: 3, partsWorks: 2, builders: 20 }),
-  ], 'brief 29 section 4: 16.4 million people round the harbour; brief 16: 42 to 63 in 100 in informal homes, 249 sites that slide. The split is invented'],
+    q('Colaba and Fort', 'town', 39, 39, 185_000, [250, 10], { offices: 500, schools: 3, clinics: 2, water: 3, ports: 2 }),
+    q('Girgaon and Dongri', 'town', 36, 55, 608_000, [420, 20], { offices: 300, schools: 10, clinics: 7, water: 9, cloth: 4 }),
+    q('Byculla and Mazgaon', 'town', 41, 63, 385_000, [440, 20], { offices: 200, schools: 7, clinics: 5, water: 6, cloth: 6, ports: 3 }),
+    q('Parel and the mill land', 'town', 42, 73, 739_000, [400, 20], { offices: 550, schools: 12, clinics: 9, water: 11, cloth: 14, partsWorks: 2 }),
+    q('Dharavi and Dadar', 'town', 49, 89, 1_128_000, [620, 30], { offices: 350, schools: 19, clinics: 14, water: 17, cloth: 22, partsWorks: 1 }),
+    q('Bandra', 'town', 44, 100, 891_000, [440, 20], { offices: 550, schools: 15, clinics: 11, water: 13, cloth: 8 }),
+    q('Andheri', 'town', 49, 127, 1_667_000, [430, 20], { offices: 850, schools: 28, clinics: 20, water: 25, cloth: 18, medicine: 4, partsWorks: 2, builders: 30 }),
+    q('Goregaon and Malad', 'town', 47, 154, 1_517_000, [480, 40], { offices: 380, schools: 25, clinics: 18, water: 23, cloth: 10, machines: 1, builders: 20 }),
+    q('Borivali', 'town', 51, 175, 1_820_000, [360, 20], { offices: 270, schools: 31, clinics: 22, water: 27, cloth: 6, builders: 20 }),
+    q('Kurla and Ghatkopar', 'town', 65, 107, 1_601_000, [540, 90], { offices: 360, schools: 27, clinics: 19, water: 24, cloth: 14, partsWorks: 1, builders: 20 }),
+    q('Govandi and Chembur', 'town', 74, 98, 1_317_000, [600, 50], { offices: 130, schools: 22, clinics: 16, water: 20, cloth: 8, machines: 1 }),
+    q('Bhandup and Mulund', 'town', 85, 138, 1_172_000, [520, 80], { offices: 200, schools: 20, clinics: 14, water: 17, cloth: 6, medicine: 2, machines: 2, partsWorks: 1, builders: 10 }),
+    q('Mira-Bhayandar', 'town', 50, 202, 1_093_000, [360, 20], { offices: 100, schools: 18, clinics: 13, water: 16, cloth: 4, builders: 10 }),
+    q('Thane', 'town', 101, 161, 2_394_000, [340, 30], { offices: 420, schools: 40, clinics: 29, water: 36, cloth: 12, medicine: 2, machines: 5, partsWorks: 3, builders: 30 }),
+    q('Navi Mumbai', 'town', 113, 106, 1_513_000, [220, 10], { offices: 400, schools: 25, clinics: 18, water: 22, cloth: 6, medicine: 4, machines: 1, partsWorks: 2, builders: 20 }),
+    q('Uran and Nhava Sheva', 'town', 86, 21, 240_000, [340, 20], { offices: 40, schools: 4, clinics: 3, water: 3, ports: 8 }),
+  ], 'places, cells and people: docs/open-ground/REAL-GROUND.md, estimates from the census of 2011 by ward; brief 16: 42 to 63 in 100 in informal homes, 249 sites that slide. Works and homes by quarter are invented'],
   rewari: [[
-    q('Rewari', 'town', 90, 96, 260_000, [260, 10], { offices: 60, schools: 5, clinics: 3, water: 4, railShops: 6, partsWorks: 1, grainStores: 2, cloth: 1, builders: 6 }),
-    q('Dharuhera', 'town', 124, 116, 150_000, [280, 0], { offices: 24, schools: 2, clinics: 1, water: 2, machines: 3, cloth: 1, builders: 4 }),
-    q('Bawal', 'town', 70, 66, 110_000, [300, 10], { offices: 14, schools: 2, clinics: 1, water: 1, machines: 2 }),
-    q('Eastern villages', 'country', 130, 80, 300_000, [400, 20], { farmMachinery: 60, offices: 16, schools: 4, clinics: 1, water: 2 }),
-    q('Western villages', 'country', 48, 110, 280_000, [420, 20], { farmMachinery: 56, offices: 14, schools: 4, clinics: 1, water: 2 }),
-  ], 'brief 29 section 4: 1.1 million people; brief 09: the freight junction. The split is invented'],
+    q('Rewari old town', 'town', 138, 109, 126_000, [280, 10], { offices: 30, schools: 2, clinics: 1, water: 1, railShops: 3, cloth: 1, grainStores: 1 }),
+    q('Rewari north', 'town', 136, 117, 145_000, [240, 10], { offices: 36, schools: 2, clinics: 1, water: 1, railShops: 3, partsWorks: 1, builders: 6 }),
+    q('Dharuhera', 'town', 208, 117, 147_000, [280, 0], { offices: 20, schools: 2, clinics: 1, water: 1, machines: 3, cloth: 1, builders: 4 }),
+    q('Masani and Meerpur', 'country', 177, 114, 80_000, [360, 10], { offices: 6, schools: 1, clinics: 1, water: 1, farmMachinery: 14 }),
+    q('Gokalgarh', 'country', 139, 132, 75_000, [400, 20], { offices: 5, schools: 1, water: 1, farmMachinery: 15 }),
+    q('Jatusana', 'country', 108, 170, 101_000, [420, 20], { offices: 6, schools: 2, clinics: 1, water: 1, farmMachinery: 20, grainStores: 1 }),
+    q('Kund and Khol', 'country', 48, 92, 126_000, [420, 20], { offices: 6, schools: 2, clinics: 1, water: 1, farmMachinery: 25 }),
+    q('Bawal', 'town', 124, 59, 115_000, [300, 10], { offices: 12, schools: 2, clinics: 1, water: 1, machines: 2 }),
+    q('Bawal villages, south', 'country', 118, 36, 50_000, [400, 20], { offices: 2, schools: 1, water: 1, farmMachinery: 10 }),
+    q('Kosli', 'country', 86, 199, 78_000, [420, 20], { offices: 4, schools: 1, water: 1, farmMachinery: 16 }),
+    q('Nahar', 'country', 52, 204, 65_000, [420, 20], { offices: 3, schools: 1, water: 1, farmMachinery: 13 }),
+  ], 'places, cells and people: docs/open-ground/REAL-GROUND.md, estimates from the census of 2011; brief 09: the freight junction. Works and homes by quarter are invented'],
 });
 
 /** Goods that come in from the rest of the world each round, or go out to it, in tonnes. What goes out is promised, and is heard at rank 3. */
 const EDGE = told('edge', {
   faridabad: [{ come: [[CEMENT, 150_000], [STEEL, 52_000], [COPPER, 200], [COAL, 420_000], [MEDICINE, 130], [CLOTH, 500]], go: [[PARTS, 2200]] }, 'invented: cement near the Indian average for a head in the plan (290 kg a year, from memory); half of the machines are promised elsewhere'],
-  malwa: [{ come: [[CEMENT, 260_000], [STEEL, 80_000], [COAL, 1_150_000], [FERTILISER, 130_000], [MEDICINE, 420], [CLOTH, 9500], [PARTS, 900]], go: [[GRAIN, 1_350_000]] }, 'brief 09 section 4: other cities hold the rest of the harvest by pledge; the amounts invented'],
-  mumbai: [{ come: [[GRAIN, 262_000], [CEMENT, 620_000], [STEEL, 200_000], [COPPER, 800], [COAL, 2_650_000], [MEDICINE, 200], [PARTS, 1100]], go: [] }, 'brief 09 section 6: the ration, ten loads a year, is under a quarter of the cereal the city eats, and the rest is bought elsewhere: here the Malwa owes a third'],
+  malwa: [{ come: [[CEMENT, 260_000], [STEEL, 80_000], [COAL, 1_150_000], [FERTILISER, 130_000], [MEDICINE, 420], [CLOTH, 9500], [PARTS, 300]], go: [[GRAIN, 1_350_000]] }, 'brief 09 section 4: other cities hold the rest of the harvest by pledge; the amounts invented'],
+  mumbai: [{ come: [[GRAIN, 290_000], [CEMENT, 620_000], [STEEL, 200_000], [COPPER, 800], [COAL, 2_650_000], [MEDICINE, 200], [PARTS, 400]], go: [] }, 'brief 09 section 6: the ration, ten loads a year, is under a quarter of the cereal the city eats, and the rest is bought elsewhere: here the Malwa owes a third'],
   rewari: [{ come: [[CEMENT, 70_000], [STEEL, 26_000], [COAL, 190_000], [FERTILISER, 16_000], [MEDICINE, 70], [CLOTH, 1500], [PARTS, 120]], go: [] }, 'invented'],
 });
 
@@ -62,7 +91,7 @@ const OPEN = told('opening', {
   stock: [{
     Faridabad: [[GRAIN, 70_000], [COAL, 420_000], [STEEL, 60_000], [CEMENT, 160_000], [COPPER, 300], [PARTS, 1300], [CLOTH, 5000], [MEDICINE, 160]],
     Malwa: [[GRAIN, 4_200_000], [COAL, 1_150_000], [STEEL, 80_000], [CEMENT, 260_000], [FERTILISER, 150_000], [PARTS, 1200], [CLOTH, 15_000], [MEDICINE, 500]],
-    Mumbai: [[GRAIN, 420_000], [COAL, 2_700_000], [STEEL, 200_000], [CEMENT, 620_000], [COPPER, 900], [PARTS, 1900], [CLOTH, 36_000], [MEDICINE, 1300]],
+    Mumbai: [[GRAIN, 330_000], [COAL, 2_700_000], [STEEL, 200_000], [CEMENT, 620_000], [COPPER, 900], [PARTS, 1900], [CLOTH, 36_000], [MEDICINE, 1300]],
     Rewari: [[GRAIN, 40_000], [COAL, 190_000], [STEEL, 26_000], [CEMENT, 70_000], [FERTILISER, 20_000], [PARTS, 250], [CLOTH, 2500], [MEDICINE, 90]],
   } as Record<string, readonly (readonly [number, number])[]>, 'about a round of use, in tonnes, invented; grain in the Malwa from brief 09 D1: the stores of Punjab are full'],
   reserve: [{ Faridabad: 18_000, Malwa: 54_000, Mumbai: 130_000, Rewari: 9000 } as Record<string, number>, 'a month of bread, in tonnes; brief 09 K1: Mumbai once held a store of 134,000 t'],
@@ -79,10 +108,10 @@ const OPEN = told('opening', {
 
 /** Local lines at the opening: kind, two quarters by their number, and how many programmes of buses or trains run there. */
 const LOCAL = told('local', {
-  Faridabad: [[['road', 0, 1, 1], ['road', 0, 3, 1], ['road', 1, 2, 1], ['road', 1, 3, 1], ['road', 2, 5, 1], ['road', 0, 4, 1], ['bus', 0, 1, 3], ['bus', 1, 2, 2], ['bus', 0, 3, 2], ['rail', 0, 2, 1], ['road', 6, 2, 1], ['road', 7, 1, 1]], 'invented'],
-  Malwa: [[['road', 0, 4, 1], ['road', 1, 5, 1], ['road', 2, 6, 1], ['road', 3, 7, 1], ['bus', 0, 4, 2], ['bus', 1, 5, 2], ['bus', 2, 6, 2], ['bus', 3, 7, 1]], 'invented'],
-  Mumbai: [[['rail', 0, 1, 9], ['rail', 1, 2, 9], ['rail', 2, 3, 8], ['rail', 3, 4, 7], ['rail', 2, 5, 5], ['rail', 5, 7, 4], ['rail', 2, 6, 3], ['rail', 6, 8, 2], ['bus', 0, 1, 6], ['bus', 1, 2, 6], ['bus', 2, 3, 8], ['bus', 3, 5, 6], ['bus', 5, 6, 3], ['road', 0, 1, 1], ['road', 1, 2, 1], ['road', 2, 3, 1], ['road', 3, 4, 1], ['road', 2, 5, 1], ['road', 5, 6, 1], ['road', 5, 7, 1], ['road', 6, 8, 1]], 'brief 16 C2: a city on its suburban railway; the numbers invented'],
-  Rewari: [[['road', 0, 1, 1], ['road', 0, 2, 1], ['road', 0, 3, 1], ['road', 0, 4, 1], ['road', 1, 3, 1], ['bus', 0, 1, 1], ['bus', 0, 4, 1]], 'invented'],
+  Faridabad: [[['rail', 3, 5, 1], ['rail', 5, 1, 1], ['rail', 1, 6, 1], ['bus', 0, 1, 3], ['bus', 1, 2, 2], ['bus', 0, 3, 2], ['bus', 0, 8, 2], ['bus', 6, 7, 2], ['road', 4, 3, 1], ['road', 2, 5, 1], ['road', 7, 8, 1], ['road', 8, 9, 1], ['road', 10, 2, 1], ['road', 11, 10, 1], ['road', 12, 6, 1], ['road', 13, 9, 1], ['road', 14, 13, 1]], 'invented, along the lines that are there (from memory)'],
+  Malwa: [[['bus', 0, 1, 1], ['bus', 0, 2, 1], ['bus', 3, 5, 1], ['bus', 3, 4, 1], ['bus', 7, 8, 1], ['bus', 0, 8, 1], ['bus', 11, 10, 1], ['bus', 10, 9, 1], ['bus', 11, 12, 1], ['road', 0, 1, 1], ['road', 0, 2, 1], ['road', 3, 5, 1], ['road', 3, 4, 1], ['road', 6, 7, 1], ['road', 7, 8, 1], ['road', 9, 10, 1], ['road', 10, 11, 1], ['road', 11, 12, 1], ['road', 12, 13, 1], ['road', 13, 14, 1]], 'invented, along the lines that are there (from memory)'],
+  Mumbai: [[['rail', 0, 1, 7], ['rail', 1, 2, 7], ['rail', 2, 3, 9], ['rail', 3, 4, 10], ['rail', 4, 5, 9], ['rail', 5, 6, 9], ['rail', 6, 7, 8], ['rail', 7, 8, 7], ['rail', 8, 12, 4], ['rail', 4, 9, 8], ['rail', 9, 11, 8], ['rail', 11, 13, 8], ['rail', 9, 10, 4], ['rail', 10, 14, 4], ['bus', 0, 1, 5], ['bus', 4, 5, 6], ['bus', 5, 9, 6], ['bus', 6, 9, 5], ['bus', 6, 7, 5], ['bus', 13, 14, 3], ['bus', 8, 7, 4], ['road', 14, 15, 1], ['road', 12, 13, 1]], 'invented, along the lines that are there (from memory)'],
+  Rewari: [[['bus', 0, 1, 1], ['bus', 1, 3, 1], ['bus', 3, 2, 1], ['bus', 0, 7, 1], ['road', 0, 1, 1], ['road', 1, 4, 1], ['road', 1, 3, 1], ['road', 3, 2, 1], ['road', 0, 7, 1], ['road', 7, 8, 1], ['road', 4, 5, 1], ['road', 5, 9, 1], ['road', 9, 10, 1], ['road', 0, 6, 1]], 'invented, along the lines that are there (from memory)'],
 });
 
 /** The railway between the four, with the stretches where the world is cut off left out. */
@@ -95,7 +124,7 @@ const LINES = told('line', {
 
 const ORDER = ['Faridabad', 'Malwa', 'Mumbai', 'Rewari'] as const;
 const SIZES: Record<string, readonly [wide: number, deep: number, quarters: readonly QuarterData[], edge: keyof typeof EDGE]> = {
-  Faridabad: [128, 128, WHERE.faridabad, 'faridabad'], Malwa: [160, 160, WHERE.malwa, 'malwa'], Mumbai: [160, 192, WHERE.mumbai, 'mumbai'], Rewari: [192, 192, WHERE.rewari, 'rewari'],
+  Faridabad: [176, 160, WHERE.faridabad, 'faridabad'], Malwa: [768, 624, WHERE.malwa, 'malwa'], Mumbai: [160, 224, WHERE.mumbai, 'mumbai'], Rewari: [240, 240, WHERE.rewari, 'rewari'],
 };
 
 /** What a MWh takes: free current first, then coal, then a wire from a neighbour that burns coal there and loses 3 in 100. */
@@ -107,8 +136,13 @@ const SOURCES_OF: Record<string, string> = { Faridabad: 'Rewari', Malwa: 'Rewari
 
 const WHERE_PEOPLE = (name: string): number => SIZES[name]![2].reduce((n, x) => n + x.people, 0);
 
-/** Grain for Mumbai on open ground. `seats` are the names of the four delegations, in the order of Faridabad, Malwa, Mumbai and Rewari. */
-export function grainForMumbai(seats: readonly string[] = ORDER, control: 'player' | 'bot' = 'player'): WorldData {
+/** The sheets of `src/ground/real`, by the names of their files. */
+export type Sheets = Readonly<Record<'faridabad' | 'malwa' | 'mumbai' | 'rewari', Sheet>>;
+/**
+ * Grain for Mumbai on open ground. `seats` are the names of the four delegations, in the order of Faridabad, Malwa, Mumbai and Rewari. The real ground is
+ * handed in: every peer must have the same. Without it the land between the quarters is invented, and the save belongs to another world.
+ */
+export function grainForMumbai(seats: readonly string[] = ORDER, control: 'player' | 'bot' = 'player', sheets?: Sheets, settings: Partial<Settings> = {}): WorldData {
   const regions: RegionData[] = ORDER.map((name) => ({
     name, people: WHERE_PEOPLE(name), stock: OPEN.stock[name]!.map(([good, t]) => [good, t * T] as const), reserve: [[GRAIN, OPEN.reserve[name]! * T]], restart: OPEN.restart[name]! * T,
     noon: [[[NOON, 1]], coalPower(), coalPower(SOURCES_OF[name])], evening: [[[EVENING, 1]], coalPower(), coalPower(SOURCES_OF[name])],
@@ -116,11 +150,11 @@ export function grainForMumbai(seats: readonly string[] = ORDER, control: 'playe
   const places: PlaceData[] = ORDER.map((name) => {
     const [wide, deep, quarters, edge] = SIZES[name]!;
     return {
-      at: name, wide, deep, quarters, lines: LOCAL[name] as unknown as readonly (readonly [LocalKind, number, number, number])[], kept: OPEN.kept[name]!, crops: OPEN.crops[name]!, other: OPEN.other[name]!, water: OPEN.water[name]!, wells: OPEN.wells[name]!, hot: OPEN.hot[name]!, flood: OPEN.flood[name]!,
+      at: name, wide, deep, quarters, ...(sheets ? { ground: fromSheet(sheets[edge]) } : {}), lines: LOCAL[name] as unknown as readonly (readonly [LocalKind, number, number, number])[], kept: OPEN.kept[name]!, crops: OPEN.crops[name]!, other: OPEN.other[name]!, water: OPEN.water[name]!, wells: OPEN.wells[name]!, hot: OPEN.hot[name]!, flood: OPEN.flood[name]!,
       stations: OPEN.power[name]!, wire: 40_000, come: EDGE[edge].come as unknown as PlaceData['come'], go: EDGE[edge].go as unknown as PlaceData['go'],
     };
   });
   const stretches: StretchData[] = Object.entries(LINES).map(([name, { km: _, ...s }]) => ({ ...s, name, trip: { group: 1, minutes: TRIP.minutes * s.days + TRIP.loading, noon: TRIP.noon * s.days, evening: TRIP.evening * s.days } }));
   const life: LifeData = { places, kilometres: Object.fromEntries(Object.entries(LINES).map(([name, s]) => [name, s.km])), rounds: 16, whole: false };
-  return { key: 'grain-for-mumbai-open-ground', ration: 8, regions, stretches, seats: seats.map((name, i) => ({ name, regions: [ORDER[i]!], control })), life };
+  return { key: sheets ? 'grain-for-mumbai-real-ground' : 'grain-for-mumbai-open-ground', settings, ration: 8, regions, stretches, seats: seats.map((name, i) => ({ name, regions: [ORDER[i]!], control })), life };
 }

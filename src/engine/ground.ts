@@ -1,11 +1,11 @@
 // The ground of a place in cells of 250 m (docs/research/29-open-ground.md, section 3). It is fixed data and stands outside the state. What is built on it
-// stands in the table `plot`. Real outlines come later through `setGround`, in the same shape; until then `groundOf` makes an invented one.
+// stands in the table `plot`. The real ground is handed in with the data of the world (`fromSheet`); a place without it gets an invented one.
 import { mix, keyOf } from './throws';
 import { Stop } from './whole';
 
 /** What a cell is. Only field, open, common and built land takes a building. */
-export const LAND_KINDS = ['outside', 'water', 'field', 'open', 'common', 'built', 'track', 'slope'] as const;
-export const OUTSIDE = 0, WATER_CELL = 1, FIELD = 2, OPEN_LAND = 3, COMMON = 4, BUILT = 5, TRACK = 6, SLOPE = 7;
+export const LAND_KINDS = ['outside', 'water', 'field', 'open', 'common', 'built', 'track', 'slope', 'trees', 'marsh'] as const;
+export const OUTSIDE = 0, WATER_CELL = 1, FIELD = 2, OPEN_LAND = 3, COMMON = 4, BUILT = 5, TRACK = 6, SLOPE = 7, TREES = 8, MARSH = 9;
 
 export interface Ground {
   /** Cells from west to east and from south to north. */
@@ -15,17 +15,26 @@ export interface Ground {
   land: Uint8Array;
   invented: boolean;
 }
+/** The real ground as `src/ground/real` reads it. Named here by its shape, because the engine imports nothing but itself and `src/shared`. */
+export interface Sheet { readonly cols: number; readonly rows: number; readonly cells: Uint8Array }
 
-const grounds: Record<string, Ground> = Object.create(null) as Record<string, Ground>;
-/** Puts real ground in the place of the invented. Once, before a world is built: every peer must have the same. */
-export function setGround(region: string, ground: Ground): void {
-  if (ground.land.length !== ground.wide * ground.deep) throw new Stop(`${region}: the ground has ${ground.land.length} cells and not ${ground.wide * ground.deep}`);
-  grounds[region] = ground;
+/** Turns a sheet from the north-west corner into a ground from the south-west one. A cell is three bits of kind, one for inside, two of slope. */
+export function fromSheet({ cols, rows, cells }: Sheet): Ground {
+  if (cells.length !== cols * rows) throw new Stop(`a ground of ${cols} x ${rows} has ${cells.length} cells`);
+  const land = new Uint8Array(cells.length), kinds = [WATER_CELL, FIELD, BUILT, TREES, OPEN_LAND, MARSH];
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const cell = cells[(rows - 1 - y) * cols + x]!, kind = kinds[cell & 7];
+    if (kind === undefined) throw new Stop(`there is no land of kind ${cell & 7}`);
+    // Where the ground rises 15 in 100 and nothing stands yet, nothing is built.
+    land[y * cols + x] = (cell & 8) === 0 ? OUTSIDE : ((cell >> 4) & 3) === 3 && (kind === FIELD || kind === OPEN_LAND) ? SLOPE : kind;
+  }
+  return { wide: cols, deep: rows, land, invented: false };
 }
 
-/** The ground of a region by its name. `towns` are the quarters, which the invented ground puts under built land. */
-export function groundOf(region: string, wide: number, deep: number, towns: readonly { east: number; north: number; people: number }[]): Ground {
-  return grounds[region] ??= invent(region, wide, deep, towns);
+const made: Record<string, Ground> = Object.create(null) as Record<string, Ground>;
+/** The ground of a place: its own, or an invented one of the same size with the quarters under built land. */
+export function groundOf(place: { at: string; wide: number; deep: number; quarters: readonly { east: number; north: number; people: number }[]; ground?: Ground }): Ground {
+  return place.ground ?? (made[`${place.at} ${place.wide} ${place.deep}`] ??= invent(place.at, place.wide, place.deep, place.quarters));
 }
 
 /** An uneven oval of fields, a river along its eastern side, a hill in the south-west, a track through the middle, and the towns. */
@@ -56,6 +65,8 @@ export function cannotStand(ground: Ground, east: number, north: number, wide: n
     if (kind === OUTSIDE) return 'outside the border';
     if (kind === WATER_CELL) return 'there is water';
     if (kind === SLOPE) return 'the slope slides';
+    if (kind === TREES) return 'the wood stays';
+    if (kind === MARSH) return 'it is marsh, and floods';
     if (kind === TRACK) return 'the track runs here';
     if (taken(x, y)) return 'something stands here';
   }
@@ -67,13 +78,18 @@ export function fieldsUnder(ground: Ground, east: number, north: number, wide: n
   for (let y = north; y < north + deep; y++) for (let x = east; x < east + wide; x++) if (ground.land[y * ground.wide + x] === FIELD) n++;
   return n;
 }
-/** The nearest free spot to a point for so many cells, going round in growing squares, or null. */
-export function spotNear(ground: Ground, east: number, north: number, wide: number, deep: number, taken: (east: number, north: number) => boolean): [number, number] | null {
-  for (let far = 0; far < Math.max(ground.wide, ground.deep); far++) for (let dy = -far; dy <= far; dy++) for (let dx = -far; dx <= far; dx += Math.max(1, Math.abs(dy) === far ? 1 : 2 * far)) {
-    const x = east + dx, y = north + dy, i = y * ground.wide + x;
-    // Built land is full. A council takes open land and fields.
-    if (x < 0 || y < 0 || x >= ground.wide || y >= ground.deep || ground.land[i] === BUILT) continue;
-    if (cannotStand(ground, x, y, wide, deep, taken) === null) return [x, y];
-  }
-  return null;
+/**
+ * The nearest free spot to a point for so many cells, going round in growing squares, or null. Fields and open land come first, as far as a quarter
+ * reaches (`near` cells). Where a town has none, it is built between the houses; beyond that, open land however far.
+ */
+export function spotNear(ground: Ground, east: number, north: number, wide: number, deep: number, taken: (east: number, north: number) => boolean, near: number): [number, number] | null {
+  const look = (from: number, to: number, between: boolean): [number, number] | null => {
+    for (let far = from; far <= to; far++) for (let dy = -far; dy <= far; dy++) for (let dx = -far; dx <= far; dx += Math.max(1, Math.abs(dy) === far ? 1 : 2 * far)) {
+      const x = east + dx, y = north + dy;
+      if (x < 0 || y < 0 || x >= ground.wide || y >= ground.deep || (!between && ground.land[y * ground.wide + x] === BUILT)) continue;
+      if (cannotStand(ground, x, y, wide, deep, taken) === null) return [x, y];
+    }
+    return null;
+  };
+  return look(0, near, false) ?? look(0, near, true) ?? look(near + 1, Math.max(ground.wide, ground.deep), false);
 }

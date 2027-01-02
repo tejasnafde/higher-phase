@@ -2,12 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { at, type Block, col, cols, copyOf, SPANS } from '../../src/engine/block';
 import { DAY, KINDS } from '../../src/engine/data';
-import { type Campaign, createCampaign, grainForMumbai, type Part } from '../../src/engine/index';
+import { type Campaign, createCampaign, type Part } from '../../src/engine/index';
 import { PLAY, SIZE, SYSTEMS, TABLES } from '../../src/engine/layout';
 import { restored } from '../../src/engine/save';
 import { begin, step } from '../../src/engine/turn';
 import { buildWorld } from '../../src/engine/world';
-import { alone, careful, careless, measure, type Plan, play, PLACES } from './plans';
+import { alone, careful, careless, measure, type Plan, play, PLACES, realWindow } from './plans';
 
 const { A, C, G, Q, W } = SIZE;
 const AGE = col('age', 'persons at home here, each once'), LIVING = col('living', 'persons at home in this quarter'), CREW = col('crew', 'persons by their one main trade');
@@ -54,8 +54,8 @@ function sums(block: Block, before: readonly number[], round: number): number[] 
 
 /** Plays a plan and looks into the block after every closing. */
 function watched(plan: Plan, seed: number, each: (block: Block, round: number) => void, rounds = 16): Campaign {
-  const world = buildWorld(grainForMumbai()), sim = createCampaign(grainForMumbai(), seed);
-  return play(plan, seed, rounds, (s, round) => each(blockOf(s, world, seed), round), sim).sim;
+  const world = buildWorld(realWindow());
+  return play(plan, seed, rounds, { each: (s, round) => each(blockOf(s, world, seed), round) }).sim;
 }
 /** A save is the last picture and the turns since. Played again they give the block. */
 function blockOf(sim: Campaign, world: ReturnType<typeof buildWorld>, seed: number): Block {
@@ -65,14 +65,14 @@ function blockOf(sim: Campaign, world: ReturnType<typeof buildWorld>, seed: numb
 describe('grain for Mumbai on open ground', () => {
   it('every sum closes in 16 rounds on 20 seeds, whoever plays', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      let before: number[] = PLACES.map((_, r) => buildWorld(grainForMumbai()).regions[r]!.people);
+      let before: number[] = PLACES.map((_, r) => buildWorld(realWindow()).regions[r]!.people);
       watched([careful, alone, careless][seed % 3]!, seed, (block, round) => { before = sums(block, before, round); });
     }
   }, 240_000);
 
   it('a careful plan does clearly better than councils alone, and they than a careless one; its journeys fall', () => {
     for (const seed of [1, 2, 3]) {
-      const first: number[] = [], end = [careful, alone, careless].map((plan, i) => measure(play(plan, seed, 16, (sim, round) => { if (i === 0 && round === 0) { const m = measure(sim); first.push(m.travel, m.over); } }).sim));
+      const first: number[] = [], end = [careful, alone, careless].map((plan, i) => measure(play(plan, seed, 16, { each: (sim, round) => { if (i === 0 && round === 0) { const m = measure(sim); first.push(m.travel, m.over); } } }).sim));
       const [good, councils, poor] = end as [ReturnType<typeof measure>, ReturnType<typeof measure>, ReturnType<typeof measure>];
       expect(good.day, `seed ${seed}`).toBeLessThan(councils.day - 12);
       expect(councils.day, `seed ${seed}`).toBeLessThan(poor.day - 25);
@@ -86,7 +86,7 @@ describe('grain for Mumbai on open ground', () => {
 
 describe('two peers', () => {
   it('have equal hashes in every turn, and after a save in the middle', () => {
-    const a = createCampaign(grainForMumbai(), 5), b = createCampaign(grainForMumbai(), 5), c = createCampaign(grainForMumbai(), 5);
+    const a = createCampaign(realWindow(), 5), b = createCampaign(realWindow(), 5), c = createCampaign(realWindow(), 5);
     let n = 0;
     for (let round = 0; round < 6; round++) {
       const turn = (acts: Parameters<Campaign['step']>[0]) => { const e = a.step(acts); expect(b.step(JSON.parse(JSON.stringify(acts)) as typeof acts)).toEqual(e); expect(b.hash()).toBe(a.hash()); };
@@ -100,7 +100,12 @@ describe('two peers', () => {
     }
     // The one that was opened from a save goes on to the same end.
     c.restore(a.snapshot());
-    for (const sim of [a, c]) play(careful, 5, 3, undefined, sim);
+    for (let round = 6; round < 9; round++) for (const sim of [a, c]) {
+      sim.step([]);
+      sim.step([...careful(sim, round).flatMap((list, seat) => list.map((part, i) => ({ seat, n: 10_000 + round * 1000 + seat * 200 + i, parts: [part] }))), ...[0, 1, 2, 3].map((seat) => ({ seat, n: 20_000 + round * 10 + seat, parts: [{ type: 'ready' as const, on: true }] }))]);
+      while (sim.state.next === 'play') sim.step([]);
+      sim.step([]);
+    }
     expect(c.hash()).toBe(a.hash());
   }, 120_000);
 });
@@ -129,7 +134,7 @@ describe('one writer for each table', () => {
         }
       },
     };
-    const run = begin(buildWorld(grainForMumbai()), 4, () => [], probe);
+    const run = begin(buildWorld(realWindow()), 4, () => [], probe);
     block = run.game.block;
     let n = 0;
     for (let turn = 0; turn < 48; turn++) {
