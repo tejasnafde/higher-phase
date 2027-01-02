@@ -44,9 +44,10 @@ Press F8 while you can see the problem (on most Mac keyboards, hold Fn and
 press F8). Or move the mouse to the top of the screen and choose Help, "Save a
 Report". A file named higher-phase-report-(date).zip appears on your desktop;
 if macOS asks whether the game may use the Desktop folder, allow it. Send the
-file to us with a line about what you were doing. It holds a picture of the
-game, a log, and the names of your graphics card, processor and macOS version.
-It does not hold your name or your files, and nothing is sent by itself.
+file to us with a line about what you were doing. It holds a log, how fast the
+game ran, the names of your graphics card, processor and macOS version, and a
+picture of the game unless you have played with friends. It does not hold your
+name, your friends' names or your files, and nothing is sent by itself.
 
 If the game closed by itself, start it again and save a report on the title
 page: it also holds the log of the time before.

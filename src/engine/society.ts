@@ -1,10 +1,10 @@
 // The step Judge of a living world, and its blows: councils, Congress, pledges, reaction, habits, machines, and trust last, because all the others give
 // it causes (ENGINE.md sections 4 and 5). One real path through each.
 import { type Ask, tasksOf } from './asks';
-import { add, at, type Block, col, freeRow, put } from './block';
+import { add, at, col, freeRow, put } from './block';
 import { BUILD, COUNCIL, DAY, EVENTS, GRAIN_STORES, HABIT, HOMES, isLineOf, KINDS, KITCHENS, LAND, OFFICE, OFFICES, REACTION, TRUST } from './data';
 import { placesOn, roomOnLine } from './journey';
-import { aged, linesOf, regionsOf, ROUND_DAYS } from './life';
+import { aged, linesOf, meanTrust, regionsOf, ROUND_DAYS } from './life';
 import { AGREED, DECLINED, OFFERED, SETTLED } from './pledge';
 import { kind } from './post';
 import { settingOf } from './settings';
@@ -14,7 +14,7 @@ import { A, C, CHOICE, COUNCILS, COUNTRY, G, HABITS, LOSS, LOT, lotRow, MANDATE,
 import { chance, mix } from './throws';
 import { scale } from './whole';
 import { shut, TICKS } from './trip';
-import { type Game, GRAIN, peopleOf } from './world';
+import { type Game, GRAIN, peopleOf, SITE_GOODS } from './world';
 
 const TELL = {
   lost: kind('V', 'S', 'blow', 'goods lost'), washed: kind('V', 'T', 'blow', 'track washed out'), dead: kind('V', 'P', 'blow', 'dead, sick'), broken: kind('V', 'B', 'blow', 'plant broken'), raid: kind('R', 'S', 'blow', 'goods through a door, raids'),
@@ -24,9 +24,9 @@ const TELL = {
 };
 export const EVIDENCE = TELL;
 /** Kinds of throw of this file. The first ones stand in throws.ts. */
-const FLOOD = 11, HEAT = 12, SLIDE = 13, BREAK = 14;
+const FLOOD = 11, HEAT = 12, SLIDE = 13, BREAK = 14, DRY = 15, LATE = 16;
 /** Rows of `hit`. */
-export const HIT_FLOOD = 0, HIT_HEAT = 1;
+export const HIT_FLOOD = 0, HIT_HEAT = 1, HIT_DRY = 2;
 /** Causes of `loss`, by number. */
 export const CAUSES = ['a promise broken', 'an emergency power', 'work that was ordered', 'a longer day', 'people went without', 'a long way to work', 'persons held or killed', 'a case not heard'] as const;
 const BROKEN = 0, POWERS = 1, ORDERED = 2, LONGER = 3, WITHOUT = 4, LONG_WAY = 5;
@@ -38,25 +38,30 @@ export function blowsOf(game: Game): void {
   const { block, world, mail, events } = game, round = at(block, t.HEAD.round, 0), seed = at(block, t.HEAD.seed, 0), season = round % 4, regions = regionsOf(world), blows = settingOf(block, 'blows');
   const hit = (r: number, what: number, why: string, base: number, factor: number, size: number): boolean => {
     const odds = Math.min(EVENTS.most, Math.floor(Math.floor(base * factor / 1000) * (what === BREAK ? 1000 : blows) / 1000)), roll = chance(seed, what, world.places[r]!, round);
-    const row = (round * world.regions.length * 4 + r * 4 + what - FLOOD) % t.RECEIPT.roll.rows;
+    const row = (round * world.regions.length * 8 + r * 8 + what - FLOOD) % t.RECEIPT.roll.rows;
     put(block, t.RECEIPT.roll, row, roll); put(block, t.RECEIPT.odds, row, odds); put(block, t.RECEIPT.base, row, base); put(block, t.RECEIPT.place, row, r); put(block, t.RECEIPT.round, row, round);
     if (roll < odds) { events.push({ type: 'blow', at: world.places[r]!, what: why, size }); return true; }
     return false;
   };
   for (const r of regions) {
     const place = world.life!.places[r]!;
-    put(block, t.HIT.size, r * 8 + HIT_HEAT, 0); put(block, t.HIT.size, r * 8 + HIT_FLOOD, 0);
+    for (const kind of [HIT_HEAT, HIT_FLOOD]) put(block, t.HIT.size, r * 8 + kind, 0);
+    // A weak monsoon lasts until the harvest it spoils is in.
+    if (season === 1) put(block, t.HIT.size, r * 8 + HIT_DRY, hit(r, DRY, 'a dry season', EVENTS.dry, 1000, EVENTS.dryLoss) ? EVENTS.dryLoss : 0);
+    if (season === 3) put(block, t.HIT.size, r * 8 + HIT_DRY, 0);
     // The monsoon is the second round of the year.
-    if (season === 1 && hit(r, FLOOD, 'flood', EVENTS.flood, place.flood, EVENTS.floodLoss)) {
+    if (season === 1 && at(block, t.HIT.size, r * 8 + HIT_DRY) === 0 && hit(r, FLOOD, 'flood', EVENTS.flood, place.flood, EVENTS.floodLoss)) {
       put(block, t.HIT.size, r * 8 + HIT_FLOOD, EVENTS.floodLoss);
       const row = r * G + GRAIN, open = Math.max(0, at(block, t.STOCK.yard, row) - linesOf(block, r, GRAIN_STORES).run * LAND.store);
       mail.send(TELL.lost, row, Math.floor(open * EVENTS.floodLoss / 1000));
-      world.stretches.forEach((s, e) => { if (s.home === r && mix(seed, e, round) % 2 === 0) mail.send(TELL.washed, e, 300); });
+      world.stretches.forEach((s, e) => { if ((s.a === world.places[r] || s.b === world.places[r]) && mix(seed, e, round) % 2 === 0) mail.send(TELL.washed, e, EVENTS.washTicks); });
     }
     const warmer = 1000 + Math.floor((at(block, t.SKIES.heat[0]!, 0) - 1_500_000) / 1000);
     if (season === 0 && hit(r, HEAT, 'heat on the wheat', EVENTS.heat, warmer, EVENTS.heatLoss)) put(block, t.HIT.size, r * 8 + HIT_HEAT, EVENTS.heatLoss);
     const danger = homesOf(block, r).endangered;
     if (season === 1 && danger > 0 && hit(r, SLIDE, 'landslide', EVENTS.slide, place.flood, 0)) mail.send(TELL.dead, r, Math.max(1, Math.floor(danger * EVENTS.killed[0]! / EVENTS.killed[1]!)));
+    // Trains that do not leave: each line by its own name, told to the region that runs it.
+    world.stretches.forEach((s, e) => { if (s.home === r && chance(seed, LATE, s.name, round) < Math.min(EVENTS.most, Math.floor(EVENTS.late * blows / 1000))) { events.push({ type: 'blow', at: world.places[r]!, what: `no trains on the ${s.name}`, size: EVENTS.lateTicks }); mail.send(TELL.washed, e, EVENTS.lateTicks); } });
     if (hit(r, BREAK, 'worn plant broke', EVENTS.breakdown, 1000, 100)) mail.send(TELL.broken, r, 100);
   }
 }
@@ -68,11 +73,13 @@ export function lossesOf(game: Game): void {
     postings.book(block, `${k} ${row} ${round}`, row % G, { at: 'yard', row: Math.floor(row / G) }, { at: 'lost' }, kg);
     if (k === TELL.lost && kg > 0) game.events.push({ type: 'lost', at: world.places[Math.floor(row / G)]!, good: row % G, kg });
   }
-  // What a district keeps back when it does not trust: a fifth at most of what is above its own need. Worked out from Trust as it stands.
+  // What a district keeps back when it does not trust: a fifth at most of what is above its own need, of grain and of what sites are made from. Its books
+  // leave it out. Worked out from Trust as it stands.
   for (const r of regionsOf(world)) {
     const level = meanTrust(block, r), share = level >= TRUST.holdUnder ? 0 : Math.floor(TRUST.holdMost * (TRUST.holdUnder - level) / TRUST.holdUnder);
     const row = r * G + GRAIN, over = Math.max(0, at(block, t.STOCK.yard, row) - at(block, t.STOCK.promised, row) - at(block, t.STOCK.reserve, row) - 3 * world.ration * peopleOf(block, r));
     put(block, t.STOCK.kept, row, Math.floor(over * share / 1000));
+    for (const g of SITE_GOODS) { const at_ = r * G + g; put(block, t.STOCK.kept, at_, Math.floor(Math.max(0, at(block, t.STOCK.yard, at_) - at(block, t.STOCK.promised, at_) - at(block, t.STOCK.reserve, at_)) * share / 1000)); }
   }
 }
 export function washed(game: Game): void {
@@ -106,11 +113,6 @@ export function raidsOf(game: Game): void {
 // ---- Judge
 
 const askOf = (done: Done, r: number, name: string): Ask | undefined => done.closing.asks.find((a) => a.r === r && a.name === name);
-export function meanTrust(block: Block, r: number): number {
-  let n = 0, all = 0;
-  for (let g = 0; g < C; g++) { const people = peopleOf(block, r, g); n += people * at(block, TRUSTS, r * C + g); all += people; }
-  return all === 0 ? 0 : Math.floor(n / all);
-}
 
 /** Councils. People settle the tasks they had hours for, and the office settles the rest. Offices harden where checks are missing and reverse where they are not. */
 export function councilsOf(game: Game, done: Done): void {

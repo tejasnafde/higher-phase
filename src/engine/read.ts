@@ -6,10 +6,9 @@ import { BUILD, DAY, isLineOf, KINDS, OTHER, type Other, SERVICES, WAYS } from '
 import { GOALS } from './goals';
 import { fieldsUnder, type Ground } from './ground';
 import { minutesTo as ringsOf, placesOn, townOf } from './journey';
-import { aged, linesOf, ROUND_DAYS } from './life';
+import { aged, linesOf, meanTrust, ROUND_DAYS } from './life';
 import { settingOf } from './settings';
 import { groundAt, quartersOf } from './sites';
-import { meanTrust } from './society';
 import { homesOf } from './systems';
 import * as t from './tables';
 import { A, C, L, LINE, LIVING, PLOT, PROJECT, Q, QUARTER, RAN, RIDERS, STANDING, standRow, W, WAY } from './tables';
@@ -49,6 +48,7 @@ export interface PlaceView extends JourneyView {
   /** Persons who went without in the last round that closed: food in its worst month, and each of the other needs. */
   without: { food: number; home: number; water: number; light: number; care: number; school: number; goods: number };
 }
+/** The journeys of a quarter are those to the work that stands in it. */
 export interface QuarterView extends JourneyView {
   q: number;
   name: string;

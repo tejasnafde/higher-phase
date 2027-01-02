@@ -4,6 +4,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { clean } from './clean.mjs';
 import { buildZip, gpuParts, stamp, stripPaths } from './report.mjs';
 import { createUpdater } from './updater.mjs';
 
@@ -20,6 +22,8 @@ if (checking && mac) app.setActivationPolicy('accessory');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 // A laptop with two graphics cards: use the fast one.
 app.commandLine.appendSwitch('force_high_performance_gpu');
+// The report's figures for memory: without this the page gets them rounded and refreshed rarely.
+app.commandLine.appendSwitch('enable-precise-memory-info');
 // A covered window keeps its frames, or a host would stall everyone else.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-pinch');
@@ -89,7 +93,7 @@ const inData = (name) => path.join(app.getPath('userData'), name);
 const homes = [app.getPath('userData'), path.dirname(app.getPath('exe')), here, os.homedir()];
 let logged = 0;
 function log(line) {
-  const text = `${new Date().toISOString()} ${stripPaths(line, homes)}\n`;
+  const text = `${new Date().toISOString()} ${clean(stripPaths(line, homes))}\n`;
   if (logged > MAX_LOG) return;
   logged += Buffer.byteLength(text);
   try {
@@ -251,7 +255,10 @@ async function saveReport() {
   if (saving || !win) return;
   saving = true;
   try {
-    const [gpu, shot] = await Promise.all([within(app.getGPUInfo('complete'), 5000), within(win.webContents.capturePage(), 5000)]);
+    // What the game itself has to say (src/monitor). Null from a page that hangs: its last state is then in the next run's report.
+    const said = await within(win.webContents.executeJavaScript('globalThis.monitorReport?.() ?? null'), 5000);
+    const [gpu, shot] = await Promise.all([within(app.getGPUInfo('complete'), 5000), said && !said.names ? within(win.webContents.capturePage(), 5000) : null]);
+    const hide = [...(said?.hide ?? []), os.userInfo().username];
     const report = {
       made: new Date().toISOString(),
       game: about(),
@@ -259,11 +266,14 @@ async function saveReport() {
       displays: screen.getAllDisplays().map(displayOf),
       window: { fullScreen: win.isFullScreen(), ...win.getContentBounds() },
       page,
+      monitor: said?.report ?? null,
+      processes: app.getAppMetrics().map((p) => ({ type: p.type, cpuPercent: p.cpu.percentCPUUsage, memoryMB: Math.round(p.memory.workingSetSize / 1024) })),
+      picture: shot ? 'with the report' : 'left out: the window could show names, or did not answer',
       gpu: gpuParts(gpu),
       gpuFeatures: app.getGPUFeatureStatus(),
     };
     const files = [{ name: 'report.json', data: Buffer.from(JSON.stringify(report, null, 2)) }];
-    for (const name of ['higher-phase.log', 'higher-phase.previous.log']) if (existsSync(inData(name))) files.push({ name, data: readFileSync(inData(name)) });
+    for (const name of ['higher-phase.log', 'higher-phase.previous.log']) if (existsSync(inData(name))) files.push({ name, data: Buffer.from(clean(readFileSync(inData(name), 'utf8'), hide)) });
     if (shot && !shot.isEmpty()) files.push({ name: 'screenshot.png', data: shot.toPNG() });
     const name = `higher-phase-report-${stamp(new Date())}.zip`;
     writeFileSync(checking ? inData(name) : path.join(app.getPath('desktop'), name), buildZip(files));
@@ -436,5 +446,8 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.on('page', (_event, kind, data) => HEARD[kind]?.(data));
     setMenu();
     createWindow();
+    // Only a test version has this file.
+    const recordings = path.join(here, 'test-build', 'recordings.mjs');
+    if (existsSync(recordings)) void import(pathToFileURL(recordings).href).then((m) => m.startRecordings(inData('recordings'), (script) => (win && up ? win.webContents.executeJavaScript(script) : null), log));
   });
 }

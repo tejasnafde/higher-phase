@@ -1,13 +1,13 @@
 // A world with all twenty systems: its fixed data by region, its opening, and what passes with each round. A world without `life` has only the rows that
 // are set by hand, which the tests of the frame use.
 import { at, type Block, col, cols, put } from './block';
-import { BUS, COAL_STATION, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS } from './data';
+import { BUS, COAL_STATION, EVENTS, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS } from './data';
 import type { Ground } from './ground';
 import { metresBetween, placesOn } from './journey';
 import * as t from './tables';
 import { BANDS, COUNTRY, crewRow, isWoman, lotRow, standRow, TOWN } from './tables';
 import { scale, split, Stop, sum } from './whole';
-import { EVENING, type Game, MINUTES, NOON, STATION, THINGS, WATER, WIRE, type World } from './world';
+import { EVENING, type Game, MINUTES, NOON, peopleOf, STATION, THINGS, WATER, WIRE, type World } from './world';
 
 const { C, A, Q, L, W } = t;
 const PAST = cols('past', 'millionths at the opening and the last six year ends'), DAMAGED = col('past', 'opened damaged');
@@ -134,6 +134,31 @@ export function linesOf(block: Block, r: number, kind: number): { run: number; s
   }
   return { run, still };
 }
+/** Sound homes of a quarter at the opening, in places. One home in a hundred stands empty and sound. */
+function soundOf({ people, homes }: { people: number; homes: readonly [number, number] }): number {
+  const sound = people - Math.floor(people * homes[0] / 1000) - Math.floor(people * homes[1] / 1000);
+  return sound + Math.floor(sound / 100);
+}
+/** Sound homes of a quarter that were not there at the opening, in places. */
+const newHomes = ({ block, world }: Game, r: number, q: number): number => {
+  const from = world.life!.places[r]!.quarters[q], was = from ? soundOf(from) : 0;
+  return Math.max(0, at(block, t.QUARTER.places[0]!, r * Q + q) - was);
+};
+/** Persons who came to live in a quarter since the opening, beside those who were born there. They came for their work, by the list of their council. */
+export function cameTo({ block, world }: Game, r: number, q: number): number {
+  const { quarters } = world.life!.places[r]!, was = quarters.reduce((n, x) => n + x.people, 0);
+  return Math.max(0, at(block, t.LIVING, r * Q + q) - Math.floor((quarters[q]?.people ?? 0) * peopleOf(block, r) / was));
+}
+/** Places in new homes that still wait for somebody who works near and lives far. The others go to who lives badly in the same quarter. */
+export const keptForWork = (game: Game, r: number, q: number): number => Math.max(0, Math.floor(newHomes(game, r, q) * BUILD.forWork / 1000) - cameTo(game, r, q));
+/** Trust of a region, over its people. */
+export function meanTrust(block: Block, r: number): number {
+  let n = 0, all = 0;
+  for (let g = 0; g < C; g++) { const people = peopleOf(block, r, g); n += people * at(block, t.TRUSTS, r * C + g); all += people; }
+  return all === 0 ? 0 : Math.floor(n / all);
+}
+/** Of a thousand who are called to work, those who come. Under 250 of trust people stay away, more with every point (ENGINE.md section 5, U). */
+export const comeOf = (block: Block, r: number): number => 1000 - Math.floor(Math.max(0, TRUST.holdUnder - meanTrust(block, r)) * TRUST.come / 1000);
 export const regionsOf = (world: World): number[] => world.regions.map((_, r) => r);
 
 /** Fills the tables of a living world. */
@@ -150,11 +175,9 @@ export function openLife(block: Block, world: World): void {
     const size = [0, 0], posts: number[][] = KINDS.map(() => [0, 0]);
     place.quarters.forEach((q, i) => {
       const row = r * Q + i, poor = Math.floor(q.people * q.homes[0] / 1000), endangered = Math.floor(q.people * q.homes[1] / 1000);
-      const sound = q.people - poor - endangered;
       put(block, t.QUARTER.kind, row, q.kind === 'town' ? TOWN : COUNTRY);
       put(block, t.QUARTER.east, row, q.east); put(block, t.QUARTER.north, row, q.north);
-      // One home in a hundred stands empty and sound.
-      [sound + Math.floor(sound / 100), poor, endangered].forEach((n, c) => put(block, t.QUARTER.places[c]!, row, n));
+      [soundOf(q), poor, endangered].forEach((n, c) => put(block, t.QUARTER.places[c]!, row, n));
       put(block, t.LIVING, row, q.people);
       size[q.kind === 'town' ? 0 : 1]! += q.people;
       KEYS.forEach((key, kind) => {
@@ -236,7 +259,9 @@ export function givesOf({ block, world }: Pick<Game, 'block' | 'world'>): Float6
     const people = Array.from({ length: C }, (_, g) => aged(block, r, g, DAY.grown, DAY.old)), ill = spread(Math.min(sick, sum(people, 'people')), people);
     for (let g = 0; g < C; g++) gives[from + MINUTES + g] = (people[g]! - ill[g]!) * (DAY.most - Math.min(DAY.most, g < 4 ? inside : outside)) * ROUND_DAYS;
     const store = Math.floor(at(block, t.GROUND.now[1]!, r) * Math.floor(place.wells[1] / 1000) / 1000);
-    gives[from + WATER] = place.water[season]! + Math.min(place.wells[0], store);
+    // Row 2 of `hit`: a dry season.
+    const rain = at(block, t.HIT.size, r * 8 + 2) > 0 ? scale(place.water[season]!, EVENTS.dryWater) : place.water[season]!;
+    gives[from + WATER] = rain + Math.min(place.wells[0], store);
     for (const [kind, slot] of [[COAL_STATION, 0], [GAS_STATION, 1], [FIRM, 2]] as const) gives[from + STATION + slot] = linesOf(block, r, kind).run * KINDS[kind]!.gives![2];
     let noon = 0;
     KINDS.forEach((kind, k) => { if (kind.gives && kind.gives[0] > 0) { const { run } = linesOf(block, r, k); noon += run * kind.gives[0]; gives[from + EVENING]! += run * kind.gives[1]; } });

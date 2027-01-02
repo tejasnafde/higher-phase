@@ -26,7 +26,8 @@ export const placesOn = (kind: number): number => (kind === BUS ? WAYS.buses * W
 
 /** Where a region's people live and how they get about, out of its tables. */
 export interface Town {
-  quarters: { q: number; kind: number; east: number; north: number; people: number }[];
+  /** `near` are those of its people who moved there for their work, and take what is nearest. */
+  quarters: { q: number; kind: number; east: number; north: number; people: number; near?: number }[];
   lines: { row: number; kind: number; a: number; b: number; metres: number; room: number }[];
   /** Minutes one way: the mark to win by, and what nobody goes beyond. */
   mark: number;
@@ -46,6 +47,9 @@ export function townOf(block: Block, r: number): Town {
   }
   return { quarters, lines, mark: settingOf(block, 'mark'), cap: settingOf(block, 'cap') };
 }
+
+/** Of a thousand people of a quarter, those who moved there for their work. */
+const nearOf = ({ near = 0, people }: Town['quarters'][number]): number => Math.floor(near * 1000 / Math.max(1, people));
 
 /** The quickest ways between all quarters, over the lines that still have room. */
 class Ways {
@@ -114,7 +118,7 @@ export interface Journeys {
 }
 
 /**
- * Who goes where. A part of those who work have their place anywhere in the district, in proportion to the posts; the rest take what is nearest.
+ * Who goes where. A part of those who work have looked over the whole district, and weighed posts against the way; the rest take what is nearest.
  * `workers` and `posts` by quarter of the region.
  */
 export function journeys(town: Town, workers: Float64Array, posts: Float64Array): Journeys {
@@ -136,8 +140,10 @@ export function journeys(town: Town, workers: Float64Array, posts: Float64Array)
   // Ties go by the number of the pair, which belongs to the place and not to its row in the world.
   const nearest = (): number[] => { const seconds = ways.seconds.slice(); return pairs.sort((a, b) => seconds[a]! - seconds[b]! || a - b); };
   if (all > 0) {
-    const anywhere = people.map((x) => Math.floor(x * WAYS.mixed / 1000)), first = open.slice();
-    for (const k of nearest()) { const i = Math.floor(k / n), j = k % n; go(i, j, Math.floor(anywhere[i]! * first[j]! / all)); }
+    // Who looks further than the nearest post weighs how many posts a quarter has against the way there: at `half` minutes a post counts half.
+    const half = WAYS.half * 60, pull = Float64Array.from(pairs, (_, k) => { const s = ways.seconds[k]!; return s > cap ? 0 : open[k % n]! * Math.floor(1000 * half * half / (half * half + s * s)); });
+    const wide = people.map((x, i) => [Math.floor(x * WAYS.mixed * (1000 - nearOf(quarters[i]!)) / 1_000_000), pull.subarray(i * n, i * n + n).reduce((a, b) => a + b, 0)] as const);
+    for (const k of nearest()) { const i = Math.floor(k / n), [many, sum] = wide[i]!; if (sum > 0) go(i, k % n, Math.floor(many * pull[k]! / sum)); }
     for (const k of nearest()) go(Math.floor(k / n), k % n, Infinity);
     // Lines may have filled, and then another way was shorter for those who are left.
     for (const k of nearest()) go(Math.floor(k / n), k % n, Infinity);

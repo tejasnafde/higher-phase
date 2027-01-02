@@ -40,6 +40,7 @@ abstract class BaseLobby implements Lobby {
   constructor(protected readonly deps: LobbyDeps, protected readonly transport: RoomTransport, readonly code: string) {
     this.selfId = transport.selfId;
     this.hostId = transport.hostId;
+    deps.watch?.hide([code, code.replace('-', '')]);
   }
 
   abstract takeSeat(seat: SeatId | null): void;
@@ -74,6 +75,7 @@ abstract class BaseLobby implements Lobby {
   }
 
   protected notify(): void {
+    this.deps.watch?.hide([...this.seats, ...this.watching].map((p) => p.name));
     this.changed.call();
   }
   protected finish(): void {
