@@ -4,7 +4,7 @@ import { CanvasTexture, InstancedBufferAttribute, InstancedBufferGeometry, Mesh,
 import { vec } from './glsl';
 
 export interface Need { x: number; y: number; z: number; people: number; served: readonly number[] }
-const SIGNS = 5, SIDE = 96, ROOM = 64 * SIGNS;
+const SIGNS = 5, SIDE = 96, ROOM = 80 * SIGNS;
 const VERTEX = /* glsl */ `
 precision highp float;
 uniform vec2 uSize; uniform float uShow;

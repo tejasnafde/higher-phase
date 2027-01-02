@@ -14,6 +14,9 @@ All of it hangs on one switch, set when a package is built. Without the switch t
 | Recordings sent from friends' machines to the host's | [ ] |
 | Kept recordings of earlier games, and the folder they lie in | [ ] |
 | The panel for timings | [ ] |
+| The browser's store of recordings, the random key a host is known by, and Shift+F8 | [ ] |
+| The line on the title page that games are recorded | [ ] |
+| A hash every 25 turns in a game alone, and the graphics card's clock | [ ] |
 
 | Stays | Why |
 |---|---|

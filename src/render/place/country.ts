@@ -1,14 +1,31 @@
 // The country round the four places, painted once from the map of the whole Earth that is in this repo: land and rivers,
 // how dry it is, the great towns, and the light on the hills.
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, Texture, UnsignedByteType } from 'three';
 import { SHAPES, stepsOfLat, stepsOfLon } from '../planet/planet';
 import cities from '../planet/cities.json';
 import reliefUrl from '../planet/relief.webp';
 import { MIDDLE } from './frame';
+import landUrl from './country-land.webp';
+import lightUrl from './country-light.webp';
 
 /** West, north, degrees across, degrees down. */
 export const WINDOW = [MIDDLE.lon - 22, MIDDLE.lat + 20, 44, 40] as const;
-const N = 1536;
+/** The same of the two finer sheets that assets/map/country.py makes. */
+export const NEAR = [60, 36, 30, 21] as const;
+const N = 1024;
+
+/** What the land is and the light on its hills, from the same pictures taken from space as the cells of the places. */
+export async function readCountry(): Promise<{ land: Texture; light: Texture }> {
+  const [land, light] = await Promise.all([landUrl, lightUrl].map(async (url) => {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const t = new Texture(image);
+    t.flipY = false; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+    return t;
+  }));
+  return { land: land!, light: light! };
+}
 
 export async function paintCountry(): Promise<DataTexture> {
   const sheet = (): CanvasRenderingContext2D => { const c = document.createElement('canvas'); c.width = N; c.height = N; return c.getContext('2d', { willReadFrequently: true })!; };

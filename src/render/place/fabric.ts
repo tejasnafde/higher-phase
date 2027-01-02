@@ -12,7 +12,6 @@ export const FAR = 40;
 
 /** Kinds of town, by how close people live. Each has two lists. */
 export const TOWNS = ['village', 'sector', 'lanes', 'courts', 'slabs', 'towers', 'sheds', 'centre'] as const;
-export const LISTS = TOWNS.length * 2;
 
 /** x, z, across, deep, height, turn in radians, roof (0 flat, 1 ridged, 2 patched), paint. */
 export type Box = readonly [x: number, z: number, w: number, d: number, h: number, turn: number, roof: number, paint: number];
@@ -129,7 +128,7 @@ export function tableOf(lists: readonly (readonly Box[])[], most: number): Float
 }
 
 /** Ground of each kind of town, and how green it is between the houses. */
-const GROUND: Readonly<Record<(typeof TOWNS)[number], readonly [base: string, lane: string, green: number]>> = {
+export const GROUND: Readonly<Record<(typeof TOWNS)[number], readonly [base: string, lane: string, green: number]>> = {
   village: ['#b9a070', '#cdb88c', 0.55], sector: ['#b3a184', '#c9bb9d', 0.34], lanes: ['#8f7c66', '#a8967c', 0.04], courts: ['#9b8972', '#b7a78d', 0.1],
   slabs: ['#8f9a62', '#c0b394', 0.75], towers: ['#a59b7c', '#c6baa0', 0.5], sheds: ['#a3927a', '#b7a78d', 0.1], centre: ['#a59680', '#c0b298', 0.16],
 };
@@ -137,12 +136,12 @@ const GROUND: Readonly<Record<(typeof TOWNS)[number], readonly [base: string, la
 export const POINTS = 256;
 
 /** The pieces from above, one after another, four bytes a point, the shadows with them. `lean` is where shadows go for a metre of height. */
-export function paintPieces(lean: readonly [x: number, z: number]): Uint8Array {
-  const canvas = document.createElement('canvas'), out = new Uint8Array(LISTS * POINTS * POINTS * 4);
+export function paintPieces(lists: readonly (readonly Box[])[], ground: readonly (readonly [base: string, lane: string, green: number])[], lean: readonly [x: number, z: number]): Uint8Array {
+  const canvas = document.createElement('canvas'), out = new Uint8Array(lists.length * POINTS * POINTS * 4);
   canvas.width = POINTS; canvas.height = POINTS;
   const c = canvas.getContext('2d', { willReadFrequently: true })!;
-  LISTED.forEach((list, l) => {
-    const [base, lane, green] = GROUND[TOWNS[l >> 1]!], r = chance(300 + l);
+  lists.forEach((list, l) => {
+    const [base, lane, green] = ground[l]!, r = chance(300 + l);
     c.setTransform(POINTS / PIECE, 0, 0, POINTS / PIECE, 0, 0);
     c.fillStyle = base; c.fillRect(0, 0, PIECE, PIECE);
     for (let i = 0; i < 260 * green; i += 1) { c.fillStyle = oneOf(r, ['#6f7f45', '#5d7040', '#7f8b50', '#8d9459']); const s = between(r, 5, 15); c.beginPath(); c.arc(r.next() * PIECE, r.next() * PIECE, s / 2, 0, 7); c.fill(); }

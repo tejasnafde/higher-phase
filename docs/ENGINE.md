@@ -534,6 +534,8 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 2. *Size.* A works of 1,200 or a kitchen of 4,000 meals changes nothing that can be seen among 2.3 million people. What a player places stands for a whole complex or a programme for one quarter, sized so that one act visibly moves that quarter's number.
 3. *Sources.* ESA WorldCover (CC BY 4.0) was read again and is allowed. The India districts of geoBoundaries are ODbL, and DataMeet states two different licences: neither comes in without the owner's yes. Copernicus GLO-30 has a licence of its own, so heights stay with ETOPO, which is here already.
 
+**An aim that was missed: a third fewer people with a long way to work in four years.** The best script we have brings down the persons who travel over 30 minutes by 22 in 100 (seeds 9 to 16, section 13), and that stands (integrator, 2027-01-02). Cement and the hours of builders are the limit: homes beside the work go up no faster, and a wider line gives room and no speed. No number was bent to reach the aim. What could honestly carry it further is a faster way, a metro and through trains, which is being designed apart from this.
+
 ## 9. Proof
 ### 9.1 Winning and losing
 **Only the tables of Goals decide.** Every system hands over its evidence as a word when the thing happens, and Goals reads nothing else. So two worlds with the same evidence have the same verdict. What is left to argue is whether the evidence says what the goal says, and that is this table.
@@ -827,7 +829,7 @@ The window of section 8 runs for its sixteen rounds with all twenty systems. Bui
 | The sum of trust (9.2) | Not checked from outside yet: what was won in a round is not kept |
 
 People whose homes are missing count as living in endangered ones. The mark "opened damaged" is 650,000 millionths for now (invented).
-The version number of the rules is 4, so older saves no longer load.
+The version number of the rules is 5, so older saves no longer load.
 
 **Settings (owner, 2027-01-02, `docs/GAME-SETTINGS.md`).** They stand in rows 1 to 11 of `rule`, filled from the `settings` of the world's data by `settings.ts`, which is the one place that reads them: mark and limit of the way to work, the day, the gap, who may be missed, stores, damage, trust, blows, climate, reaction. Goals take the marks out of `rule` too, which is the one table outside their own that can change a verdict. "One in a thousand may be missed" excuses who lacks something, waits, or travels too long. It never excuses compulsion, arms, or a turn that nobody gave. `stores` changes yards and reserves and not the machines that stand. Length is not there yet, because nothing in the rules ends a game by its length.
 
@@ -835,3 +837,31 @@ The version number of the rules is 4, so older saves no longer load.
 In the Malwa a quarter is a town with its villages. Fields are worked from home and have no journey. Inside a country quarter the way to other work is 25 minutes, a mean: so nobody inside one is counted over the mark, and the count for the Malwa is too low.
 
 **The headless runner** (`runner.ts`) plays a list of commands or a script, hands seats to bots from a round on, skips and counts what the rules refuse, and gives the hashes and the figures of each round. Where a bot takes the seat of one of several players, the others' commands keep their turns, and may fall at another tick than they did.
+
+### Before the sixteen regions: what a player must feel, and what was changed for it
+| Found | Done |
+|---|---|
+| Ordering everybody about cost nothing once trust was gone | Under 250 of trust fewer come when called, 300 of 1,000 missing at nought (invented), and who stays away spends those hours on his own needs. Clinics, schools and kitchens then fill like any other post. Cement, steel and machines are kept back like grain, and the books leave them out |
+| New homes went only to who lived badly in the same quarter, so homes beside work shortened no journey | Of 1,000 places in new homes 800 go by the public list: danger first, then the longest ways (brief 29 section 5; the number invented). Who moved for his work takes the nearest post |
+| Who looks for work over the whole district took no account of the way | He weighs posts against it: at 15 minutes a post counts half (invented, set so that Mumbai opens near brief 16) |
+| Fields were never short of hands | The work of a field counts on 25 days of a round. Planting paddy takes the hands of the Malwa and the 250,000 migrants that are its share by area of brief 09, P5. A longer day and better tools help in the fields too |
+| Food could not fail | A dry season one year in five, a line that stands still one round in five, floods that wash lines out (odds from memory or invented, marked in `data.ts`) |
+| Machines were plenty | Plant opens at 600 of 1,000, and fewer machines come over the edge |
+| An estate took two cells and a line of kitchens twenty-five | One and nine. Mumbai had no room otherwise |
+
+Played by scripts on seeds 9 to 16, which the scripts were not tuned on. Means at the end of round 16; the opening round has a day of 351 minutes and 1,513,000 persons over 30 minutes, 22.5 in 100.
+
+| Plan | Day, minutes | Persons over 30 min | In 100 | No clinic, in 100 | Poor homes, in 100 | Machine lines at work | Trust | Seeds with hunger |
+|---|---|---|---|---|---|---|---|---|
+| Kitchens first | 302 | 1,430,000 | 20.3 | 20 | 35 | 60 | 480 | 0 of 8 |
+| Near each other | 312 | 1,175,000 | 15.5 | 20 | 26 | 50 | 477 | 0 of 8 |
+| Machines first | 310 | 1,548,000 | 21.8 | 22 | 44 | 87 | 474 | 0 of 8 |
+| Councils alone | 314 | 1,535,000 | 22.2 | 21 | 43 | 50 | 427 | 1 of 8 |
+| Works far out | 355 | 2,016,000 | 26.6 | 21 | 44 | 50 | 433 | 0 of 8 |
+| Ordered about | 357 | 1,480,000 | 21.6 | 32 | 41 | 45 | 1 | 4 of 8 |
+
+**Not reached.** The aim was a third fewer persons over the mark in four years. The best script brings them down by 22 in 100, and their share by 31 in 100, because more people have work at the end. Cement and builders are the limit. Machines first ends only 4 minutes better than councils alone: what it has is plant for the years after the window, which the window does not count.
+**How good the best plan is.** Kitchens first ends 12.2 minutes better than councils alone in the mean of seeds 9 to 24, between 10.8 and 14.2, with a script tuned on seeds 1 to 8. `window.test.ts` judges it on those sixteen: better on every one, and in the mean by at least a quarter of what councils win by themselves, which is about 9 minutes. That bar was set when the result was known. An earlier one of 12 minutes on seeds 1 to 3 was met by tuning on the same three, and proved little.
+**Known.** Nobody went without in the first five rounds of any game of the table. In the first year a player sees the store of Mumbai shrink, and no hunger. Better tools ordered in the first round come too late for the paddy of the second year. The Malwa has millions of tonnes over, so its lost rice makes nobody hungry. A way of keeping a store at Rewari was chosen out of ten on seeds 1 to 8; on seeds 9 to 24 it left no game hungry, where 3 of 16 were without it (measured with the near plan before the work of the paddy was raised). After that, kitchens first with the store had none hungry on the same seeds, and councils alone 3.
+
+**Who goes where (`state.travel(region)`, 2027-01-02).** The table `commute` counts journeys at the place of work, so a map painted from it shows Bandra darkest, where half of those who come to work travel over the mark. Of those who live there 16 in 100 do; the long ways begin in Kurla, Govandi and Bhandup. `travel` plays the same sum again from the tables and hands out the homes: for each quarter its people, those who travel, the mean and who is over the mark, and the flows from home to work with their minutes, lines and main mode, the 80 biggest and a count of the rest. Nothing is kept, so neither the tables nor the hash changed. It shows how people live and work now, and `commute` how they did at the last closing.

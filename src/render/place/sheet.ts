@@ -27,6 +27,8 @@ export interface Sheet {
 export const SHORE = 6000;
 /** Share of a point that has to be water. Under a half, so that a river that goes across the corners of cells stays whole. */
 const WET = 0.43;
+/** Metres from the middle of a river to its bank. */
+const BANK = 105;
 /** How much higher than true hills are drawn. */
 export const STEEP = 1.7;
 /** Where the sun stands: from the south-west, so that what faces a player who looks north is lit. Of length one. */
@@ -86,6 +88,14 @@ export function wayTo(soft: Float32Array, cols: number, rows: number, level: num
     }
     out[i] = Math.max(-most, Math.min(most, far * step));
   }
+  return out;
+}
+
+/** Takes the kinks out of a field: each point with the eight round it. */
+function eased(from: Float32Array, cols: number, rows: number): Float32Array {
+  const half = new Float32Array(from.length), out = new Float32Array(from.length);
+  for (let y = 0, i = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1, i += 1) half[i] = (from[i - (x > 0 ? 1 : 0)]! + 2 * from[i]! + from[i + (x < cols - 1 ? 1 : 0)]!) / 4;
+  for (let y = 0, i = 0; y < rows; y += 1) for (let x = 0; x < cols; x += 1, i += 1) out[i] = (half[i - (y > 0 ? cols : 0)]! + 2 * half[i]! + half[i + (y < rows - 1 ? cols : 0)]!) / 4;
   return out;
 }
 
@@ -149,8 +159,8 @@ export function crowding(g: RealGround): Float32Array {
     if (isInside(g, x, y)) sums[own[i]!]! += weight[i]!; else weight[i] = weight[i]! * 0.6;
   }
   const HECTARES = (CELL_METRES * CELL_METRES) / 10_000;
-  // Nobody counted the towns past the border. They are drawn like the edge of the nearest quarter.
-  for (let i = 0; i < out.length; i += 1) if (own[i]! >= 0) out[i] = Math.min(1600, (q[own[i]!]!.people * weight[i]!) / Math.max(sums[own[i]!]!, 8) / HECTARES);
+  // Nobody counted the towns past the border. They are drawn like the edge of the nearest quarter, and as towns.
+  for (let i = 0; i < out.length; i += 1) if (own[i]! >= 0) out[i] = Math.max(isInside(g, i % cols, Math.floor(i / cols)) ? 0 : 110, Math.min(1600, (q[own[i]!]!.people * weight[i]!) / Math.max(sums[own[i]!]!, 8) / HECTARES));
   return out;
 }
 
@@ -176,7 +186,7 @@ function lakes(g: RealGround, pad: readonly [number, number], land: Float32Array
 }
 
 /** The sheets of a place. `by` is how many points a cell has each way, `pad` how many cells the sheet goes on past the data. */
-export function sheetOf(g: RealGround, by: number, coast?: Coast): Sheet {
+export function sheetOf(g: RealGround, by: number, coast?: Coast, rivers: readonly (readonly Flat[])[] = []): Sheet {
   const pad: readonly [number, number] = coast ? padOf(g, coast) : [8, 8], { cols, rows } = g;
   const wide = cols + 2 * pad[0], deep = rows + 2 * pad[1], W = wide * by, D = deep * by, step = CELL_METRES / by, west = pad[0] * CELL_METRES, north = pad[1] * CELL_METRES;
   // Under water each cell takes the kind of the land beside it, so that a shore between cells has land up to the line.
@@ -199,7 +209,15 @@ export function sheetOf(g: RealGround, by: number, coast?: Coast): Sheet {
     wet = land;
     for (let i = 0; i < wet.length; i += 1) wet[i] = Math.max(1 - land[i]!, inner[i]! > 0 ? Math.min(1, inner[i]! + 0.5 - WET) : 0);
   } else wet = spread(padded((_, x, y) => (kindAt(g, x, y) === KIND.water ? 1 : 0)), wide, deep, by);
-  const shore = wayTo(wet, W, D, coast ? 0.5 : WET, step, SHORE);
+  // A river keeps its width where the cells lost it.
+  for (const line of rivers) for (let k = 1; k < line.length; k += 1) {
+    const a = line[k - 1]!, b = line[k]!, HALF = BANK, lo = (u: number, v: number, o: number, most: number): number => Math.max(0, Math.min(most, Math.floor((Math.min(u, v) + o - HALF * 2) / step))), hi = (u: number, v: number, o: number, most: number): number => Math.max(0, Math.min(most, Math.ceil((Math.max(u, v) + o + HALF * 2) / step)));
+    for (let y = lo(a.z, b.z, north, D); y < hi(a.z, b.z, north, D); y += 1) for (let x = lo(a.x, b.x, west, W); x < hi(a.x, b.x, west, W); x += 1) {
+      const px = (x + 0.5) * step - west, pz = (y + 0.5) * step - north, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(a.x + dx * t - px, a.z + dz * t - pz);
+      wet[y * W + x] = Math.max(wet[y * W + x]!, Math.min(1, WET + (HALF - d) / 260));
+    }
+  }
+  const shore = eased(eased(wayTo(wet, W, D, coast ? 0.5 : WET, step, SHORE), W, D), W, D);
   const inside = spread(padded((_, x, y) => (isInside(g, x, y) ? 1 : 0)), wide, deep, by);
   const crowds = crowding(g), crowd = spread(padded((i) => crowds[i]!), wide, deep, by), towns = spread(padded((i) => (crowds[i]! > 0 ? 1 : 0)), wide, deep, by);
 

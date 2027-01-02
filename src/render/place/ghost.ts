@@ -1,12 +1,12 @@
-// What is in the hand, drawn: the building itself as if of paper, in red where it may not stand, with a thread to the
-// quarter it would belong to; or a line from quarter to quarter.
+// What is in the hand, drawn: the building itself as if of paper, in red where it may not stand, with the ways of those
+// who would come to it; or a line from quarter to quarter.
 import { InstancedMesh, ShaderMaterial, Vector4, type IUniform, type Scene } from 'three';
 import { CELL_METRES } from '../../ground/real';
 import type { Flat } from './frame';
 import { COMMON, PLACE, vec } from './glsl';
 import type { Drawn, Ghost } from './placing';
 import { shapeOf } from './stock';
-import { Ways } from './ways';
+import { type Way, Ways } from './ways';
 
 const VERTEX = /* glsl */ `
 ${COMMON}
@@ -49,7 +49,8 @@ export class Ghosts {
     scene.add(this.mesh);
     this.thread = new Ways(scene, uniforms, true, 29);
   }
-  building(g: Ghost, corner: Flat, tie: readonly [Flat, Flat] | null): void {
+  /** The building, and the ways of those who would work there. */
+  building(g: Ghost, corner: Flat, ways: readonly Way[]): void {
     const s = shapeOf(g.kind);
     this.at.set(corner.x, corner.z, (g.wide * CELL_METRES) / s.wide, g.lines);
     this.cells[0] = s.wide; this.cells[1] = s.deep;
@@ -58,12 +59,14 @@ export class Ghosts {
     this.mesh.count = g.lines;
     this.mesh.geometry = s.geometry;
     this.mesh.visible = true;
-    this.thread.show(tie ? [{ key: 'tie', kind: 41, line: tie, stage: 1, full: 0, free: true, bad: g.why !== null }] : []);
+    this.thread.show(ways);
   }
   line(d: Drawn, kind: number, line: readonly Flat[], from: Flat): void {
     this.mesh.visible = false;
-    this.thread.show([{ key: 'line', kind, line: line.length > 1 ? line : [from, from], stage: 1, full: 0, free: true, bad: d.why !== null && d.from !== null && d.to !== null }]);
+    this.thread.show([{ key: 'line', kind, line: line.length > 1 ? line : [from, from], stage: 1, full: 0, free: true, bad: d.why !== null && d.stops.length > 0 && d.to !== null }]);
   }
+  /** Ways alone, with no building. */
+  ways(ways: readonly Way[]): void { this.mesh.visible = false; this.thread.show(ways); }
   none(): void { this.mesh.visible = false; this.thread.mesh.visible = false; }
   dispose(): void { this.thread.dispose(); (this.mesh.material as ShaderMaterial).dispose(); this.mesh.removeFromParent(); }
 }

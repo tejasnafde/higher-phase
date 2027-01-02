@@ -82,8 +82,8 @@ const WHERE = told('window', {
 /** Goods that come in from the rest of the world each round, or go out to it, in tonnes. What goes out is promised, and is heard at rank 3. */
 const EDGE = told('edge', {
   faridabad: [{ come: [[CEMENT, 150_000], [STEEL, 52_000], [COPPER, 200], [COAL, 420_000], [MEDICINE, 130], [CLOTH, 500]], go: [[PARTS, 2200]] }, 'invented: cement near the Indian average for a head in the plan (290 kg a year, from memory); half of the machines are promised elsewhere'],
-  malwa: [{ come: [[CEMENT, 260_000], [STEEL, 80_000], [COAL, 1_150_000], [FERTILISER, 130_000], [MEDICINE, 420], [CLOTH, 9500], [PARTS, 900]], go: [[GRAIN, 1_350_000]] }, 'brief 09 section 4: other cities hold the rest of the harvest by pledge; the amounts invented'],
-  mumbai: [{ come: [[GRAIN, 262_000], [CEMENT, 620_000], [STEEL, 200_000], [COPPER, 800], [COAL, 2_650_000], [MEDICINE, 200], [PARTS, 1100]], go: [] }, 'brief 09 section 6: the ration, ten loads a year, is under a quarter of the cereal the city eats, and the rest is bought elsewhere: here the Malwa owes a third'],
+  malwa: [{ come: [[CEMENT, 260_000], [STEEL, 80_000], [COAL, 1_150_000], [FERTILISER, 130_000], [MEDICINE, 420], [CLOTH, 9500], [PARTS, 300]], go: [[GRAIN, 1_350_000]] }, 'brief 09 section 4: other cities hold the rest of the harvest by pledge; the amounts invented'],
+  mumbai: [{ come: [[GRAIN, 290_000], [CEMENT, 620_000], [STEEL, 200_000], [COPPER, 800], [COAL, 2_650_000], [MEDICINE, 200], [PARTS, 400]], go: [] }, 'brief 09 section 6: the ration, ten loads a year, is under a quarter of the cereal the city eats, and the rest is bought elsewhere: here the Malwa owes a third'],
   rewari: [{ come: [[CEMENT, 70_000], [STEEL, 26_000], [COAL, 190_000], [FERTILISER, 16_000], [MEDICINE, 70], [CLOTH, 1500], [PARTS, 120]], go: [] }, 'invented'],
 });
 
@@ -91,7 +91,7 @@ const OPEN = told('opening', {
   stock: [{
     Faridabad: [[GRAIN, 70_000], [COAL, 420_000], [STEEL, 60_000], [CEMENT, 160_000], [COPPER, 300], [PARTS, 1300], [CLOTH, 5000], [MEDICINE, 160]],
     Malwa: [[GRAIN, 4_200_000], [COAL, 1_150_000], [STEEL, 80_000], [CEMENT, 260_000], [FERTILISER, 150_000], [PARTS, 1200], [CLOTH, 15_000], [MEDICINE, 500]],
-    Mumbai: [[GRAIN, 420_000], [COAL, 2_700_000], [STEEL, 200_000], [CEMENT, 620_000], [COPPER, 900], [PARTS, 1900], [CLOTH, 36_000], [MEDICINE, 1300]],
+    Mumbai: [[GRAIN, 330_000], [COAL, 2_700_000], [STEEL, 200_000], [CEMENT, 620_000], [COPPER, 900], [PARTS, 1900], [CLOTH, 36_000], [MEDICINE, 1300]],
     Rewari: [[GRAIN, 40_000], [COAL, 190_000], [STEEL, 26_000], [CEMENT, 70_000], [FERTILISER, 20_000], [PARTS, 250], [CLOTH, 2500], [MEDICINE, 90]],
   } as Record<string, readonly (readonly [number, number])[]>, 'about a round of use, in tonnes, invented; grain in the Malwa from brief 09 D1: the stores of Punjab are full'],
   reserve: [{ Faridabad: 18_000, Malwa: 54_000, Mumbai: 130_000, Rewari: 9000 } as Record<string, number>, 'a month of bread, in tonnes; brief 09 K1: Mumbai once held a store of 134,000 t'],

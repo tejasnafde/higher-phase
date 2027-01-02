@@ -2,16 +2,18 @@
 // and roof from a small table. Only the three sides that face the eye are drawn. A block whose foot is not in the town, or
 // where something has been built, folds up to nothing, so a town ends where the ground says and not at the edge of a piece.
 import { ShaderMaterial, type IUniform } from 'three';
-import { COMMON, PAINTS, PLACE, vec } from './glsl';
+import { COMMON, PAINTS, PLACE, standing, vec } from './glsl';
+import type { Kit } from './kit';
 import { PIECE } from './fabric';
 
 /** Corners and faces of a block: two halves of the roof, one long wall, and one end wall with the point of a gable. */
 export const CORNERS = 17;
 export const FACES = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 16, 16, 14, 15] as const;
 
-const VERTEX = /* glsl */ `
+const vertex = (kit: Kit): string => /* glsl */ `
 ${COMMON}
 ${PLACE}
+${standing(kit)}
 ${PAINTS}
 uniform vec3 uShift;
 uniform sampler2D uBlocks;
@@ -24,10 +26,10 @@ void main() {
   ivec2 cell = ivec2(iCell);
   int turns;
   int piece = pieceOf(cell, turns);
-  vec4 a = texelFetch(uBlocks, ivec2(box * 2, piece), 0), b = texelFetch(uBlocks, ivec2(box * 2 + 1, piece), 0);
+  vec4 a = texelFetch(uBlocks, ivec2(box * 2, max(piece, 0)), 0), b = texelFetch(uBlocks, ivec2(box * 2 + 1, max(piece, 0)), 0);
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vPaint = vec3(0.0); vWall = vec2(0.0); vKind = vec3(0.0); vLit = 1.0; vAway = 0.0;
-  if (a.z > 0.0) {
+  if (piece >= 0 && a.z > 0.0) {
     // The piece is turned by quarters, as its picture on the ground is.
     vec2 o = a.xy - ${(PIECE / 2).toFixed(1)}, size = a.zw;
     float turn = b.y;
@@ -115,8 +117,8 @@ void main() {
 #endif
 }`;
 
-export function townMaterial(uniforms: Record<string, IUniform>, shadow: boolean, small: boolean): ShaderMaterial {
-  return new ShaderMaterial({ name: `town${shadow ? ' shadow' : small ? ' fittings' : ''}`, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, side: 2, defines: { ...(shadow ? { SHADOW: '' } : {}), ...(small ? { SMALL: '' } : {}) }, ...(shadow ? SHADOWS : {}) });
+export function townMaterial(uniforms: Record<string, IUniform>, kit: Kit, shadow: boolean, small: boolean): ShaderMaterial {
+  return new ShaderMaterial({ name: `town${shadow ? ' shadow' : small ? ' fittings' : ''}`, vertexShader: vertex(kit), fragmentShader: FRAGMENT, uniforms, side: 2, defines: { PLACED: '', ...(shadow ? { SHADOW: '' } : {}), ...(small ? { SMALL: '' } : {}) }, ...(shadow ? SHADOWS : {}) });
 }
 /** A shadow falls once, however many things throw it. */
 export const SHADOWS = { transparent: true, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: 517 /* not equal */, stencilZPass: 7681 /* replace */ } as const;

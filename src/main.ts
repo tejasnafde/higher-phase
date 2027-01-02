@@ -1,18 +1,27 @@
 import { createAudio } from './audio';
 import { createInput } from './input';
+import { createMonitor } from './monitor';
 import { createNet } from './net';
+import { GAME_VERSION } from './net/version';
 import { findOffered, OFFERED } from './offered';
-import { createRenderer } from './render';
+import { createRenderer, type MapRenderer } from './render';
+import { PROTOCOL_VERSION } from './shared/constants';
 import type { Session } from './shared/net';
 import { simApi } from './sim';
-import { openWorker } from './sim/worker-link';
+import { openWorker, start } from './sim/worker-link';
 import { startup, type Opening } from './startup';
 import { createUi } from './ui';
+import { readSettings } from './ui/saves';
 
 // Wiring and the frame loop only. No game logic here. One frame runs:
 // input -> intents -> ui -> commands -> session -> sim.step -> events -> ui, render, audio.
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const uiRoot = document.getElementById('ui') as HTMLElement;
+// First, so that it hears of anything that breaks below. F9 shows it, F8 saves its report.
+const monitor = createMonitor({
+  version: GAME_VERSION, protocol: PROTOCOL_VERSION, on: !location.search.includes('monitor=off'), hidden: () => [readSettings().name],
+  facts: () => { const { geometries, textures } = renderer.stage.renderer.info.memory; return { quality: renderer.quality, picture: [canvas.width, canvas.height], geometries, textures, simInWorker: simWorker.runs, role: session?.role ?? null }; },
+});
 
 // The whole opening is for the first time. After that the menu comes as soon as the map is ready.
 const SEEN = 'higher-phase:opening-seen';
@@ -24,16 +33,19 @@ let loading = true;
 await new Promise<void>((done) => { requestAnimationFrame(() => setTimeout(done)); });
 
 const input = createInput(document.body);
-const renderer = createRenderer(canvas);
+const recorder = __HP_TEST_BUILD__ ? (await import('./monitor/record')).createRecorder({ version: GAME_VERSION, commit: __HP_COMMIT__, root: uiRoot, monitor, hidden: monitor.hiding, settings: () => readSettings().settings }) : null;
+const renderer = createRenderer(canvas) as MapRenderer;
+monitor.graphics(canvas);
 const audio = createAudio();
+if (recorder) { const play = audio.play.bind(audio); audio.play = (sound) => { if (sound === 'refuse') recorder.refused(); play(sound); }; }
 // Opening the sound device can take most of a second, so it is done here and not at the first click.
 audio.resume();
 let session: Session | null = null;
 // Turns and previews are worked in a thread of their own, or here where there can be none.
-const simWorker = openWorker();
+const simWorker = openWorker(() => monitor.thread(start()));
 
 const ui = createUi(uiRoot, {
-  net: createNet(simApi.createSim, findOffered, { engine: simWorker.engine }),
+  net: createNet(simApi.createSim, findOffered, { engine: simWorker.engine, watch: monitor.net && recorder ? { ...monitor.net, ...recorder } : monitor.net ?? null }),
   sim: simApi,
   asker: simWorker.asker,
   input,
@@ -44,10 +56,15 @@ const ui = createUi(uiRoot, {
   onSession(next) {
     session?.dispose();
     session = next;
+    const { scenario, seed } = next.replay();
+    monitor.play({ scenario: scenario.key, scenarioVersion: scenario.version, seed, role: next.role });
+    recorder?.play(next.localSeat, true);
   },
   onQuit() {
     session?.dispose();
     session = null;
+    monitor.play(null);
+    recorder?.play(null, false);
   },
 });
 
@@ -86,25 +103,43 @@ function loop(now: number): void {
       skipping.abort();
       try { localStorage.setItem(SEEN, '1'); } catch { /* Then it is shown whole again. */ }
       loading = false;
+      monitor.loaded();
     }
     requestAnimationFrame(loop);
     return;
   }
-  const commands = ui.handle(input.poll(dt));
+  monitor.frame(now);
+  monitor.begin('input');
+  const intents = input.poll(dt);
+  recorder?.intents(intents);
+  const commands = ui.handle(intents);
+  for (const command of commands) monitor.order(command.type);
+  monitor.end('input');
+  monitor.begin('session');
   // handle() may have opened or closed the session, so it is read only now.
   for (const command of commands) session?.send(command);
   const frame = session?.update(ui.holds ? 0 : dt) ?? null;
+  monitor.end('session');
+  if (frame) monitor.see(frame.state.clock.round, frame.state.clock.turn, frame.sessionEvents);
+  monitor.begin('screens');
   ui.update(frame, dt);
+  recorder?.frame();
+  monitor.end('screens');
   if (session) {
     opening?.dispose();
     opening = null;
+    monitor.beforeMap();
     renderer.update(frame, ui.view, dt);
+    monitor.afterMap(renderer.cost, renderer.stage.drawn);
   } else {
     // The Earth lies over the map, which rests meanwhile. Under the other pages it rests too.
     opening ??= startup(uiRoot, true);
     if (uiRoot.querySelector('.title')) opening.show(1, now, ui.view.still);
   }
+  monitor.begin('sound');
   audio.update(frame, ui.view, dt);
+  monitor.end('sound');
+  monitor.end('script');
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

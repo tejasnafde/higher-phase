@@ -73,7 +73,9 @@ export class Names {
       const name = this.names[i]!, far = name.whole ? distance > 420_000 : distance < 420_000;
       let shows = far && on(name, out) && out[0] > -80 && out[0] < width + 80 && out[1] > 0 && out[1] < height;
       const h = size * (name.whole ? 1.15 : 1), w = this.wide[i]! * h * 0.98;
-      if (shows) for (let k = 0; k < n; k += 4) if (Math.abs(boxes[k]! - out[0]) < (boxes[k + 2]! + w) / 2 && Math.abs(boxes[k + 1]! - out[1]) < (boxes[k + 3]! + h) * 0.42) { shows = false; break; }
+      const free = (y: number): boolean => { for (let k = 0; k < n; k += 4) if (Math.abs(boxes[k]! - out[0]) < (boxes[k + 2]! + w) / 2 && Math.abs(boxes[k + 1]! - y) < (boxes[k + 3]! + h) * 0.42) return false; return true; };
+      // The name of a place steps aside before it goes.
+      if (shows && !free(out[1])) { if (name.whole && free(out[1] + h * 1.1)) out[1] += h * 1.1; else shows = false; }
       if (shows && n < boxes.length) { boxes[n] = out[0]; boxes[n + 1] = out[1]; boxes[n + 2] = w; boxes[n + 3] = h; n += 4; }
       this.show[i] = Math.max(0, Math.min(1, this.show[i]! + (shows ? dt : -dt) * 7));
       if (far) { a[i * 4] = Math.round(out[0]); a[i * 4 + 1] = Math.round(out[1]); }

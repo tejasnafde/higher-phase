@@ -1,0 +1,111 @@
+// The marks of travel: at each quarter how they come and in how many minutes, small signs that move along the ways, and at the
+// building ten figures for the hands it needs. All in the points of the picture, from one sheet of signs, in one draw.
+import { CanvasTexture, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
+import type { By } from './travel';
+
+const CELL = 64, SIGNS = ['foot', 'cycle', 'bus', 'train', 'figure', 'empty', 'cross', 'solid', 'round', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'min', 'min2', 'tail', 'tailUp'] as const, MOST = 700;
+type Sign = (typeof SIGNS)[number];
+/** Ink and paper of the four classes, by travel.ts. Each differs in lightness too, and the minutes say the same in figures. */
+export const TRAVEL = [[], ['#2f6b3a', '#f6eed9'], ['#e0a02c', '#1b1a1c'], ['#a3121a', '#f6eed9'], ['#8d877c', '#efe6d0']] as const;
+const rgb = (c: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as [number, number, number];
+
+const VERTEX = /* glsl */ `
+precision highp float;
+uniform vec2 uSize;
+attribute vec4 iAt;    // middle and size in points of the picture
+attribute vec4 iInk;   // colour, and the number of the sign
+varying vec2 vUv; varying vec3 vInk;
+void main() { vec2 c = vec2(float(gl_VertexID % 2), float(gl_VertexID / 2)), p = iAt.xy + (c - 0.5) * iAt.zw; vUv = vec2((iInk.w + mix(0.015, 0.985, c.x)) / ${SIGNS.length}.0, 1.0 - c.y); vInk = iInk.rgb; gl_Position = vec4(p.x / uSize.x * 2.0 - 1.0, 1.0 - p.y / uSize.y * 2.0, 0.0, 1.0); }`;
+const FRAGMENT = /* glsl */ `
+precision highp float;
+uniform sampler2D uSigns;
+varying vec2 vUv; varying vec3 vInk;
+void main() { float a = texture2D(uSigns, vUv).r; if (a < 0.02) discard; gl_FragColor = vec4(vInk, a); }`;
+
+/** Drawn on 48 by 48 as docs/UI.md asks: one ink, nothing thinner than 2.5, three things at most. */
+function sheet(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = CELL * SIGNS.length; c.height = CELL;
+  const g = c.getContext('2d')!, put = (s: Sign, draw: () => void): void => { g.save(); g.translate(SIGNS.indexOf(s) * CELL, 0); g.beginPath(); g.rect(0, 0, CELL, CELL); g.clip(); g.scale(CELL / 48, CELL / 48); g.beginPath(); draw(); g.restore(); }, line = (wide: number, ...p: number[]): void => { g.lineWidth = wide; g.beginPath(); g.moveTo(p[0]!, p[1]!); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i]!, p[i + 1]!); g.stroke(); }, dot = (x: number, y: number, r: number): void => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, CELL);
+  g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round';
+  // One who walks: a stride, an arm before and an arm behind.
+  put('foot', () => { dot(26, 7.5, 5); line(8, 25, 18, 23, 29); line(5, 23, 29, 30, 36, 31, 45); line(5, 23, 29, 19, 37, 11, 44); line(4, 26, 17, 33, 23, 38, 24); line(4, 24, 17, 16, 21, 13, 28); });
+  put('cycle', () => { g.lineWidth = 3.6; for (const x of [11, 37]) { g.beginPath(); g.arc(x, 34, 8.5, 0, 7); g.stroke(); } line(3.4, 11, 34, 19, 22, 31, 22, 24, 34, 11, 34); line(3.4, 24, 34, 18, 18); line(3.4, 37, 34, 30, 16, 35, 14); line(4, 13.5, 17.5, 22, 17.5); });
+  // From the front: the glass, two lamps and the wheels under it.
+  put('bus', () => { g.fillRect(8, 5, 32, 34); g.fillRect(11, 38, 7, 6); g.fillRect(30, 38, 7, 6); g.fillRect(3.5, 14, 3, 10); g.fillRect(41.5, 14, 3, 10); g.fillStyle = '#000'; g.fillRect(12, 12, 24, 14); g.fillRect(15, 7.2, 18, 2.6); dot(14.5, 32.5, 2.6); dot(33.5, 32.5, 2.6); });
+  put('train', () => { g.moveTo(10, 36); g.lineTo(10, 14); g.quadraticCurveTo(10, 4, 24, 4); g.quadraticCurveTo(38, 4, 38, 14); g.lineTo(38, 36); g.fill(); line(3.4, 14, 38, 8, 45); line(3.4, 34, 38, 40, 45); line(3, 11, 42, 37, 42); g.fillStyle = '#000'; g.fillRect(14, 13, 8.5, 11); g.fillRect(25.5, 13, 8.5, 11); dot(16.5, 30.5, 2.5); dot(31.5, 30.5, 2.5); });
+  const body = (): void => { g.beginPath(); g.arc(24, 9, 6, 0, 7); g.moveTo(14, 18); g.lineTo(34, 18); g.lineTo(34, 33); g.lineTo(30.5, 33); g.lineTo(30.5, 46); g.lineTo(17.5, 46); g.lineTo(17.5, 33); g.lineTo(14, 33); g.closePath(); };
+  put('figure', () => { body(); g.fill(); });
+  put('empty', () => { body(); g.lineWidth = 2.8; g.setLineDash([4, 4.6]); g.stroke(); });
+  put('cross', () => { line(8, 10, 10, 38, 38); line(8, 38, 10, 10, 38); });
+  put('solid', () => { g.fillRect(-2, -2, 52, 52); });
+  put('round', () => { dot(24, 24, 22.5); });
+  put('tail', () => { g.moveTo(6, 0); g.lineTo(42, 0); g.lineTo(24, 26); g.fill(); });
+  put('tailUp', () => { g.moveTo(6, 48); g.lineTo(42, 48); g.lineTo(24, 22); g.fill(); });
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let d = 0; d < 10; d += 1) put(String(d) as Sign, () => { g.font = '700 46px "PT Sans Narrow", sans-serif'; g.fillText(String(d), 24, 26); });
+  // One word over two cells.
+  for (const [s, x] of [['min', 1], ['min2', -47]] as const) put(s, () => { g.textAlign = 'left'; g.font = '700 40px "PT Sans Narrow", sans-serif'; g.fillText('min', x, 27); });
+  const t = new CanvasTexture(c);
+  t.generateMipmaps = true;
+  return t;
+}
+
+export class Marks {
+  readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial>;
+  private readonly at = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(35048);
+  private readonly ink = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(35048);
+  private n = 0;
+  constructor() {
+    const g = new InstancedBufferGeometry();
+    g.setIndex([0, 2, 1, 1, 2, 3]); g.setAttribute('iAt', this.at); g.setAttribute('iInk', this.ink); g.instanceCount = 0;
+    this.mesh = new Mesh(g, new ShaderMaterial({ name: 'marks of travel', vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthTest: false, depthWrite: false, side: 2, uniforms: { uSize: { value: [1, 1] }, uSigns: { value: null } } }));
+    this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = false; this.mesh.renderOrder = 110; this.mesh.visible = false;
+  }
+  begin(): void { this.n = 0; }
+  private put(sign: Sign, x: number, y: number, w: number, h: number, colour: string): void {
+    if (this.n >= MOST) return;
+    (this.at.array as Float32Array).set([x, y, w, h], this.n * 4); (this.ink.array as Float32Array).set([...rgb(colour), SIGNS.indexOf(sign)], this.n * 4);
+    this.n += 1;
+  }
+  private plate(x: number, y: number, w: number, h: number, colour: string, tail: 1 | -1, at = x): void {
+    const e = Math.max(2, Math.round(h * 0.07));
+    const sign = tail > 0 ? 'tail' : 'tailUp';
+    this.put(sign, at, y + tail * (h * 0.86), h * 0.62, h * 0.72 + e * 2, '#1b1a1c');
+    this.put('solid', x, y, w + e * 2, h + e * 2, '#1b1a1c');
+    this.put('solid', x, y, w, h, colour);
+    this.put(sign, at, y + tail * (h * 0.83 - 1), h * 0.5, h * 0.66, colour);
+  }
+  /** The points of the picture a mark takes, from its middle. */
+  static wide(minutes: number | null, h: number): number { return minutes === null ? h * 1.15 : h * (1.12 + 0.48 * String(minutes).length + 0.98); }
+  /** How they come to work from here, and the minutes; null says that they cannot. */
+  quarter(x: number, y: number, h: number, of: number, by: By, minutes: number | null): void {
+    const [paper, ink] = TRAVEL[of] as readonly [string, string], w = Marks.wide(minutes, h), left = x - w / 2;
+    this.plate(x, y, w, h, paper, 1);
+    this.put(by, left + h * 0.54, y, h * 0.84, h * 0.84, ink);
+    if (minutes === null) { this.put('cross', x, y, h * 1.05, h * 1.05, '#1b1a1c'); return; }
+    const figures = String(minutes);
+    for (let i = 0; i < figures.length; i += 1) this.put(figures[i] as Sign, left + h * (1.28 + 0.48 * i), y, h * 0.94, h * 0.94, ink);
+    const m = left + h * (1.12 + 0.48 * figures.length + 0.4);
+    this.put('min', m, y + h * 0.05, h * 0.66, h * 0.66, ink); this.put('min2', m + h * 0.66 * 0.97, y + h * 0.05, h * 0.66, h * 0.66, ink);
+  }
+  /** One who is on the way. */
+  mover(x: number, y: number, h: number, of: number, by: By): void { const [paper, ink] = TRAVEL[of] as readonly [string, string]; this.put('round', x, y, h * 1.22, h * 1.22, '#1b1a1c'); this.put('round', x, y, h * 1.06, h * 1.06, paper); this.put(by, x, y, h * 0.66, h * 0.66, ink); }
+  cross(x: number, y: number, h: number): void { this.put('round', x, y, h * 1.3, h * 1.3, '#efe6d0'); this.put('cross', x, y, h, h, '#4a4640'); }
+  /** Ten figures under the building, so that the quarter it lies by keeps its mark: those who can come, in the colours of their ways, and the places nobody can fill. */
+  hands(x: number, y: number, h: number, parts: readonly number[], to: number, below: boolean): void {
+    const step = h * 0.62, w = step * 10 + h * 0.4;
+    this.plate(x, y, w, h * 1.3, '#f6eed9', below ? -1 : 1, Math.max(x - w / 2 + h * 0.5, Math.min(x + w / 2 - h * 0.5, to)));
+    let i = 0;
+    parts.forEach((many, k) => { for (let j = 0; j < many; j += 1, i += 1) this.put(k === 3 ? 'empty' : 'figure', x + (i - 4.5) * step, y, h, h, k === 3 ? '#6b655c' : k === 1 ? '#b57708' : TRAVEL[k + 1]![0]!); });
+  }
+  end(width: number, height: number): void {
+    const u = this.mesh.material.uniforms;
+    u.uSigns!.value ??= sheet();
+    (u.uSize!.value as number[])[0] = width; (u.uSize!.value as number[])[1] = height;
+    this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0;
+    for (const a of [this.at, this.ink]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }
+  }
+  dispose(): void { (this.mesh.material.uniforms.uSigns!.value as CanvasTexture | null)?.dispose(); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}

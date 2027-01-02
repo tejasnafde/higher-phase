@@ -2,7 +2,7 @@
 // and more, so it is put together here from the houses this repo has, with something of its own where none was there: the
 // shape alone has to say what it is, also from so far off that one sees a mark and no longer a yard. Pure of any GPU.
 import { BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
-import { KINDS } from '../../engine/data';
+import { KINDS, OTHER } from '../../engine/data';
 import { builtKey } from '../models/built';
 import type { Plume } from '../models/campaign';
 import { modelOf, type ModelKey } from '../registry';
@@ -60,7 +60,7 @@ const heap = (g: Solid, x: number, z: number, r: number, h: number, colour: stri
 const LOOKS: Readonly<Record<string, Look>> = {
   'farm machinery': { yard: '#b59f78', parts: [...many('rail.goodsShed', [[-58, -62], [40, -62]], 0, 1.3), ...many('machine.combine', grid(3, 2, 58, 62, 4, 40), 20, 4.2), ...many('machine.parkedTrolley', [[-98, 20], [-98, 62]], 0, 3.2)] },
   'grain stores': { yard: '#b3a78f', parts: [[whole('railhead'), 0, -46, 0, 0.6], [whole('coveredStore'), -52, 66, 0, 0.55], [whole('coveredStore'), 58, 66, 0, 0.55]] },
-  kitchens: { yard: '#8d9a5c', parts: [...many(whole('commonKitchen'), [[-310, -260], [310, -260], [0, 260]], 0, 2.2), ...many(whole('canteen'), [[0, -300], [-420, 230], [420, 230], [-200, 60], [220, 40]], 0, 1.7)], plumes: [smoke(-125, 75, -396, 34, [0.96, 0.96, 0.95]), smoke(185, 75, 124, 34, [0.96, 0.96, 0.95])] },
+  kitchens: { yard: '#8d9a5c', parts: [...many(whole('commonKitchen'), [[-185, -155], [185, -155], [0, 165]], 0, 1.5), ...many(whole('canteen'), [[0, -190], [-250, 150], [250, 150], [-120, 20], [130, 15]], 0, 1.2)], plumes: [smoke(-58, 51, -248, 24, [0.96, 0.96, 0.95]), smoke(126, 51, 72, 24, [0.96, 0.96, 0.95])] },
   'water and sewers': { yard: '#93a063', parts: [['mark.waterTank', 84, -76, 0, 2.2]], draw: (g) => { for (const [x, z] of [[-66, -58], [14, -58], [-66, 30], [14, 30]] as const) { g.paint(CONCRETE, 'concrete').lathe(x, 0, z, [[34, 0], [34, 5], [31, 5], [31, 3.4]], 26).paint(WATER, 'enamel').lathe(x, 3.4, z, [[31, 0], [0, 0.02]], 26).paint(OCHRE, 'enamel').beam([x - 31, 5.6, z], [x + 31, 5.6, z], 2.2, 0.8); } for (let i = 0; i < 4; i += 1) g.paint(CONCRETE, 'concrete').box(-96 + i * 44, 0, 82, -58 + i * 44, 4, 112).paint(WATER, 'enamel').box(-93 + i * 44, 4, 85, -61 + i * 44, 4.1, 109, 'dnsew'); slab(g, 90, 20, 34, 60, 12, CREAM, CONCRETE, TEAL); } },
   clinics: { yard: '#9aa266', parts: many('civic.clinic', [[-160, 130], [-40, 160], [150, 140]], 0, 1.6), draw: (g) => { slab(g, 0, -40, 250, 30, 44, CREAM, PALE, RED); slab(g, 0, -120, 34, 130, 32, CREAM, PALE, RED); slab(g, 0, 20, 74, 90, 11, PALE, CREAM); g.paint(PALE, 'concrete').lathe(150, 0, -130, [[30, 0], [30, 1], [0, 1.1]], 24).paint(RED, 'enamel').box(146, 1.2, -148, 154, 1.5, -112).box(132, 1.2, -134, 168, 1.5, -126); } },
   'schools and creches': { yard: '#8f9a58', parts: [...many('civic.school', [[-330, -230], [-150, -230], [30, -230]], 0, 2.1), ...many(whole('creche'), [[-340, 180], [-140, 220]], 0, 2)], draw: (g) => { g.paint('#b06a4e', 'paving').lathe(270, 0.4, 130, [[150, 0], [0, 0.1]], 40).paint(GREEN, 'grass').lathe(270, 0.8, 130, [[116, 0], [0, 0.1]], 40); g.paint(CREAM, 'windows').box(190, 0, -330, 400, 24, -270).paint(RED, 'enamel').box(188, 20, -332, 402, 24.6, -268, 'd'); } },
@@ -93,15 +93,15 @@ const LOOKS: Readonly<Record<string, Look>> = {
   'technical workshops': { yard: '#a79a80', parts: [[whole('schoolWorkshop'), -160, 0, 0, 1.9], [whole('schoolWorkshop'), 170, 0, 0, 1.9]], draw: (g) => { g.paint(CREAM, 'concrete').box(-10, 0, -60, 10, 62, -40).paint(RED, 'enamel').within(0, 54, -39.4, 0, (s) => { for (let i = 0; i < 8; i += 1) s.within(0, 0, 0, 0, (k) => k.box(-2, 6, 0, 2, 10.5, 1), 0, i * 45); s.lathe(0, 0, 0, [[8, 0], [8, 1.2], [0, 1.2]], 18); }, 0); } },
   builders: { yard: '#a98f6c', parts: [['site.crane', -60, -50, 20, 1.2], ['site.crane', 56, -20, 140, 1.2], ...many('site.masonry', grid(4, 2, 34, 30, -10, 70), 0, 2.6)], draw: (g) => { shed(g, 70, 84, 80, 30, 9, OCHRE, STEEL, 3); } },
   'offices, shops and all other work': { yard: '#a79c89', draw: (g) => { slab(g, -40, -50, 54, 24, 76, PALE, CREAM, RED); slab(g, 46, -40, 84, 22, 40, CREAM, PALE, TEAL); g.paint(CREAM, 'panes').box(-90, 0, 24, 90, 8, 76, 'ud').paint(CONCRETE, 'concrete').box(-94, 8, 20, 94, 10, 80); for (let i = 0; i < 6; i += 1) g.paint(i % 2 ? RED : OCHRE, 'tarp').quad([-88 + i * 30, 5, 86], [-62 + i * 30, 5, 86], [-62 + i * 30, 8, 77], [-88 + i * 30, 8, 77]); } },
-  homes: { yard: '#8f9a5c', parts: [...many('home.walkupSouth', [[-180, -70], [-60, -70], [60, -70], [180, -70], [-180, 60], [60, 60]], 0, 1.7), ...many('home.panel', [[-60, 70], [180, 70]], 0, 1.7), ...many('tree.neem', [[-120, 0], [0, 0], [120, 0], [-210, 4], [206, 2]], 0, 1.6)] },
+  homes: { yard: '#8f9a5c', parts: [...many('home.walkupSouth', [[-58, -66], [58, -66], [-58, 58]], 0, 1.6), ...many('home.panel', [[58, 64]], 0, 1.6), ...many('tree.neem', [[0, -4], [-104, -4], [102, 0]], 0, 1.5)] },
 };
 /** Kinds of the engine that stand on cells, and homes, which are 40. */
 export const HOME_KIND = 40;
 export const nameOfKind = (kind: number): string => (kind === HOME_KIND ? 'homes' : KINDS[kind]!.name);
-export const cellsOf = (kind: number): readonly [number, number] => (kind === HOME_KIND ? [2, 1] : KINDS[kind]!.cells);
+export const cellsOf = (kind: number): readonly [number, number] => (kind === HOME_KIND ? OTHER[HOME_KIND] : KINDS[kind]!).cells;
 
 /** One complex as one mesh: `position`, `normal`, `tone` (paint by its root, and what it is made of) and how open it is to the sky. */
-export interface Shape { geometry: BufferGeometry; plumes: readonly Plume[]; wide: number; deep: number; high: number }
+export interface Shape { geometry: BufferGeometry; /** The same without what is too small to be seen from far off. */ far: BufferGeometry; plumes: readonly Plume[]; wide: number; deep: number; high: number }
 const made = new Map<string, Shape>();
 /** Everything this many metres off is drawn in the form that its model keeps for there. */
 const FROM = 950;
@@ -123,7 +123,7 @@ export function shapeOf(kind: number): Shape {
   }
   const geometry = joined(parts);
   geometry.computeBoundingBox();
-  const shape = { geometry, plumes: look.plumes ?? [], wide, deep, high: geometry.boundingBox!.max.y };
+  const shape = { geometry, far: coarse(geometry, Math.max(wide, deep)), plumes: look.plumes ?? [], wide, deep, high: geometry.boundingBox!.max.y };
   made.set(name, shape);
   return shape;
 }
@@ -150,5 +150,58 @@ export function joined(parts: readonly { g: BufferGeometry; m: Matrix4 }[]): Buf
   out.setAttribute('normal', new BufferAttribute(normal, 4, true));
   out.setAttribute('tone', new BufferAttribute(tone, 4, true));
   out.setIndex(new BufferAttribute(index, 1));
+  return out;
+}
+
+/** Parts smaller than the first share of the whole are left out, and parts smaller than the second with many faces become boxes. */
+const GONE = 0.045, BOXED = 0.24, MANY = 12;
+/** So is a single face that looks down, or whose area is less than this share of the whole's side, squared: the edge of a slab, the lip of a roof. A mast stays. */
+const SLIVER = 0.01;
+/** A shape as it looks from far off. Its parts are the faces that hang together by their corners. */
+export function coarse(from: BufferGeometry, long: number): BufferGeometry {
+  const at = from.getAttribute('position').array as Float32Array, normal = from.getAttribute('normal').array as Int8Array, tone = from.getAttribute('tone').array as Uint8Array, index = from.index!.array as Uint32Array, n = at.length / 3;
+  const up = new Int32Array(n).map((_, i) => i), known = new Map<string, number>(), top = (i: number): number => { let k = i; while (up[k] !== k) { up[k] = up[up[k]!]!; k = up[k]!; } return k; };
+  // Corners in one spot are one corner, though each face has its own.
+  for (let i = 0; i < n; i += 1) { const key = `${Math.round(at[i * 3]! * 10)} ${Math.round(at[i * 3 + 1]! * 10)} ${Math.round(at[i * 3 + 2]! * 10)}`, k = known.get(key); if (k === undefined) known.set(key, i); else up[top(i)] = top(k); }
+  for (let f = 0; f < index.length; f += 3) { const a = top(index[f]!); up[top(index[f + 1]!)] = a; up[top(index[f + 2]!)] = a; }
+  const parts = new Map<number, { faces: number[]; lo: number[]; hi: number[]; paint: Map<number, number> }>();
+  for (let f = 0; f < index.length; f += 3) {
+    const root = top(index[f]!);
+    let p = parts.get(root);
+    if (!p) parts.set(root, p = { faces: [], lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity], paint: new Map() });
+    p.faces.push(f);
+    for (let k = 0; k < 3; k += 1) { const c = index[f + k]!; for (let d = 0; d < 3; d += 1) { const v = at[c * 3 + d]!; p.lo[d] = Math.min(p.lo[d]!, v); p.hi[d] = Math.max(p.hi[d]!, v); } }
+    const c = index[f]!, t = (tone[c * 4]! << 24) | (tone[c * 4 + 1]! << 16) | (tone[c * 4 + 2]! << 8) | tone[c * 4 + 3]!;
+    p.paint.set(t, (p.paint.get(t) ?? 0) + 1);
+  }
+  const A: number[] = [], N: number[] = [], T: number[] = [], I: number[] = [];
+  for (const { faces, lo, hi, paint } of parts.values()) {
+    const size = Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!);
+    if (size < long * GONE) continue;
+    if (size < long * BOXED && faces.length > MANY) {
+      const t = [...paint].reduce((a, b) => (b[1] > a[1] ? b : a))[0], ink = [(t >>> 24) & 255, (t >>> 16) & 255, (t >>> 8) & 255, t & 255], [x0, y0, z0] = lo as [number, number, number], [x1, y1, z1] = hi as [number, number, number];
+      const side = (q: number[][], nx: number, ny: number, nz: number): void => { const s = A.length / 3; for (const c of q) { A.push(...c); N.push(nx, ny, nz, 0); T.push(...ink); } I.push(s, s + 1, s + 2, s, s + 2, s + 3); };
+      side([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], 0, 127, 0);
+      side([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], 0, 0, 127); side([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], 0, 0, -127);
+      side([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], 127, 0, 0); side([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], -127, 0, 0);
+      continue;
+    }
+    const own = new Map<number, number>();
+    for (const f of faces) {
+      const [a, b, c_] = [0, 1, 2].map((k) => index[f + k]! * 3) as [number, number, number], u = [0, 1, 2].map((d) => at[b + d]! - at[a + d]!) as [number, number, number], w = [0, 1, 2].map((d) => at[c_ + d]! - at[a + d]!) as [number, number, number];
+      if (normal[index[f]! * 4 + 1]! < -90 || Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2 < (long * SLIVER) ** 2 && Math.abs(u[1]) + Math.abs(w[1]) < long * GONE) continue;
+      for (let k = 0; k < 3; k += 1) {
+        const c = index[f + k]!;
+        let to = own.get(c);
+        if (to === undefined) { own.set(c, to = A.length / 3); A.push(at[c * 3]!, at[c * 3 + 1]!, at[c * 3 + 2]!); N.push(normal[c * 4]!, normal[c * 4 + 1]!, normal[c * 4 + 2]!, 0); T.push(tone[c * 4]!, tone[c * 4 + 1]!, tone[c * 4 + 2]!, tone[c * 4 + 3]!); }
+        I.push(to);
+      }
+    }
+  }
+  const out = new BufferGeometry();
+  out.setAttribute('position', new BufferAttribute(new Float32Array(A), 3));
+  out.setAttribute('normal', new BufferAttribute(new Int8Array(N), 4, true));
+  out.setAttribute('tone', new BufferAttribute(new Uint8Array(T), 4, true));
+  out.setIndex(new BufferAttribute(new Uint32Array(I), 1));
   return out;
 }

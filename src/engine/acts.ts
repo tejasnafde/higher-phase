@@ -2,12 +2,11 @@
 // peers", 3). Who sent first and who sits where in the lobby play no part.
 import { add, at, attempt, col, cols, inUse, put, takeRow } from './block';
 import { reach, wayTo } from './carriage';
-import { BUILD, BUS, HOMES, KINDS, LEARN, RAIL, ROAD, TOOLS, TRUST, WORKSHOPS } from './data';
+import { BUILD, BUS, FARMING, HOMES, KINDS, LEARN, RAIL, ROAD, TOOLS, TRUST, WORKSHOPS } from './data';
 import { SIZE } from './layout';
-import { crewOf, linesOf } from './life';
+import { crewOf, linesOf, meanTrust } from './life';
 import { AGREED, DECLINED, OFFERED } from './pledge';
 import { beginSite, giveUp } from './sites';
-import { meanTrust } from './society';
 import { CHOICE, MEETING, O, PROJECT, Q, RAN, RUN_AGREED, RUN_ORDERED, RUN_PLAIN, RUN_STOPPED, TRAIN_KIND, TRAIN_MANY, W } from './tables';
 import { dueOf, giveBack, needOf, nowOf, pinFor, rankOf, REASONS, reserve, roomOf, serveQueue, TICKS, toPushOut } from './trip';
 import { FOR_ACTS, FOR_PLACES, keyOf, mix, turnOf } from './throws';
@@ -200,8 +199,8 @@ function atHome(game: Game, seat: number, r: number, part: Extract<Part, { at: s
       return beginSite(game, { r, kind, lines: part.many, quarter: part.from, other: part.to, by });
     }
     case 'tools': {
-      // Jigs and machine tools help who makes things. Offices have their drafts, and a clinic has its people.
-      if (!isWorks(part.kind) || !KINDS[part.kind]!.makes || !whole(part.lines, 1, MOST)) return 'there are no such works';
+      // Jigs and machine tools help who makes things, and seeders and threshers who farms. Offices have their drafts, and a clinic has its people.
+      if (!isWorks(part.kind) || (!KINDS[part.kind]!.makes && part.kind !== FARMING) || !whole(part.lines, 1, MOST)) return 'there are no such works';
       if (at(block, RAN.tools, r * W + part.kind) >= BUILD.tools) return 'these works have the better tools';
       return beginSite(game, { r, kind: TOOLS, lines: part.lines, quarter: 0, other: part.kind, by });
     }

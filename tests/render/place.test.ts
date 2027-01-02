@@ -1,0 +1,230 @@
+// The map of the four places, without a GPU: where things lie, what the hand says, and that it says the same as the engine.
+import { describe, expect, it } from 'vitest';
+import { figuresFor, Network } from '../../src/render/place/travel';
+import { levelled, outsideOf } from '../../src/render/place/yards';
+import { catalogue, createCampaign, grainForMumbai, type Act, type Campaign, type Part } from '../../src/engine/index';
+import { KINDS } from '../../src/engine/data';
+import { CELL_METRES, isInside, PLACES } from '../../src/ground/real';
+import coast from '../../src/ground/real/mumbai-coast.json';
+import { Eye, FURTHEST, NEAREST, slantAt } from '../../src/render/place/eye';
+import { cellUnder, cornerOf, degreesOf, flatOf, metresOf, middleOf, siteOf } from '../../src/render/place/frame';
+import { FARM, FREE, ghostAt, Hand, NOT, quarterFor } from '../../src/render/place/placing';
+import { routeOf, Track } from '../../src/render/place/route';
+import { parted, riversIn } from '../../src/render/place/rivers';
+import { sheetOf } from '../../src/render/place/sheet';
+import { isIdle, Layout, type Land } from '../../src/render/place/stands';
+import { mainStreets } from '../../src/render/place/streets';
+import { cellsOf, HOME_KIND, shapeOf } from '../../src/render/place/stock';
+import { SHEETS } from '../engine/sheets';
+
+const NAMES = { faridabad: 'Faridabad', malwa: 'Malwa', mumbai: 'Mumbai', rewari: 'Rewari' } as const;
+function opened(): Campaign { const sim = createCampaign(grainForMumbai(undefined, 'player', SHEETS), 7); while (sim.state.next !== 'play') sim.step([]); return sim; }
+const act = (sim: Campaign, seat: number, n: number, part: Part): string[] => sim.step([{ seat, n, parts: [part] } satisfies Act]).flatMap((e) => (e.type === 'refused' ? [e.reason] : []));
+const flat: Land = { wide: 30_000, deep: 30_000, rows: 120, share: () => 0, shore: () => -9000, inside: () => true, steep: () => false };
+
+describe('where the places lie', () => {
+  it('turns degrees into metres and back', () => {
+    for (const at of [{ lat: 19.07, lon: 72.88 }, { lat: 30.2, lon: 74.9 }]) { const back = degreesOf(flatOf(at)); expect(back.lat).toBeCloseTo(at.lat, 9); expect(back.lon).toBeCloseTo(at.lon, 9); }
+  });
+  it('keeps the true distance from Mumbai to Faridabad to one in a hundred', () => {
+    // By the great circle on a ball of 6,371 km.
+    const a = { lat: 19.07, lon: 72.88 }, b = { lat: 28.41, lon: 77.31 }, rad = Math.PI / 180, p = flatOf(a), q = flatOf(b);
+    const true_ = 6371_000 * Math.acos(Math.sin(a.lat * rad) * Math.sin(b.lat * rad) + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.cos((a.lon - b.lon) * rad));
+    expect(Math.abs(Math.hypot(p.x - q.x, p.z - q.z) / true_ - 1)).toBeLessThan(0.01);
+  });
+  it('lays no place over another', () => {
+    const sites = PLACES.map((id) => siteOf(SHEETS[id]));
+    sites.forEach((a, i) => sites.slice(i + 1).forEach((b) => expect(a.origin.x + a.wide < b.origin.x || b.origin.x + b.wide < a.origin.x || a.origin.z + a.deep < b.origin.z || b.origin.z + b.deep < a.origin.z).toBe(true)));
+  });
+  it('finds the cells of the engine under a point, for odd and even sizes', () => {
+    for (const [w, d] of [[1, 1], [2, 1], [3, 2], [4, 4]] as const) { const c = cornerOf(160, 37, 52, d); expect(cellUnder(160, { x: c.x + (w * CELL_METRES) / 2, z: c.z + (d * CELL_METRES) / 2 }, w, d)).toEqual([37, 52]); }
+  });
+  it('puts every quarter of the engine where the ground has it', () => {
+    const sim = opened();
+    for (const id of PLACES) { const g = SHEETS[id]; sim.state.quarters(NAMES[id]).forEach((q, i) => { const m = middleOf(g.rows, q.east, q.north); expect(Math.hypot(m.x - metresOf(g.quarters[i]!.x), m.z - metresOf(g.quarters[i]!.y))).toBeLessThan(CELL_METRES); }); }
+  });
+});
+
+describe('the eye', () => {
+  it('leans without a step from a street to half a continent', () => {
+    let was = slantAt(NEAREST);
+    for (let d = NEAREST; d < FURTHEST; d *= 1.01) { const s = slantAt(d); expect(Math.abs(s - was)).toBeLessThan(0.3); was = s; }
+  });
+  it('keeps the land under the pointer while it comes nearer', () => {
+    const eye = new Eye();
+    eye.look({ x: 0, z: 0 }, 40_000, 20, 0, true);
+    const under = (): { x: number; z: number } => { const r = eye.rayAt(1400, 700), t = -r.y / r.dy; return { x: eye.at.x + r.x + r.dx * t, z: eye.at.z + r.z + r.dz * t }; }, before = under();
+    eye.zoom(0.4, 1400, 700);
+    eye.settle();
+    const after = under();
+    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(5);
+  });
+  it('moves by less than an eighth of the way in one picture', () => {
+    const eye = new Eye();
+    eye.look({ x: 0, z: 0 }, 1_000_000, 0, 0, true);
+    eye.zoom(0.001);
+    let was = eye.distance;
+    for (let i = 0; i < 200; i += 1) { eye.step(1 / 120); expect(was / eye.distance).toBeLessThan(1.7); was = eye.distance; }
+    expect(eye.distance).toBeLessThan(1100);
+  });
+});
+
+describe('the sheets of the ground', () => {
+  const g = SHEETS.mumbai, sheet = sheetOf(g, 4, coast), at = (x: number, z: number): number => (Math.floor((z + sheet.north) / sheet.step) * sheet.cols + Math.floor((x + sheet.west) / sheet.step)) * 4;
+  it('keeps the quarters of Mumbai on dry land and the open sea wet', () => {
+    for (const q of g.quarters) expect(sheet.facts[at(metresOf(q.x), metresOf(q.y))]!).toBeLessThan(0);
+    expect(sheet.facts[at(1000, 50_000)]!).toBeGreaterThan(500);
+  });
+  it('has no corner of a cell in its border: it passes from in to out by degrees', () => {
+    let soft = 0;
+    for (let i = 1; i < sheet.facts.length; i += 4) if (sheet.facts[i]! > 0.05 && sheet.facts[i]! < 0.95) soft += 1;
+    expect(soft).toBeGreaterThan(1000);
+  });
+});
+
+describe('rivers', () => {
+  it('lead the Yamuna past Faridabad in one piece, through the water the cells know', () => {
+    const g = SHEETS.faridabad, site = siteOf(g), rivers = riversIn(g, site), longest = rivers.reduce((a, b) => (b.length > a.length ? b : a)), sheet = sheetOf(g, 4, undefined, rivers);
+    const wet = (x: number, z: number): boolean => sheet.facts[(Math.floor((z + sheet.north) / sheet.step) * sheet.cols + Math.floor((x + sheet.west) / sheet.step)) * 4]! > -20;
+    let last = longest[0]!, far = 0;
+    for (const p of longest) { far += Math.hypot(p.x - last.x, p.z - last.z); last = p; expect(wet(Math.min(p.x, site.wide - 1), Math.min(p.z, site.deep - 1))).toBe(true); }
+    expect(far).toBeGreaterThan(35_000);
+  });
+  it('are cut at the edge of a place and not before', () => {
+    const { inside, outside } = parted([{ x: -10, z: 5 }, { x: 5, z: 5 }, { x: 20, z: 5 }], { origin: { x: 0, z: 0 }, wide: 10, deep: 10 });
+    expect(inside[0]!.map((p) => Math.round(p.x * 100) / 100 + 0)).toEqual([0, 5, 10]);
+    expect(outside.map((l) => l.map((p) => Math.round(p.x * 100) / 100 + 0))).toEqual([[-10, 0], [10, 20]]);
+  });
+});
+
+describe('yards', () => {
+  const yard = { x0: 500, z0: 500, x1: 1000, z1: 1000 };
+  it('lie on level ground, and land away from them stays as it is', () => {
+    const slope = Float32Array.from({ length: 100 }, (_, i) => (i % 10) * 10), out = levelled(slope, 10, 10, [yard]), under = [1, 2, 3, 4].flatMap((j) => [1, 2, 3, 4].map((i) => out[j * 10 + i]!));
+    expect(new Set(under)).toEqual(new Set([25]));
+    expect([out[0], out[6], out[99]]).toEqual([0, 60, 90]);
+    expect(slope[11]).toBe(10);
+  });
+  it('end a street at their edge and let it go on behind them', () => {
+    const out = outsideOf([{ x: 0, z: 700 }, { x: 2000, z: 700 }], [yard]);
+    expect(out.length).toBe(2);
+    expect(out[0]!.at(-1)!.x).toBeGreaterThan(480); expect(out[0]!.at(-1)!.x).toBeLessThanOrEqual(500);
+    expect(out[1]![0]!.x).toBeGreaterThanOrEqual(1000);
+    const far = [{ x: 0, z: 100 }, { x: 2000, z: 100 }];
+    expect(outsideOf(far, [yard])).toEqual([far]);
+  });
+});
+
+describe('what stands where', () => {
+  it('leads main streets from crossing to crossing, on dry land, and none across another', () => {
+    const lines = mainStreets({ wide: 12_000, deep: 12_000, town: () => 1, dry: (x) => x < 9000 }, [{ x: 5000, z: 5000 }], 3);
+    expect(lines.length).toBeGreaterThan(20);
+    for (const l of lines) for (const p of l) expect(p.x).toBeLessThan(9300);
+    expect(mainStreets({ wide: 12_000, deep: 12_000, town: () => 1, dry: (x) => x < 9000 }, [{ x: 5000, z: 5000 }], 3)).toEqual(lines);
+  });
+  it('has a shape for everything in the catalogue that stands on cells, no two alike', () => {
+    const seen = new Set<string>();
+    for (const o of catalogue().filter((x) => x.kind <= HOME_KIND)) {
+      const s = shapeOf(o.kind), p = s.geometry.getAttribute('position');
+      expect(s.geometry.index!.count, o.name).toBeGreaterThan(30);
+      seen.add(`${p.count} ${s.wide.toFixed(1)} ${s.deep.toFixed(1)} ${s.high.toFixed(1)}`);
+    }
+    expect(seen.size).toBe(KINDS.length + 1);
+  });
+  it('has a form for far off that is much lighter and as large', () => {
+    const kinds = catalogue().filter((x) => x.kind <= HOME_KIND).map((o) => shapeOf(o.kind)), sum = (of: (s: (typeof kinds)[number]) => number): number => kinds.reduce((n, s) => n + of(s), 0);
+    expect(sum((s) => s.far.index!.count)).toBeLessThan(sum((s) => s.geometry.index!.count) / 3);
+    for (const s of kinds) { s.far.computeBoundingBox(); const a = s.far.boundingBox!, b = s.geometry.boundingBox!; expect(a.max.y).toBeGreaterThan(b.max.y * 0.8); expect(a.max.x - a.min.x).toBeCloseTo(b.max.x - b.min.x, 0); }
+  });
+  it('keeps each shape on its own cells', () => {
+    for (let k = 0; k <= HOME_KIND; k += 1) { if (k >= KINDS.length && k !== HOME_KIND) continue; const s = shapeOf(k), [w, d] = cellsOf(k); expect(s.wide, `${k}`).toBeLessThanOrEqual(w * CELL_METRES + 2); expect(s.deep, `${k}`).toBeLessThanOrEqual(d * CELL_METRES + 2); }
+  });
+  it('gives the same layout twice, moves nothing when something is built, and lays no two on each other', () => {
+    const sim = opened(), q = sim.state.quarters('Faridabad'), w = sim.state.works('Faridabad'), a = new Layout(flat, 5).items(q, w, [], []), one = new Layout(flat, 5), b = one.items(q, w, [], []);
+    expect(a).toEqual(b);
+    const c = one.items(q, w, [{ kind: 15, name: 'steel', quarter: 0, east: 2, north: 2, wide: 8, deep: 4, standing: false }], []);
+    for (const i of b) expect(c.find((x) => x.key === i.key)).toMatchObject({ x: i.x, z: i.z });
+    b.forEach((i, k) => b.slice(k + 1).forEach((j) => expect(Math.hypot(i.x - j.x, i.z - j.z)).toBeGreaterThan(Math.min(i.long, j.long) / 2)));
+  });
+  it('calls a works idle when it is stopped or hardly ran, and not when it waits for nothing', () => {
+    const w = { kind: 15, name: 'steel', lines: 2, shut: 0, ran: 90, wanted: 100, waited: 0, run: 0, missing: null };
+    expect([isIdle(w), isIdle({ ...w, run: 1 }), isIdle({ ...w, ran: 3 }), isIdle({ ...w, lines: 0 }), isIdle(undefined)]).toEqual([false, true, true, true, false]);
+  });
+});
+
+describe('placing', () => {
+  it('says of every spot round Faridabad what the engine says', () => {
+    const sim = opened();
+    let n = 1, yes = 0, no = 0;
+    for (const [east, north] of [[100, 60], [20, 140], [90, 85], [60, 100], [0, 0], [110, 90], [40, 60], [52, 118]] as const) {
+      const g = ghostAt(sim.state, 'Faridabad', 1, 1, east, north), before = sim.state.sites('Faridabad').length, said = act(sim, 0, n++, { type: 'build', at: 'Faridabad', kind: 1, lines: 1, cell: [east, north] });
+      if (g.why === null) { yes += 1; expect(said).toEqual([]); const sites = sim.state.sites('Faridabad'); expect(sites.length).toBe(before + 1); if (g.quarter !== null) expect(sites.at(-1)!.quarter).toBe(g.quarter); } else { no += 1; expect(said).toEqual([g.why]); }
+    }
+    expect(yes).toBeGreaterThan(1);
+    expect(no).toBeGreaterThan(1);
+  });
+  it('marks each cell as free, farmland or refused, and counts the hectares of field', () => {
+    const sim = opened(), ground = sim.state.ground('Faridabad'), g = ghostAt(sim.state, 'Faridabad', 15, 1, 100, 60);
+    expect(g.cells.length).toBe(g.wide * g.deep);
+    expect(g.hectares).toBeCloseTo([...g.cells].filter((c) => c === FARM).length * 6.25);
+    expect([...g.cells].every((c) => c === FREE || c === FARM || c === NOT)).toBe(true);
+    expect(ground.wide).toBe(SHEETS.faridabad.cols);
+  });
+  it('ties it to the nearest quarter, or to none when all are far', () => {
+    const q = opened().state.quarters('Faridabad'), tigaon = q.find((x) => x.name === 'Tigaon')!;
+    expect(quarterFor(q, tigaon.east + 1, tigaon.north + 1)).toBe(tigaon.q);
+    expect(quarterFor(q, 500, 500)).toBeNull();
+  });
+  it('draws a line from quarter to quarter and hands it to the engine', () => {
+    const sim = opened(), hand = new Hand(() => sim.state, 'Faridabad', SHEETS.faridabad.rows), q = sim.state.quarters('Faridabad'), a = q[9]!, b = q[13]!;
+    hand.hold({ way: 'bus', many: 1 });
+    hand.point(middleOf(160, a.east, a.north));
+    expect(hand.put()).toBeNull();
+    hand.point(middleOf(160, b.east, b.north));
+    const part = hand.put();
+    expect(part).toEqual({ type: 'way', at: 'Faridabad', way: 'bus', from: 9, to: 13, many: 1 });
+    expect(act(sim, 0, 1, part!)).toEqual([]);
+    expect(sim.state.sites('Faridabad').some((s) => s.kind === 42 && s.quarter === 9 && s.other === 13)).toBe(true);
+  });
+  it('moves by cells under keys and lays nothing down when the engine would refuse', () => {
+    const sim = opened(), hand = new Hand(() => sim.state, 'Faridabad', 160);
+    hand.hold({ kind: 1, lines: 1 });
+    hand.point({ x: 100.5 * CELL_METRES, z: 99.5 * CELL_METRES });
+    expect([hand.ghost!.east, hand.ghost!.north]).toEqual([100, 60]);
+    hand.nudge(-2, 3);
+    expect([hand.ghost!.east, hand.ghost!.north]).toEqual([98, 63]);
+    hand.nudge(-98, -63);
+    expect(hand.ghost!.why).not.toBeNull();
+    expect(hand.put()).toBeNull();
+  });
+  it('finds the same minutes as the engine from every quarter of every place, near and far', () => {
+    const sim = opened();
+    for (const at of Object.values(NAMES)) { const net = new Network(sim.state.quarters(at), sim.state.lines(at)); for (const [e, n] of [[70, 90], [100, 60], [20, 30], [140, 110]] as const) expect(net.to(e, n).map((l) => ({ quarter: l.quarter, minutes: l.minutes }))).toEqual(sim.state.rings(at, e, n)); }
+  });
+  it('goes from home to work over the lines there are', () => {
+    const sim = opened(), net = new Network(sim.state.quarters('Mumbai'), sim.state.lines('Mumbai')), q = sim.state.quarters('Mumbai'), way = net.between(q[0]!.q, q.at(-1)!.q);
+    expect(way[0]!.from).toBe(q[0]!.q); expect(way.at(-1)!.to).toBe(q.at(-1)!.q);
+    way.slice(1).forEach((l, i) => expect(l.from).toBe(way[i]!.to));
+    for (const l of way) if (l.by !== 'foot') expect(sim.state.lines('Mumbai').some((x) => (x.from === l.from && x.to === l.to) || (x.from === l.to && x.to === l.from))).toBe(true);
+  });
+  it('leads every way to the spot, and fills ten figures or leaves them empty', () => {
+    const sim = opened(), q = sim.state.quarters('Faridabad'), net = new Network(q, sim.state.lines('Faridabad')), people = new Map(q.map((x) => [x.q, x.people])), town = net.to(75, 107);
+    for (const from of town) { let l = from, steps = 0; while (l.next !== null && steps < 30) { const k = town.find((x) => x.quarter === l.next)!; expect(k.minutes).toBeLessThanOrEqual(l.minutes); l = k; steps += 1; } expect(l.next).toBe(null); }
+    const near = figuresFor(1200, town, people), none = figuresFor(1200, town.map((l) => ({ ...l, minutes: 200 })), people);
+    expect(near.reduce((a, b) => a + b, 0)).toBe(10); expect(near[3]).toBe(0); expect(near[0]).toBeGreaterThan(5);
+    expect(none).toEqual([0, 0, 0, 10]);
+  });
+});
+
+describe('ways over the land', () => {
+  it('go round what cannot be crossed, from one end to the other', () => {
+    const line = routeOf({ wide: 20_000, deep: 20_000, step: 250, cost: (x, z) => (Math.abs(x - 10_000) < 600 && z > 3000 ? 60 : 1) }, { x: 2000, z: 10_000 }, { x: 18_000, z: 10_000 });
+    expect(line[0]).toEqual({ x: 2000, z: 10_000 });
+    expect(line.at(-1)).toEqual({ x: 18_000, z: 10_000 });
+    expect(Math.min(...line.map((p) => p.z))).toBeLessThan(3600);
+    const out: [number, number, number, number] = [0, 0, 0, 0], t = new Track(line);
+    t.at(t.length / 2, out);
+    expect(Math.hypot(out[2], out[3])).toBeCloseTo(1, 6);
+  });
+});
+it('knows every cell inside the border of a place from those outside', () => { const g = SHEETS.faridabad; expect(isInside(g, 0, 0)).toBe(false); });
