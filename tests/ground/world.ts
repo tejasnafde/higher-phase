@@ -29,7 +29,7 @@ export function worldOf(made: MadeGround): World {
   const wet = profile.water === 'canal' ? 'canal' : 'water';
   const scenario: Scenario = {
     ...grainLine,
-    sites: places.map((p) => ({ ...grainLine.sites[0]!, id: p.site, key: p.key, name: p.name, kind: p.kind, region: ground.region })),
+    sites: places.map((p) => ({ ...grainLine.sites[0]!, id: p.site, key: p.key, name: p.name, kind: p.kind, region: ground.region, techniques: grainLine.techniques.map((x) => x.id) })),
     map: {
       ...own, grounds: [ground], plots, stretches, buildings: [], tracks: [],
       buildingTypes: [

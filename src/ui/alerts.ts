@@ -3,15 +3,16 @@
 import { roundOfYear, yearOf } from '../shared/calendar';
 import { fx, mul, sum, type Fixed } from '../shared/fixed';
 import { buildingCells, loadingOf, tightestStretch, trackCells } from '../shared/ground';
-import type { GoodId, GroundId, RegionId, StockId } from '../shared/ids';
+import type { GoodId, GroundId, OrderId, RegionId, StockId } from '../shared/ids';
 import type { GoodDef } from '../shared/scenario';
+import type { OrderState, TrainRefusal } from '../shared/state';
 import type { MapAlert, ScreenPoint, Target } from '../shared/view';
 import { crosses, hurts, isOver, outlooks, sayOf, shutFor, whenOf } from './outlook';
 import { booked, gapOf, holds, loadIn, localRegions, serviceOf } from './look';
 import type { Cell, StallReason, WorkWhat } from '../shared/works';
 import { theTrain } from './asks';
 import type { Env, Game, Panel } from './model';
-import { cap, count, fig, goods, pathName, plural, projectName, roman, roundName, seatName, serviceName, stallLine, standingName, stretchName, uncap } from './words';
+import { cap, count, fig, goods, pathName, plural, projectName, roman, roundName, seatName, serviceName, siteName, stallLine, standingName, stretchName, uncap } from './words';
 
 export const MOST_ALERTS = 8;
 export interface Alarm extends MapAlert {
@@ -81,6 +82,42 @@ function whereOf(env: Game, t: Target): string {
   }
 }
 
+const REFUSED: Record<TrainRefusal, string> = {
+  hunger: 'people would go short', late: 'a train that matters more would be late', other: 'another request was agreed', gone: 'it has left', holds: 'nobody is playing there now',
+};
+
+/** The kits this seat sends: one that nobody has sent, one that waits for its fitter, and who gives up a seat for him. */
+function kitAlerts(env: Game, now: number, when: (round: number) => string): { place: string; at: Target; words: string; order: OrderId }[] {
+  const { state, scenario } = env;
+  const own = localRegions(env);
+  const orders = state.orders.filter((o) => o.giver === env.seat && o.terms.kind === 'kit');
+  const lies = state.kits.find((k) => k.status === 'inStore' && own.includes(scenario.sites[k.site]!.region) && !orders.some((o) => o.status === 'running' && !state.kits.some((x) => x.status !== 'inStore' && o.terms.kind === 'kit' && x.site === o.terms.site && x.technique === o.terms.technique)));
+  const open = orders.find((o) => o.status === 'unsettled');
+  // A machine can only go to a building that was begun for one and has none.
+  const wanted = state.works?.projects.some((p) => p.what.kind === 'building' && p.kit === null && scenario.map!.buildingTypes[p.what.type]!.kit !== null
+    && !state.orders.some((o) => o.status === 'running' && o.terms.kind === 'kit' && o.terms.project === p.id));
+  const out = lies && open ? [{ place: `kit:${open.id}`, at: { kind: 'site' as const, site: lies.site }, words: `A kit lies at ${siteName(env, lies.site)}. ${wanted ? 'Choose where it goes' : 'No building is waiting for it yet'}.`, order: open.id }] : [];
+  return [...out, ...orders.flatMap((o) => {
+    const t = o.terms;
+    if (t.kind !== 'kit' || o.status !== 'running' || t.site === null || t.technique === null || t.way !== 'fitter') return [];
+    const { site, technique } = t;
+    const kit = state.kits.find((k) => k.site === site && k.technique === technique);
+    if (kit && kit.status !== 'moving' && kit.status !== 'waitingForCrew') return [];
+    const season = scenario.map?.buildingTypes.find((b) => b.technique === technique)?.stages.at(-1)?.season ?? [];
+    let round = Math.max(now, o.firstRound);
+    while (season.length > 0 && !season.includes(roundOfYear(scenario.length, round))) round += 1;
+    const place = roundOfYear(scenario.length, round) - 1;
+    const seats = scenario.techniques[technique]!.fitting?.seats ?? 0;
+    const trains = scenario.services.filter((s) => s.passengerSeats > 0 && state.services[s.id]!.runs && own.includes(s.from) && s.to === scenario.sites[site]!.region);
+    const riders = (id: number) => state.orders.filter((x) => x.terms.kind === 'travel' && x.giver === env.seat && x.terms.service === id && loadIn(env, x, round - place, place).seats > 0);
+    const full = trains.length > 0 && trains.every((s) => sum(riders(s.id).map((x) => loadIn(env, x, round - place, place).seats)) + seats > s.passengerSeats);
+    const stays = full ? riders(trains[0]!.id).at(-1) : undefined;
+    const waits = kit?.status === 'waitingForCrew' ? `The kit at ${siteName(env, site)} waits for its fitter. It can be fitted ${when(round)}.` : '';
+    const gives = stays ? `The kit's fitter takes the seat of "${stays.title}" ${when(round)}.` : '';
+    return waits || gives ? [{ place: `fitter:${o.id}`, at: { kind: 'site' as const, site }, words: [waits, gives].filter(Boolean).join(' '), order: o.id }] : [];
+  })];
+}
+
 /** Ranked, at most eight, each with a key that lasts as long as its trouble. */
 export function alertsOf(env: Game): Alarm[] {
   const { state, scenario } = env;
@@ -103,6 +140,9 @@ export function alertsOf(env: Game): Alarm[] {
     return r.kind === 'crew' && r.skill !== null ? scenario.skills.flatMap((x) => (x.id === r.skill && x.good !== null ? [x.good] : [])) : [];
   };
   const at = (round: number): string => (round === now ? 'now' : `in ${yearOf(scenario.length, round) === yearOf(scenario.length, now) ? `round ${roman(roundOfYear(scenario.length, round))}` : roundName(scenario.length, round)}`);
+
+  /** Whether a load of this seat's own is still to go this year. */
+  const sends = (o: OrderState): boolean => o.giver === env.seat && left.some((i) => loadIn(env, o, start, i).slots > 0);
 
   for (const b of state.bands) if (b.status !== 'dissolved') {
     add({ kind: 'band', place: b.id, at: { kind: 'band', band: b.id }, urgency: 'now', own: own.includes(b.region), words: b.holds === null ? `${b.name} are armed` : `${b.name} are blocking the line` });
@@ -148,7 +188,7 @@ export function alertsOf(env: Game): Alarm[] {
       });
     }
     for (const b of works.buildings) if (b.idle === 'noCrew' || b.idle === 'noInputs') {
-      add({ kind: 'idle', place: `building:${b.id}`, at: { kind: 'building', building: b.id }, urgency: 'soon', own: own.includes(scenario.sites[b.site]!.region), words: `${standingName(env, b.id)} is idle: ${b.idle === 'noCrew' ? 'no crew is assigned to it' : 'the goods it works with have not come'}` });
+      add({ kind: 'idle', place: `building:${b.id}`, at: { kind: 'building', building: b.id }, urgency: 'soon', own: own.includes(scenario.sites[b.site]!.region), words: `${standingName(env, b.id)} is idle: ${b.idle !== 'noCrew' ? 'the goods it works with have not come' : own.includes(scenario.sites[b.site]!.region) ? 'it has no crew. Assign shifts to it under Tables, Weeks' : 'no crew is assigned to it'}` });
     }
     for (const region of scenario.regions) {
       const l = loadingAt(env, region.id, start);
@@ -159,7 +199,7 @@ export function alertsOf(env: Game): Alarm[] {
       const site = scenario.seats.find((s) => s.regions.includes(region.id))?.firstSite;
       add({
         kind: 'full', place: `ground:${l.ground}`, at: site !== undefined && scenario.sites[site]!.region === region.id ? { kind: 'site', site } : { kind: 'region', region: region.id },
-        urgency: 'now', own: own.includes(region.id), goods: from('freightSlots'), card: { kind: 'loading', ground: l.ground },
+        urgency: 'now', own: own.includes(region.id) || state.orders.some((o) => sends(o) && o.terms.kind === 'delivery' && (o.terms.from === region.id || o.terms.to === region.id)), goods: from('freightSlots'), card: { kind: 'loading', ground: l.ground },
         under: underWay(env, l.ground),
         words: `${cap(count(total))} loads are scheduled. ${cap(count(can))} can ${l.out ? 'leave' : 'be handled'}.`,
       });
@@ -186,6 +226,15 @@ export function alertsOf(env: Game): Alarm[] {
       own: scenario.services.some((s) => (own.includes(s.from) || own.includes(s.to)) && (state.services[s.id]!.route ?? s.route).includes(p.id)),
       words: `${fig(freight ? b.slots : b.seats)} ${freight ? 'loads' : 'seats'} booked ${at(start + i)}${tight && freight ? ` between ${stretchName(env, tight.stretch)}` : ` on ${p.name}`}. ${fig(freight ? b.openSlots : b.openSeats)} can pass.`,
     });
+  }
+  // More of one's own on a train than it takes: the rest stays behind, round after round.
+  for (const def of scenario.services) if (state.services[def.id]!.runs && state.orders.some((o) => serviceOf(o) === def.id && sends(o))) {
+    const on = left.map((i) => ({ i, n: sum(state.orders.map((o) => (serviceOf(o) === def.id ? loadIn(env, o, start, i).slots : fx(0)))) })).find((x) => x.n > def.freightSlots);
+    if (on) add({ kind: 'full', place: `service:${def.id}`, at: { kind: 'service', service: def.id }, urgency: on.i === inYear ? 'now' : 'soon', own: true, goods: from('freightSlots'), words: `${cap(count(on.n))} loads are booked on ${theTrain(env, def.id)} ${at(start + on.i)}. It takes ${count(def.freightSlots)}.` });
+  }
+  kitAlerts(env, now, at).forEach((x) => add({ ...x, kind: 'idle', urgency: 'now', own: true, card: { kind: 'order', order: x.order } }));
+  for (const s of state.services) for (const a of s.asks ?? []) if (a.answer === 'refused' && a.seat === env.seat) {
+    add({ kind: 'asked', place: `answer:${s.id}`, at: { kind: 'service', service: s.id }, urgency: 'now', own: true, words: `${seatName(env, scenario.timetable ?? null)} refuses to change ${theTrain(env, s.id)}${a.why ? `: ${REFUSED[a.why]}` : ''}` });
   }
   // What the keeper of the timetable is asked, at the train it is about.
   if (env.seat !== null && scenario.timetable === env.seat) for (const s of state.services) for (const a of s.asks ?? []) if (a.answer === undefined) {

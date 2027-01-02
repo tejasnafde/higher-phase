@@ -19,10 +19,12 @@ import { BUILDING, GOOD, GROUND, GROUP, grainLine as s, LINE_WORK, SEAT, SITE } 
 export type Person = (sim: Sim) => Step[];
 
 /** One person and three bots, or four bots when nobody is named. */
-export function game(seed: number, seat: SeatId | null, ...people: Person[]): { sim: Sim; events: SimEvent[] } {
+export const game = (seed: number, seat: SeatId | null, ...people: Person[]) => gameUntil(Infinity, seed, seat, ...people);
+/** The same, but only until a round opens for planning. */
+export function gameUntil(round: number, seed: number, seat: SeatId | null, ...people: Person[]): { sim: Sim; events: SimEvent[] } {
   const sim = createSim(s, seed);
   const events = sim.step(s.seats.filter((x) => x.id !== seat).map((x): Command => ({ seat: SEAT.plain, round: 0, type: 'setControl', target: x.id, control: 'bot' })));
-  for (let i = 0; i < 2000 && sim.state.clock.phase !== 'ended'; i += 1) {
+  for (let i = 0; i < 2000 && sim.state.clock.phase !== 'ended' && (sim.state.clock.round < round || sim.state.clock.phase === 'congress'); i += 1) {
     if (seat === null) { events.push(...sim.step([])); continue; }
     let said = 0;
     const { stage } = sim.state.clock;

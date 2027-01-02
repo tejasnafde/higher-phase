@@ -168,7 +168,13 @@ describe('what a finished building does', () => {
     g.round();
     expect(cap(g, SITE.harbourHomes, PROCESS.canteen)).toBe(fx(2));
     expect(g.w.planned.runs.find((r) => r.site === SITE.harbourHomes && r.process === PROCESS.canteen)?.byRound).toEqual([fx(2), fx(2), fx(2), fx(2)]);
-    // Nobody staffs it: it stands idle, and says so.
+    // The council staffs it by itself.
+    g.round();
+    expect(g.works.buildings.at(-1)?.idle).toBeNull();
+    // Nobody staffs it where the weeks are set by hand: it stands idle, and says so.
+    for (const { id: group } of grainLine.groups.filter((x) => x.region === grainLine.seats[H]!.regions[0])) {
+      expect(g.act(H, { type: 'setRota', group, week: g.w.groups[group]!.week.filter((l) => l.site !== SITE.harbourHomes) })).toBeNull();
+    }
     g.round();
     expect(g.works.buildings.at(-1)?.idle).toBe('noCrew');
   });

@@ -1,7 +1,7 @@
 // Practice: the acts a plan is made of. A draft on the desk and an adopted plan
 // run through the same function, so a preview and an adoption cannot differ.
 import { isBuildAct, type PlanningAct, type RefusalReason } from '../shared/commands';
-import type { SeatId, ServiceId } from '../shared/ids';
+import type { GroupId, RegionId, SeatId, ServiceId } from '../shared/ids';
 import { id, type OrderId } from '../shared/ids';
 import type { OrderState, ServiceState, TrainAsk, TrainWish } from '../shared/state';
 import type { OrderTerms, RotaLine } from '../shared/terms';
@@ -11,6 +11,7 @@ import { homeOwed, isOpenBuilding, needsBuilding, projectOf, railGangs, typeOf }
 import { textOf } from './codec';
 import { bindsAll, checkCut, checkKit, checkTerms, isAmount, isRound, isText, known, oneOf, refused } from './check';
 import { setWeek, useTechnique } from './close';
+import { staffRegion } from './rota';
 import { gone, hasWindowPassed, loadedOn } from './trains';
 
 /** Whether new terms ask more of the giver than the old. */
@@ -24,6 +25,8 @@ export function raises(old: OrderTerms | null, next: OrderTerms): boolean {
   if (old.kind === 'crewLoan' && next.kind === 'crewLoan') return old.group !== next.group || old.to !== next.to || old.skill !== next.skill || next.crews > old.crews;
   return textOf(old) !== textOf(next);
 }
+
+const sameDelivery = (a: OrderTerms, b: OrderTerms): boolean => a.kind === 'delivery' && b.kind === 'delivery' && a.good === b.good && a.from === b.from && a.to === b.to && a.service === b.service;
 
 const putAsks = (row: ServiceState, asks: TrainAsk[]): void => {
   if (asks.length > 0) row.asks = asks.sort((a, b) => a.seat - b.seat); else delete row.asks;
@@ -49,6 +52,20 @@ function changed(c: Ctx, o: OrderState, seat: SeatId): void {
   o.signedBy = [];
   c.ev.push({ type: 'orderChanged', order: o.id, by: seat });
   minute(c, seat, { kind: 'orderChanged', order: o.id });
+}
+
+/** Why a week is longer than it may be, or null. */
+export function tooLong(c: Ctx, group: GroupId, week: readonly RotaLine[]): RefusalReason | null {
+  const { crews } = at(c.s.groups, group);
+  const { workingDay } = c.w.commonRules;
+  for (const sex of ['women', 'men'] as const) {
+    const all = week.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0);
+    const paid = week.reduce((n, l) => n + (l.sex === sex && l.kind === 'assigned' ? l.shifts : 0), 0);
+    // A week has 168 hours.
+    if (all * c.s.rules.shiftHours > 168 * ONE * crews[sex]) return 'badAmount';
+    if (workingDay !== null && paid * ONE > workingDay * crews[sex]) return 'limitReached';
+  }
+  return null;
 }
 
 /** Writes a new week, if it keeps to the working day and does not make housework or care vanish. */
@@ -79,13 +96,8 @@ export function setRota(c: Ctx, seat: SeatId, a: Extract<PlanningAct, { type: 's
     // On a map a building nearby takes some of it over, and only that much may leave the week.
     if (homeOwed(c, (g) => (g === a.group ? week : at(w.groups, g).week), a.group, false, def.region).some((x) => x.group === a.group)) return 'badAmount';
   } else if (total(week, 'household') < total(def.week, 'household') || total(week, 'care') < total(def.week, 'care')) return 'badAmount';
-  for (const sex of ['women', 'men'] as const) {
-    const all = week.reduce((n, l) => n + (l.sex === sex ? l.shifts : 0), 0);
-    const paid = week.reduce((n, l) => n + (l.sex === sex && l.kind === 'assigned' ? l.shifts : 0), 0);
-    // A week has 168 hours.
-    if (all * s.rules.shiftHours > 168 * ONE * def.crews[sex]) return 'badAmount';
-    if (w.commonRules.workingDay !== null && paid * ONE > w.commonRules.workingDay * def.crews[sex]) return 'limitReached';
-  }
+  const long = tooLong(c, a.group, week);
+  if (long) return long;
   const before = longestWeek(w);
   setWeek(c, a.group, week);
   const after = longestWeek(w);
@@ -95,10 +107,16 @@ export function setRota(c: Ctx, seat: SeatId, a: Extract<PlanningAct, { type: 's
   return null;
 }
 
+/** After a choice that changes the work of a region. A bot sees to its weeks itself. */
+export function restaff(c: Ctx, region: RegionId): void {
+  if (c.w.works && at(c.w.seats, at(c.w.regions, region).seat).control !== 'bot') staffRegion(c, region);
+}
+
 /** Works one planning act. It is refused before anything has changed. */
 export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReason | null {
   const { s, w } = c;
-  if (w.clock.phase === 'congress') return 'wrongPhase';
+  // A sitting stops the plan, but the timetable's keeper can still be asked, and answers.
+  if (w.clock.phase === 'congress' && a.type !== 'askForTrain' && a.type !== 'answerTrain') return 'wrongPhase';
   const own = (region: number) => leads(w, seat, region as never);
   switch (a.type) {
     case 'setFinalUse': case 'setFloor': {
@@ -158,6 +176,7 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       if (!recipe || !row) return 'notPossible';
       if (a.byRound.length !== s.length.roundsPerYear || !a.byRound.every((n) => isAmount(n) && n <= recipe.cap)) return 'badAmount';
       row.byRound = a.byRound.map((n) => F(n + 0));
+      restaff(c, at(s.sites, a.site).region);
       // A reason goes with the choice it was given for.
       delete row.why;
       return null;
@@ -171,7 +190,13 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       spare[a.to] = a.amount;
       return null;
     }
-    case 'setRota': return setRota(c, seat, a);
+    case 'setRota': {
+      const no = setRota(c, seat, a);
+      if (no) return no;
+      const g = at(w.groups, a.group);
+      if (w.works && at(w.seats, seat).control === 'player') g.byHand = true; else delete g.byHand;
+      return null;
+    }
     case 'train': {
       if (!known(s.groups, a.group) || !known(s.skills, a.skill) || !known(s.sites, a.site)) return 'unknownId';
       const def = at(s.groups, a.group);
@@ -214,6 +239,16 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       if (w.orders.filter((o) => o.status !== 'ended').length >= 200) return 'limitReached';
       const terms = checkTerms(c, seat, a.terms, null);
       if (refused(terms)) return terms;
+      // The same offer made again changes the one that stands, in the rounds it names.
+      const old = w.works && terms.kind === 'delivery' && a.lastRound === null && a.firstRound === w.clock.round ? w.orders.find((o) => o.status === 'running' && o.basis === 'voluntary'
+        && o.claim === null && o.lastRound === null && o.giver === seat && o.recipient === a.recipient && o.title === a.title && sameDelivery(o.terms, terms)) : undefined;
+      if (old?.terms.kind === 'delivery' && terms.kind === 'delivery') {
+        const { byRound } = terms;
+        old.terms = { ...terms, byRound: old.terms.byRound.map((n, i) => (at(byRound, i) > 0 ? at(byRound, i) : n)) };
+        changed(c, old, seat);
+        sign(c, old, seat);
+        return null;
+      }
       const order: OrderState = {
         id: id<OrderId>(w.nextIds.order), title: a.title, giver: seat, recipient: a.recipient, terms, basis: 'voluntary', signedBy: [seat],
         firstRound: a.firstRound, lastRound: a.lastRound, status: 'running', claim: null, author: { seat, round: w.clock.round },
@@ -277,6 +312,7 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
         if (route) applyBuild(c, seat, { type: 'setRoute', service: a.service, route });
       }
       asked.answer = a.agree === true ? 'agreed' : 'refused';
+      if (a.agree !== true && oneOf(a.why, 'hunger', 'late', 'other', 'gone', 'holds')) asked.why = a.why;
       c.ev.push({ type: 'trainAsk', service: a.service, seat: a.from, what: asked.answer });
       return null;
     }
@@ -302,6 +338,7 @@ export function applyPlanning(c: Ctx, seat: SeatId, a: PlanningAct): RefusalReas
       const kits = w.kits.filter((k) => k.site === a.site && k.technique === a.technique && k.status === 'inUse').length;
       if (card.kits.kitType !== null && kits < card.kits.count) return 'notPossible';
       useTechnique(c, a.site, a.technique);
+      restaff(c, site.region);
       return null;
     }
     case 'setGovernance': {

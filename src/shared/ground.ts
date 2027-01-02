@@ -131,6 +131,12 @@ function onePlot(scenario: Scenario, ground: GroundId, cells: readonly Cell[]): 
   return first && cells.every((c) => plotAt(scenario, ground, c.x, c.y) === first) ? first : null;
 }
 
+/** Whether a building belongs on the site of a plot. One that waits for a machine needs a site that can take the machine, or it would never be finished. */
+function suits(scenario: Scenario, type: BuildingTypeDef, plot: PlotDef): boolean {
+  const site = scenario.sites[plot.site];
+  return site !== undefined && (type.siteKinds.length === 0 || type.siteKinds.includes(site.kind)) && (type.kit === null || type.technique === null || site.techniques.includes(type.technique));
+}
+
 /** The delegation that leads the region of a site, when it is not this one. */
 function otherSeat(scenario: Scenario, state: WorldState, seat: SeatId, site: SiteId): PlacementReason[] {
   const region = scenario.sites[site]?.region;
@@ -152,8 +158,7 @@ export function checkBuilding(scenario: Scenario, state: WorldState, seat: SeatI
   const plot = onePlot(scenario, ground.id, cells);
   if (!plot) out.push({ kind: 'outsidePlot' });
   else {
-    const kind = scenario.sites[plot.site]?.kind;
-    if (type.siteKinds.length > 0 && (kind === undefined || !type.siteKinds.includes(kind))) out.push({ kind: 'wrongSite', site: plot.site });
+    if (!suits(scenario, type, plot)) out.push({ kind: 'wrongSite', site: plot.site });
     const there = works.buildings.filter((b) => b.type === building && b.site === plot.site).length
       + works.projects.filter((p) => p.what.kind === 'building' && p.what.type === building && p.site === plot.site).length;
     if (type.most > 0 && there >= type.most) out.push({ kind: 'tooMany' });
@@ -162,6 +167,34 @@ export function checkBuilding(scenario: Scenario, state: WorldState, seat: SeatI
   if (state.commonRules.startsSuspended) out.push({ kind: 'startsSuspended' });
   return out;
 }
+
+/** Whether a siding meets the line at one of its ends. */
+const joined = (ground: GroundDef, cells: readonly Cell[]): boolean => [cells[0] as Cell, cells[cells.length - 1] as Cell]
+  .some((e) => STEP.some((s) => terrainAt(ground, e.x + s.x, e.y + s.y) === 'line'));
+
+/** Whether a building could stand somewhere on a ground if nothing else did: its kind of plot is there, and what it must stand beside is there or can be built. */
+export function couldStand(scenario: Scenario, building: BuildingTypeId, ground: GroundId): boolean {
+  const { map } = scenario;
+  const type = map?.buildingTypes[building];
+  const def = map?.grounds[ground];
+  if (!map || !type?.buildable || !def) return false;
+  const nothing = { buildings: [], tracks: [], projects: [] } as unknown as WorksState;
+  const fits = (cells: readonly Cell[], allowed: readonly Terrain[]): PlotDef | null => (cells.every((c) => allowed.includes(terrainAt(def, c.x, c.y) as Terrain)) ? onePlot(scenario, ground, cells) : null);
+  const plots = map.plots.filter((p) => p.ground === ground);
+  const places = <T>(make: (x: number, y: number, turn: 0 | 1) => T): T[] => plots.flatMap((p) => Array.from({ length: p.w * p.d }, (_, i) => [0, 1].map((t) => make(p.x + (i % p.w), p.y + Math.floor(i / p.w), t as 0 | 1))).flat());
+  const sidings = (least: number): Cell[][] => map.lineWorks.filter((w) => w.kind === 'siding').flatMap((w) => places((x, y, turn) => trackCells({ ground, x, y, turn, length: Math.max(w.minCells, least) }))
+    .filter((cells) => fits(cells, w.terrain) && joined(def, cells)));
+  const beside = type.touches.map((rule) => ({ rule, tracks: rule.what === 'track' ? sidings(rule.length) : [] }));
+  return places((x, y, turn) => buildingCells(type, { ground, x, y, turn })).some((cells) => {
+    const plot = fits(cells, type.terrain);
+    if (!plot || !suits(scenario, type, plot)) return false;
+    return beside.every(({ rule, tracks }) => (rule.what === 'track' ? tracks.some((t) => near(cells, t, rule.within) && !near(cells, t, 0))
+      : rule.what === 'building' ? rule.type !== null && couldStand(scenario, rule.type as BuildingTypeId, ground) : touches(scenario, nothing, def, cells, rule)));
+  });
+}
+/** Whether a siding on a ground could ever serve: it loads by itself, or something that could stand there needs one beside it. */
+export const sidingServes = (scenario: Scenario, ground: GroundId): boolean => (scenario.map?.lineWorks ?? []).some((w) => w.kind === 'siding' && w.loading > 0)
+  || (scenario.map?.buildingTypes ?? []).some((t) => t.touches.some((r) => r.what === 'track') && couldStand(scenario, t.id, ground));
 
 /** Why a delegation cannot do a line work here, in a fixed order; an empty list means it can. */
 export function checkLineWork(scenario: Scenario, state: WorldState, seat: SeatId, work: LineWorkId, place: LinePlace): PlacementReason[] {
@@ -180,9 +213,7 @@ export function checkLineWork(scenario: Scenario, state: WorldState, seat: SeatI
     const leader = state.regions[ground.region]?.seat;
     if (leader !== undefined && leader !== seat) out.push({ kind: 'notYourRegion', seat: leader });
     if (!onePlot(scenario, ground.id, cells)) out.push({ kind: 'outsidePlot' });
-    const ends = [cells[0] as Cell, cells[cells.length - 1] as Cell];
-    const joined = ends.some((e) => STEP.some((s) => terrainAt(ground, e.x + s.x, e.y + s.y) === 'line'));
-    if (!joined) out.push({ kind: 'notJoined' });
+    if (!joined(ground, cells)) out.push({ kind: 'notJoined' });
   } else {
     const stretch = scenario.map?.stretches[place.stretch];
     const now = works.stretches[place.stretch];

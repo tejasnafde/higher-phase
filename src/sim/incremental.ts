@@ -293,7 +293,7 @@ function sameSite(a: SiteState, b: SiteState): boolean {
 
 function sameGroup(a: GroupState, b: GroupState): boolean {
   if (a === b) return true;
-  if (a.id !== b.id || a.here !== b.here || a.certificates !== b.certificates || a.goodwill !== b.goodwill
+  if (a.id !== b.id || a.here !== b.here || a.byHand !== b.byHand || a.certificates !== b.certificates || a.goodwill !== b.goodwill
     || a.weekPerCrew.women !== b.weekPerCrew.women || a.weekPerCrew.men !== b.weekPerCrew.men
     || a.freeTime.women !== b.freeTime.women || a.freeTime.men !== b.freeTime.men) return false;
   if (a.week.length !== b.week.length) return false;

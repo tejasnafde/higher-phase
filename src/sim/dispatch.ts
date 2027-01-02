@@ -3,7 +3,7 @@
 // answers every ask in the round it is put. The others ask a person who keeps it.
 import type { PathId, RegionId, ServiceId } from '../shared/ids';
 import type { Scenario } from '../shared/scenario';
-import type { TrainAsk, TrainWish } from '../shared/state';
+import type { TrainAsk, TrainRefusal, TrainWish } from '../shared/state';
 import { at, ONE, routeOf } from './base';
 import { mapOf } from './buildings';
 import { textOf } from './codec';
@@ -85,25 +85,27 @@ export function answerTrains(d: Desk): void {
     const late = lateTrains(d.c);
     // A wish says how the whole service would run, so another one would undo what was agreed.
     const agreed = asksOf(d, service).find((a) => a.answer === 'agreed');
+    const no = new Map<number, TrainRefusal>();
+    const refuse = (a: TrainAsk, why: TrainRefusal) => { no.set(a.seat, why); return []; };
     const seen = open.flatMap((a) => {
       const trial = new Desk(d.w, s, d.seat);
-      if (agreed && textOf(agreed.wish) !== textOf(a.wish)) return [];
-      if (!trial.plan({ type: 'answerTrain', service, from: a.seat, agree: true })) return [];
+      if (agreed && textOf(agreed.wish) !== textOf(a.wish)) return refuse(a, 'other');
+      if (!trial.plan({ type: 'answerTrain', service, from: a.seat, agree: true })) return refuse(a, 'gone');
       const missed = hunger(trial.replay());
       const then = lateTrains(trial.c);
       const worse = then.some((x) => x !== service && !late.includes(x) && weightOf(d, x) > weightOf(d, service));
-      return by(missed, before) <= 0 && !worse ? [{ wish: textOf(a.wish), cost: [...missed, then.length, a.seat] }] : [];
+      return by(missed, before) > 0 ? refuse(a, 'hunger') : worse ? refuse(a, 'late') : [{ wish: textOf(a.wish), cost: [...missed, then.length, a.seat] }];
     }).sort((a, b) => by(a.cost, b.cost));
     for (const a of open) {
       const agree = textOf(a.wish) === seen[0]?.wish;
-      if (!d.plan({ type: 'answerTrain', service, from: a.seat, agree }) && agree) d.plan({ type: 'answerTrain', service, from: a.seat, agree: false });
+      if (!d.plan({ type: 'answerTrain', service, from: a.seat, agree, ...(agree ? {} : { why: no.get(a.seat) ?? 'other' }) }) && agree) d.plan({ type: 'answerTrain', service, from: a.seat, agree: false, why: 'gone' });
     }
   }
 }
 /** A bot that only holds a seat changes nothing, and says so. */
 export function refuseTrains(d: Desk): void {
   if (d.s.timetable !== d.seat) return;
-  for (const { id: service } of d.s.services) for (const a of asksOf(d, service)) if (a.answer === undefined) d.plan({ type: 'answerTrain', service, from: a.seat, agree: false });
+  for (const { id: service } of d.s.services) for (const a of asksOf(d, service)) if (a.answer === undefined) d.plan({ type: 'answerTrain', service, from: a.seat, agree: false, why: 'holds' });
 }
 
 /** Asks a person who keeps the timetable to send a train that carries something of ours another way, when that would clearly feed more people. */

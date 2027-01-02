@@ -4,7 +4,7 @@
 // simulation agree.
 import type { PlanningAct, PlanningCommand } from '../shared/commands';
 import { fx, mul, sub, sum, type Fixed } from '../shared/fixed';
-import { buildingCells, checkBuilding, checkLineWork, plotAt, stretchSlots, terrainAt, tightestStretch, trackCells, validSpots } from '../shared/ground';
+import { buildingCells, checkBuilding, checkLineWork, couldStand, plotAt, sidingServes, stretchSlots, terrainAt, tightestStretch, trackCells, validSpots } from '../shared/ground';
 import type { BuildingTypeId, GoodId, GroundId, GroupId, LineWorkId, PlotId, ProjectId, RegionId, SeatId, SkillId, StretchId } from '../shared/ids';
 import type { Sex } from '../shared/terms';
 import type { MapMode, ScreenPoint, Target } from '../shared/view';
@@ -266,6 +266,14 @@ export function firstReason(env: Game, m: Model, ground: GroundId | null, reason
   return step?.words ?? placementLine(env, r, ground === null ? [] : under(env, ground, r), ground ?? undefined);
 }
 
+/** Whether this seat can ever build something that stands under an entry of the menu. */
+export const leadsSomewhere = (env: Game, m: Model, menu: Menu): boolean => kept(env, m, `leads:${menu}`, () => {
+  const { buildingTypes, grounds } = mapOf(env);
+  const own = grounds.filter((g) => localRegions(env).includes(g.region));
+  return buildingTypes.some((t) => t.menu === menu && own.some((g) => couldStand(env.scenario, t.id, g.id)))
+    || (menu === 'rail' && (ownStretches(env).length > 0 || own.some((g) => sidingServes(env.scenario, g.id))));
+});
+
 /** What stands under an entry of the menu, or everything: what fits the plot, or the district, first. */
 export function buildRows(env: Game, m: Model, menu: Menu | null, plot: PlotId | null, ground: GroundId): BuildRow[] {
   return kept(env, m, `rows:${menu}:${plot}:${ground}`, () => {
@@ -274,6 +282,7 @@ export function buildRows(env: Game, m: Model, menu: Menu | null, plot: PlotId |
     const rows: BuildRow[] = [];
     if (menu === null || menu === 'rail') for (const w of lineWorks) {
       if (w.kind !== 'siding' && p) continue;
+      if (w.kind === 'siding' && !sidingServes(env.scenario, p?.ground ?? ground)) continue;
       // Nothing is broken: there is nothing to repair.
       const broken = damaged(env, w.id);
       if (w.kind === 'repair' && broken.length === 0) continue;
