@@ -6,6 +6,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import { _electron } from 'playwright-core';
 
 const takesScreen = process.argv.includes('--full-screen');
@@ -18,6 +19,11 @@ let failed = 0;
 function report(name, ok, detail = '') {
   if (!ok) failed += 1;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `: ${detail}`}`);
+}
+/** One file out of a zip of ours (report.mjs). */
+function unpack(zip, name) {
+  const at = zip.indexOf(name) - 30;
+  return inflateRawSync(zip.subarray(at + 30 + zip.readUInt16LE(at + 26), at + 30 + zip.readUInt16LE(at + 26) + zip.readUInt32LE(at + 18))).toString('utf8');
 }
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -105,6 +111,11 @@ try {
   const inside = zip ? readFileSync(path.join(profile, zip)).toString('latin1') : '';
   report('F8 saves the log, a report and a picture', ['report.json', 'higher-phase.log', 'screenshot.png'].every((f) => inside.includes(f)), zip);
 
+  const first = JSON.parse(unpack(readFileSync(path.join(profile, zip)), 'report.json'));
+  const { frames, worker, roundTrips, card } = first.monitor?.figures ?? {};
+  report('the report says where the time goes', ['frame', 'picture', 'session', 'screens', 'map', 'sound'].every((n) => frames?.some((l) => l.name === n && l.count > 0)) && worker?.some((l) => l.name === 'play') && roundTrips?.some((l) => l.name === 'turn'), JSON.stringify({ frame: frames?.[0], card, play: worker?.find((l) => l.name === 'play') }));
+  report('it knows the game, the memory and the processes', Number.isInteger(first.monitor?.game?.seed) && first.monitor.machine.heapMB > 0 && first.processes.some((p) => p.memoryMB > 0), JSON.stringify(first.processes));
+
   report('no failed requests', bad.length === 0, bad.slice(0, 5).join(' ; '));
   const outside = asked.filter((u) => !/^(app|blob|data):/.test(u));
   report('nothing from the network', outside.length === 0, outside.join(', '));
@@ -112,6 +123,20 @@ try {
   const errors = log.split('\n').filter((l) => /Page (error|warning)|missing file|context lost|stopped|Shell error|did not start/.test(l));
   report('no errors in the log', errors.length === 0, errors.slice(0, 5).join(' ; '));
   report('the log names the card, the first frame and the map', ['Graphics card in use', 'First frame', 'Loaded', 'Map shown', 'Frames on the map'].every((w) => log.includes(w)));
+
+  // Broken on purpose, after the log was read. In the worker by a promise: an error thrown there ends the game, and it goes on below.
+  await page.evaluate(() => void setTimeout(() => { throw new Error('forced on the page, wss://192.168.1.7:8787/higher-phase/room/KX7M2Q?token=abc'); }));
+  await page.workers().find((w) => !/audio|sound/.test(w.url()) && /worker/.test(w.url())).evaluate(() => void Promise.reject(new Error('forced in the worker, /Users/somebody/Secret Plans/a.ts')));
+  await wait(2000);
+  await key('F8');
+  await wait(4000);
+  const second = readdirSync(profile).filter((f) => f.endsWith('.zip')).sort().at(-1);
+  const packed = readFileSync(path.join(profile, second));
+  const { faults } = JSON.parse(unpack(packed, 'report.json')).monitor;
+  report('an error on the page and one in the worker are in the report', ['page', 'worker'].every((w) => faults.some((f) => f.where === w && f.message.includes('forced') && f.stack !== '' && f.turn >= 0 && f.figures.frames.length > 0)), JSON.stringify(faults.map((f) => [f.where, f.message, f.round, f.turn])));
+  const told = unpack(packed, 'report.json') + unpack(packed, 'higher-phase.log');
+  const leaked = ['192.168', 'KX7M2Q', 'somebody', 'Secret', 'token', tmpdir()].filter((w) => told.includes(w));
+  report('no address, room or folder is in it', leaked.length === 0, leaked.join(', '));
 
   await page.click('[data-f="menu"]');
   await wait(500);

@@ -6,6 +6,7 @@ files:
   - main.mjs
   - preload.cjs
   - report.mjs
+  - clean.mjs
   - updater.mjs
   - build-info.json
   - from: ../dist

@@ -1,0 +1,10 @@
+/* The night bar's ground and letters (docs/UI.md). The pointer goes through it, so that it never stands in the way. */
+.monitor { position: fixed; z-index: 9; top: 76px; right: 12px; width: 318px; box-sizing: border-box; padding: 8px 12px; background: #11161c; color: #e6e5dc; font: 400 16px/1.2 'PT Sans Narrow', 'Arial Narrow', sans-serif; font-variant-numeric: tabular-nums lining-nums; pointer-events: none; user-select: none; }
+.monitor table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 6px; }
+.monitor th, .monitor td { padding: 0; text-align: right; font-weight: 400; white-space: nowrap; }
+.monitor th { color: #a6aaa8; border-bottom: 1px solid #43484c; }
+.monitor th:first-child, .monitor td:first-child { width: 48%; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.monitor th:first-child { color: #e6e5dc; font-weight: 700; }
+.monitor p { margin: 2px 0; overflow-wrap: anywhere; }
+.monitor .bad { border-left: 4px solid #a3121a; padding-left: 6px; }
+.monitor .foot { color: #a6aaa8; margin-top: 6px; }

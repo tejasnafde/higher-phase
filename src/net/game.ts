@@ -11,12 +11,27 @@ import { type CreateEngine, type Engine, playHere, type TurnInput, type TurnResu
 import { fromBase64, toBase64 } from './bytes';
 import { isSaveFile } from './messages';
 
+/** Told what passes between peers, for the monitor (src/monitor). Nothing here reads anything back from it. A seat is null for who only watches. */
+export interface NetWatch {
+  /** The host has sent this turn, or a guest its commands for it. */
+  sent(turn: number): void;
+  /** What was sent for this turn has been answered. */
+  answered(seat: SeatId | null, turn: number): void;
+  /** So many turns lie between the host and the guest. */
+  behind(seat: SeatId | null, turns: number): void;
+  /** Two worlds are not the same after this turn. `tables` is for an engine that has a hash for each. */
+  differ(split: { turn: number; seat: SeatId | null; here: number | null; there: number | null; tables?: { table: string; here: number; there: number | null }[] }): void;
+  /** Names, room codes and addresses, which may not be in a report. */
+  hide(words: readonly string[]): void;
+}
+
 /** What a game needs from outside. */
 export interface GameDeps {
   createSim: CreateSim;
   findScenario: FindScenario;
   /** Where turns are played. Left out, they are played at once, in this thread. */
   engine?: CreateEngine | undefined;
+  watch?: NetWatch | undefined;
 }
 
 /** A turn that has been played. */

@@ -162,7 +162,8 @@ The room server's address comes from the repository variable `VITE_SIGNAL_URL`.
   the map, frame times every 10 s, errors, crashes, sleep. Folder names, and
   with them the user's name, are taken out. The log is not sent
   anywhere. The shell's only request is the one for updates.
-- **F8** saves the logs, `report.json` and a picture as one zip on the desktop.
+- **F8** saves the logs, `report.json` and a picture as one zip on the desktop. The picture is left out when names
+  could be in it. "How to read a report" in `docs/ARCHITECTURE.md` says what is where. `clean.mjs` takes names, rooms, addresses and folders out.
 - **Icon:** `node desktop/icon.mjs` draws it.
 - **Signature:** on Windows none. On macOS a release is signed and notarized
   (above), and any other build gets an ad-hoc one, because Apple silicon refuses

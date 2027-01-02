@@ -48,8 +48,8 @@ export type FromHost =
   /** Also sent as a sign of life while the game waits. */
   | { t: 'wait'; seats: SeatId[] }
   | { t: 'members'; members: Member[] }
-  /** Your hash after n turns is wrong: ask for the game. */
-  | { t: 'desync'; n: number }
+  /** Your hash after n turns is wrong, the host's is h: ask for the game. */
+  | { t: 'desync'; n: number; h?: number }
   | { t: 'refuse'; problem: SessionProblem; version?: string }
   | { t: 'bye' };
 
@@ -110,7 +110,7 @@ const fromHost = tagged<FromHost, 't'>('t', {
   turn: { n: count, c: list(command, 100_000), b: bots },
   wait: { seats },
   members: { members },
-  desync: { n: count },
+  desync: { n: count, h: optional(count) },
   refuse: {
     problem: word<SessionProblem>({
       roomNotFound: true, roomFull: true, cannotConnect: true, signallingDown: true, versionDiffers: true,
