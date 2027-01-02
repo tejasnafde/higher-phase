@@ -167,7 +167,7 @@ export class City {
     }
     for (const [k, [d, l]] of seen.entries()) {
       if (k % 6 === 5) yield;
-      const { stands } = l.tile, close = Math.max(1, d - l.round), cut = BANDS.findLastIndex((_, k) => k === 0 || (BANDS[k - 1]! / close) * px >= this.least), clear = l.bands[cut]!;
+      const { stands } = l.tile, close = Math.max(1, d - l.round), cut = BANDS.slice(0, -1).filter((b) => (b / close) * px >= this.least).length, clear = l.bands[cut]!;
       if ((l.most / close) * px < this.fine) {
         // Far off: the small ones are left out first.
         const share = low ? Math.min(1, Math.max(0.1, 420 / d)) : Math.min(1, Math.max(0.24, 1.2 - (d / reach) * 1.05)), part = l.far.subarray(0, Math.min(clear, Math.ceil((l.far.length / ONE) * share)) * ONE);
