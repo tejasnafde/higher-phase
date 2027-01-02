@@ -1,6 +1,6 @@
 // The map of the four places, without a GPU: where things lie, what the hand says, and that it says the same as the engine.
 import { describe, expect, it } from 'vitest';
-import { figuresFor, Network } from '../../src/render/place/travel';
+import { figuresFor, longest, Network, SIGN_OF, stretches } from '../../src/render/place/travel';
 import { levelled, outsideOf } from '../../src/render/place/yards';
 import { catalogue, createCampaign, grainForMumbai, type Act, type Campaign, type Part } from '../../src/engine/index';
 import { KINDS } from '../../src/engine/data';
@@ -201,18 +201,35 @@ describe('placing', () => {
     const sim = opened();
     for (const at of Object.values(NAMES)) { const net = new Network(sim.state.quarters(at), sim.state.lines(at)); for (const [e, n] of [[70, 90], [100, 60], [20, 30], [140, 110]] as const) expect(net.to(e, n).map((l) => ({ quarter: l.quarter, minutes: l.minutes }))).toEqual(sim.state.rings(at, e, n)); }
   });
-  it('goes from home to work over the lines there are', () => {
-    const sim = opened(), net = new Network(sim.state.quarters('Mumbai'), sim.state.lines('Mumbai')), q = sim.state.quarters('Mumbai'), way = net.between(q[0]!.q, q.at(-1)!.q);
-    expect(way[0]!.from).toBe(q[0]!.q); expect(way.at(-1)!.to).toBe(q.at(-1)!.q);
-    way.slice(1).forEach((l, i) => expect(l.from).toBe(way[i]!.to));
-    for (const l of way) if (l.by !== 'foot') expect(sim.state.lines('Mumbai').some((x) => (x.from === l.from && x.to === l.to) || (x.from === l.to && x.to === l.from))).toBe(true);
-  });
   it('leads every way to the spot, and fills ten figures or leaves them empty', () => {
     const sim = opened(), q = sim.state.quarters('Faridabad'), net = new Network(q, sim.state.lines('Faridabad')), people = new Map(q.map((x) => [x.q, x.people])), town = net.to(75, 107);
     for (const from of town) { let l = from, steps = 0; while (l.next !== null && steps < 30) { const k = town.find((x) => x.quarter === l.next)!; expect(k.minutes).toBeLessThanOrEqual(l.minutes); l = k; steps += 1; } expect(l.next).toBe(null); }
     const near = figuresFor(1200, town, people), none = figuresFor(1200, town.map((l) => ({ ...l, minutes: 200 })), people);
     expect(near.reduce((a, b) => a + b, 0)).toBe(10); expect(near[3]).toBe(0); expect(near[0]).toBeGreaterThan(5);
     expect(none).toEqual([0, 0, 0, 10]);
+  });
+});
+
+describe('where those live who travel long', () => {
+  it('draws the largest journey over the mark from each home, and no others', () => {
+    const { flows } = opened().state.travel('Mumbai'), out = longest(flows);
+    expect(out.length).toBeGreaterThan(2); expect(out.length).toBeLessThanOrEqual(6);
+    expect(new Set(out.map((f) => f.home)).size).toBe(out.length);
+    for (const f of out) { expect(f.overMark && f.home !== f.work).toBe(true); expect(Math.max(...flows.filter((x) => x.home === f.home && x.overMark && x.work !== x.home).map((x) => x.people))).toBe(f.people); }
+    expect([...out].sort((a, b) => b.people - a.people)).toEqual(out);
+  });
+  it('draws each journey by the lines the engine names, without a gap, by the means it names', () => {
+    const { state } = opened();
+    for (const at of ['Mumbai', 'Faridabad']) {
+      const lines = state.lines(at), quarters = state.quarters(at);
+      for (const f of state.travel(at).flows.filter((x) => x.home !== x.work)) {
+        const way = stretches(f, lines, quarters);
+        expect(way[0]!.from).toBe(f.home); expect(way.at(-1)!.to).toBe(f.work);
+        way.slice(1).forEach((w, i) => expect(w.from).toBe(way[i]!.to));
+        expect(way.filter((w) => w.by !== 'foot').length).toBe(f.lines.length);
+        expect(way.some((w) => w.by === SIGN_OF[f.mode])).toBe(true);
+      }
+    }
   });
 });
 

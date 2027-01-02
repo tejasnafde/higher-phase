@@ -20,6 +20,7 @@ struct Spot {
   float people;   // on a hectare of town, from the counts of the quarters
   float core;     // metres to the middle of the nearest quarter; outside the places a guess from how much is built
   float hood;     // from nought to one and the same for blocks that lie together, a kilometre or two
+  float ward;     // from nought to one and the same for the ten or so blocks of a ward, which were built together
   float seed;     // from nought to one, its own for every block
   float other;    // and another
 };`;
@@ -45,17 +46,17 @@ export const PLAIN: Kit = {
   lists: LISTED, fittings: FITTINGS, ground: two((n) => GROUND[n]), tint: two((n) => TINTS[n] ?? [1, 1, 1]),
   choose: /* glsl */ `
 int standsHere(Spot s) {
-  float crowd = s.people * uTowns.w, a = s.seed, b = s.other;
+  float crowd = s.people * uTowns.w, a = s.seed, b = s.other, w = b < 0.14 ? a : s.ward;
   if (crowd > 45.0 && fract(a * 31.7) + (s.hood - 0.5) * 0.25 > 0.975) return -1;
   int t;
   if (crowd < 26.0) t = ${at('village')};
-  else if (s.hood + a * 0.16 < uTowns.z) t = ${at('sheds')};
-  else if (s.hood + a * 0.16 > 1.0 - uTowns.x) t = ${at('lanes')};
-  else if (crowd < 95.0) t = a < 0.8 ? ${at('sector')} : ${at('slabs')};
-  else if (a < uTowns.y) t = ${at('towers')};
-  else if (crowd < 260.0) t = b < 0.45 ? ${at('sector')} : b < 0.8 ? ${at('slabs')} : ${at('courts')};
-  else if (crowd < 520.0) t = b < 0.5 ? ${at('courts')} : b < 0.75 ? ${at('slabs')} : ${at('centre')};
-  else t = b < 0.55 ? ${at('courts')} : ${at('centre')};
+  else if (s.hood + w * 0.16 < uTowns.z) t = ${at('sheds')};
+  else if (s.hood + w * 0.16 > 1.0 - uTowns.x) t = ${at('lanes')};
+  else if (crowd < 95.0) t = w < 0.8 ? ${at('sector')} : ${at('slabs')};
+  else if (fract(w * 7.3) < uTowns.y) t = ${at('towers')};
+  else if (crowd < 260.0) t = w < 0.45 ? ${at('sector')} : w < 0.8 ? ${at('slabs')} : ${at('courts')};
+  else if (crowd < 520.0) t = w < 0.5 ? ${at('courts')} : w < 0.75 ? ${at('slabs')} : ${at('centre')};
+  else t = w < 0.55 ? ${at('courts')} : ${at('centre')};
   return t * 2 + int(b * 97.0) % 2;
 }`,
 };

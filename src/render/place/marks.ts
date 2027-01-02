@@ -1,12 +1,39 @@
 // The marks of travel: at each quarter how they come and in how many minutes, small signs that move along the ways, and at the
 // building ten figures for the hands it needs. All in the points of the picture, from one sheet of signs, in one draw.
 import { CanvasTexture, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
+import { shapeOf } from './stock';
 import type { By } from './travel';
 
-const CELL = 64, SIGNS = ['foot', 'cycle', 'bus', 'train', 'figure', 'empty', 'cross', 'solid', 'round', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'min', 'min2', 'tail', 'tailUp'] as const, MOST = 700;
+const CELL = 64, SIGNS = ['foot', 'cycle', 'bus', 'train', 'figure', 'empty', 'cross', 'solid', 'round', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'min', 'min2', 'tail', 'tailUp', 'thing'] as const, MOST = 700;
 type Sign = (typeof SIGNS)[number];
 /** Ink and paper of the four classes, by travel.ts. Each differs in lightness too, and the minutes say the same in figures. */
 export const TRAVEL = [[], ['#2f6b3a', '#f6eed9'], ['#e0a02c', '#1b1a1c'], ['#a3121a', '#f6eed9'], ['#8d877c', '#efe6d0']] as const;
+/**
+ * The sign of a building, drawn from its own shape so that the two can never differ: seen from a corner, in one ink, its
+ * roofs light and its walls dark. Not the whole yard, which would be crumbs at this size, but the corner of it where most
+ * stands and stands highest.
+ */
+function drawn(g: CanvasRenderingContext2D, kind: number): void {
+  const { geometry, wide, deep } = shapeOf(kind), side = Math.max(wide, deep) * 0.44, p = geometry.getAttribute('position'), index = geometry.index!, all: { at: number[]; x: number; z: number; weight: number; far: number; tone: number }[] = [];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < index.count; i += 3) {
+    const v = [0, 1, 2].map((k) => index.getX(i + k)), [a, b, c] = v.map((k) => [p.getX(k), p.getY(k), p.getZ(k)]) as [number[], number[], number[]];
+    if (Math.max(a[1]!, b[1]!, c[1]!) < 4) continue;
+    const u = [0, 1, 2].map((k) => b[k]! - a[k]!) as [number, number, number], w = [0, 1, 2].map((k) => c[k]! - a[k]!) as [number, number, number], n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]] as [number, number, number], long = Math.hypot(...n);
+    if (long < 1e-6) continue;
+    // Thin things, such as the blades of a windmill, are seen from behind too.
+    if (n[0] + n[1] * 0.8 + n[2] < 0) for (let k = 0; k < 3; k += 1) n[k] = -n[k]!;
+    const at = [a, b, c].flatMap((q) => [(q[0]! - q[2]!) * 0.707, (q[0]! + q[2]!) * 0.36 - q[1]! * 1.5]);
+    all.push({ at, x: (a[0]! + b[0]! + c[0]!) / 3, z: (a[2]! + b[2]! + c[2]!) / 3, weight: long * (a[1]! + b[1]! + c[1]!), far: a[0]! + a[2]! + b[0]! + b[2]! + c[0]! + c[2]! + (a[1]! + b[1]! + c[1]!) * 0.8, tone: n[1] / long > 0.5 ? 0.34 : n[2] > n[0] ? 1 : 0.72 });
+  }
+  // The window over the yard that holds most, tried in steps of an eighth of its side.
+  let most = -1, X = 0, Z = 0;
+  for (let z = -deep / 2 + side / 2; z <= Math.max(-deep / 2 + side / 2, deep / 2 - side / 2); z += side / 8) for (let x = -wide / 2 + side / 2; x <= Math.max(-wide / 2 + side / 2, wide / 2 - side / 2); x += side / 8) { let n = 0; for (const f of all) if (Math.abs(f.x - x) < side / 2 && Math.abs(f.z - z) < side / 2) n += f.weight; if (n > most) { most = n; X = x; Z = z; } }
+  const faces = all.filter((f) => Math.abs(f.x - X) < side / 2 && Math.abs(f.z - Z) < side / 2);
+  for (const { at } of faces) for (let k = 0; k < 6; k += 2) { x0 = Math.min(x0, at[k]!); x1 = Math.max(x1, at[k]!); y0 = Math.min(y0, at[k + 1]!); y1 = Math.max(y1, at[k + 1]!); }
+  const s = 46 / Math.max(x1 - x0, y1 - y0, 1), ox = 24 - ((x0 + x1) / 2) * s, oy = 24 - ((y0 + y1) / 2) * s;
+  for (const f of faces.sort((a, b) => a.far - b.far)) { const v = Math.round(f.tone * 255); g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.moveTo(f.at[0]! * s + ox, f.at[1]! * s + oy); g.lineTo(f.at[2]! * s + ox, f.at[3]! * s + oy); g.lineTo(f.at[4]! * s + ox, f.at[5]! * s + oy); g.fill(); }
+}
 const rgb = (c: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255) as [number, number, number];
 
 const VERTEX = /* glsl */ `
@@ -57,6 +84,8 @@ export class Marks {
   private readonly at = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(35048);
   private readonly ink = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(35048);
   private n = 0;
+  private kind = -1;
+  private shown = -1;
   constructor() {
     const g = new InstancedBufferGeometry();
     g.setIndex([0, 2, 1, 1, 2, 3]); g.setAttribute('iAt', this.at); g.setAttribute('iInk', this.ink); g.instanceCount = 0;
@@ -93,16 +122,25 @@ export class Marks {
   /** One who is on the way. */
   mover(x: number, y: number, h: number, of: number, by: By): void { const [paper, ink] = TRAVEL[of] as readonly [string, string]; this.put('round', x, y, h * 1.22, h * 1.22, '#1b1a1c'); this.put('round', x, y, h * 1.06, h * 1.06, paper); this.put(by, x, y, h * 0.66, h * 0.66, ink); }
   cross(x: number, y: number, h: number): void { this.put('round', x, y, h * 1.3, h * 1.3, '#efe6d0'); this.put('cross', x, y, h, h, '#4a4640'); }
-  /** Ten figures under the building, so that the quarter it lies by keeps its mark: those who can come, in the colours of their ways, and the places nobody can fill. */
-  hands(x: number, y: number, h: number, parts: readonly number[], to: number, below: boolean): void {
-    const step = h * 0.62, w = step * 10 + h * 0.4;
+  /** At the building, clear of the ways: its own sign, and ten figures for the hands it needs. Those who can come wear the colours of their ways; the rest are places nobody can fill. Homes need no hands and have the sign alone. */
+  hands(x: number, y: number, h: number, parts: readonly number[] | null, to: number, below: boolean, kind: number): void {
+    this.kind = kind;
+    const step = h * 0.62, own = h * 1.24, w = parts ? step * 10 + h * 0.5 + own : own + h * 0.2, left = x - w / 2;
     this.plate(x, y, w, h * 1.3, '#f6eed9', below ? -1 : 1, Math.max(x - w / 2 + h * 0.5, Math.min(x + w / 2 - h * 0.5, to)));
+    this.put('thing', left + own / 2 + h * 0.1, y, own, own, '#1b1a1c');
+    if (!parts) return;
+    this.put('solid', left + own + h * 0.22, y, Math.max(2, h * 0.05), h * 1.3, '#1b1a1c');
     let i = 0;
-    parts.forEach((many, k) => { for (let j = 0; j < many; j += 1, i += 1) this.put(k === 3 ? 'empty' : 'figure', x + (i - 4.5) * step, y, h, h, k === 3 ? '#6b655c' : k === 1 ? '#b57708' : TRAVEL[k + 1]![0]!); });
+    parts.forEach((many, k) => { for (let j = 0; j < many; j += 1, i += 1) this.put(k === 3 ? 'empty' : 'figure', left + own + h * 0.36 + (i + 0.5) * step, y, h, h, k === 3 ? '#6b655c' : k === 1 ? '#b57708' : TRAVEL[k + 1]![0]!); });
   }
   end(width: number, height: number): void {
     const u = this.mesh.material.uniforms;
-    u.uSigns!.value ??= sheet();
+    const signs = (u.uSigns!.value ??= sheet()) as CanvasTexture;
+    if (this.n > 0 && this.kind !== this.shown && this.kind >= 0) {
+      const g = (signs.image as HTMLCanvasElement).getContext('2d')!;
+      g.save(); g.translate(SIGNS.indexOf('thing') * CELL, 0); g.beginPath(); g.rect(0, 0, CELL, CELL); g.clip(); g.fillStyle = '#000'; g.fillRect(0, 0, CELL, CELL); g.scale(CELL / 48, CELL / 48); drawn(g, this.kind); g.restore();
+      signs.needsUpdate = true; this.shown = this.kind;
+    }
     (u.uSize!.value as number[])[0] = width; (u.uSize!.value as number[])[1] = height;
     this.mesh.geometry.instanceCount = this.n; this.mesh.visible = this.n > 0;
     for (const a of [this.at, this.ink]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }

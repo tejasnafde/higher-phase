@@ -32,10 +32,10 @@ ${COMMON}
 #ifdef PLACED
 ${PLACE}
 uniform vec4 uKeep[${KEPT}];   // land that must stay empty: its middle and how far round
-uniform float uWay[${SIZE.Q}];   // how long they travel from each quarter, by travel.ts
 uniform sampler2D uUnder;    // what the cells under it are
 uniform vec4 uGhost;         // its cells in metres: west, north, east, south
-uniform vec3 uHand;          // whether a building is held, whether it may stand, whether the towns show how long they travel
+uniform vec3 uHand;          // whether a building is held, whether it may stand
+uniform sampler2D uWhose;    // for each cell the quarter nearest to its middle, and the next: 255 for none
 uniform vec4 uQuarters[${SIZE.Q}];  // x, z, a share from nought to one, and whether there is a quarter
 #endif
 uniform vec2 uLook;          // who travels too long; what is missing
@@ -98,18 +98,12 @@ void main() {
   float inside = step(0.5, in_) * step(out_, 0.0);
   if (on > 0.01) {
     float a = 1e12, b = 1e12, share = 0.0;
-    for (int i = 0; i < ${SIZE.Q}; i++) if (uQuarters[i].w > 0.5) { float d = length(p - uQuarters[i].xy); if (d < a) { b = a; a = d; share = uQuarters[i].z; } else b = min(b, d); }
+    vec2 two = floor(texture(uWhose, p / uGrid.xy).rg * 255.0 + 0.5);
+    for (int k = 0; k < 2; k++) { int i = int(two[k]); if (i < ${SIZE.Q}) { float d = length(p - uQuarters[i].xy); if (d < a) { b = a; a = d; share = uQuarters[i].z; } else b = min(b, d); } }
     float u = (p.x + p.y) * 0.7071 / max(exp2(ceil(log2(px * 9.0))), 4.0), wu = fwidth(u), thick = share * 0.46;
     float ink = 1.0 - smoothstep(thick - wu, thick + wu, abs(fract(u) - 0.5));
     c = mix(c, ${vec('#a3121a')}, ink * inside * step(0.02, share) * on * 0.9 * smoothstep(0.3, 0.6, own.r));
     c = mix(c, ${vec('#2a2420')}, (1.0 - smoothstep(px * 0.8, px * 1.9, (b - a) * 0.5)) * inside * on * 0.65);
-  }
-  // Only where people live is anything said of their way: the town takes the colour of its quarter, and no field does.
-  if (uHand.z > 0.01) {
-    float a = 1e12, of = 0.0;
-    for (int i = 0; i < ${SIZE.Q}; i++) if (uQuarters[i].w > 0.5) { float d = length(p - uQuarters[i].xy); if (d < a) { a = d; of = uWay[i]; } }
-    vec3 ink = of < 1.5 ? ${vec('#4f8a4c')} : of < 2.5 ? ${vec('#dc9a24')} : of < 3.5 ? ${vec('#b02a22')} : ${vec('#9a958a')};
-    c = mix(c, ink * (0.55 + 0.9 * dot(c, vec3(0.3, 0.6, 0.1))), inside * uHand.z * smoothstep(0.35, 0.65, kind.r) * smoothstep(6.0, 20.0, px) * 0.62);
   }
   // Land that must stay empty looks like a closed road: black and yellow bars along its edge, and crossed thin inside. Travel never looks so.
   for (int i = 0; i < ${KEPT}; i++) if (uKeep[i].z > 0.0) {

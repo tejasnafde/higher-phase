@@ -1,7 +1,7 @@
 // How people would come to a spot: the way from every quarter, what they ride on it, and how long it takes. The engine says
 // the minutes and keeps the way to itself, so the same rule is worked here once more; a test holds the two together. Pure.
 import { WAYS as RULES } from '../../engine/data';
-import type { LineView, QuarterView } from '../../engine/index';
+import type { FlowView, LineView, QuarterView } from '../../engine/index';
 import { metresBetween, secondsFor } from '../../engine/journey';
 
 export type By = 'foot' | 'cycle' | 'bus' | 'train';
@@ -31,16 +31,6 @@ export class Network {
       if (j !== m && j !== i && through < seconds[i * n + j]!) { seconds[i * n + j] = through; next[i * n + j] = next[i * n + m]!; }
     }
   }
-  /** The stretches from one quarter to another, and how each is gone. */
-  between(home: number, work: number): { from: number; to: number; by: By }[] {
-    const { quarters, next, by } = this, n = quarters.length, out: { from: number; to: number; by: By }[] = [], end = quarters.findIndex((q) => q.q === work);
-    let k = quarters.findIndex((q) => q.q === home);
-    if (k < 0 || end < 0) return out;
-    while (k !== end) { const to = next[k * n + end]!; out.push({ from: quarters[k]!.q, to: quarters[to]!.q, by: by[k * n + to]! }); k = to; }
-    return out;
-  }
-  /** Minutes one way between two quarters. */
-  minutes(home: number, work: number): number { const at = (q: number): number => this.quarters.findIndex((x) => x.q === q); return Math.floor((this.seconds[at(home) * this.quarters.length + at(work)]! + 59) / 60); }
   /** The way from each quarter to a cell. Only the last stretch, from the quarter nearest to it, is always on foot. */
   to(east: number, north: number): Leg[] {
     const { quarters, seconds, next, by, metres } = this, n = quarters.length, foot = quarters.map((q) => metresBetween(q.east, q.north, east, north)), last = foot.map((m) => secondsFor(m, RULES.foot));
@@ -55,13 +45,29 @@ export class Network {
   }
 }
 
-/** The journeys of those who LIVE in a quarter: how many travel to work, and how many of them longer than the mark. The engine will say this; what its `QuarterView` says today is counted where the work stands, and is not this. */
-export interface Home { quarter: number; travel: number; overMark: number }
-/** So many people who go from where they live to where they work. */
-export interface Flow { home: number; work: number; people: number; minutes: number }
-export interface Residents { homes: readonly Home[]; /** The largest first. */ flows: readonly Flow[]; /** Made up, for the bench. */ sample?: boolean }
+/** The signs for what the engine calls the ways of going; who works where they live walks. */
+export const SIGN_OF: Readonly<Record<FlowView['mode'], By>> = { within: 'foot', foot: 'foot', road: 'cycle', bus: 'bus', rail: 'train' };
 /** Of these at most so many are drawn, so that the picture stays one. */
 export const FLOWS = 6;
+/** What the look for travel draws: from each home the largest of its journeys over the mark, and of those the largest. */
+export function longest(flows: readonly FlowView[]): FlowView[] {
+  const out = new Map<number, FlowView>();
+  for (const f of flows) if (f.overMark && f.home !== f.work && f.people > (out.get(f.home)?.people ?? 0)) out.set(f.home, f);
+  return [...out.values()].sort((a, b) => b.people - a.people).slice(0, FLOWS);
+}
+
+/** The stretches of a journey by the lines the engine says they ride; what lies between two lines they walk. */
+export function stretches(f: Pick<FlowView, 'home' | 'work' | 'lines'>, lines: readonly LineView[], quarters: readonly QuarterView[]): { from: number; to: number; by: By }[] {
+  const out: { from: number; to: number; by: By }[] = [], far = (a: number, b: number): number => { const p = quarters.find((q) => q.q === a)!, r = quarters.find((q) => q.q === b)!; return metresBetween(p.east, p.north, r.east, r.north); };
+  let here = f.home;
+  for (const k of f.lines) {
+    const l = lines[k]!, near = here === l.from || (here !== l.to && far(here, l.from) < far(here, l.to)), on = near ? l.from : l.to, off = near ? l.to : l.from;
+    if (on !== here) out.push({ from: here, to: on, by: 'foot' });
+    out.push({ from: on, to: off, by: RIDES[l.kind]!.by }); here = off;
+  }
+  if (here !== f.work) out.push({ from: here, to: f.work, by: 'foot' });
+  return out;
+}
 
 /** Of a hundred who live somewhere, about so many work. The engine counted 36 to 39 in the first rounds. */
 const WORK = 0.36;

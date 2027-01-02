@@ -66,8 +66,12 @@ ${SPOT}
 uniform int uCity;
 ${kit.choose}
 int pieceFor(ivec2 c, vec2 mid, float people, float core, out int turns) {
-  turns = int(lot(c, 2).a * 3.99);
-  return standsHere(Spot(c, uCity, people * (0.72 + 0.56 * texture(uNoise, mid / 5200.0).r), core, texture(uNoise, mid / 3900.0 + 0.37).g, lot(c, 0).a, lot(c, 1).a));
+  // Wards: blocks built together are of one kind and lie one way. Their edges wander, so that no larger grid shows.
+  vec2 wander = texture(uNoise, mid / 2900.0 + 0.11).rg - 0.5;
+  ivec2 ward = ivec2(floor((vec2(c) + wander * 7.0) / vec2(4.0, 3.0)));
+  vec4 own = lot(c, 2);
+  turns = int((own.a < 0.12 ? fract(own.a * 51.0) : lot(ward, 5).a) * 3.99);
+  return standsHere(Spot(c, uCity, people * (0.72 + 0.56 * texture(uNoise, mid / 5200.0).r), core, texture(uNoise, mid / 3900.0 + 0.37).g, lot(ward, 4).a, lot(c, 0).a, lot(c, 1).a));
 }
 #ifdef PLACED
 uniform sampler2D uCore;   // metres to the middle of the nearest quarter, as a share of 20 km

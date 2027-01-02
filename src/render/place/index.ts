@@ -4,7 +4,7 @@
 //
 // To join it to the globe (src/render/planet/globe.ts): `eye.distance` at FURTHEST looks straight down on half a continent.
 // `middle` gives the degrees under the eye, which is what the globe's own eye takes, and `look` takes degrees back.
-import { BufferAttribute, BufferGeometry, Color, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoToneMapping, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, type Texture, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, type IUniform } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataArrayTexture, DataTexture, type InstancedBufferGeometry, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoToneMapping, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, type Texture, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderer, type IUniform } from 'three';
 import type { CampaignState, Part } from '../../engine/index';
 import type { RealGround } from '../../ground/real';
 import { ease, LENS } from '../camera';
@@ -14,7 +14,6 @@ import { FIELD_POINTS, MOST, NOISE, paintFields, paintNoise, paintPieces, POINTS
 import { degreesOf, flatOf, metresOf, METRES_A_DEGREE, MIDDLE, type Degrees, type Flat } from './frame';
 import { Marks } from './marks';
 import { Needs } from './needs';
-import type { Residents } from './travel';
 import type { Hand } from './placing';
 import { riversOutside } from './rivers';
 import { through, TRUNKS } from './route';
@@ -61,6 +60,7 @@ export class PlaceMap {
   private called = new Map<One, string>();
   private time = 0;
   private named = '';
+  private warm = false;
 
   private constructor(canvas: HTMLCanvasElement, country: DataTexture, fine: { land: Texture; light: Texture }, readonly kit: Kit) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
@@ -105,6 +105,7 @@ export class PlaceMap {
     map.name();
     map.rail();
     map.water.show(riversOutside(map.places));
+    await map.renderer.compileAsync(map.scene, map.camera);
     return map;
   }
   /** The railway between the places, by the stations it passes. */
@@ -129,9 +130,25 @@ export class PlaceMap {
     const now = this.places.flatMap((p) => p.quarters.map((q) => q.name)).join('\n');
     if (now !== this.named) { this.named = now; this.name(); }
     this.season(state.round % 4);
+    if (!this.warm) { this.warm = true; this.warmUp(); }
   }
-  /** Tells where people live who travel long, for the look that shows it. */
-  live(id: string, residents: Residents | null): void { this.places.find((p) => p.ground.id === id)?.live(residents); }
+  /**
+   * Draws everything there is once, unseen, while the player still waits for the map. The graphics card makes ready what it
+   * needs for a thing when that thing is first drawn, and that took from one to three seconds in the middle of a zoom.
+   */
+  private warmUp(): void {
+    const was: (() => void)[] = [];
+    this.marks.begin(); this.marks.cross(0, 0, 1); this.marks.end(1, 1);
+    this.scene.traverse((o) => {
+      const m = o as Mesh, g = m.geometry as Partial<InstancedBufferGeometry> | undefined, { visible, frustumCulled } = o;
+      was.push(() => { o.visible = visible; o.frustumCulled = frustumCulled; });
+      o.visible = true; o.frustumCulled = false;
+      if (g?.isInstancedBufferGeometry && g.instanceCount === 0) { g.instanceCount = 1; was.push(() => { g.instanceCount = 0; }); }
+      if (o instanceof InstancedMesh && o.count === 0) { o.count = 1; was.push(() => { o.count = 0; }); }
+    });
+    this.renderer.render(this.scene, this.camera);
+    for (const back of was) back();
+  }
   /** Shows land that must stay empty, in metres of the place. */
   keep(id: string, zones: readonly { x: number; z: number; metres: number }[]): void { this.places.find((p) => p.ground.id === id)?.keep(zones); }
   /** Asks one of the two questions, or none. */
@@ -146,8 +163,6 @@ export class PlaceMap {
     this.held.hand!.hold(thing);
     this.point(this.eye.width / 2, this.eye.height / 2);
   }
-  /** Tries another way to show travel; see One.form. */
-  set form(n: number) { for (const p of this.places) { p.form = n; p.show(); } }
   get hand(): Hand | null { return this.held?.hand ?? null; }
   /** Brings what is held under a point of the picture. */
   point(px: number, py: number): void {
