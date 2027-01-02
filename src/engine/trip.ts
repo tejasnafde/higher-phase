@@ -7,7 +7,7 @@ import { add, at, attempt, type Block, cols, col, freeRow, put, takeRow } from '
 import { near, timely, trips, type Way } from './carriage';
 import { SIZE } from './layout';
 import { chance, FOR_PLACES, FOR_WANTS, turnOf } from './throws';
-import { scale, Stop } from './whole';
+import { Stop } from './whole';
 import {
   COAL, type Fare, FROM_RESTART, type Game, GOODS, GRAIN, MEDICINE, OWN, PASSING, PAYERS, peopleOf, THINGS, PLAIN_CHIPS, FINE_CHIPS,
 } from './world';
@@ -34,18 +34,18 @@ const RESERVED = cols('committed', `reserved for this round's trips: ${PASS}`), 
 const ASIDE = cols('aside', 'what ranks 0 to 2 took at the last closing, of each thing');
 const RESTART = col('power', 'restart fuel, kg');
 const USE = cols('use', 'minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest')[0]!;
-const ROUND = col('head', 'round'), TICK = col('head', 'tick'), SEED = col('head', 'seed');
+const ROUND = col('head', 'round'), TICK = col('head', 'tick'), SEED = col('head', 'seed'), NUMBER = col('head', 'last number of a load');
 const BOOKS = cols('books', 'stock of 16 goods');
 const T = {
   closed: col('track', 'closed until'), sets: col('track', 'sets'), crews: col('track', 'crews'), paths: col('track', 'paths a round'),
   possible: col('track', 'trips possible'), reserved: col('track', 'trips reserved'), left: col('track', 'trips left'),
   booked: cols('track', 'tonnes booked out, back'), gone: cols('track', 'tonnes left out, back'), payer: cols('track', 'trips waiting, by supply'),
-  owed: col('track', 'days of its sets that the next round still owes'),
+  lost: col('track', 'days of its sets that are lost to this round'), owed: col('track', 'days of its sets that the next round still owes'),
 };
 const L = {
   good: col('load', 'good'), from: col('load', 'from'), to: col('load', 'to'), pin: col('load', 'pin'), rank: col('load', 'rank'), seat: col('load', 'for whom'),
   pledge: col('load', 'project or pledge'), state: col('load', 'state'), leg: col('load', 'leg now'), until: col('load', 'leaves it at tick'), legs: col('load', 'number of legs'),
-  since: col('load', 'wanted since round'), kg: col('load', 'kg'), wanted: col('load', 'of these wanted'), offered: col('load', 'of these on offer'), way: cols('load', 'way, 3 stretches in a cell'),
+  since: col('load', 'wanted since round'), number: col('load', 'its number in the order of booking'), kg: col('load', 'kg'), wanted: col('load', 'of these wanted'), offered: col('load', 'of these on offer'), way: cols('load', 'way, 3 stretches in a cell'),
 };
 const PLEDGE = { state: col('pledge', 'state'), amount: cols('pledge', "promised, reserved, sent, arrived, released, in the good's own unit") };
 const P_RESERVED = 1, P_SENT = 2, P_ARRIVED = 3;
@@ -71,8 +71,10 @@ export interface NewLoad {
 
 /** Ticks since the first round opened. */
 export const nowOf = (block: Block): number => at(block, ROUND, 0) * TICKS + at(block, TICK, 0);
-/** What a load weighs, in whole tonnes, rounded up. Goods are in kg; a thousand chips are two (invented). */
-export const tonnes = (good: number, amount: number): number => { const per = good === PLAIN_CHIPS || good === FINE_CHIPS ? 500_000 : 1000; return Math.floor((amount + per - 1) / per); };
+/** How much of a good is a tonne. Goods are in kg; a thousand chips are two (invented). */
+const perTonne = (good: number): number => (good === PLAIN_CHIPS || good === FINE_CHIPS ? 500_000 : 1000);
+/** What a load weighs, in whole tonnes, rounded up. */
+export const tonnes = (good: number, amount: number): number => { const per = perTonne(good); return Math.floor((amount + per - 1) / per); };
 
 // ---- What is there
 
@@ -80,7 +82,9 @@ export const tonnes = (good: number, amount: number): number => { const per = go
 function free(game: Game, thing: number, urgent: boolean): number {
   const { block, world } = game, r = Math.floor(thing / THINGS), t = thing - r * THINGS;
   const there = t < PASSING ? world.gives[thing]! - at(block, RESERVED[t]!, r) - at(block, CHARGED[t]!, r) : freeStock(block, r, t - GOODS);
-  return there - (urgent ? 0 : scale(at(block, ASIDE[t]!, r), 1100));
+  if (urgent) return there;
+  const aside = at(block, ASIDE[t]!, r);
+  return there - aside - Math.floor(aside / 10);
 }
 /** Goods in the yard that nobody has been promised, without the reserve. */
 export function freeStock(block: Block, region: number, good: number): number {
@@ -123,9 +127,10 @@ function freeTrips(game: Game, e: number): number {
 export function openTrips(game: Game): void {
   const { block, world } = game;
   world.stretches.forEach((_, e) => {
-    const owed = at(block, T.owed, e), all = at(block, T.sets, e) * DAYS;
-    put(block, T.possible, e, tripsIn(game, e, DAYS, owed));
-    put(block, T.owed, e, Math.max(0, owed - all));
+    const owed = at(block, T.owed, e), all = at(block, T.sets, e) * DAYS, lost = Math.min(owed, all);
+    put(block, T.lost, e, lost);
+    put(block, T.possible, e, tripsIn(game, e, DAYS, lost));
+    put(block, T.owed, e, owed - lost);
     for (const c of [T.reserved, T.left, ...T.booked, ...T.gone, ...T.payer]) put(block, c, e, 0);
   });
   world.regions.forEach((_, r) => { for (const c of [...RESERVED, ...CHARGED]) put(block, c, r, 0); });
@@ -133,18 +138,18 @@ export function openTrips(game: Game): void {
 
 // ---- Reserving
 
-/** Every cell a fare touches: a thing, and for water the same at each place down the river. */
-function each(game: Game, fare: Fare, times: number, f: (region: number, thing: number, amount: number) => void): void {
-  for (const [first, amount] of fare.takes) for (let thing = first; thing >= 0; thing = game.world.below[thing]!) { const r = Math.floor(thing / THINGS); f(r, thing - r * THINGS, amount * times); }
+/** Every cell a fare touches. Each comes once, so what is checked one by one holds for the whole. */
+function each(fare: Fare, times: number, f: (region: number, thing: number, amount: number) => void): void {
+  for (const [thing, amount] of fare.takes) { const r = Math.floor(thing / THINGS); f(r, thing - r * THINGS, amount * times); }
 }
 function hold(game: Game, fare: Fare, times: number): void {
-  each(game, fare, times, (r, t, amount) => { if (t < PASSING) add(game.block, RESERVED[t]!, r, amount); else add(game.block, PROMISED, r * G + t - GOODS, amount); });
+  each(fare, times, (r, t, amount) => { if (t < PASSING) add(game.block, RESERVED[t]!, r, amount); else add(game.block, PROMISED, r * G + t - GOODS, amount); });
 }
 function affords(game: Game, e: number, payer: number, urgent: boolean): boolean {
   const fare = game.world.fares[e * PAYERS + payer];
   if (!fare) return false;
   let can = fare.restart === 0 || freeRestart(game, game.world.stretches[e]!.home) >= fare.restart;
-  each(game, fare, 1, (r, t, amount) => { if (free(game, r * THINGS + t, urgent) < amount) can = false; });
+  each(fare, 1, (r, t, amount) => { if (free(game, r * THINGS + t, urgent) < amount) can = false; });
   return can;
 }
 
@@ -179,9 +184,10 @@ export function reserve(game: Game, load: NewLoad): Reason | null {
     const weight = tonnes(good, kg);
     for (let i = 0; i < way.length; i++) {
       const e = way[i]!;
+      // Room before anything is written: a cell cannot hold what no stretch can carry.
+      if (weight > (at(block, T.reserved, e) + freeTrips(game, e)) * TRAIN - at(block, T.booked[ways[i]!]!, e)) return REASONS[3];
       add(block, T.booked[ways[i]!]!, e, weight);
       for (let more = tripsFor(block, T.booked, e) - at(block, T.reserved, e); more > 0; more--) {
-        if (freeTrips(game, e) < 1) return REASONS[3];
         let payer = 0;
         while (payer < (restart ? PAYERS : OWN) && !affords(game, e, payer, urgent)) payer++;
         if (payer === (restart ? PAYERS : OWN)) return REASONS[4];
@@ -193,10 +199,11 @@ export function reserve(game: Game, load: NewLoad): Reason | null {
     const row = takeRow(block, 'load');
     if (row < 0) return REASONS[6];
     const now = nowOf(block), wanted = Math.min(kg, at(block, WANTED, to_)), offered = Math.min(kg, at(block, OFFERED, from_));
+    add(block, NUMBER, 0, 1);
     const pin = Math.max(now + 1, at(block, ROUND, 0) * TICKS + load.pin);
     for (const [c, value] of [
       [L.good, good], [L.from, from], [L.to, to], [L.pin, pin], [L.rank, load.rank], [L.seat, load.seat ?? 0], [L.pledge, load.pledge ?? 0], [L.state, WAITS], [L.legs, way.length],
-      [L.since, wanted > 0 ? at(block, SINCE, to_) : 0], [L.kg, kg], [L.wanted, wanted], [L.offered, offered],
+      [L.since, wanted > 0 ? at(block, SINCE, to_) : 0], [L.kg, kg], [L.wanted, wanted], [L.offered, offered], [L.number, at(block, NUMBER, 0)],
     ] as const) put(block, c, row, value);
     way.forEach((e, i) => add(block, L.way[Math.floor(i / 3)]!, row, e * 1024 ** (i % 3)));
     add(block, WANTED, to_, -wanted);
@@ -246,8 +253,18 @@ export function giveBack(game: Game, row: number, reason: Reason): void {
   }
   pledged(block, row, P_RESERVED, -kg);
   game.events.push({ type: 'givenBack', ...told(game, row), reason });
-  freeRow(block, 'load', row);
+  freeLoad(block, row);
   game.freed = true;
+}
+
+/** `head` keeps the highest number of a load in use, so a load that is given back leaves no trace. */
+function freeLoad(block: Block, row: number): void {
+  const last = at(block, L.number, row) === at(block, NUMBER, 0);
+  freeRow(block, 'load', row);
+  if (!last) return;
+  let most = 0;
+  for (let i = L.number.low; i < L.number.low + L.number.rows; i++) most = Math.max(most, block.cells[i]!);
+  put(block, NUMBER, 0, most);
 }
 
 // ---- On the way
@@ -264,7 +281,7 @@ function leave(game: Game, row: number): void {
       while (at(block, T.payer[payer]!, e) === 0) payer++;
       const fare = world.fares[e * PAYERS + payer]!, id = `trip ${world.stretches[e]!.name} ${at(block, T.left, e)}`;
       hold(game, fare, -1);
-      each(game, fare, 1, (r, t, amount) => {
+      each(fare, 1, (r, t, amount) => {
         if (t >= PASSING) { postings.book(block, `${id} ${r} ${t}`, t - GOODS, { at: 'yard', row: r }, { at: 'used' }, amount); return; }
         add(block, CHARGED[t]!, r, amount);
         if (t < 8) add(block, USE, r * SIZE.C + t, amount);
@@ -294,7 +311,7 @@ function arrive(game: Game, row: number): void {
   postings.book(block, `load ${row} arrives at ${nowOf(block)}`, good, { at: 'way' }, { at: 'yard', row: to }, kg);
   pledged(block, row, P_ARRIVED, kg);
   game.events.push({ type: 'arrived', ...told(game, row) });
-  freeRow(block, 'load', row);
+  freeLoad(block, row);
 }
 
 /** Moves the clock to a tick of this round, and every load with it. In one tick ways open first, then loads arrive, then loads leave. */
@@ -328,6 +345,9 @@ const ahead = (block: Block, row: number): number[] => wayOf(block, row).slice(a
 /** Shuts a stretch until a tick, counted from the first round. Loads that wait for it are given back; loads that have it before them wait where they are. */
 export function shut(game: Game, stretch: number, until: number): void {
   const { block } = game;
+  let moving = false;
+  for (let row = 0; row < L.state.rows && !moving; row++) { const state = at(block, L.state, row); moving = (state === GOES || state === STOPPED) && ahead(block, row).includes(stretch); }
+  const before = moving ? setsOut(game) : null;
   put(block, T.closed, stretch, Math.max(until, at(block, T.closed, stretch)));
   for (let row = 0; row < L.state.rows; row++) {
     const state = at(block, L.state, row);
@@ -337,6 +357,53 @@ export function shut(game: Game, stretch: number, until: number): void {
     put(block, L.until, row, at(block, L.until, row) - nowOf(block));
     game.events.push({ type: 'stopped', ...told(game, row) });
   }
+  if (!before) return;
+  // A set that stands with its load is missing for as long as it stands, in this round and in the next.
+  const after = setsOut(game), days = (ticks: number) => Math.floor((ticks * DAYS + TICKS - 1) / TICKS);
+  game.world.stretches.forEach((_, e) => {
+    const here = days(Math.max(0, after.here[e]! - before.here[e]!)), later = days(Math.max(0, after.later[e]! - before.later[e]!));
+    if (here > 0) { add(block, T.lost, e, here); put(block, T.possible, e, tripsIn(game, e, DAYS, at(block, T.lost, e))); }
+    add(block, T.owed, e, later);
+  });
+}
+
+/** By stretch, the ticks that the sets of loads on their way are still out: on the leg they are on until the round ends, and on every leg after it. */
+function setsOut(game: Game): { here: Float64Array; later: Float64Array } {
+  const { block, world } = game, now = nowOf(block), end = (at(block, ROUND, 0) + 1) * TICKS, E = world.stretches.length;
+  const on: { way: 0 | 1; weight: number; here: number; later: number }[][] = Array.from({ length: E }, () => []);
+  for (let row = 0; row < L.state.rows; row++) {
+    const state = at(block, L.state, row);
+    if (state !== GOES && state !== STOPPED) continue;
+    const way = wayOf(block, row), ways = directions(game, at(block, L.from, row), at(block, L.to, row), way)!, leg = at(block, L.leg, row), weight = tonnes(at(block, L.good, row), at(block, L.kg, row));
+    // A stopped load goes on when the last stretch before it opens, and then still has `until` ticks to go on this leg.
+    let there = at(block, L.until, row);
+    if (state === STOPPED) there += way.slice(leg).reduce((t, e) => Math.max(t, at(block, T.closed, e)), now);
+    for (let i = leg; i < way.length; i++) {
+      const e = way[i]!, { days } = world.stretches[e]!;
+      if (i > leg) there += ticksFor(days);
+      const back = there - ticksFor(days) + ticksFor(2 * days + 1);
+      on[e]!.push({ way: ways[i]!, weight, here: i === leg ? Math.min(back, end) - now : 0, later: Math.max(0, back - end) });
+    }
+  }
+  return { here: Float64Array.from(on, (loads) => byTrip(loads, (l) => l.here)), later: Float64Array.from(on, (loads) => byTrip(loads, (l) => l.later)) };
+}
+/** Adds up over trips and not over loads: those that share a train count once, with the longest of their times. */
+function byTrip<T extends { way: 0 | 1; weight: number }>(loads: T[], ticks: (load: T) => number): number {
+  const full = [0, 0];
+  let trains = 0, all = 0;
+  for (const load of loads.sort((a, b) => ticks(b) - ticks(a))) {
+    full[load.way]! += load.weight;
+    const more = Math.floor((Math.max(full[0]!, full[1]!) + TRAIN - 1) / TRAIN) - trains;
+    trains += more;
+    all += more * ticks(load);
+  }
+  return all;
+}
+
+/** The ticks of this round, after this one and up to another, at which a stretch opens again. */
+export function reopenings(game: Game, tick: number): number[] {
+  const { block, world } = game, opened = at(block, ROUND, 0) * TICKS, now = at(block, TICK, 0);
+  return world.stretches.map((_, e) => at(block, T.closed, e) - opened).filter((t) => t > now && t <= tick && t < TICKS);
 }
 
 // ---- Who is served
@@ -356,18 +423,21 @@ export function dueOf(game: Game, region: number, good: number): number {
 /** The last tick at which a load can leave and still arrive in time. */
 export const pinFor = (game: Game, way: readonly number[], due: number): number => due - way.reduce((n, e) => n + ticksFor(game.world.stretches[e]!.days), 0);
 
-/** Kilograms that still fit on each arc. */
-export function roomOf(game: Game): Float64Array {
+/** How much of a good still fits on each arc, in its own unit. */
+export function roomOf(game: Game, good: number): Float64Array {
   const { block } = game, room = new Float64Array(2 * game.world.stretches.length);
   for (let e = 0; e < game.world.stretches.length; e++) {
     if (!open(game, e)) continue;
     const all = (at(block, T.reserved, e) + freeTrips(game, e)) * TRAIN;
-    for (const way of [0, 1]) room[2 * e + way] = Math.max(0, all - at(block, T.booked[way]!, e)) * 1000;
+    for (const way of [0, 1]) room[2 * e + way] = Math.min(MOST, Math.max(0, all - at(block, T.booked[way]!, e)) * perTonne(good));
   }
   return room;
 }
 
-/** Books what a kind of carriage found, each load whole. Chips are light, and their room is counted as if they were not. */
+/** More than all loads together can hold, and still counted exactly. */
+const MOST = 9e15;
+
+/** Books what a kind of carriage found, each load whole. */
 function bookWays(game: Game, good: number, ways: readonly Way[]): void {
   const { block } = game;
   for (const w of ways) {
@@ -383,15 +453,17 @@ const turnOfPlaces = (game: Game): Int32Array => turnOf(game.world.places, at(ga
 
 /** Books all open wants: medicine, then food, then every other good by rank. The opening does it, and tick 300 again. */
 export function bookWants(game: Game): void {
-  const { block, world } = game, R = world.regions.length, turn = turnOfPlaces(game), left = daysLeft(block);
+  const { block, world } = game, R = world.regions.length, turn = turnOfPlaces(game), now = at(block, TICK, 0);
+  // Whether a load is in time is a matter of ticks: each leg is rounded up, and nothing leaves before the next tick.
+  const inTicks = { ...world.graph, days: Int32Array.from(world.stretches, (s) => ticksFor(s.days)) };
   const first = (good: number) => (good === MEDICINE ? 0 : good === GRAIN ? 1 : 2);
   const goods = Array.from({ length: G }, (_, good) => good).sort((a, b) => first(a) - first(b) || world.ranks[a]! - world.ranks[b]! || a - b);
   for (const good of goods) {
     const spare = offers(game, good), want = Float64Array.from(world.places, (_, i) => (i < R ? at(block, WANTED, i * G + good) : 0)), ways: Way[] = [];
     if (!want.some((x) => x > 0)) continue;
     for (let r = 0; r < R; r++) if (want[r]! > 0) put(block, WHY, r * G + good, 7);
-    if (first(good) < 2) timely(world.graph, spare, want, roomOf(game), turn, left, ways);
-    else near(world.graph, spare, want, roomOf(game), turn, ways);
+    if (first(good) < 2) timely(inTicks, spare, want, roomOf(game, good), turn, Float64Array.from(want, (kg, r) => (kg > 0 ? dueOf(game, r, good) - now - 1 : 0)), ways);
+    else near(world.graph, spare, want, roomOf(game, good), turn, ways);
     bookWays(game, good, ways);
   }
 }
@@ -413,7 +485,7 @@ export function serveQueue(game: Game): void {
   for (const { r, good } of queue) {
     const want = new Float64Array(world.places.length), ways: Way[] = [];
     want[r] = at(block, WANTED, r * G + good);
-    near(world.graph, offers(game, good), want, roomOf(game), turn, ways);
+    near(world.graph, offers(game, good), want, roomOf(game, good), turn, ways);
     bookWays(game, good, ways);
   }
 }
@@ -424,11 +496,22 @@ export function toPushOut(game: Game, stretch: number, rank: number): number {
   let found = -1;
   for (let row = 0; row < L.state.rows; row++) {
     if (at(block, L.state, row) !== WAITS || at(block, L.rank, row) <= rank || !wayOf(block, row).includes(stretch)) continue;
-    if (found < 0 || later(row, found)) found = row;
+    const worse = found < 0 ? 1 : at(block, L.rank, row) - at(block, L.rank, found) || at(block, L.number, row) - at(block, L.number, found);
+    if (worse > 0) found = row;
   }
   return found;
-  function later(a: number, b: number): boolean {
-    for (const c of [L.rank, L.since, L.pin, L.to, L.good, L.kg]) { const x = at(block, c, a), y = at(block, c, b); if (x !== y) return x > y; }
-    return a > b;
+}
+
+/** Stops when the loads of a block that comes out of a save could not have been booked and moved in this world. */
+export function checkLoads(game: Game): void {
+  const { block, world } = game, now = nowOf(block), R = world.regions.length;
+  for (let row = 0; row < L.state.rows; row++) {
+    const f = (c: typeof L.state) => at(block, c, row), state = f(L.state);
+    if (state === 0) continue;
+    const way = wayOf(block, row), leg = f(L.leg), until = f(L.until);
+    const sound = state <= SIDING && f(L.good) < G && f(L.from) < R && f(L.to) < R && f(L.kg) > 0 && way.length <= LEGS && leg < way.length && f(L.pledge) <= PLEDGE.state.rows
+      && f(L.seat) <= world.seats.length && way.every((e) => e < world.stretches.length) && directions(game, f(L.from), f(L.to), way) !== null
+      && (state !== WAITS || (leg === 0 && f(L.pin) > now)) && (state !== GOES || until > now);
+    if (!sound) throw new Stop(`load ${row} has no such way, or no such place on it`);
   }
 }

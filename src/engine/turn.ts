@@ -19,7 +19,7 @@ export interface Running {
   think: Think;
   /** The block as it stood at the last bot point, when the acts of that turn were done. Bots think from it, and a save begins with it. */
   picture: Block;
-  /** The turns since. */
+  /** The turns since, as copies: a caller may use its lists again. */
   since: Turn[];
   hasher: Hasher;
   /** What the bots did in the last turn. */
@@ -29,7 +29,7 @@ export interface Running {
 /** Ticks at which the bots' acts are due. No turn passes more than one. */
 export const POINTS = [150, 300, 450, TICKS] as const;
 
-const TICK = col('head', 'tick'), NEXT = col('head', 'next turn (close, open, play)'), SPEED = col('head', 'speed'), POINT = col('head', 'bot point');
+const TICK = col('head', 'tick'), NEXT = col('head', 'next turn (close, open, play)'), SPEED = col('head', 'speed'), POINT = col('head', 'bot point'), DIGEST = col('head', "digest of the bots' picture");
 const PLAYS = col('seat', 'who plays it'), READY = col('seat', 'ready');
 const PLAYER = CONTROLS.indexOf('player');
 
@@ -70,23 +70,32 @@ export function step(run: Running, acts: readonly Act[], bots?: readonly Act[]):
     run.hasher.closed();
   } else {
     advance(game, to);
-    if (due) acted = bots ?? thoughts(run);
+    if (due) acted = fromBots(run, bots);
     if (to === TICKS) put(block, NEXT, 0, CLOSE);
   }
   playActs(game, [...acts, ...acted]);
 
-  run.acted = acted;
-  run.since.push({ acts, bots: acted });
+  run.acted = copied(acted);
+  run.since.push({ acts: copied(acts), bots: run.acted });
   // After the opening and at each point but the last, which the closing follows, the bots get a new picture.
   if (next === OPEN || (due && to < TICKS)) {
     put(block, POINT, 0, to);
+    // Two peers whose blocks agree again may still hold different pictures, and their bots would part later. So the block names its picture.
+    put(block, DIGEST, 0, run.hasher.hash(block) % DIGEST.most);
     run.picture.cells.set(block.cells);
     run.since = [];
   }
   return game.events;
 }
 
-/** What the bots do at a point: seats that were theirs in the picture and still are. */
-function thoughts({ game, picture, think }: Running): Act[] {
-  return game.world.seats.flatMap((_, s) => (at(picture, PLAYS, s) !== PLAYER && at(game.block, PLAYS, s) !== PLAYER ? think(picture, s) : []));
+const copied = (acts: readonly Act[]): Act[] => acts.map((a) => ({ ...a, parts: a.parts.map((p) => ({ ...p })) }));
+
+/**
+ * What the bots do at a point, thought out here or told by the host: for seats that were theirs in the picture and still are, each for itself alone.
+ * Who plays a seat is for the players to say.
+ */
+function fromBots({ game, picture, think }: Running, told?: readonly Act[]): Act[] {
+  const theirs = game.world.seats.map((_, s) => at(picture, PLAYS, s) !== PLAYER && at(game.block, PLAYS, s) !== PLAYER);
+  const acts = told ?? theirs.flatMap((yes, s) => (yes ? think(picture, s).filter((a) => a.seat === s) : []));
+  return acts.filter((a) => theirs[a.seat] === true && !a.parts.some((p) => p.type === 'control'));
 }

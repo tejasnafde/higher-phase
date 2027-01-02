@@ -86,16 +86,30 @@ export function add(block: Block, c: Col, row: number, change: number): void {
 /** Does all of something or nothing of it. The work gives a reason when it cannot be done, and then every cell is as it was. */
 export function attempt(block: Block, work: () => string | null): string | null {
   const outer = block.undo, log = outer ?? [], mark = log.length;
+  let done = false;
   block.undo = log;
   try {
     const why = work();
-    if (why !== null) {
+    done = why === null;
+    return why;
+  } finally {
+    // Also when the work threw: whoever catches it finds the block as it was.
+    if (!done) {
       for (let i = log.length - 2; i >= mark; i -= 2) block.cells[log[i]!] = log[i + 1]!;
       log.length = mark;
     }
-    return why;
-  } finally {
     block.undo = outer;
+  }
+}
+
+/** Stops when a cell holds what `put` would not have written. For a block that comes out of a save. */
+export function checkCells(block: Block): void {
+  const { cells } = block;
+  for (const key of Object.keys(COLS)) for (const c of COLS[key]!) for (let row = 0; row < c.rows; row++) {
+    const low = cells[c.low + row]!;
+    if (low === 0 && c.high < 0) continue;
+    const value = c.high < 0 ? low : cells[c.high + row]! * BASE + low;
+    if (value < c.least || value > c.most || (c.high >= 0 && (low < 0 || low >= BASE))) throw new Stop(`${c.table}, ${c.name}: row ${row} cannot hold ${value}`);
   }
 }
 
@@ -117,6 +131,15 @@ export function takeRow(block: Block, list: List): number {
   const full = row === used.rows;
   put(block, hint, 0, full ? row : row + 1);
   return full ? -1 : row;
+}
+
+/** Stops when a free row stands below the hint, which `takeRow` would never find again. */
+export function checkLists(block: Block): void {
+  LISTS.forEach(([list], i) => {
+    const used = inUse(list), hint = at(block, FREE[i]!, 0);
+    if (hint > used.rows) throw new Stop(`${list}: there is no row ${hint}`);
+    for (let row = 0; row < hint; row++) if (block.cells[used.low + row] === 0) throw new Stop(`${list}: row ${row} is free and nobody knows`);
+  });
 }
 
 export function freeRow(block: Block, list: List, row: number): void {

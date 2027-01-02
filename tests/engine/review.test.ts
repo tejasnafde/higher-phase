@@ -108,18 +108,18 @@ function compare(input: Case): boolean {
 }
 
 describe('independent grant', () => {
-  it.fails('shares whole units and debits the same resources in 5000 small worlds', () => {
+  it('shares whole units and debits the same resources in 5000 small worlds', () => {
     let failures = 0;
     for (let seed = 1; seed <= 5000; seed++) if (!compare(sample(seed))) failures++;
     expect(failures).toBe(0);
   });
 
-  it.fails('shares two units equally between two claims for three', () => {
+  it('shares two units equally between two claims for three', () => {
     const claims: Claim[] = Array(2).fill({ rank: 1, units: 3, takes: [[0, 1]] });
     expect(compare({ ...sample(1), claims, stock: [2], river: [-1], order: [0, 1] })).toBe(true);
   });
 
-  it.fails('ignores zero demand even when a third claim has no water', () => {
+  it('ignores zero demand even when a third claim has no water', () => {
     const claims: Claim[] = [
       { rank: 1, units: 2, takes: [[0, 1]] }, { rank: 1, units: 2, takes: [[0, 1], [1, 0]] },
       { rank: 1, units: 1, takes: [[1, 1]] },
@@ -127,7 +127,7 @@ describe('independent grant', () => {
     expect(compare({ ...sample(2), claims, stock: [2, 0], river: [-1, -1], order: [0, 1, 2] })).toBe(true);
   });
 
-  it.fails('keeps an exact half of ten trillion minutes', () => {
+  it('keeps an exact half of ten trillion minutes', () => {
     const claims: Claim[] = Array(2).fill({ rank: 1, units: 1e8, takes: [[0, 100_000]] });
     const got = new Float64Array(2);
     grantAll(asksOf(claims), Float64Array.of(1e13), 1, { many: 0, noon: [], evening: [] }, Int32Array.of(-1), got);
@@ -148,7 +148,7 @@ const ready: Act = { seat: 0, n: 2, parts: [{ type: 'ready', on: true }] };
 const speed: Act = { seat: 0, n: 3, parts: [{ type: 'speed', speed: 4 }] };
 
 describe('reservations and closing', () => {
-  it.fails('combines both cooling withdrawals before reserving the water downstream', () => {
+  it('combines both cooling withdrawals before reserving the water downstream', () => {
     const g = start({
       ...route(), river: [['A', 'B']],
       regions: [
@@ -162,7 +162,7 @@ describe('reservations and closing', () => {
     expect([types(g), reserved(g, 'B', WATER)]).toEqual([['refused'], 0]);
   });
 
-  it.fails('refuses a full yard before writing its impossible tonnage or promising the goods', () => {
+  it('refuses a full yard before writing its impossible tonnage or promising the goods', () => {
     const g = start({
       ...route(), regions: [{ name: 'A', people: 1, stock: [[GRAIN, 2e12], [STEEL, 1000]] }, route().regions[1]!],
     });
@@ -173,13 +173,13 @@ describe('reservations and closing', () => {
     expect([types(g), promised(g, 'A', GRAIN), promised(g, 'A', STEEL)]).toEqual([['refused'], 0, 1000]);
   });
 
-  it.fails('can represent the trip limit computed from allowed paths, crews and sets', () => {
+  it('can represent the trip limit computed from allowed paths, crews and sets', () => {
     const g = start({ ...route(), stretches: [stretch('ab', 'A', 'B', 1, { sets: 34_000, crews: 34_000, paths: 1_000_001 })] });
     opening(g);
     expect(at(g.block, col('track', 'trips possible'), 0)).toBe(1_000_001);
   });
 
-  it.fails('protects 110 percent of ten trillion minutes without overflowing scale', () => {
+  it('protects 110 percent of ten trillion minutes without overflowing scale', () => {
     const g = start({
       ...route(), regions: [{ ...route().regions[0]!, people: 200_000_000, gives: [[MINUTES, 12e12]] }, route().regions[1]!],
       stretches: [stretch('ab', 'A', 'B', 3, { trip: { group: 0, minutes: 1, noon: 0, evening: 0 } })],
@@ -193,7 +193,7 @@ describe('reservations and closing', () => {
     expect(reserved(g, 'A', MINUTES)).toBe(1);
   });
 
-  it.fails('keeps a stopped train set occupied through the next opening', () => {
+  it('keeps a stopped train set occupied through the next opening', () => {
     const g = start({ ...route(), stretches: [stretch('ab', 'A', 'B', 1, { sets: 1 })] });
     opening(g);
     playActs(g, [send]);
@@ -206,7 +206,7 @@ describe('reservations and closing', () => {
     expect(at(g.block, col('track', 'trips possible'), 0)).toBeLessThanOrEqual(25);
   });
 
-  it.fails('does not spend the last available set twice when the line reopens', () => {
+  it('does not spend the last available set twice when the line reopens', () => {
     const g = start({
       ...route(), regions: [{ name: 'A', people: 1, stock: [[STEEL, 3e6]] }, route().regions[1]!],
       stretches: [stretch('ab', 'A', 'B', 10, { sets: 1 })],
@@ -224,7 +224,7 @@ describe('reservations and closing', () => {
     expect(types(g).at(-1)).toBe('refused');
   });
 
-  it.fails('sends all the fine chips that fit on one train', () => {
+  it('sends all the fine chips that fit on one train', () => {
     const g = start({
       ...route(), regions: [
         { name: 'A', people: 1, stock: [[FINE_CHIPS, 10_000_000]] },
@@ -237,7 +237,7 @@ describe('reservations and closing', () => {
     expect(yard(g, 'B', FINE_CHIPS)).toBe(10_000_000);
   });
 
-  it.fails('a full yard cannot accept another unit of production', () => {
+  it('a full yard cannot accept another unit of production', () => {
     const g = start({
       ...route(), regions: [{ name: 'A', people: 1, stock: [[STEEL, 2e12]], gives: [[MINUTES, 1]] }, route().regions[1]!],
       works: [{ name: 'mill', at: 'A', rank: 5, units: 1, kind: 0, takes: [[MINUTES, 1]], makes: [[STEEL, 1]] }],
@@ -275,19 +275,19 @@ describe('reservations and closing', () => {
 });
 
 describe('orders and peers', () => {
-  it.fails('refuses fractional goods before ranking them', () => {
+  it('refuses fractional goods before ranking them', () => {
     const sim = createCampaign(route(), 1);
     expect(sim.step([{ seat: 0, n: 1, parts: [{ type: 'send', from: 'A', to: 'B', kg: 1, good: 0.5 }] }]))
       .toMatchObject([{ type: 'refused' }]);
   });
 
-  it.fails('refuses pledge -1 instead of ranking it as promised and sending it as ordinary', () => {
+  it('refuses pledge -1 instead of ranking it as promised and sending it as ordinary', () => {
     const sim = createCampaign(route(), 1);
     expect(sim.step([{ seat: 0, n: 1, parts: [{ type: 'send', from: 'A', to: 'B', good: STEEL, kg: 1, pledge: -1 }] }]))
       .toMatchObject([{ type: 'refused' }]);
   });
 
-  it.fails('does not issue a receipt for a pledge to East when West sends to itself', () => {
+  it('does not issue a receipt for a pledge to East when West sends to itself', () => {
     const g = start({
       ...route(), seats: [{ name: 'West', regions: ['A', 'C'] }, { name: 'East', regions: ['B'] }],
       regions: [...route().regions, { name: 'C', people: 1 }], stretches: [stretch('ac', 'A', 'C', 3)],
@@ -301,7 +301,7 @@ describe('orders and peers', () => {
     expect([types(g), at(g.block, arrived, 0)]).toEqual([['refused'], 0]);
   });
 
-  it.fails('conflicting copies of one act number cannot make packet order decide the speed', () => {
+  it('conflicting copies of one act number cannot make packet order decide the speed', () => {
     const other: Act = { ...speed, parts: [{ type: 'speed', speed: 9 }] };
     const a = createCampaign(route(), 1), b = createCampaign(route(), 1);
     a.step([speed, other]);
@@ -311,7 +311,7 @@ describe('orders and peers', () => {
     expect(a.state.tick).toBe(b.state.tick);
   });
 
-  it.fails('reversing region rows preserves the named load pushed off a train', () => {
+  it('reversing region rows preserves the named load pushed off a train', () => {
     const outcomes = [false, true].map(reverse => {
       const regions = [{ name: 'A', people: 1, stock: [[STEEL, 4e6], [GRAIN, 2e6]] as const },
         { name: 'B', people: 1 }, { name: 'C', people: 1 }];
@@ -329,7 +329,7 @@ describe('orders and peers', () => {
     expect(outcomes[1]).toEqual(outcomes[0]);
   });
 
-  it.fails('a packet for the old bot cannot act for a newly human seat', () => {
+  it('a packet for the old bot cannot act for a newly human seat', () => {
     const sim = createCampaign(route(), 1);
     sim.step([]);
     sim.step([{ seat: 0, n: 1, parts: [{ type: 'control', seat: 'East', control: 'player' }] }]);
@@ -339,7 +339,7 @@ describe('orders and peers', () => {
     expect(sim.state.tick).toBe(151);
   });
 
-  it.fails('a bot cannot hand out seats', () => {
+  it('a bot cannot hand out seats', () => {
     const sim = createCampaign(route(), 1);
     sim.step([ready]);
     sim.step([], [{ seat: 1, n: 1, parts: [{ type: 'control', seat: 'West', control: 'bot' }] }]);
@@ -355,7 +355,7 @@ describe('orders and peers', () => {
     expect(sim.hash()).toBe(before);
   });
 
-  it.fails('a save owns the executed commands even if the caller recycles its array', () => {
+  it('a save owns the executed commands even if the caller recycles its array', () => {
     const sim = createCampaign(route(), 1);
     sim.step([]);
     const commands = [speed];
@@ -366,7 +366,7 @@ describe('orders and peers', () => {
     expect(sim.hash()).toBe(before);
   });
 
-  it.fails('refuses a bad cell in a correctly sized picture before changing a live world', () => {
+  it('refuses a bad cell in a correctly sized picture before changing a live world', () => {
     const sim = createCampaign(route(), 1);
     sim.step([]);
     const bytes = sim.snapshot(), before = sim.hash();
@@ -375,7 +375,7 @@ describe('orders and peers', () => {
     expect(sim.hash()).toBe(before);
   });
 
-  it.fails('cannot replan a recorded turn whose bot list is missing', () => {
+  it('cannot replan a recorded turn whose bot list is missing', () => {
     let asked = 0;
     const sim = createCampaign(route(), 1, () => { asked++; return []; });
     sim.step([ready]);
@@ -387,7 +387,7 @@ describe('orders and peers', () => {
     expect(asked).toBe(0);
   });
 
-  it.fails('preserves acted across a save on a bot point', () => {
+  it('preserves acted across a save on a bot point', () => {
     const sim = createCampaign(route(), 1, () => [{ ...speed, seat: 1 }]);
     sim.step([ready]);
     sim.step([]);
@@ -396,7 +396,7 @@ describe('orders and peers', () => {
     expect(sim.acted).toEqual(before);
   });
 
-  it.fails('distinguishes two bot pictures that give different next orders from the same live block', () => {
+  it('distinguishes two bot pictures that give different next orders from the same live block', () => {
     const sims = [false, true].map(on => {
       const data = { ...route(), seats: [...route().seats, { name: 'South', regions: [] }] };
       const sim = createCampaign(data, 1, (picture, seat) =>
@@ -461,32 +461,32 @@ describe('proof', () => {
     expect(overLimit(120 * 9e9, 9e9, 120 * 18e9 + 1, 18e9)).toBe(1);
   });
 
-  it.fails('cannot win without the food record of the only populated group', () => {
+  it('cannot win without the food record of the only populated group', () => {
     const e = evidence();
     e.groups[0]!.unserved = [];
     expect(judge(e, before).won).toBe(false);
   });
 
-  it.fails('does not reset seven hungry quarters when a different month is missing', () => {
+  it('does not reset seven hungry quarters when a different month is missing', () => {
     const e = evidence();
     e.groups[0]!.unserved = [50, 0];
     expect(judge(e, { ...before, hungry: 7 }).lost).toBe('hunger');
   });
 
-  it.fails('cannot prove healing without the year used as a baseline', () => {
+  it('cannot prove healing without the year used as a baseline', () => {
     const e = evidence();
     e.past[0]!.ends.pop();
     expect(judge(e, before).won).toBe(false);
   });
 
-  it.fails('compares the fifth year with opening soil when six year ends do not yet exist', () => {
+  it('compares the fifth year with opening soil when six year ends do not yet exist', () => {
     const e = evidence();
     e.year = 4;
     e.past[0]!.ends = [499_999, 500_000, 500_000, 500_000, 500_000, 0];
     expect(judge(e, before).won).toBe(false);
   });
 
-  it.fails('rejudges December if the old standing already had its bit set', () => {
+  it('rejudges December if the old standing already had its bit set', () => {
     const e = evidence();
     const old = judge(e, before);
     e.groups[0]!.unserved[2] = 1;
@@ -495,7 +495,7 @@ describe('proof', () => {
   });
 });
 
-it.fails('uses the first hungry month as the food deadline in the transport search', () => {
+it('uses the first hungry month as the food deadline in the transport search', () => {
   const g = start({
     ...route(), ration: 1, regions: [
       { name: 'A', people: 0, stock: [[GRAIN, 3]] }, { name: 'D', people: 0, stock: [[GRAIN, 3]] },
@@ -508,7 +508,7 @@ it.fails('uses the first hungry month as the food deadline in the transport sear
   expect(at(g.block, col('unserved', 'persons without food in month 1, 2, 3'), 24)).toBe(0);
 });
 
-it.fails('orders hand work by actual shortfall after rank one', () => {
+it('orders hand work by actual shortfall after rank one', () => {
   const outcomes = [1, 2].map(units => {
     const g = start({
       ...route(), regions: [{ name: 'A', people: 1, gives: [[MINUTES, 1]] }, route().regions[1]!],
@@ -527,7 +527,7 @@ it.fails('orders hand work by actual shortfall after rank one', () => {
   expect(outcomes).toEqual([0, 1]);
 });
 
-it.fails('detects one lost kg when ledger totals exceed the safe range but each field fits', () => {
+it('detects one lost kg when ledger totals exceed the safe range but each field fits', () => {
   const block = newBlock();
   const site = col('project', 'goods brought', 1);
   for (let i = 0; i < 2300; i++) put(block, site, i, 2e12);
@@ -550,7 +550,7 @@ it('distinguishes moving one kg between adjacent yards at small and large stocks
   expect(hashes.size).toBe(10);
 });
 
-it.fails('gives the slot to the waiting want when the bridge reopens at 301', () => {
+it('gives the slot to the waiting want when the bridge reopens at 301', () => {
   const g = start({
     ...route(), regions: [
       { name: 'A', people: 1, stock: [[STEEL, 4e6]] }, { name: 'B', people: 1, needs: [[STEEL, 2e6]] }, { name: 'C', people: 1 },
