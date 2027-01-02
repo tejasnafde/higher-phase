@@ -77,6 +77,7 @@ async function check() {
   for (const [x, y] of [[640, 300], [300, 250], [900, 480]]) { await page.mouse.move(x, y); await page.waitForTimeout(200); await page.mouse.click(x, y); await page.waitForTimeout(300); }
   await page.keyboard.press('Escape');
   // Taking down where nothing stands is refused, whatever the delegation has.
+  for (let i = 0; i < 4 && !(await page.locator('.builds .entry').last().isVisible()); i += 1) { await page.keyboard.press('Escape'); await page.waitForTimeout(500); }
   await page.locator('.builds .entry').last().click();
   await page.waitForTimeout(500);
   await page.mouse.click(500, 560);
@@ -124,6 +125,8 @@ async function check() {
   for (const l of lines) count[l[0]] = (count[l[0]] ?? 0) + 1;
   say('the game was recorded by itself', games.length === 1 && head.kind === 'higher-phase-recording' && ['turn', 'hash', 'machine', 'press', 'screen', 'refused', 'note', 'figures', 'fault'].every((k) => count[k] > 0), JSON.stringify(count));
   console.log(`      ${lines.filter((l) => ['press', 'screen', 'refused', 'pause'].includes(l[0])).map((l) => l.join(' ')).join(' | ')}`);
+  const no = lines.find((l) => l[0] === 'refused')?.[3];
+  say('a refused press has the words the player saw', /^[A-Z][^.]+\.$/.test(no), no);
   const leaks = ['Rosa', 'Diaz', '10.0.0.9', 'KX7M2Q', 'token=', '/Users/', 'localhost'].filter((w) => games[0].includes(w));
   say('no name, room, address or folder in the recording', leaks.length === 0, leaks.join());
   if (a) writeFileSync(join(a, 'recording.ndjson'), games[0]);

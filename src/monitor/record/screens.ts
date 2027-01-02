@@ -54,7 +54,8 @@ export class Screens {
   look(now: number): void {
     if (this.refused) {
       this.refused = false;
-      const why = this.root.querySelector('[role=status]')?.textContent ?? '';
+      // The line at the foot of the map, or the one over a screen. The keys beside it are not part of it.
+      const why = this.root.querySelector('.say > p, p.word[role=status]')?.textContent ?? '';
       this.write(['refused', now, this.pressed, this.clean(why).slice(0, 200)]);
     }
     if (now - this.looked < LOOK_MS) return;
