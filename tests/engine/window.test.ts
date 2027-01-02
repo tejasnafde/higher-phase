@@ -70,18 +70,26 @@ describe('grain for Mumbai on open ground', () => {
     }
   }, 240_000);
 
-  it('a careful plan does clearly better than councils alone, and they than a careless one; its journeys fall', () => {
-    for (const seed of [1, 2, 3]) {
-      const first: number[] = [], end = [careful, alone, careless].map((plan, i) => measure(play(plan, seed, 16, { each: (sim, round) => { if (i === 0 && round === 0) { const m = measure(sim); first.push(m.travel, m.over); } } }).sim));
-      const [good, councils, poor] = end as [ReturnType<typeof measure>, ReturnType<typeof measure>, ReturnType<typeof measure>];
-      expect(good.day, `seed ${seed}`).toBeLessThan(councils.day - 12);
+  // The script was tuned on seeds 1 to 8, so it is judged on 9 to 24. Tune on the first and never on these.
+  // The bar is a share and no count of minutes: councils by themselves shorten the day in four years, and who leads well must add a quarter to that, or a
+  // player could as well have looked on. It was set when the gain on these seeds was known (12.2 minutes in the mean, where a quarter is about 9), so it
+  // guards against the plan getting worse. It does not prove the size of the gain. That the plan is better on every seed is asked apart.
+  it('kitchens first adds a quarter to what councils alone win of the day, and is better on every seed; who orders about is worse', () => {
+    const gains: number[] = [], own: number[] = [];
+    for (let seed = 9; seed <= 24; seed++) {
+      const first: ReturnType<typeof measure>[] = [], [good, councils, poor] = ([careful, alone, careless] as const).map((plan, i) => measure(play(plan, seed, 16, { each: (sim, round) => { if (i === 1 && round === 0) first.push(measure(sim)); } }).sim)) as [ReturnType<typeof measure>, ReturnType<typeof measure>, ReturnType<typeof measure>];
+      gains.push(councils.day - good.day);
+      own.push(first[0]!.day - councils.day);
+      expect(good.day, `seed ${seed}`).toBeLessThan(councils.day);
       expect(councils.day, `seed ${seed}`).toBeLessThan(poor.day - 25);
-      expect(good.travel, `seed ${seed}: mean minutes one way`).toBeLessThan(first[0]!);
-      expect(good.over, `seed ${seed}: over the mark`).toBeLessThan(Math.min(first[1]! - 1, councils.over));
-      expect(good.trust).toBeGreaterThan(councils.trust);
-      expect(poor.trust).toBeLessThan(50);
+      expect(good.travel, `seed ${seed}: mean minutes one way`).toBeLessThan(first[0]!.travel);
+      expect(good.over, `seed ${seed}: over the mark`).toBeLessThan(Math.min(first[0]!.over - 1, councils.over));
+      expect(good.trust, `seed ${seed}`).toBeGreaterThan(councils.trust);
+      expect(poor.trust, `seed ${seed}`).toBeLessThan(50);
     }
-  }, 120_000);
+    const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+    expect(mean(gains), `minutes won, by seed: ${gains.map((x) => x.toFixed(1)).join(' ')}`).toBeGreaterThan(mean(own) / 4);
+  }, 300_000);
 });
 
 describe('two peers', () => {

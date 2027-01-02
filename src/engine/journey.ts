@@ -92,6 +92,12 @@ class Ways {
       }
     }
   }
+  /** The steps of the quickest way as it stands: where to, and the line ridden, by its place in the town's list, or -1 on foot. */
+  route(from: number, to: number): { to: number; line: number }[] {
+    const steps: { to: number; line: number }[] = [];
+    for (let at = from; at !== to;) { const step = this.next[at * this.n + to]!, ride = this.rides[at * this.n + step]!; steps.push({ to: step, line: ride < 0 ? -1 : ride >> 1 }); at = step; }
+    return steps;
+  }
   /** Sends so many by the quickest way, as many as it has room for. Gives how many went, and fills the lines they ride. */
   send(from: number, to: number, people: number): number {
     const taken: number[] = [];
@@ -117,11 +123,14 @@ export interface Journeys {
   riders: Float64Array;
 }
 
+/** Some people who go the same way: from and to as places in the town's list of quarters. */
+export interface Going { from: number; to: number; people: number; seconds: number; steps: { to: number; line: number }[] }
+
 /**
  * Who goes where. A part of those who work have looked over the whole district, and weighed posts against the way; the rest take what is nearest.
- * `workers` and `posts` by quarter of the region.
+ * `workers` and `posts` by quarter of the region. `heard` is told of everybody who sets out, for whoever draws them; it changes nothing.
  */
-export function journeys(town: Town, workers: Float64Array, posts: Float64Array): Journeys {
+export function journeys(town: Town, workers: Float64Array, posts: Float64Array, heard?: (going: Going) => void): Journeys {
   const out: Journeys = { filled: new Float64Array(Q), beyond: new Float64Array(Q), over: new Float64Array(Q), minutes: new Float64Array(Q), workers, idle: new Float64Array(Q), riders: new Float64Array(L) };
   const { quarters } = town, n = quarters.length, ways = new Ways(town), cap = town.cap * 60;
   const people = quarters.map(({ q }) => workers[q]!), open = quarters.map(({ q }) => posts[q]!), all = open.reduce((a, b) => a + b, 0);
@@ -129,7 +138,9 @@ export function journeys(town: Town, workers: Float64Array, posts: Float64Array)
     for (let left = Math.min(many, people[i]!, open[j]!); left > 0;) {
       const seconds = ways.seconds[i * n + j]!;
       if (seconds > cap) return;
-      const went = ways.send(i, j, left), q = quarters[j]!.q;
+      // The way is read before they go: a line that fills changes it.
+      const steps = heard ? ways.route(i, j) : [], went = ways.send(i, j, left), q = quarters[j]!.q;
+      if (went > 0) heard?.({ from: i, to: j, people: went, seconds, steps });
       left -= went; people[i]! -= went; open[j]! -= went;
       out.filled[q]! += went;
       out.minutes[q]! += went * Math.floor((seconds + 59) / 60);
