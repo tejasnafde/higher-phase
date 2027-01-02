@@ -1,9 +1,11 @@
 // The map of the four places, without a GPU: where things lie, what the hand says, and that it says the same as the engine.
 import { describe, expect, it } from 'vitest';
-import { figuresFor, longest, Network, SIGN_OF, stretches } from '../../src/render/place/travel';
+import { figuresFor, longest, Network, SIGN_OF, stretches, walkOf } from '../../src/render/place/travel';
 import { levelled, outsideOf } from '../../src/render/place/yards';
 import { catalogue, createCampaign, grainForMumbai, type Act, type Campaign, type Part } from '../../src/engine/index';
 import { KINDS } from '../../src/engine/data';
+import { metresBetween } from '../../src/engine/journey';
+import { isDry, metresOnFoot, NO_WAY } from '../../src/engine/walk';
 import { CELL_METRES, isInside, PLACES } from '../../src/ground/real';
 import coast from '../../src/ground/real/mumbai-coast.json';
 import { Eye, FURTHEST, NEAREST, slantAt } from '../../src/render/place/eye';
@@ -211,10 +213,22 @@ describe('placing', () => {
   });
   it('finds the same minutes as the engine from every quarter of every place, near and far', () => {
     const sim = opened();
-    for (const at of Object.values(NAMES)) { const net = new Network(sim.state.quarters(at), sim.state.lines(at)); for (const [e, n] of [[70, 90], [100, 60], [20, 30], [140, 110]] as const) expect(net.to(e, n).map((l) => ({ quarter: l.quarter, minutes: l.minutes }))).toEqual(sim.state.rings(at, e, n)); }
+    for (const at of Object.values(NAMES)) { const net = new Network(sim.state.quarters(at), sim.state.lines(at), sim.state.ground(at)); for (const [e, n] of [[70, 90], [100, 60], [20, 30], [140, 110]] as const) expect(net.to(e, n).map((l) => ({ quarter: l.quarter, minutes: l.minutes }))).toEqual(sim.state.rings(at, e, n)); }
+  });
+  it('walks round the water and never through it, and quickly enough for a moving hand', () => {
+    const ground = opened().state.ground('Mumbai'), at = (e: number, n: number): { x: number; z: number } => ({ x: (e + 0.5) * CELL_METRES, z: (ground.deep - n - 0.5) * CELL_METRES });
+    let round = 0, slowest = 0;
+    for (const [e, n] of [[40, 90], [55, 60], [70, 100], [90, 80]] as const) for (const [de, dn] of [[14, 0], [0, 14], [-12, 9], [18, -11]] as const) {
+      if (!isDry(ground, e, n) || !isDry(ground, e + de, n + dn)) continue;
+      const far = metresOnFoot(ground, e, n, e + de, n + dn); if (far >= NO_WAY || far <= metresBetween(e, n, e + de, n + dn)) continue;
+      const t = performance.now(), way = walkOf(ground, at(e, n), at(e + de, n + dn)); slowest = Math.max(slowest, performance.now() - t); round += 1;
+      expect(way[0]).toEqual(at(e, n)); expect(way.at(-1)).toEqual(at(e + de, n + dn));
+      const wet = way.filter((p) => !isDry(ground, Math.floor(p.x / CELL_METRES), ground.deep - 1 - Math.floor(p.z / CELL_METRES))); expect(wet.length / way.length).toBeLessThan(0.2);
+    }
+    expect(round).toBeGreaterThan(0); expect(slowest).toBeLessThan(60);
   });
   it('leads every way to the spot, and fills ten figures or leaves them empty', () => {
-    const sim = opened(), q = sim.state.quarters('Faridabad'), net = new Network(q, sim.state.lines('Faridabad')), people = new Map(q.map((x) => [x.q, x.people])), town = net.to(75, 107);
+    const sim = opened(), q = sim.state.quarters('Faridabad'), net = new Network(q, sim.state.lines('Faridabad'), sim.state.ground('Faridabad')), people = new Map(q.map((x) => [x.q, x.people])), town = net.to(75, 107);
     for (const from of town) { let l = from, steps = 0; while (l.next !== null && steps < 30) { const k = town.find((x) => x.quarter === l.next)!; expect(k.minutes).toBeLessThanOrEqual(l.minutes); l = k; steps += 1; } expect(l.next).toBe(null); }
     const near = figuresFor(1200, town, people), none = figuresFor(1200, town.map((l) => ({ ...l, minutes: 200 })), people);
     expect(near.reduce((a, b) => a + b, 0)).toBe(10); expect(near[3]).toBe(0); expect(near[0]).toBeGreaterThan(5);

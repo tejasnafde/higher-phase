@@ -3,6 +3,11 @@
 import { WAYS as RULES } from '../../engine/data';
 import type { FlowView, LineView, QuarterView } from '../../engine/index';
 import { metresBetween, secondsFor } from '../../engine/journey';
+import type { Ground } from '../../engine/index';
+import { isDry, metresOnFoot } from '../../engine/walk';
+import { CELL_METRES } from '../../ground/real';
+import type { Flat } from './frame';
+import { routeOf } from './route';
 
 export type By = 'foot' | 'cycle' | 'bus' | 'train';
 /** Under twenty minutes, under three quarters of an hour, under the longest anyone goes, and out of reach. */
@@ -20,11 +25,12 @@ export class Network {
   private readonly next: Int32Array;
   private readonly by: By[];
   private readonly metres: Float64Array;
-  constructor(readonly quarters: readonly QuarterView[], lines: readonly LineView[]) {
+  /** With the ground, those on foot go round water and marsh as in the engine. */
+  constructor(readonly quarters: readonly QuarterView[], lines: readonly LineView[], private readonly ground: Ground) {
     const n = quarters.length, at = new Map(quarters.map((q, i) => [q.q, i]));
     const seconds = this.seconds = new Float64Array(n * n), next = this.next = new Int32Array(n * n), metres = this.metres = new Float64Array(n * n);
     this.by = new Array<By>(n * n).fill('foot');
-    quarters.forEach((a, i) => quarters.forEach((b, j) => { metres[i * n + j] = metresBetween(a.east, a.north, b.east, b.north); seconds[i * n + j] = i === j ? 0 : secondsFor(metres[i * n + j]!, RULES.foot); next[i * n + j] = j; }));
+    quarters.forEach((a, i) => quarters.forEach((b, j) => { metres[i * n + j] = metresBetween(a.east, a.north, b.east, b.north); seconds[i * n + j] = i === j ? 0 : secondsFor(metresOnFoot(ground, a.east, a.north, b.east, b.north), RULES.foot); next[i * n + j] = j; }));
     for (const l of lines) { const a = at.get(l.from), b = at.get(l.to), ride = RIDES[l.kind]; if (a === undefined || b === undefined || !ride) continue; const time = secondsFor(l.metres, ride.rule); for (const k of [a * n + b, b * n + a]) if (time < seconds[k]!) { seconds[k] = time; this.by[k] = ride.by; } }
     for (let m = 0; m < n; m += 1) for (let i = 0; i < n; i += 1) if (i !== m) for (let j = 0; j < n; j += 1) {
       const through = seconds[i * n + m]! + seconds[m * n + j]!;
@@ -33,7 +39,7 @@ export class Network {
   }
   /** The way from each quarter to a cell. Only the last stretch, from the quarter nearest to it, is always on foot. */
   to(east: number, north: number): Leg[] {
-    const { quarters, seconds, next, by, metres } = this, n = quarters.length, foot = quarters.map((q) => metresBetween(q.east, q.north, east, north)), last = foot.map((m) => secondsFor(m, RULES.foot));
+    const { quarters, seconds, next, by, metres } = this, n = quarters.length, foot = quarters.map((q) => metresOnFoot(this.ground, q.east, q.north, east, north)), last = foot.map((m) => secondsFor(m, RULES.foot));
     return quarters.map((q, i) => {
       let best = last[i]!, end = i;
       for (let j = 0; j < n; j += 1) if (j !== i && seconds[i * n + j]! + last[j]! < best) { best = seconds[i * n + j]! + last[j]!; end = j; }
@@ -45,6 +51,17 @@ export class Network {
   }
 }
 
+/** The line of a walk between two points of a place, in its metres: straight where that is dry, and round the water where it is not. */
+export function walkOf(ground: Ground, a: Flat, b: Flat): Flat[] {
+  const at = (p: Flat): [number, number] => [Math.floor(p.x / CELL_METRES), ground.deep - 1 - Math.floor(p.z / CELL_METRES)], [e, n] = at(a), [u, v] = at(b), long = Math.hypot(b.x - a.x, b.z - a.z);
+  // As many points as it takes to lie on the hills.
+  const line = (p: Flat, q: Flat): Flat[] => { const k = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 400)); return Array.from({ length: k + 1 }, (_, i) => ({ x: p.x + ((q.x - p.x) * i) / k, z: p.z + ((q.z - p.z) * i) / k })); };
+  if (long < CELL_METRES || metresOnFoot(ground, e, n, u, v) <= metresBetween(e, n, u, v)) return line(a, b);
+  // Only the land round both ends is searched, so that the building in the hand can move without a wait.
+  const pad = 20, west = Math.max(0, Math.min(e, u) - pad), east = Math.min(ground.wide, Math.max(e, u) + pad + 1), top = Math.min(ground.deep, Math.max(n, v) + pad + 1), low = Math.max(0, Math.min(n, v) - pad), x = west * CELL_METRES, z = (ground.deep - top) * CELL_METRES;
+  const way = routeOf({ wide: (east - west) * CELL_METRES, deep: (top - low) * CELL_METRES, step: CELL_METRES, cost: (px, pz) => (isDry(ground, west + Math.floor(px / CELL_METRES), top - 1 - Math.floor(pz / CELL_METRES)) ? 1 : 400) }, { x: a.x - x, z: a.z - z }, { x: b.x - x, z: b.z - z });
+  return way.map((p) => ({ x: p.x + x, z: p.z + z }));
+}
 /** The signs for what the engine calls the ways of going; who works where they live walks. */
 export const SIGN_OF: Readonly<Record<FlowView['mode'], By>> = { within: 'foot', foot: 'foot', road: 'cycle', bus: 'bus', rail: 'train' };
 /** Of these at most so many are drawn, so that the picture stays one. */

@@ -31,3 +31,8 @@ Zooming and placing still have single frames of 24 to 44 ms, and the travel look
 - **The travel look** searched all quarters at every point of the picture. Each cell now
   knows its nearest two. One run each on a second pass: median 8.5 to 6.1 ms. It went in
   together with the first fix, so its own share is not proved.
+
+**What is left.** Moving a building over Mumbai and handing the picture over takes the
+processor 0.6 ms in the median and 1.7 ms at worst (60 moves, one run), so the slow frames
+left in placing are spent on the graphics card. Which part of the picture costs them is not known yet.
+The table was taken before the walks went round the water (engine rules 6); it was not taken again.

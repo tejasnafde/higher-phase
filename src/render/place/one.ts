@@ -9,7 +9,7 @@ import { groundMaterial, KEPT } from './ground';
 import { sheetOf, STEEP, type Coast, type Sheet } from './sheet';
 import { type Ghost, Hand, LINE_KINDS } from './placing';
 import { Track } from './route';
-import { type By, classOf, figuresFor, type Leg, LONGEST, longest, Network, OUT, SIGN_OF, stretches } from './travel';
+import { type By, classOf, figuresFor, type Leg, LONGEST, longest, Network, OUT, SIGN_OF, stretches, walkOf } from './travel';
 import { Marks } from './marks';
 import { riversIn } from './rivers';
 import { routeOf } from './route';
@@ -216,6 +216,13 @@ export class One {
     }
     return a <= b ? line : [...line].reverse();
   }
+  private readonly walks = new Map<string, Flat[]>();
+  private walk(a: Flat, b: Flat): Flat[] {
+    const key = `${a.x} ${a.z} ${b.x} ${b.z}`;
+    let line = this.walks.get(key);
+    if (!line) { if (this.walks.size > 4000) this.walks.clear(); this.walks.set(key, line = walkOf(this.state!.ground(this.hand!.at), a, b)); }
+    return line;
+  }
   /** Draws what is in the hand as it is now. */
   show(): void {
     const { hand, own } = this, h = own.uHand!.value as Vector3, g = hand?.ghost, d = hand?.drawn;
@@ -238,14 +245,15 @@ export class One {
   private coming: { kind: number; legs: readonly Leg[]; tracks: readonly (Track | null)[]; hands: readonly number[] | null; at: Flat; high: number } | null = null;
   /** Finds the ways to the building in the hand, and gives them as lines. Those who share a stretch share its line. */
   private travelTo(g: Ghost, spot: Flat): Way[] {
-    const state = this.state!, name = this.hand!.at, network = this.network ??= new Network(state.quarters(name), state.lines(name)), legs = network.to(g.east, g.north), where = (q: number): Flat => this.quarters.find((x) => x.q === q)!.at, out: Way[] = [];
+    const state = this.state!, name = this.hand!.at, network = this.network ??= new Network(state.quarters(name), state.lines(name), state.ground(name)), legs = network.to(g.east, g.north), where = (q: number): Flat => this.quarters.find((x) => x.q === q)!.at, out: Way[] = [];
     // Crossed-out ways are for a spot that nobody reaches. Where some do, those who cannot have their grey mark and no line.
     const apart = legs.some((l) => l.minutes <= LONGEST) ? [] : [...legs].sort((a, b) => a.minutes - b.minutes).slice(0, 3);
     const tracks = legs.map((l): Track | null => {
       const of = classOf(l.minutes), a = where(l.quarter);
       if (of === OUT && !apart.includes(l)) return null;
-      const b = l.next === null || of === OUT ? { ...spot } : where(l.next), n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 400));
-      const line = l.by === 'foot' || l.next === null || of === OUT ? Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / n, z: a.z + ((b.z - a.z) * i) / n })) : this.route(l.quarter, l.next);
+      const b = l.next === null || of === OUT ? { ...spot } : where(l.next);
+      // A way that nobody can go is a straight dashed line; a walk goes round the water.
+      const line = of === OUT ? [a, b] : l.by === 'foot' || l.next === null ? this.walk(a, b) : this.route(l.quarter, l.next);
       out.push({ key: `way ${l.quarter}`, kind: ROAD, line, stage: 1, full: 0, reach: of });
       return new Track(line);
     });
@@ -322,7 +330,7 @@ export class One {
     for (const f of longest(flows)) {
       const legs = stretches(f, lines, quarters), of = Math.min(3, classOf(f.minutes));
       if (legs.length === 0) continue;
-      for (const l of legs) { const key = `${l.from} ${l.to}`, was = ways.get(key); if (!was) ways.set(key, { line: l.by === 'foot' ? [where(l.from), where(l.to)] : this.route(l.from, l.to), of, by: l.by }); else was.of = Math.max(was.of, of); }
+      for (const l of legs) { const key = `${l.from} ${l.to}`, was = ways.get(key); if (!was) ways.set(key, { line: l.by === 'foot' ? this.walk(where(l.from), where(l.to)) : this.route(l.from, l.to), of, by: l.by }); else was.of = Math.max(was.of, of); }
       if (!marks.some((m) => m.at === where(f.home))) marks.push({ at: where(f.home), minutes: f.minutes, by: SIGN_OF[f.mode] });
     }
     this.going = { marks, ways: [...ways.values()].map((w) => ({ track: new Track(w.line), of: w.of, by: w.by })) };
