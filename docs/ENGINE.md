@@ -534,6 +534,8 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 2. *Size.* A works of 1,200 or a kitchen of 4,000 meals changes nothing that can be seen among 2.3 million people. What a player places stands for a whole complex or a programme for one quarter, sized so that one act visibly moves that quarter's number.
 3. *Sources.* ESA WorldCover (CC BY 4.0) was read again and is allowed. The India districts of geoBoundaries are ODbL, and DataMeet states two different licences: neither comes in without the owner's yes. Copernicus GLO-30 has a licence of its own, so heights stay with ETOPO, which is here already.
 
+**An aim that was missed: a third fewer people with a long way to work in four years.** The best script we have brings down the persons who travel over 30 minutes by 22 in 100 (seeds 9 to 16, section 13), and that stands (integrator, 2027-01-02). Cement and the hours of builders are the limit: homes beside the work go up no faster, and a wider line gives room and no speed. No number was bent to reach the aim. What could honestly carry it further is a faster way, a metro and through trains, which is being designed apart from this.
+
 ## 9. Proof
 ### 9.1 Winning and losing
 **Only the tables of Goals decide.** Every system hands over its evidence as a word when the thing happens, and Goals reads nothing else. So two worlds with the same evidence have the same verdict. What is left to argue is whether the evidence says what the goal says, and that is this table.
