@@ -6,11 +6,13 @@ import {
   REACTION, SCHOOLS, TRIP, WATERWORKS, WORKSHOPS,
 } from './data';
 import type { Claim, Pair } from './grant';
-import { type Going, type Journeys, journeys, townOf } from './journey';
+import { groundOf } from './ground';
+import { type Going, type Journeys, journeys, type Town, townOf } from './journey';
 import type { Sys } from './layout';
 import { aged, cameTo, comeOf, crewOf, linesOf, regionsOf, ROUND_DAYS, spread, tradesOf } from './life';
 import * as t from './tables';
 import { BANDS, CHOICE, crewRow, isWoman, LOT, lotRow, PROJECT, Q, RAN, RUN_AGREED, RUN_ORDERED, RUN_STOPPED, standRow, TRAIN_KIND, TRAIN_MANY, W } from './tables';
+import { metresOnFoot } from './walk';
 import { split } from './whole';
 import { type Game, GOODS, MINUTES, peopleOf, SITE_GOODS, STEEL, THINGS, WATER } from './world';
 
@@ -83,14 +85,26 @@ export function staffOf(block: Block, r: number, kind: number, staff: number): n
   const saved = kind === OFFICES ? Math.floor(at(block, t.MACHINE.use[1]!, r) * (OFFICE.drafts - OFFICE.check) / 1000) : 0;
   return staff - Math.floor(staff * at(block, RAN.tools, r * W + kind) / 1000) - Math.floor(staff * saved / 1000);
 }
+/** Those of the posts for which there is a hand who knows the trade, by quarter. The others stay empty wherever they stand. */
+function staffedOf(block: Block, r: number): Float64Array {
+  const staffed = new Float64Array(Q);
+  KINDS.forEach((kind, k) => {
+    if (k === FARMING || k === BUILDERS || kind.staff === 0) return;
+    const staff = staffOf(block, r, k, kind.staff), posts = Float64Array.from({ length: Q }, (_, q) => at(block, t.STANDING, standRow(r, q, k)) * staff), all = posts.reduce((a, b) => a + b, 0);
+    spread(Math.min(all, crewOf(block, r, k)), posts).forEach((n, q) => { staffed[q]! += n; });
+  });
+  return staffed;
+}
+/** A place with the ways on foot over its own ground. */
+export const groundTown = (game: Game, r: number): Town => { const ground = groundOf(game.world.life!.places[r]!); return townOf(game.block, r, (...cells) => metresOnFoot(ground, ...cells)); };
 /** Who goes where to work in a region, as its people, posts and lines stand now. It writes nothing. */
 export function waysOf(game: Game, r: number, heard?: (going: Going) => void): Journeys {
-  const { block } = game, town = townOf(block, r), living = new Float64Array(Q);
+  const { block } = game, town = groundTown(game, r), living = new Float64Array(Q);
   for (const q of town.quarters) q.near = Math.min(q.people, cameTo(game, r, q.q));
   for (const q of town.quarters) living[q.q] = q.people;
   let workers = 0;
   KINDS.forEach((_, k) => { if (k !== FARMING && k !== BUILDERS) workers += crewOf(block, r, k); });
-  return journeys(town, spread(workers, living), postsOf(block, r), heard);
+  return journeys(town, spread(workers, living), staffedOf(block, r), heard);
 }
 
 /** Who learns a trade in a round: on the floor beside the crew where posts are empty, and in the workshops what the district has decided. */
@@ -139,7 +153,7 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
   const come = comeOf(block, r), noHands = come < 1000 ? STAYS_AWAY : NO_HANDS, comes = (n: number): number => Math.floor(n * come / 1000);
 
   // ---- Works. A line-day is a unit. What the crew can staff and who can get there is known before anything is shared out.
-  const ways = closing.ways[r]!, training = closing.training[r]!, posts = postsOf(block, r);
+  const ways = closing.ways[r]!, training = closing.training[r]!;
   const services: Partial<Record<number, Ask>> = {};
   const needOf: Partial<Record<number, number>> = { [KITCHENS]: people, [WATERWORKS]: people, [CLINICS]: people, [SCHOOLS]: children(block, r) };
   KINDS.forEach((kind, k) => {
@@ -152,19 +166,22 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
     if (needOf[k] !== undefined) wanted = Math.min(wanted, Math.floor((needOf[k]! * ROUND_DAYS + kind.serves! - 1) / kind.serves!));
     const teachers = training.reduce((n, x) => n + (x.kind === k ? x.teachers : 0), 0), crew = crewBy(k), hands = Math.max(0, crew.reduce((a, b) => a + b, 0) - teachers);
     const byHands = Math.floor(comes(hands) * Math.floor(DAY.paid * pace / 1000) * ROUND_DAYS / paid);
-    let all = 0, beyond = 0, minutes = 0, worst = 0;
+    const hired = Math.min(byHands, Math.floor(run * ROUND_DAYS * pace / 1000));
+    let all = 0, beyond = 0, most = 0, minutes = 0, worst = 0;
     for (let q = 0; q < Q; q++) {
       const here = at(block, t.STANDING, standRow(r, q, k));
       if (here === 0) continue;
       all += here;
-      const lost = posts[q]! > 0 ? Math.floor(here * ROUND_DAYS * ways.beyond[q]! / posts[q]!) : 0;
-      if (lost > beyond) worst = q;
+      // Of a million hands for this quarter, those who have no way to it.
+      const staffed = ways.filled[q]! + ways.beyond[q]!, lost = staffed > 0 ? here * Math.floor(ways.beyond[q]! * 1_000_000 / staffed) : 0;
+      if (lost > most) { most = lost; worst = q; }
       beyond += lost;
       if (ways.filled[q]! > 0) minutes += here * Math.floor(ways.minutes[q]! * 1000 / ways.filled[q]!);
     }
-    const reach = all === 0 ? 0 : Math.floor((run * ROUND_DAYS - Math.floor(beyond * run / all)) * pace / 1000), units = Math.min(wanted, byHands, reach);
+    // Output follows who can fill the posts: of the hands there are, those who live where they can get there in time.
+    const there = all === 0 ? 0 : hired - Math.floor(hired * Math.floor(beyond / all) / 1_000_000), units = Math.min(wanted, there);
     const held = wanted === 0 || units >= wanted ? (choice === RUN_STOPPED ? { why: STOPPED, much: run, where: 0 } : run === 0 ? { why: WORN, much: still, where: 0 } : null)
-      : reach < byHands ? { why: NO_REACH, much: Math.floor((wanted - reach) * staff / ROUND_DAYS), where: worst + 1 } : { why: noHands, much: Math.floor((wanted - byHands) * staff / ROUND_DAYS), where: 0 };
+      : hired - there > wanted - hired ? { why: NO_REACH, much: Math.floor((wanted - there) * staff / ROUND_DAYS), where: worst + 1 } : { why: noHands, much: Math.floor((wanted - byHands) * staff / ROUND_DAYS), where: 0 };
     const oneWay = all === 0 ? 0 : Math.floor(minutes / all), way = Math.floor(staff * oneWay * 2 * DAY.workDays[0]! / (1000 * DAY.workDays[1]!));
     services[k] = push('W', kind.name, kind.rank, units, {
       use: WORKS, work: split(paid, crew), way: split(way, crew), row: k, makes: kind.makes ?? [], carbon: kind.carbon ?? 0, noon: kind.noon ?? 0, evening: kind.evening ?? 0,

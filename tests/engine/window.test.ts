@@ -72,7 +72,7 @@ describe('grain for Mumbai on open ground', () => {
 
   // The script was tuned on seeds 1 to 8, so it is judged on 9 to 24. Tune on the first and never on these.
   // The bar is a share and no count of minutes: councils by themselves shorten the day in four years, and who leads well must add a quarter to that, or a
-  // player could as well have looked on. It was set when the gain on these seeds was known (12.2 minutes in the mean, where a quarter is about 9), so it
+  // player could as well have looked on. It was set when the gain on these seeds was known (12.2 minutes in the mean, where a quarter was about 9; 11.2 and 8 since who cannot get to work no longer runs it), so it
   // guards against the plan getting worse. It does not prove the size of the gain. That the plan is better on every seed is asked apart.
   it('kitchens first adds a quarter to what councils alone win of the day, and is better on every seed; who orders about is worse', () => {
     const gains: number[] = [], own: number[] = [];

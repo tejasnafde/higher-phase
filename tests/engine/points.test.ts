@@ -55,7 +55,12 @@ describe('journeys', () => {
       expect(late(good), `seed ${seed}`).toBeLessThan(first * 0.8);
       expect(measure(good).over, `seed ${seed}`).toBeLessThan(share * 0.75);
       expect(late(far), `seed ${seed}`).toBeGreaterThan(first * 1.15);
-      expect(measure(far).day, `seed ${seed}`).toBeGreaterThan(measure(good).day + 20);
+      // The day is a mean over all adults, and who has no work in reach shortens it (ENGINE.md section 13). So days are compared with councils alone, who
+      // leave about as many without work as works far out do or fewer, and homes near work are judged by who gets to work.
+      const councils = play(alone, seed, 16).sim, without = (sim: Campaign) => PLACES.reduce((n, p) => n + sim.state.quarters(p).reduce((m, q) => m + q.idle, 0), 0);
+      expect(measure(far).day, `seed ${seed}`).toBeGreaterThan(measure(councils).day + 20);
+      expect(without(good), `seed ${seed}`).toBeLessThan(without(councils) / 2);
+      expect(without(far), `seed ${seed}`).toBeGreaterThan(without(councils) * 1.5);
     }
   }, 120_000);
 });
