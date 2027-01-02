@@ -954,9 +954,9 @@ Played by scripts on seeds 9 to 24, which the scripts were not tuned on. Means a
 | Ordered about | 600 | 6,791,000 | 492,000 | 1,004,000 | 5,276,000 | 7,579,000 | 1,278,000 | 1,911,000, 26.2 in 100 | 34, 41 | 1 | 8 of 16 |
 
 About 761,000 farm hands wait for the season in every plan, because round 16 is the first quarter of a year. Fewer than 1,000 people in any plan but "ordered about" are blocked for want of training.
-- **No plan lowers the number of blocked people much.** 6.3 million would work and are kept from it in the first round, and 6.1 to 6.9 million at the end. Births and ages bring more people than the plans find posts. Near each other, with offices on six hours, does best with 6,164,000. So nothing the scripts play comes near the goal.
+- **No plan lowers the number of blocked people much.** 6.3 million would work and are kept from it in the first round, and 6.1 to 6.9 million at the end. Why it grows under most plans has not been taken apart. Works far out has the fewest, 6,100,000, with the longest ways and the longest day, because it builds 160 lines of offices at a time; near each other with offices on six hours has 6,164,000 and short ways. So nothing the scripts play comes near the goal.
 - **Kitchens first has the shortest day and not the fewest blocked:** 16 minutes under councils alone (11.6 to 19.7 by seed), and as many blocked. Near each other is 9 under (5.7 to 9.5), with 370,000 fewer blocked and hardly anybody crushed.
-- **Six hours in the offices** take another 16 and 17 minutes off the day (8.6 to 19.3, and 16.2 to 17.6) and bring 230,000 and 350,000 people out of the blocked. That is the largest single gain of any act. Part of it is the cheat named in 9.1: posts in offices that stay empty hurt nobody.
+- **Six hours in the offices** take another 16 and 17 minutes off the day (8.6 to 19.3, and 16.2 to 17.6) and bring 230,000 and 350,000 people out of the blocked. Part of it is the cheat named in 9.1: posts in offices that stay empty hurt nobody.
 - **The ways.** Near each other brings the persons over 30 minutes down by 24 in 100 against the first round, and their share by 30 in 100.
 - **Before this count** the same table showed only people with a trade and no post in reach, 522,000 in the first round. That number was too small by twelve times.
 
