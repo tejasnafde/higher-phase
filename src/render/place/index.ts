@@ -111,8 +111,9 @@ export class PlaceMap {
   /** The railway between the places, by the stations it passes. */
   private rail(): void {
     const middle = (id: string): Flat | null => { const p = this.places.find((o) => o.ground.id === id), q = p?.ground.quarters.reduce((a, b) => (b.people > a.people ? b : a)); return p && q ? { x: p.site.origin.x + metresOf(q.x), z: p.site.origin.z + metresOf(q.y) } : null; };
-    const ways = Object.entries(TRUNKS).flatMap(([key, t]): Way[] => { const a = middle(t.from), b = middle(t.to); return a && b ? [{ key, kind: RAIL, line: through(t.by.map(([lon, lat]) => flatOf({ lat, lon }))), stage: 1, full: 0 }] : []; });
+    const ways = Object.entries(TRUNKS).flatMap(([key, t]): Way[] => { const a = middle(t.from), b = middle(t.to); return a && b ? [{ key, kind: RAIL, line: through(t.by.map(([lon, lat]) => flatOf({ lat, lon })), t.by.length > 20 ? 4 : 14), stage: 1, full: 0 }] : []; });
     this.trunks.show(ways);
+    for (const p of this.places) p.rail(ways.map((w) => w.line));
     this.expresses.run(ways, 14, 30);
   }
   /** Shows what the engine says. `names` gives each place its name there. Call it after every turn and every act. */

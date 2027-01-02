@@ -12,7 +12,7 @@ import { Track } from './route';
 import { type By, classOf, figuresFor, type Leg, LONGEST, longest, Network, OUT, SIGN_OF, stretches, walkOf } from './travel';
 import { Marks } from './marks';
 import { riversIn } from './rivers';
-import { routeOf } from './route';
+import { along, evenly, routeOf } from './route';
 import { Layout } from './stands';
 import { mainStreets, STREETS } from './streets';
 import { levelled, outsideOf, type Yard } from './yards';
@@ -180,8 +180,8 @@ export class One {
     this.settle(yards);
     this.works.show(items);
     this.smoke.show(items);
-    const laid: Way[] = state.lines(name).map((l) => ({ key: `${l.kind} ${l.from} ${l.to}`, kind: l.kind, line: this.route(l.from, l.to), stage: 1, full: l.room === 0 ? 0 : l.riders / l.room }));
-    for (const s of sites) if (s.kind >= ROAD && s.kind <= RAIL) laid.push({ key: `site ${s.row}`, kind: s.kind, line: this.route(s.quarter, s.other), stage: Math.min(0.99, s.stage / 100), full: 0 });
+    const laid: Way[] = state.lines(name).map((l) => ({ key: `${l.kind} ${l.from} ${l.to}`, kind: l.kind, line: this.route(l.from, l.to, l.kind === RAIL), stage: 1, full: l.room === 0 ? 0 : l.riders / l.room }));
+    for (const s of sites) if (s.kind >= ROAD && s.kind <= RAIL) laid.push({ key: `site ${s.row}`, kind: s.kind, line: this.route(s.quarter, s.other, s.kind === RAIL), stage: Math.min(0.99, s.stage / 100), full: 0 });
     this.traffic.run(laid);
     // A main street that runs where a road, a rail or a works lies is not drawn twice: the houses give way to both alike.
     laid.unshift(...this.open);
@@ -208,15 +208,26 @@ export class One {
     this.highs.needsUpdate = true;
     this.open = this.avenues.flatMap((w) => outsideOf(w.line, yards).map((line, i) => ({ ...w, key: `${w.key} ${i}`, line })));
   }
+  private tracks: readonly (readonly Flat[])[] = [];
+  private readonly tracked = new Set<number>();
+  /** The great railways, on the country sheet. A line of rail that the town builds runs on their bed where it can. */
+  rail(lines: readonly (readonly Flat[])[]): void {
+    const { site } = this, { x: ox, z: oz } = site.origin, near = (p: Flat): boolean => p.x > -2000 && p.z > -2000 && p.x < site.wide + 2000 && p.z < site.deep + 2000;
+    this.tracks = lines.map((l) => l.map((p) => ({ x: p.x - ox, z: p.z - oz })).filter(near)).filter((l) => l.length > 1);
+    for (const l of this.tracks) for (const p of evenly(l, CELL_METRES / 2)) this.tracked.add(this.stepAt(p.x, p.z));
+  }
+  private get stride(): number { return CELL_METRES * (this.site.wide > 100_000 ? 3 : 1); }
+  private stepAt(x: number, z: number): number { return Math.floor(z / this.stride) * 4096 + Math.floor(x / this.stride); }
   /** The way between two quarters, found once. */
-  private route(a: number, b: number): Flat[] {
+  private route(a: number, b: number, rail = false): Flat[] {
     const from = this.quarters.find((q) => q.q === Math.min(a, b))?.at, to = this.quarters.find((q) => q.q === Math.max(a, b))?.at;
     if (!from || !to) return [];
-    const key = `${from.x} ${from.z} ${to.x} ${to.z}`;
+    const key = `${rail ? 'rail ' : ''}${from.x} ${from.z} ${to.x} ${to.z}`;
     let line = this.routes.get(key);
     if (!line) {
-      const { site, ground } = this, step = CELL_METRES * (site.wide > 100_000 ? 3 : 1);
-      line = routeOf({ wide: site.wide, deep: site.deep, step, cost: (x, z) => (this.shore(x, z) > -60 ? 7 : 1) + this.share(3, x, z) * 2.5 + this.share(1, x, z) * 1.4 + slopeAt(ground, Math.min(ground.cols - 1, Math.floor(x / CELL_METRES)), Math.min(ground.rows - 1, Math.floor(z / CELL_METRES))) * 2.4 - this.share(0, x, z) * 0.35 }, from, to);
+      const { site, ground } = this, step = this.stride, cost = (x: number, z: number): number => (this.shore(x, z) > -60 ? 7 : 1) + this.share(3, x, z) * 2.5 + this.share(1, x, z) * 1.4 + slopeAt(ground, Math.min(ground.cols - 1, Math.floor(x / CELL_METRES)), Math.min(ground.rows - 1, Math.floor(z / CELL_METRES))) * 2.4 - this.share(0, x, z) * 0.35;
+      line = routeOf({ wide: site.wide, deep: site.deep, step, cost: rail ? (x, z) => (this.tracked.has(this.stepAt(x, z)) ? 0.3 : cost(x, z)) : cost }, from, to);
+      if (rail) line = [from, ...along(evenly(line, CELL_METRES).slice(1, -1), this.tracks, step * 1.5), to];
       this.routes.set(key, line);
     }
     return a <= b ? line : [...line].reverse();
@@ -242,7 +253,7 @@ export class One {
       this.coming = null;
       const { kind } = LINE_KINDS[d.way], of = (q: number): Flat => this.quarters.find((x) => x.q === q)!.at, first = d.stops[0], last = d.stops.at(-1);
       // Between two quarters it shows the way it will take; before that, a straight thread.
-      this.ghosts.line(d, kind, [...d.stops.flatMap((q, i) => (i > 0 ? this.route(d.stops[i - 1]!, q) : [])), ...(last === undefined ? [hand.middle, hand.middle] : d.to === null ? [of(last), hand.middle] : this.route(last, d.to))], first === undefined ? hand.middle : of(first));
+      this.ghosts.line(d, kind, [...d.stops.flatMap((q, i) => (i > 0 ? this.route(d.stops[i - 1]!, q, kind === RAIL) : [])), ...(last === undefined ? [hand.middle, hand.middle] : d.to === null ? [of(last), hand.middle] : this.route(last, d.to, kind === RAIL))], first === undefined ? hand.middle : of(first));
     } else if (this.travels && hand) { this.coming = null; this.ghosts.ways(this.longest(this.travels)); return; } else { this.coming = null; this.ghosts.none(); }
     this.going = null;
   }
@@ -258,7 +269,7 @@ export class One {
       if (of === OUT && !apart.includes(l)) return null;
       const b = l.next === null || of === OUT ? { ...spot } : where(l.next);
       // A way that nobody can go is a straight dashed line; a walk goes round the water.
-      const line = of === OUT ? [a, b] : l.by === 'foot' || l.next === null ? this.walk(a, b) : this.route(l.quarter, l.next);
+      const line = of === OUT ? [a, b] : l.by === 'foot' || l.next === null ? this.walk(a, b) : this.route(l.quarter, l.next, l.by === 'train');
       out.push({ key: `way ${l.quarter}`, kind: ROAD, line, stage: 1, full: 0, reach: of });
       return new Track(line);
     });
@@ -335,7 +346,7 @@ export class One {
     for (const f of longest(flows)) {
       const legs = stretches(f, lines, quarters), of = Math.min(3, classOf(f.minutes));
       if (legs.length === 0) continue;
-      for (const l of legs) { const key = `${l.from} ${l.to}`, was = ways.get(key); if (!was) ways.set(key, { line: l.by === 'foot' ? this.walk(where(l.from), where(l.to)) : this.route(l.from, l.to), of, by: l.by }); else was.of = Math.max(was.of, of); }
+      for (const l of legs) { const key = `${l.from} ${l.to}`, was = ways.get(key); if (!was) ways.set(key, { line: l.by === 'foot' ? this.walk(where(l.from), where(l.to)) : this.route(l.from, l.to, l.by === 'train'), of, by: l.by }); else was.of = Math.max(was.of, of); }
       if (!marks.some((m) => m.at === where(f.home))) marks.push({ at: where(f.home), minutes: f.minutes, by: SIGN_OF[f.mode] });
     }
     this.going = { marks, ways: [...ways.values()].map((w) => ({ track: new Track(w.line), of: w.of, by: w.by })) };

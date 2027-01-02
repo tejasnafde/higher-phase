@@ -11,7 +11,7 @@ import coast from '../../src/ground/real/mumbai-coast.json';
 import { Eye, FURTHEST, NEAREST, slantAt } from '../../src/render/place/eye';
 import { cellUnder, cornerOf, degreesOf, flatOf, metresOf, middleOf, siteOf } from '../../src/render/place/frame';
 import { FARM, FREE, ghostAt, Hand, NOT, quarterFor } from '../../src/render/place/placing';
-import { routeOf, Track } from '../../src/render/place/route';
+import { routeOf, through, Track, TRUNKS } from '../../src/render/place/route';
 import { parted, riversIn } from '../../src/render/place/rivers';
 import { sheetOf } from '../../src/render/place/sheet';
 import { isIdle, Layout, type Land } from '../../src/render/place/stands';
@@ -259,6 +259,19 @@ describe('where those live who travel long', () => {
   });
 });
 
+describe('the railway between the places', () => {
+  const lines = Object.entries(TRUNKS).map(([key, t]) => ({ key, line: through(t.by.map(([lon, lat]) => flatOf({ lon, lat })), t.by.length > 20 ? 4 : 14) }));
+  const off = (key: string, lon: number, lat: number): number => { const at = flatOf({ lon, lat }); return Math.min(...lines.find((l) => l.key === key)!.line.map((p) => Math.hypot(p.x - at.x, p.z - at.z))); };
+  it('passes the stations it is known by, within a mile', () => {
+    for (const [key, lon, lat] of [['Delhi line', 77.308, 28.411], ['Delhi line', 77.315, 28.341], ['Delhi line', 77.335, 28.15], ['Western line', 72.847, 19.12], ['Western line', 72.856, 19.23], ['Central line', 72.973, 19.187], ['Central line', 73.13, 19.235]] as const) expect(off(key, lon, lat), `${key} ${lon} ${lat}`).toBeLessThan(1600);
+  });
+  it('never turns back on itself', () => {
+    for (const { key, line } of lines) for (let i = 2; i < line.length; i += 1) {
+      const [a, b, c] = [line[i - 2]!, line[i - 1]!, line[i]!], l = Math.hypot(b.x - a.x, b.z - a.z) * Math.hypot(c.x - b.x, c.z - b.z);
+      if (l > 1) expect(((b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z)) / l, `${key} ${degreesOf(b).lon} ${degreesOf(b).lat}`).toBeGreaterThan(0);
+    }
+  });
+});
 describe('ways over the land', () => {
   it('go round what cannot be crossed, from one end to the other', () => {
     const line = routeOf({ wide: 20_000, deep: 20_000, step: 250, cost: (x, z) => (Math.abs(x - 10_000) < 600 && z > 3000 ? 60 : 1) }, { x: 2000, z: 10_000 }, { x: 18_000, z: 10_000 });

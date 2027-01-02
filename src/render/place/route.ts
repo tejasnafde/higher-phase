@@ -1,6 +1,7 @@
 // How a line goes from one quarter to another. The engine knows its two ends; on the land it goes round the hills and over
 // the narrowest water, and through the town where there is one. Pure.
 import type { Flat } from './frame';
+import rails from './rails.json';
 
 /** Metres of a step, and what a step costs at a point; Infinity where nothing can go. */
 export interface Terrain { wide: number; deep: number; step: number; cost(x: number, z: number): number }
@@ -78,14 +79,23 @@ export class Track {
   }
 }
 
-/** The railway between the places: stations it passes, by longitude and latitude. These points were written down from general knowledge by the one who made this map and not taken from a source: good to about a kilometre near the places and to some kilometres between them. Put measured ones here when there is an allowed source. */
-export const TRUNKS: Readonly<Record<string, { from: string; to: string; by: readonly (readonly [lon: number, lat: number])[] }>> = {
-  'Bathinda line': { from: 'malwa', to: 'rewari', by: [[74.94, 30.21], [75.72, 29.15], [76.14, 28.79], [76.62, 28.19]] },
-  'Delhi line': { from: 'malwa', to: 'faridabad', by: [[74.94, 30.21], [75.85, 30.24], [75.85, 30.9], [76.83, 30.36], [76.98, 29.69], [76.97, 29.39], [77.01, 28.99], [77.2, 28.68], [77.24, 28.62], [77.255, 28.585], [77.29, 28.505], [77.305, 28.45], [77.308, 28.411], [77.31, 28.385], [77.315, 28.341], [77.322, 28.26], [77.335, 28.15], [77.42, 27.9], [77.67, 27.48]] },
-  'Rewari line': { from: 'faridabad', to: 'rewari', by: [[77.2, 28.68], [77.12, 28.6], [77.01, 28.49], [76.78, 28.33], [76.62, 28.19]] },
-  // The freight corridor: it goes south of Faridabad and over the Yamuna there, and does not touch the town.
+interface Trunk { from: string; to: string; by: readonly (readonly [lon: number, lat: number])[] }
+/** Natural Earth's tracks (assets/map/rails.py). */
+const drawn = (key: keyof typeof rails.lines, ...more: Trunk['by']): Trunk => {
+  const { from, to, by } = rails.lines[key], out: [number, number][] = [];
+  for (let i = 0, x = 0, y = 0; i < by.length; i += 2) { x += by[i]!; y += by[i + 1]!; out.push([x / rails.perDegree, y / rails.perDegree]); }
+  return { from, to, by: [...out, ...more] };
+};
+/** The last stations of the two lines into Bombay. Natural Earth joins its lines at Dadar, half a kilometre out in Mahim Bay, and goes no farther south, so these are from general knowledge, good to about half a kilometre. */
+const CHURCHGATE = [[72.842, 19.081], [72.84, 19.055], [72.8465, 19.041], [72.847, 19.028], [72.843, 19.018], [72.827, 18.982], [72.819, 18.969], [72.827, 18.935]] as const;
+const TERMINUS = [[72.8505, 19.028], [72.844, 19.018], [72.833, 18.976], [72.836, 18.94]] as const;
+/** The railway between the places, by longitude and latitude. */
+export const TRUNKS: Readonly<Record<string, Trunk>> = {
+  'Bathinda line': drawn('Bathinda line'), 'Delhi line': drawn('Delhi line'), 'Rewari line': drawn('Rewari line'),
+  'Western line': drawn('Western line', ...CHURCHGATE), 'Central line': drawn('Central line', ...TERMINUS),
+  // The freight corridor: it goes south of Faridabad and over the Yamuna there, and does not touch the town. It is newer than
+  // Natural Earth's tracks, so its points are from general knowledge: good to some kilometres.
   'Dadri line': { from: 'rewari', to: 'faridabad', by: [[76.62, 28.19], [76.95, 28.2], [77.1, 28.22], [77.29, 28.215], [77.45, 28.28], [77.53, 28.42], [77.55, 28.55]] },
-  'Western line': { from: 'rewari', to: 'mumbai', by: [[76.62, 28.19], [75.8, 27.3], [74.68, 26.48], [73.6, 25.6], [72.43, 24.17], [72.6, 23.1], [73.2, 22.3], [72.9, 21.2], [72.9, 20.3], [72.82, 19.45], [72.856, 19.23], [72.847, 19.12], [72.842, 19.02], [72.835, 18.945]] },
 };
 /** A smooth line through all of these. */
 export function through(points: readonly Flat[], each = 14): Flat[] {
@@ -95,5 +105,22 @@ export function through(points: readonly Flat[], each = 14): Flat[] {
     out.push({ x: f(a.x, b.x, c.x, d.x), z: f(a.z, b.z, c.z, d.z) });
   }
   out.push(points.at(-1)!);
+  return out;
+}
+/** A line that keeps to the nearest of other lines wherever it comes within so many metres of one, so that two railways of one town are not drawn side by side. */
+export function along(line: readonly Flat[], others: readonly (readonly Flat[])[], metres: number): Flat[] {
+  return line.map((p) => {
+    let best = metres, at = p;
+    for (const o of others) for (let i = 1; i < o.length; i += 1) {
+      const a = o[i - 1]!, b = o[i]!, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))), x = a.x + dx * t, z = a.z + dz * t, d = Math.hypot(p.x - x, p.z - z);
+      if (d < best) { best = d; at = { x, z }; }
+    }
+    return at;
+  });
+}
+/** The same line with a point at least every so many metres. */
+export function evenly(line: readonly Flat[], metres: number): Flat[] {
+  const out: Flat[] = [line[0]!];
+  for (let i = 1; i < line.length; i += 1) { const a = line[i - 1]!, b = line[i]!, n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / metres)); for (let k = 1; k <= n; k += 1) out.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n }); }
   return out;
 }
