@@ -85,14 +85,30 @@ Data: its trees, how many on a hectare, the ground in the wet and the dry months
 ## Regions without a place
 `answerFor(region)` gives the region's own place, else that of the most similar region by latitude, height, dryness, sea and distance. A test asks all 315.
 
+## Speed, measured and not yet enough
+At 1080p on an Apple M1 with 8 GB and other agents at work, 300 frames a run, three runs a view, whole page with its own ground, 4 draw calls
+(2027-01-02, medians of the three runs in ms): Mumbai street 5.1 to 5.6; Mumbai hill 9.9 to 13.5; Pyongyang hill 8.6 to 11.9; Ulaanbaatar hill 8.8 to
+11.6; Moscow between the slabs 8.6 to 12.2; Moscow from high up 12.5 to 18.1. The worst frame was 15 to 52. **The goal of 8.3 ms is met in the street
+only.** With the houses hidden, Mumbai from the hill takes 4.1 to 5.3, so the houses are the cost. Writing the lists took 3 to 4.5 ms in every fourth
+frame; spread over several frames it takes under 1. Leaving out what is under 3 points (`least`) saves a sixth of the faces and no time one can be sure of.
+
 ## To join it to the map (`src/render/place/`)
-1. Give a `Land`: `high`, `town`, `central`, `shore`, `wood`, `taken` at a point in metres of the place. `One` has all of them: `share(0, x, z)` is
-   `town`, `share(1)` is `wood`, `shore` has the same sign, `taken` is the `clear` texture, `central` comes from people on a hectare.
-2. `new City(scene, new Stock(answerFor(region).place), land, { highAt, uniforms, noise, sun, air })`, where `highAt` is GLSL with
-   `float highAt(vec2 p)`; the chunk `PLACE` has one. `noise` is the map's own `uNoise`.
-3. Each frame `city.ensure(x, z, reach, 3)` (lays new pieces for 3 ms at most) and `city.turn(eye, shift, all, px, dt)`.
-4. Leave out `townMaterial` and its meshes. From about 6 km up houses are fewer and the picture on the ground takes over, as now.
-5. The renderer needs a stencil, as it has: a shadow falls once.
+Not done. What is ready, and what is open:
+1. **Ground.** Give a `Land`: `high`, `town`, `central`, `shore`, `wood`, `taken` at a point. `taken` must read both channels of the clear mask: red is
+   ground that is kept free, green is where a town has grown round a work, which counts for `town`.
+2. **Origin.** The kit counts metres from `at` of the place, x east and z south; the map from its north-west corner. Take the place of `at` on the sheet
+   off every point on the way in, and off `uEye`; add it in `highAt`. Nothing in the kit has to change.
+3. **Building.** After a work is built or cleared call `city.change(x, z, round)`: those pieces are laid anew when next asked for. A test checks it.
+4. **Streets, one answer.** Both cut the land in pieces of 250 m with the same bend. The map leads on that grid, for its roads, lines and works lie on
+   it: pass `streets(turn, knots)` of `place/index.ts` as `Land.streets`, and the kit lays its pieces there. The kit leads inside a piece: which quarter
+   it is, its lanes and its colours. Open: the picture from above must ask the kit. Plan: one small texture a place, a point for each piece, with the
+   quarter and its colour of roofs and ground, written from `quarterOf`; and one picture of 256 points for each quarter, drawn from the patches
+   of `layTile`. Then a street cannot jump at 6 km.
+5. **Which place.** Faridabad, Rewari and the Malwa lie in one region, so the map asks `PLACES[id]` first and `answerFor(region)` after.
+6. **Time.** 3 ms is the share of the kit. It needs about a third of today's faces on a hill: the near form to about 300 m and not 600, beyond 1.5 km
+   one box for each row of houses in place of each house, and nothing but the ground's picture from 3.5 km. Open.
+7. `city.ensure(x, z, reach, 3)` and `city.turn(eye, shift, all, px, dt)` each frame. The renderer needs a stencil: a shadow falls once.
+   `stock.ts` of the map keeps its works; the kit draws no works of the player, only `work` in the look of the place.
 
 ## Landmarks not modelled, for the lead to decide
 The rule: no close model when the designer lives or died less than 70 years ago (before 1957 is free in 2027), or when we do not know.
