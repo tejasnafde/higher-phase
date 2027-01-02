@@ -6,6 +6,7 @@ import faridabad from '../ground/real/faridabad.ground?url';
 import malwa from '../ground/real/malwa.ground?url';
 import mumbai from '../ground/real/mumbai.ground?url';
 import rewari from '../ground/real/rewari.ground?url';
+import { MACHINES } from '../engine/data';
 import { PlaceMap } from '../render/place/index';
 import type { GameAudio } from '../shared/audio';
 import type { InputSource, Intent } from '../shared/input';
@@ -114,19 +115,21 @@ export async function openPlaces(deps: Deps, start: Start): Promise<Places> {
     const { to } = map!.eye, far = ({ site: { origin: o, wide, deep } }: PlaceMap['places'][number]): number => Math.hypot(Math.max(o.x - to.x, 0, to.x - o.x - wide), Math.max(o.z - to.z, 0, to.z - o.z - deep));
     return CALLED[map!.places.reduce((a, b) => (far(b) < far(a) ? b : a)).ground.id];
   }
-  // ---- What is worth doing first. The pin stands where it is, or half way along a line.
+  // ---- What is worth doing first. A pin stands on it.
   const pin = Object.assign(document.createElement('div'), { className: 'pin' }), spot = { x: 0, y: 0, z: 0 }, on: [number, number] = [0, 0];
   let asked = -1, tried = -1;
   /** Where an aim is, in metres of the country sheet, and how long its line is. */
-  function whereOf(a: Aim): { x: number; y: number; z: number; long: number } {
+  function whereOf(a: Aim): { x: number; z: number; long: number; pin: { x: number; y: number; z: number } } {
     const p = map!.places.find((o) => o.ground.id === IDS[a.kind === 'machines' ? mine : a.at])!, of = (n: number): { x: number; z: number } => p.quarters.find((q) => q.q === n)!.at;
     const from = of(a.quarter), to = of(a.other ?? a.quarter), x = (from.x + to.x) / 2, z = (from.z + to.z) / 2;
-    return { x: p.site.origin.x + x, y: p.high(x, z), z: p.site.origin.z + z, long: Math.hypot(to.x - from.x, to.z - from.z) };
+    // The pin stands on a building or at a station, never beside what it speaks of.
+    const works = a.kind === 'machines' ? p.items.find((i) => i.kind === MACHINES && i.quarter === a.quarter) : undefined, at = works ?? of(a.via ?? a.quarter), { origin } = p.site;
+    return { x: origin.x + x, z: origin.z + z, long: Math.hypot(to.x - from.x, to.z - from.z), pin: { x: origin.x + at.x, y: p.high(at.x, at.z), z: origin.z + at.z } };
   }
   function show(now = false): void { const w = whereOf(view.aim!.is); map!.eye.look({ x: w.x, z: w.z }, Math.max(9000, w.long * 2.4), 0, 0, now); }
   function offer(a: Aim): void {
     view.aim = { is: a, stage: 'open', seen: true };
-    Object.assign(spot, whereOf(a));
+    Object.assign(spot, whereOf(a).pin);
     pin.textContent = say.AIMS[a.kind].pin(wordsFor(table!.state, mine, a));
     dirty = true;
   }

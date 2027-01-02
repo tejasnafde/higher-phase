@@ -22,17 +22,19 @@ export function about(n: number): string {
   return (Math.round(n / by) * by).toLocaleString('en-GB');
 }
 /** What is worth doing first, on the card in the lower left corner. `a` and `b` are quarters, `at` a place, `n` people who go without. */
-interface Words { a: string; b: string; at: string; n: string }
+interface Words { a: string; b: string; at: string; n: string; riders: string; room: string }
 export const AIMS: Readonly<Record<'rail' | 'bus' | 'machines' | 'clinics' | 'schools', { says(w: Words): string; pin(w: Words): string; press(w: Words): string }>> = {
-  rail: { says: ({ b, n }) => `The trains to ${b} are full. ${n} people cannot get to work.`, pin: () => 'No room on the trains', press: () => 'Lay a second track' },
-  bus: { says: ({ n }) => `There is work in town, but ${n} villagers cannot get there in time.`, pin: () => 'No bus to town', press: ({ a }) => `Run a bus from ${a}` },
+  rail: { says: ({ n }) => `${n} people are crushed in our trains, or find no room in them at all.`, pin: ({ riders, room }) => `${riders} ride, room for ${room}`, press: () => 'Lay more track here' },
+  bus: { says: ({ n }) => `There is work in town, but ${n} villagers have no way to get there.`, pin: () => 'No bus to town', press: ({ a }) => `Run a bus from ${a}` },
   machines: { says: ({ at, n }) => `${n} people in ${at} have no clinic. New ones wait for our machines.`, pin: () => 'Our machine works', press: ({ at }) => `Send machines to ${at}` },
-  clinics: { says: ({ n, at }) => `${n} people in ${at} have no clinic. Most of them live here.`, pin: () => 'No clinic near', press: () => 'Build clinics here' },
-  schools: { says: ({ n }) => `${n} children have no creche or school. Somebody stays at home with them, mostly the mother.`, pin: () => 'No room at the creche', press: () => 'Build creches here' },
+  clinics: { says: ({ n, at }) => `${n} people in ${at} have no clinic. Most are needed here.`, pin: () => 'No clinic near', press: () => 'Build clinics here' },
+  schools: { says: ({ n }) => `${n} people are kept from work, because the creches have no room for their children.`, pin: () => 'The creches are full', press: () => 'Build creches here' },
 };
 /** The same card when it is done: what comes of it, and from which month. */
-export const HELPS: Readonly<Record<'work' | 'care' | 'school', (n: string, month: string) => string>> = {
-  work: (n, month) => `From ${month}, ${n} more people get to work.`,
+export const HELPS: Readonly<Record<'trains' | 'way' | 'creche' | 'care' | 'school', (n: string, month: string) => string>> = {
+  trains: (n, month) => `From ${month}, ${n} fewer people are crushed or left behind.`,
+  way: (n, month) => `From ${month}, ${n} more people get to work.`,
+  creche: (n, month) => `From ${month}, ${n} more people are free to work.`,
   care: (n, month) => `From ${month}, ${n} more people have a clinic.`,
   school: (n, month) => `From ${month}, ${n} more children have a place.`,
 };

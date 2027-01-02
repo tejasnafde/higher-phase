@@ -3,6 +3,7 @@ import type { CampaignState } from '../engine/index';
 import { sign, type Sign } from '../ui/pictograms';
 import type { Aim } from './aims';
 import * as say from './lines';
+import { AIM_TABLE, OUR_AIM } from './our-aim';
 import { h, Sheet, type Kid, type VNode } from './page';
 
 /** The places as the railway passes them, north to south, each with the sign of what it has. */
@@ -42,9 +43,9 @@ export const yearOf = (round: number): number => Math.floor(round / 4) + 1;
 /** The signs of the aims. */
 const SIGNS: Readonly<Record<Aim['kind'], Sign>> = { rail: 'rail', bus: 'seats', machines: 'kit', clinics: 'clinic', schools: 'school' };
 /** The words of an aim, with the names of its quarters as the engine has them. */
-export function wordsFor(s: CampaignState, mine: string, a: Aim): { a: string; b: string; at: string; n: string } {
+export function wordsFor(s: CampaignState, mine: string, a: Aim): { a: string; b: string; at: string; n: string; riders: string; room: string } {
   const all = s.quarters(a.kind === 'machines' ? mine : a.at), name = (q: number | undefined): string => all.find((x) => x.q === q)?.name ?? '';
-  return { a: name(a.quarter), b: name(a.other), at: say.NAMES[a.at]!, n: say.about(a.without) };
+  return { a: name(a.quarter), b: name(a.other), at: say.NAMES[a.at]!, n: say.about(a.without), riders: say.about(a.riders ?? 0), room: say.about(a.room ?? 0) };
 }
 export function pageOf(s: CampaignState, mine: string, v: View, does: Does): Page {
   const p = new Sheet(v.on);
@@ -60,7 +61,9 @@ export function pageOf(s: CampaignState, mine: string, v: View, does: Does): Pag
     const q = new Sheet(v.on), item = (id: string, y: number, word: string, act: () => void): VNode => q.press(id, 0, y, word, act);
     return { sheet: q, root: layer(head, h('aside.menu', { role: 'dialog' }, h('h2', null, say.MENU_TITLE), item('resume', 0, say.RESUME, () => does.menu(false)), item('save', 1, say.SAVE, does.save), item('leave', 2, say.LEAVE, does.leave)), foot(null, null)) };
   }
-  function foot(left: Kid, right: Kid): VNode { return h('footer.foot', null, h('div.left', null, left), h('p.word', { role: 'status' }, v.word), h('div.right', null, right)); }
+  // Nobody has counted anything before the first round closes, so the aim comes with the second.
+  const aims = s.round === 0 ? null : h('div.ouraim', null, h('span', null, OUR_AIM), ...AIM_TABLE.map((x) => h('span.figure', null, sign(x.sign), h('b', null, x.figure(s, mine)), h('small', null, x.word))));
+  function foot(left: Kid, right: Kid): VNode { return h('footer.foot', null, h('div.left', null, left), h('div.middle', null, v.word ? h('p.word', { role: 'status' }, v.word) : aims), h('div.right', null, right)); }
   // In the first round one thing at a time: what is offered is the goal of the screen, and the clock waits for a yes or a no. Later the card has its own press,
   // because advice comes a moment after the round has opened, and the goal must not change under a hand.
   const first = s.round === 0, a = v.aim, card = a && words ? h('aside.task.aim', { class: a.stage }, sign(a.stage === 'done' ? 'tick' : SIGNS[a.is.kind]), h('div', null,

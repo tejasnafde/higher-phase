@@ -13,7 +13,7 @@ import { type By, classOf, figuresFor, type Leg, LONGEST, longest, Network, OUT,
 import { Marks } from './marks';
 import { riversIn } from './rivers';
 import { routeOf } from './route';
-import { Layout } from './stands';
+import { type Item, Layout } from './stands';
 import { mainStreets, STREETS } from './streets';
 import { levelled, outsideOf, type Yard } from './yards';
 import { Smoke } from './smoke';
@@ -99,6 +99,8 @@ export class One {
   private readonly traffic: Traffic;
   private readonly trees: Trees;
   private readonly layout: Layout;
+  /** Hook for the game's screens: what stands here and where, in metres of the place, as it was last told. Only to be read. */
+  items: readonly Item[] = [];
   private readonly ghosts: Ghosts;
   private readonly avenues: readonly Way[];
   /** The land as it was before anything was laid on it, and how it is drawn now. */
@@ -171,7 +173,7 @@ export class One {
     uq.forEach((v) => v.set(0, 0, 0, 0));
     for (const q of quarters) { const m = middleOf(rows, q.east, q.north); uq[q.q]!.set(m.x, m.z, this.overMark(q.q), 1); }
     this.nearest();
-    const items = this.layout.items(quarters, state.works(name), plots, sites);
+    const items = this.items = this.layout.items(quarters, state.works(name), plots, sites);
     const yards = items.map((i): Yard => { const { wide: w, deep: d } = shapeOf(i.kind), turned = Math.abs(Math.sin((i.turn * Math.PI) / 180)), a = ((w * (1 - turned) + d * turned) * i.size) / 2, b = ((d * (1 - turned) + w * turned) * i.size) / 2; return { x0: i.x - a, z0: i.z - b, x1: i.x + a, z1: i.z + b }; });
     this.settle(yards);
     this.works.show(items);

@@ -11,6 +11,8 @@ old railway game beside it keeps `src/sim`, `src/render` and `src/net`.
 | `core.ts`, `worker.ts` | The engine in a thread of its own. It gets turns and sends back the cells that changed, since the whole state is 12 MB |
 | `table.ts` | Gives the thread its turns in time, keeps the page's copy of the state, writes the log, makes saves |
 | `bots.ts` | What a bot orders once a round |
+| `aims.ts` | What is worth doing first: a few moves are tried in a second copy of the game, and the one that helps most people is offered |
+| `our-aim.ts` | What the sixteen rounds are judged by, as the foot of the screen says it. Change it here and nowhere else |
 | `screen.ts`, `page.ts` | What stands over the map, as plain data |
 | `index.ts` | The frame: input, the eye, when things are drawn, autosaves |
 | `lines.ts` | Every word a player reads, each with its place on the screen |
