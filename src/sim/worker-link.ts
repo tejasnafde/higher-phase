@@ -38,7 +38,7 @@ export interface SimWorker {
   readonly runs: boolean | null;
 }
 
-const start = (): Thread => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) as unknown as Thread;
+export const start = (): Thread => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }) as unknown as Thread;
 
 export function openWorker(open: () => Thread = start): SimWorker {
   let thread: Thread | null = null;

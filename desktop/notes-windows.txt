@@ -37,9 +37,10 @@ Alt+F4 closes the game at any time, without saving.
 IF SOMETHING IS WRONG
 Press F8 while you can see the problem. A file named
 higher-phase-report-(date).zip appears on your desktop. Send it to us with a
-line about what you were doing. It holds a picture of the game, a log, and the
-names of your graphics card, processor and Windows version. It does not hold
-your name or your files, and nothing is sent by itself.
+line about what you were doing. It holds a log, how fast the game ran, the names
+of your graphics card, processor and Windows version, and a picture of the game
+unless you have played with friends. It does not hold your name, your friends'
+names or your files, and nothing is sent by itself.
 
 If the game closed by itself, start it again and press F8 on the title page:
 the report also holds the log of the time before.

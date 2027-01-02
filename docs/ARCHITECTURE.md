@@ -70,6 +70,7 @@ down, LAN and direct connect still work.
 | `src/ground` | Makes a ground for any region from its kind of country and a seed: nine kinds, each place with the reason it lies there |
 | `src/ui` | Everything drawn over the map: the clock, alerts, build menu, panels, plan tables; the full-screen Congress; the lobby |
 | `src/audio` | Procedural score and sound |
+| `src/monitor` | What was slow and what broke, for us: timers, the report, the panel on F9 |
 | `src/main.ts` | Wiring and the frame loop only |
 | `signal/` | Room codes and the relay; voidstrike's Worker is the model |
 | `desktop/` | Electron shell and installers |
@@ -184,6 +185,41 @@ here ran at once, on the thread that draws. The next section says what is there 
   only for its own seat. The sim does not apply an act for a seat that a player holds, and none
   that hands out seats. The host itself is trusted with its bots, as it is with the order of turns:
   a changed host could play them badly, but only by commands the rules allow.
+
+## How to read a report
+**F8** saves a report, in the browser as a JSON file and on the desktop as a zip with the logs. In a test version
+(`RECORDING.md`) **F9** shows the same figures live, and only there are `card` and `history` filled. A report is never sent anywhere. In the zip the figures are under `monitor` in
+`report.json`. Read it in this order:
+
+1. **What machine:** `machine` (graphics card, cores, window, quality, whether the sim has a worker),
+   `version`, `protocol`. On the desktop also `system`, `displays` and `processes`.
+2. **What broke:** `faults`, the first one first. `where` is the page or the worker. `inside` is what had
+   begun and not ended, so its last name is the part that broke. `before` is what happened until then,
+   `figures` how things stood. `game` has the scenario, seed, round and turn.
+   If the game closed by itself, look in `lastRun`: `closed: false` means the page died, and what is there is at most about ten seconds older than that.
+3. **What was slow:** `figures.frames`. `frame` is the time between two frames, `picture` the time between two pictures of the
+   map, which leaves frames out while the graphics card is behind, `script` our part of a frame, and
+   `input`, `session`, `screens`, `map` and `sound` are the parts of that. A long `frame` with a short `script` is
+   the graphics card (`card`) or the system. `happened` names each frame that stuck out and its largest part.
+   `history` has one row for every ten seconds, so a slow rise of memory or of frames shows.
+4. **The simulation:** `figures.worker` is the work itself, `roundTrips` is the same as the page waits for it. The
+   difference is waiting and copying. An engine that takes a `Probe` gets `watch.probe` in the worker, and its parts stand here by name.
+5. **Friends:** `peers`, by seat. Links go through the host, so the host's report shows everyone and a guest's only the
+   host. On the host `delayMs` is from a turn going out to the guest's answer; on a guest from its commands going out to their turn
+   coming back, which includes the host's wait for the clock. `behindTurns` is how far the guest is behind the host.
+   `splits` has each turn after which two worlds differed, with both hashes; `tables` is for the campaign engine.
+
+Each figure is `mean`, `p95` and `worst` of the last values (1,024 frames), `ever` the worst since the game began, and `count`.
+Times are in milliseconds, `atSec` in seconds since the page opened.
+
+**What cannot be measured:** graphics card time without `EXT_disjoint_timer_query_webgl2` (`cardTimed: false`),
+and never for the globe on the title page. Memory and long tasks outside Chromium. The card is timed in one picture of 32, because asking it costs time itself. Page memory in a browser is rounded and
+refreshed rarely; on the desktop it is exact. The worker's own memory: only the desktop's `processes` hold it, together with the page.
+Browsers round their clocks (0.1 ms in Chromium), so trust the mean of a very short part and not its `p95`.
+
+**Kept out:** player names, room codes, addresses, folders. Peers are seats. Errors and the desktop's log go through
+`desktop/clean.mjs`, which knows such words by their shape and is told the names and the code. The picture in the
+zip is left out once there was a room, or while a name can be typed. `tests/monitor/` tests it; `browser.mjs` there runs it in a real browser.
 
 ## The map, the ground and what is built
 Types in `src/shared/works.ts`; rules that everyone must answer alike in

@@ -25,7 +25,7 @@ import type { SeatState } from '../shared/state';
 import type { TurnInput } from '../shared/turns';
 import { randomId } from './bytes';
 import { isCommand, isHostAct } from './check-command';
-import { Game, type GameDeps, type Played } from './game';
+import { Game, type GameDeps, type NetWatch, type Played } from './game';
 import {
   cleanName, decodeFromGuest, decodeFromHost, encode, type FromGuest, type FromHost, MAX_COMMANDS_PER_TURN, type Member, sameName, type Term,
 } from './messages';
@@ -170,7 +170,7 @@ export class OfflineSession extends BaseSession {
   }
   protected tick(ms: number): void {
     this.acc += ms;
-    while (this.collect() && this.acc >= TURN_MS) this.game.play([{ commands: this.queue.splice(0), bots: null, hash: false }]);
+    while (this.collect() && this.acc >= TURN_MS) this.game.play([{ commands: this.queue.splice(0), bots: null, hash: __HP_TEST_BUILD__ && hashedAfter(this.game.next) }]);
   }
   protected players(): { seat: SeatId; name: string }[] {
     return this.names;
@@ -256,6 +256,7 @@ export class NetSession extends BaseSession {
   private saidLost = false;
 
   private readonly stops: (() => void)[] = [];
+  private post: ReturnType<NonNullable<NetWatch['room']>> | undefined;
   private readonly clock: (() => number) | undefined;
   private lastFrame = 0;
   private lastTick = 0;
@@ -269,6 +270,7 @@ export class NetSession extends BaseSession {
     this.hostId = options.host ? this.selfId : options.transport.hostId;
     this.members = options.members;
     this.terms = options.terms;
+    this.deps.watch?.hide(this.members.map((m) => m.name));
     this.takeOwnSeat();
     if (options.host) {
       for (const m of this.members) if (m.id !== this.selfId && m.here) this.followers.set(m.id, this.newFollower(null));
@@ -286,6 +288,16 @@ export class NetSession extends BaseSession {
         if (this.transport.peers.length === 0) this.emit({ type: 'problem', problem });
       }),
     );
+    if (__HP_TEST_BUILD__ && this.deps.watch?.room) {
+      this.post = this.deps.watch.room({
+        isHost: () => this.role === 'host',
+        free: () => this.synced && !this.taking && this.received - this.game.turns <= 2 && this.transport.peers.includes(this.hostId),
+        direct: () => this.transport.route(this.hostId) === 'direct',
+        send: (to, bytes) => { const out = new Uint8Array(bytes.length + 1); out.set(bytes, 1); this.transport.send(to === 'host' ? this.hostId : to, out); },
+        peers: () => [...this.followers].filter(([, f]) => f.down === null).map(([id]) => id),
+      });
+      this.stops.push(() => this.post?.stop());
+    }
     this.clock = options.clock;
     if (this.clock) {
       this.lastFrame = this.lastTick = this.clock();
@@ -347,6 +359,8 @@ export class NetSession extends BaseSession {
 
   private onMessage(from: PeerId, bytes: Uint8Array): void {
     if (this.disposed) return;
+    // A piece of a recording begins with a nought, and no message of the game does.
+    if (__HP_TEST_BUILD__ && bytes[0] === 0) { this.post?.hear(from, from === this.hostId, bytes.subarray(1)); return; }
     if (this.taking) {
       if (this.held.length < MAX_HELD) this.held.push([from, bytes]);
     } else if (this.role === 'host') {
@@ -510,6 +524,10 @@ export class NetSession extends BaseSession {
 
   protected override played(t: Played): void {
     const after = t.turn + 1;
+    if (t.hash !== null) {
+      this.hashes.set(after, t.hash);
+      this.hashes.delete(after - 40 * HASH_EVERY_TURNS);
+    }
     if (this.role === 'client') {
       if (this.synced && t.hash !== null) this.toHost({ t: 'hash', n: after, h: t.hash });
       return;
@@ -517,9 +535,7 @@ export class NetSession extends BaseSession {
     // One that was ordered before another peer took this one's place has stayed here, and is not sent now.
     if (!t.own) return;
     this.transport.send('all', encode({ t: 'turn', n: t.turn, c: t.commands, b: [...t.bots] }));
-    if (t.hash === null) return;
-    this.hashes.set(after, t.hash);
-    this.hashes.delete(after - 40 * HASH_EVERY_TURNS);
+    this.deps.watch?.sent(t.turn);
   }
 
   private sendAway(m: Member): void {
@@ -539,6 +555,7 @@ export class NetSession extends BaseSession {
   }
 
   private tellMembers(): void {
+    this.deps.watch?.hide(this.members.map((m) => m.name));
     this.transport.send('all', encode({ t: 'members', members: this.members }));
   }
 
@@ -589,6 +606,8 @@ export class NetSession extends BaseSession {
     // Nobody can answer turns that have not been ordered.
     if (m.seat === null || msg.n >= n + COMMAND_DELAY_TURNS) return;
     f.through = Math.max(f.through, msg.n);
+    // A guest sends these as soon as it has the turn before them.
+    this.deps.watch?.answered(m.seat, msg.n - COMMAND_DELAY_TURNS);
     for (const c of msg.c) {
       // A command for a seat its sender does not hold, or an act of the host, is refused here.
       if (isCommand(c) && c.seat === m.seat && !isHostAct(c)) f.pending.push(c);
@@ -605,6 +624,7 @@ export class NetSession extends BaseSession {
   }
 
   private compare(m: Member, f: Follower, n: number, hash: number): void {
+    this.deps.watch?.behind(m.seat, this.game.turns - n);
     const right = this.hashes.get(n);
     if (right === undefined || this.time < f.hashAfter) return;
     if (right === hash) {
@@ -613,7 +633,8 @@ export class NetSession extends BaseSession {
     }
     f.hashAfter = this.time + Math.min(60_000, 1000 * 2 ** f.heals++);
     this.emit({ type: 'desync', turn: n, peer: m.id });
-    this.transport.send(m.id, encode({ t: 'desync', n }));
+    this.deps.watch?.differ({ turn: n, seat: m.seat, here: right, there: hash });
+    this.transport.send(m.id, encode({ t: 'desync', n, h: right }));
   }
 
   /** Someone new, someone who was gone, or someone who missed something. */
@@ -709,6 +730,9 @@ export class NetSession extends BaseSession {
 
   // Guest.
 
+  private get hostSeat(): SeatId | null {
+    return this.members.find((m) => m.id === this.hostId)?.seat ?? null;
+  }
   /** The present turn of the host as far as it is known here. */
   private get received(): number {
     return this.game.next + this.queue.length;
@@ -762,6 +786,7 @@ export class NetSession extends BaseSession {
       const c = this.mine.slice(this.sent, this.sent + MAX_COMMANDS_PER_TURN);
       this.sent += c.length;
       this.toHost({ t: 'in', n: this.inputDue, c });
+      this.deps.watch?.sent(this.inputDue);
     }
   }
 
@@ -804,6 +829,8 @@ export class NetSession extends BaseSession {
           if (this.synced) this.setWaiting([]);
           this.queue.push({ commands: msg.c, bots: msg.b, hash: hashedAfter(msg.n) });
           this.seen += this.ownCommands(msg.c);
+          this.deps.watch?.answered(this.hostSeat, msg.n);
+          this.deps.watch?.behind(this.hostSeat, this.received - this.game.turns);
           this.sendInput();
         } else if (msg.n > this.received && this.synced) {
           this.requestSync(false);
@@ -824,6 +851,7 @@ export class NetSession extends BaseSession {
         return;
       case 'desync':
         this.emit({ type: 'desync', turn: msg.n, peer: this.selfId });
+        this.deps.watch?.differ({ turn: msg.n, seat: this.hostSeat, here: this.hashes.get(msg.n) ?? null, there: msg.h ?? null });
         this.requestSync(true);
         return;
       case 'refuse':
@@ -846,6 +874,7 @@ export class NetSession extends BaseSession {
       if (was !== now.here) this.emit({ type: now.here ? 'peerJoined' : 'peerLeft', peer: now.id, seat: now.seat });
     }
     this.members = members;
+    this.deps.watch?.hide(members.map((m) => m.name));
     const had = this.localSeat;
     this.takeOwnSeat();
     if (this.localSeat === had) return;

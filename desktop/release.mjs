@@ -2,6 +2,7 @@
 // step that holds the signing key runs this file and nothing from npm.
 //   node release.mjs key                    makes the key pair, once (on a Mac)
 //   node release.mjs ready <tag>            is this tag fit to be released?
+//   node release.mjs clean <folder>         fails if anything in it records games (docs/BEFORE-RELEASE.md)
 //   node release.mjs bundle <dist> <file>   packs the built game into one file
 //   node release.mjs sign <folder>          signs what lies in the folder
 // ready and sign read the private key from UPDATE_SIGNING_KEY.
@@ -35,7 +36,25 @@ function signingKey() {
   return key;
 }
 
+/** What only a test version holds: the mark of its recordings (src/monitor/record/format.ts), and names its page and shell use. */
+const RECORDER = ['higher-phase-recording', 'globalThis.recordings', 'F9 closes this'];
+/** The files under a folder that hold any of it. An .asar is read as it is: nothing in it is packed. */
+function recorders(folder) {
+  return readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && /\.(m?js|cjs|html|css|asar|bundle)$/.test(e.name)).map((e) => path.join(e.parentPath, e.name))
+    .filter((file) => { const data = readFileSync(file); return RECORDER.some((word) => data.includes(word)); });
+}
+function noRecorder(folder) {
+  const found = recorders(folder);
+  if (found.length > 0) stop(`This is a test version: it records games. Build again without HP_TEST_BUILD.\n${found.join('\n')}`);
+}
+
 const commands = {
+  clean(folder) {
+    if (!folder) stop('Give the folder to look through.');
+    noRecorder(folder);
+    console.log(`Nothing in ${folder} records games.`);
+  },
+
   key() {
     const item = `${config.app}-update-key`;
     const find = ['find-generic-password', '-a', config.app, '-s', item];
@@ -55,6 +74,7 @@ const commands = {
   },
 
   ready(tag) {
+    if (process.env.HP_TEST_BUILD) stop('HP_TEST_BUILD is set. A release is never a test version.');
     const game = json('../package.json').version;
     if (!isVersion(version)) stop(`desktop/package.json has the version ${version}. It has to be three plain numbers.`);
     if (tag !== `v${version}` || game !== version) stop(`The tag is ${tag}, package.json says ${game} and desktop/package.json says ${version}. All three have to be the same.`);
@@ -65,6 +85,7 @@ const commands = {
 
   bundle(dist, out) {
     if (!dist || !out) stop('Give the folder of the built game and the file to write.');
+    noRecorder(dist);
     const files = readdirSync(dist, { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile() && !e.name.endsWith('.map'))
       .map((e) => path.join(e.parentPath, e.name))
@@ -100,5 +121,5 @@ const commands = {
     console.log(`Signed ${version}: ${manifest.bundle.name}, ${manifest.installer.name}`);
   },
 };
-if (!Object.hasOwn(commands, command ?? '')) stop('Say what to do: key, ready, bundle or sign.');
+if (!Object.hasOwn(commands, command ?? '')) stop('Say what to do: key, ready, clean, bundle or sign.');
 commands[command](...given);

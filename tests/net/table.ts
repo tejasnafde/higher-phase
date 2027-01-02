@@ -8,6 +8,7 @@ import { corridor } from '../../src/shared/scenarios/corridor';
 import type { Sim } from '../../src/shared/sim';
 import { playHere, type CreateEngine, type TurnInput } from '../../src/shared/turns';
 import { markedSim } from '../../src/net/dev/fake-sim';
+import type { NetWatch } from '../../src/net/game';
 import { GuestLobby, HostLobby, type LobbyDeps } from '../../src/net/lobby';
 import { MemoryNetwork, type MemoryOptions, type MemoryTransport } from '../../src/net/memory';
 
@@ -39,6 +40,8 @@ export class Table {
   readonly net: MemoryNetwork;
   readonly players: Player[] = [];
   code = '';
+  /** What a player's monitor is told, by his name. */
+  watch: ((name: string) => NetWatch) | undefined;
 
   /** With a clock the sessions go on by themselves when nobody draws them, as in a browser. */
   constructor(options: MemoryOptions = {}, private readonly clock = false, private readonly engineMs = 0) {
@@ -66,6 +69,7 @@ export class Table {
     return {
       clock: this.clock ? () => this.net.now : undefined,
       findScenario: find,
+      watch: this.watch?.(player.name),
       engine: this.engineMs > 0 ? this.late : undefined,
       createSim: (scenario, seed) => (player.sim = markedSim(player.name)(scenario, seed)),
     };
