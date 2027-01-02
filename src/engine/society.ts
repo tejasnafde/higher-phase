@@ -7,10 +7,12 @@ import { placesOn, roomOnLine } from './journey';
 import { aged, linesOf, regionsOf, ROUND_DAYS } from './life';
 import { AGREED, DECLINED, OFFERED, SETTLED } from './pledge';
 import { kind } from './post';
+import { settingOf } from './settings';
 import { type Done, E_ARMS, E_COMPELLED, E_FORCE, E_GROUND, E_OFFICE, E_POWERS, E_WRONG, homesOf, killed, PLACE_ROWS, SAY } from './systems';
 import * as t from './tables';
 import { A, C, CHOICE, COUNCILS, COUNTRY, G, HABITS, LOSS, LOT, lotRow, MANDATE, MEETING, PLEDGE, QUESTION, RUN_ORDERED, TOWN, TRUSTS, TURN, W } from './tables';
 import { chance, mix } from './throws';
+import { scale } from './whole';
 import { shut, TICKS } from './trip';
 import { type Game, GRAIN, peopleOf } from './world';
 
@@ -33,9 +35,9 @@ const BROKEN = 0, POWERS = 1, ORDERED = 2, LONGER = 3, WITHOUT = 4, LONG_WAY = 5
 
 /** Nature is thrown for every place, and the losses are booked before anybody writes or plans. The roll belongs to the place's name, so nobody gains by loading again. */
 export function blowsOf(game: Game): void {
-  const { block, world, mail, events } = game, round = at(block, t.HEAD.round, 0), seed = at(block, t.HEAD.seed, 0), season = round % 4, regions = regionsOf(world);
+  const { block, world, mail, events } = game, round = at(block, t.HEAD.round, 0), seed = at(block, t.HEAD.seed, 0), season = round % 4, regions = regionsOf(world), blows = settingOf(block, 'blows');
   const hit = (r: number, what: number, why: string, base: number, factor: number, size: number): boolean => {
-    const odds = Math.min(EVENTS.most, Math.floor(base * factor / 1000)), roll = chance(seed, what, world.places[r]!, round);
+    const odds = Math.min(EVENTS.most, Math.floor(Math.floor(base * factor / 1000) * (what === BREAK ? 1000 : blows) / 1000)), roll = chance(seed, what, world.places[r]!, round);
     const row = (round * world.regions.length * 4 + r * 4 + what - FLOOD) % t.RECEIPT.roll.rows;
     put(block, t.RECEIPT.roll, row, roll); put(block, t.RECEIPT.odds, row, odds); put(block, t.RECEIPT.base, row, base); put(block, t.RECEIPT.place, row, r); put(block, t.RECEIPT.round, row, round);
     if (roll < odds) { events.push({ type: 'blow', at: world.places[r]!, what: why, size }); return true; }
@@ -185,7 +187,7 @@ export function reactionOf(game: Game, done: Done): void {
     const row = r * 10, core = at(block, t.BAND.core, r), guards = askOf(done, r, 'guards')?.got ?? 0, now = at(block, t.FOLLOWER, row);
     let open = 0;
     for (let g = 0; g < C; g++) { let taken = 0; for (let c = 0; c < 8; c++) taken += at(block, LOSS.taken, (r * C + g) * 8 + c); open += Math.floor(peopleOf(block, r, g) * Math.min(1000, taken) / 1000); }
-    const feeds = Math.floor(at(block, t.BAND.stores, r) * 100 / REACTION.feeds), joined = core === 0 ? 0 : Math.max(0, Math.min(Math.floor(open / REACTION.recruit), feeds - now));
+    const feeds = Math.floor(at(block, t.BAND.stores, r) * 100 / REACTION.feeds), joined = core === 0 ? 0 : Math.max(0, Math.min(scale(Math.floor(open / REACTION.recruit), settingOf(block, 'reaction')), feeds - now));
     const next = core === 0 || feeds < now ? Math.floor(now * (REACTION.losesAt - 1) / REACTION.losesAt) : now + joined;
     put(block, t.FOLLOWER, row, next);
     put(block, t.BAND.stores, r, Math.max(0, at(block, t.BAND.stores, r) - Math.floor((next + core) * REACTION.feeds / 100)));

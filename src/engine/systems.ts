@@ -11,9 +11,10 @@ import { groundOf, fieldsUnder } from './ground';
 import { placesOn } from './journey';
 import { aged, crewOf, linesOf, regionsOf, ROUND_DAYS, spread, tradesOf } from './life';
 import { kind } from './post';
+import { settingOf } from './settings';
 import * as t from './tables';
 import { A, BANDS, C, COUNTRY, crewRow, G, isWoman, L, LINE, LOT, lotRow, PLOT, PROJECT, Q, QUARTER, RAN, standRow, TOWN, W } from './tables';
-import { split, Stop, sum, withTrades } from './whole';
+import { scale, split, Stop, sum, withTrades } from './whole';
 import { EVENING, type Game, GRAIN, NOON, peopleOf, STATION, STEEL, THINGS, WATER } from './world';
 
 export const SAY = {
@@ -124,7 +125,7 @@ export function buildingOf(game: Game, done: Done): void {
     if (a.goods !== 'site') continue;
     const row = a.row, k = at(block, PROJECT.kind, row), lines = at(block, PROJECT.lines, row), q = at(block, PROJECT.quarter, row), isNew = at(block, PROJECT.begun, row) === round;
     if (isNew) for (let p = 0; p < PLOT.state.rows; p++) if (at(block, PLOT.state, p) !== 0 && at(block, PLOT.project, p) === row + 1) {
-      const place = world.life!.places[a.r]!, ground = groundOf(place.at, place.wide, place.deep, place.quarters);
+      const place = world.life!.places[a.r]!, ground = groundOf(place);
       mail.send(SAY.builtOn, a.r, fieldsUnder(ground, at(block, PLOT.east, p), at(block, PLOT.north, p), at(block, PLOT.wide, p), at(block, PLOT.deep, p)));
     }
     add(block, PROJECT.stage, row, a.got);
@@ -229,7 +230,7 @@ export function hoursOf(game: Game, done: Done): void {
       let over = 0;
       for (let k = 0; k < W; k++) {
         const many = [0, 1, 2, 3].reduce((n, band) => n + at(block, t.CREW, crewRow(r, k, g, band)), 0);
-        if (many > 0) over = Math.max(over, overLimit(paid[(r * W + k) * C + g]!, many * ROUND_DAYS, unpaid, days));
+        if (many > 0) over = Math.max(over, overLimit(paid[(r * W + k) * C + g]!, many * ROUND_DAYS, unpaid, days, settingOf(block, 'day')));
       }
       mail.send(SAY.day, row * 3, day); mail.send(SAY.day, row * 3 + 1, days); mail.send(SAY.day, row * 3 + 2, over);
     }
@@ -308,7 +309,7 @@ export function skyOf(game: Game): void {
   add(block, t.SKIES.carbon, 0, given + rest - taken); add(block, t.SKIES.net, 0, given + rest - taken);
   world.seatOf.forEach((s, r) => { if (s >= 0 && r < own.length) add(block, t.EMITTED[0]!, s, own[r]!); });
   const tonnes = Math.floor(Math.max(0, at(block, t.SKIES.carbon, 0)) / 1_000_000_000);
-  const heat = SKY.heat + Math.floor(tonnes * 45 / 100) + (at(block, t.SKIES.methane, 0) - SKY.methane) + (SKY.haze - at(block, t.SKIES.haze, 0));
+  const heat = SKY.heat + scale(Math.floor(tonnes * 45 / 100), settingOf(block, 'climate')) + (at(block, t.SKIES.methane, 0) - SKY.methane) + (SKY.haze - at(block, t.SKIES.haze, 0));
   for (let i = 23; i > 0; i--) put(block, t.SKIES.heat[i]!, 0, at(block, t.SKIES.heat[i - 1]!, 0));
   put(block, t.SKIES.heat[0]!, 0, Math.max(0, heat));
   const warmer = Math.max(0, Math.floor((heat - SKY.heat) / 100_000)), next = (round + 1) % 4;

@@ -1,27 +1,14 @@
-// Scripted seats for the window, and what is measured of them.
-import { type Act, type Campaign, catalogue, createCampaign, grainForMumbai, type Part } from '../../src/engine/index';
+// Scripted seats for the window, and what is measured of them. All of them play through the headless runner of the engine.
+import { type Campaign, catalogue, grainForMumbai, type Part, type Settings } from '../../src/engine/index';
+import { runGame, type RunOptions, type RunResult, type Script } from '../../src/engine/runner';
+import { SHEETS } from './sheets';
 
 export const PLACES = ['Faridabad', 'Malwa', 'Mumbai', 'Rewari'] as const;
-/** What the four seats do in a round, just after its opening, by seat. */
-export type Plan = (sim: Campaign, round: number) => Part[][];
+export type Plan = Script;
 export const alone: Plan = () => [[], [], [], []];
-
-export interface Run { sim: Campaign; refused: string[] }
-/** Plays the window by turns, as the host does. Each part is an act of its own, so that one refusal does not take the others with it. */
-export function play(plan: Plan, seed: number, rounds = 16, each?: (sim: Campaign, round: number) => void, sim = createCampaign(grainForMumbai(), seed)): Run {
-  const refused: string[] = [];
-  let n = 0;
-  const all = (parts: Part[][]): Act[] => parts.flatMap((list, seat) => list.map((part) => ({ seat, n: n++, parts: [part] })));
-  for (let round = 0; round < rounds; round++) {
-    sim.step([]);
-    const events = sim.step([...all(plan(sim, round)), ...[0, 1, 2, 3].map((seat) => ({ seat, n: n++, parts: [{ type: 'ready' as const, on: true }] }))]);
-    for (const e of events) if (e.type === 'refused') refused.push(`${round} ${e.seat}: ${e.reason}${e.missing ? ` (${e.missing.amount} ${e.missing.what})` : ''}`);
-    while (sim.state.next === 'play') sim.step([]);
-    sim.step([]);
-    each?.(sim, round);
-  }
-  return { sim, refused };
-}
+/** The window on its real ground. */
+export const realWindow = (settings: Partial<Settings> = {}) => grainForMumbai(undefined, 'player', SHEETS, settings);
+export const play = (script: Plan, seed: number, rounds = 16, more: Partial<RunOptions> = {}): RunResult => runGame({ data: realWindow(), seed, rounds, script, ...more });
 
 export interface Measure { day: number; travel: number; over: number; food: number; care: number; school: number; water: number; home: number; trust: number; people: number }
 /** The window as one number for each measure, weighted by people. */
@@ -75,18 +62,16 @@ export const careful: Plan = (sim, round) => PLACES.map((name) => {
   const first = quarters.slice().sort((a, b) => b.people - a.people)[round % Math.min(4, quarters.length)]!;
   /** Of a thousand people of a quarter, those its kitchens can serve. */
   const served = (q: (typeof quarters)[number]): number => q.serves[0]!.persons * 1000 / Math.max(1, q.people) - q.people / 1e6;
-  const WAYS: Record<string, [round: number, way: 'bus' | 'rail', from: number, to: number, many: number][]> = {
-    Faridabad: [[0, 'rail', 4, 1, 1], [0, 'rail', 1, 2, 1], [1, 'rail', 0, 3, 1], [1, 'rail', 4, 0, 1], [1, 'rail', 1, 3, 1]],
-    Malwa: [[0, 'rail', 0, 4, 1], [0, 'rail', 1, 5, 1], [0, 'rail', 2, 6, 1], [0, 'rail', 3, 7, 1]],
-    Mumbai: [[0, 'rail', 1, 2, 4], [0, 'rail', 2, 5, 3], [0, 'rail', 2, 6, 3], [1, 'rail', 3, 5, 3], [1, 'rail', 5, 6, 2], [1, 'rail', 6, 8, 2]],
-    Rewari: [[0, 'rail', 0, 1, 1], [0, 'rail', 0, 4, 1], [0, 'rail', 0, 3, 1], [0, 'rail', 0, 2, 1]],
-  };
-  // Each once, as soon as its goods are there. A line that stands already at the opening is wanted wider.
-  const wide = (from: number, to: number) => s.lines(name).filter((l) => l.kind === 43 && l.from + l.to === from + to && Math.abs(l.from - l.to) === Math.abs(from - to)).reduce((n, l) => n + Math.round(l.room / 54_000), 0), laid = (from: number, to: number) => sites.some((x) => x.kind === 43 && x.quarter === from && x.other === to);
-  const OPEN: Record<string, number> = { '1-2': 9, '2-5': 5, '2-6': 3, '6-8': 2 };
-  for (const [when, way, from, to, many] of WAYS[name]!) if (when <= round && round < 13 && !laid(from, to) && wide(from, to) < many + (name === 'Mumbai' ? OPEN[`${from}-${to}`] ?? 0 : 0)) p.way(way, from, to, many);
+  // A way is widened where it is full, and laid between the quarter that most people reach late and the largest one within ten kilometres of it.
+  const lineOf = (from: number, to: number) => s.lines(name).find((l) => l.kind === 43 && ((l.from === from && l.to === to) || (l.from === to && l.to === from))), laid = (from: number, to: number) => sites.some((x) => x.kind === 43 && ((x.quarter === from && x.other === to) || (x.quarter === to && x.other === from)));
+  if (round < 13 && sites.filter((x) => x.kind === 43).length < 3) {
+    const full = s.lines(name).filter((l) => l.kind === 43 && l.riders * 20 >= l.room * 19 && !laid(l.from, l.to)).sort((x, y) => y.riders - x.riders || x.from - y.from).slice(0, 2);
+    for (const l of full) p.way('rail', l.from, l.to, Math.max(1, Math.round(l.room / 54_000 / 3)));
+    const late = quarters.slice().sort((x, y) => y.overMark + y.beyond - x.overMark - x.beyond || x.q - y.q).slice(0, 2);
+    for (const q of late) { const to = quarters.filter((x) => x.q !== q.q && km(x, q) > 3 && km(x, q) < 13 && !lineOf(x.q, q.q) && !laid(x.q, q.q)).sort((x, y) => y.people - x.people || x.q - y.q)[0]; if (to) p.way('rail', to.q, q.q, 1); }
+  }
   // First who can build, then machines to make machines: they make everything else possible.
-  const base = { Faridabad: 4, Malwa: 1, Mumbai: 4, Rewari: 0 }[name as string]!, maker = name === 'Faridabad' || name === 'Mumbai';
+  const maker = name === 'Faridabad' || name === 'Mumbai', hasMost = (kind: number) => quarters.slice().sort((x, y) => (y.works.find((w) => w.kind === kind)?.lines ?? 0) - (x.works.find((w) => w.kind === kind)?.lines ?? 0) || x.q - y.q)[0]!.q, base = hasMost(round === 0 ? BUILDERS : MACHINES);
   if (round === 0) { p.build(WORKSHOPS, 1, base); p.build(BUILDERS, { Faridabad: 12, Malwa: 12, Mumbai: 12, Rewari: 4 }[name as string]!, base); }
   const seats = (works.find((w) => w.kind === WORKSHOPS)?.lines ?? 0) * 3000, crews = quarters.reduce((n, q) => n + (q.works.find((w) => w.kind === BUILDERS)?.lines ?? 0), 0);
   if (seats > 0 && round < 13) parts.push({ type: 'train', at: name, kind: maker && round > 6 ? MACHINES : BUILDERS, many: Math.min(seats, Math.floor(crews * 1000)) });

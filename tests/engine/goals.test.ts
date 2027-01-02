@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Evidence, GOALS, type GroupRow, judge, overLimit, type PastRow, type PlaceRow, type Standing } from '../../src/engine/goals';
 
-const group = (): GroupRow => ({ minutes: 21_600_000, adultDays: 90_000, overLongest: 0, unserved: [0, 0, 0, 0, 0, 0, 0, 0], adults: 1000, hadTurn: 100, decided: 1, recallShut: 0 });
+const group = (): GroupRow => ({ minutes: 21_600_000, adultDays: 90_000, overLongest: 0, unserved: [0, 0, 0, 0, 0, 0, 0, 0], adults: 1000, people: 1500, hadTurn: 100, decided: 1, recallShut: 0 });
 const place = (): PlaceRow => ({
   charged: 0, endangered: 0, poor: 10, living: 1000, waitingOverYear: 0, longWay: 0, forced: 0, held: 0, arms: 0, force: 0, ground: 0, officeTasks: 0, compelled: 0, powersOpen: 0, endedWrongly: 0,
 });
@@ -10,7 +10,7 @@ const place = (): PlaceRow => ({
 const past = (): PastRow[] => Array.from({ length: 300 }, (_, i) => ({ opening: 500_000, ends: i < 200 ? [600_000, 0, 0, 0, 0, 600_000] : [500_000, 0, 0, 0, 0, 500_000], damaged: true }));
 /** The last quarter of a year in which everything is true, each thing at its very edge. */
 const good = (): Evidence => ({
-  quarter: 3, year: 20, groups: [group(), { ...group(), minutes: 16_200_001 }], places: [place()], past: past(),
+  marks: { day: 240, gap: 60, missed: 0 }, quarter: 3, year: 20, groups: [group(), { ...group(), minutes: 16_200_001 }], places: [place()], past: past(),
   world: { heat: 1_663_000, heatBefore: 1_691_000, veil: 0, free: 63, founding: 10, takingPart: 10, captured: 0, offer: true, net: -1, living: 1000, openingPeople: 1000, captive: 0 },
 });
 const threePassed = (): Standing => ({ passed: [7, 7, 7, 7, 7, 7, 7], hungry: 0, restored: 0, apart: 0 });
@@ -107,9 +107,9 @@ describe('the edges of a year', () => {
   });
   it('finds the longest trade to the minute', () => {
     // 10 fitters, 90 days: 120 paid minutes beside 120 unpaid ones for each of 1,000 adults.
-    expect(overLimit(900 * 120, 900, 90_000 * 120, 90_000)).toBe(0);
-    expect(overLimit(900 * 120 + 1, 900, 90_000 * 120, 90_000)).toBe(1);
-    expect(overLimit(900 * 120, 900, 90_000 * 120 + 1, 90_000)).toBe(1);
-    expect(overLimit(2.6e13, 9e10, 2.6e13, 1.8e10)).toBeGreaterThan(0);
+    expect(overLimit(900 * 120, 900, 90_000 * 120, 90_000, 240)).toBe(0);
+    expect(overLimit(900 * 120 + 1, 900, 90_000 * 120, 90_000, 240)).toBe(1);
+    expect(overLimit(900 * 120, 900, 90_000 * 120 + 1, 90_000, 240)).toBe(1);
+    expect(overLimit(2.6e13, 9e10, 2.6e13, 1.8e10, 240)).toBeGreaterThan(0);
   });
 });

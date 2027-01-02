@@ -5,6 +5,9 @@ import { CROP_LIST, KINDS, OTHER, SOURCES } from '../../src/engine/data';
 import { SIZE } from '../../src/engine/layout';
 import { KEYS } from '../../src/engine/life';
 import { grainForMumbai } from '../../src/engine/window';
+import { LAND_KINDS } from '../../src/engine/ground';
+import { isInside, kindAt, PLACES, slopeAt } from '../../src/ground/real';
+import { SHEETS } from './sheets';
 import { buildWorld } from '../../src/engine/world';
 
 describe('the data file', () => {
@@ -26,9 +29,22 @@ describe('the data file', () => {
     for (const c of CROP_LIST) expect(c.area, c.name).toBeLessThan(12);
     for (const o of Object.values(OTHER)) for (const n of o.site) expect(Number.isSafeInteger(n)).toBe(true);
   });
-  it('the window has the people of brief 29, and every quarter stands on its ground', () => {
+  it('the window has the people, the quarters and the size of the real ground, and every quarter stands on a cell that can be built on', () => {
     const world = buildWorld(grainForMumbai());
-    expect(world.regions.map((r) => r.people)).toEqual([2_310_000, 6_800_000, 16_400_000, 1_100_000]);
-    for (const p of world.life!.places) for (const q of p.quarters) { expect(q.east, q.name).toBeLessThan(p.wide); expect(q.north, q.name).toBeLessThan(p.deep); }
+    expect(world.regions.map((r) => r.people)).toEqual([2_319_000, 5_512_000, 18_270_000, 1_108_000]);
+    PLACES.forEach((id, r) => {
+      const real = SHEETS[id], p = world.life!.places[r]!;
+      expect([p.wide, p.deep]).toEqual([real.cols, real.rows]);
+      expect(p.quarters.map((q) => [q.name, q.east, q.north, q.people])).toEqual(real.quarters.map((q) => [q.name, Math.floor(q.x / 16), real.rows - 1 - Math.floor(q.y / 16), q.people]));
+      const ground = buildWorld(grainForMumbai(undefined, 'player', SHEETS)).life!.places[r]!.ground!;
+      for (const q of p.quarters) expect(LAND_KINDS[ground.land[q.north * ground.wide + q.east]!], q.name).toBe('built');
+      // The same cell, asked both ways.
+      for (let i = 0; i < 400; i++) {
+        const x = (i * 37) % real.cols, y = (i * 53) % real.rows, kind = ground.land[(real.rows - 1 - y) * real.cols + x]!;
+        if (!isInside(real, x, y)) expect(kind).toBe(0);
+        else if (LAND_KINDS[kind] === 'slope') expect(slopeAt(real, x, y)).toBe(3);
+        else expect(kind).toBe([1, 2, 5, 8, 3, 9][kindAt(real, x, y)]);
+      }
+    });
   });
 });

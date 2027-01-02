@@ -1,15 +1,15 @@
 // What a seat can do in its places, and what the world answers (ENGINE.md section 8). Every refusal must say what is missing, how much and where.
 import { describe, expect, it } from 'vitest';
 import { KINDS, WAYS } from '../../src/engine/data';
-import { type Campaign, catalogue, createCampaign, type EngineEvent, grainForMumbai, type Part } from '../../src/engine/index';
+import { type Campaign, catalogue, createCampaign, type EngineEvent, type Part } from '../../src/engine/index';
 import type { WorldData } from '../../src/engine/world';
-import { PLACES } from './plans';
+import { PLACES, realWindow } from './plans';
 
 const KITCHENS = 2, OFFICES = KINDS.findIndex((k) => /office/i.test(k.name)), MACHINES = 19, WORKSHOPS = 32, BUILDERS = 33, HOMES = 40, CEMENT = 9;
 const SEATS = [0, 1, 2, 3];
 let n = 0;
 const act = (seat: number, part: Part) => ({ seat, n: n++, parts: [part] });
-const newWorld = (seed = 1, data = grainForMumbai()): Campaign => { const sim = createCampaign(data, seed); sim.step([]); return sim; };
+const newWorld = (seed = 1, data = realWindow()): Campaign => { const sim = createCampaign(data, seed); sim.step([]); return sim; };
 /** From the play of one round to the play of the next. */
 function pass(sim: Campaign, rounds = 1, seats = SEATS): EngineEvent[] {
   const events: EngineEvent[] = [];
@@ -53,7 +53,7 @@ describe('building on open ground', () => {
   it('says what is missing: ground, a quarter, a seat, and whose place it is', () => {
     const sim = newWorld();
     expect(does(sim, 0, { type: 'build', at: 'Faridabad', kind: MACHINES, lines: 2, cell: [-5, 3] })).toMatchObject({ missing: { what: 'ground', at: 'Faridabad' } });
-    expect(does(sim, 0, { type: 'build', at: 'Faridabad', kind: MACHINES, lines: 2, quarter: 14 })!.reason).toBe('there is no such quarter');
+    expect(does(sim, 0, { type: 'build', at: 'Faridabad', kind: MACHINES, lines: 2, quarter: 18 })!.reason).toBe('there is no such quarter');
     expect(does(sim, 0, { type: 'build', at: 'Mumbai', kind: MACHINES, lines: 2, quarter: 0 })!.reason).toBe('this region is not yours');
     expect(does(sim, 0, { type: 'build', at: 'Faridabad', kind: 39, lines: 2, quarter: 0 })!.reason).toBe('there is no such building');
     expect(sim.state.sites('Faridabad').filter((x) => x.seat === 0)).toEqual([]);
@@ -120,10 +120,10 @@ describe('getting more out of what stands', () => {
   });
   it('a second line of trains takes riders, and the journey gets shorter', () => {
     const with_ = newWorld(), without = newWorld();
-    expect(does(with_, 0, { type: 'way', at: 'Faridabad', way: 'rail', from: 4, to: 1, many: 1 })).toBeNull();
+    expect(does(with_, 0, { type: 'way', at: 'Faridabad', way: 'rail', from: 1, to: 2, many: 1 })).toBeNull();
     expect(does(with_, 0, { type: 'way', at: 'Faridabad', way: 'rail', from: 4, to: 4, many: 1 })!.reason).toBe('there are no such quarters');
     for (const sim of [with_, without]) pass(sim, 8);
-    const line = with_.state.lines('Faridabad').find((l) => l.kind === 43 && l.from + l.to === 5 && Math.abs(l.from - l.to) === 3)!;
+    const line = with_.state.lines('Faridabad').find((l) => l.kind === 43 && l.from + l.to === 3 && Math.abs(l.from - l.to) === 1)!;
     expect(line.riders).toBeGreaterThan(0);
     expect(line.riders).toBeLessThanOrEqual(line.room);
     expect(with_.state.place('Faridabad').overMark).toBeLessThan(without.state.place('Faridabad').overMark);
@@ -153,7 +153,7 @@ describe('what can be read', () => {
   });
   it('whoever holds the clock hears each system, and every beginning has its end', () => {
     const open: string[] = [], heard = new Set<string>(), probe = { begin(name: string) { open.push(name); heard.add(name); }, end(name: string) { expect(open.pop()).toBe(name); } };
-    const sim = createCampaign(grainForMumbai(), 1, undefined, probe), blind = createCampaign(grainForMumbai(), 1);
+    const sim = createCampaign(realWindow(), 1, undefined, probe), blind = createCampaign(realWindow(), 1);
     for (const s of [sim, blind]) { s.step([]); n = 0; pass(s); s.hash(); }
     expect(open).toEqual([]);
     expect(heard.size).toBeGreaterThanOrEqual(24);
@@ -165,7 +165,7 @@ describe('what can be read', () => {
 describe('the same code on a larger world', () => {
   /** The window so many times over, each with names of its own and a line to the next. Shape only: no number in it means anything. */
   function many(times: number): WorldData {
-    const one = grainForMumbai(), life = one.life!, out = { ...one, regions: [] as WorldData['regions'][number][], stretches: [] as WorldData['stretches'][number][], life: { ...life, places: [] as typeof life.places[number][], kilometres: {} as Record<string, number> } };
+    const one = realWindow(), life = one.life!, out = { ...one, regions: [] as WorldData['regions'][number][], stretches: [] as WorldData['stretches'][number][], life: { ...life, places: [] as typeof life.places[number][], kilometres: {} as Record<string, number> } };
     for (let i = 0; i < times; i++) {
       const name = (x: string) => `${x} ${i}`, take = (rows: NonNullable<WorldData['regions'][number]['noon']>) => rows.map((row) => row.map((x) => (x.length === 3 ? [x[0], x[1], name(x[2]!)] : x))) as unknown as typeof rows;
       for (const r of one.regions) out.regions.push({ ...r, name: name(r.name), noon: take(r.noon!), evening: take(r.evening!) });

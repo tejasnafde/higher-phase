@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { BUS, DAY, RAIL, ROAD, WAYS } from '../../src/engine/data';
+import { BUS, RAIL, ROAD, WAYS } from '../../src/engine/data';
 import { journeys, metresBetween, minutesTo, placesOn, roomOnLine, rootOf, secondsFor, type Town } from '../../src/engine/journey';
+import { STANDARD } from '../../src/engine/settings';
 import { Q } from '../../src/engine/tables';
 
 /** Quarters in a row, so many cells apart, with the lines between them. */
 const town = (cells: readonly number[], lines: readonly (readonly [kind: number, a: number, b: number, places?: number])[] = [], people = 1000): Town => ({
   quarters: cells.map((east, q) => ({ q, kind: 1, east, north: 0, people: q === 0 ? 1000 : people })),
   lines: lines.map(([kind, a, b, places = placesOn(kind)], row) => ({ row, kind, a, b, metres: metresBetween(cells[a]!, 0, cells[b]!, 0), room: roomOnLine(kind, places) })),
+  mark: STANDARD.mark, cap: STANDARD.cap,
 });
 const by = (...n: number[]): Float64Array => Float64Array.from({ length: Q }, (_, i) => n[i] ?? 0);
 const total = (a: Float64Array): number => a.reduce((x, y) => x + y, 0);
@@ -26,7 +28,7 @@ describe('the way to work', () => {
   });
   it('nobody takes a job over ninety minutes away', () => {
     // Nobody lives where the work is.
-    const near = Math.floor(DAY.cap * 1000 / 15 / 325), walk = (cells: number) => journeys(town([0, cells], [], 0), by(100), by(0, 100));
+    const near = Math.floor(STANDARD.cap * 1000 / 15 / 325), walk = (cells: number) => journeys(town([0, cells], [], 0), by(100), by(0, 100));
     expect(total(walk(near).filled)).toBe(100);
     const far = walk(near + 1);
     expect([total(far.filled), far.beyond[1], far.idle[0]]).toEqual([0, 100, 100]);
