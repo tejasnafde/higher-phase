@@ -520,19 +520,19 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 
 **Determinism.** No `Math.random`, `Date`, DOM or timers. No fraction in the state; `/` only inside `Math.floor` under the rules of section 2. Fixed order of systems, tables and rows. No `Map` or `Set` walked in a rule. No sort without a last tie-break, and that is a keyed throw and then the name. No count that depends on time passed. A lint rule and the two-machine test hold these.
 
-## 8. Today's game and this engine
-**A scenario is a window cut out of the same world:** the regions kept, the rules in force, the edge (fixed deliveries and requests by round, where the cut stretches end), and a clock. It may choose numbers. It may not bring a rule of its own.
+## 8. The four places come first, on this engine
+**Ruled by the owner, 2027-01-02.** "Grain for Mumbai" is remade here, with open land, real outlines, real numbers of people, travel to work and growth. **No more work goes into `src/sim`**, not even repairs. It stays as it is until the remake replaces it. The design of the ground is `docs/research/29-open-ground.md`; where it and this section differ, this section holds.
 
-**Can the grain line run on it later? Yes, but not by copying it over, and not soon.**
-- **Scale.** The grain line has single sites, single trains and short rounds. Here are quarters, lines and regions. Recipes are per line-day, so they serve both. Rates of birth, death and wear are tables for one length of round, and a window with another length brings its own table: a yearly rate cut into days would round to nothing.
-- **Ground.** It builds on plots that players see. Plots stay a layer of the scenario that hands finished works to Building.
-- **Tuning.** Its tested openings depend on today's rules to the digit. Moved over, it becomes a slightly different game and must be tuned and played again.
+**A scenario is a window cut out of the same world:** the regions kept, the rules in force, the edge (fixed deliveries and requests by round, where the cut stretches end), and a clock. It may choose numbers. It may not bring a rule of its own. The first window is Faridabad, Punjab, Mumbai and Rewari, four years, sixteen rounds.
 
-**Until then**
-1. `src/sim` stays as it is, with its tests, saves and protocol. This work changes no file there.
-2. The campaign lives in a new folder, `src/engine`, with one owner. It imports only from `src/shared`.
-3. Both answer one contract through the adapter of section 4, so net, worker and input serve both.
-4. The grain line moves only when it passes, on the new engine, its own scripted games with the same winner and the same tight places, and one evening played by the owner. If it never does, two engines are kept, and this is said openly.
+**What the ground adds to every region, in the window and in the campaign:** up to 16 quarters and 24 local lines, the journeys between them, and changed cells where somebody is looking. Building on a field takes its hectares out of the harvest. A new service is staffed by its council at rank 1. Technical workshops are apart from schools for children, and teachers leave the floor to teach. Extra shifts need consent or cost trust. Borders are fixed shapes; a region may vote to change its delegation.
+
+**Travel to work (owner, 2027-01-02).** It counts inside the day. Nobody takes a job over 90 minutes away, one way. That is where the world starts and not where it may end: ninety minutes each way beside a four-hour day is no freedom. So the journey is shown from the first round, as the mean and as the persons above the mark, and it is part of winning (9.1, "Good places everywhere"). The mark of 30 minutes one way is proposed by the lead and is one number in the data file.
+
+**Three corrections to brief 29.**
+1. *Buses.* 2,000 riders an hour on a line every ten minutes is over 300 in each bus. Capacity is buses an hour x places in a bus, both in the data file.
+2. *Size.* A works of 1,200 or a kitchen of 4,000 meals changes nothing that can be seen among 2.3 million people. What a player places stands for a whole complex or a programme for one quarter, sized so that one act visibly moves that quarter's number.
+3. *Sources.* ESA WorldCover (CC BY 4.0) was read again and is allowed. The India districts of geoBoundaries are ODbL, and DataMeet states two different licences: neither comes in without the owner's yes. Copernicus GLO-30 has a licence of its own, so heights stay with ETOPO, which is here already.
 
 ## 9. Proof
 ### 9.1 Winning and losing
@@ -545,7 +545,7 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 | **The short day** | For every group: minutes of the day <= 240 x adult-days. For every trade in a group: paid minutes for each of its crew + the group's unpaid minutes for each adult <= 240 a day | `proof` | 1,000 adults, 90 days, 21,600,000 minutes | 21,600,001 |
 | **Needs are free** | Persons unserved of the six needs = 0, for food in each of its three months. Persons asked to pay = 0. The rule says free for all six | `proof`, `place` | 90 rations come on day 1 | The same 90 come on day 89: the first two months were missed |
 | **The planet is healing** | At the year's end: net carbon of the year < 0 kg; heat < heat 20 rounds ago; in every region soil, wells and cover >= five years ago; of those that opened damaged, 3 x risen >= 2 x damaged; no veil in any quarter | `streak`, `past` | Soil 600,000, five years ago 600,000. 300 damaged, 200 risen. Net -1 kg | Soil 599,999; or 199 risen; or net 0 kg |
-| **Good places everywhere** | Longest less shortest day among groups <= 60 minutes an adult. Nobody in a home in danger. At most 1 person in 100 of a region in a poor home. Nobody waiting over a year to move, forced or held | `proof`, `place` | Ten wish to go, three homes: three go, seven wait three rounds, homes come | The seventh still waits in the fifth round |
+| **Good places everywhere** | Longest less shortest day among groups <= 60 minutes an adult. Nobody in a home in danger. At most 1 person in 100 of a region in a poor home. Nobody waiting over a year to move, forced or held. **Nobody travels over 30 minutes one way to work** | `proof`, `place` | Ten wish to go, three homes: three go, seven wait three rounds, homes come | The seventh still waits in the fifth round |
 | **The old powers are gone** | Compelled acts at any tick = 0. An act compels when it binds people whose council did not say yes, **whatever it is called**. At the year's end: powers still open = 0, used or not, and powers ended wrongly this year = 0. Ended rightly means that its task was done or that people do it themselves | `place` | A dormant power ends on the last tick of December, its task done | It is still open at that closing; or it ended then with its task undone |
 | **Peace** | Arms in the hands of any band = 0. Persons in a standing force = 0. Ground held or contested = 0 | `place` | 400 militia of the district, recallable, no band armed | One rifle still with a core; or one person in a force apart |
 | **People govern** | For every group with adults: **different people** who took a turn with a vote in the year >= 1 in 10. At least one of its proposals decided, yes or no. Recall open at every tick. Tasks an office settled for them = 0 | `proof`, `place` | 1,000 adults, 25 a quarter, 100 different people; one proposal refused with a reason | 99 different people; or the same 25 four times; or 100 who sat and watched |
@@ -610,6 +610,14 @@ A failed sum stops the game with the good, the round and the phase. It never cor
 | Stories for a seat | 15 to 23 | Brief 22: about 19 |
 | Regions won back in ten years | A third to two thirds | Invented |
 
+### 9.4 Seeing what the engine does, on every machine
+From step 1 on, and not added afterwards.
+- **Where the time goes:** each of the twenty systems, and grant, carriage, hash and copy, are timed by name through `src/shared/probe.ts`. The engine only says "begin" and "end"; the clock is outside, so no time can enter the state.
+- **Around it:** frames, graphics card time where the card offers it, memory, loading, worker messages, and each peer's delay. Kept in a ring of fixed size: mean, 95th in 100, worst.
+- **When something breaks:** the last rounds of timings, the seed, the turns since the last save, and the hash by table, so that a split between two peers names the table that differs and the game can be played again here.
+- **Where it can be seen:** a panel on one key, and the report file the desktop game already makes, now in the browser too. **Nothing is sent anywhere by itself.** Sending is the owner's decision.
+- **Its own cost** is measured with it on and off.
+
 ## 10. Building it
 All twenty systems are there from step 1 (owner). Every step runs, is timed on both laptops, and ends with the checks of section 9 that exist by then.
 
@@ -652,7 +660,9 @@ All pairs and all traces pass in `tests/engine` since step 0.
 | 4 | **Deeper, in pairs that lean on each other.** Power with transport; land with ground and sky; hours with needs and habits; trust with councils and reaction; machines with reports; events last | After each pair: bench, bands, switch-off test for its links |
 | 5 | **The table.** Ten seats, bots for every chair, joining, saves, unseen worlds for council tests 7 and 9, forty years to the finish | Ten instances, forty years, no split |
 | 6 | **Speed, if the numbers of section 7 ask for it.** Also the Blood parity job | Before and after, same hash |
-| 7 | **The window.** The grain line tried on this engine | Section 8 |
+| 7 | (Moved into step 1 by the owner, 2027-01-02) | Section 8 |
+
+**Order inside step 1 (owner, 2027-01-02).** The four places are the first thing that is played, before the whole globe. All 20 systems are there in plain form, and the code serves 315 regions from the start. The window of section 8 is built and tuned first, then the small world and its gate, then 315 regions at length. The owner plays the window as soon as it stands.
 
 **The small world of step 1.** Sixteen regions, four seats, the same rules and code. No globe, a plain page.
 
