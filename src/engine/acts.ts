@@ -2,7 +2,13 @@
 // peers", 3). Who sent first and who sits where in the lobby play no part.
 import { add, at, attempt, col, cols, inUse, put, takeRow } from './block';
 import { reach, wayTo } from './carriage';
+import { BUILD, BUS, HOMES, KINDS, LEARN, RAIL, ROAD, TOOLS, TRUST, WORKSHOPS } from './data';
 import { SIZE } from './layout';
+import { crewOf, linesOf } from './life';
+import { AGREED, DECLINED, OFFERED } from './pledge';
+import { beginSite, giveUp } from './sites';
+import { meanTrust } from './society';
+import { CHOICE, MEETING, O, PROJECT, Q, RAN, RUN_AGREED, RUN_ORDERED, RUN_PLAIN, RUN_STOPPED, TRAIN_KIND, TRAIN_MANY, W } from './tables';
 import { dueOf, giveBack, needOf, nowOf, pinFor, rankOf, REASONS, reserve, roomOf, serveQueue, TICKS, toPushOut } from './trip';
 import { FOR_ACTS, FOR_PLACES, keyOf, mix, turnOf } from './throws';
 import { CONTROLS, type Game } from './world';
@@ -16,6 +22,19 @@ export type Part =
   | { type: 'answer'; pledge: number; yes: boolean }
   /** An emergency power, with an end. */
   | { type: 'mandate'; which: number; at: string; rounds: number; task: number }
+  /** A complex, an estate or a programme on open ground: beside a quarter, or with its south-west corner on a cell. Works by their number, homes are 40. */
+  | { type: 'build'; at: string; kind: number; lines: number; quarter?: number; cell?: readonly [east: number, north: number] }
+  /** A way between two quarters of a place. */
+  | { type: 'way'; at: string; way: 'road' | 'bus' | 'rail'; from: number; to: number; many: number }
+  /** Better tools for works that stand: ten lines for each. */
+  | { type: 'tools'; at: string; kind: number; lines: number }
+  /** How a kind of works runs. More is two hours longer; it needs consent, or `order` and its cost in trust. */
+  | { type: 'run'; at: string; kind: number; run: 'plain' | 'stop' | 'more'; order?: boolean }
+  /** Who the workshops teach. Their teachers come off the floor. None ends it. */
+  | { type: 'train'; at: string; kind: number; many: number }
+  /** A meeting about something that is to open, which gives its word on when. */
+  | { type: 'meet'; at: string; about: number; rounds: number }
+  | { type: 'giveUp'; at: string; site: number }
   | { type: 'ready'; on: boolean }
   | { type: 'speed'; speed: number }
   | { type: 'control'; seat: string; control: (typeof CONTROLS)[number] };
@@ -35,8 +54,6 @@ const P = {
 };
 const M = { which: inUse('mandate'), where: col('mandate', 'where'), since: col('mandate', 'since'), until: col('mandate', 'until'), by: col('mandate', 'asked by'), task: col('mandate', 'task') };
 
-/** States of a pledge. */
-export const OFFERED = 1, AGREED = 2, DECLINED = 3;
 
 interface Key { act: Act; rank: number; need: number; luck: number; name: string }
 
@@ -71,8 +88,9 @@ export function playActs(game: Game, acts: readonly Act[]): void {
   // Two different acts under one number: neither is done, or the order of the packets would choose.
   for (const act of acts) { const id = `${act.seat} ${act.n}`, parts = JSON.stringify(act.parts); if ((said[id] ??= parts) !== parts) torn.add(id); }
   for (const act of ordered(game, acts)) {
-    const seat = world.seats[act.seat], mark = events.length, id = `${act.seat} ${act.n}`;
+    const seat = world.seats[act.seat], mark = events.length, booked = game.postings.size, id = `${act.seat} ${act.n}`;
     let why: string | null;
+    game.lack = null;
     if (!seat || !Number.isSafeInteger(act.n) || act.parts.length === 0) why = 'nobody can do this';
     else if (torn.has(id)) why = 'two different acts have this number';
     else if (heard.has(id)) why = 'sent twice';
@@ -82,8 +100,9 @@ export function playActs(game: Game, acts: readonly Act[]): void {
     }
     if (why !== null) {
       events.length = mark;
+      game.postings.cut(booked);
       game.freed = false;
-      events.push({ type: 'refused', seat: seat?.name ?? '', n: act.n, reason: why });
+      events.push({ type: 'refused', seat: seat?.name ?? '', n: act.n, reason: why, ...(game.lack ? { missing: game.lack } : {}) });
       continue;
     }
     add(block, ACCEPTED, 0, 1);
@@ -139,6 +158,12 @@ function play(game: Game, seat: number, part: Part): string | null {
       for (const [c, value] of [[M.which, part.which], [M.where, where], [M.since, at(block, ROUND, 0)], [M.until, at(block, ROUND, 0) + part.rounds], [M.by, seat], [M.task, part.task]] as const) put(block, c, row, value);
       return null;
     }
+    case 'build': case 'way': case 'tools': case 'run': case 'train': case 'meet': case 'giveUp': {
+      const r = region(part.at);
+      if (!world.life || r < 0) return 'there is no such place';
+      if (world.seatOf[r] !== seat) return 'this region is not yours';
+      return atHome(game, seat, r, part);
+    }
     case 'ready':
       put(block, READY, seat, part.on ? 1 : 0);
       return null;
@@ -156,6 +181,68 @@ function play(game: Game, seat: number, part: Part): string | null {
       return 'nobody can do this';
   }
 }
+
+const MOST = 40;
+const isWorks = (kind: number): boolean => whole(kind, 0, KINDS.length - 1);
+/** What a seat does in a place of its own. */
+function atHome(game: Game, seat: number, r: number, part: Extract<Part, { at: string }>): string | null {
+  const { block, world } = game, round = at(block, ROUND, 0), by = seat + 1, name = world.places[r]!;
+  const choose = (row: number, value: number): void => { put(block, CHOICE.value, r * O + row, value); put(block, CHOICE.round, r * O + row, round); };
+  switch (part.type) {
+    case 'build': {
+      const { kind, lines, cell, quarter = -1 } = part;
+      if (!(isWorks(kind) || kind === HOMES) || !whole(lines, 1, MOST) || (cell === undefined && !whole(quarter, 0, Q - 1)) || (cell !== undefined && !(Array.isArray(cell) && cell.length === 2 && cell.every((x) => Number.isSafeInteger(x))))) return 'there is no such building';
+      return beginSite(game, { r, kind, lines, quarter, ...(cell ? { cell } : {}), by });
+    }
+    case 'way': {
+      const kind = part.way === 'road' ? ROAD : part.way === 'bus' ? BUS : part.way === 'rail' ? RAIL : -1;
+      if (kind < 0 || !whole(part.from, 0, Q - 1) || !whole(part.to, 0, Q - 1) || !whole(part.many, 1, MOST)) return 'there is no such way';
+      return beginSite(game, { r, kind, lines: part.many, quarter: part.from, other: part.to, by });
+    }
+    case 'tools': {
+      // Jigs and machine tools help who makes things. Offices have their drafts, and a clinic has its people.
+      if (!isWorks(part.kind) || !KINDS[part.kind]!.makes || !whole(part.lines, 1, MOST)) return 'there are no such works';
+      if (at(block, RAN.tools, r * W + part.kind) >= BUILD.tools) return 'these works have the better tools';
+      return beginSite(game, { r, kind: TOOLS, lines: part.lines, quarter: 0, other: part.kind, by });
+    }
+    case 'run': {
+      if (!isWorks(part.kind) || KINDS[part.kind]!.staff === 0 || linesOf(block, r, part.kind).run + linesOf(block, r, part.kind).still === 0) return 'there are no such works';
+      if (part.run !== 'more') { if (part.run !== 'plain' && part.run !== 'stop') return 'works cannot run like that'; choose(part.kind, part.run === 'stop' ? RUN_STOPPED : RUN_PLAIN); return null; }
+      const level = meanTrust(block, r), need = at(block, MEETING.state, r) === 1 && at(block, MEETING.about, r) === part.kind + 1 ? TRUST.consentMet : TRUST.consent;
+      if (level < need && part.order !== true) { game.lack = { what: 'trust', amount: need - level, at: name }; return 'people do not agree to a longer day'; }
+      choose(part.kind, level < need ? RUN_ORDERED : RUN_AGREED);
+      return null;
+    }
+    case 'train': {
+      const seats = linesOf(block, r, WORKSHOPS).run * LEARN.seats, crew = isWorks(part.kind) ? crewOf(block, r, part.kind) : 0;
+      if (part.many === 0) { choose(TRAIN_KIND, 0); choose(TRAIN_MANY, 0); return null; }
+      if (!isWorks(part.kind) || KINDS[part.kind]!.learn === 0 || !whole(part.many, 1, 1_000_000)) return 'nobody has to learn that';
+      if (seats < part.many) { game.lack = { what: 'places in a workshop', amount: part.many - seats, at: name }; return 'there is no workshop with room'; }
+      if (crew * LEARN.ratio < part.many) { game.lack = { what: 'teachers from the trade', amount: Math.floor((part.many + LEARN.ratio - 1) / LEARN.ratio) - crew, at: name }; return 'nobody here can teach it'; }
+      choose(TRAIN_KIND, part.kind + 1); choose(TRAIN_MANY, part.many);
+      return null;
+    }
+    case 'meet': {
+      if (!(isWorks(part.about) || (part.about >= HOMES && part.about <= TOOLS && Number.isSafeInteger(part.about))) || !whole(part.rounds, 1, 12)) return 'there is nothing to meet about';
+      if (at(block, MEETING.state, r) !== 0) return 'the last meeting still waits for its answer';
+      for (const [c, v] of [[MEETING.about, part.about + 1], [MEETING.due, round + part.rounds], [MEETING.before, longestDay(block, r)], [MEETING.state, 1]] as const) put(block, c, r, v);
+      return null;
+    }
+    case 'giveUp':
+      if (!whole(part.site, 0, PROJECT.state.rows - 1) || at(block, PROJECT.state, part.site) === 0 || at(block, PROJECT.region, part.site) !== r) return 'there is no such site';
+      giveUp(game, part.site);
+      return null;
+    default:
+      return 'nobody can do this';
+  }
+}
+/** The longest day of a group in minutes, at the last closing. Before the first nobody has counted. */
+function longestDay(block: Game['block'], r: number): number {
+  let most = 0;
+  for (let g = 0; g < SIZE.C; g++) { const days = at(block, PROOF.days, r * SIZE.C + g); if (days > 0) most = Math.max(most, Math.floor(at(block, PROOF.minutes, r * SIZE.C + g) / days)); }
+  return most === 0 ? 1440 : most;
+}
+const PROOF = { minutes: col('proof', 'this quarter: minutes worked'), days: col('proof', 'adult-days') };
 
 /**
  * Books a load by the shortest way with room. Where there is none, loads of a lower rank that have not left give way, the least urgent first, and go back

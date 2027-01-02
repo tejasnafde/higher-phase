@@ -25,6 +25,8 @@ export interface PlaceRow {
   poor: number;
   living: number;
   waitingOverYear: number;
+  /** Persons whose way to work is longer than the mark of the data file, one way. */
+  longWay: number;
   forced: number;
   held: number;
   arms: number;
@@ -144,7 +146,7 @@ export function judge(e: Evidence, before: Standing): Verdict {
 
   e.places.forEach((p, row) => {
     breach(1, row, p.charged);
-    for (const n of [p.endangered, 100 * p.poor - p.living, p.waitingOverYear, p.forced, p.held]) breach(3, row, n);
+    for (const n of [p.endangered, 100 * p.poor - p.living, p.waitingOverYear, p.longWay, p.forced, p.held]) breach(3, row, n);
     breach(4, row, p.compelled);
     if (last) { breach(4, row, p.powersOpen); breach(4, row, p.endedWrongly); }
     for (const n of [p.arms, p.force, p.ground]) breach(5, row, n);

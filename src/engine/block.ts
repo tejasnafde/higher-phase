@@ -102,14 +102,25 @@ export function attempt(block: Block, work: () => string | null): string | null 
   }
 }
 
+/** The first row that holds too little or too much, or -1. Two plain loops, because a save looks at three million cells. */
+function oneWord(cells: Int32Array, low: number, rows: number, least: number, most: number): number {
+  for (let i = low, end = low + rows; i < end; i++) { const x = cells[i]!; if (x < least || x > most) return i - low; }
+  return -1;
+}
+function twoWords(cells: Int32Array, low: number, high: number, rows: number, least: number, most: number): number {
+  for (let row = 0; row < rows; row++) {
+    const a = cells[low + row]!, b = cells[high + row]!;
+    if ((a | b) === 0) continue;
+    const x = b * BASE + a;
+    if (a < 0 || a >= BASE || x < least || x > most) return row;
+  }
+  return -1;
+}
 /** Stops when a cell holds what `put` would not have written. For a block that comes out of a save. */
 export function checkCells(block: Block): void {
-  const { cells } = block;
-  for (const key of Object.keys(COLS)) for (const c of COLS[key]!) for (let row = 0; row < c.rows; row++) {
-    const low = cells[c.low + row]!;
-    if (low === 0 && c.high < 0) continue;
-    const value = c.high < 0 ? low : cells[c.high + row]! * BASE + low;
-    if (value < c.least || value > c.most || (c.high >= 0 && (low < 0 || low >= BASE))) throw new Stop(`${c.table}, ${c.name}: row ${row} cannot hold ${value}`);
+  for (const key of Object.keys(COLS)) for (const c of COLS[key]!) {
+    const row = c.high < 0 ? oneWord(block.cells, c.low, c.rows, c.least, c.most) : twoWords(block.cells, c.low, c.high, c.rows, c.least, c.most);
+    if (row >= 0) throw new Stop(`${c.table}, ${c.name}: row ${row} cannot hold ${c.high < 0 ? block.cells[c.low + row]! : block.cells[c.high + row]! * BASE + block.cells[c.low + row]!}`);
   }
 }
 

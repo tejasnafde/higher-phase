@@ -296,6 +296,9 @@ every machine makes the same one (tested by repeat runs on one machine only).
 and the global campaign (owner, 2026-12-29).** Until then no version tag, no GitHub release
 and no key for signing updates. Test packages go to the owner's own machines only.
 
+What must come out first, above all everything recorded while testing, is listed in
+`docs/BEFORE-RELEASE.md`.
+
 `desktop/README.md` says how the Windows and macOS packages are made, here or by
 GitHub Actions. None is signed with a paid certificate yet, so both systems warn
 at the first start.

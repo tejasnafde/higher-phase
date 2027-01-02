@@ -10,7 +10,7 @@ of politics, habit and trust are invented. A figure without a mark inside a form
 
 ## The design in ten lines
 1. One world of 315 regions, 160 rounds of a quarter year, from 2030 to the end of 2069. One state, no second model for any screen or scenario.
-2. Twenty systems share 74 tables of whole numbers in one block of 9.9 MB. Each table has one writer. Everybody else sends it a message.
+2. Twenty systems share 81 tables of whole numbers in one block of 12 MB. Each table has one writer. Everybody else sends it a message.
 3. **Ask, grant, run, post.** All claims on scarce things are heard together. Only a complete, granted claim runs. Everything is booked once.
 4. A round has one closing turn and one opening turn, each worked whole. Between them lies the open play. Nothing is ever half done in a save.
 5. What is made in a round can be used in the next. Current is made inside the claim that uses it. A trip is paid for whole before it leaves.
@@ -53,27 +53,27 @@ or school: it is a present condition, and a person leaves it by getting those th
 **Goods kept in stores (16):** grain and pulses, animal food, fertiliser, returned nutrients, coal, oil and gas, ore, steel, copper, cement, plain chips, fine chips,
 spare parts, cloth and household goods, medicine, timber. Current is made and used within the round. Kits are not goods: a kit is plant that has a purpose (section 5, B).
 
-**Kinds of works (32):** farm machinery, grain stores, kitchens, water and sewers, clinics, schools and creches, cloth and household, coal stations, oil and gas
+**Kinds of works (35):** farm machinery, grain stores, kitchens, water and sewers, clinics, schools and creches, cloth and household, coal stations, oil and gas
 stations, sun and wind, firm clean stations, power stores, ore mines, coal pits, oil and gas wells, steel, cement, copper, fertiliser, machine building, parts and repair,
-plain chips, fine chips, medicine, rail shops, ports, computing halls, robot works, air works, pumps and drains, dykes and dams, forestry. Each has a second way of working:
+plain chips, fine chips, medicine, rail shops, ports, computing halls, robot works, air works, pumps and drains, dykes and dams, forestry, technical workshops, builders, offices with shops and all other work. The last three came with the ground (section 8): who teaches a trade, who builds, and where most people of a city work must stand somewhere, or nobody travels to them. Each has a second way of working:
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 74 tables, 2,466,864 whole numbers, 9.87 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 81 tables, 2,993,309 whole numbers, 11.97 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
 | the frame | `head` |
 | Stores | `stock`, `ledger` |
 | Works | `ran` |
-| Building, moving | `lot`, `kit`, `project`, `rig` |
+| Building, moving | `lot`, `kit`, `project`, `rig`, and of the ground `quarter`, `standing`, `localLine`, `plot` |
 | Land | `area`, `field` |
 | Ground | `ground`, `wood` |
 | Sky | `sky`, `hot`, `emitted` |
 | Power | `power`, `line`, `wire` |
 | Transport | `track`, `want`, `load`, `committed`, `aside` |
-| People | `age`, `home`, `crew`, `study`, `away`, `move`, `peopleRest` |
-| Hours | `use`, `base`, `freed` |
+| People | `age`, `home`, `living`, `crew`, `study`, `away`, `move`, `peopleRest` |
+| Hours | `use`, `commute`, `riders`, `base`, `freed` |
 | Needs | `unserved`, `paid` |
 | Councils | `choice`, `council`, `turn`, `books` |
 | Trust | `trust`, `loss`, `meeting`, `judged`, `told` |
@@ -116,15 +116,15 @@ Left acts on top. **r**: the other reads its tables. **s**: it sends the other a
 ```
    W B L D K E T S P H N C U O R M V G Q Z
 W  # b . s s s s s . s s r . . . s . . . .
-B  r # s r r b b b b b r r r r r r r b . .
-L  . . # b b s . s . s . r . r r . r . . .
+B  r # s r r b b b b b r r b r r r r b . .
+L  . r # b b s . s . s . r . r r . r . . .
 D  . . r # b r . . . . . . . . . r r . . s
 K  . . r r # r . r r r . r . r . r r . r s
 E  . . . s s # r s . s r r . . . r . . . .
 T  . b . . s s # s . b . r . . r . . b . .
 S  . . . . . . . # . . . . . . . . . . . .
 P  r r . . . r r . # b r r r r r r r r r s
-H  . . . . . . . . b # . b r r . r r . r s
+H  r . . . . . . . b # s b r r . r r . r s
 N  . . . s s s . s b s # r b . r . r . r s
 C  r b r r . r b r r b r # b b b r b b r s
 U  . r r . . . . r r r . r # r r r r r . .
@@ -138,7 +138,7 @@ Z  . . . . . . . . . . . r . . . . r . r #
 ```
 A system writes its own tables and no others. In tests it gets read-only views of the rest, so a breach is a crash and not a habit.
 
-**215 of 380 one-way links exist, and 44 pairs have none.** Each empty pair was asked: is there a real effect that no third system carries?
+**218 of 380 one-way links exist, and 44 pairs have none.** Each empty pair was asked: is there a real effect that no third system carries?
 
 | Pairs with nothing between them | Right? |
 |---|---|
@@ -253,7 +253,7 @@ A turn is 200 ms, and a tick is one turn at speed 1. Play has 600 ticks. Command
 **When an effect is felt.** *Same closing:* current, hours, services, damage already booked. *Next round:* everything made, harvested, built, learnt, believed or reported. *Later:* long loads, buildings, trades, questions, ice, sea. A chain needs one round for each link, and a player can count it.
 
 ### Every message has a class
-The class fixes who makes it when, who uses it when, what a refusal means and how it is saved. All 94 stand in `ENGINE-TABLES.md`. A message without a class, and a class left undelivered at the end of its phase, fail the build.
+The class fixes who makes it when, who uses it when, what a refusal means and how it is saved. All 98 stand in `ENGINE-TABLES.md`. A message without a class, and a class left undelivered at the end of its phase, fail the build.
 
 | Class | Made | Used | If refused | Kept |
 |---|---|---|---|---|
@@ -568,8 +568,8 @@ To the unit, every round, in every build and not only in tests. Opening and clos
 
 | Counted | The sum |
 |---|---|
-| Each good | Opening in yards, sidings, sites and on the way + made + salvaged = the same places now + used + eaten + spoiled + lost |
-| People | Last round + born - died = all rows of `age`; each of those away has a home row; homes, trades by age band, followers and people who had a turn never pass the people they are drawn from |
+| Each good | Opening in yards, sidings, sites and on the way + made + salvaged + come in over the edge = the same places now + used + eaten + spoiled + lost + gone out over the edge. Only a window has an edge |
+| People | Last round + born - died = all rows of `age` (added up over all places, because people move between them); each of those away has a home row; homes, trades by age band, followers and people who had a turn never pass the people they are drawn from |
 | Minutes | For each group, the eleven uses add up to what there is |
 | Fuel | Dug + opening = burnt + in yards + on the way + lost |
 | The air | Opening + given off - taken out = now, by recipe, land, sea, wood and machines. Traded steel carries its carbon as a mark for the account by final use, not as a second emission |
@@ -799,4 +799,32 @@ An independent reviewer broke step 0 in 25 places and added 3 notes (`docs/resea
 | **Proof:** a missing count passed, a missing year passed, year five was compared with nothing, and an old pass outlived new evidence | What is missing counts against the goal, and cannot end a row of hungry closings. Year five is compared with the opening. Only earlier quarters of this year are remembered |
 | Notes: trips over a million, sums over 2^53, the bots' last acts after loading | Wider fields, exact sums, and kept in the save |
 
-**Still so, and known.** A yearly reading of nought and a reading nobody made look alike in a fixed column; a system that writes evidence must say which it is. When a stop takes sets away, loads already booked on that stretch for later in the round keep their place: whether a timetable could run them belongs to step 1's test "trips against timetables". The sum in a save finds damage and not deceit. The version number of the rules is 2, so saves of step 0 no longer load.
+**Still so, and known.** A yearly reading of nought and a reading nobody made look alike in a fixed column; a system that writes evidence must say which it is. When a stop takes sets away, loads already booked on that stretch for later in the round keep their place: whether a timetable could run them belongs to step 1's test "trips against timetables". The sum in a save finds damage and not deceit. The version number of the rules was 2 after this review.
+
+### What the first part of step 1 found, and what was done
+The window of section 8 runs for its sixteen rounds with all twenty systems. Building it showed these.
+
+| Found | Done |
+|---|---|
+| **Sites shared scarce goods equally at rank 6,** so all stood near their end together and none was finished | Before the last rank the sites of a place take its goods one after another, the oldest first. The younger one says what it lacks |
+| **Trust for an opening was paid whole for any opening,** so a council alone reached 930 by opening small things | Won by the share of the place that the new thing reaches, each user telling four others (invented) |
+| **"How fast a works runs" was a message and a choice at once** | The message is gone. The run of a works is a row of `choice`, and Works reads it |
+| **A post to somebody who is only worked in Judge was called late** (robots to Machines) | A post is late when its receiver comes no more in this closing |
+| Places need quarters, lines, plots and journeys of their own | The tables `quarter`, `standing`, `localLine`, `plot`, `commute`, `riders`, `living` |
+| Births and deaths stood nowhere, so the sum of people could not be checked from outside | Two fields of `move`, for this round |
+| **The eleven uses could pass the hours there are without a word,** because rest was cut at nought | The engine stops with the place, the group and the round |
+| A window is cut out of a world, and goods cross its edge | Two accounts of the ledger: come in, gone out |
+
+**Plainer than the text above, for now.**
+| The text says | What runs |
+|---|---|
+| Kits for a named purpose; a line moves whole between regions | Machines for a site travel as kg of "parts and machines". `kit` is not used and no line moves between regions |
+| Councils choose by what one more is worth (section 6, way S) | Each ranks five kinds (kitchens, water, clinics, schools, homes) by the hours they save for an hour of building; between places the greater need per head goes first. They build at most one live site for 400,000 people and four lines at once, keep back a quarter of the goods, and hear first wishes before second ones. They lay no ways, buy no tools, and train nobody ahead. Way S and its tests come with the small world |
+| Extra shifts from trust 500 | The same, and from 400 where a meeting about these works is open. By order at any level, for its cost in trust |
+| Better tools for any works | Only for works that make goods |
+| A trade goes with a person who crosses 65 | It is laid down there |
+| Two systems never write one table | Stores books goods for sites (`project`) and for the restart fuel and batteries (`power`); Transport gives back what a shut way had promised (`stock`). `window.test.ts` names these three and allows no other |
+| The sum of trust (9.2) | Not checked from outside yet: what was won in a round is not kept |
+
+People whose homes are missing count as living in endangered ones. The mark "opened damaged" is 650,000 millionths for now (invented).
+The version number of the rules is 3, so older saves no longer load.

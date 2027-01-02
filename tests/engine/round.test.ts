@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { at, col, cols, copyOf, SPANS } from '../../src/engine/block';
 import { fullHash } from '../../src/engine/hash';
-import { TABLES } from '../../src/engine/layout';
+import { SIZE, TABLES } from '../../src/engine/layout';
 import { advance, closing, evidenceOf, newGame, opening } from '../../src/engine/round';
 import { reserve } from '../../src/engine/trip';
 import { buildWorld, CEMENT, COAL, type Game, GOODS, GRAIN, MEDICINE, STEEL, WATER, type WorldData } from '../../src/engine/world';
@@ -87,7 +87,7 @@ it('a claim held back by water that is spoken for further down the river says wa
   const field = (at: string, kind: number) => ({ name: `${at} field`, at, kind, rank: 4, units: 9, takes: [[WATER, 1]] as const });
   const game = start({ key: 'river', seats: [], stretches: [], river: [['Upper', 'Lower']], regions: [{ name: 'Upper', people: 1, gives: [[WATER, 99]] }, { name: 'Lower', people: 1, gives: [[WATER, 10]] }], works: [field('Upper', 0), field('Lower', 0)] });
   wholeRound(game);
-  const ran = [0, 32].map((row) => at(game.block, col('ran', 'line-days run'), row)), why = [0, 32].map((row) => at(game.block, col('ran', 'what refused the rest'), row));
+  const ran = [0, SIZE.W].map((row) => at(game.block, col('ran', 'line-days run'), row)), why = [0, SIZE.W].map((row) => at(game.block, col('ran', 'what refused the rest'), row));
   expect(ran[0]! + ran[1]!).toBe(10);
   expect(why).toEqual([WATER + 1, WATER + 1]);
 });

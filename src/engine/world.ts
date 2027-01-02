@@ -3,8 +3,10 @@
 import { type Block, cols, col, newBlock, put } from './block';
 import { type Graph, graph } from './carriage';
 import type { Pair, Supplies } from './grant';
+import { buildLife, type Life, type LifeData, openLife } from './life';
 import { SIZE } from './layout';
 import type { Mail, Postings } from './post';
+import type { Probe } from '../shared/probe';
 import { Stop } from './whole';
 
 /** The things a claim can take, by number, in every region. First what passes with the round, then the sixteen goods in the yard. */
@@ -94,6 +96,8 @@ export interface WorldData {
   river?: readonly (readonly [from: string, to: string])[];
   works?: readonly WorkData[];
   blows?: readonly BlowData[];
+  /** All twenty systems. Left out, the world has only what is set by hand above. */
+  life?: LifeData;
 }
 
 export interface Stretch extends Omit<StretchData, 'home'> { home: number }
@@ -137,6 +141,7 @@ export interface World {
   fares: readonly (Fare | null)[];
   works: readonly Work[];
   blows: readonly Blow[];
+  life: Life | null;
 }
 
 /** One world being played: its block, its fixed data, and what this turn has brought so far. */
@@ -146,16 +151,27 @@ export interface Game {
   mail: Mail;
   postings: Postings;
   events: EngineEvent[];
+  /** What passes with this round, by thing of a region. The opening works it out anew. */
+  gives: Float64Array;
+  probe: Probe;
+  /** What an act that is being refused lacked. */
+  lack: Lack | null;
   /** Room on the tracks came free, and the standing queue has not had its turn. */
   freed: boolean;
 }
+
+/** What is missing for something, how much of it, and where: a region, and a quarter of it if that matters. */
+export interface Lack { what: string; amount: number; at: string; quarter?: number }
 
 /** What a turn tells the screens. Every peer gets the same. */
 export type EngineEvent =
   | { type: 'left' | 'arrived' | 'stopped' | 'goesOn'; good: number; from: string; to: string; kg: number; pledge: number }
   | { type: 'givenBack'; good: number; from: string; to: string; kg: number; pledge: number; reason: string }
-  | { type: 'refused'; seat: string; n: number; reason: string }
+  | { type: 'refused'; seat: string; n: number; reason: string; missing?: Lack }
   | { type: 'lost'; at: string; good: number; kg: number }
+  | { type: 'opened' | 'begun' | 'taken up'; at: string; what: string; quarter: number; lines: number }
+  | { type: 'blow'; at: string; what: string; size: number }
+  | { type: 'trust'; at: string; why: string; change: number }
   | { type: 'won' | 'defeated'; round: number; why: string };
 
 /** Turns names into numbers and checks that every name is there. */
@@ -224,6 +240,7 @@ export function buildWorld(data: WorldData): World {
   });
   numbers(works.map((w) => `${w.region} ${w.kind}`));
   if (works.some((w) => !(w.kind >= 0 && w.kind < SIZE.W))) throw new Stop('a kind of works is 0 to 31');
+  if (data.life && (works.length > 0 || (data.blows ?? []).length > 0)) throw new Stop('a world with the twenty systems has no works or blows set by hand');
   const line = numbers(stretches.map((s) => s.name));
   const blows = (data.blows ?? []).map((b): Blow => ('stretch' in b ? { ...b, stretch: line[b.stretch] ?? never(b.stretch) } : { round: b.round, region: region(b.at), good: b.good, kg: b.kg }));
   function never(name: string): never { throw new Stop(`there is no stretch ${name}`); }
@@ -231,13 +248,14 @@ export function buildWorld(data: WorldData): World {
   return {
     key: data.key, regions: data.regions, places, stretches, graph: graph(places.length, stretches.map((s) => [place(s.a), place(s.b), s.days])), seats, seatOf,
     ranks: data.ranks ?? Array.from({ length: SIZE.G }, (_, good) => (good === GRAIN || good === MEDICINE ? 1 : 5)), ration: data.ration ?? 0, below, gives, supplies, fares, works, blows,
+    life: data.life ? buildLife(data.life, data.regions, stretches) : null,
   };
 }
 
 export const CLOSE = 0, OPEN = 1, PLAY = 2;
 export const CONTROLS = ['player', 'bot', 'botHolding'] as const;
 /** The number of the rules. Another number is another game: a save and a peer must have the same. */
-export const ENGINE_VERSION = 2;
+export const ENGINE_VERSION = 3;
 
 /** The block as the game opens, before the first opening turn. */
 export function openBlock(world: World, seed: number): Block {
@@ -250,17 +268,18 @@ export function openBlock(world: World, seed: number): Block {
     for (const [good, kg] of r.stock ?? []) set('stock', 'in the yard', i * SIZE.G + good, kg);
     for (const [good, kg] of r.reserve ?? []) set('stock', 'reserve, for rank 1 alone', i * SIZE.G + good, kg);
     set('power', 'restart fuel, kg', i, r.restart ?? 0);
-    // Until there is a People, everybody is thirty and of the first group.
-    set('age', 'persons at home here, each once', i * SIZE.C * SIZE.A + 30, r.people);
+    // Without a People everybody is thirty and of the first group.
+    if (!world.life) set('age', 'persons at home here, each once', i * SIZE.C * SIZE.A + 30, r.people);
   });
   world.stretches.forEach((s, e) => {
     const t = (field: string, value: number) => set('track', field, e, value);
-    t('single or double', s.single ? 1 : 2); t('paths a round', s.paths); t('days', s.days); t('home region', s.home); t('sets', s.sets); t('crews', s.crews);
+    t('single or double', s.single ? 1 : 2); t('paths a round', s.paths); t('repair', 1000); t('days', s.days); t('home region', s.home); t('sets', s.sets); t('crews', s.crews);
   });
   world.seats.forEach((s, i) => {
     set('seat', 'who plays it', i, CONTROLS.indexOf(s.control));
     set('seat', 'takes part', i, 1);
   });
+  openLife(block, world);
   return block;
 }
 

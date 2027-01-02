@@ -1,7 +1,7 @@
 // Messages and postings. A message has one class, made and used in fixed phases; a posting has one identity and moves goods from one account to
 // another. Whatever is left over, used twice or sent to somebody who has already been worked stops the run.
 import { add, at, type Block, type Col, col, cols, put } from './block';
-import { type Class, SENDS, SIZE, stepsOf, type Sys } from './layout';
+import { type Class, SENDS, SIZE, STEPS, stepsOf, type Sys } from './layout';
 import { SITE_GOODS, COAL } from './world';
 import { checked, Stop } from './whole';
 
@@ -10,15 +10,24 @@ export type Phase = 'Ask' | 'Grant' | 'Run' | 'Post' | 'Live' | 'Judge' | 'Prove
 /** In which phases a class may be made, and in which used. At the end of the last of these none may be left. */
 const WHEN: Record<Class, readonly [made: readonly Phase[], used: readonly Phase[]]> = {
   ask: [['Ask', 'Grant'], ['Grant']], // work by hand is asked for inside the grant, when rank 1 has been heard
-  post: [['Run'], ['Post']],
+  post: [['Run'], ['Post', 'Live', 'Judge']],
   word: [['Post', 'Live', 'Judge'], ['Live', 'Judge', 'Prove']],
   blow: [['Blows'], ['Blows']],
-  plan: [['Choose'], ['Settle', 'Book']],
+  plan: [['Choose', 'Settle'], ['Settle', 'Book']],
   act: [['Play'], ['Play']],
   tick: [['Play'], ['Play']],
 };
 
 export interface Message { kind: number; row: number; amount: number; used: boolean }
+
+/** Whether a message may still be used in a phase. What was granted goes to whoever is worked there, and is late when its receiver comes no more. */
+const usedIn = (k: number, phase: Phase): boolean => {
+  const [, to, cls] = SENDS[k]!;
+  return WHEN[cls][1].includes(phase) && (cls !== 'post' || STEPS.some(([p, who]) => p === phase && who.split(' ').includes(to)));
+};
+
+/** Nobody can use it in this phase or a later one of its class. */
+const isLate = (k: number, phase: Phase): boolean => { const used = WHEN[SENDS[k]![2]][1], i = used.indexOf(phase); return i < 0 || !used.slice(i).some((p) => usedIn(k, p)); };
 
 /** The number of a message in layout.ts. One that is not listed there has no class, and stops the run when its file loads. */
 export function kind(from: Sys, to: Sys, cls: Class, what: string): number {
@@ -36,7 +45,7 @@ export class Mail {
 
   /** Begins a phase. What the last one should have used must be gone. */
   enter(phase: Phase): void {
-    const late = this.messages.find((m) => !m.used && !WHEN[SENDS[m.kind]![2]][1].includes(phase));
+    const late = this.messages.find((m) => !m.used && isLate(m.kind, phase));
     if (late) throw new Stop(`left over at ${phase}: ${nameOf(late.kind)}, row ${late.row}`);
     this.phase = phase;
     this.messages = this.messages.filter((m) => !m.used);
@@ -66,7 +75,7 @@ export class Mail {
 
   /** Uses a message, or hears and refuses it. Once. */
   use(m: Message): Message {
-    if (!WHEN[SENDS[m.kind]![2]][1].includes(this.phase)) throw new Stop(`used in ${this.phase}: ${nameOf(m.kind)}`);
+    if (!usedIn(m.kind, this.phase)) throw new Stop(`used in ${this.phase}: ${nameOf(m.kind)}`);
     if (m.used) throw new Stop(`used twice: ${nameOf(m.kind)}, row ${m.row}`);
     m.used = true;
     return m;
@@ -78,26 +87,31 @@ export class Mail {
 const { R, G } = SIZE;
 const YARD = col('stock', 'in the yard'), RESTART = col('power', 'restart fuel, kg'), SITES = cols('project', 'goods brought');
 const FLOWS = cols('ledger', 'opened, made, used, eaten, spoiled, lost, salvaged, on the way');
-const OPENED = FLOWS[0]!, WAY = FLOWS[7]!;
+const OPENED = FLOWS[0]!, WAY = FLOWS[7]!, OVER = cols('ledger', 'come in, gone out over the edge');
 const LOAD = { good: col('load', 'good'), kg: col('load', 'kg'), state: col('load', 'state') };
 
 /** Where goods stand, or what became of them. Made and salvaged are where goods come from; used, eaten, spoiled and lost are where they go. */
-export type Account = { at: 'yard' | 'restart' | 'site'; row: number } | { at: 'way' | 'made' | 'salvaged' | 'used' | 'eaten' | 'spoiled' | 'lost' };
+export type Account = { at: 'yard' | 'restart' | 'site'; row: number } | { at: 'way' | 'made' | 'salvaged' | 'used' | 'eaten' | 'spoiled' | 'lost' | 'come' | 'gone' };
 const FLOW = { made: 1, used: 2, eaten: 3, spoiled: 4, lost: 5, salvaged: 6, way: 7 } as const;
-const SOURCES = ['made', 'salvaged'], ENDS = ['used', 'eaten', 'spoiled', 'lost'];
+const SOURCES = ['made', 'salvaged', 'come'], ENDS = ['used', 'eaten', 'spoiled', 'lost', 'gone'];
 
 function change(block: Block, good: number, a: Account, kg: number): void {
   let c: Col, row = good;
   if (a.at === 'yard') { c = YARD; row = a.row * G + good; }
   else if (a.at === 'restart') { c = RESTART; row = a.row; if (good !== COAL) throw new Stop('restart fuel is coal'); }
   else if (a.at === 'site') { const i = SITE_GOODS.indexOf(good as never); if (i < 0) throw new Stop(`good ${good} does not stand at a site`); c = SITES[i]!; row = a.row; }
+  else if (a.at === 'come' || a.at === 'gone') c = OVER[a.at === 'come' ? 0 : 1]!;
   else c = FLOWS[FLOW[a.at]]!;
   add(block, c, row, kg);
 }
 
 /** Postings of one turn. Each has a name of its own and is booked once: one account down, one up. */
 export class Postings {
-  private readonly booked = new Set<string>();
+  private booked = new Set<string>();
+
+  get size(): number { return this.booked.size; }
+  /** Forgets what was booked after a mark, when an act was undone. */
+  cut(size: number): void { if (size < this.booked.size) this.booked = new Set([...this.booked].slice(0, size)); }
 
   book(block: Block, id: string, good: number, from: Account, to: Account, kg: number): void {
     if (this.booked.has(id)) throw new Stop(`booked twice: ${id}`);
@@ -125,11 +139,12 @@ function standing(block: Block, good: number): number {
 export function openLedger(block: Block): void {
   for (let good = 0; good < G; good++) {
     for (let f = 1; f < 7; f++) put(block, FLOWS[f]!, good, 0);
+    for (const c of OVER) put(block, c, good, 0);
     put(block, OPENED, good, standing(block, good));
   }
 }
 
-/** Opening + made + salvaged = what stands now + used + eaten + spoiled + lost, to the unit. Stops with the good, the round and the phase. */
+/** Opening + made + salvaged + come in = what stands now + used + eaten + spoiled + lost + gone out, to the unit. Stops with the good, the round and the phase. */
 export function balance(block: Block, round: number, phase: Phase): void {
   const way = new Float64Array(G);
   for (let row = 0; row < LOAD.state.rows; row++) if (at(block, LOAD.state, row) > 1) {
@@ -139,7 +154,7 @@ export function balance(block: Block, round: number, phase: Phase): void {
   for (let good = 0; good < G; good++) {
     const f = (i: number) => BigInt(at(block, FLOWS[i]!, good));
     // Each field is exact, and their sums can pass 2^53.
-    const came = f(0) + f(1) + f(6), went = BigInt(standing(block, good)) + f(2) + f(3) + f(4) + f(5);
+    const over = (i: number) => BigInt(at(block, OVER[i]!, good)), came = f(0) + f(1) + f(6) + over(0), went = BigInt(standing(block, good)) + f(2) + f(3) + f(4) + f(5) + over(1);
     if (came !== went) throw new Stop(`good ${good}, round ${round}, ${phase}: ${came} kg came and ${went} kg are accounted for`);
     if (BigInt(way[good]!) !== f(7)) throw new Stop(`good ${good}, round ${round}, ${phase}: the loads on the way hold ${way[good]} kg and the ledger ${f(7)}`);
   }
