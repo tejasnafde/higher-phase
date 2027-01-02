@@ -1,11 +1,11 @@
 // What screens, scripts and bots read of a living world. Every figure is worked out from the tables when it is asked for: nothing is copied and nothing is
 // written. A refused act, an idle works and a waiting site all say what is missing, how much of it, and where.
-import { HELD, nameOf, siteOf, sitesOf } from './asks';
+import { HELD, nameOf, siteOf, sitesOf, waysOf } from './asks';
 import { at, type Block, cols } from './block';
-import { BUILD, DAY, isLineOf, KINDS, OTHER, type Other, SERVICES, WAYS } from './data';
+import { BUILD, BUS, DAY, isLineOf, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
 import { GOALS } from './goals';
 import { fieldsUnder, type Ground } from './ground';
-import { minutesTo as ringsOf, placesOn, townOf } from './journey';
+import { metresBetween, minutesTo as ringsOf, placesOn, townOf } from './journey';
 import { aged, linesOf, meanTrust, ROUND_DAYS } from './life';
 import { settingOf } from './settings';
 import { groundAt, quartersOf } from './sites';
@@ -48,7 +48,7 @@ export interface PlaceView extends JourneyView {
   /** Persons who went without in the last round that closed: food in its worst month, and each of the other needs. */
   without: { food: number; home: number; water: number; light: number; care: number; school: number; goods: number };
 }
-/** The journeys of a quarter are those to the work that stands in it. */
+/** The journeys of a quarter are those to the work that stands in it. For those of the people who live there see `ResidentView`. */
 export interface QuarterView extends JourneyView {
   q: number;
   name: string;
@@ -66,6 +66,35 @@ export interface QuarterView extends JourneyView {
   /** For each service: persons its lines in this quarter can serve. */
   serves: { kind: number; name: string; persons: number }[];
 }
+/** The journeys of the people who live in a quarter, wherever they work. `travel` and `idle` together are its workers in trades with a place of work. */
+export interface ResidentView extends JourneyView { q: number; people: number; idle: number }
+export type Mode = 'within' | 'foot' | 'road' | 'bus' | 'rail';
+/** People who go from one quarter to another by the same way. */
+export interface FlowView {
+  home: number;
+  work: number;
+  people: number;
+  /** One way. */
+  minutes: number;
+  overMark: boolean;
+  /** What carries them over the longest part of the way. `within` are those who work in the quarter they live in. */
+  mode: Mode;
+  /** The lines they ride, one after another, as places in the list that `lines` gives for the same region. */
+  lines: number[];
+}
+/**
+ * Who goes where, worked out from where people live and work now. The journeys of `PlaceView` and `QuarterView` are those of the last round that closed,
+ * so the sums differ when people moved or something opened since; before the first closing those are nought and these are not.
+ */
+export interface TravelView {
+  residents: ResidentView[];
+  /** The biggest first, `FLOWS` at most. */
+  flows: FlowView[];
+  /** What the list leaves out. */
+  rest: { flows: number; people: number };
+}
+/** Flows that `TravelView` lists at most. */
+export const FLOWS = 80;
 export interface WorksView { kind: number; name: string; lines: number; shut: number; ran: number; wanted: number; waited: number; run: number; missing: Lack | null }
 export interface SiteView { row: number; kind: number; name: string; lines: number; quarter: number; other: number; stage: number; roundsLeft: number; minutes: number; seat: number; missing: Lack | null }
 export interface LineView { kind: number; name: string; from: number; to: number; metres: number; riders: number; room: number }
@@ -93,6 +122,30 @@ export function quarterViews({ block, world }: Game, r: number): QuarterView[] {
       serves: SERVICES.map((kind) => ({ kind, name: KINDS[kind]!.name, persons: at(block, STANDING, standRow(r, q, kind)) * KINDS[kind]!.serves! })),
     };
   });
+}
+export function travelOf(game: Game, r: number): TravelView {
+  const { block } = game, town = townOf(block, r), { quarters } = town, mark = settingOf(block, 'mark'), flows = new Map<string, FlowView>();
+  const sums = quarters.map(() => ({ travel: 0, minutes: 0, over: 0 }));
+  const ways = waysOf(game, r, ({ from, to, people, seconds, steps }) => {
+    const minutes = Math.floor((seconds + 59) / 60), overMark = seconds > mark * 60, lines = steps.filter((s) => s.line >= 0).map((s) => s.line), sum = sums[from]!;
+    sum.travel += people; sum.minutes += people * minutes; sum.over += overMark ? people : 0;
+    const key = `${from} ${to} ${seconds} ${lines.join()}`, known = flows.get(key);
+    if (known) { known.people += people; return; }
+    const length: Record<Mode, number> = { within: 0, foot: 0, road: 0, bus: 0, rail: 0 };
+    let here = from;
+    for (const s of steps) {
+      const line = town.lines[s.line], a = quarters[here]!, b = quarters[s.to]!;
+      length[!line ? 'foot' : line.kind === RAIL ? 'rail' : line.kind === BUS ? 'bus' : 'road'] += line?.metres ?? metresBetween(a.east, a.north, b.east, b.north);
+      here = s.to;
+    }
+    const mode = from === to ? 'within' : (['rail', 'bus', 'road', 'foot'] as const).reduce((best, m) => (length[m] > length[best] ? m : best));
+    flows.set(key, { home: quarters[from]!.q, work: quarters[to]!.q, people, minutes, overMark, mode, lines });
+  });
+  const all = [...flows.values()].sort((a, b) => b.people - a.people || a.home - b.home || a.work - b.work || a.minutes - b.minutes || (a.lines.join() < b.lines.join() ? -1 : 1)), left = all.slice(FLOWS);
+  return {
+    residents: quarters.map(({ q, people }, i) => ({ q, people, idle: ways.idle[q]!, ...over(sums[i]!.travel, sums[i]!.minutes, sums[i]!.over, mark) })),
+    flows: all.slice(0, FLOWS), rest: { flows: left.length, people: left.reduce((n, f) => n + f.people, 0) },
+  };
 }
 function lackAt(game: Game, r: number, why: number, amount: number, where: number): Lack | null {
   return why === 0 ? null : { what: wordsFor(why), amount, at: game.world.places[r]!, ...(where > 0 ? { quarter: where - 1 } : {}) };

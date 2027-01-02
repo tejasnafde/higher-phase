@@ -6,7 +6,7 @@ import {
   REACTION, SCHOOLS, TRIP, WATERWORKS, WORKSHOPS,
 } from './data';
 import type { Claim, Pair } from './grant';
-import { type Journeys, journeys, townOf } from './journey';
+import { type Going, type Journeys, journeys, townOf } from './journey';
 import type { Sys } from './layout';
 import { aged, cameTo, comeOf, crewOf, linesOf, regionsOf, ROUND_DAYS, spread, tradesOf } from './life';
 import * as t from './tables';
@@ -83,13 +83,14 @@ export function staffOf(block: Block, r: number, kind: number, staff: number): n
   const saved = kind === OFFICES ? Math.floor(at(block, t.MACHINE.use[1]!, r) * (OFFICE.drafts - OFFICE.check) / 1000) : 0;
   return staff - Math.floor(staff * at(block, RAN.tools, r * W + kind) / 1000) - Math.floor(staff * saved / 1000);
 }
-function waysOf(game: Game, r: number): Journeys {
+/** Who goes where to work in a region, as its people, posts and lines stand now. It writes nothing. */
+export function waysOf(game: Game, r: number, heard?: (going: Going) => void): Journeys {
   const { block } = game, town = townOf(block, r), living = new Float64Array(Q);
   for (const q of town.quarters) q.near = Math.min(q.people, cameTo(game, r, q.q));
   for (const q of town.quarters) living[q.q] = q.people;
   let workers = 0;
   KINDS.forEach((_, k) => { if (k !== FARMING && k !== BUILDERS) workers += crewOf(block, r, k); });
-  return journeys(town, spread(workers, living), postsOf(block, r));
+  return journeys(town, spread(workers, living), postsOf(block, r), heard);
 }
 
 /** Who learns a trade in a round: on the floor beside the crew where posts are empty, and in the workshops what the district has decided. */
