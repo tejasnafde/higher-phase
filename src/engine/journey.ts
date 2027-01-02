@@ -13,10 +13,14 @@ export function rootOf(n: number): number {
   return x;
 }
 /** Metres of way between two points given in cells. */
-export function metresBetween(east: number, north: number, toEast: number, toNorth: number): number {
+export function metresBetween(east: number, north: number, toEast: number, toNorth: number, detour: number = WAYS.detour): number {
   const square = ((east - toEast) ** 2 + (north - toNorth) ** 2) * WAYS.cell * WAYS.cell;
-  return Math.floor(rootOf(square) * WAYS.detour / 1000);
+  return Math.floor(rootOf(square) * detour / 1000);
 }
+/** The same for a line that is laid there: a railway runs straighter than streets. */
+export const metresOfLine = (kind: number, east: number, north: number, toEast: number, toNorth: number): number => metresBetween(east, north, toEast, toNorth, kind === RAIL ? WAYS.track : WAYS.detour);
+/** Metres on foot between two cells, each given by east and north. */
+export type Walk = (east: number, north: number, toEast: number, toNorth: number) => number;
 const rideOf = (kind: number): readonly number[] => (kind === ROAD ? WAYS.road : kind === BUS ? WAYS.bus : WAYS.rail);
 export const secondsFor = (metres: number, [perKm, wait]: readonly number[]): number => Math.floor(metres * perKm! / 1000) + wait! * 60;
 /** People a local line has places for, each way, before a shift begins. Nought for a road: it has room for all. */
@@ -30,16 +34,16 @@ export const placesOn = (kind: number): number => (kind === BUS ? WAYS.buses * W
 export interface Town {
   /** `near` are those of its people who moved there for their work, and take what is nearest. */
   quarters: { q: number; kind: number; east: number; north: number; people: number; near?: number }[];
-  lines: { row: number; kind: number; a: number; b: number; metres: number; room: number; most?: number }[];
+  lines: { row: number; kind: number; a: number; b: number; metres: number; room: number; most?: number; railways?: number }[];
   /** Minutes one way: the mark to win by, and what nobody goes beyond. */
   mark: number;
   cap: number;
   /** Metres on foot between two cells. Without it nothing lies in the way. */
-  walk?: typeof metresBetween;
+  walk?: Walk;
 }
 const mostOf = ({ room, most = room }: Town['lines'][number]): number => most;
-const walkIn = ({ walk = metresBetween }: Town): typeof metresBetween => walk;
-export function townOf(block: Block, r: number, walk?: typeof metresBetween): Town {
+const walkIn = ({ walk = metresBetween }: Town): Walk => walk;
+export function townOf(block: Block, r: number, walk?: Walk): Town {
   const quarters: Town['quarters'] = [], lines: Town['lines'] = [], place = new Int32Array(Q).fill(-1);
   for (let q = 0; q < Q; q++) {
     const row = r * Q + q, kind = at(block, QUARTER.kind, row);
@@ -49,7 +53,7 @@ export function townOf(block: Block, r: number, walk?: typeof metresBetween): To
   }
   for (let l = 0; l < L; l++) {
     const row = r * L + l, kind = at(block, LINE.kind, row);
-    if (kind !== 0) lines.push({ row, kind, a: place[at(block, LINE.a, row)]!, b: place[at(block, LINE.b, row)]!, metres: at(block, LINE.metres, row), room: roomOnLine(kind, at(block, LINE.places, row)), most: mostOnLine(kind, at(block, LINE.places, row)) });
+    if (kind !== 0) lines.push({ row, kind, a: place[at(block, LINE.a, row)]!, b: place[at(block, LINE.b, row)]!, metres: at(block, LINE.metres, row), room: roomOnLine(kind, at(block, LINE.places, row)), most: mostOnLine(kind, at(block, LINE.places, row)), railways: at(block, LINE.railways, row) });
   }
   return { quarters, lines, mark: settingOf(block, 'mark'), cap: settingOf(block, 'cap'), ...(walk ? { walk } : {}) };
 }
@@ -57,18 +61,17 @@ export function townOf(block: Block, r: number, walk?: typeof metresBetween): To
 /** Of a thousand people of a quarter, those who moved there for their work. */
 const nearOf = ({ near = 0, people }: Town['quarters'][number]): number => Math.floor(near * 1000 / Math.max(1, people));
 
+/** And less by one for each railway after the first. */
 const THROUGH = -2;
 /** The quickest ways between all quarters, over the lines that still have room. */
 class Ways {
   readonly n: number;
   readonly seconds: Float64Array;
-  /** The first step of the way, and the line it rides, or -1 on foot, or THROUGH for a ride over several rails without getting off. */
+  /** The first step of the way, and the line it rides, or -1 on foot, or THROUGH for a ride over several rails of one railway without getting off. */
   private readonly next: Int32Array;
   private readonly rides: Int32Array;
-  /** By rail alone, without the wait: seconds, the next quarter and the line there. */
-  private readonly rail: Float64Array;
-  private readonly railNext: Int32Array;
-  private readonly railRide: Int32Array;
+  /** By each railway alone, without the wait: seconds, the next quarter and the line there. */
+  private readonly railways: { seconds: Float64Array; next: Int32Array; ride: Int32Array; runsOn: (bits: number) => boolean }[];
   readonly left: Float64Array;
   /** Who rode: from where, and on which lines and ways. */
   readonly rode: { from: number; rides: number[]; people: number }[] = [];
@@ -77,21 +80,21 @@ class Ways {
     this.seconds = new Float64Array(this.n * this.n);
     this.next = new Int32Array(this.n * this.n);
     this.rides = new Int32Array(this.n * this.n);
-    this.rail = new Float64Array(this.n * this.n);
-    this.railNext = new Int32Array(this.n * this.n);
-    this.railRide = new Int32Array(this.n * this.n);
+    const rails = town.lines.filter((line) => line.kind === RAIL).map(({ railways = 0 }) => railways), bits = rails.reduce((all, x) => all | x, 0);
+    this.railways = [...(rails.includes(0) ? [0] : []), ...Array.from({ length: 31 }, (_, i) => 1 << i).filter((bit) => (bits & bit) > 0)]
+      .map((bit) => ({ seconds: new Float64Array(this.n * this.n), next: new Int32Array(this.n * this.n), ride: new Int32Array(this.n * this.n), runsOn: (on) => (bit === 0 ? on === 0 : (on & bit) > 0) }));
     this.left = Float64Array.from({ length: 2 * town.lines.length }, (_, i) => mostOf(town.lines[i >> 1]!));
     this.find();
   }
   private find(): void {
-    const { n, seconds, next, rides, town, rail, railNext, railRide } = this, walk = walkIn(town);
+    const { n, seconds, next, rides, town, railways } = this, walk = walkIn(town);
     town.quarters.forEach((a, i) => town.quarters.forEach((b, j) => {
       const k = i * n + j;
       seconds[k] = i === j ? (a.kind === COUNTRY ? WAYS.village : WAYS.within) * 60 : secondsFor(walk(a.east, a.north, b.east, b.north), WAYS.foot);
       next[k] = j;
       rides[k] = -1;
     }));
-    rail.fill(Infinity);
+    for (const own of railways) own.seconds.fill(Infinity);
     town.lines.forEach((line, l) => {
       const time = secondsFor(line.metres, rideOf(line.kind));
       for (const way of [0, 1]) {
@@ -99,16 +102,19 @@ class Ways {
         if (line.room > 0 && this.left[2 * l + way]! <= 0) continue;
         if (time < seconds[k]!) { seconds[k] = time; rides[k] = 2 * l + way; }
         const aboard = time - WAYS.rail[1]! * 60;
-        if (line.kind === RAIL && aboard < rail[k]!) { rail[k] = aboard; railNext[k] = way === 0 ? line.b : line.a; railRide[k] = 2 * l + way; }
+        if (line.kind === RAIL) for (const own of railways) if (own.runsOn(line.railways ?? 0) && aboard < own.seconds[k]!) { own.seconds[k] = aboard; own.next[k] = way === 0 ? line.b : line.a; own.ride[k] = 2 * l + way; }
       }
     });
-    // Who is on a train stays on it: the walk and the wait are paid once, however many quarters it passes.
-    for (let m = 0; m < n; m++) for (let i = 0; i < n; i++) {
-      const a = rail[i * n + m]!;
-      if (i === m || a === Infinity) continue;
-      for (let j = 0; j < n; j++) if (j !== m && j !== i && a + rail[m * n + j]! < rail[i * n + j]!) { rail[i * n + j] = a + rail[m * n + j]!; railNext[i * n + j] = railNext[i * n + m]!; }
-    }
-    for (let k = 0; k < n * n; k++) { const time = rail[k]! + WAYS.rail[1]! * 60; if (time < seconds[k]!) { seconds[k] = time; rides[k] = THROUGH; } }
+    // Who is on a train stays on it: the walk and the wait are paid once, however many quarters it passes. Who changes to another railway pays them again.
+    railways.forEach((own, which) => {
+      const rail = own.seconds;
+      for (let m = 0; m < n; m++) for (let i = 0; i < n; i++) {
+        const a = rail[i * n + m]!;
+        if (i === m || a === Infinity) continue;
+        for (let j = 0; j < n; j++) if (j !== m && j !== i && a + rail[m * n + j]! < rail[i * n + j]!) { rail[i * n + j] = a + rail[m * n + j]!; own.next[i * n + j] = own.next[i * n + m]!; }
+      }
+      for (let k = 0; k < n * n; k++) { const time = rail[k]! + WAYS.rail[1]! * 60; if (time < seconds[k]!) { seconds[k] = time; rides[k] = THROUGH - which; } }
+    });
     for (let m = 0; m < n; m++) for (let i = 0; i < n; i++) {
       if (i === m) continue;
       const a = seconds[i * n + m]!;
@@ -121,11 +127,12 @@ class Ways {
   }
   /** The steps of the quickest way as it stands: where to, and the line and the way it is ridden, or -1 on foot. */
   private legs(from: number, to: number): { to: number; ride: number }[] {
-    const { n, next, rides, railNext, railRide } = this, out: { to: number; ride: number }[] = [];
+    const { n, next, rides, railways } = this, out: { to: number; ride: number }[] = [];
     for (let at = from; at !== to;) {
       const step = next[at * n + to]!, ride = rides[at * n + step]!;
-      if (ride !== THROUGH) { out.push({ to: step, ride }); at = step; continue; }
-      while (at !== step) { const k = at * n + step; out.push({ to: railNext[k]!, ride: railRide[at * n + railNext[k]!]! }); at = railNext[k]!; }
+      if (ride > THROUGH) { out.push({ to: step, ride }); at = step; continue; }
+      const own = railways[THROUGH - ride]!;
+      while (at !== step) { const to = own.next[at * n + step]!; out.push({ to, ride: own.ride[at * n + to]! }); at = to; }
     }
     return out;
   }

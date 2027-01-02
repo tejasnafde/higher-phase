@@ -21,10 +21,10 @@ export const PROJECT = {
 };
 export const QUARTER = { kind: c('quarter', 'town, country or none'), east: c('quarter', 'east, in cells'), north: c('quarter', 'north, in cells'), name: c('quarter', 'its own name, or built since'), places: cols('quarter', 'places in sound, poor, endangered homes') };
 export const STANDING = c('standing', 'lines that stand here'), LIVING = c('living', 'persons at home in this quarter');
-export const LINE = { kind: c('localLine', 'road, bus or rail'), a: c('localLine', 'from quarter'), b: c('localLine', 'to quarter'), metres: c('localLine', 'metres'), places: c('localLine', 'places an hour') };
+export const LINE = { kind: c('localLine', 'road, bus or rail'), a: c('localLine', 'from quarter'), b: c('localLine', 'to quarter'), metres: c('localLine', 'metres'), places: c('localLine', 'places an hour'), railways: c('localLine', 'railways that run on it, as bits') };
 export const PLOT = { region: c('plot', 'region'), kind: c('plot', 'kind'), quarter: c('plot', 'quarter'), east: c('plot', 'east'), north: c('plot', 'north'), wide: c('plot', 'cells wide'), deep: c('plot', 'cells deep'), project: c('plot', 'its project, and one'), state: c('plot', 'state') };
 export const WAY = { posts: c('commute', 'posts'), filled: c('commute', 'posts filled'), beyond: c('commute', 'posts nobody can reach in time'), over: c('commute', 'of those filled, persons over the mark'), minutes: c('commute', 'minutes one way, added up'), workers: c('commute', 'workers who live here'), idle: c('commute', 'of these, with no work in reach'), crushed: c('commute', 'of these, who ride crushed') };
-export const LOOKING = cols('looking', 'grown persons at work, without a way to a post, without child care, without training, with a trade and no post, with neither, too old, studying, ill, with a small child by choice');
+export const LOOKING = cols('looking', 'grown persons at work, without a way to a post, without child care, without training, with a trade and no post, with neither, too old, studying, ill, with a small child by choice, waiting for the season in the fields');
 export const RIDERS = { n: c('riders', 'riders each way a day'), crushed: c('riders', 'of these, more than it has places for') };
 export const AREA = cols('area', 'hectares: 5 food crops, pulses, fibre, herds, resting, forest, wet land, built');
 export const FIELDS = { will: c('field', 'will to sow'), agreed: c('field', 'bundle agreed'), delivered: c('field', 'bundle delivered'), season: cols('field', 'worst season so far, of each crop') };
@@ -67,6 +67,9 @@ export const crewRow = (r: number, kind: number, g: number, band: number): numbe
 /** Rows of `choice`: how each kind of works runs, and then what the district trains for. */
 export const RUNS = 0, TRAIN_KIND = 36, TRAIN_MANY = 37, CONSENT = 38;
 export const RUN_PLAIN = 0, RUN_STOPPED = 1, RUN_AGREED = 2, RUN_ORDERED = 3;
+/** From here on a shorter shift: two for each number of hours under the plain shift, the even one agreed and the odd one ordered. */
+export const RUN_SHORT = 4;
+export const isOrdered = (run: number): boolean => run === RUN_ORDERED || (run >= RUN_SHORT && run % 2 === 1);
 /** Bands of age of a trade: 15 to 24, 25 to 49, 50 to 64. Who is 65 has laid down the trade. */
 export const BANDS = [15, 25, 50, 65] as const;
 /** Groups: four of the town and four of the country; in each two kept out and two free; women, then men. */

@@ -34,7 +34,7 @@ export const TABLES: Table[] = [
   // the ground: where people live and work, and the ways between
   ['quarter', 'B', R * Q, 'region x 20 quarters', `town, country or none; east, in cells; north, in cells; its own name, or built since <= ${ID}; places in sound, poor, endangered homes x3 <= ${MAN}`],
   ['standing', 'B', R * Q * W, 'region x quarter x kind', 'lines that stand here <= 1e6'],
-  ['localLine', 'B', R * L, 'region x 32 local lines', `road, bus or rail; from quarter; to quarter; metres; places an hour <= ${ID}`],
+  ['localLine', 'B', R * L, 'region x 32 local lines', `road, bus or rail; from quarter; to quarter; metres; places an hour; railways that run on it, as bits <= ${ID}`],
   ['plot', 'B', 4096, 'row', `region; kind; quarter; east; north; cells wide; cells deep; its project, and one; state <= ${ID}`],
   // land
   ['area', 'L', R, 'region', 'hectares: 5 food crops, pulses, fibre, herds, resting, forest, wet land, built x12 <= 1e9'],
@@ -68,7 +68,7 @@ export const TABLES: Table[] = [
   // hours
   ['use', 'H', R * C, 'region x group', `minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= ${MIN}`],
   ['commute', 'H', R * Q, 'region x quarter', `posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach; of these, who ride crushed <= ${ID}`],
-  ['looking', 'H', R * C, 'region x group', `grown persons at work, without a way to a post, without child care, without training, with a trade and no post, with neither, too old, studying, ill, with a small child by choice x10 <= ${MAN}`],
+  ['looking', 'H', R * C, 'region x group', `grown persons at work, without a way to a post, without child care, without training, with a trade and no post, with neither, too old, studying, ill, with a small child by choice, waiting for the season in the fields x11 <= ${MAN}`],
   ['riders', 'H', R * L, 'region x local line', `riders each way a day; of these, more than it has places for <= ${MAN}`],
   ['base', 'H', R * C, 'region x group', 'minutes a day at the opening of the game, the year, the plan period x3 <= 1440'],
   ['freed', 'H', R * C, 'region x group', `minutes freed this plan period to rest, building, learning, governing x4 2w <= 6e14`],

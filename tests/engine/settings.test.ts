@@ -58,6 +58,8 @@ describe('the settings of a game', () => {
     expect(world(1, (e) => { e.groups[0]!.unserved[6] = 5; })).not.toContain(1);
     expect(world(1, (e) => { e.groups[0]!.unserved[6] = 6; })).toContain(1);
     expect(world(1, (e) => { e.places[0]!.forced = 1; })).toContain(3);
+    // Nobody can win while people who want work can reach none, and no setting excuses one of them.
+    expect(world(1, (e) => { e.places[0]!.noWork = 1; })).toContain(3);
   });
   it('the way to work is counted and cut off by what was chosen', () => {
     const [plain, far, near] = [{}, { mark: 45 }, { cap: 60 }].map((settings) => play(alone, 1, 1, { settings }).sim);

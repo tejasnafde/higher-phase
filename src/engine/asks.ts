@@ -11,7 +11,7 @@ import { type Going, type Journeys, journeys, type Town, townOf } from './journe
 import type { Sys } from './layout';
 import { aged, cameTo, comeOf, crewOf, linesOf, regionsOf, ROUND_DAYS, spread, tradesOf } from './life';
 import * as t from './tables';
-import { BANDS, CHOICE, crewRow, isWoman, LOT, lotRow, PROJECT, Q, RAN, RUN_AGREED, RUN_ORDERED, RUN_STOPPED, standRow, TRAIN_KIND, TRAIN_MANY, W } from './tables';
+import { BANDS, CHOICE, crewRow, isWoman, LOT, lotRow, PROJECT, Q, RAN, RUN_AGREED, RUN_ORDERED, RUN_SHORT, RUN_STOPPED, standRow, TRAIN_KIND, TRAIN_MANY, W } from './tables';
 import { metresOnFoot } from './walk';
 import { split } from './whole';
 import { type Game, GOODS, MINUTES, peopleOf, SITE_GOODS, STEEL, THINGS, WATER } from './world';
@@ -82,8 +82,20 @@ export function postsOf(block: Block, r: number): Float64Array {
   for (let q = 0; q < Q; q++) KINDS.forEach((kind, k) => { if (k !== FARMING && k !== BUILDERS) posts[q]! += at(block, t.STANDING, standRow(r, q, k)) * staffOf(block, r, k, kind.staff); });
   return posts;
 }
-/** Who staffs one line: fewer with better tools, and in offices with drafts that somebody checks. */
+/** Hours of a shift in works of a kind, as its council has decided. */
+export function shiftOf(block: Block, r: number, kind: number): number {
+  const run = at(block, CHOICE.value, r * t.O + kind);
+  return run < RUN_SHORT ? DAY.shift : DAY.shift - ((run - RUN_SHORT) >> 1) - 1;
+}
+/** What somebody in such a shift is paid for, minutes a day over the whole week. */
+export const paidIn = (hours: number): number => Math.floor(hours * 60 * DAY.workDays[0]! / DAY.workDays[1]!);
+/** Who staffs one line that runs its usual hours: more when shifts are shorter, and every shift hands over once. */
 export function staffOf(block: Block, r: number, kind: number, staff: number): number {
+  const many = handsOf(block, r, kind, staff), made = (hours: number): number => hours * 60 - DAY.handOver, hours = shiftOf(block, r, kind);
+  return hours === DAY.shift ? many : Math.floor((many * made(DAY.shift) + made(hours) - 1) / made(hours));
+}
+/** The same in plain shifts: fewer with better tools, and in offices with drafts that somebody checks. */
+function handsOf(block: Block, r: number, kind: number, staff: number): number {
   const saved = kind === OFFICES ? Math.floor(at(block, t.MACHINE.use[1]!, r) * (OFFICE.drafts - OFFICE.check) / 1000) : 0;
   return staff - Math.floor(staff * at(block, RAN.tools, r * W + kind) / 1000) - Math.floor(staff * saved / 1000);
 }
@@ -167,12 +179,12 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
     if (kind.staff === 0 || k === FARMING || k === BUILDERS) return;
     const { run, still } = linesOf(block, r, k), choice = at(block, CHOICE.value, r * t.O + k), row = r * W + k;
     if (run + still === 0) return;
-    const more = choice === RUN_AGREED || choice === RUN_ORDERED, pace = more ? 1000 + DAY.shiftMore : 1000, staff = staffOf(block, r, k, kind.staff), paid = staff * DAY.paid;
+    const more = choice === RUN_AGREED || choice === RUN_ORDERED, pace = more ? 1000 + DAY.shiftMore : 1000, staff = staffOf(block, r, k, kind.staff), shift = paidIn(shiftOf(block, r, k)), paid = staff * shift;
     let wanted = choice === RUN_STOPPED ? 0 : Math.floor(run * ROUND_DAYS * pace / 1000);
     // A claim is at most the need.
     if (needOf[k] !== undefined) wanted = Math.min(wanted, Math.floor((needOf[k]! * ROUND_DAYS + kind.serves! - 1) / kind.serves!));
     const teachers = training.reduce((n, x) => n + (x.kind === k ? x.teachers : 0), 0), crew = crewBy(k), hands = Math.max(0, crew.reduce((a, b) => a + b, 0) - teachers);
-    const byHands = Math.floor(comes(hands) * Math.floor(DAY.paid * pace / 1000) * ROUND_DAYS / paid);
+    const byHands = Math.floor(comes(hands) * Math.floor(shift * pace / 1000) * ROUND_DAYS / paid);
     const hired = Math.min(byHands, Math.floor(run * ROUND_DAYS * pace / 1000));
     let all = 0, beyond = 0, most = 0, minutes = 0, worst = 0;
     for (let q = 0; q < Q; q++) {

@@ -2,7 +2,7 @@
 // Each block of numbers has its source or the word "invented" beside it, as in data.ts.
 import { told, TRIP } from './data';
 import { fromSheet, type Sheet } from './ground';
-import type { LifeData, LocalKind, PlaceData, QuarterData } from './life';
+import type { LifeData, PlaceData, QuarterData } from './life';
 import type { Settings } from './settings';
 import { COAL, EVENING, GOODS, GRAIN, MEDICINE, MINUTES, NOON, PARTS, STATION, STEEL, CEMENT, COPPER, type RegionData, type StretchData, type Take, WATER, WIRE, type WorldData } from './world';
 
@@ -110,7 +110,7 @@ const OPEN = told('opening', {
 const LOCAL = told('local', {
   Faridabad: [[['rail', 3, 5, 1], ['rail', 5, 1, 1], ['rail', 1, 6, 1], ['bus', 0, 1, 3], ['bus', 1, 2, 2], ['bus', 0, 3, 2], ['bus', 0, 8, 2], ['bus', 6, 7, 2], ['road', 4, 3, 1], ['road', 2, 5, 1], ['road', 7, 8, 1], ['road', 8, 9, 1], ['road', 10, 2, 1], ['road', 11, 10, 1], ['road', 12, 6, 1], ['road', 13, 9, 1], ['road', 14, 13, 1]], 'invented, along the lines that are there (from memory)'],
   Malwa: [[['bus', 0, 1, 1], ['bus', 0, 2, 1], ['bus', 3, 5, 1], ['bus', 3, 4, 1], ['bus', 7, 8, 1], ['bus', 0, 8, 1], ['bus', 11, 10, 1], ['bus', 10, 9, 1], ['bus', 11, 12, 1], ['road', 0, 1, 1], ['road', 0, 2, 1], ['road', 3, 5, 1], ['road', 3, 4, 1], ['road', 6, 7, 1], ['road', 7, 8, 1], ['road', 9, 10, 1], ['road', 10, 11, 1], ['road', 11, 12, 1], ['road', 12, 13, 1], ['road', 13, 14, 1]], 'invented, along the lines that are there (from memory)'],
-  Mumbai: [[['suburban', 0, 1, 100], ['suburban', 1, 2, 100], ['suburban', 2, 3, 100], ['suburban', 3, 4, 100], ['suburban', 4, 5, 50], ['suburban', 5, 6, 50], ['suburban', 6, 7, 50], ['suburban', 7, 8, 40], ['suburban', 8, 12, 40], ['suburban', 4, 9, 50], ['suburban', 9, 11, 40], ['suburban', 11, 13, 40], ['suburban', 9, 10, 10], ['suburban', 10, 14, 10], ['suburban', 13, 14, 6], ['bus', 0, 1, 5], ['bus', 4, 5, 6], ['bus', 5, 9, 6], ['bus', 6, 9, 5], ['bus', 6, 7, 5], ['bus', 13, 14, 3], ['bus', 8, 7, 4], ['road', 14, 15, 1], ['road', 12, 13, 1]], 'trains an hour each way, derived in docs/ENGINE.md section 13: two corridors on the Western, two on the Central and one on the Harbour line (MRVC, Corporate Plan, July 2025, section 6), each with a train every three minutes (section 7.1); the Harbour trains halved where the line splits. The six from Thane to Navi Mumbai and all buses invented'],
+  Mumbai: [[['suburban', 0, 1, 82, 7], ['suburban', 1, 2, 82, 7], ['suburban', 2, 3, 82, 7], ['suburban', 3, 4, 82, 7], ['suburban', 4, 5, 45, 5], ['suburban', 5, 6, 45, 5], ['suburban', 6, 7, 45, 5], ['suburban', 7, 8, 40, 1], ['suburban', 8, 12, 40, 1], ['suburban', 4, 9, 37, 6], ['suburban', 9, 11, 25, 2], ['suburban', 11, 13, 25, 2], ['suburban', 9, 10, 12, 4], ['suburban', 10, 14, 12, 4], ['suburban', 13, 14, 7, 8], ['suburban', 14, 15, 1, 16], ['bus', 0, 1, 5], ['bus', 4, 5, 6], ['bus', 5, 9, 6], ['bus', 6, 9, 5], ['bus', 6, 7, 5], ['bus', 13, 14, 3], ['bus', 8, 7, 4], ['road', 14, 15, 1], ['road', 12, 13, 1]], 'trains an hour each way, and the railways that share the stretch as bits: 1 Western, 2 Central, 4 Harbour, 8 Thane to Vashi, 16 Uran. Trains derived from services a day in docs/ENGINE.md section 13. All buses invented'],
   Rewari: [[['bus', 0, 1, 1], ['bus', 1, 3, 1], ['bus', 3, 2, 1], ['bus', 0, 7, 1], ['road', 0, 1, 1], ['road', 1, 4, 1], ['road', 1, 3, 1], ['road', 3, 2, 1], ['road', 0, 7, 1], ['road', 7, 8, 1], ['road', 4, 5, 1], ['road', 5, 9, 1], ['road', 9, 10, 1], ['road', 0, 6, 1]], 'invented, along the lines that are there (from memory)'],
 });
 
@@ -150,7 +150,7 @@ export function grainForMumbai(seats: readonly string[] = ORDER, control: 'playe
   const places: PlaceData[] = ORDER.map((name) => {
     const [wide, deep, quarters, edge] = SIZES[name]!;
     return {
-      at: name, wide, deep, quarters, ...(sheets ? { ground: fromSheet(sheets[edge]) } : {}), lines: LOCAL[name] as unknown as readonly (readonly [LocalKind, number, number, number])[], kept: OPEN.kept[name]!, crops: OPEN.crops[name]!, other: OPEN.other[name]!, water: OPEN.water[name]!, wells: OPEN.wells[name]!, hot: OPEN.hot[name]!, flood: OPEN.flood[name]!,
+      at: name, wide, deep, quarters, ...(sheets ? { ground: fromSheet(sheets[edge]) } : {}), lines: LOCAL[name] as unknown as PlaceData['lines'], kept: OPEN.kept[name]!, crops: OPEN.crops[name]!, other: OPEN.other[name]!, water: OPEN.water[name]!, wells: OPEN.wells[name]!, hot: OPEN.hot[name]!, flood: OPEN.flood[name]!,
       stations: OPEN.power[name]!, wire: 40_000, come: EDGE[edge].come as unknown as PlaceData['come'], go: EDGE[edge].go as unknown as PlaceData['go'],
     };
   });

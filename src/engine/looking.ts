@@ -1,9 +1,9 @@
 // Who works, who is blocked and by what, and who is not looking (docs/WORK.md, ENGINE.md section 9.1). Every grown person is in exactly one of these, and
 // no act puts anybody there: it all follows from ages, trades, posts, ways and places for children. Hours of care stay where they are, in the table `use`;
 // here persons are counted, because a child without a place keeps somebody at home however few minutes it takes.
-import { BUILDING, children, menOf, staffOf } from './asks';
+import { BUILDING, children, FIELD, menOf, staffOf } from './asks';
 import { at, put } from './block';
-import { BUILDERS, DAY, FARMING, KINDS, LOOK, NEED, SCHOOLS } from './data';
+import { BUILDERS, DAY, FARMING, KINDS, LEARN, LOOK, NEED, SCHOOLS } from './data';
 import { aged, crewOf, linesOf, ROUND_DAYS, spread } from './life';
 import type { Done } from './systems';
 import { A, C, CREW, crewRow, isWoman, LOOKING, MOVE, W } from './tables';
@@ -24,6 +24,9 @@ export function lookingOf({ block }: Game, done: Done, r: number): number {
   for (const { hands, row } of asks) if (hands) lose(hands.there - hands.posts, crew(row), true);
   const built = asks.reduce((n, a) => n + (a.use === BUILDING ? a.got * added(a.work ?? []) : 0), 0), builders = crew(BUILDERS);
   lose(Math.max(0, added(builders) - Math.floor((built + DAY.paid * ROUND_DAYS - 1) / (DAY.paid * ROUND_DAYS))), builders, false);
+  // Of the farm hands the fields call for so many in this season as its work fills. The others have a trade and wait, and are told apart: neither at work nor blocked.
+  const inField = asks.reduce((n, a) => n + (a.use === FIELD ? a.got * added(a.work ?? []) : 0), 0), farmers = crew(FARMING), called = Math.floor((inField + DAY.paid * LEARN.season - 1) / (DAY.paid * LEARN.season));
+  const waiting = spread(Math.max(0, added(farmers) - called), farmers);
   const left = placed.map((n) => Math.max(0, n)), noWay = spread(Math.min(added(done.closing.ways[r]!.idle), added(left)), left);
 
   // Who has none: too old, studying, ill, with a small child by choice; then kept at home by children without a place; then without a hand's training; then no post.
@@ -45,11 +48,11 @@ export function lookingOf({ block }: Game, done: Done, r: number): number {
   const care = carers(Math.floor(Math.max(0, children(block, r) - Math.floor(lines * KINDS[SCHOOLS]!.serves! / ROUND_DAYS)) / LOOK.keeps));
   const lacking = KINDS.reduce((n, kind, k) => n + (kind.learn === 0 ? 0 : Math.max(0, linesOf(block, r, k).run * staffOf(block, r, k, kind.staff) - crewOf(block, r, k))), 0);
   const untaught = take(spread(Math.min(lacking, added(free)), free));
-  const all = [trades.map((n, g) => n - postless[g]! - noWay[g]!), noWay, care, untaught, postless, free, old, study, ill, choice];
+  const all = [trades.map((n, g) => n - postless[g]! - noWay[g]! - waiting[g]!), noWay, care, untaught, postless, free, old, study, ill, choice, waiting];
   // Nobody is counted away and nobody twice (ENGINE.md section 9.2).
   for (const g of groups) {
     const counted = all.reduce((n, by) => n + by[g]!, 0), adults = aged(block, r, g, DAY.grown, A);
-    if (counted !== adults || all.some((by) => by[g]! < 0)) throw new Stop(`Hours: ${counted} grown persons of group ${g} in region ${r} are at work, blocked or not looking, and ${adults} live there`);
+    if (counted !== adults || all.some((by) => by[g]! < 0)) throw new Stop(`Hours: ${counted} grown persons of group ${g} in region ${r} are at work, waiting, blocked or not looking, and ${adults} live there`);
   }
   all.forEach((n, what) => write(what, n));
   return added(noWay) + added(care) + added(untaught) + added(postless) + added(free);

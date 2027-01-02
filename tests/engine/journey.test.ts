@@ -40,6 +40,10 @@ describe('the way to work', () => {
     expect(heard[0]!.seconds).toBe(3 * (metresBetween(0, 0, 20, 0) * WAYS.rail[0]! / 1000) + WAYS.rail[1]! * 60);
     expect(heard[0]!.steps).toEqual([{ to: 1, line: 0 }, { to: 2, line: 1 }, { to: 3, line: 2 }]);
     expect([...ways.riders].slice(0, 3)).toEqual([1000, 1000, 1000]);
+    // Who goes from one railway to another walks and waits again. A stretch that both use joins them, and there nobody changes.
+    const over = (...bits: number[]) => { const all: number[] = [], own = town(cells.slice(0, 3), rails.slice(0, 2)); journeys({ ...own, lines: own.lines.map((l, i) => ({ ...l, railways: bits[i]! })) }, by(1000), by(0, 0, 1000), (x) => all.push(x.seconds)); return all[0]!; };
+    expect(over(1, 2)).toBe(over(1, 1) + WAYS.rail[1]! * 60);
+    expect(over(3, 2)).toBe(over(1, 1));
     // Two buses in a row are two waits.
     const buses = journeys(town(cells.slice(0, 3), [[BUS, 0, 1], [BUS, 1, 2]]), by(1000), by(0, 0, 1000));
     expect(buses.minutes[2]! / 1000).toBeGreaterThan(2 * WAYS.bus[1]!);

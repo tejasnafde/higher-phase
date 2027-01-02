@@ -10,7 +10,7 @@ import { kind } from './post';
 import { settingOf } from './settings';
 import { type Done, E_ARMS, E_COMPELLED, E_FORCE, E_GROUND, E_OFFICE, E_POWERS, E_WRONG, homesOf, killed, PLACE_ROWS, SAY } from './systems';
 import * as t from './tables';
-import { A, C, CHOICE, COUNCILS, COUNTRY, G, HABITS, LOSS, LOT, lotRow, MANDATE, MEETING, PLEDGE, QUESTION, RUN_ORDERED, TOWN, TRUSTS, TURN, W } from './tables';
+import { A, C, CHOICE, COUNCILS, COUNTRY, G, HABITS, LOSS, LOT, lotRow, MANDATE, MEETING, PLEDGE, QUESTION, isOrdered, TOWN, TRUSTS, TURN, W } from './tables';
 import { chance, mix } from './throws';
 import { scale } from './whole';
 import { shut, TICKS } from './trip';
@@ -151,7 +151,7 @@ export function congressOf(game: Game): void {
   }
   for (const r of regionsOf(world)) {
     let orders = open[r]!;
-    for (let k = 0; k < W; k++) if (at(block, CHOICE.value, r * t.O + k) === RUN_ORDERED) orders++;
+    for (let k = 0; k < W; k++) if (isOrdered(at(block, CHOICE.value, r * t.O + k))) orders++;
     for (const [e, n] of [[E_COMPELLED, orders], [E_POWERS, open[r]!], [E_WRONG, wrong[r]!]] as const) mail.send(TELL.powers, r * PLACE_ROWS + e, n);
   }
   worldWords(game);
@@ -248,7 +248,7 @@ export function trustOf(game: Game, done: Done): void {
 
   for (const r of regionsOf(world)) {
     let orders = 0, longest = 0;
-    for (let k = 0; k < W; k++) if (at(block, CHOICE.value, r * t.O + k) === RUN_ORDERED) orders++;
+    for (let k = 0; k < W; k++) if (isOrdered(at(block, CHOICE.value, r * t.O + k))) orders++;
     const ways = done.closing.ways[r]!, over = ways.over.reduce((a, b) => a + b, 0), crushed = ways.crushed.reduce((a, b) => a + b, 0), work = ways.workers.reduce((a, b) => a + b, 0), met = at(block, MEETING.state, r) === 1;
     const days = Array.from({ length: C }, (_, g) => { const adults = aged(block, r, g, DAY.grown, A) * ROUND_DAYS; return adults === 0 ? 0 : Math.floor(t.USE.slice(0, 8).reduce((n, c) => n + at(block, c, r * C + g), 0) / adults); });
     longest = Math.max(...days);

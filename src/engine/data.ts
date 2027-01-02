@@ -20,6 +20,9 @@ export const DAY = told('day', {
   awake: [960, 'docs/ENGINE.md section 5 H: sixteen hours'],
   workDays: [[6, 7], 'six days of seven, as the week of 48 hours'],
   shiftMore: [250, 'brief 29 section 5: two hours more a day give a quarter more output, in thousandths'],
+  shift: [8, 'hours of a plain shift: the legal day, as the week of 48 hours'],
+  shortest: [2, 'invented: hours of the shortest shift that can be agreed'],
+  handOver: [10, 'invented: minutes of every shift in which one hands over to the next and nothing is made'],
   grown: [15, 'docs/ENGINE.md section 9: an adult is 15 or older'],
   old: [65, 'brief 29 section 6: retired at 65'],
 });
@@ -31,6 +34,7 @@ export const WAYS = told('ways', {
   bus: [[180, 11], 'brief 29 section 2: 3 minutes a kilometre, 11 to walk and wait'],
   rail: [[90, 11], 'brief 29 section 2: 1.5 minutes a kilometre, 11 to walk and wait'],
   detour: [1300, 'invented: a way is 1.3 times the straight line, in thousandths'],
+  track: [1100, 'docs/ENGINE.md section 13: a railway is 1.1 times the straight line, in thousandths. Fourteen stretches in Mumbai, 111 km of track against 101 km'],
   within: [10, 'invented: minutes one way inside a town quarter; brief 16 has 61 in 100 men under 20 minutes'],
   mixed: [600, 'invented: set with `half`, so that Mumbai opens near brief 16, C1 table 7: 39 in 100 over 20 minutes and 5 over an hour. Of a thousand who work, those who looked over the whole district'],
   half: [15, 'invented: set with `mixed`: minutes one way at which a post draws half as many'],

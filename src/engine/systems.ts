@@ -171,7 +171,7 @@ function finish(block: Block, r: number, k: number, lines: number, q: number, ot
     if (at(block, LINE.kind, row) === k && ((a === q && b === other) || (a === other && b === q))) { add(block, LINE.places, row, placesOn(k) * lines); return; }
   }
   // `build` in acts.ts refuses a line when there is no row for it.
-  put(block, LINE.kind, free, k); put(block, LINE.a, free, q); put(block, LINE.b, free, other); put(block, LINE.metres, free, metres); put(block, LINE.places, free, placesOn(k) * lines);
+  put(block, LINE.kind, free, k); put(block, LINE.a, free, q); put(block, LINE.b, free, other); put(block, LINE.metres, free, metres); put(block, LINE.places, free, placesOn(k) * lines); put(block, LINE.railways, free, 0);
 }
 
 /** Transport. Track wears, and worn track takes fewer trains. */

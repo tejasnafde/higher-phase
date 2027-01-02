@@ -59,7 +59,7 @@ plain chips, fine chips, medicine, rail shops, ports, computing halls, robot wor
 small, slower and with more hands, or large. A line is one unit of plant, and its size is fixed by kind in the data.
 
 ## 2. The state
-**One block.** One `Int32Array` of 82 tables, 3,108,284 whole numbers, 12.43 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
+**One block.** One `Int32Array` of 82 tables, 3,120,884 whole numbers, 12.48 MB (`src/engine/layout.ts` counts them and refuses a field that is too narrow for the most that can really stand in it, and only a field marked "signed" may fall below nought: carbon in the air and the net of a year), one copy of it from the last bot point, and about 20 MB of working room that is never saved. Brief 12 allows 200 MB.
 
 | System | Tables |
 |---|---|
@@ -572,8 +572,36 @@ These worths are not prices. Nobody is paid by them, nothing is bought, and a wo
 - **A trade is laid down** at 65 and at death. Moving, or closing the works, does not end it, so nobody leaves the count by a new name.
 - **Fewer come where trust is low or the day is long.** That rule stood already: a longer day costs trust, and under 250 of trust fewer come. Nothing was added, or it would count twice.
 - **Works that wait** for steel or current do not block their people: they have a post. Nor do they shorten anybody's day, because the day is counted over those who really worked.
-- **Not counted yet:** ways without steps, and people made ill by their last post. Both are reasons in `docs/WORK.md` and the engine has no evidence for either. Field hands count as working in every quarter, though the fields call them on 25 days of it, so work that is only seasonal does not show.
-- **Sharing the work out is only half possible.** In a kitchen, a clinic, a school or the waterworks the need sets the work, so more lines with more people give each of them a shorter day. In all other works a shift is fixed: `run` knows plain, more and stop, and no less, and who has no post cannot join a shift. Missing is a shorter shift that opens as many more posts as it takes hours from each.
+- **Waiting for the season** is a group of its own, neither at work nor blocked. The fields call for so many of their hands as the work of the season fills on 25 days. In the Malwa 652,000 of them wait from January to March, and none from April to June. It counts against no goal, and the player sees it. Whether the country should have work for them in winter is a question for the game, not for this table.
+- **The setting "1 in 1,000 may be missed"** never excuses people who want work and reach none (integrator, 2027-01-02).
+- **Not counted yet:** ways without steps, and people made ill by their last post. Both are reasons in `docs/WORK.md` and the engine has no evidence for either.
+
+**Sharing the work out (owner, 2027-01-02).** `run` with `short` and a number of hours from 7 to 2 gives the works of a kind in a place a shorter shift. They run as long as before, so each line needs more people: `posts = hands in plain shifts x (480 - 10) / (60 x hours - 10)`, rounded up. Ten minutes of every shift go to handing over (invented).
+- New posts are filled like all others: by and by where nothing has to be learnt, and by training where it does. Only people who are looking, and who can get there, fill them. Until they come the works make less.
+- It needs the same consent as a longer shift, or an order at the usual price, which is paid for as long as the order stands.
+- Fields and sites are left out, because they call their hands by the day.
+- It costs more training, more handing over, and more riders. Six hours in the offices of Mumbai bring in over 200,000 people within six rounds.
+
+**Can everybody reach four hours? Not today, and the engine lets one trade cheat (worked out 2027-01-02).** For a person with work, 240 = paid minutes + way + a grown person's share of the work at home. At best, with a place in a kitchen, a creche and at a tap for everybody:
+
+| Minutes a day | Plain shift | Three hours | Two hours |
+|---|---|---|---|
+| Paid, over the whole week | 411 | 154 | 102 |
+| Way: 24 one way, six days of seven | 41 | 41 | 41 |
+| At home, shared equally between women and men | 79 | 79 | 79 |
+| **Together** | **531** | **274** | **222** |
+| The same for a woman while men do a ninth of it, as at the opening | 592 | 335 | 283 |
+
+So only a shift of two hours fits, and only after the work at home is shared. Two trades in Faridabad, where 1,233,000 people work or would:
+| | Clinics | Machine building | All trades but fields and sites |
+|---|---|---|---|
+| Posts in plain shifts that the place needs | 21,000 for everybody | 48,000 that stand | about 702,000 |
+| The same in shifts of two hours | 90,000 | 205,000 | about 3,000,000 |
+| Who can fill them | 69,000 more to train | 157,000 more to train | 1,233,000 |
+
+One trade can get there by training. All together cannot: the work that is there would have to fall by about 59 in 100 in Faridabad and 67 in Mumbai. Without that, the shortest shift that fills every post is about 4.6 hours there and 5.8 in Mumbai, which makes a day of about 360 and 420 minutes. Better tools save a fifth and drafts at most 8 in 100 of office work. **So the short day cannot be honestly won with what the engine has now, and the goal is not softened for it.**
+- **The cheat.** Eight in ten posts are offices, shops and "all other work", and nothing in the engine depends on them. Put on two hours with six in ten posts empty, they lose nothing anybody notices. Until that work has an effect, a win on the short day would prove nothing.
+- **What is missing:** what office and shop work is for, and how much of it a planned economy no longer needs. Brief 19c counts 37 minutes a person in trade, finance and government, and section 5 H asks to halve them. And means to shorten the housework that is left: cleaning, and care for children under 3.
 
 The 60 minutes, the 1 in 100 and the 1 in 10 are invented. Nobody has to invent a recall to prove that one is possible. Counts that run through the year (turns, proposals) are judged in its fourth quarter.
 
@@ -597,7 +625,7 @@ To the unit, every round, in every build and not only in tests. Opening and clos
 | People | Last round + born - died = all rows of `age` (added up over all places, because people move between them); each of those away has a home row; homes, trades by age band, followers and people who had a turn never pass the people they are drawn from |
 | Minutes | For each group, the eleven uses add up to what there is |
 | Work | For each place: who has a post and gets there + who reaches none = everybody with a trade, without fields and sites; posts filled + posts left empty for want of a way = posts for which there is a hand (owner, 2027-01-02) |
-| Grown people | For each group of a region: working + blocked by each reason + not looking by each reason = all of 15 and over in `age`, and no part is under nought |
+| Grown people | For each group of a region: working + waiting for the season + blocked by each reason + not looking by each reason = all of 15 and over in `age`, and no part is under nought |
 | Fuel | Dug + opening = burnt + in yards + on the way + lost |
 | The air | Opening + given off - taken out = now, by recipe, land, sea, wood and machines. Traded steel carries its carbon as a mark for the account by final use, not as a second emission |
 | Plant | Opened + built = lots in all states + scrapped + destroyed |
@@ -891,17 +919,26 @@ Played by scripts on seeds 9 to 24, which the scripts were not tuned on. Means a
 **The day fell for a bad reason.** Who has no work in reach works no paid minutes, and this day is a mean over all adults, so a place where a million people cannot get to work shows a shorter one. "Near each other" looks 12 minutes worse than councils alone in this table only because it brings people to work. No plan is ranked by that mean any more: see the next table, and the win rule in 9.1.
 **Trains as they are in Mumbai (integrator, 2027-01-02).** With faults A and B mended, 835,000 workers of Mumbai had no work in reach at the first closing. Full trains looked like the cause, and were not: with real train loads alone the number was 865,000. The cause was that each quarter passed by rail charged the walk and the wait of 11 minutes again, so nobody from Thane reached the south within 90 minutes. Now who is on a train stays on it and waits once. Changing from one railway to another costs nothing yet, which is too kind.
 - **Loads.** A train of twelve cars is rated for 2,400, and more than 6,000 ride in it at the peak, up to 16 standing on a square metre (MRVC, Corporate Plan, July 2025, section 1, read 2027-01-02). So a line has its rated places and a hard limit of 2.5 times as many. Buses have 1.5 times (invented). The other three places keep their short branch trains of 1,500 (invented) and get the same limit.
-- **Trains an hour are derived, no source gives them.** The plan names two corridors on the Western, two on the Central and one on the Harbour line (section 6) and a train every three minutes on all of them (section 7.1, among the works of a phase it calls completed): 20 an hour each way for a corridor. Against that stand 3,230 services a day on 2026-02-01, 1,410 on the Western and 1,820 on the Central, 614 of these on the Harbour line (Ministry of Railways, statement of 2026-02-11, PRID 2226395, read 2027-01-02). The Western's 705 each way on two corridors are 18 an hour over 20 hours, so 20 at the peak is near what the track bears and may be a little high. Halving the Harbour trains where the line splits, and six an hour from Thane to Navi Mumbai, are invented.
+- **Trains an hour are derived by one rule for every railway; no source gives them.** The Western has two corridors with a train every three minutes at best (the same plan, sections 6 and 7.1), so 40 an hour each way, and runs 1,410 services a day both ways on 2026-02-01 (Ministry of Railways, statement of 2026-02-11, PRID 2226395, read 2027-01-02). Every other railway gets 40 x its services / 1,410. **If their peaks are flatter than the Western's, this gives them too many.**
+
+| Railway | Services a day | Trains an hour, each way | Source of the services |
+|---|---|---|---|
+| Western | 1,410 | 40 | The statement |
+| Central, main line | 894 | 25 | What is left of the 1,820 of Central Railway |
+| Harbour | 614 | 17: 12 towards Panvel, 5 towards Goregaon | The statement. 172 to Goregaon from an undated page on the line (Wikipedia), the rest to the east |
+| Thane to Vashi and Panvel | 262 | 7 | Press report of 2018 (localpress.co.in), which gives 614 for the Harbour line as well |
+| Nerul and Belapur to Uran | 50 | 1 | Press reports of December 2025 (ThePrint and others) |
+
+- **Length of a railway.** 1.1 times the straight line between two quarters, for lines that stand and lines that are built. Fourteen stretches in Mumbai add up to 111 km of track against 101 km: distances from CSMT and Churchgate by station (Wikipedia, Central line; timetables on IndiaRailInfo for the Western), 17 km from Thane to Vashi (the plan, section 6), 27 km for the line to Uran (Wikipedia, which counts both its branches). Streets keep 1.3. A new railway therefore costs 15 in 100 less than before.
+- **Changing.** Who goes from one railway to another walks and waits again, 11 minutes as at the start. Railways that share a stretch are bits in `localLine`; between Colaba and Dadar three of them do. Their trains are still counted together there, so a full Central train can be dodged on the Western without a loss. That is too kind. Rail that a player builds is one railway of its own.
+- **Too kind to Uran as well:** everybody waits 11 minutes, also for a train that comes once an hour.
 - **Crushed** are the riders beyond the rated places. All who ride a full line share its crush by their number, and who uses several counts with the worst. `state.lines` gives places, limit, riders and crushed; quarters and residents give who of their people ride so. It costs 10 minutes each way to get over it, which lengthens the day, and 20 of trust while it is new and more than a tenth of those who work ride so, under the same cause as a long way (all invented). It is answered by more trains on a line, a line elsewhere, or work and homes nearer to each other. Shifts at other hours are not there yet.
 
-**What is left of the opening.** At the first closing 375,000 in Mumbai have no work in reach, and 1,104,000 of 5.85 million ride crushed. Of the people in the 80 biggest flows 41 in 100 take over 20 minutes and 8 over an hour; brief 16 (C1, table 7) has 39 and 5. Taken apart by changing one number at a time:
-| Why | Persons | Where it comes from |
-|---|---|---|
-| The trains from Kurla to Dadar and from Kurla to Govandi are at the hard limit | about 250,000 | Our split of the Harbour trains: with all 20 an hour going to Govandi, 133,000 of them reach work |
-| Mira-Bhayandar is over 90 minutes from the posts that are left | about 99,000 | Our lengths: 1.3 times the straight line is too long for a railway. At 1.1 times nearly all of them reach work |
-| Uran has a road and no train | 24,000 | Our list of lines: the branch to Uran is missing |
+**What is left of the opening,** with the lines mended a second time. At the first closing 446,000 in Mumbai have no way to a post, 1,226,000 of 5.78 million ride crushed, and 1,717,000 travel over 30 minutes. Of the people in the 80 biggest flows 38 in 100 take over 20 minutes and 4 over an hour; brief 16 (C1, table 7) has 39 and 5. Nothing was set to come near that, apart from `mixed` and `half`, which were set before.
+- **Who has no way:** 181,000 in Thane, 143,000 in Govandi and Chembur, 112,000 in Navi Mumbai, 10,000 in Uran. With fewer trains on the Central and Harbour lines more people are left behind than before (375,000). Mira-Bhayandar reaches work now.
+- **Where posts stay empty:** 330,000 in Colaba and Fort, 71,000 in Girgaon and Dongri.
+- **The 503,000 posts of Colaba and Fort are invented.** I looked for posts by ward and found none to read; the Sixth Economic Census and the transport study of the region should have them. I would replace the offices of all sixteen quarters by such a count, and not move only these. Until then they stand as they were.
 
-And 330,000 empty posts all stand in Colaba and Fort, where 186,000 people live beside 503,000 posts. Where the works stand is invented. So what remains comes from our map and not from the city. None of it was tuned away.
 **The plans with the trains mended,** seeds 9 to 24, means at the end of round 16. Two figures are read together: the day of who has work (his work and way, and a grown person's share of the work at home), and who can reach none.
 
 | Plan | Day of who has work, minutes | No work in reach | Ride crushed | Over 30 min | In 100 | No clinic, in 100 | Poor homes, in 100 | Machine lines at work | Trust | Seeds with hunger |

@@ -1,6 +1,6 @@
 // What screens, scripts and bots read of a living world. Every figure is worked out from the tables when it is asked for: nothing is copied and nothing is
 // written. A refused act, an idle works and a waiting site all say what is missing, how much of it, and where.
-import { BUILDING, FIELD, groundTown, GUARD, HELD, JOURNEY, nameOf, siteOf, sitesOf, waysOf, WORKS } from './asks';
+import { BUILDING, FIELD, groundTown, GUARD, HELD, JOURNEY, nameOf, shiftOf, siteOf, sitesOf, staffOf, waysOf, WORKS } from './asks';
 import { at, type Block, col, cols } from './block';
 import { BUILD, BUS, DAY, FARMING, isLineOf, KINDS, OTHER, type Other, RAIL, SERVICES, WAYS } from './data';
 import { GOALS } from './goals';
@@ -11,7 +11,7 @@ import { settingOf } from './settings';
 import { groundAt, quartersOf } from './sites';
 import { homesOf } from './systems';
 import * as t from './tables';
-import { A, C, L, LINE, LIVING, LOOKING, PLOT, PROJECT, Q, QUARTER, RAN, RIDERS, STANDING, standRow, W, WAY } from './tables';
+import { A, C, isOrdered, L, LINE, LIVING, LOOKING, PLOT, PROJECT, Q, QUARTER, RAN, RIDERS, RUN_SHORT, STANDING, standRow, W, WAY } from './tables';
 import { GOODS, type Game, type Lack, PASSING, peopleOf, THINGS } from './world';
 
 /** The goods by number. */
@@ -39,6 +39,8 @@ export interface JourneyView {
 /** Every grown person once: at work, blocked and by what, or not looking (docs/WORK.md). No act sets any of it. */
 export interface LookingView {
   working: number;
+  /** Farm hands whom the fields do not call for in this season. They are neither at work nor blocked. */
+  waitingForSeason: number;
   /** Would work, and is kept from it: no way to a post, children without a place, no training for the posts that are open, or no post. */
   blocked: { way: number; childCare: number; training: number; post: number };
   /** Never counted against anybody. */
@@ -115,7 +117,7 @@ export interface TravelView {
 }
 /** Flows that `TravelView` lists at most. */
 export const FLOWS = 80;
-export interface WorksView { kind: number; name: string; lines: number; shut: number; ran: number; wanted: number; waited: number; run: number; missing: Lack | null }
+export interface WorksView { kind: number; name: string; lines: number; shut: number; ran: number; wanted: number; waited: number; run: number; ordered: boolean; hours: number; posts: number; hands: number; missing: Lack | null }
 export interface SiteView { row: number; kind: number; name: string; lines: number; quarter: number; other: number; stage: number; roundsLeft: number; minutes: number; seat: number; missing: Lack | null }
 /** `room` are its places and `most` who gets in when they are taken, each way before a shift. `crushed` are the riders beyond its places. */
 export interface LineView { kind: number; name: string; from: number; to: number; metres: number; riders: number; room: number; most: number; crushed: number }
@@ -126,8 +128,8 @@ const PROOF = { minutes: cols('proof', 'this quarter: minutes worked')[0]!, days
 const over = (travel: number, minutes: number, mark: number, limit: number): JourneyView => ({ travel, meanMinutes: travel === 0 ? 0 : Math.floor(minutes / travel), overMark: mark, mark: limit });
 
 const lookingRow = (block: Block, rows: readonly number[]): LookingView => {
-  const [working, way, childCare, training, trade, neither, old, studying, ill, smallChild] = LOOKING.map((c) => rows.reduce((n, row) => n + at(block, c, row), 0)) as [number, number, number, number, number, number, number, number, number, number];
-  return { working, blocked: { way, childCare, training, post: trade + neither }, notLooking: { old, studying, ill, smallChild } };
+  const [working, way, childCare, training, trade, neither, old, studying, ill, smallChild, waitingForSeason] = LOOKING.map((c) => rows.reduce((n, row) => n + at(block, c, row), 0)) as [number, number, number, number, number, number, number, number, number, number, number];
+  return { working, waitingForSeason, blocked: { way, childCare, training, post: trade + neither }, notLooking: { old, studying, ill, smallChild } };
 };
 export const lookingAt = (block: Block, r: number): LookingView => lookingRow(block, Array.from({ length: C }, (_, g) => r * C + g));
 /** The same for each group of a region, by its name. */
@@ -137,7 +139,7 @@ export function placeOf({ block, world }: Game, r: number): PlaceView {
   const groups = Array.from({ length: C }, (_, g) => r * C + g), lacking = (c: typeof LIVING): number => groups.reduce((n, row) => n + at(block, c, row), 0);
   const looking = lookingAt(block, r), spent = lacking(PROOF.minutes), atWork = [WORKS, FIELD, BUILDING, JOURNEY, GUARD].reduce((n, use) => n + lacking(t.USE[use]!), 0), noWork = at(block, NO_WORK, r);
   // Farm hands out of season have no day to measure: of them so many are counted as their hours would fill.
-  const crews = looking.working - crewOf(block, r, FARMING) + Math.floor(lacking(t.USE[FIELD]!) / (DAY.paid * ROUND_DAYS));
+  const crews = looking.working + looking.waitingForSeason - crewOf(block, r, FARMING) + Math.floor(lacking(t.USE[FIELD]!) / (DAY.paid * ROUND_DAYS));
   const days = lacking(PROOF.days), [home, water, light, care, school, goods] = t.UNSERVED.rest.map(lacking) as [number, number, number, number, number, number];
   return {
     name: world.places[r]!, people: peopleOf(block, r), ...over(all(WAY.filled), all(WAY.minutes), all(WAY.over), settingOf(block, 'mark')), day: days === 0 ? 0 : Math.floor(spent / days), dayAtWork: days === 0 || crews <= 0 ? 0 : Math.floor(atWork / (crews * ROUND_DAYS)) + Math.floor((spent - atWork) / days), noWork, looking, crushed: all(WAY.crushed), longestDay: groups.reduce((n, row) => Math.max(n, at(block, PROOF.days, row) === 0 ? 0 : Math.floor(at(block, PROOF.minutes, row) / at(block, PROOF.days, row))), 0), trust: meanTrust(block, r), homes: homesOf(block, r),
@@ -188,7 +190,7 @@ export function worksViews(game: Game, r: number): WorksView[] {
   return KINDS.flatMap((k, kind) => {
     const { run, still } = linesOf(block, r, kind), row = r * W + kind;
     if (run + still === 0) return [];
-    return [{ kind, name: k.name, lines: run, shut: still, ran: at(block, RAN.units, row), wanted: at(block, RAN.wanted, row), waited: at(block, RAN.waited, row), run: at(block, t.CHOICE.value, r * t.O + kind), missing: lackAt(game, r, at(block, RAN.refused, row), at(block, RAN.missing, row), at(block, RAN.where, row)) }];
+    return [{ kind, name: k.name, lines: run, shut: still, ran: at(block, RAN.units, row), wanted: at(block, RAN.wanted, row), waited: at(block, RAN.waited, row), run: Math.min(at(block, t.CHOICE.value, r * t.O + kind), RUN_SHORT), ordered: isOrdered(at(block, t.CHOICE.value, r * t.O + kind)), hours: shiftOf(block, r, kind), posts: run * staffOf(block, r, kind, k.staff), hands: crewOf(block, r, kind), missing: lackAt(game, r, at(block, RAN.refused, row), at(block, RAN.missing, row), at(block, RAN.where, row)) }];
   });
 }
 export function siteViews(game: Game, r: number): SiteView[] {

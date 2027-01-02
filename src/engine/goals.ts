@@ -125,7 +125,7 @@ const longer = (a: GroupRow, b: GroupRow): boolean => BigInt(a.minutes) * BigInt
 
 export function judge(e: Evidence, before: Standing): Verdict {
   const last = e.quarter === 3, { world: w, marks } = e;
-  // Who may be missed, where the game was set up so. Only among those who lack something or wait for it: compulsion, arms and a turn are never excused.
+  // Who may be missed, where the game was set up so. Only among those who lack something or wait for it: compulsion, arms, a turn, and people who want work and reach none are never excused.
   const spared = (n: number, of: number): number => Math.max(0, n - Math.floor(of * marks.missed / 1000));
   // The largest breach of each goal. Nought is no breach.
   const worst = GOALS.map(() => 0), where = GOALS.map(() => -1);
@@ -153,7 +153,7 @@ export function judge(e: Evidence, before: Standing): Verdict {
 
   e.places.forEach((p, row) => {
     breach(1, row, p.charged);
-    for (const n of [spared(p.endangered, p.living), 100 * p.poor - p.living, spared(p.waitingOverYear, p.living), spared(p.longWay, p.living), spared(p.noWork, p.living), p.forced, p.held]) breach(3, row, n);
+    for (const n of [spared(p.endangered, p.living), 100 * p.poor - p.living, spared(p.waitingOverYear, p.living), spared(p.longWay, p.living), p.noWork, p.forced, p.held]) breach(3, row, n);
     breach(4, row, p.compelled);
     if (last) { breach(4, row, p.powersOpen); breach(4, row, p.endedWrongly); }
     for (const n of [p.arms, p.force, p.ground]) breach(5, row, n);
