@@ -37,7 +37,10 @@ export const WAYS = told('ways', {
   village: [25, 'invented: minutes one way inside a country quarter, which is a small town and its villages over 10 to 16 km: half work in their own village, half ride about 10 km. A mean, so nobody inside one is counted above the mark of 30'],
   busPlaces: [80, 'invented: places in a city bus, seated and standing'],
   buses: [60, 'invented: buses an hour on a trunk line that is placed as one programme'],
-  railPlaces: [1500, 'invented: places in a short electric train'],
+  railPlaces: [1500, 'invented: rated places in a short electric train'],
+  longTrain: [2400, 'docs/ENGINE.md section 13: rated places in a suburban train of twelve cars (MRVC, Corporate Plan, July 2025, section 1)'],
+  crush: [[1500, 2500], 'by bus and by rail, in thousandths of the rated places, the most who get in. Rail from docs/ENGINE.md section 13: more than 6,000 in a train rated for 2,400 (MRVC, Corporate Plan, July 2025, section 1), here for every train; the bus invented'],
+  tired: [10, 'invented: minutes a day, each way, that somebody who rides crushed needs to get over it'],
   trains: [12, 'invented: trains an hour on a branch'],
   peak: [3, 'invented: hours over which a shift begins'],
   apart: [12, 'invented: cells (3 km) from the nearest quarter at which a building begins a quarter of its own'],
@@ -245,6 +248,7 @@ export const TRUST = told('trust', {
   holdMost: [200, 'docs/ENGINE.md section 5 U: a fifth of what is above the need, in thousandths'],
   longerBy: [30, 'docs/JOB-10-TRUST.md: half a shift a week, here minutes a day'],
   journey: [20, 'invented: lost when more than a tenth of those who work travel over the mark for two rounds'],
+  crushed: [20, 'invented: lost when more than a tenth of those who work ride crushed, on top of what a long way costs, and like that only while it is new'],
   opening: [[350, 350, 300, 300, 350, 350, 300, 300], 'docs/ENGINE.md section 5 U: 300 to 400 at the opening; by group'],
 });
 

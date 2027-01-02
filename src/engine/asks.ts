@@ -3,7 +3,7 @@
 import { at, type Block } from './block';
 import {
   BUILD, BUILDERS, CLINICS, COAL_PITS, COAL_STATION, COUNCIL, CROP_LIST, DAY, FARMING, FIRM, GAS_STATION, isLineOf, KINDS, KITCHENS, LAND, LEARN, NEED, OFFICE, OFFICES, OIL_WELLS, OTHER, type Other, PARTS_WORKS,
-  REACTION, SCHOOLS, TRIP, WATERWORKS, WORKSHOPS,
+  REACTION, SCHOOLS, TRIP, WATERWORKS, WAYS, WORKSHOPS,
 } from './data';
 import type { Claim, Pair } from './grant';
 import { groundOf } from './ground';
@@ -154,6 +154,9 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
 
   // ---- Works. A line-day is a unit. What the crew can staff and who can get there is known before anything is shared out.
   const ways = closing.ways[r]!, training = closing.training[r]!;
+  const total = (by: Float64Array): number => by.reduce((a, b) => a + b, 0), filled = total(ways.filled);
+  // Who rides crushed needs time to get over it. In thousandths of a minute each way for everybody who travels, because a crowd is not told apart by trade.
+  const tired = filled === 0 ? 0 : Math.floor(WAYS.tired * 1000 * total(ways.crushed) / filled);
   const services: Partial<Record<number, Ask>> = {};
   const needOf: Partial<Record<number, number>> = { [KITCHENS]: people, [WATERWORKS]: people, [CLINICS]: people, [SCHOOLS]: children(block, r) };
   KINDS.forEach((kind, k) => {
@@ -182,7 +185,7 @@ function asksOfRegion(game: Game, r: number, closing: Closing): void {
     const there = all === 0 ? 0 : hired - Math.floor(hired * Math.floor(beyond / all) / 1_000_000), units = Math.min(wanted, there);
     const held = wanted === 0 || units >= wanted ? (choice === RUN_STOPPED ? { why: STOPPED, much: run, where: 0 } : run === 0 ? { why: WORN, much: still, where: 0 } : null)
       : hired - there > wanted - hired ? { why: NO_REACH, much: Math.floor((wanted - there) * staff / ROUND_DAYS), where: worst + 1 } : { why: noHands, much: Math.floor((wanted - byHands) * staff / ROUND_DAYS), where: 0 };
-    const oneWay = all === 0 ? 0 : Math.floor(minutes / all), way = Math.floor(staff * oneWay * 2 * DAY.workDays[0]! / (1000 * DAY.workDays[1]!));
+    const oneWay = all === 0 ? 0 : Math.floor(minutes / all) + tired, way = Math.floor(staff * oneWay * 2 * DAY.workDays[0]! / (1000 * DAY.workDays[1]!));
     services[k] = push('W', kind.name, kind.rank, units, {
       use: WORKS, work: split(paid, crew), way: split(way, crew), row: k, makes: kind.makes ?? [], carbon: kind.carbon ?? 0, noon: kind.noon ?? 0, evening: kind.evening ?? 0,
       takes: (kind.takes ?? []).map(([g, kg]) => good(g, kg)), held, wanted: Math.max(wanted, 0), waited: at(block, RAN.waited, row),

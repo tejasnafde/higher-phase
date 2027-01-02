@@ -3,7 +3,7 @@
 Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`. Do not edit by hand. The rules stand in `ENGINE.md`.
 
 ## Tables
-81 tables, 3,076,469 whole numbers, 12.31 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
+81 tables, 3,082,769 whole numbers, 12.33 MB. Every cell is a signed 32-bit whole number. "2w" is one number kept in two cells, base 1,000 million; "x4" is four of them. "<=" is the most that can really stand there, for all fields since the last such mark. Nothing falls below nought but what is marked "signed". The layout refuses a field whose most does not fit its width. Goods are in kg, chips in pieces, work in minutes, current in MWh.
 
 | Table | Owner | One row for each | Rows | Cells | Fields |
 |---|---|---|---|---|---|
@@ -43,8 +43,8 @@ Printed by `node tools/engine-measure/layout.ts doc` from `src/engine/layout.ts`
 | move | People | region | 315 | 3,780 | persons this year: wish to go, found a home, chosen, agreed, forced, held, came, left, waiting over a year, sick x10; born, died this round x2 <= 2e8 |
 | peopleRest | People | region x group | 2,520 | 7,560 | remainders of births, deaths, sickness x3 <= 1e7 |
 | use | Hours | region x group | 2,520 | 60,480 | minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= 2.7e13 |
-| commute | Hours | region x quarter | 6,300 | 44,100 | posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach <= 2e9 |
-| riders | Hours | region x local line | 10,080 | 20,160 | riders each way a day; who found no place <= 2e8 |
+| commute | Hours | region x quarter | 6,300 | 50,400 | posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach; of these, who ride crushed <= 2e9 |
+| riders | Hours | region x local line | 10,080 | 20,160 | riders each way a day; of these, more than it has places for <= 2e8 |
 | base | Hours | region x group | 2,520 | 7,560 | minutes a day at the opening of the game, the year, the plan period x3 <= 1440 |
 | freed | Hours | region x group | 2,520 | 20,160 | minutes freed this plan period to rest, building, learning, governing x4 2w <= 6e14 |
 | unserved | Needs | region x group | 2,520 | 25,200 | persons without food in month 1, 2, 3 x3; home, water, light and heat, care, school and creche, household goods, journey x7 <= 2e8 |

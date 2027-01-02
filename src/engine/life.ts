@@ -1,7 +1,7 @@
 // A world with all twenty systems: its fixed data by region, its opening, and what passes with each round. A world without `life` has only the rows that
 // are set by hand, which the tests of the frame use.
 import { at, type Block, col, cols, put } from './block';
-import { BUS, COAL_STATION, EVENTS, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS } from './data';
+import { BUS, COAL_STATION, EVENTS, COUNCIL, CROP_LIST, DAY, FIRM, GAS_STATION, KINDS, OFFICE, PEOPLE, RAIL, REACTION, ROAD, SKY, TRUST, BUILD, GROUNDS, WAYS } from './data';
 import type { Ground } from './ground';
 import { metresBetween, placesOn } from './journey';
 import * as t from './tables';
@@ -30,7 +30,8 @@ export interface QuarterData {
   /** Lines of works that stand here. */
   works: Partial<Record<KindKey, number>>;
 }
-export type LocalKind = 'road' | 'bus' | 'rail';
+/** `suburban` is rail with trains of twelve cars, and is counted in trains an hour; the others in programmes. */
+export type LocalKind = 'road' | 'bus' | 'rail' | 'suburban';
 export interface PlaceData {
   at: string;
   /** The ground, in cells. */
@@ -195,7 +196,7 @@ export function openLife(block: Block, world: World): void {
       if (!from || !to) throw new Stop(`${place.at}: a line to a quarter that is not there`);
       put(block, t.LINE.kind, row, kind); put(block, t.LINE.a, row, a); put(block, t.LINE.b, row, b);
       put(block, t.LINE.metres, row, metresBetween(from.east, from.north, to.east, to.north));
-      put(block, t.LINE.places, row, placesOn(kind) * many);
+      put(block, t.LINE.places, row, name === 'suburban' ? WAYS.longTrain * many : placesOn(kind) * many);
     });
 
     for (let g = 0; g < C; g++) {

@@ -67,8 +67,8 @@ export const TABLES: Table[] = [
   ['peopleRest', 'P', R * C, 'region x group', 'remainders of births, deaths, sickness x3 <= 1e7'],
   // hours
   ['use', 'H', R * C, 'region x group', `minutes: works, field, building, mending, home, care, journey, guard, learning, governing, rest x11 2w; of these unasked 2w <= ${MIN}`],
-  ['commute', 'H', R * Q, 'region x quarter', `posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach <= ${ID}`],
-  ['riders', 'H', R * L, 'region x local line', `riders each way a day; who found no place <= ${MAN}`],
+  ['commute', 'H', R * Q, 'region x quarter', `posts; posts filled; posts nobody can reach in time; of those filled, persons over the mark; minutes one way, added up; workers who live here; of these, with no work in reach; of these, who ride crushed <= ${ID}`],
+  ['riders', 'H', R * L, 'region x local line', `riders each way a day; of these, more than it has places for <= ${MAN}`],
   ['base', 'H', R * C, 'region x group', 'minutes a day at the opening of the game, the year, the plan period x3 <= 1440'],
   ['freed', 'H', R * C, 'region x group', `minutes freed this plan period to rest, building, learning, governing x4 2w <= 6e14`],
   // needs

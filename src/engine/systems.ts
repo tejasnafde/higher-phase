@@ -249,11 +249,11 @@ export function hoursOf(game: Game, done: Done): void {
     const ways = done.closing.ways[r]!, posts = postsOf(block, r);
     for (let q = 0; q < Q; q++) {
       const row = r * Q + q;
-      const cells: [Col, number][] = [[t.WAY.posts, posts[q]!], [t.WAY.filled, ways.filled[q]!], [t.WAY.beyond, ways.beyond[q]!], [t.WAY.over, ways.over[q]!], [t.WAY.minutes, ways.minutes[q]!], [t.WAY.workers, ways.workers[q]!], [t.WAY.idle, ways.idle[q]!]];
+      const cells: [Col, number][] = [[t.WAY.posts, posts[q]!], [t.WAY.filled, ways.filled[q]!], [t.WAY.beyond, ways.beyond[q]!], [t.WAY.over, ways.over[q]!], [t.WAY.minutes, ways.minutes[q]!], [t.WAY.workers, ways.workers[q]!], [t.WAY.idle, ways.idle[q]!], [t.WAY.crushed, ways.crushed[q]!]];
       for (const [c, n] of cells) put(block, c, row, n);
       long += ways.over[q]!;
     }
-    for (let l = 0; l < L; l++) put(block, t.RIDERS.n, r * L + l, ways.riders[l]!);
+    for (let l = 0; l < L; l++) { put(block, t.RIDERS.n, r * L + l, ways.riders[l]!); put(block, t.RIDERS.crushed, r * L + l, ways.pressed[l]!); }
     mail.send(SAY.over, r * PLACE_ROWS + E_OVER, long);
   }
 }

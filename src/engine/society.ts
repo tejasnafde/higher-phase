@@ -28,7 +28,7 @@ const FLOOD = 11, HEAT = 12, SLIDE = 13, BREAK = 14, DRY = 15, LATE = 16;
 /** Rows of `hit`. */
 export const HIT_FLOOD = 0, HIT_HEAT = 1, HIT_DRY = 2;
 /** Causes of `loss`, by number. */
-export const CAUSES = ['a promise broken', 'an emergency power', 'work that was ordered', 'a longer day', 'people went without', 'a long way to work', 'persons held or killed', 'a case not heard'] as const;
+export const CAUSES = ['a promise broken', 'an emergency power', 'work that was ordered', 'a longer day', 'people went without', 'a long or crushed way to work', 'persons held or killed', 'a case not heard'] as const;
 const BROKEN = 0, POWERS = 1, ORDERED = 2, LONGER = 3, WITHOUT = 4, LONG_WAY = 5;
 
 // ---- Events
@@ -249,7 +249,7 @@ export function trustOf(game: Game, done: Done): void {
   for (const r of regionsOf(world)) {
     let orders = 0, longest = 0;
     for (let k = 0; k < W; k++) if (at(block, CHOICE.value, r * t.O + k) === RUN_ORDERED) orders++;
-    const ways = done.closing.ways[r]!, over = ways.over.reduce((a, b) => a + b, 0), work = ways.workers.reduce((a, b) => a + b, 0), met = at(block, MEETING.state, r) === 1;
+    const ways = done.closing.ways[r]!, over = ways.over.reduce((a, b) => a + b, 0), crushed = ways.crushed.reduce((a, b) => a + b, 0), work = ways.workers.reduce((a, b) => a + b, 0), met = at(block, MEETING.state, r) === 1;
     const days = Array.from({ length: C }, (_, g) => { const adults = aged(block, r, g, DAY.grown, A) * ROUND_DAYS; return adults === 0 ? 0 : Math.floor(t.USE.slice(0, 8).reduce((n, c) => n + at(block, c, r * C + g), 0) / adults); });
     longest = Math.max(...days);
     // A meeting's word is kept when what it was about stands, and the longest day did not grow.
@@ -262,7 +262,7 @@ export function trustOf(game: Game, done: Done): void {
       const lost: [number, number][] = [
         [BROKEN, ((kept.get(r * 2 + 1) ?? 0) > 0 || broke ? TRUST.broken : 0)], [POWERS, held.has(r) ? TRUST.power : 0], [ORDERED, orders > 0 ? TRUST.order + TRUST.shift : 0],
         [LONGER, !met && days[g]! > at(block, t.BASE[1]!, row) + TRUST.longerBy ? TRUST.longer : 0], [WITHOUT, hungry[row]! * 100 > people ? TRUST.without : 0],
-        [LONG_WAY, over * 10 > work && at(block, LOSS.round, row * 8 + LONG_WAY) !== round ? TRUST.journey : 0],
+        [LONG_WAY, at(block, LOSS.round, row * 8 + LONG_WAY) !== round ? (over * 10 > work ? TRUST.journey : 0) + (crushed * 10 > work ? TRUST.crushed : 0) : 0],
       ];
       let down = 0, up = ((kept.get(r * 2) ?? 0) > 0 ? TRUST.kept : 0) + Math.min(TRUST.inUse, Math.floor(TRUST.inUse * TRUST.heard * reached[r]! / peopleOf(block, r))) + (done_ && longest <= at(block, MEETING.before, r) ? TRUST.word : 0) + (argued.includes(r) ? TRUST.kept : 0);
       if (round % 4 === 3 && days[g]! + TRUST.longerBy <= at(block, t.BASE[1]!, row)) up += TRUST.lighter;
