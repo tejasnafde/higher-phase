@@ -26,6 +26,8 @@ export interface Scenario {
   premise: string;
   /** A sitting of 30 to 90 minutes, or the campaign. */
   mode: 'scenario' | 'campaign';
+  /** Played alone and on screens of its own (src/places): the menus then offer no room and no lines. */
+  alone?: true;
   /** Rounds, years and plan period. */
   length: Length;
   /** Delegations, two to ten. */

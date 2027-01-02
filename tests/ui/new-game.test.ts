@@ -102,14 +102,19 @@ describe('the choice of a scenario', () => {
 describe('the scenarios that are offered', () => {
   const offered = { findScenario: findOffered, scenarioKeys: OFFERED.map((s) => s.key) };
   it('do not hold the corridor, the small world of the tests', () => {
-    expect(offered.scenarioKeys).toEqual(['grainLine']);
+    expect(offered.scenarioKeys).toEqual(['fourPlaces', 'grainLine']);
     expect(findOffered('corridor')).toBeNull();
   });
   it('need no list when there is one', () => {
-    const p = at('title', offered).press('new').press('scenarios');
+    const p = at('title', { ...offered, scenarioKeys: ['grainLine'] }).press('new').press('scenarios');
     expect(ids(p)).toEqual(['place', 'back']);
     expect(p.page.on?.id).toBe('place');
     expect(p.text).toContain(grainLine.premise);
+  });
+  it('offer no room, no bots and no opening for one that is played alone', () => {
+    const p = at('title', offered).press('new').press('scenarios').press('scenario:0').press('place');
+    expect(ids(p).some((id) => id.startsWith('company'))).toBe(false);
+    expect(p.press('begin').effects).toMatchObject([{ type: 'playOffline', scenarioKey: 'fourPlaces' }]);
   });
   it('leave a save of another scenario to be deleted and nothing else', () => {
     const save = { name: 'Old', snapshot: '', replay: { protocol: PROTOCOL_VERSION, scenario: { key: 'corridor', version: corridor.version }, seats: [] } } as unknown as Parameters<typeof rowOf>[0];

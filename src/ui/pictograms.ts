@@ -189,6 +189,7 @@ export function sign(what: Sign, at: { x: number; y: number; size: number } | nu
 /** What each delegation gives, the main thing first. It says in pictures what `SeatDef.gives` says in words. */
 const GIFTS: Record<string, Record<string, readonly Sign[]>> = {
   grainLine: { plain: ['grain'], harbour: ['school'], works: ['kit', 'steel'], junction: ['timetable', 'gang'] },
+  fourPlaces: { plain: ['grain'], harbour: ['homes'], works: ['kit'], junction: ['rail'] },
   corridor: { plain: ['grain'], harbour: ['school'], works: ['kit'], junction: ['timetable', 'crew'] },
 };
 export const giftsOf = (s: Scenario, seat: SeatDef): readonly Sign[] => GIFTS[s.key]?.[seat.key] ?? [];
