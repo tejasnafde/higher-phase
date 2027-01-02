@@ -29,6 +29,6 @@ try {
     await page.screenshot({ path: join(out, `${name}.jpg`), type: 'jpeg', quality: 84 });
     const cost = await page.evaluate(() => ({ ready: window.ready, ...window.cost() }));
     console.log(name, JSON.stringify(cost));
-    if (process.env.MEASURE) for (let i = 0; i < 3; i += 1) { const all = (await page.evaluate((n) => window.measure(n), Number(process.env.MEASURE))).sort((a, b) => a - b); console.log(`  ${name} run ${i + 1}: median ${all[all.length >> 1].toFixed(2)} ms, 95 of 100 ${all[Math.floor(all.length * 0.95)].toFixed(2)}, worst ${all.at(-1).toFixed(2)}, lists ${JSON.stringify(await page.evaluate(() => window.split()))}`); }
+    if (process.env.MEASURE && await page.evaluate(() => 'measure' in window)) for (let i = 0; i < 3; i += 1) { const all = (await page.evaluate((n) => window.measure(n), Number(process.env.MEASURE))).sort((a, b) => a - b); console.log(`  ${name} run ${i + 1}: median ${all[all.length >> 1].toFixed(2)} ms, 95 of 100 ${all[Math.floor(all.length * 0.95)].toFixed(2)}, worst ${all.at(-1).toFixed(2)}, lists ${JSON.stringify(await page.evaluate(() => window.split()))}`); }
   }
 } finally { await browser.close(); await server.close(); free(); }

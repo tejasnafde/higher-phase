@@ -12,8 +12,13 @@ export interface Scenery {
   noise: Texture; sun: readonly [number, number, number]; air: readonly [number, number, number];
 }
 /** A piece that is laid, ready for the GPU. */
-interface Laid { tile: Tile; x: number; z: number; round: number; most: number; high: number; low: number; far: Float32Array; shade: Float32Array; near: (Float32Array | null)[]; ground: Float32Array; levels: number[]; seen: number }
+interface Laid { tile: Tile; x: number; z: number; round: number; most: number; high: number; low: number; far: Float32Array; shade: Float32Array; near: (Float32Array | null)[]; ground: Float32Array; levels: number[]; bands: number[]; seen: number }
 
+/** Things are kept in bands by size, in metres, so that the small ones can be left out at one cut. */
+const BANDS = [14, 8, 4, 0] as const;
+/** What one sees of a thing from afar: its height, or its lesser width; a row of people is no larger than a man. */
+const seenAs = (s: Stand): number => Math.max(s.m.h, Math.min(s.m.w, s.m.d)) * s.sx;
+const bandOf = (s: Stand): number => { const v = seenAs(s); return BANDS.findIndex((b) => v >= b); };
 const ROOM = 150_000, FLOORS = 60_000;
 
 /** The numbers of one thing in one of its forms. */
@@ -50,7 +55,9 @@ export class City {
   readonly uniforms: Record<string, IUniform>;
   readonly meshes: readonly Mesh[];
   /** How many points of the picture a thing must be high or wide to be drawn in its near form. */
-  fine = 46;
+  fine = 58;
+  /** What is lower and narrower than so many points is not drawn at all. */
+  least = 3;
   /** Metres to which houses are drawn one by one. */
   reach = 5200;
   /** Milliseconds in a frame for writing the lists, and how much more than the picture they hold: 1 is a little, 2 is twice that. */
@@ -95,14 +102,15 @@ export class City {
     let eights = 0, round = TILE * 0.75, most = 0, high = 0, low = Infinity;
     for (const s of stands) { eights += s.m.far[1]; const size = Math.max(s.m.w, s.m.d, s.m.h); most = Math.max(most, size); high = Math.max(high, s.y + s.m.h); low = Math.min(low, s.y); round = Math.max(round, Math.hypot(s.x - x, s.z - z) + size / 2); }
     // The largest first: when a piece is far off only the first ones are drawn.
-    stands.sort((a, b) => b.m.w * b.m.d * (b.m.h + 6) * b.sx - a.m.w * a.m.d * (a.m.h + 6) * a.sx);
+    stands.sort((a, b) => bandOf(a) - bandOf(b) || b.m.w * b.m.d * (b.m.h + 6) * b.sx - a.m.w * a.m.d * (a.m.h + 6) * a.sx);
     const far = new Float32Array(eights * ONE);
     let at = 0;
     for (const s of stands) at = numbersOf(s, s.m.far, far, at);
+    const bands = BANDS.map((_, k) => stands.reduce((n, s) => n + (bandOf(s) <= k ? s.m.far[1] : 0), 0));
     const levels: number[] = [], sorted = [...tile.patches].sort((a, b) => a.level - b.level), ground = new Float32Array(sorted.length * PATCH);
     sorted.forEach((p: Patch, k) => { ground.set([...p.at[0], ...p.at[1], ...p.at[2], ...p.at[3], p.ink, p.floor, p.level, p.seed], k * PATCH); levels[p.level] = k + 1; });
     for (let l = 0; l < 5; l += 1) levels[l] ??= l > 0 ? levels[l - 1]! : 0;
-    return { tile, x, z, round, most, high, low: low === Infinity ? this.land.high(x, z) : low, far, shade: far, near: [], ground, levels, seen: 0 };
+    return { tile, x, z, round, most, high, low: low === Infinity ? this.land.high(x, z) : low, far, shade: far, near: [], ground, levels, bands, seen: 0 };
   }
   /** Lays what is missing within `reach` of a point, for so many milliseconds. Says whether all of it is there. */
   ensure(x: number, z: number, reach: number, ms = Infinity): boolean {
@@ -159,18 +167,19 @@ export class City {
     }
     for (const [k, [d, l]] of seen.entries()) {
       if (k % 6 === 5) yield;
-      const { stands } = l.tile, close = Math.max(1, d - l.round);
+      const { stands } = l.tile, close = Math.max(1, d - l.round), cut = BANDS.findLastIndex((_, k) => k === 0 || (BANDS[k - 1]! / close) * px >= this.least), clear = l.bands[cut]!;
       if ((l.most / close) * px < this.fine) {
         // Far off: the small ones are left out first.
-        const share = low ? Math.min(1, Math.max(0.1, 420 / d)) : Math.min(1, Math.max(0.24, 1.2 - (d / reach) * 1.05)), part = l.far.subarray(0, Math.ceil((l.far.length / ONE) * share) * ONE);
+        const share = low ? Math.min(1, Math.max(0.1, 420 / d)) : Math.min(1, Math.max(0.24, 1.2 - (d / reach) * 1.05)), part = l.far.subarray(0, Math.min(clear, Math.ceil((l.far.length / ONE) * share)) * ONE);
         houses.add(part); if (d < reach * 0.45) shades.add(part);
       } else {
         for (const [k, s] of stands.entries()) {
           const away = Math.max(1, Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z)), fine = (Math.max(s.m.w * s.sx, s.m.h, s.m.d) / away) * px > this.fine;
+          if (!fine && (seenAs(s) / away) * px < this.least) continue;
           if (!fine) { numbersOf(s, s.m.far, houses.array, houses.n * ONE); houses.n += s.m.far[1]; } else { let n = l.near[k]; if (!n) { n = new Float32Array(s.m.near[1] * ONE); numbersOf(s, s.m.near, n, 0); l.near[k] = n; } houses.add(n); }
           if (houses.n > ROOM - 600) break;
         }
-        shades.add(l.far);
+        shades.add(l.far.subarray(0, clear * ONE));
       }
     }
     for (let level = 0; level < 5; level += 1) for (const [d, l] of seen) if (level === 0 || level === 2 || d < reach * 0.5) { const a = level > 0 ? l.levels[level - 1]! : 0, b = l.levels[level]!; if (b > a) floors.add(l.ground.subarray(a * PATCH, b * PATCH)); }

@@ -92,9 +92,11 @@ export class Tiler {
 
   /** Takes a model by chance that is no wider and deeper than this. */
   pick(wide: number, deep: number, from: readonly Choice[] = this.choices): Choice | null {
-    let all = 0;
+    let all = 0, whole = 0;
     const fits = (c: Choice): boolean => c.model.w <= wide && c.model.d <= deep;
-    for (const c of from) if (fits(c)) all += c.weight;
+    for (const c of from) { whole += c.weight; if (fits(c)) all += c.weight; }
+    // What is rare stays rare: a short gap that only a church would fill is mostly left open.
+    if (all < whole * 0.06 && this.r.next() * whole * 0.06 > all) return null;
     let u = this.r.next() * all;
     for (const c of from) if (fits(c)) { u -= c.weight; if (u <= 0) return c; }
     return null;
@@ -169,7 +171,7 @@ export class Tiler {
     // Along the water a patch is cut smaller and smaller, so that the quay follows the shore.
     if (shore > -2 - big / 2 && at.some((c) => this.land.shore(...c) > -2)) {
       if (shore > big) return;
-      if (big > 34) { this.quarters(at, colour, floor, level, seed, wild); return; }
+      if (big > 18) { this.quarters(at, colour, floor, level, seed, wild); return; }
       const kept = this.trimmed(at, -2);
       if (!kept) return;
       at = kept;
@@ -190,6 +192,7 @@ export class Tiler {
   }
   /** A street from point to point. */
   road(a: P2, b: P2, wide: number, colour = this.quarter.road ?? '#6e6a66', floor: Floor = this.quarter.roadFloor ?? 'asphalt', level = 2): void {
+    if (wide > 2 && wide < 14 && far(a, b) > 20) this.walk(a, b, wide * 0.25, 34);
     const l = far(a, b), n = Math.max(1, Math.ceil(l / 45)), x = (-(b[1] - a[1]) / l) * (wide / 2), z = ((b[0] - a[0]) / l) * (wide / 2);
     for (let k = 0; k < n; k += 1) { const p = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n] as const, q = [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n] as const; this.patch([[p[0] - x, p[1] - z], [q[0] - x, q[1] - z], [q[0] + x, q[1] + z], [p[0] + x, p[1] + z]], colour, floor, level); }
   }
@@ -199,6 +202,13 @@ export class Tiler {
   trees(q: Block, many = this.quarter.green ?? 0): void {
     const n = (q.wide * q.deep * many) / 10_000, k = Math.floor(n) + (this.r.next() < n % 1 ? 1 : 0);
     for (let i = 0; i < k; i += 1) this.tree(...q.at(0.06 + this.r.next() * 0.88, 0.06 + this.r.next() * 0.88));
+  }
+  /** People on their way along a side, or along the middle of a lane. */
+  walk(a: P2, b: P2, in_: number, each: number): void {
+    const who = this.quarter.things?.filter((p) => p.kind.name === 'people');
+    if (!who || who.length === 0) return;
+    const list = this.of(who), l = far(a, b), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+    for (let t = this.r.next() * each; t < l; t += each * this.r.span(0.4, 1.6)) { const c = this.pick(1e3, 1e3, list), o = in_ + this.r.span(-0.5, 0.5); if (c) this.put(c, a[0] + dx * t - dz * o, a[1] + dz * t + dx * o, Math.atan2(-dz, -dx) + (this.r.next() < 0.5 ? Math.PI : 0)); }
   }
   /** Trees or things in a row along a side. */
   along(a: P2, b: P2, each: number, in_: number, what: 'trees' | 'things' = 'trees'): void {
@@ -238,6 +248,7 @@ export function layTile(stock: Stock, land: Land, i: number, j: number): Tile {
       if (n > 6) t.along(...inner.side(0), 15, -1.6);
       if (w > 6) t.along(...inner.side(3), 15, -1.6);
       for (const k of [0, 3]) t.along(...inner.side(k), quarter.each ?? 34, -0.7, 'things');
+      for (const k of [0, 1, 2, 3]) t.walk(...inner.side(k), -1.3, 21);
       quarter.streets.lay(t, inner);
     }
   }

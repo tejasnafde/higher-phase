@@ -2,7 +2,8 @@
 
 `src/render/cities/` draws towns, woods and landmarks. A **place is data** and a **kind of house is one function in its own file**. Everything that
 stands is drawn in one draw call, its shadows in a second, the streets in a third, whatever the mix. So nobody has to fear a new kind.
-Look at it: `corepack pnpm dev`, then `dev/cities.html?place=mumbai&view=street` (`hill`, `high`), `?sheet=kinds&kind=chawl,slab`, `?region=kanto`.
+Look at it: `corepack pnpm dev`, then `dev/cities.html?place=mumbai&view=street` (`yard`, `hill`, `high`), `?sheet=kinds&kind=chawl,slab`, `?region=kanto`,
+and four next to each other: `?side=moscow,vladivostok,pyongyang,beijing&view=yard`. If two of them could be swapped, one is not done.
 
 **Files are found by themselves.** Put a file in a folder and it is there; there is no list to enter it in. So ten people never touch the same file.
 
@@ -10,7 +11,7 @@ Look at it: `corepack pnpm dev`, then `dev/cities.html?place=mumbai&view=street`
 |---|---|---|
 | a kind of building, or a thing in the street | `kinds/<name>.ts` | the name of the kind |
 | a place | `places/<id>.ts` | its `id` |
-| a landmark | `landmarks/<name>.ts`, and a line in `marks` of its place | the name of the kind |
+| a landmark | `landmarks/<name>.ts`; it says itself where it stands | the name of the kind |
 | a tree, a wood | `trees/<name>.ts`, `woods/<name>.ts` | its name |
 
 Shared, and changed only by the keeper of the kit: `mason`, `glsl`, `kind`, `place`, `town`, `block`, `stock`, `draw`, `answer`, `streets/`.
@@ -47,23 +48,36 @@ export default kind({
 | block | 840 | 32 | flats, a school, a mosque |
 | great | 1,600 | 64 | a tower, a works |
 | landmark | 8,000 | 960 | one of its sort |
+| site | 16,000 | 2,400 | a landmark of many houses: a citadel, a palace |
 
 ## A place
 Copy the place that is most like yours. `mumbai.ts` (crowded, sea), `ulaanbaatar.ts` (slabs and plots, hills). What to fill in:
-1. `region`: an id of `regions.json`. One place speaks for its region.
+1. `region`: an id of `regions.json`. One place speaks for its region; a second town there, or a single spot, says `speaks: false`.
 2. `inks`: 5 to 12 colours each. They are seen in the sun and through air: choose them duller than in a photograph.
 3. `quarters`: each has a `share`, `where` it lies from 0 (edge) to 1 (middle), `on` (near the shore, on a slope, only flat), a pattern of `streets`,
    a `mix` such as `of(chawl, 3, { storeys: [3, 5] })`, `plants` with `green` trees on a hectare, `things` in the street.
    In a wish, two numbers are two ends, anything else in brackets is a list to choose from. Each part is made six times.
 4. `known`: quarters whose place you know, in degrees. This is what makes a town true. `marks`: landmarks in degrees, `turn` 0 looks south, 90 west.
 5. `work`: what the player's work builds here (estate, kitchen, school), in the walls and roofs of the place.
-6. `sketch`: a rough shore, rivers and hills, for the page only. The game has the real ground.
+6. `grid`: `turn` in degrees, `crooked`, widths, `rings` (0 to 1: cross streets bend round the middle, as in Moscow), `alike` (0 to 1: houses of one
+   street share a colour, as in Pyongyang).
+7. `sketch`: a rough shore, rivers and hills, for the page only. The game has the real ground.
 
 **Patterns:** `rows` (a grid, or a medina with `askew: 1`; `canal: true` makes the lanes water), `ring` (blocks round a court), `estate` (free in the green),
-`plots` (a fence round each), `ribbon` (one road), `slope` (rows along the hill), `green` (a park).
+`yards` (slabs round a yard, in combs, in ranks or loose; `screen` sets tall ones along the big roads), `plots` (a fence round each), `ribbon` (one road), `slope` (rows along the hill), `green` (a park).
 
 ## A landmark
-A kind with `size: 'landmark'` and `stiff: true`. **Not** for a building whose designer is alive or died less than 70 years ago: put it on the list below.
+```ts
+// landmarks/gateway.ts
+export default landmark({
+  name: 'gateway', says: '...', over: 1, base: { w: 48, d: 25, h: 26 },
+  stands: [{ at: [72.8347, 18.9220], turn: 292, free: 70, ground: '#b5ab94' }],   // degrees; turn 0 looks south, 90 west
+  make(m, p) { /* as a kind */ },
+});
+```
+It appears in every place whose ground reaches it. `free` is the round that stays clear in metres, or `square: [wide, deep]`. Several of one sort are
+several `stands`, each with its own `how`. `size: 'site'` is for many houses in one. `lies: true` lets each corner follow the ground (at most 600 m
+wide), as on the ridge of Machu Picchu. **Not** for a building whose designer is alive or died less than 70 years ago: put it on the list below.
 
 ## A wood
 Data: its trees, how many on a hectare, the ground in the wet and the dry months, rock, `steps` for terraces, `snow` from a height on, fields and crops.
@@ -91,8 +105,12 @@ The rule: no close model when the designer lives or died less than 70 years ago 
 | Lagos | National Theatre (1976) | not confirmed | too young in any case |
 | Tokyo | Tokyo Tower (1958) | Tachu Naito, died 1970 (from memory) | under 70 years |
 | Havana | Capitolio (1929) | Eugenio Rayneri Piedra, died 1960; Raul Otero, year not found | under 70 years |
+| Moscow | The seven tall buildings (1947 to 1957) | among others Chechulin (1981), Posokhin (1989), Minkus (1971), Gelfreikh (1967), Mordvinov (1964), Abrosimov (1961), Polyakov (1960), Dushkin (1977); from memory | each has a designer under 70 years |
+| Moscow | Mausoleum (1930) | Shchusev, died 1949 (from memory) | free, not yet made |
+| Pyongyang | Juche Tower, Ryugyong Hotel, Arch of Triumph | not looked up | too young |
+| Vladivostok | Golden Bridge (2012) | not looked up | too young |
 | Ulaanbaatar | Zaisan memorial; the front of the Government Palace | not looked up | not known |
 
 Modelled, with years from memory unless a file says more: Gateway of India (Wittet, 1926), CSMT (Stevens, 1900), Gandan (1913), Giza, the mosque of Muhammad
-Ali, the Marunouchi station (Tatsuno, 1919), El Morro, Helsinki cathedral (Engel, 1840), Uspenski (Gornostaev, 1862), the glass house of Lalbagh (1889).
+Ali, the Marunouchi station (Tatsuno, 1919), El Morro, Helsinki cathedral (Engel, 1840), Uspenski (Gornostaev, 1862), Saint Basil's (1561), the Kremlin, the palace of Beijing (1420), the Potong gate, the Sphinx, Machu Picchu, the glass house of Lalbagh (1889).
 The temple tower of Bengaluru, the temple of Tokyo and the bridge of Lagos are of a type, not portraits.

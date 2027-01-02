@@ -46,6 +46,8 @@ const city = new City(scene, new Stock(place), lie, { highAt: HIGH_AT, uniforms:
 scene.add(groundMesh(place, lie, city.uniforms));
 // ?once writes the lists all at one time, as they were at first: to measure against.
 if (query.has('once')) { city.patience = Infinity; city.slack = 1; }
+// ?all draws even what is too small to see.
+if (query.has('all')) { city.fine = 46; city.least = 0; }
 for (const k of (query.get('hide') ?? '').split(',').filter(Boolean)) city.meshes[Number(k)]!.visible = false;
 const camera = new PerspectiveCamera(30, 16 / 9, 1, 200_000);
 
@@ -61,7 +63,7 @@ function look(v: string): void {
     const [x, z] = metresFrom(place, [street[0], street[1]]);
     city.ensure(x, z, 1500);
     const way = city.nearestWay(x, z, street[2]);
-    Object.assign(eye, { x: way.x, z: way.z, y: Math.max(0, lie.high(way.x, way.z)) + Number(query.get('up') ?? 4.2), heading: way.heading, down: -3, lens: 52 });
+    Object.assign(eye, { x: way.x, z: way.z, y: Math.max(0, lie.high(way.x, way.z)) + Number(query.get('up') ?? 2.7), heading: way.heading, down: -3, lens: 52 });
   } else if (v === 'yard') { const [x, z] = metresFrom(place, [yard[0], yard[1]]); around(x, z, yard[2], yard[3], yard[4], 32); } else if (v === 'high') around(0, 0, 6800, hill[3], 50, 30); else { const [x, z] = metresFrom(place, [hill[0], hill[1]]); around(x, z, hill[2], hill[3], hill[4], 32); }
 }
 const all = new Matrix4(), zero = { x: 0, y: 0, z: 0 };

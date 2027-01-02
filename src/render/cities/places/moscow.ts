@@ -36,7 +36,7 @@ export default place({
     { name: 'works', share: 0.8, where: [0.15, 0.75], on: { flat: 0.05 }, ground: '#9a9384', streets: estate({ long: 88, deep: 54, way: 11, lawn: '#a09a88', lawnFloor: 'earth', askew: 0.4 }), mix: [of(hall, 1, { w: [56, 78], d: [28, 42], roof: ['saw', 'gable'], of: ['brick', 'concrete'], stack: [0, 0, 60] })], plants: [birch], green: 14, things: [lamp], each: 44 },
     { name: 'park', share: 1, where: [0, 1], ground: '#7f9052', streets: green({ colour: '#7f9155', trees: 130, paths: 4 }), mix: [of(tenement, 1)], plants: [lime, birch, spruce], green: 110, things: [lamp, walkers], each: 40 },
   ],
-  known: [{ quarter: 'old', at: [37.6175, 55.7560], round: 1500 }, { quarter: 'park', at: [37.5600, 55.7080], round: 900 }, { quarter: 'park', at: [37.6000, 55.7270], round: 520 }, { quarter: 'avenue', at: [37.5800, 55.7100], round: 900 }, { quarter: 'avenue', at: [37.5550, 55.7450], round: 800 }, { quarter: 'works', at: [37.6950, 55.7450], round: 800 }],
+  known: [{ quarter: 'seventeen', at: [37.5050, 55.6900], round: 900 }, { quarter: 'old', at: [37.6175, 55.7560], round: 1500 }, { quarter: 'park', at: [37.5600, 55.7080], round: 900 }, { quarter: 'park', at: [37.6000, 55.7270], round: 520 }, { quarter: 'avenue', at: [37.5800, 55.7100], round: 900 }, { quarter: 'avenue', at: [37.5550, 55.7450], round: 800 }, { quarter: 'works', at: [37.6950, 55.7450], round: 800 }],
   wood: mixedwood,
   work: { estate: of(p44, 1, { sections: 3, w: 78, storeys: 12 }), kitchen: of(stalinhouse, 1, { w: 36, storeys: 2, roof: 'sheet' }), school: of(stalinhouse, 1, { w: 54, storeys: 4 }) },
   sketch: {
