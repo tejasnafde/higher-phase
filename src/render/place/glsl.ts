@@ -52,11 +52,12 @@ export const PLACE = /* glsl */ `
 uniform sampler2D uKinds;
 uniform sampler2D uFacts;
 uniform sampler2D uHigh;
-uniform sampler2D uClear;
+uniform sampler2D uClear;   // where no house may stand; and where a town has grown round what was built
 uniform vec4 uSheet;     // metres it goes past the corner, west and north; its sides
 ${STREETS}
 vec2 onSheet(vec2 p) { return (p + uSheet.xy) / uSheet.zw; }
 float highAt(vec2 p) { return textureLod(uHigh, p / uGrid.xy, 0.0).r * STEEP; }
+float grownAt(vec2 p) { return textureLod(uClear, p / uGrid.xy, 0.0).g; }
 // How ragged an edge is: a share to add to what a point is.
 float ragged(vec2 p) { vec4 n = texture(uNoise, p / 1450.0), m = texture(uNoise, p / 390.0 + 0.2); return (n.g - 0.5) * 0.3 + (m.g - 0.5) * 0.2; }
 `;
@@ -78,8 +79,8 @@ uniform sampler2D uCore;   // metres to the middle of the nearest quarter, as a 
 int pieceOf(ivec2 c, out int turns) {
   vec2 mid = fromStreets((vec2(c) + 0.5) * ${f(PIECE)});
   // A town frays out: its last blocks are thin and green, whatever the count of their quarter says.
-  float fray = mix(0.28, 1.0, smoothstep(0.50, 0.92, textureLod(uKinds, onSheet(mid), 0.0).r));
-  return pieceFor(c, mid, textureLod(uFacts, onSheet(mid), 0.0).b * fray, textureLod(uCore, mid / uGrid.xy, 0.0).r * 20000.0, turns);
+  float grown = grownAt(mid), fray = mix(0.28, 1.0, smoothstep(0.50, 0.92, textureLod(uKinds, onSheet(mid), 0.0).r));
+  return pieceFor(c, mid, max(textureLod(uFacts, onSheet(mid), 0.0).b * fray, grown * 110.0), textureLod(uCore, mid / uGrid.xy, 0.0).r * 20000.0, turns);
 }
 #endif
 `;

@@ -17,7 +17,7 @@ import { Layout } from './stands';
 import { mainStreets, STREETS } from './streets';
 import { levelled, outsideOf, type Yard } from './yards';
 import { Smoke } from './smoke';
-import { shapeOf } from './stock';
+import { HOME_KIND, shapeOf } from './stock';
 import { CORNERS, FACES, townMaterial } from './town';
 import { Trees } from './trees';
 import { BUS, RAIL, ROAD, Traffic, Ways, type Way } from './ways';
@@ -123,7 +123,7 @@ export class One {
     const kinds = smooth(new DataTexture(sheet.kinds, sheet.cols, sheet.rows, RGBAFormat, UnsignedByteType), true), facts = smooth(new DataTexture(halves(sheet.facts), sheet.cols, sheet.rows, RGBAFormat, HalfFloatType), true);
     this.heights = sheet.heights;
     const high = this.highs = smooth(new DataTexture(halves(sheet.heights), ground.cols, ground.rows, RedFormat, HalfFloatType), false);
-    this.clear = smooth(new DataTexture(new Uint8Array(ground.cols * ground.rows * 16), ground.cols * 4, ground.rows * 4, RedFormat, UnsignedByteType), false);
+    this.clear = smooth(new DataTexture(new Uint8Array(ground.cols * ground.rows * 32), ground.cols * 4, ground.rows * 4, RGFormat, UnsignedByteType), false);
     this.clear.unpackAlignment = 1;
     this.whose = new DataTexture(new Uint8Array(ground.cols * ground.rows * 2).fill(255), ground.cols, ground.rows, RGFormat, UnsignedByteType);
     this.whose.unpackAlignment = 1;
@@ -172,7 +172,11 @@ export class One {
     for (const q of quarters) { const m = middleOf(rows, q.east, q.north); uq[q.q]!.set(m.x, m.z, this.overMark(q.q), 1); }
     this.nearest();
     const items = this.layout.items(quarters, state.works(name), plots, sites);
-    const yards = items.map((i): Yard => { const { wide: w, deep: d } = shapeOf(i.kind), turned = Math.abs(Math.sin((i.turn * Math.PI) / 180)), a = ((w * (1 - turned) + d * turned) * i.size) / 2, b = ((d * (1 - turned) + w * turned) * i.size) / 2; return { x0: i.x - a, z0: i.z - b, x1: i.x + a, z1: i.z + b }; });
+    const yards = items.flatMap((i): Yard[] => shapeOf(i.kind).yards.map((y) => {
+      // Turned by less than a quarter it takes the square it lies in.
+      const a = (i.turn * Math.PI) / 180, c = Math.cos(a) * i.size, s = Math.sin(a) * i.size, x = (y.x0 + y.x1) / 2, z = (y.z0 + y.z1) / 2, w = ((y.x1 - y.x0) * (i.size - Math.abs(s)) + (y.z1 - y.z0) * Math.abs(s)) / 2, d = ((y.z1 - y.z0) * (i.size - Math.abs(s)) + (y.x1 - y.x0) * Math.abs(s)) / 2, mx = i.x + x * c - z * s, mz = i.z + x * s + z * c;
+      return { x0: mx - w, z0: mz - d, x1: mx + w, z1: mz + d };
+    }));
     this.settle(yards);
     this.works.show(items);
     this.smoke.show(items);
@@ -185,9 +189,10 @@ export class One {
     // No house stands where something was built, nor on a way.
     const data = this.clear.image.data as Uint8Array, wide = this.ground.cols * 4, step = CELL_METRES / 4;
     data.fill(0);
-    const block = (x0: number, z0: number, x1: number, z1: number): void => { for (let j = Math.max(0, Math.floor(z0 / step)); j < Math.min(rows * 4, Math.ceil(z1 / step)); j += 1) data.fill(255, j * wide + Math.max(0, Math.floor(x0 / step)), j * wide + Math.min(wide, Math.ceil(x1 / step))); };
+    const block = (x0: number, z0: number, x1: number, z1: number, what = 0): void => { for (let j = Math.max(0, Math.floor(z0 / step)); j < Math.min(rows * 4, Math.ceil(z1 / step)); j += 1) for (let i = Math.max(0, Math.floor(x0 / step)); i < Math.min(wide, Math.ceil(x1 / step)); i += 1) data[(j * wide + i) * 2 + what] = 255; };
     for (const y of yards) block(y.x0 + 20, y.z0 + 20, y.x1 - 20, y.z1 - 20);
-    for (const p of plots) { const c = cornerOf(rows, p.east, p.north, p.deep); block(c.x, c.z, c.x + p.wide * CELL_METRES, c.z + p.deep * CELL_METRES); }
+    // Where a site has several yards the town goes on between them, and where there was none it grows there once they stand.
+    for (const p of plots) if (p.kind <= HOME_KIND) { const c = cornerOf(rows, p.east, p.north, p.deep), several = shapeOf(p.kind).yards.length > 1; if (!several || p.standing) block(c.x, c.z, c.x + p.wide * CELL_METRES, c.z + p.deep * CELL_METRES, several ? 1 : 0); }
     for (const w of laid) if (w.kind !== BUS) for (let i = 0; i + 1 < w.line.length; i += 1) { const a = w.line[i]!, b = w.line[i + 1]!, n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 40); for (let k = 0; k <= n; k += 1) { const x = a.x + ((b.x - a.x) * k) / n, z = a.z + ((b.z - a.z) * k) / n; block(x - 8, z - 8, x + 8, z + 8); } }
     this.clear.needsUpdate = true;
     this.hand.look();

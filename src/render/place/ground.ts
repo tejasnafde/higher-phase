@@ -74,9 +74,10 @@ void main() {
   kind.rgb += ((n.g - 0.5) * 0.42 + (texture(uNoise, q / 610.0).g - 0.5) * 0.24) * clamp(1.5 - px / 160.0, 0.0, 1.0) * step(0.03, b.kind.rgb);
 #ifdef PLACED
   float rag = ragged(p) * clamp(1.5 - px / 90.0, 0.0, 1.0);
-  kind = mix(kind, own + rag * vec4(0.8, 1.0, 1.0, 0.7), known);
+  float grown = grownAt(p);
+  kind = mix(kind, vec4(max(own.r, grown), own.gba) + rag * vec4(0.8, 1.0, 1.0, 0.7), known);
   light = mix(light, mix(0.16, 1.0, pow(min(fact.a, 1.5), 1.7) * 0.97 + 0.03), known);
-  crowd = mix(crowd, fact.b, known);
+  crowd = mix(crowd, max(fact.b, grown * 110.0), known);
 #endif
   c = landAt(p, q, kind, crowd, n, px);
 #ifdef PLACED
