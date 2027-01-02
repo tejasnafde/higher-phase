@@ -246,7 +246,7 @@
    "https://en.wikipedia.org/wiki/Quonset_hut",
    "https://en.wikipedia.org/wiki/Juneau,_Alaska"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "british-columbia",
@@ -757,7 +757,7 @@
    "https://en.wikipedia.org/wiki/Exchange_District",
    "https://en.wikipedia.org/wiki/Grain_elevator"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "mackenzie-arctic",
@@ -1231,7 +1231,7 @@
    "https://www.wikidata.org/wiki/Q2038090",
    "https://en.wikipedia.org/wiki/Blok_P"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "hudson-shield",
@@ -1465,7 +1465,7 @@
    "https://en.wikipedia.org/wiki/Chisasibi",
    "https://en.wikipedia.org/wiki/Oujé-Bougoumou"
   ],
-  "sure": "middling"
+  "sure": "low"
  },
  {
   "id": "southern-ontario",
@@ -1722,7 +1722,9 @@
    "https://www.wikidata.org/wiki/Q1093941",
    "https://www.wikidata.org/wiki/Q1589289",
    "https://www.wikidata.org/wiki/Q649250",
-   "https://www.wikidata.org/wiki/Q4999205"
+   "https://www.wikidata.org/wiki/Q4999205",
+   "https://en.wikipedia.org/wiki/Bay-and-gable",
+   "https://en.wikipedia.org/wiki/Ontario_Cottage"
   ],
   "sure": "high"
  },
@@ -1994,9 +1996,12 @@
    "https://www.wikidata.org/wiki/Q864789",
    "https://www.wikidata.org/wiki/Q887686",
    "https://www.wikidata.org/wiki/Q1946396",
-   "https://www.wikidata.org/wiki/Q2466817"
+   "https://www.wikidata.org/wiki/Q2466817",
+   "https://en.wikipedia.org/wiki/Arvida",
+   "https://en.wikipedia.org/wiki/Duplex_(building)",
+   "https://en.wikipedia.org/wiki/Old_Quebec"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "atlantic-canada",
@@ -2248,7 +2253,9 @@
    "https://www.wikidata.org/wiki/Q1627589",
    "https://www.wikidata.org/wiki/Q1725585",
    "https://www.wikidata.org/wiki/Q189113",
-   "https://www.wikidata.org/wiki/Q23009312"
+   "https://www.wikidata.org/wiki/Q23009312",
+   "https://en.wikipedia.org/wiki/Lunenburg,_Nova_Scotia",
+   "https://en.wikipedia.org/wiki/Saltbox_house"
   ],
   "sure": "high"
  },
@@ -2821,9 +2828,11 @@
    "https://www.wikidata.org/wiki/Q178114",
    "https://www.wikidata.org/wiki/Q463179",
    "https://www.wikidata.org/wiki/Q5046232",
-   "https://www.wikidata.org/wiki/Q1070563"
+   "https://www.wikidata.org/wiki/Q1070563",
+   "https://en.wikipedia.org/wiki/Formstone",
+   "https://en.wikipedia.org/wiki/American_Foursquare"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "appalachia-ohio",
@@ -3378,7 +3387,9 @@
    "https://www.wikidata.org/wiki/Q4800088",
    "https://www.wikidata.org/wiki/Q756193",
    "https://www.wikidata.org/wiki/Q5558969",
-   "https://www.wikidata.org/wiki/Q77240068"
+   "https://www.wikidata.org/wiki/Q77240068",
+   "https://en.wikipedia.org/wiki/Charleston_single_house",
+   "https://en.wikipedia.org/wiki/Mill_town"
   ],
   "sure": "high"
  },
@@ -3639,7 +3650,9 @@
    "https://www.wikidata.org/wiki/Q2164354",
    "https://www.wikidata.org/wiki/Q116618411",
    "https://www.wikidata.org/wiki/Q2302271",
-   "https://www.wikidata.org/wiki/Q6398132"
+   "https://www.wikidata.org/wiki/Q6398132",
+   "https://en.wikipedia.org/wiki/Conch_house",
+   "https://en.wikipedia.org/wiki/Florida_cracker_architecture"
   ],
   "sure": "high"
  },
@@ -4786,7 +4799,7 @@
    "https://www.wikidata.org/wiki/Q1073144",
    "https://en.wikipedia.org/wiki/Butte,_Montana"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "southern-plains",
@@ -5075,9 +5088,11 @@
    "https://www.wikidata.org/wiki/Q254602",
    "https://www.wikidata.org/wiki/Q1369399",
    "https://www.wikidata.org/wiki/Q6906842",
-   "https://www.wikidata.org/wiki/Q5579338"
+   "https://www.wikidata.org/wiki/Q5579338",
+   "https://en.wikipedia.org/wiki/Ranch-style_house",
+   "https://en.wikipedia.org/wiki/Flint_Hills"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "east-texas",
@@ -5381,7 +5396,7 @@
    "https://www.wikidata.org/wiki/Q1640210",
    "https://en.wikipedia.org/wiki/Texas_Germans"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "colorado-basin",
@@ -5993,7 +6008,9 @@
    "https://www.wikidata.org/wiki/Q4416302",
    "https://www.wikidata.org/wiki/Q1196348",
    "https://www.wikidata.org/wiki/Q37319",
-   "https://www.wikidata.org/wiki/Q329266"
+   "https://www.wikidata.org/wiki/Q329266",
+   "https://en.wikipedia.org/wiki/American_Craftsman",
+   "https://en.wikipedia.org/wiki/Astoria,_Oregon"
   ],
   "sure": "high"
  },
@@ -6306,7 +6323,7 @@
    "https://en.wikipedia.org/wiki/San_Francisco",
    "https://en.wikipedia.org/wiki/Painted_ladies"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "southern-california",
@@ -6801,9 +6818,11 @@
    "https://www.wikidata.org/wiki/Q188698",
    "https://www.wikidata.org/wiki/Q7071561",
    "https://www.wikidata.org/wiki/Q423525",
-   "https://www.wikidata.org/wiki/Q1290002"
+   "https://www.wikidata.org/wiki/Q1290002",
+   "https://en.wikipedia.org/wiki/Hawaiian_architecture",
+   "https://en.wikipedia.org/wiki/Hilo,_Hawaii"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "north-atlantic-isles",
@@ -7090,7 +7109,7 @@
    "https://en.wikipedia.org/wiki/Architecture_of_Iceland",
    "https://en.wikipedia.org/wiki/Tórshavn"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "atlantic-isles",
@@ -7373,7 +7392,7 @@
    "https://www.wikidata.org/wiki/Q752123",
    "https://en.wikipedia.org/wiki/San_Cristóbal_de_La_Laguna"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "ireland",
@@ -7652,7 +7671,7 @@
    "https://www.wikidata.org/wiki/Q1034624",
    "https://en.wikipedia.org/wiki/Georgian_Dublin"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "northern-britain",
@@ -8591,7 +8610,7 @@
    "https://www.wikidata.org/wiki/Q2319878",
    "https://en.wikipedia.org/wiki/Barbican_Estate"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "fjord-norway",
@@ -10739,7 +10758,7 @@
    "https://www.wikidata.org/wiki/Q382628",
    "https://en.wikipedia.org/wiki/Espelette"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "eastern-france",
@@ -11026,7 +11045,7 @@
    "https://www.wikidata.org/wiki/Q1284848",
    "https://en.wikipedia.org/wiki/Place_Stanislas"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "rhone-provence",
@@ -11337,7 +11356,7 @@
    "https://en.wikipedia.org/wiki/Canut",
    "https://en.wikipedia.org/wiki/Gordes"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "north-german-plain",
@@ -14396,10 +14415,11 @@
    "https://www.wikidata.org/wiki/Q207945",
    "https://www.wikidata.org/wiki/Q1289417",
    "https://en.wikipedia.org/wiki/Romanian_architecture",
+   "https://en.wikipedia.org/wiki/Koprivshtitsa",
    "https://en.wikipedia.org/wiki/Bunești,_Brașov",
    "https://en.wikipedia.org/wiki/Plovdiv"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "sava-adriatic",
@@ -14704,7 +14724,7 @@
    "https://en.wikipedia.org/wiki/Split,_Croatia",
    "https://en.wikipedia.org/wiki/Sarajevo"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "morava-vardar",
@@ -15011,7 +15031,8 @@
    "https://www.wikidata.org/wiki/Q1288526",
    "https://www.wikidata.org/wiki/Q171080",
    "https://en.wikipedia.org/wiki/Gjirokastër",
-   "https://en.wikipedia.org/wiki/Kaluđerica"
+   "https://en.wikipedia.org/wiki/Kaluđerica",
+   "https://en.wikipedia.org/wiki/New_Belgrade"
   ],
   "sure": "middling"
  },
@@ -15296,7 +15317,9 @@
    "https://www.wikidata.org/wiki/Q182873",
    "https://www.wikidata.org/wiki/Q1357713",
    "https://www.wikidata.org/wiki/Q1258082",
-   "https://www.wikidata.org/wiki/Q129296"
+   "https://www.wikidata.org/wiki/Q129296",
+   "https://en.wikipedia.org/wiki/Modern_architecture_in_Athens",
+   "https://en.wikipedia.org/wiki/Zagori"
   ],
   "sure": "high"
  },
@@ -15597,7 +15620,10 @@
    "https://www.wikidata.org/wiki/Q1478414",
    "https://www.wikidata.org/wiki/Q16902146",
    "https://www.wikidata.org/wiki/Q84709324",
-   "https://www.wikidata.org/wiki/Q1257207"
+   "https://www.wikidata.org/wiki/Q1257207",
+   "https://en.wikipedia.org/wiki/Casa_di_ringhiera",
+   "https://en.wikipedia.org/wiki/Cascina_a_corte",
+   "https://en.wikipedia.org/wiki/Porticoes_of_Bologna"
   ],
   "sure": "high"
  },
@@ -15890,9 +15916,11 @@
    "https://www.wikidata.org/wiki/Q678110",
    "https://www.wikidata.org/wiki/Q39054",
    "https://www.wikidata.org/wiki/Q91413",
-   "https://www.wikidata.org/wiki/Q253241"
+   "https://www.wikidata.org/wiki/Q253241",
+   "https://en.wikipedia.org/wiki/Garbatella",
+   "https://en.wikipedia.org/wiki/Orgosolo"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "southern-italy",
@@ -15998,7 +16026,7 @@
     },
     "builds": [
      {
-      "what": "Sassi house: half cave, half built of pale tufa blocks, one front of a vault with a door and small window, its roof the lane of the next above; emptied by law in the 1950s, lived in again since 1986.",
+      "what": "Sassi house: half cave, half built of pale soft limestone blocks (called tufo there), one front of a vault with a door and small window, its roof the lane of the next above; emptied by law in the 1950s, lived in again since 1986.",
       "share": 44,
       "where": "core"
      },
@@ -16186,7 +16214,10 @@
    "https://www.wikidata.org/wiki/Q636774",
    "https://www.wikidata.org/wiki/Q1478407",
    "https://www.wikidata.org/wiki/Q51812",
-   "https://www.wikidata.org/wiki/Q613619"
+   "https://www.wikidata.org/wiki/Q613619",
+   "https://en.wikipedia.org/wiki/Sassi_di_Matera",
+   "https://en.wikipedia.org/wiki/Trullo",
+   "https://en.wikipedia.org/wiki/Scampia"
   ],
   "sure": "high"
  },
@@ -16483,9 +16514,11 @@
    "https://www.wikidata.org/wiki/Q810684",
    "https://www.wikidata.org/wiki/Q732115",
    "https://www.wikidata.org/wiki/Q3043523",
-   "https://www.wikidata.org/wiki/Q657937"
+   "https://www.wikidata.org/wiki/Q657937",
+   "https://en.wikipedia.org/wiki/Eixample",
+   "https://en.wikipedia.org/wiki/Albarracín"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "duero-tagus",
@@ -16779,7 +16812,9 @@
    "https://www.wikidata.org/wiki/Q205136",
    "https://www.wikidata.org/wiki/Q1326589",
    "https://www.wikidata.org/wiki/Q3995702",
-   "https://www.wikidata.org/wiki/Q503109"
+   "https://www.wikidata.org/wiki/Q503109",
+   "https://en.wikipedia.org/wiki/Corrala",
+   "https://en.wikipedia.org/wiki/Hórreo"
   ],
   "sure": "high"
  },
@@ -17070,9 +17105,11 @@
    "https://www.wikidata.org/wiki/Q3087671",
    "https://www.wikidata.org/wiki/Q956018",
    "https://www.wikidata.org/wiki/Q690347",
-   "https://www.wikidata.org/wiki/Q3067560"
+   "https://www.wikidata.org/wiki/Q3067560",
+   "https://en.wikipedia.org/wiki/Setenil_de_las_Bodegas",
+   "https://en.wikipedia.org/wiki/El_Ejido"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "portugal",
@@ -17360,7 +17397,10 @@
    "https://www.wikidata.org/wiki/Q18642",
    "https://www.wikidata.org/wiki/Q1892495",
    "https://www.wikidata.org/wiki/Q272781",
-   "https://www.wikidata.org/wiki/Q2103673"
+   "https://www.wikidata.org/wiki/Q2103673",
+   "https://en.wikipedia.org/wiki/Pombaline_style",
+   "https://en.wikipedia.org/wiki/Monsanto_(Idanha-a-Nova)",
+   "https://en.wikipedia.org/wiki/Olhão"
   ],
   "sure": "high"
  },
@@ -17656,7 +17696,7 @@
    "https://en.wikipedia.org/wiki/Kizhi_Pogost",
    "https://en.wikipedia.org/wiki/Vorkuta"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "neva-ilmen",
@@ -17971,7 +18011,7 @@
    "https://www.wikidata.org/wiki/Q2097034",
    "https://en.wikipedia.org/wiki/Veliky_Novgorod"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "moscow-oka",
@@ -18595,7 +18635,7 @@
    "https://en.wikipedia.org/wiki/Constructivist_architecture",
    "https://en.wikipedia.org/wiki/Nizhny_Novgorod"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "central-black-earth",
@@ -19192,7 +19232,7 @@
    "https://en.wikipedia.org/wiki/Kazan",
    "https://en.wikipedia.org/wiki/Samara"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "lower-volga",
@@ -19488,7 +19528,7 @@
    "https://en.wikipedia.org/wiki/Volgograd",
    "https://en.wikipedia.org/wiki/Astrakhan"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "don-kuban",
@@ -19746,7 +19786,7 @@
    "https://en.wikipedia.org/wiki/Starocherkasskaya",
    "https://en.wikipedia.org/wiki/Krasnodar"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "north-caucasus",
@@ -20037,9 +20077,11 @@
    "https://www.wikidata.org/wiki/Q4113888",
    "https://www.wikidata.org/wiki/Q4155035",
    "https://www.wikidata.org/wiki/Q117578",
-   "https://www.wikidata.org/wiki/Q24937778"
+   "https://www.wikidata.org/wiki/Q24937778",
+   "https://en.wikipedia.org/wiki/Kubachi",
+   "https://en.wikipedia.org/wiki/Derbent"
   ],
-  "sure": "middling"
+  "sure": "low"
  },
  {
   "id": "urals",
@@ -20351,9 +20393,11 @@
    "https://www.wikidata.org/wiki/Q4343335",
    "https://www.wikidata.org/wiki/Q1884500",
    "https://www.wikidata.org/wiki/Q4467018",
-   "https://www.wikidata.org/wiki/Q2607150"
+   "https://www.wikidata.org/wiki/Q2607150",
+   "https://en.wikipedia.org/wiki/Yekaterinburg",
+   "https://en.wikipedia.org/wiki/Magnitogorsk"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "lower-ob-taymyr",
@@ -20639,9 +20683,11 @@
    "https://www.wikidata.org/wiki/Q598755",
    "https://www.wikidata.org/wiki/Q277576",
    "https://www.wikidata.org/wiki/Q1636570",
-   "https://www.wikidata.org/wiki/Q6329"
+   "https://www.wikidata.org/wiki/Q6329",
+   "https://en.wikipedia.org/wiki/Norilsk",
+   "https://en.wikipedia.org/wiki/Chum_(tent)"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "west-siberia",
@@ -20936,9 +20982,11 @@
    "https://www.wikidata.org/wiki/Q83627",
    "https://www.wikidata.org/wiki/Q217109",
    "https://www.wikidata.org/wiki/Q2437225",
-   "https://www.wikidata.org/wiki/Q4244866"
+   "https://www.wikidata.org/wiki/Q4244866",
+   "https://en.wikipedia.org/wiki/Tomsk",
+   "https://en.wikipedia.org/wiki/Novosibirsk"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "upper-yenisei",
@@ -21222,9 +21270,11 @@
    "https://www.wikidata.org/wiki/Q474551",
    "https://www.wikidata.org/wiki/Q4229832",
    "https://www.wikidata.org/wiki/Q4507615",
-   "https://www.wikidata.org/wiki/Q4405749"
+   "https://www.wikidata.org/wiki/Q4405749",
+   "https://en.wikipedia.org/wiki/Krasnoyarsk",
+   "https://en.wikipedia.org/wiki/Kyzyl"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "angara-baikal",
@@ -21516,9 +21566,11 @@
    "https://www.wikidata.org/wiki/Q1965517",
    "https://www.wikidata.org/wiki/Q163706",
    "https://www.wikidata.org/wiki/Q2467422",
-   "https://www.wikidata.org/wiki/Q2957595"
+   "https://www.wikidata.org/wiki/Q2957595",
+   "https://en.wikipedia.org/wiki/Irkutsk",
+   "https://en.wikipedia.org/wiki/Ulan-Ude"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "lena-yakutia",
@@ -21786,9 +21838,11 @@
    "https://www.wikidata.org/wiki/Q24457233",
    "https://www.wikidata.org/wiki/Q4201593",
    "https://www.wikidata.org/wiki/Q133057",
-   "https://www.wikidata.org/wiki/Q21921460"
+   "https://www.wikidata.org/wiki/Q21921460",
+   "https://en.wikipedia.org/wiki/Yakutsk",
+   "https://en.wikipedia.org/wiki/Mirny,_Sakha_Republic"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "amur",
@@ -22079,9 +22133,11 @@
    "https://www.wikidata.org/wiki/Q996167",
    "https://www.wikidata.org/wiki/Q4112949",
    "https://www.wikidata.org/wiki/Q110259647",
-   "https://www.wikidata.org/wiki/Q3739749"
+   "https://www.wikidata.org/wiki/Q3739749",
+   "https://en.wikipedia.org/wiki/Vladivostok",
+   "https://en.wikipedia.org/wiki/Komsomolsk-on-Amur"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "bering-okhotsk",
@@ -22318,9 +22374,11 @@
    "https://www.wikidata.org/wiki/Q1635369",
    "https://www.wikidata.org/wiki/Q1235610",
    "https://www.wikidata.org/wiki/Q1098482",
-   "https://www.wikidata.org/wiki/Q650495"
+   "https://www.wikidata.org/wiki/Q650495",
+   "https://en.wikipedia.org/wiki/Anadyr_(town)",
+   "https://en.wikipedia.org/wiki/Petropavlovsk-Kamchatsky"
   ],
-  "sure": "middling"
+  "sure": "low"
  },
  {
   "id": "belarus",
@@ -22613,9 +22671,11 @@
    "https://www.wikidata.org/wiki/Q11710682",
    "https://www.wikidata.org/wiki/Q209643",
    "https://www.wikidata.org/wiki/Q719422",
-   "https://www.wikidata.org/wiki/Q2465016"
+   "https://www.wikidata.org/wiki/Q2465016",
+   "https://en.wikipedia.org/wiki/Minsk",
+   "https://en.wikipedia.org/wiki/Agro-town"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "western-ukraine",
@@ -22905,9 +22965,12 @@
    "https://www.wikidata.org/wiki/Q1551183",
    "https://www.wikidata.org/wiki/Q1595364",
    "https://www.wikidata.org/wiki/Q627508",
-   "https://www.wikidata.org/wiki/Q1992190"
+   "https://www.wikidata.org/wiki/Q1992190",
+   "https://en.wikipedia.org/wiki/Lviv",
+   "https://en.wikipedia.org/wiki/Hutsuls",
+   "https://en.wikipedia.org/wiki/Wooden_Tserkvas_of_the_Carpathian_Region_in_Poland_and_Ukraine"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "middle-dnieper",
@@ -23220,9 +23283,11 @@
    "https://www.wikidata.org/wiki/Q4406243",
    "https://www.wikidata.org/wiki/Q1506085",
    "https://www.wikidata.org/wiki/Q1165571",
-   "https://www.wikidata.org/wiki/Q902605"
+   "https://www.wikidata.org/wiki/Q902605",
+   "https://en.wikipedia.org/wiki/Kyiv",
+   "https://en.wikipedia.org/wiki/Khata"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "donets-dnieper-bend",
@@ -23535,7 +23600,10 @@
    "https://www.wikidata.org/wiki/Q1472360",
    "https://www.wikidata.org/wiki/Q4343077",
    "https://www.wikidata.org/wiki/Q4409143",
-   "https://www.wikidata.org/wiki/Q914907"
+   "https://www.wikidata.org/wiki/Q914907",
+   "https://en.wikipedia.org/wiki/Kharkiv",
+   "https://en.wikipedia.org/wiki/Saltivka",
+   "https://en.wikipedia.org/wiki/Kryvyi_Rih"
   ],
   "sure": "middling"
  },
@@ -23830,7 +23898,10 @@
    "https://www.wikidata.org/wiki/Q743881",
    "https://www.wikidata.org/wiki/Q2374273",
    "https://www.wikidata.org/wiki/Q12738387",
-   "https://www.wikidata.org/wiki/Q7599046"
+   "https://www.wikidata.org/wiki/Q7599046",
+   "https://en.wikipedia.org/wiki/Odesa",
+   "https://en.wikipedia.org/wiki/Vylkove",
+   "https://en.wikipedia.org/wiki/Chișinău"
   ],
   "sure": "middling"
  },
@@ -24145,9 +24216,13 @@
    "https://www.wikidata.org/wiki/Q842822",
    "https://www.wikidata.org/wiki/Q43928",
    "https://www.wikidata.org/wiki/Q554947",
-   "https://www.wikidata.org/wiki/Q1511206"
+   "https://www.wikidata.org/wiki/Q1511206",
+   "https://en.wikipedia.org/wiki/Tbilisi",
+   "https://en.wikipedia.org/wiki/Yerevan",
+   "https://en.wikipedia.org/wiki/Baku",
+   "https://en.wikipedia.org/wiki/Ushguli"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "caspian-kazakhstan",
@@ -24424,9 +24499,11 @@
    "https://www.wikidata.org/wiki/Q25490231",
    "https://www.wikidata.org/wiki/Q1077937",
    "https://www.wikidata.org/wiki/Q1734853",
-   "https://www.wikidata.org/wiki/Q16431861"
+   "https://www.wikidata.org/wiki/Q16431861",
+   "https://en.wikipedia.org/wiki/Aktau",
+   "https://en.wikipedia.org/wiki/Zhanaozen"
   ],
-  "sure": "middling"
+  "sure": "low"
  },
  {
   "id": "kazakh-steppe",
@@ -24718,9 +24795,12 @@
    "https://www.wikidata.org/wiki/Q113675887",
    "https://www.wikidata.org/wiki/Q4099294",
    "https://www.wikidata.org/wiki/Q955521",
-   "https://www.wikidata.org/wiki/Q764289"
+   "https://www.wikidata.org/wiki/Q764289",
+   "https://en.wikipedia.org/wiki/Astana",
+   "https://en.wikipedia.org/wiki/Karaganda",
+   "https://en.wikipedia.org/wiki/Virgin_Lands_campaign"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "zhetysu-syr-darya",
@@ -25018,9 +25098,11 @@
    "https://www.wikidata.org/wiki/Q864796",
    "https://www.wikidata.org/wiki/Q2231598",
    "https://www.wikidata.org/wiki/Q2580456",
-   "https://www.wikidata.org/wiki/Q956911"
+   "https://www.wikidata.org/wiki/Q956911",
+   "https://en.wikipedia.org/wiki/Almaty",
+   "https://en.wikipedia.org/wiki/Shymkent"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "karakum-khorezm",
@@ -25297,9 +25379,11 @@
    "https://www.wikidata.org/wiki/Q4273784",
    "https://www.wikidata.org/wiki/Q70458",
    "https://www.wikidata.org/wiki/Q2564552",
-   "https://www.wikidata.org/wiki/Q792827"
+   "https://www.wikidata.org/wiki/Q792827",
+   "https://en.wikipedia.org/wiki/Khiva",
+   "https://en.wikipedia.org/wiki/Ashgabat"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "zeravshan-tashkent",
@@ -25592,9 +25676,12 @@
    "https://www.wikidata.org/wiki/Q4069358",
    "https://www.wikidata.org/wiki/Q13409233",
    "https://www.wikidata.org/wiki/Q12902647",
-   "https://www.wikidata.org/wiki/Q868874"
+   "https://www.wikidata.org/wiki/Q868874",
+   "https://en.wikipedia.org/wiki/Tashkent",
+   "https://en.wikipedia.org/wiki/Bukhara",
+   "https://en.wikipedia.org/wiki/Mahalla"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "ferghana-pamir",
@@ -25899,9 +25986,11 @@
    "https://www.wikidata.org/wiki/Q913334",
    "https://www.wikidata.org/wiki/Q1973845",
    "https://www.wikidata.org/wiki/Q97999750",
-   "https://www.wikidata.org/wiki/Q41413"
+   "https://www.wikidata.org/wiki/Q41413",
+   "https://en.wikipedia.org/wiki/Osh",
+   "https://en.wikipedia.org/wiki/Dushanbe"
   ],
-  "sure": "high"
+  "sure": "low"
  },
  {
   "id": "beijing-hebei",
@@ -26212,7 +26301,9 @@
    "https://www.wikidata.org/wiki/Q798826",
    "https://www.wikidata.org/wiki/Q133525",
    "https://www.wikidata.org/wiki/Q754321",
-   "https://www.wikidata.org/wiki/Q941575"
+   "https://www.wikidata.org/wiki/Q941575",
+   "https://en.wikipedia.org/wiki/Siheyuan",
+   "https://en.wikipedia.org/wiki/Hutong"
   ],
   "sure": "high"
  },
@@ -26486,7 +26577,9 @@
    "https://www.wikidata.org/wiki/Q7267658",
    "https://www.wikidata.org/wiki/Q602973",
    "https://www.wikidata.org/wiki/Q120314",
-   "https://www.wikidata.org/wiki/Q14078319"
+   "https://www.wikidata.org/wiki/Q14078319",
+   "https://en.wikipedia.org/wiki/Yaodong",
+   "https://en.wikipedia.org/wiki/Pingyao"
   ],
   "sure": "high"
  },
@@ -26773,9 +26866,10 @@
    "https://www.wikidata.org/wiki/Q2942408",
    "https://www.wikidata.org/wiki/Q3269023",
    "https://www.wikidata.org/wiki/Q1937908",
-   "https://www.wikidata.org/wiki/Q497367"
+   "https://www.wikidata.org/wiki/Q497367",
+   "https://en.wikipedia.org/wiki/Qingdao"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "henan",
@@ -27054,9 +27148,11 @@
    "https://www.wikidata.org/wiki/Q232771",
    "https://www.wikidata.org/wiki/Q825310",
    "https://www.wikidata.org/wiki/Q2046262",
-   "https://www.wikidata.org/wiki/Q65245"
+   "https://www.wikidata.org/wiki/Q65245",
+   "https://en.wikipedia.org/wiki/Yaodong",
+   "https://en.wikipedia.org/wiki/Luoyang"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "yangtze-delta",
@@ -27361,7 +27457,9 @@
    "https://www.wikidata.org/wiki/Q1338405",
    "https://www.wikidata.org/wiki/Q3082765",
    "https://www.wikidata.org/wiki/Q1581102",
-   "https://www.wikidata.org/wiki/Q19849924"
+   "https://www.wikidata.org/wiki/Q19849924",
+   "https://en.wikipedia.org/wiki/Shikumen",
+   "https://en.wikipedia.org/wiki/Zhouzhuang"
   ],
   "sure": "high"
  },
@@ -27649,9 +27747,11 @@
    "https://www.wikidata.org/wiki/Q326249",
    "https://www.wikidata.org/wiki/Q1070226",
    "https://www.wikidata.org/wiki/Q716232",
-   "https://www.wikidata.org/wiki/Q948642"
+   "https://www.wikidata.org/wiki/Q948642",
+   "https://en.wikipedia.org/wiki/Wuzhen",
+   "https://en.wikipedia.org/wiki/Songyang_County"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "huai-plain",
@@ -27928,7 +28028,9 @@
    "https://www.wikidata.org/wiki/Q3397317",
    "https://www.wikidata.org/wiki/Q11152740",
    "https://www.wikidata.org/wiki/Q8044256",
-   "https://www.wikidata.org/wiki/Q31347"
+   "https://www.wikidata.org/wiki/Q31347",
+   "https://en.wikipedia.org/wiki/Hongcun",
+   "https://en.wikipedia.org/wiki/Hui_Style_architecture"
   ],
   "sure": "high"
  },
@@ -28177,9 +28279,10 @@
    "https://www.wikidata.org/wiki/Q4034",
    "https://www.wikidata.org/wiki/Q1208250",
    "https://www.wikidata.org/wiki/Q1359268",
-   "https://www.wikidata.org/wiki/Q8044448"
+   "https://www.wikidata.org/wiki/Q8044448",
+   "https://en.wikipedia.org/wiki/Wuhan"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "hunan",
@@ -28453,9 +28556,11 @@
    "https://www.wikidata.org/wiki/Q1195796",
    "https://www.wikidata.org/wiki/Q11127667",
    "https://www.wikidata.org/wiki/Q3861073",
-   "https://www.wikidata.org/wiki/Q11079720"
+   "https://www.wikidata.org/wiki/Q11079720",
+   "https://en.wikipedia.org/wiki/Fenghuang_County",
+   "https://en.wikipedia.org/wiki/Shaoshan"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "jiangxi",
@@ -28734,9 +28839,11 @@
    "https://www.wikidata.org/wiki/Q11177914",
    "https://www.wikidata.org/wiki/Q15448714",
    "https://www.wikidata.org/wiki/Q622616",
-   "https://www.wikidata.org/wiki/Q873358"
+   "https://www.wikidata.org/wiki/Q873358",
+   "https://en.wikipedia.org/wiki/Jingdezhen",
+   "https://en.wikipedia.org/wiki/Wuyuan_County,_Jiangxi"
   ],
-  "sure": "middling"
+  "sure": "low"
  },
  {
   "id": "fujian",
@@ -29027,7 +29134,10 @@
    "https://www.wikidata.org/wiki/Q718001",
    "https://www.wikidata.org/wiki/Q207692",
    "https://www.wikidata.org/wiki/Q17498598",
-   "https://www.wikidata.org/wiki/Q974546"
+   "https://www.wikidata.org/wiki/Q974546",
+   "https://en.wikipedia.org/wiki/Fujian_tulou",
+   "https://en.wikipedia.org/wiki/Tong_lau",
+   "https://en.wikipedia.org/wiki/Quanzhou"
   ],
   "sure": "high"
  },
@@ -29325,9 +29435,10 @@
    "https://www.wikidata.org/wiki/Q337631",
    "https://www.wikidata.org/wiki/Q706761",
    "https://www.wikidata.org/wiki/Q3847247",
-   "https://www.wikidata.org/wiki/Q101252426"
+   "https://www.wikidata.org/wiki/Q101252426",
+   "https://fr.wikipedia.org/wiki/Lanyu"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "pearl-delta",
@@ -29404,7 +29515,7 @@
       "where": "everywhere"
      },
      {
-      "what": "Urban-village house: 6 to 12 storeys, tile, rooms by the month, food stalls below, among them Baishizhou, now cleared; it housed about half the town.",
+      "what": "Urban-village house: 6 to 12 storeys, tile, rooms by the month, food stalls below, which have housed about half the town; the best known, Baishizhou, has been cleared.",
       "kind": "cn-row-house",
       "share": 30,
       "where": "middle"
@@ -29665,7 +29776,10 @@
    "https://www.wikidata.org/wiki/Q1551411",
    "https://www.wikidata.org/wiki/Q11177237",
    "https://www.wikidata.org/wiki/Q528079",
-   "https://www.wikidata.org/wiki/Q5090739"
+   "https://www.wikidata.org/wiki/Q5090739",
+   "https://en.wikipedia.org/wiki/Diaolou",
+   "https://en.wikipedia.org/wiki/Public_housing_in_Hong_Kong",
+   "https://en.wikipedia.org/wiki/Urban_village_(China)"
   ],
   "sure": "high"
  },
@@ -29940,9 +30054,11 @@
    "https://www.wikidata.org/wiki/Q1374598",
    "https://www.wikidata.org/wiki/Q1847550",
    "https://www.wikidata.org/wiki/Q1355997",
-   "https://www.wikidata.org/wiki/Q5287406"
+   "https://www.wikidata.org/wiki/Q5287406",
+   "https://en.wikipedia.org/wiki/Chaozhou",
+   "https://en.wikipedia.org/wiki/Meizhou"
   ],
-  "sure": "middling"
+  "sure": "low"
  },
  {
   "id": "guangxi",
@@ -30220,9 +30336,11 @@
    "https://www.wikidata.org/wiki/Q2035546",
    "https://www.wikidata.org/wiki/Q983252",
    "https://www.wikidata.org/wiki/Q1632877",
-   "https://www.wikidata.org/wiki/Q109351361"
+   "https://www.wikidata.org/wiki/Q109351361",
+   "https://en.wikipedia.org/wiki/Kam_people",
+   "https://en.wikipedia.org/wiki/Guilin"
   ],
-  "sure": "high"
+  "sure": "middling"
  },
  {
   "id": "hainan",
@@ -30492,8 +30610,10 @@
    "https://www.wikidata.org/wiki/Q693429",
    "https://www.wikidata.org/wiki/Q7186912",
    "https://www.wikidata.org/wiki/Q5639139",
-   "https://www.wikidata.org/wiki/Q1005059"
+   "https://www.wikidata.org/wiki/Q1005059",
+   "https://en.wikipedia.org/wiki/Haikou",
+   "https://en.wikipedia.org/wiki/Hlai_people"
   ],
-  "sure": "high"
+  "sure": "middling"
  }
 ]
