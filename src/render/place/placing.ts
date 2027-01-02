@@ -1,11 +1,9 @@
 // What a player holds in the hand: a building that looks for cells, or a line that looks for its two ends. This file knows
 // where the thing is, whether the engine will take it and why not, and what it would take and give; it draws nothing. Pure.
 import { WAYS as RULES } from '../../engine/data';
-import type { CampaignState, PlotView, QuarterView } from '../../engine/index';
-import { cannotStand, FIELD } from '../../engine/ground';
+import type { CampaignState, QuarterView, WayView } from '../../engine/index';
 import type { Part } from '../../engine/index';
-import { SIZE } from '../../engine/layout';
-import { metresBetween } from '../../engine/journey';
+import { metresOfLine } from '../../engine/journey';
 import { sizeOf } from '../../engine/sites';
 import { CELL_METRES } from '../../ground/real';
 import { cellUnder, cornerOf, middleOf, type Flat } from './frame';
@@ -28,46 +26,29 @@ export interface Ghost {
   cells: Uint8Array;
   /** Hectares of field it would take. */
   hectares: number;
-  /** The quarter it would belong to; null where it would begin one of its own. */
+  /** The quarter it would belong to; null where it would begin one of its own, or may not stand. */
   quarter: number | null;
-  /** Minutes one way from each quarter. */
-  rings: readonly { quarter: number; minutes: number }[];
+  /** The way from each quarter. */
+  ways: readonly WayView[];
 }
 export interface Drawn { way: LineKind; many: number; /** The quarters it has been led through so far. */ stops: readonly number[]; /** The one it would go to next, or begin at. */ to: number | null; /** Where the free end is, in cells. */ east: number; north: number; why: string | null; metres: number }
 
-/** The same quarter the engine will choose: the nearest by the longer of the two ways. Null when all are too far off. */
-export function quarterFor(quarters: readonly QuarterView[], east: number, north: number): number | null {
-  const far = (q: QuarterView): number => Math.max(Math.abs(q.east - east), Math.abs(q.north - north));
-  const best = quarters.reduce((a, b) => (far(b) < far(a) ? b : a));
-  return far(best) > RULES.apart ? null : best.q;
-}
-const takenBy = (plots: readonly PlotView[]) => (x: number, y: number): boolean => plots.some((p) => x >= p.east && x < p.east + p.wide && y >= p.north && y < p.north + p.deep);
-/** Quarters and local lines a place can have. */
-const { Q: QUARTERS, L: LINES } = SIZE;
-
-/** A building with its south-west corner on a cell, as the engine would judge it. Nothing in `src/engine/read.ts` says this yet. */
+/** A building with its south-west corner on a cell, as the engine judges it. */
 export function ghostAt(state: CampaignState, at: string, kind: number, lines: number, east: number, north: number): Ghost {
-  const ground = state.ground(at), plots = state.plots(at), quarters = state.quarters(at), [wide, deep] = sizeOf(kind, lines), taken = takenBy(plots), cells = new Uint8Array(wide * deep), quarter = quarterFor(quarters, east, north);
-  let farm = 0;
-  for (let y = 0; y < deep; y += 1) for (let x = 0; x < wide; x += 1) {
-    const no = cannotStand(ground, east + x, north + y, 1, 1, taken), field = no === null && ground.land[(north + y) * ground.wide + east + x] === FIELD;
-    cells[(deep - 1 - y) * wide + x] = no !== null ? NOT : field ? FARM : FREE;
-    if (field) farm += 1;
-  }
-  const why = cannotStand(ground, east, north, wide, deep, taken) ?? (quarter === null && quarters.length >= QUARTERS ? 'this place has as many quarters as it can have' : null);
-  return { kind, lines, east, north, wide, deep, why, cells, hectares: (farm * RULES.hectares) / 100, quarter, rings: state.rings(at, east, north) };
+  const { why, quarter, wide, deep, cells } = state.trial(at, { kind, lines, cell: [east, north] }), out = new Uint8Array(wide * deep);
+  // The engine counts its rows from the south and the picture from the north.
+  cells.forEach((c, i) => { out[(deep - 1 - Math.floor(i / wide)) * wide + (i % wide)] = c.why !== null ? NOT : c.field ? FARM : FREE; });
+  return { kind, lines, east, north, wide, deep, why, cells: out, hectares: (cells.filter((c) => c.field).length * RULES.hectares) / 100, quarter, ways: state.ways(at, east, north) };
 }
 export function lineTo(state: CampaignState, at: string, way: LineKind, many: number, stops: readonly number[], east: number, north: number): Drawn {
   const quarters = state.quarters(at), near = quarters.reduce((a, b) => (Math.hypot(b.east - east, b.north - north) < Math.hypot(a.east - east, a.north - north) ? b : a)), close = Math.hypot(near.east - east, near.north - north) <= 14, last = stops.at(-1);
   const of = (q: number): QuarterView => quarters.find((x) => x.q === q)!, kind = LINE_KINDS[way].kind;
   let metres = 0;
-  for (let i = 1; i < stops.length; i += 1) metres += metresBetween(of(stops[i - 1]!).east, of(stops[i - 1]!).north, of(stops[i]!).east, of(stops[i]!).north);
+  for (let i = 1; i < stops.length; i += 1) metres += metresOfLine(kind, of(stops[i - 1]!).east, of(stops[i - 1]!).north, of(stops[i]!).east, of(stops[i]!).north);
   if (last === undefined) return { way, many, stops, to: close ? near.q : null, east, north, why: close ? null : 'begin at a quarter', metres };
   const to = close && near.q !== last ? near.q : null, end = to === null ? { east, north } : near;
-  const held = state.lines(at), same = held.some((l) => l.kind === kind && ((l.from === last && l.to === to) || (l.from === to && l.to === last)));
-  // Lines that are being laid will want a row too.
-  const free = LINES - held.length, full = (free === 0 && !same) || state.sites(at).filter((s) => s.kind >= 41 && s.kind <= 43).length >= free;
-  return { way, many, stops, to, east, north, why: to === null ? 'end at another quarter' : full ? 'this place has as many lines as it can have' : null, metres: metres + metresBetween(of(last).east, of(last).north, end.east, end.north) };
+  const why = to === null ? 'end at another quarter' : state.trial(at, { kind, lines: many, quarter: last, other: to }).why;
+  return { way, many, stops, to, east, north, why, metres: metres + metresOfLine(kind, of(last).east, of(last).north, end.east, end.north) };
 }
 
 /** What is in the hand, and where it is. The pointer puts it somewhere; keys and sticks move it by cells. */

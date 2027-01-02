@@ -19,7 +19,7 @@ void main() {
   vec2 p = (vec2(c) + vec2(r.a, s.a)) * ${PATCH}.0, uv = onSheet(p);
   vec4 kind = textureLod(uKinds, uv, 0.0);
   float shore = textureLod(uFacts, uv, 0.0).r, rag = ragged(p), high = highAt(p), away = length(vec3(p.x, high, p.y) - uEye);
-  float wood = step(0.47, kind.g + rag), swamp = step(0.47, kind.a + rag * 0.7), town = step(0.5, kind.r + rag * 0.8);
+  float wood = step(0.47, kind.g + rag), swamp = step(0.47, kind.a + rag * 0.7), town = step(0.5, max(kind.r, grownAt(p)) + rag * 0.8);
   float chance_ = max(max(wood, swamp * 0.9), mix(0.05, 0.16, town)) + kind.b * 0.05;
   float stands = step(t.a, chance_) * step(shore, -9.0) * step(textureLod(uClear, p / uGrid.xy, 0.0).r, 0.4) * (1.0 - smoothstep(${WHOLE}.0, ${GONE}.0, away));
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vPaint = vec3(0.0); vLit = 0.0; vAway = away;

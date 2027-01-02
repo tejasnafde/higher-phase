@@ -60,11 +60,14 @@ void main() {
     float rim = min(vYard.x - abs(vOwn.x), vYard.y - abs(vOwn.y)), w = max(fwidth(rim), 0.01), green = smoothstep(0.0, 0.04, c.g - c.r);
     vec4 e = texture(uNoise, vOwn.xy / 170.0), f = texture(uNoise, vOwn.xy / 47.0);
     c *= 0.86 + 0.2 * e.g + 0.12 * f.a;
+    // Small yards have trees of their own, and come without a width.
+    if (vYard.x > 0.0) {
     vec2 g = abs(fract(vOwn.xy / vec2(125.0, 104.0)) - 0.5) * vec2(125.0, 104.0);
     float lane = 1.0 - smoothstep(4.5 - w * 0.5, 4.5 + w, min(g.x, g.y)), road = smoothstep(21.0 - w, 21.0 + w, rim) * (1.0 - smoothstep(31.0 - w, 31.0 + w, rim));
     c = mix(c, ${vec('#b3a58c')}, max(road * 0.9, lane * (1.0 - green) * step(31.0, rim) * 0.7));
     float crowns = smoothstep(0.36, 0.5, texture(uNoise, vOwn.xy / 96.0).b) * step(rim, 20.0);
     c = mix(c, mix(${vec('#8b9460')}, ${vec('#4f6a39')}, crowns), (1.0 - smoothstep(20.0 - w, 20.0 + w, rim)) * 0.92);
+    }
   }
   if (vState.x < 1.0) {
     // A site: bare concrete, and red poles round it.
@@ -151,7 +154,7 @@ export class Works {
       }
       s.item = i; s.high = this.high(i.x, i.z);
       const a = (i.turn * Math.PI) / 180, form = shapeOf(i.kind);
-      this.table.set([i.x, i.z, Math.cos(a) * i.size, Math.sin(a) * i.size, i.long, i.stage, i.idle ? 1 : 0, Math.min(i.until, 1e9), form.high, i.held ? 1 : 0, form.wide, form.deep], s.slot * 12);
+      this.table.set([i.x, i.z, Math.cos(a) * i.size, Math.sin(a) * i.size, i.long, i.stage, i.idle ? 1 : 0, Math.min(i.until, 1e9), form.high, i.held ? 1 : 0, form.yards.length > 1 ? 0 : form.wide, form.deep], s.slot * 12);
     }
     this.items = items;
     this.uItems.value.needsUpdate = true;

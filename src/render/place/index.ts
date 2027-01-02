@@ -82,7 +82,7 @@ export class PlaceMap {
       uNoise: { value: noise }, uFields: { value: array(paintFields(), FIELD_POINTS, SEASONS.length, true) }, uPieces: { value: array(paintPieces(kit.lists, kit.ground, LEAN), POINTS, kit.lists.length, false) }, uCountry: { value: country }, uWindow: { value: new Vector4(...WINDOW) }, uLand: { value: fine.land }, uLight: { value: fine.light }, uNear: { value: new Vector4(...NEAR) },
       uOn: { value: new Vector3(MIDDLE.lon, MIDDLE.lat, METRES_A_DEGREE) }, uFar: { value: 1 }, uTime: { value: 0 }, uSeason: { value: 0 }, uLook: { value: new Vector2() }, uPoint: { value: 0.0005 },
     };
-    this.country = { uShift: { value: new Vector3() }, uEye: { value: new Vector3() }, uCorner: { value: new Vector2() }, uGrid: { value: new Vector4(1, 1, Math.cos(0.1), Math.sin(0.1)) }, uTowns: { value: new Vector4(0.25, 0.05, 0.24, 1) }, uCity: { value: CITY.beyond } };
+    this.country = { uShift: { value: new Vector3() }, uEye: { value: new Vector3() }, uCorner: { value: new Vector2() }, uGrid: { value: new Vector4(1, 1, Math.cos(0.1), Math.sin(0.1)) }, uTowns: { value: new Vector4(0.25, 0.05, 0.24, 1) }, uCity: { value: CITY.beyond }, uKnots: { value: Array.from({ length: 8 }, () => new Vector4(0, 0, 0, 0)) } };
     const g = new BufferGeometry(), F = 9_000_000;
     g.setAttribute('position', new BufferAttribute(new Float32Array([-F, 0, -F, F, 0, -F, -F, 0, F, F, 0, F]), 3));
     g.setIndex([0, 2, 1, 1, 2, 3]);
@@ -111,8 +111,9 @@ export class PlaceMap {
   /** The railway between the places, by the stations it passes. */
   private rail(): void {
     const middle = (id: string): Flat | null => { const p = this.places.find((o) => o.ground.id === id), q = p?.ground.quarters.reduce((a, b) => (b.people > a.people ? b : a)); return p && q ? { x: p.site.origin.x + metresOf(q.x), z: p.site.origin.z + metresOf(q.y) } : null; };
-    const ways = Object.entries(TRUNKS).flatMap(([key, t]): Way[] => { const a = middle(t.from), b = middle(t.to); return a && b ? [{ key, kind: RAIL, line: through(t.by.map(([lon, lat]) => flatOf({ lat, lon }))), stage: 1, full: 0 }] : []; });
+    const ways = Object.entries(TRUNKS).flatMap(([key, t]): Way[] => { const a = middle(t.from), b = middle(t.to); return a && b ? [{ key, kind: RAIL, line: through(t.by.map(([lon, lat]) => flatOf({ lat, lon })), t.by.length > 20 ? 4 : 14), stage: 1, full: 0 }] : []; });
     this.trunks.show(ways);
+    for (const p of this.places) p.rail(ways.map((w) => w.line));
     this.expresses.run(ways, 14, 30);
   }
   /** Shows what the engine says. `names` gives each place its name there. Call it after every turn and every act. */
