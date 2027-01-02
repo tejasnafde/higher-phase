@@ -67,12 +67,12 @@ export const FLOWS = 6;
 const WORK = 0.36;
 /** Ten figures for the hands a works needs: how many come from near, from the middle, from far, and how many nobody can fill. It says who can get there and not who is free. */
 export function figuresFor(staff: number, legs: readonly Leg[], people: ReadonlyMap<number, number>): [near: number, middle: number, long: number, none: number] {
-  const reach = legs.filter((l) => l.minutes <= LONGEST).sort((a, b) => a.minutes - b.minutes).map((l) => ({ of: classOf(l.minutes), hands: (people.get(l.quarter) ?? 0) * WORK })), all = reach.reduce((n, r) => n + r.hands, 0), come = Math.min(staff, all), share = [0, 0, 0, 0];
+  const reach = legs.filter((l) => l.minutes <= LONGEST).sort((a, b) => a.minutes - b.minutes).map((l) => ({ of: classOf(l.minutes), hands: (people.get(l.quarter) ?? 0) * WORK, draw: RULES.half ** 2 / (RULES.half ** 2 + l.minutes ** 2) })), all = reach.reduce((n, r) => n + r.hands, 0), come = Math.min(staff, all), drawn = reach.reduce((n, r) => n + r.hands * r.draw, 0), share = [0, 0, 0, 0];
   if (staff <= 0) return [0, 0, 0, 0];
-  // As the engine fills posts: a part from anywhere in the district, the rest from the nearest.
+  // Much as the engine fills posts: a part has looked over the whole district and weighs the way, the rest comes from the nearest.
   const anywhere = come * (RULES.mixed / 1000);
   let left = come - anywhere;
-  for (const r of reach) { const wide = all > 0 ? (anywhere * r.hands) / all : 0, here = Math.min(left, r.hands - wide); share[r.of - 1]! += wide + here; left -= here; }
+  for (const r of reach) { const wide = drawn > 0 ? Math.min(r.hands, (anywhere * r.hands * r.draw) / drawn) : 0, here = Math.min(left, r.hands - wide); share[r.of - 1]! += wide + here; left -= here; }
   share[3] = staff - come;
   // Ten whole figures: the parts rounded down, and the rest to those that lost most.
   const exact = share.map((s) => (s / staff) * 10), out = exact.map((x) => Math.floor(x + 1e-9));
